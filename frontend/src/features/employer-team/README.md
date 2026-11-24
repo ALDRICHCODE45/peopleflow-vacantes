@@ -5,12 +5,13 @@ La página Equipo conserva su diseño y sus acciones actuales.
 | Entorno / `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE` | «Quitar» |
 | --- | --- |
 | Desarrollo / `1` | Preview y salida en memoria; agrega los tres reclutadores de prueba. |
-| Desarrollo / `api` | Preview real; sin miembros de prueba. |
-| Producción, sin bandera u otro valor | Confirmación simple y DELETE existentes; sin preview. |
+| Cualquier otro caso, producción incluida (con o sin bandera, `api` incluido) | Preview real; sin miembros de prueba. Un reclutador sin vacantes se quita con el DELETE existente. |
+
+Un stakeholder no tiene tramos: siempre se quita con confirmación simple y DELETE, sin preview.
 
 Para revisar fixtures, abre `/empresa/equipo?offboard=responsible`, `none` o
 `collaborator` con una sesión de dueño. Para revisar la API de la rama, configura
-`PEOPLEFLOW_API_BASE_URL=http://127.0.0.1:8081` y la bandera `api`.
+`PEOPLEFLOW_API_BASE_URL=http://127.0.0.1:8081` y la bandera `api` (equivale a no definirla).
 
 ## Flujo real
 

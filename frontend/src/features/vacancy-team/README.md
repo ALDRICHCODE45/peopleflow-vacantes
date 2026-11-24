@@ -1,6 +1,6 @@
 # Equipo de la vacante
 
-Development opt-in only: `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1` uses isolated in-memory fixtures; `=api` uses authenticated server actions. Unset flags and production keep this entry hidden. The approved team layout is shared by both adapters.
+Data source (`teamDataSource` in `model.ts`): every environment, production included, reads and writes the real backend (vacancy-team-v1) through authenticated server actions. The only opt-out is local development with `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1`, which uses isolated in-memory fixtures (`fixtureEnabled`); `=api` is accepted as an alias of the default and any other value changes nothing. In production the flag is ignored. «Equipo» always appears in the vacancy Configuración nav; what each person may do comes only from the backend's `viewer.can`. The approved team layout is shared by both adapters.
 
 ## Real writes
 

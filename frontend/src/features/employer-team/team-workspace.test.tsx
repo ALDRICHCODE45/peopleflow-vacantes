@@ -45,6 +45,7 @@ import * as offboarding from "./offboard-client";
 const identity: IdentityState = { status: "ready", result: { ok: true, data: { role: "recruiter", user: { id: selfId, full_name: "Ana Real", email: "ana@example.test" } } }, email: "ana@example.test", retry() {}, update() {} };
 const membership = { kind: "exists", role: "owner", company: { id: members[0].company_id } } as ReturnType<typeof useCompanyMembership>;
 function mount(value = identity) { return render(<IdentityContext.Provider value={value}><TeamPage /></IdentityContext.Provider>); }
+const stakeholder = { ...members[1], id: "20000000-0000-4000-8000-000000000005", role: "stakeholder" as const, user: { id: "10000000-0000-4000-8000-000000000005", full_name: "Jorge Treviño", email: "jorge@example.test" } };
 function row(id: string) { return document.querySelector(`[data-pf-team-row="${id}"]`) as HTMLElement; }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -53,10 +54,15 @@ beforeEach(() => {
   vi.mocked(listDraftsAction).mockResolvedValue({ ok: true, items: [draft("a"), draft("b", { status: "paused" }), draft("c", { status: "closed" }), draft("d", { process: "finished" })], nextCursor: null });
   vi.mocked(changeTeamRoleAction).mockResolvedValue({ ok: true });
   vi.mocked(removeTeamMemberAction).mockResolvedValue({ ok: true });
+  // Real offboarding is the default everywhere: a recruiter without vacancies previews as empty and is removed with the plain DELETE.
+  vi.mocked(previewOffboardAction).mockImplementation(async id => {
+    const person = members.find(member => member.id === id)!;
+    return { ok: true, data: { user: { id: person.user.id, full_name: person.user.full_name }, vacancies: [], other_tramos: 0 } };
+  });
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
-it.each([["development", "0"], ["production", "1"], ["production", "api"], ["production", ""]])("preserves today's removal with NODE_ENV=%s and flag=%s", async (environment, flag) => {
+it.each([["development", "0"], ["development", ""], ["production", "1"], ["production", "api"], ["production", ""]])("previews the real offboarding, then removes a recruiter without vacancies with DELETE (NODE_ENV=%s, flag=%s)", async (environment, flag) => {
   vi.stubEnv("NODE_ENV", environment); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
   const preview = vi.spyOn(offboarding, "createOffboardFixtureClient");
   const user = userEvent.setup(); mount(); await screen.findByText("José Real");
@@ -65,6 +71,7 @@ it.each([["development", "0"], ["production", "1"], ["production", "api"], ["pro
   expect(screen.getByRole("heading", { name: "¿Quitar a José Real del equipo?" })).toBeVisible();
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Quitar del equipo" }));
+  expect(previewOffboardAction).toHaveBeenCalledExactlyOnceWith(members[1].id);
   expect(removeTeamMemberAction).toHaveBeenCalledExactlyOnceWith(members[1].id);
   expect(preview).not.toHaveBeenCalled();
 });
@@ -234,24 +241,39 @@ it("confirms role change, writes member id, disables pending controls and refres
   await waitFor(() => expect(within(row(members[1].id)).getByText("Dueño")).toBeInTheDocument());
   expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
 });
-it("confirms removal naming the person and refreshes after DELETE", async () => {
+it("confirms removal naming the stakeholder and refreshes after the plain DELETE", async () => {
+  vi.mocked(listTeamMembersAction).mockResolvedValueOnce({ ok: true, members: [...members, stakeholder] }).mockResolvedValueOnce({ ok: true, members });
+  const user = userEvent.setup(); mount(); await screen.findByText("Jorge Treviño");
+  await user.click(screen.getByRole("button", { name: "Acciones de Jorge Treviño" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Quitar" }));
+  const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByRole("heading")).toHaveTextContent("Jorge Treviño");
+  expect(document.querySelector('[data-slot="alert-dialog-overlay"]')).toBeInTheDocument();
+  expect(removeTeamMemberAction).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "Quitar del equipo" }));
+  expect(removeTeamMemberAction).toHaveBeenCalledExactlyOnceWith(stakeholder.id);
+  await waitFor(() => expect(listTeamMembersAction).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText("Jorge Treviño")).not.toBeInTheDocument();
+  expect(screen.getByText("Miembro quitado del equipo")).toBeInTheDocument();
+  expect(previewOffboardAction).not.toHaveBeenCalled();
+});
+it("removes a recruiter without vacancies through the real offboarding preview in production", async () => {
+  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "");
   vi.mocked(listTeamMembersAction).mockResolvedValueOnce({ ok: true, members }).mockResolvedValueOnce({ ok: true, members: [members[0]] });
   const user = userEvent.setup(); mount(); await screen.findByText("José Real");
   await user.click(screen.getByRole("button", { name: "Acciones de José Real" }));
   await user.click(await screen.findByRole("menuitem", { name: "Quitar" }));
-  const dialog = screen.getByRole("alertdialog");
-  expect(within(dialog).getByRole("heading")).toHaveTextContent("José Real");
-  expect(document.querySelector('[data-slot="alert-dialog-overlay"]')).toBeInTheDocument();
-  expect(removeTeamMemberAction).not.toHaveBeenCalled();
-  await user.click(within(dialog).getByRole("button", { name: "Quitar del equipo" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitar del equipo" }));
   expect(removeTeamMemberAction).toHaveBeenCalledExactlyOnceWith(members[1].id);
   await waitFor(() => expect(listTeamMembersAction).toHaveBeenCalledTimes(2));
+  // The refreshed list resolves after it is requested.
   await waitFor(() => expect(screen.queryByText("José Real")).not.toBeInTheDocument());
-  expect(screen.getByText("Miembro quitado del equipo")).toBeInTheDocument();
+  expect(screen.getByText("José Real salió de la empresa.")).toBeInTheDocument();
 });
 it("cancel never writes; failed writes keep persistent feedback and do not claim success", async () => {
-  const user = userEvent.setup(); mount(); await screen.findByText("José Real");
-  async function open() { await user.click(screen.getByRole("button", { name: "Acciones de José Real" })); await user.click(await screen.findByRole("menuitem", { name: "Quitar" })); }
+  vi.mocked(listTeamMembersAction).mockResolvedValue({ ok: true, members: [...members, stakeholder] });
+  const user = userEvent.setup(); mount(); await screen.findByText("Jorge Treviño");
+  async function open() { await user.click(screen.getByRole("button", { name: "Acciones de Jorge Treviño" })); await user.click(await screen.findByRole("menuitem", { name: "Quitar" })); }
   await open(); await user.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(removeTeamMemberAction).not.toHaveBeenCalled();
   vi.mocked(removeTeamMemberAction).mockResolvedValue({ ok: false, reason: "forbidden", reference: { status: 403 } });
@@ -289,8 +311,9 @@ it("does not reference an absent action status from the row menu", async () => {
 it("a disappeared member is not misreported as lost company membership", async () => {
   const user = userEvent.setup();
   vi.mocked(removeTeamMemberAction).mockResolvedValue({ ok: false, reason: "not_member", reference: { status: 404 } });
-  mount(); await screen.findByText("José Real");
-  await user.click(screen.getByRole("button", { name: "Acciones de José Real" }));
+  vi.mocked(listTeamMembersAction).mockResolvedValue({ ok: true, members: [...members, stakeholder] });
+  mount(); await screen.findByText("Jorge Treviño");
+  await user.click(screen.getByRole("button", { name: "Acciones de Jorge Treviño" }));
   await user.click(screen.getByRole("menuitem", { name: "Quitar" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Quitar del equipo" }));
   expect(await screen.findByText("El miembro ya no está disponible")).toBeInTheDocument();
@@ -299,8 +322,9 @@ it("a disappeared member is not misreported as lost company membership", async (
 it("reconciles an uncertain mutation once without replaying it", async () => {
   const user = userEvent.setup();
   vi.mocked(removeTeamMemberAction).mockResolvedValue({ ok: false, reason: "no_response", reference: {} });
-  mount(); await screen.findByText("José Real");
-  await user.click(screen.getByRole("button", { name: "Acciones de José Real" }));
+  vi.mocked(listTeamMembersAction).mockResolvedValue({ ok: true, members: [...members, stakeholder] });
+  mount(); await screen.findByText("Jorge Treviño");
+  await user.click(screen.getByRole("button", { name: "Acciones de Jorge Treviño" }));
   await user.click(screen.getByRole("menuitem", { name: "Quitar" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Quitar del equipo" }));
   expect(await screen.findByText("No pudimos confirmar el cambio")).toBeInTheDocument();
@@ -337,7 +361,6 @@ it("explains the backend's last-owner guard and refreshes the list", async () =>
   expect(await screen.findByText("La empresa debe conservar al menos un dueño")).toBeInTheDocument();
   await waitFor(() => expect(listTeamMembersAction).toHaveBeenCalledTimes(2));
 });
-const stakeholder = { ...members[1], id: "20000000-0000-4000-8000-000000000005", role: "stakeholder" as const, user: { id: "10000000-0000-4000-8000-000000000005", full_name: "Jorge Treviño", email: "jorge@example.test" } };
 it("lists a stakeholder with its label, no workload and only «Quitar» (D5), leaving recruiter rows as they were", async () => {
   vi.mocked(listTeamMembersAction).mockResolvedValue({ ok: true, members: [...members, stakeholder] });
   const user = userEvent.setup(); mount(); await screen.findByText("Jorge Treviño");

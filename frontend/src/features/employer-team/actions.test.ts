@@ -104,8 +104,13 @@ it.each(["member_is_responsible", "offboard_unresolved_vacancies", "not_company_
   fetchMock.mockResolvedValue(Response.json({ error: "private", code, data: { vacancies: [vacancy] } }, { status: code === "member_is_responsible" ? 409 : 422 }));
   expect(await changeTeamRoleAction(members[1].id, "owner")).toMatchObject({ ok: false, reason: "unrecognized_response" });
 });
-it("keeps production DELETE conflict feedback unchanged even with the api flag", async () => {
-  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "api");
+it.each([undefined, "api", "1"])("reports the DELETE conflict with its vacancies in production (flag=%s)", async flag => {
+  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
+  fetchMock.mockResolvedValue(Response.json({ code: "member_is_responsible", data: { vacancies: [vacancy] } }, { status: 409 }));
+  expect(await removeTeamMemberAction(members[1].id)).toMatchObject({ ok: false, reference: { status: 409, code: "member_is_responsible" }, vacancies: [vacancy] });
+});
+it("keeps the DELETE conflict unrecognized when the fixture source is on", async () => {
+  vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "1");
   fetchMock.mockResolvedValue(Response.json({ code: "member_is_responsible", data: { vacancies: [vacancy] } }, { status: 409 }));
   expect(await removeTeamMemberAction(members[1].id)).toEqual({ ok: false, reason: "unrecognized_response", reference: { status: 409 } });
 });

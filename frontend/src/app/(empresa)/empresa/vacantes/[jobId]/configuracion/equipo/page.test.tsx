@@ -4,23 +4,16 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_
 vi.mock("@/features/vacancy-team/prototype", () => ({ TeamPrototype: vi.fn(() => null) }));
 vi.mock("@/features/vacancy-team/api", () => ({ TeamApi: vi.fn(() => null) }));
 afterEach(() => vi.unstubAllEnvs());
-it("selects real reads only for api in development", async () => {
-  vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "api");
-  const params = Promise.resolve({ jobId: "10000000-0000-4000-8000-000000000001" });
-  expect((await Page({ params, searchParams: Promise.resolve({ fixture: "shared" }) })).props).toEqual({ vacancyId: (await params).jobId });
+const params = Promise.resolve({ jobId: "10000000-0000-4000-8000-000000000001" });
+it.each([["production", undefined], ["production", ""], ["production", "api"], ["production", "other"], ["production", "1"], ["development", undefined], ["development", ""], ["development", "api"]])("renders the real team in %s with flag %s", async (environment, flag) => {
+  vi.stubEnv("NODE_ENV", environment); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
+  const { TeamApi } = await import("@/features/vacancy-team/api");
+  const element = await Page({ params, searchParams: Promise.resolve({ fixture: "shared" }) });
+  expect(element.type).toBe(TeamApi);
+  expect(element.props).toEqual({ vacancyId: (await params).jobId });
 });
-it.each(["api", "other"])("hides %s in production", async flag => {
-  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
-  await expect(Page({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
-});
-it.each(["production", "test"])("never exposes the fixture route in %s even with the flag", async environment => {
-  vi.stubEnv("NODE_ENV", environment);
-  vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "1");
-  await expect(Page({ searchParams: Promise.resolve({ fixture: "owner" }) })).rejects.toThrow("NEXT_NOT_FOUND");
-});
-it("withholds the route by default in development", async () => {
-  vi.stubEnv("NODE_ENV", "development");
-  vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "");
+it("has no route without a vacancy id", async () => {
+  vi.stubEnv("NODE_ENV", "production");
   await expect(Page({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
 });
 it("selects a fixture only after explicit development opt-in", async () => {

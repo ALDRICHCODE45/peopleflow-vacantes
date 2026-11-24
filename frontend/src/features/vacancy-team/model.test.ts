@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { companyMembersSchema, historySchema, reassignSchema, teamSchema, availableMembers, memberActions, prototypeEnabled } from "./model";
+import { companyMembersSchema, historySchema, reassignSchema, teamSchema, availableMembers, memberActions, teamDataSource, fixtureEnabled } from "./model";
 import { createFixtureClient } from "./prototype-client";
 
 describe("contract boundaries", () => {
-  it("requires explicit development opt-in", () => {
-    expect(prototypeEnabled("development", "1")).toBe(true);
-    for (const environment of ["production", "test", undefined]) expect(prototypeEnabled(environment, "1")).toBe(false);
-    expect(prototypeEnabled("development", undefined)).toBe(false);
+  it("reads the real API in production whatever the flag says", () => {
+    for (const flag of [undefined, "", "0", "1", "api", "other"]) expect(teamDataSource("production", flag)).toBe("api");
+  });
+  it("reads the real API in development unless the fixture flag is set", () => {
+    for (const flag of [undefined, "", "0", "api", "other"]) expect(teamDataSource("development", flag)).toBe("api");
+    expect(teamDataSource("development", "1")).toBe("fixture");
+  });
+  it("keeps fixtures a development-only opt-in", () => {
+    for (const environment of ["production", "test", undefined]) {
+      expect(teamDataSource(environment, "1")).toBe("api");
+      expect(fixtureEnabled(environment, "1")).toBe(false);
+    }
+    expect(fixtureEnabled("development", "1")).toBe(true);
+    expect(fixtureEnabled("development", undefined)).toBe(false);
+    expect(fixtureEnabled("development", "api")).toBe(false);
   });
   it("validates the team and subtracts user ids, not membership ids", async () => {
     const client = createFixtureClient("owner");
