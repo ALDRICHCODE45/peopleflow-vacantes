@@ -118,12 +118,12 @@ func TestMigration00070IndustriesCatalog(t *testing.T) {
 		t.Fatalf("before 00070:\n got %+v\nwant %+v", got, catalog1)
 	}
 
+	if len(catalog70) != 47 {
+		t.Fatalf("fixture size %d, want the approved 47", len(catalog70))
+	}
 	gooseUpTo(t, db, 70)
 	if got := activeIndustries(t, db); !reflect.DeepEqual(got, catalog70) {
 		t.Fatalf("after 00070 (%d rows):\n got %+v\nwant %+v", len(got), got, catalog70)
-	}
-	if len(catalog70) != 47 {
-		t.Fatalf("catalog size %d", len(catalog70))
 	}
 
 	// Down restores the original 9 exactly and removes every new id.
@@ -139,30 +139,38 @@ func TestMigration00070IndustriesCatalog(t *testing.T) {
 	// Up again is clean (no leftovers from the first run).
 	gooseUpTo(t, db, 70)
 	if got := activeIndustries(t, db); !reflect.DeepEqual(got, catalog70) {
-		t.Fatalf("after re-up: %d rows", len(got))
+		t.Fatalf("after re-up (%d rows):\n got %+v\nwant %+v", len(got), got, catalog70)
 	}
 }
 
 // A company that already uses a new industry blocks the down migration (FK),
-// so a rollback never leaves a company without its industry.
+// so a rollback never leaves a company without its industry; the refused down
+// is atomic: version, labels and rows stay exactly as 00070 left them.
 func TestMigration00070DownRefusesReferencedIndustry(t *testing.T) {
 	db, _, _ := isolatedMigrationDB(t)
+	gooseDownTo(t, db, 69)
 	gooseUpTo(t, db, 70)
 
 	if _, err := db.Exec(`INSERT INTO companies (id, name, rfc, industry_id, status) VALUES ($1, 'Minera Prueba', 'MIN261128AB1', 'mining', 'active')`, uuid.New()); err != nil {
 		t.Fatalf("company with a new industry: %v", err)
 	}
-	err := downOne(db)
+	err := downTo(db, 69)
 	var pgErr *pgconn.PgError
 	if err == nil || !errors.As(err, &pgErr) || pgErr.Code != "23503" {
 		t.Fatalf("down with a referenced new industry: %v", err)
 	}
+	if v, verr := goose.GetDBVersion(db); verr != nil || v != 70 {
+		t.Fatalf("version after refused down: %d (%v)", v, verr)
+	}
+	if got := activeIndustries(t, db); !reflect.DeepEqual(got, catalog70) {
+		t.Fatalf("catalog after refused down (%d rows):\n got %+v\nwant %+v", len(got), got, catalog70)
+	}
 }
 
-// downOne rolls back exactly one migration and returns goose's error.
-func downOne(db *sql.DB) error {
+// downTo rolls back to version (exclusive of later ones) and returns goose's error.
+func downTo(db *sql.DB, version int64) error {
 	if err := goose.SetDialect("postgres"); err != nil {
 		return err
 	}
-	return goose.Down(db, ".")
+	return goose.DownTo(db, ".", version)
 }
