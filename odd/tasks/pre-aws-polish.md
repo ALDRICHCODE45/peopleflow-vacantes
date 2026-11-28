@@ -136,3 +136,5 @@ Problems the user found while testing the production preview, to fix before the 
   notice; old `cursor`-only links redirect to pagina=2; page keys never reach /v2/jobs (found and fixed in
   listRelatedJobs). Unit 3527 pass; vacantes-a11y e2e 24/24; vacantes.spec 26 pass / 8 fail in non-pagination tests
   expecting old copy (empty state, «Quitar filtros», quick chip, timeout alert) — baseline run on main to classify.
+- **L17** (2026-11-28) Baseline: the same 8 vacantes.spec.ts tests fail on main (b749f022) without the pagination
+  change → pre-existing, recorded in frontend-backlog «Known failing e2e»; not caused by P5.

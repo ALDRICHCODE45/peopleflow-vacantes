@@ -40,6 +40,13 @@ what time. Needed whatever the option:
 - [ ] Real legal text for /terminos and /aviso-de-privacidad (provisional drafts ship with embedded auth, L23).
 - [ ] Pre-existing bug: `vacancy-checklist/compare/ui.tsx:57` links `/empresa/login?next=…`, which the login ignores.
 
+## Known failing e2e (pre-existing on main b749f022, 2026-11-28)
+
+- [ ] tests/e2e/vacantes.spec.ts: 8 tests fail on main before the pagination change (same set after it) because they
+  expect older copy/controls: «activates the empty-state reset…», «buffers each completed list response…», «C2:
+  buffered list empty…», «C2: visibility mutations flip…», «keeps button-styled board navigation…», «recovers after
+  timeout», «reflects request-time vacancy visibility…», «renders the approved hero and supported quick chips…».
+
 ## Product gaps
 
 - **«Mantener sesión iniciada» does nothing** (login, `components/auth/LoginScreen.tsx:125`, 2026-11-24): user: «Por el
