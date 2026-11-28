@@ -23,6 +23,11 @@ Problems the user found while testing the production preview, to fix before the 
   poner muchas mas industrias hermano.» → the company step uses the design-system select (searchable combobox, since
   the list grows) and the backend industry catalog gets many more entries.
 
+- **S5** Pagination, verbatim (L14): «el candidato ve todas las vacantes en el apartado de "/vacantes"??? o solo ve
+  algunas?? o hay infinit scroll?? o hay paginacion?? yo creo que deberia de haber paginacion, solo es duda.» → today a
+  forward-only «Ver más vacantes» link replaces the list via a cursor; build real pagination (previous/next, current
+  page and total, «Mostrando a–b de N», page in the URL); decided «Sí, antes de AWS (recomendado)».
+
 ## Tasks
 
 | ID | Specs | Route | Commit |
@@ -30,6 +35,7 @@ Problems the user found while testing the production preview, to fix before the 
 | P1 | S1 | Diagnose and fix the sticky toast | b9ea808b (rebased) |
 | P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | 53d8c954 (rebased) |
 | P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | 28a870f6 (designs), 5d141d89 |
+| P5 | S5 | Real pagination on the candidate /vacantes list (branch feat/jobs-pagination) | |
 | P4 | S4 | «Tu empresa» industry: the system's Select/Combobox instead of the native select, and a much larger industry catalog (backend) | frontend 208ce9ad; backend 3c6b21a2 |
 
 ## Log
@@ -110,3 +116,9 @@ Problems the user found while testing the production preview, to fix before the 
   toast removed; wizard logic and API body unchanged; shell header keeps only «Postularme» (title/company duplicates
   removed). Deviations: no fixed phone action bar, no «Sugerido» CV / preselection, no «volverás con tus avances»
   (progress isn't saved), phone/location not shown (not sent). Not yet checked in a browser.
+- **L14** (2026-11-28) User, verbatim: «Bien hermano, si, todo esta bien. mere por favor. Otra duda, el candidato ve todas
+  las vacantes en el apartado de "/vacantes"??? o solo ve algunas?? o hay infinit scroll?? o hay paginacion?? yo creo que
+  deberia de haber paginacion, solo es duda.» Finding: JobsResults shows one page and a «Ver más vacantes» link to the
+  next cursor, which replaces the list (no previous, no position, no total shown). Decision: «Sí, antes de AWS
+  (recomendado)».
+
