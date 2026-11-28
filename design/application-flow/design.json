@@ -1,0 +1,28 @@
+{
+  "title": "Flujo de postulación · /vacantes/[jobId]/postular",
+  "brief": "P3 · S3 (odd/tasks/pre-aws-polish.md, L1: «la UI del proceso de postulacion se me hace malisimaa, parece que la hicimos al apuro»). Tres direcciones para rediseñar la postulación del candidato dentro del shell con barra lateral, con datos reales del código (wizard.tsx, cv-picker.tsx, model.ts, feedback.ts, country-gate.tsx): Datos de solo lectura desde la cuenta y el perfil con «Editar perfil», CV de la biblioteca (nombre, formato, peso, fecha, en uso) o subida con FileField (PDF o .docx, 5 MB, 10 CVs), preguntas de opción única (ChoiceList) y abiertas (contador, límite open_answer_max_length = 2000), todas obligatorias, revisión con «Editar» por sección y envío idempotente. Estados: Enviada, sin respuesta del servidor (Reintentar sin duplicar), vacante cerrada (vacancy_not_accepting_applications) y ya postulado (already_applied). Vacante: Software Developer · Trust People Company · $50,000 MXN quincenal neto · Remoto (México) · Tiempo completo; candidata Valeria Mendoza. Escritorio 1440 y teléfono 390 × 844 en cada estado, claro y oscuro (control «Oscuro»), interactivos (botones del artboard y del producto cambian de estado). Solo tokens de design/system.md; sin superficie oscura (formulario).",
+  "feature": "odd/tasks/pre-aws-polish.md",
+  "artboards": [
+    {
+      "file": "01-una-pagina-con-resumen-fijo.html",
+      "title": "01 · Una página con resumen fijo · S3",
+      "tradeoff": "La más rápida de llenar y la más honesta sobre el tamaño de la tarea: todo cabe en una página (3 secciones), nada se esconde detrás de «Continuar», y el panel derecho es a la vez resumen, «Editar» por sección y el único «Enviar». El CV sugerido llega elegido, así que quien solo confirma termina en dos clics. A cambio la página es larga en el teléfono (la revisión pasa a una hoja inferior), los errores se descubren al final (resumen de errores con enlaces) y con muchas preguntas la página crecería sin pasos que la dividan.",
+      "width": 1440,
+      "height": 2100
+    },
+    {
+      "file": "02-pasos-con-tarjeta-de-vacante.html",
+      "title": "02 · Pasos con tarjeta de vacante · S3",
+      "tradeoff": "La más cercana a lo que hay (mismos cuatro pasos y la misma lógica de validación por paso), así que es la más barata de construir, pero con un stepper real (nombre y estado de cada paso, pasos hechos navegables), una tarjeta por paso con encabezado y pie claros, la vista previa del CV elegido y la vacante siempre a la derecha con lo que ya elegiste. A cambio son cuatro pantallas para una tarea corta, el CV no se elige solo (como hoy, hay que tocarlo) y en el teléfono la vacante se reduce a una tira.",
+      "width": 1440,
+      "height": 1700
+    },
+    {
+      "file": "03-una-pregunta-a-la-vez.html",
+      "title": "03 · Una pregunta a la vez · S3",
+      "tradeoff": "La más amable en el teléfono: una decisión por pantalla con letra grande, filas de 64 px y el botón fijo abajo; en escritorio, el mapa lateral deja saltar a cualquier pantalla ya hecha y la revisión permite editar cada respuesta por separado. A cambio es la que más toques pide (6 pantallas con 3 preguntas, y crece con cada pregunta), se pierde la vista de conjunto hasta «Revisar» y en escritorio deja mucho espacio vacío alrededor de una sola pregunta.",
+      "width": 1440,
+      "height": 1500
+    }
+  ]
+}
