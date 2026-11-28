@@ -669,9 +669,11 @@ Deshabilitar únicamente la acción realmente pendiente y mantener su ancho esta
 - Los errores de campo conservan su explicación junto al campo. Los resultados de una
   acción usan el toast más una línea de estado junto a la acción (sección 12); nunca
   dependen solo del tiempo de vida del toast.
-- Usar las opciones globales: posición superior derecha, duración de 6 segundos y
+- Usar las opciones globales: posición inferior derecha, duración de 6 segundos y
   superficie `--popover`. No pasar colores, `fill`, posición o estilos por llamada; la
-  duración solo cambia en los errores, que quedan fijos (sección 12).
+  duración solo cambia en los errores, que duran 12 segundos (sección 12). Ningún toast
+  es fijo: con `duration: null` Sileo nunca programa el cierre y el toast sobrevivía a la
+  navegación durante minutos (corregido el 2026-11-28).
   Los tokens y ajustes responsive viven en `globals.css`, bajo `[data-pf-toaster]`.
 - El tema lo resuelven los tokens existentes, incluso con elección manual opuesta al
   sistema. No crear otro almacén de tema. Sileo inyecta su propio CSS: no duplicar su
@@ -681,6 +683,9 @@ Deshabilitar únicamente la acción realmente pendiente y mantener su ancho esta
   JavaScript visible. Skeleton y Spinner conservan el significado sin animación continua.
 - Las acciones dentro de un toast (`button`) son un atajo, nunca el único camino: Sileo
   las dibuja como un enlace dentro del botón del toast, y con teclado no son confiables.
+  Sileo 0.1.5 no tiene un botón de cierre propio y dibuja un solo `button`: si la llamada
+  no trae acción, `notifyActionResult` pone ahí «Cerrar»; si la trae, la acción ocupa ese
+  lugar y el toast se cierra solo, deslizando o al cambiar de ruta.
   La misma acción tiene que existir en la pantalla. No usar `promise` sin verificar antes
   teclado, anuncios y estados terminales del flujo.
 
@@ -717,7 +722,15 @@ puede hacer la persona ahora.** Un párrafo rojo suelto, largo o con jerga técn
 - No se usa `Alert` para resultados de acciones.
 - `notifyActionResult` es la única forma de emitir toasts de resultado. Recibe una clave
   por acción (por ejemplo `"draft-save"`), cierra el toast anterior de esa clave y deja
-  uno solo visible por acción.
+  uno solo visible por acción. Cada emisión pasa a Sileo un `id` propio derivado de la
+  clave (`draft-save#n`): claves distintas conviven en la pila y
+  `dismissActionResult(clave)` solo cierra el toast de esa clave. No se reutiliza la
+  clave como `id`: Sileo borra un `id` cerrado 600 ms después y se llevaría un toast
+  emitido justo después del cierre.
+- Al cambiar la ruta (`pathname`; los cambios de query no cuentan) `AppToaster` cierra
+  los toasts emitidos hace más de 2 segundos. Un resultado que anuncia su propia
+  navegación («Cuenta de candidato creada · Te llevamos a tu área de candidato») se
+  conserva en la ruta nueva.
 - La línea de estado (`ActionStatus`) va **junto a** la acción, dentro de un
   `ActionStatusSlot` que se renderiza siempre, aunque esté vacío, con alto reservado.
   Así un resultado que aparece o cambia nunca mueve el botón. En filas de acciones va a
@@ -749,7 +762,7 @@ puede hacer la persona ahora.** Un párrafo rojo suelto, largo o con jerga técn
 | Tipo | Cuándo | Duración |
 | --- | --- | --- |
 | `success` | Solo después de la confirmación real del backend | 6 s |
-| `error` | La acción falló o su resultado es incierto | Fijo (`duration: null`) hasta cerrarlo o hasta un nuevo intento |
+| `error` | La acción falló o su resultado es incierto | 12 s (`ERROR_DURATION_MS`), o hasta cerrarlo, un nuevo intento o un cambio de ruta |
 | `warning` | La acción se completó con una salvedad que la persona debe conocer | 6 s |
 | `info` | Información neutra sobre una acción (por ejemplo, nada que guardar) | 6 s |
 
@@ -807,8 +820,10 @@ la descripción dice explícitamente si reintentar es seguro.
   muestra la descripción solo al expandirse. Por eso cada resultado también queda en
   `ActionStatus`, con `role="status"` y texto completo, y el botón que originó la acción
   la referencia con `aria-describedby`.
-- El toast es un `<button>` sin cierre con Escape: los errores fijos se cierran con clic,
-  deslizando o con un nuevo intento. Ninguna acción queda disponible solo en el toast.
+- El toast es un `<button>` sin cierre con Escape: se cierra solo (6 s, o 12 s los
+  errores), con «Cerrar» (visible al expandirse), deslizando, con un nuevo intento o al
+  cambiar de ruta. Con teclado «Cerrar» no es confiable, por eso ningún toast es fijo.
+  Ninguna acción queda disponible solo en el toast.
 - El color nunca es el único portador del significado: ícono, título y texto cargan el
   mensaje completo.
 

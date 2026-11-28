@@ -45,7 +45,7 @@ it.each([
     .mockResolvedValueOnce({ok:false,reason:"version_conflict",reference:{status:412,code:"version_conflict"}});
   render(<LocalDraftForm />); review(); fireEvent.click(save());
   expect(await screen.findByRole("status")).toHaveTextContent("Resultado sin confirmar · ver aviso");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title, duration:null}));
+  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title, duration:12000, id:expect.stringMatching(/^draft-save#/)}));
   const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
   expect(container).toHaveTextContent("no se creará un duplicado");
   expect(container).toHaveTextContent("HTTP 500 · internal_error");
@@ -266,12 +266,14 @@ it("keeps published draft edits and reports missing labels without retry or fiel
   expect(status).toHaveTextContent("No se guardó · faltan datos para una vacante publicada");
   expect(status.closest("[data-pf-action-bar]")).toContainElement(save());
   expect(save()).toHaveAttribute("aria-describedby", "draft-save-status");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "La vacante está publicada", duration: null }));
+  // User (L1): this exact toast stayed on screen for more than 10 minutes; it now dismisses itself after 12 s.
+  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "La vacante está publicada", duration: 12000, id: expect.stringMatching(/^draft-save#/) }));
   const toast = vi.mocked(sileo.error).mock.calls.at(-1)![0];
   const { container } = render(<>{toast.description}</>);
   expect(container).toHaveTextContent("No puedes dejarla sin: Título, Ubicación, Otro requisito pendiente. Tus cambios siguen aquí.");
   expect(container).toHaveTextContent("HTTP 422 · publication_incomplete");
-  expect(toast.button).toBeUndefined();
+  // No retry shortcut: Sileo's only button slot carries the generic «Cerrar».
+  expect(toast.button?.title).toBe("Cerrar");
   expect(screen.queryByRole("button", { name: /Reintentar|Comprobar/ })).not.toBeInTheDocument();
   expect(sileo.success).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("tab", { name: "Información básica" }));

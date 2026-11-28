@@ -7,6 +7,9 @@ import { LogoutButton } from "@/features/identity/identity-states";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
 import { failureCopy as cvFailureCopy, failureStatus as cvFailureStatus } from "@/features/candidate-cvs/feedback";
 import { loadMeAction } from "@/features/identity/actions";
+import { useIdentity } from "@/features/identity/identity-session";
+import { applicationBadge, applicationLookupClient, refreshApplicationForJob, useApplicationForJob } from "@/features/candidate/saved/application-status";
+import { applicationHref } from "@/features/saved-vacancies/workspace/application-href";
 import type { IdentityResult } from "@/features/identity/model";
 import { loadCvsAction } from "@/features/candidate-cvs/actions";
 import type { CvFailure, CvLibrary } from "@/features/candidate-cvs/model";
@@ -100,6 +103,11 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   useEffect(() => { let active = true; void loadMeAction().catch(() => noResponse).then(result => { if (active) setIdentity(result); }); return () => { active = false; }; }, []);
   // Candidate-only reads are never made for company accounts or anonymous visitors.
   const candidate = identity?.ok && identity.data.role === "candidate" ? identity.data.user : null;
+  // Pre-check (S2): an applied candidate sees the result before step 1 instead of the 409 at submit. The skeleton stays
+  // while it runs so step 1 never flashes; a failed lookup opens the form and the 409 remains the final guard.
+  const [lookup] = useState(applicationLookupClient);
+  const existing = useApplicationForJob(job.id, lookup, !!candidate);
+  const session = useIdentity();
   useEffect(() => {
     if (!candidate) return;
     let active = true;
@@ -187,7 +195,12 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     key.current ??= crypto.randomUUID(); snapshot.current = body; setFailure(undefined); setNotice(undefined);
     try {
       const result = await submitApplicationAction(job.id, key.current, body).catch(() => noResponse);
-      if (result.ok) { setSuccess(true); notifyActionResult({ key: "application-submit", type: "success", title: "Postulación enviada", description: "Puedes consultarla en Mis postulaciones." }); return; }
+      if (result.ok) {
+        setSuccess(true); notifyActionResult({ key: "application-submit", type: "success", title: "Postulación enviada", description: "Puedes consultarla en Mis postulaciones." });
+        // The vacancy detail reads this through the session identity's cache; refresh it so going back shows «Ya te postulaste».
+        if (session.status === "ready" && session.result?.ok && session.result.data.role === "candidate") refreshApplicationForJob(session.result.data, job.id);
+        return;
+      }
       report(result);
       if (uncertain(result)) return;
       snapshot.current = null;
@@ -207,6 +220,8 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   }
   const applicationsLink = <Link href="/candidato/postulaciones" className={buttonVariants({ className: "min-h-10 w-full sm:w-auto" })}>Mis postulaciones</Link>;
   if (success) return <ResultCard title="Postulación enviada" state="Enviada" tone="success" description="El equipo recibió tu postulación. Puedes consultarla en Mis postulaciones.">{applicationsLink}</ResultCard>;
+  // A known application outranks any read failure: it is the answer to «can I apply here?».
+  if (existing.application) { const badge = applicationBadge(existing.application); return <ResultCard title="Ya te postulaste a esta vacante" state={badge.label} tone={badge.variant} description="Consulta el estado de tu postulación en Mis postulaciones."><Link href={applicationHref(existing.application.id)} className={buttonVariants({ className: "min-h-10 w-full sm:w-auto" })}>Ver mi postulación</Link></ResultCard>; }
   if (failure?.reason === "vacancy_unavailable" && failure.vacancy) return <UnavailableVacancyCard vacancy={failure.vacancy} />;
   if (failure?.reason === "already_applied") return <ResultCard title="Ya te postulaste a esta vacante" state="Ya enviada" tone="info" description="Consulta tu postulación en Mis postulaciones.">{applicationsLink}</ResultCard>;
   if (failure?.reason === "not_found") return <ResultCard title="Esta vacante ya no está disponible" state="No disponible" description="No puedes enviar una postulación a esta vacante. Puedes explorar otras oportunidades."><Link href="/vacantes" className={buttonVariants({ className: "min-h-10 w-full sm:w-auto" })}>Explorar vacantes</Link></ResultCard>;
@@ -215,7 +230,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   if ((identity.ok && identity.data.role === "recruiter") || failure?.reason === "wrong_role" || libraryError?.reason === "wrong_role") return <StateCard icon={Building2} tone="forbidden" title="Las postulaciones son para cuentas de candidato" description="Puedes explorar las vacantes o continuar en tu panel de empresa."><div className="flex flex-col items-center gap-2 sm:flex-row"><Link href="/empresa/dashboard" className={buttonVariants({ className: "min-h-10" })}>Ir a mi panel</Link><LogoutButton area="candidate" /></div></StateCard>;
   if (libraryError?.reason === "storage_unavailable") return <CvStorageUnavailable retry={() => void retryCvs()} pending={loading} status={<ActionStatus id="application-cvs-status" tone="error" text={cvFailureStatus(libraryError, cvFailureCopy(libraryError))} />} statusId="application-cvs-status" />;
   if (identity.ok && identity.data.role === null) return <ResultCard title="Completa tu cuenta para postularte" state="Cuenta pendiente" tone="review" description="Completa tu cuenta antes de postularte."><Link href="/candidato/ingresar" className={buttonVariants({ className: "min-h-10 w-full sm:w-auto" })}>Completar mi cuenta de candidato</Link></ResultCard>;
-  if (!candidate || !library || !screening) {
+  if (!candidate || !library || !screening || existing.pending) {
     if ((!failure || loading) && identity.ok) return <Loading step={step} questions={loadingQuestions.current} />;
     return <ResultCard title="No pudimos cargar la postulación" state="Error de carga" tone="danger" description="Tus datos siguen aquí. Puedes reintentar sin enviar una postulación."><ActionBar status={<ActionStatus id="application-read-status" tone="error" text={copy?.title ?? "No pudimos cargar tu cuenta"} />}><Button disabled={loading} aria-describedby="application-read-status" className="min-h-10 w-full sm:w-auto" onClick={() => void retryRead()}>{loading && <Spinner aria-hidden="true" data-icon="inline-start" />}Reintentar</Button></ActionBar></ResultCard>;
   }

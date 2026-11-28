@@ -27,7 +27,7 @@ it("emits one standard success toast containing title, description and Ver sitio
   const { unmount } = render(<SitePublication controller={controller} role="owner" company={{ name: "Nexo", logo_url: "https://example.com/logo.png" }} published={null} onState={onState} onConflict={vi.fn()} onNavigate={vi.fn()} />);
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Publicar" })));
   await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Publicar sitio" })));
-  expect(sileo.success).toHaveBeenCalledExactlyOnceWith({ title: "Sitio publicado", description: "Las personas que visiten tu dirección ya pueden ver esta versión.", button: { title: "Ver sitio", onClick: expect.any(Function) }, icon: expect.anything() });
+  expect(sileo.success).toHaveBeenCalledExactlyOnceWith({ id: expect.stringMatching(/^company-site-publication#/), title: "Sitio publicado", description: "Las personas que visiten tu dirección ya pueden ver esta versión.", button: { title: "Ver sitio", onClick: expect.any(Function) }, icon: expect.anything() });
   expect(sileo.error).not.toHaveBeenCalled(); expect(sileo.info).not.toHaveBeenCalled(); expect(sileo.warning).not.toHaveBeenCalled(); expect(onState).toHaveBeenCalledOnce();
   unmount(); controller.dispose();
 });

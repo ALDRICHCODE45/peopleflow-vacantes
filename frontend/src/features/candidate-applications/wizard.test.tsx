@@ -7,7 +7,7 @@ import { loadProfileAction } from "@/features/candidate/profile-actions";
 vi.mock("@/features/identity/actions", () => ({ loadMeAction: vi.fn() }));
 vi.mock("@/features/candidate-cvs/actions", () => ({ loadCvsAction: vi.fn() }));
 vi.mock("@/features/candidate-cvs/upload", () => ({ uploadCv: vi.fn() }));
-vi.mock("./actions", () => ({ loadScreeningAction: vi.fn(), submitApplicationAction: vi.fn() }));
+vi.mock("./actions", () => ({ loadScreeningAction: vi.fn(), submitApplicationAction: vi.fn(), loadApplicationsAction: vi.fn() }));
 vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoResource: vi.fn(() => ({ status: "success", data: { items: [{ id: "CA", name: "Canadá" }] }, retry: vi.fn() })) }));
 import { useGeoResource } from "@/features/geo/use-geo-catalog";
 vi.mock("next-auth/react", () => ({ signIn: vi.fn() }));
@@ -18,7 +18,7 @@ import { loadMeAction } from "@/features/identity/actions";
 import { loadCvsAction } from "@/features/candidate-cvs/actions";
 import { uploadCv } from "@/features/candidate-cvs/upload";
 import { cv, library } from "@/features/candidate-cvs/test-fixtures";
-import { loadScreeningAction, submitApplicationAction } from "./actions";
+import { loadApplicationsAction, loadScreeningAction, submitApplicationAction } from "./actions";
 import { CandidateApplicationWizard } from "./wizard";
 import { id, key, screening, submitted, questionId, optionId } from "./test-fixtures";
 const user = () => userEvent.setup();
@@ -30,6 +30,8 @@ beforeEach(() => {
   vi.mocked(loadCvsAction).mockResolvedValue({ ok: true, data: library });
   vi.mocked(loadScreeningAction).mockResolvedValue({ ok: true, data: screening });
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: true, data: submitted });
+  // The already-applied pre-check (wizard-precheck.test.tsx) finds nothing here.
+  vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: [], next_cursor: null } });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const restrictedJob = { id, title: "Backend Go", company: { name: "Acme" }, work_mode: "remote", remote_scope: { kind: "countries" as const, countries: [{ id: "MX", name: "México" }, { id: "CO", name: "Colombia" }] } };

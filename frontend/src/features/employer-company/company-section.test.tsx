@@ -57,7 +57,7 @@ it.each(["server_error", "no_response", "unrecognized_response"] as const)("show
   render(<CompanySection />); const user = await fill(); await user.click(screen.getByRole("button", {name:"Crear empresa"}));
   const status = await screen.findByRole("status");
   expect(status).toHaveTextContent("Resultado sin confirmar · ver aviso");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:kind === "server_error" ? "El servidor tuvo un problema" : kind === "no_response" ? "No hubo respuesta del servidor" : "No pudimos confirmar el resultado", duration:null}));
+  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:kind === "server_error" ? "El servidor tuvo un problema" : kind === "no_response" ? "No hubo respuesta del servidor" : "No pudimos confirmar el resultado", duration:12000}));
   const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
   expect(container).toHaveTextContent("podría haberse creado");
   expect(container).toHaveTextContent("HTTP 500 · internal_error");

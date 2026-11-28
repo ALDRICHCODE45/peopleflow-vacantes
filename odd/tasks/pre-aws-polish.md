@@ -1,0 +1,101 @@
+# Pre-AWS polish: sticky toast, «ya te postulaste», application flow redesign
+
+Problems the user found while testing the production preview, to fix before the AWS phase. Branch
+`fix/pre-aws-polish` (from main).
+
+## Specs
+
+- **S1** Sticky toast, verbatim (L1): «en la parte inferior derecha, aparece una notificacion: "La vacante esta
+  publicada" y te lo paso porque esa notificaicon NUNCA se quito, llevaba esa notificacion mas de 10 minutos y no se
+  quitaba, hay que revisar eso porque ahora que recuerdo, ese error ya tiene bastante» → toasts dismiss on their own
+  (and can be closed); find why this one never does.
+- **S2** Already applied, verbatim (L1): «estando en el perfil del candidato, yo ya estoy postulado a esta vacante, y el
+  estado es "En proceso" y cuando entro de nuevo al detalle de la vacante, me sigue apareciendo "Postularme" pero
+  realmente ya me postule, deberia decirme que ya me postule, me sigues (la mejor manera de ponerlo, no lo se pero hay
+  que ponerlo)» → the vacancy detail shows that the candidate already applied (and its status) instead of
+  «Postularme», with a way to see the application.
+- **S3** Application flow UI, verbatim (L1): «la UI del proceso de postulacion se me hace malisimaa, parece que la hicimos
+  al apuro, hay que hacerla bien hermano..» → redesign of /vacantes/[jobId]/postular (Datos → CV → Preguntas →
+  Resumen), design directions first.
+
+- **S4** Industry field, verbatim (L3): «en el paso 3 de 3 para crear la empresa, me pide la industria, pero hay dos
+  cosas que no me gustan: ?por que el select es el select nativo del navegador y no el que usamos de shadcn?? y hay que
+  poner muchas mas industrias hermano.» → the company step uses the design-system select (searchable combobox, since
+  the list grows) and the backend industry catalog gets many more entries.
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+| --- | --- | --- | --- |
+| P1 | S1 | Diagnose and fix the sticky toast | |
+| P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | |
+| P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | |
+| P4 | S4 | «Tu empresa» industry: the system's Select/Combobox instead of the native select, and a much larger industry catalog (backend) | |
+
+## Log
+
+- **L1** (2026-11-28) User, verbatim: «Bien hermano, todo funciona muy bien, lo probe todo y la verdad es que muy bien,
+  felicidades. ahora, antes de pasar a AWS, quisiera atacar ciertas problematicas que he encontrado en el sistema y
+  que quisiera tener arregladas antes de pasar a AWs. la primera: si te fijas en la imagen, en la parte inferior
+  derecha, aparece una notificacion: "La vacante esta publicada" y te lo paso porque esa notificaicon NUNCA se quito,
+  llevaba esa notificacion mas de 10 minutos y no se quitaba, hay que revisar eso porque ahora que recuerdo, ese error
+  ya tiene bastante, solamente que no te lo habia comentado. otra cosa: estando en el perfil del candidato, yo ya
+  estoy postulado a esta vacante, y el estado es "En proceso" y cuando entro de nuevo al detalle de la vacante, me
+  sigue apareciendo "Postularme" pero realmente ya me postule, deberia decirme que ya me postule, me sigues (la mejor
+  manera de ponerlo, no lo se pero hay que ponerlo). y otra cosa: la UI del proceso de postulacion se me hace
+  malisimaa, parece que la hicimos al apuro, hay que hacerla bien hermano..» Screenshots: /empresa/equipo with a red
+  «La vacante está publicada» toast bottom-right; candidate on /vacantes/01a13ce2…/ (Software Developer, Trust People
+  Company) still showing «Postularme»; /vacantes/01a13ce2…/postular with a plain «Postularme» header, «Datos → CV →
+  Preguntas → Resumen» text stepper, a thin progress bar and a «Datos» card with name and email.
+- **L2** (2026-11-28) Diagnosis (explorer). P1: every error toast is created with `duration: null`
+  (components/feedback/notify.ts:46) and Sileo 0.1.5 schedules no timer for null; its only dismiss is an
+  undiscoverable vertical swipe; the single AppToaster lives in the root layout with a module-singleton store, so the
+  toast survives navigation (raised on Entrega/Solicitud/draft save as 422 publication_incomplete, then seen on
+  /empresa/equipo). No re-emit loop. notify.ts never passes an id, so every toast shares «sileo-default» and the
+  per-key dismiss map is ineffective. P2: PublicApplyLink (detail aside, mobile bar, dashboard viewer, careers-site
+  visits) always shows «Postularme» for candidates; /v2/me/applications items carry vacancy.id and status;
+  applicationBadge and applicationHref exist; /postular has no pre-check (409 already_applied only at submit).
+  Agent decisions: P1 — errors get a long finite duration (12 s), toasts get their key as id, a visible close button
+  if Sileo supports it, and toasts clear on route change; update the rules doc (design rules :752). P2 — inside
+  PublicApplyLink, signed-in candidates look up their application for the job (paged loadApplicationsAction, by
+  vacancy id); found → «Ya te postulaste» badge with the status + «Ver mi postulación»; visitors, recruiters, loading
+  and lookup failures keep «Postularme»; /postular shows the already-applied result before step 1 too.
+- **L3** (2026-11-28) User, verbatim: «Una ultima cosa: en el paso 3 de 3 para crear la empresa, me pide la industria,
+  pero hay dos cosas que no me gustan: ?por que el select es el select nativo del navegador y no el que usamos de
+  shadcn?? y hay que poner muchas mas industrias hermano.» Screenshot: «Tu empresa» step with RFC and a native
+  «Selecciona una industria» select. embedded-auth merged to local main (3adeeec4) with the user's approval; this
+  branch must be rebased on it before P4 (the company step lives there).
+
+- **L4** (2026-11-28) Backend industry intake: table `industries` (00001), id slug + label_es/label_en + sort_order +
+  active; GET /industries lists active ordered by sort_order; companies.industry_id FK, not editable after creation;
+  adding/reordering is safe, ids never change. Agent approved the backend's 47-entry catalog (38 new, 4 relabels:
+  retail «Comercio al por menor», hospitality «Hotelería y turismo», finance «Servicios financieros», technology
+  «Tecnologías de la información»; alphabetical, «Otro» last) as additive migration 00070. Dev has 4 leftover test
+  industries active (integration-test-industry etc.): untouched until the user decides. Application flow: three
+  directions committed 28a870f6 (01 one page + sticky summary, 02 stepper + vacancy card, 03 one question at a time);
+  the user dismissed the choice questionnaire — pending their pick.
+- **L5** (2026-11-28) User, verbatim: «No tienes razon, te mande por el canvan que implementes la opcion 1, pero si, vamos
+  a probar mejor por la opcion 2.» → I had missed the canvas handoff for 01; the user now chooses
+  `design/application-flow/02-pasos-con-tarjeta-de-vacante.html` (stepper + vacancy card). Handoff in progress; P3
+  implementation starts after the P1/P2 worker finishes (same wizard files).
+- **L6** (2026-11-28) A late canvas handoff for 01 arrived after the user chose 02; asked, the user confirmed «02 · Pasos
+  con tarjeta de vacante». 01 is not implemented.
+- **L7** (2026-11-28) Verification of local main after the embedded-auth merge (3adeeec4, temp worktree): typecheck
+  ok, lint 0 errors, suite 13534 passed / 3 failed — all in features/jobs/requestPath.test.ts, which embedded-auth A4.3
+  broke (it removed the hosted sign-up fetch from CandidateAuthControls and the guard test still pins it; the test was
+  outside the scoped runs). Build failed only because the temp worktree has no env files (PEOPLEFLOW_API_BASE_URL
+  evaluated while collecting /api/auth page data); to re-check in this worktree, which has them. Plan: after the P1/P2
+  worker finishes, rebase this branch on main, fix requestPath.test.ts (drop CandidateAuthControls from the fetch
+  allowlist; the «Crear cuenta» test becomes «sign-up goes through server actions, no client fetch») and the two toast
+  tests outside the P1 worker's surfaces, then run the full suite and build here. main must not be pushed until then.
+- **L8** (2026-11-28) Backend industries migration 00070 ready on feat/industries-catalog (12d06a2a + review test fix;
+  review passed; not in main): GET /industries returns the 47 approved entries in order, «Otro» last; up/down/re-up
+  tested, down blocked atomically if a company uses a new industry; 136 packages, vet clean. Dev DB still at 69; the
+  backend applies 00070 once the user approves the merge. Frontend P4 (combobox) can proceed against the larger list.
+- **L9** (2026-11-28) Backend merged feat/industries-catalog to local main (3c6b21a2, user-approved) and applied 00070
+  on dev (version 70). Dev GET /industries returns 51: the 47 plus 4 leftover test industries with sort_order 0 that
+  appear FIRST («B», «WS2DB», «T9», «Test»; 38 test companies use three of them); the backend recommended
+  deactivating them to the user. P4 unblocked.
+- **L10** (2026-11-28) Fix branch rebased on main (embedded-auth) and verified in this worktree (env present):
+  typecheck 0 errors, lint 0 errors (13 known warnings), full Vitest 13580 passed / 2 skipped, production build ok.
+  Contents ready to merge: P1 toast fix, P2 «Ya te postulaste», requestPath guard fix for embedded auth.
