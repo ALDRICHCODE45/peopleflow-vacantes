@@ -122,3 +122,10 @@ Problems the user found while testing the production preview, to fix before the 
   next cursor, which replaces the list (no previous, no position, no total shown). Decision: «Sí, antes de AWS
   (recomendado)».
 
+- **L15** (2026-11-28) Backend intake (no backend change needed): GET /v2/jobs keyset pagination, limit 1–50, opaque
+  cursor bound to the chosen sort (recent | salary_desc | salary_asc), response {items, next_cursor, total{count,
+  capped}}; total exact with all filters up to 1000 (capped=true beyond), computed in the same query; no prev_cursor;
+  page/offset discouraged (scans, shifting items). Agent decision: frontend-only pagination — «Anterior / Siguiente»,
+  «Página X de Y» (Y = ceil(count/limit), «de N+» when capped), «Mostrando a–b de N» («1,000+» when capped), cursor
+  stack carried in the URL so links and back/forward work; any filter or sort change resets to page 1; no jump to an
+  arbitrary page.
