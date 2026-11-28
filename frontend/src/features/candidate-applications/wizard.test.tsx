@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 vi.mock("@/features/candidate/profile-actions", () => ({ loadProfileAction: vi.fn() }));
@@ -107,16 +107,19 @@ it.each(["paused", "closed"] as const)("replaces screening with the %s StateCard
   expect(screen.getByRole("link", { name: "Ver otras vacantes" })).toHaveAttribute("href", "/vacantes");
   expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
 });
-it("disables submission after the vacancy stops accepting applications", async () => {
+it("replaces the summary with the closed state after the vacancy stops accepting applications", async () => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "vacancy_not_accepting_applications", reference: { status: 409 } });
   mount(); await toSummary();
   await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
-  expect(await screen.findByText("Esta vacante dejó de recibir postulaciones.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Enviar postulación" })).toBeDisabled();
+  expect(await screen.findByText(/^Esta vacante dejó de recibir postulaciones\./)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Enviar postulación" })).toBeNull();
   expect(screen.getByRole("link", { name: "Ver otras vacantes" })).toHaveAttribute("href", "/vacantes");
 });
 const mount = () => render(<CandidateApplicationWizard job={{ id, title: "Backend Go", company: { name: "Acme" } }} />);
-async function toCv() { await screen.findByDisplayValue("Ana Pérez"); await user().click(screen.getByRole("button", { name: "Continuar" })); await screen.findByRole("radio", { name: cv.name }); }
+// P3 (design/application-flow/02): Datos is a read-only list under «Tus datos»; summary and questions have new headings.
+const identityShown = () => screen.findByRole("heading", { name: "Tus datos" });
+const stepCard = () => document.querySelector<HTMLElement>("[data-pf-application-step]")!;
+async function toCv() { await identityShown(); await user().click(screen.getByRole("button", { name: "Continuar" })); await screen.findByRole("radio", { name: cv.name }); }
 async function toQuestions() { await toCv(); await user().click(screen.getByRole("radio", { name: cv.name })); await user().click(screen.getByRole("button", { name: "Continuar" })); }
 async function toSummary() { await toQuestions(); fireEvent.change(screen.getByLabelText("Cuéntanos tu experiencia"), { target: { value: "Experiencia Go" } }); await user().click(screen.getByRole("radio", { name: "Inmediata" })); await user().click(screen.getByRole("button", { name: "Continuar" })); }
 it("mirrors the Datos card slots and two identity fields while initially loading", async () => {
@@ -126,13 +129,13 @@ it("mirrors the Datos card slots and two identity fields while initially loading
   const card = container.querySelector('[data-slot="card"]')!;
   expect(card).not.toBeNull();
   for (const slot of ["card-header", "card-title", "card-description", "card-content", "card-footer"]) expect(card.querySelector(`[data-slot="${slot}"]`)).not.toBeNull();
-  expect(card.querySelectorAll('[data-slot="field"]')).toHaveLength(2);
+  expect(card.querySelectorAll("dl > div")).toHaveLength(2);
   expect(card).toHaveAttribute("aria-hidden", "true");
   expect(screen.getByRole("status")).toHaveTextContent("Cargando postulación");
   const slots = (root: Element) => Array.from(root.querySelectorAll('[data-slot^="card-"]')).map(node => node.getAttribute("data-slot"));
   const skeletonSlots = slots(card);
   finish({ ok: true, data: { role: "candidate", user: { id, full_name: "Ana Pérez", email: "ana@example.test" } } });
-  await screen.findByDisplayValue("Ana Pérez");
+  await identityShown();
   expect(slots(container.querySelector('[data-slot="card"]')!)).toEqual(skeletonSlots);
 });
 it("mirrors the previous question controls while changed questions are being loaded", async () => {
@@ -153,7 +156,7 @@ it("mirrors the previous question controls while changed questions are being loa
 });
 it("separates wizard back/continue actions without reserving a result slot before an action result", async () => {
   const { container } = mount();
-  await screen.findByDisplayValue("Ana Pérez");
+  await identityShown();
   expect(container.querySelector('[data-pf-action-status-slot]')).toBeNull();
   expect(screen.getByRole("button", { name: "Continuar" })).toHaveClass("bg-primary", "w-full", "sm:w-auto");
   await toCv();
@@ -218,20 +221,20 @@ it("blocks recruiter and unregistered identities", async () => {
   expect(await screen.findByRole("link", { name: "Completar mi cuenta de candidato" })).toHaveAttribute("href", "/candidato/ingresar");
 });
 it("renders readonly identity, mandatory CV, required answers, counter and exact summary/submit", async () => {
-  mount(); expect(await screen.findByDisplayValue("Ana Pérez")).toHaveAttribute("readonly"); expect(screen.getByDisplayValue("ana@example.test")).toHaveAttribute("readonly");
+  mount(); await identityShown(); expect(within(stepCard()).getByText("Ana Pérez").tagName).toBe("DD"); expect(within(stepCard()).getByText("ana@example.test").tagName).toBe("DD"); expect(within(stepCard()).queryByRole("textbox")).toBeNull();
   await toCv(); await user().click(screen.getByRole("button", { name: "Continuar" })); expect(await screen.findByText("Elige un CV para continuar.")).toBeVisible();
   await user().click(screen.getByRole("radio", { name: cv.name })); await user().click(screen.getByRole("button", { name: "Continuar" }));
   await user().click(screen.getByRole("button", { name: "Continuar" })); expect(screen.getByLabelText("Cuéntanos tu experiencia")).toHaveFocus();
   const input = screen.getByLabelText("Cuéntanos tu experiencia"); expect(input).toHaveAttribute("maxlength", "4000");
   fireEvent.change(input, { target: { value: "Experiencia Go" } }); expect(screen.getByText("14 de 2000 caracteres")).toBeVisible();
   await user().click(screen.getByRole("radio", { name: "Inmediata" })); await user().click(screen.getByRole("button", { name: "Continuar" }));
-  expect(screen.getByRole("heading", { name: "Resumen" })).toBeVisible(); expect(screen.getByText("Experiencia Go")).toBeVisible(); expect(screen.getByText(cv.name)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Revisa y envía" })).toBeVisible(); expect(screen.getByText("Experiencia Go")).toBeVisible(); expect(within(stepCard()).getByText(cv.name)).toBeVisible();
   await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
   expect(submitApplicationAction).toHaveBeenCalledWith(id, expect.stringMatching(/^[\da-f-]{36}$/), { cv_id: cv.id, questionnaire_revision: screening.questionnaire_revision, answers: [{ question_id: id, text: "Experiencia Go" }, { question_id: questionId, option_id: optionId }] });
   const sent = await screen.findByRole("heading", { name: "Postulación enviada" });
   expect(sent).toBeVisible();
   expect(sent.closest('[data-slot="card"]')?.querySelector('[data-slot="card-header"] [data-slot="badge"]')).toHaveTextContent("Enviada");
-  expect(screen.getByRole("link", { name: "Mis postulaciones" })).toHaveAttribute("href", "/candidato/postulaciones");
+  expect(screen.getByRole("link", { name: "Ver mi postulación" })).toHaveAttribute("href", `/candidato/postulaciones?postulacion=${submitted.id}`);
 });
 it.each(["a".repeat(1999) + "😀", "😀".repeat(2000)])("accepts and submits a 2000-code-point answer (%#)", async answer => {
   mount(); await toQuestions();
@@ -349,7 +352,7 @@ it("keeps the actual vacancy and company next to the final submission, not just 
   expect(footer).not.toHaveTextContent("Salario no publicado"); // This prop carries no salary projection.
 });
 it("skips empty questions", async () => {
-  vi.mocked(loadScreeningAction).mockResolvedValue({ ok: true, data: { ...screening, questions: [] } }); mount(); await toCv(); await user().click(screen.getByRole("radio", { name: cv.name })); await user().click(screen.getByRole("button", { name: "Continuar" })); expect(screen.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  vi.mocked(loadScreeningAction).mockResolvedValue({ ok: true, data: { ...screening, questions: [] } }); mount(); await toCv(); await user().click(screen.getByRole("radio", { name: cv.name })); await user().click(screen.getByRole("button", { name: "Continuar" })); expect(screen.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
 });
 it.each(["no_response", "server_error", "unrecognized_response"] as const)("explicitly retries %s with the same key and body", async reason => {
   vi.mocked(submitApplicationAction).mockResolvedValueOnce({ ok: false, reason, reference: {} }).mockResolvedValueOnce({ ok: true, data: submitted });
@@ -366,7 +369,7 @@ it("reloads changed questions preserving CV and rotates the key", async () => {
   mount(); await toSummary(); vi.mocked(loadScreeningAction).mockResolvedValue({ ok: true, data: { ...screening, questionnaire_revision: "revision-2" } });
   await user().click(screen.getByRole("button", { name: "Enviar postulación" })); expect(await screen.findByText("Las preguntas cambiaron. Revisa tus respuestas.")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Cuéntanos tu experiencia"), { target: { value: "Actualizada" } }); await user().click(screen.getByRole("radio", { name: "Inmediata" })); await user().click(screen.getByRole("button", { name: "Continuar" }));
-  expect(screen.getByText(cv.name)).toBeVisible(); await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
+  expect(within(stepCard()).getByText(cv.name)).toBeVisible(); await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
   const calls = vi.mocked(submitApplicationAction).mock.calls; expect(calls[1][1]).not.toBe(calls[0][1]); expect(calls[1][2]).toMatchObject({ questionnaire_revision: "revision-2", cv_id: cv.id });
 });
 it("returns to questions, not an empty summary, after a failed changed-question reload", async () => {
@@ -374,11 +377,11 @@ it("returns to questions, not an empty summary, after a failed changed-question 
   vi.mocked(loadScreeningAction).mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} }).mockResolvedValueOnce({ ok: true, data: { ...screening, questionnaire_revision: "revision-2" } });
   await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
   await user().click(await screen.findByRole("button", { name: "Reintentar" }));
-  expect(await screen.findByRole("heading", { name: "Preguntas" })).toBeVisible(); expect(screen.queryByRole("button", { name: "Enviar postulación" })).toBeNull(); expect(submitApplicationAction).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole("heading", { name: "Preguntas de Acme" })).toBeVisible(); expect(screen.queryByRole("button", { name: "Enviar postulación" })).toBeNull(); expect(submitApplicationAction).toHaveBeenCalledTimes(1);
 });
 it.each(["invalid_request", "idempotency_conflict", "invalid_idempotency_key", "idempotency_key_required", "forbidden"] as const)("retains a persistent %s result without automatic retry", async reason => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason, reference: {} }); mount(); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
-  expect(submitApplicationAction).toHaveBeenCalledTimes(1); expect(screen.getByRole("status")).toBeVisible(); expect(screen.getByRole("heading", { name: "Resumen" })).toBeVisible(); expect(screen.getByText("Experiencia Go")).toBeVisible();
+  expect(submitApplicationAction).toHaveBeenCalledTimes(1); expect(screen.getByRole("status")).toBeVisible(); expect(screen.getByRole("heading", { name: "Revisa y envía" })).toBeVisible(); expect(screen.getByText("Experiencia Go")).toBeVisible();
 });
 it("offers sign-in after a submit session expires", async () => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount(); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" })); expect(await screen.findByRole("button", { name: "Ingresar como candidato" })).toBeVisible();

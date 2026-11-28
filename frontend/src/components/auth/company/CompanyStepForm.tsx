@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDownIcon, CircleAlertIcon, ShieldCheckIcon } from "lucide-react";
+import { CircleAlertIcon, ShieldCheckIcon } from "lucide-react";
 import { SessionProvider, useSession } from "next-auth/react";
 import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { completeCompanyStepAction, loadCompanyStepAction } from "@/features/employer-company/company-step-actions";
 import { FULL_NAME_ERROR, type CompanyStepFieldErrors, type CompanyStepLoad, type CompanyStepResult } from "@/features/employer-company/company-step";
+import { IndustryCombobox } from "@/features/employer-company/industry-combobox";
 import { validateCompany } from "@/features/employer-company/validation";
 import { EMPLOYER_COMPANY_STEP } from "@/features/identity/employer-onboarding";
 import { normalizedName, validName } from "@/features/identity/model";
@@ -15,13 +16,15 @@ import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Spinner } from "../../ui/spinner";
-import { AUTH_FOCUS_RING, AUTH_LINK_CLASS, AuthAlert } from "../auth-alert";
+import { AUTH_LINK_CLASS, AuthAlert } from "../auth-alert";
 import { AuthHeading } from "../auth-heading";
 import styles from "../login-screen.module.css";
 import { navigateTo } from "../sign-in/navigate";
 import { COMPANY_FIELD_ERRORS, COMPANY_STEP_ALERTS, COMPANY_STEP_COPY as COPY, type CompanyStepAlertKind } from "./copy";
 
 const FIELD_CLASS = "h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
+/** FIELD_CLASS on the combobox box: same height, border, radius and type as the other auth fields (48 px ≥ 44 on phone). */
+const COMBOBOX_FIELD_CLASS = "h-12 rounded-2xl border-border bg-background [&_input]:h-full [&_input]:px-4 [&_input]:text-[15px] [&_input]:text-foreground [&_input]:placeholder:text-muted-foreground/70";
 const DASHBOARD = "/empresa/dashboard";
 const LOGIN = `/empresa/login?callbackUrl=${encodeURIComponent(EMPLOYER_COMPANY_STEP)}`;
 const LOGOUT = "/api/auth/cognito/logout";
@@ -66,6 +69,8 @@ function CompanyStep() {
   const [name, setName] = React.useState("");
   const [rfc, setRfc] = React.useState("");
   const [industryId, setIndustryId] = React.useState("");
+  /** Bumped to remount the industry field with no leftover filter or highlight (industry_unavailable). */
+  const [industryReset, setIndustryReset] = React.useState(0);
   const [website, setWebsite] = React.useState("");
   const [errors, setErrors] = React.useState<CompanyStepFieldErrors>({});
   const [alertKind, setAlertKind] = React.useState<CompanyStepAlertKind | null>(null);
@@ -77,7 +82,7 @@ function CompanyStep() {
     fullName: React.useRef<HTMLInputElement>(null),
     name: React.useRef<HTMLInputElement>(null),
     rfc: React.useRef<HTMLInputElement>(null),
-    industryId: React.useRef<HTMLSelectElement>(null),
+    industryId: React.useRef<HTMLInputElement>(null),
     website: React.useRef<HTMLInputElement>(null),
     alert: React.useRef<HTMLDivElement>(null),
   };
@@ -153,6 +158,10 @@ function CompanyStep() {
       case "industry_unavailable":
         lock.current = false;
         setPending(false);
+        // L26: the catalog changed under us. Clear the choice so a retry cannot resend it, and reload the list.
+        setIndustryId("");
+        setIndustryReset((value) => value + 1);
+        void reloadIndustries();
         return showFieldErrors({ industryId: COMPANY_FIELD_ERRORS.industryUnavailable });
       case "candidate_account":
       case "email_in_use":
@@ -168,6 +177,12 @@ function CompanyStep() {
         setAlertKind("network");
         return requestFocus("alert");
     }
+  }
+
+  /** Refreshes only the catalog; any other answer keeps the form and its current list. */
+  async function reloadIndustries() {
+    const next = await loadCompanyStepAction().catch((): CompanyStepLoad => ({ kind: "unavailable" }));
+    if (next.kind === "ready") setLoad(next);
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -273,16 +288,10 @@ function CompanyStep() {
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={ids.industryId} className="text-[13px] font-medium text-foreground">{COPY.industryLabel}</Label>
-            <div className="relative">
-              <select ref={refs.industryId as React.Ref<HTMLSelectElement>} id={ids.industryId} name="industryId"
-                value={industryId} onChange={(event) => setIndustryId(event.target.value)} disabled={pending}
-                aria-required="true" aria-invalid={invalid("industryId")} aria-describedby={describedBy("industryId", false)}
-                className={`${FIELD_CLASS} appearance-none pr-11 ${AUTH_FOCUS_RING}`}>
-                <option value="">{COPY.industryPlaceholder}</option>
-                {load.industries.map((item) => <option key={item.id} value={item.id}>{item.label_es}</option>)}
-              </select>
-              <ChevronDownIcon aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            </div>
+            <IndustryCombobox key={industryReset} inputRef={refs.industryId as React.Ref<HTMLInputElement>} id={ids.industryId}
+              industries={load.industries} value={industryId} onChange={setIndustryId} disabled={pending}
+              required invalid={invalid("industryId")} describedBy={describedBy("industryId", false)}
+              placeholder={COPY.industryPlaceholder} className={COMBOBOX_FIELD_CLASS} />
             {errors.industryId && <ErrorText id={ids.error("industryId")}>{errors.industryId}</ErrorText>}
           </div>
 

@@ -1,18 +1,21 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Upload } from "lucide-react";
+import { Download, FileText, Upload } from "lucide-react";
 import { ChoiceList } from "@/components/ui/choice-list";
 import { FileField } from "@/components/ui/file-field";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { ActionBar, ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { loadCvsAction } from "@/features/candidate-cvs/actions";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { uploadCv } from "@/features/candidate-cvs/upload";
-import { uploadValidation, type CvFailure, type CvLibrary } from "@/features/candidate-cvs/model";
+import { cvRowActions, uploadValidation, type Cv, type CvFailure, type CvLibrary } from "@/features/candidate-cvs/model";
+import { FileTile } from "@/features/candidate/cvs/library";
+import { formatSize, formatWord, LONG_DATE, SHORT_DATE } from "@/features/candidate/cvs/format";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
 import { failureCopy, failureStatus, uncertain } from "@/features/candidate-cvs/feedback";
 export function CvPicker({ library, selected, onSelect, onLibrary, error, onBusy, onWrongRole }: {
@@ -72,6 +75,7 @@ export function CvPicker({ library, selected, onSelect, onLibrary, error, onBusy
       notifyActionResult({ key: "apply-cv-upload", type: "error", ...copy, reference: { ...result.reference, at: new Date().toISOString() } });
     }
   }
+  const chosen = library.items.find(cv => cv.id === selected);
   const uploadDisabled = busy || needsCheck || library.items.length >= library.limits.max_cvs;
   const accept = `${library.limits.content_types.join(",")},.pdf,.docx`;
   const limitsHint = `PDF o Word (.docx), hasta ${library.limits.max_bytes / 1024 / 1024} MB. ${library.items.length} de ${library.limits.max_cvs} CVs en tu biblioteca. Cada postulación conserva su copia.`;
@@ -82,10 +86,14 @@ export function CvPicker({ library, selected, onSelect, onLibrary, error, onBusy
       {library.items.length === 0 ? <SectionEmpty icon={FileText} tone="empty" title="Todavía no tienes un CV"
         description="Sube tu CV para completar esta postulación. Se agregará a tu biblioteca y quedará seleccionado para esta vacante."
         primaryAction={{ label: "Subir CV", disabled: busy || needsCheck, onClick: () => nativeInput()?.click() }} /> : <FieldDescription>Elige un CV de tu biblioteca. Es obligatorio.</FieldDescription>}
-      <Field data-invalid={!!error}>
-        {library.items.length > 0 && <ChoiceList legend="CV de tu biblioteca" hideLegend disabled={busy} error={error} value={selected || null} onValueChange={onSelect}
-          options={library.items.map(cv => ({ value: cv.id, title: cv.name, leading: <FileText /> }))} />}
-      </Field>
+      {library.items.length > 0 && <div className="grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1fr)_240px]">
+        <Field data-invalid={!!error} className="min-w-0">
+          <ChoiceList legend="CV de tu biblioteca" hideLegend disabled={busy} error={error} value={selected || null} onValueChange={onSelect}
+            options={library.items.map(cv => ({ value: cv.id, title: cv.name, leading: <FileTile cv={cv} size="detail" />,
+              meta: <><span className="tabular-nums">{formatWord(cv)} · {formatSize(cv.size)} · Subido el {SHORT_DATE.format(new Date(cv.uploaded_at))}</span>{cv.in_use && <Badge variant="success" dot>En uso</Badge>}</> }))} />
+        </Field>
+        {chosen && <ChosenCv cv={chosen} />}
+      </div>}
     </FieldSet>
     <Field ref={box} data-invalid={!!fileError} data-disabled={uploadDisabled}>
       {library.items.length === 0 ? <>
@@ -98,4 +106,19 @@ export function CvPicker({ library, selected, onSelect, onLibrary, error, onBusy
       <ActionBar status={status ? <ActionStatus id="apply-cv-upload-status" tone={status.tone} text={status.text} /> : null}>{needsCheck ? <Button ref={checkButton} variant="outline" className="min-h-10" disabled={busy} aria-describedby="apply-cv-upload-status" onClick={() => void checkLibrary()}>{busy && <Spinner aria-hidden="true" data-icon="inline-start" />}Comprobar biblioteca</Button> : busy && <Spinner aria-label="Subiendo CV" />}</ActionBar>
     </Field>
   </FieldGroup>;
+}
+
+/** «CV elegido» (design/application-flow/02): the metadata of the chosen CV and a way to open it before sending. */
+function ChosenCv({ cv }: { cv: Cv }) {
+  const [download] = cvRowActions(cv);
+  return <section aria-labelledby="apply-cv-chosen" className="flex min-w-0 flex-col gap-3 rounded-[18px] bg-muted/60 p-4 ring-1 ring-inset ring-border">
+    <h3 id="apply-cv-chosen" className="text-[13px] leading-[18px] font-semibold">CV elegido</h3>
+    <div className="flex min-w-0 items-center gap-3"><FileTile cv={cv} size="detail" /><p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{cv.name}</p></div>
+    <dl className="flex flex-col gap-2">
+      <div><dt className="text-xs leading-4 text-muted-foreground">Formato y peso</dt><dd className="text-[13px] leading-[18px] font-medium tabular-nums">{formatWord(cv)} · {formatSize(cv.size)}</dd></div>
+      <div><dt className="text-xs leading-4 text-muted-foreground">Subido</dt><dd className="text-[13px] leading-[18px] font-medium">{LONG_DATE.format(new Date(cv.uploaded_at))}</dd></div>
+      <div><dt className="text-xs leading-4 text-muted-foreground">Uso</dt><dd className="text-[13px] leading-[18px] font-medium">{cv.in_use ? <Badge variant="success" dot>En uso</Badge> : "Sin enviar todavía"}</dd></div>
+    </dl>
+    <Button nativeButton={false} role="link" render={<a href={download.href} />} variant="outline" className="min-h-11 w-full sm:min-h-10" aria-label={`Descargar ${cv.name}`}><Download aria-hidden="true" data-icon="inline-start" />{download.label}</Button>
+  </section>;
 }

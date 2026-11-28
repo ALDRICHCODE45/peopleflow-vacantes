@@ -16,7 +16,6 @@ type VacancyApplicationShellProps = {
 };
 
 export function VacancyApplicationShell({
-  job,
   children,
 }: VacancyApplicationShellProps) {
   return (
@@ -25,10 +24,6 @@ export function VacancyApplicationShell({
         <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground md:text-3xl">
           Postularme
         </h1>
-        <p className="font-heading text-lg font-semibold text-foreground">
-          {job.title}
-        </p>
-        <p className="text-sm text-muted-foreground">{job.company.name}</p>
       </header>
 
       {children}
