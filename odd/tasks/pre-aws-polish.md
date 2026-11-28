@@ -78,3 +78,5 @@ Problems the user found while testing the production preview, to fix before the 
   a probar mejor por la opcion 2.» → I had missed the canvas handoff for 01; the user now chooses
   `design/application-flow/02-pasos-con-tarjeta-de-vacante.html` (stepper + vacancy card). Handoff in progress; P3
   implementation starts after the P1/P2 worker finishes (same wizard files).
+- **L6** (2026-11-28) A late canvas handoff for 01 arrived after the user chose 02; asked, the user confirmed «02 · Pasos
+  con tarjeta de vacante». 01 is not implemented.
