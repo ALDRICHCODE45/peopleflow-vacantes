@@ -18,6 +18,11 @@ Problems the user found while testing the production preview, to fix before the 
   al apuro, hay que hacerla bien hermano..» → redesign of /vacantes/[jobId]/postular (Datos → CV → Preguntas →
   Resumen), design directions first.
 
+- **S4** Industry field, verbatim (L3): «en el paso 3 de 3 para crear la empresa, me pide la industria, pero hay dos
+  cosas que no me gustan: ?por que el select es el select nativo del navegador y no el que usamos de shadcn?? y hay que
+  poner muchas mas industrias hermano.» → the company step uses the design-system select (searchable combobox, since
+  the list grows) and the backend industry catalog gets many more entries.
+
 ## Tasks
 
 | ID | Specs | Route | Commit |
@@ -25,6 +30,7 @@ Problems the user found while testing the production preview, to fix before the 
 | P1 | S1 | Diagnose and fix the sticky toast | |
 | P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | |
 | P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | |
+| P4 | S4 | «Tu empresa» industry: the system's Select/Combobox instead of the native select, and a much larger industry catalog (backend) | |
 
 ## Log
 
@@ -54,3 +60,9 @@ Problems the user found while testing the production preview, to fix before the 
   PublicApplyLink, signed-in candidates look up their application for the job (paged loadApplicationsAction, by
   vacancy id); found → «Ya te postulaste» badge with the status + «Ver mi postulación»; visitors, recruiters, loading
   and lookup failures keep «Postularme»; /postular shows the already-applied result before step 1 too.
+- **L3** (2026-11-28) User, verbatim: «Una ultima cosa: en el paso 3 de 3 para crear la empresa, me pide la industria,
+  pero hay dos cosas que no me gustan: ?por que el select es el select nativo del navegador y no el que usamos de
+  shadcn?? y hay que poner muchas mas industrias hermano.» Screenshot: «Tu empresa» step with RFC and a native
+  «Selecciona una industria» select. embedded-auth merged to local main (3adeeec4) with the user's approval; this
+  branch must be rebased on it before P4 (the company step lives there).
+
