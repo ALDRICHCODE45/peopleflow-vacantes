@@ -16,7 +16,6 @@ type VacancyApplicationShellProps = {
 };
 
 export function VacancyApplicationShell({
-  job,
   children,
 }: VacancyApplicationShellProps) {
   return (
