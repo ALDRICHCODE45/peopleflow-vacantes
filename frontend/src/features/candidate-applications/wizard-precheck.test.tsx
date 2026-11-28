@@ -53,7 +53,7 @@ it.each([
   expect(card.querySelector('[data-slot="card-header"] [data-slot="badge"]')).toHaveTextContent(label);
   expect(screen.getByRole("link", { name: "Ver mi postulación" })).toHaveAttribute("href", `/candidato/postulaciones?postulacion=${key}`);
   expect(screen.getByRole("link", { name: "Ver mi postulación" })).toHaveClass("bg-primary", "w-full", "sm:w-auto");
-  expect(screen.queryByDisplayValue("Ana Pérez")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Tus datos" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
   expect(submitApplicationAction).not.toHaveBeenCalled();
 });
@@ -64,7 +64,7 @@ it("keeps the loading skeleton while the pre-check is pending, never flashing st
   await waitFor(() => expect(loadCvsAction).toHaveBeenCalled());
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(screen.getByRole("status")).toHaveTextContent("Cargando postulación");
-  expect(screen.queryByDisplayValue("Ana Pérez")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Tus datos" })).toBeNull();
 });
 it.each([
   ["no application for this vacancy", () => vi.mocked(loadApplicationsAction).mockResolvedValue(none)],
@@ -72,7 +72,7 @@ it.each([
 ] as const)("opens step 1 after %s", async (_, arrange) => {
   arrange();
   mount();
-  expect(await screen.findByDisplayValue("Ana Pérez")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Tus datos" })).toBeVisible();
   expect(screen.queryByText("Ya te postulaste a esta vacante")).toBeNull();
 });
 it.each([
@@ -88,7 +88,7 @@ it.each([
 it("refreshes the vacancy detail's lookup after a successful submit, so returning shows «Ya te postulaste»", async () => {
   session.current = { status: "ready", result: { ok: true, data: { ...candidate } } };
   render(<><PublicApplyLink jobId={id} /><CandidateApplicationWizard job={job} /></>);
-  await screen.findByDisplayValue("Ana Pérez");
+  await screen.findByRole("heading", { name: "Tus datos" });
   expect(screen.getByRole("link", { name: "Postularme" })).toBeVisible();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Continuar" }));
@@ -100,6 +100,8 @@ it("refreshes the vacancy detail's lookup after a successful submit, so returnin
   vi.mocked(loadApplicationsAction).mockResolvedValue(applied("submitted"));
   await user.click(screen.getByRole("button", { name: "Enviar postulación" }));
   expect(await screen.findByRole("heading", { name: "Postulación enviada" })).toBeVisible();
-  expect(await screen.findByRole("link", { name: "Ver mi postulación" })).toHaveAttribute("href", `/candidato/postulaciones?postulacion=${key}`);
+  // P3: the sent state has its own «Ver mi postulación» beside the detail's link; both open the same application.
+  await waitFor(() => expect(screen.getAllByRole("link", { name: "Ver mi postulación" })).toHaveLength(2));
+  for (const link of screen.getAllByRole("link", { name: "Ver mi postulación" })) expect(link).toHaveAttribute("href", `/candidato/postulaciones?postulacion=${key}`);
   expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
 });
