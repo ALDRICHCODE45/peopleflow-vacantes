@@ -74,3 +74,7 @@ Problems the user found while testing the production preview, to fix before the 
   industries active (integration-test-industry etc.): untouched until the user decides. Application flow: three
   directions committed 28a870f6 (01 one page + sticky summary, 02 stepper + vacancy card, 03 one question at a time);
   the user dismissed the choice questionnaire — pending their pick.
+- **L5** (2026-11-28) User, verbatim: «No tienes razon, te mande por el canvan que implementes la opcion 1, pero si, vamos
+  a probar mejor por la opcion 2.» → I had missed the canvas handoff for 01; the user now chooses
+  `design/application-flow/02-pasos-con-tarjeta-de-vacante.html` (stepper + vacancy card). Handoff in progress; P3
+  implementation starts after the P1/P2 worker finishes (same wizard files).
