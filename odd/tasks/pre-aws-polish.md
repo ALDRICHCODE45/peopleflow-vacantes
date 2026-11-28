@@ -80,3 +80,11 @@ Problems the user found while testing the production preview, to fix before the 
   implementation starts after the P1/P2 worker finishes (same wizard files).
 - **L6** (2026-11-28) A late canvas handoff for 01 arrived after the user chose 02; asked, the user confirmed «02 · Pasos
   con tarjeta de vacante». 01 is not implemented.
+- **L7** (2026-11-28) Verification of local main after the embedded-auth merge (3adeeec4, temp worktree): typecheck
+  ok, lint 0 errors, suite 13534 passed / 3 failed — all in features/jobs/requestPath.test.ts, which embedded-auth A4.3
+  broke (it removed the hosted sign-up fetch from CandidateAuthControls and the guard test still pins it; the test was
+  outside the scoped runs). Build failed only because the temp worktree has no env files (PEOPLEFLOW_API_BASE_URL
+  evaluated while collecting /api/auth page data); to re-check in this worktree, which has them. Plan: after the P1/P2
+  worker finishes, rebase this branch on main, fix requestPath.test.ts (drop CandidateAuthControls from the fetch
+  allowlist; the «Crear cuenta» test becomes «sign-up goes through server actions, no client fetch») and the two toast
+  tests outside the P1 worker's surfaces, then run the full suite and build here. main must not be pushed until then.
