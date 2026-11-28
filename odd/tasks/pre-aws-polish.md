@@ -41,3 +41,16 @@ Problems the user found while testing the production preview, to fix before the 
   «La vacante está publicada» toast bottom-right; candidate on /vacantes/01a13ce2…/ (Software Developer, Trust People
   Company) still showing «Postularme»; /vacantes/01a13ce2…/postular with a plain «Postularme» header, «Datos → CV →
   Preguntas → Resumen» text stepper, a thin progress bar and a «Datos» card with name and email.
+- **L2** (2026-11-28) Diagnosis (explorer). P1: every error toast is created with `duration: null`
+  (components/feedback/notify.ts:46) and Sileo 0.1.5 schedules no timer for null; its only dismiss is an
+  undiscoverable vertical swipe; the single AppToaster lives in the root layout with a module-singleton store, so the
+  toast survives navigation (raised on Entrega/Solicitud/draft save as 422 publication_incomplete, then seen on
+  /empresa/equipo). No re-emit loop. notify.ts never passes an id, so every toast shares «sileo-default» and the
+  per-key dismiss map is ineffective. P2: PublicApplyLink (detail aside, mobile bar, dashboard viewer, careers-site
+  visits) always shows «Postularme» for candidates; /v2/me/applications items carry vacancy.id and status;
+  applicationBadge and applicationHref exist; /postular has no pre-check (409 already_applied only at submit).
+  Agent decisions: P1 — errors get a long finite duration (12 s), toasts get their key as id, a visible close button
+  if Sileo supports it, and toasts clear on route change; update the rules doc (design rules :752). P2 — inside
+  PublicApplyLink, signed-in candidates look up their application for the job (paged loadApplicationsAction, by
+  vacancy id); found → «Ya te postulaste» badge with the status + «Ver mi postulación»; visitors, recruiters, loading
+  and lookup failures keep «Postularme»; /postular shows the already-applied result before step 1 too.
