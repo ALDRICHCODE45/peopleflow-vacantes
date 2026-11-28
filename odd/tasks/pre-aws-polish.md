@@ -35,7 +35,7 @@ Problems the user found while testing the production preview, to fix before the 
 | P1 | S1 | Diagnose and fix the sticky toast | b9ea808b (rebased) |
 | P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | 53d8c954 (rebased) |
 | P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | 28a870f6 (designs), 5d141d89 |
-| P5 | S5 | Real pagination on the candidate /vacantes list (branch feat/jobs-pagination) | |
+| P5 | S5 | Real pagination on the candidate /vacantes list (branch feat/jobs-pagination) | fc867524 |
 | P4 | S4 | «Tu empresa» industry: the system's Select/Combobox instead of the native select, and a much larger industry catalog (backend) | frontend 208ce9ad; backend 3c6b21a2 |
 
 ## Log
@@ -129,3 +129,10 @@ Problems the user found while testing the production preview, to fix before the 
   «Página X de Y» (Y = ceil(count/limit), «de N+» when capped), «Mostrando a–b de N» («1,000+» when capped), cursor
   stack carried in the URL so links and back/forward work; any filter or sort change resets to page 1; no jump to an
   arbitrary page.
+- **L16** (2026-11-28) P5 fc867524: server-rendered pagination on /vacantes — «Anterior»/«Siguiente» with rel prev/next,
+  «Página X de Y» («de Y+» when capped), «Mostrando a–b de N vacantes» (es-MX, «1,000+» when capped), position line
+  above the list that takes focus after a page change; URL `pagina=N&previo=…&cursor=…` (≤ 9 previous cursors, beyond
+  that «Primera página»); filters/sort reset to page 1; stale cursor (backend 400 invalid_request) → page 1 with a
+  notice; old `cursor`-only links redirect to pagina=2; page keys never reach /v2/jobs (found and fixed in
+  listRelatedJobs). Unit 3527 pass; vacantes-a11y e2e 24/24; vacantes.spec 26 pass / 8 fail in non-pagination tests
+  expecting old copy (empty state, «Quitar filtros», quick chip, timeout alert) — baseline run on main to classify.
