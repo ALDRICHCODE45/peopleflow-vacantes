@@ -66,3 +66,11 @@ Problems the user found while testing the production preview, to fix before the 
   «Selecciona una industria» select. embedded-auth merged to local main (3adeeec4) with the user's approval; this
   branch must be rebased on it before P4 (the company step lives there).
 
+- **L4** (2026-11-28) Backend industry intake: table `industries` (00001), id slug + label_es/label_en + sort_order +
+  active; GET /industries lists active ordered by sort_order; companies.industry_id FK, not editable after creation;
+  adding/reordering is safe, ids never change. Agent approved the backend's 47-entry catalog (38 new, 4 relabels:
+  retail «Comercio al por menor», hospitality «Hotelería y turismo», finance «Servicios financieros», technology
+  «Tecnologías de la información»; alphabetical, «Otro» last) as additive migration 00070. Dev has 4 leftover test
+  industries active (integration-test-industry etc.): untouched until the user decides. Application flow: three
+  directions committed 28a870f6 (01 one page + sticky summary, 02 stepper + vacancy card, 03 one question at a time);
+  the user dismissed the choice questionnaire — pending their pick.
