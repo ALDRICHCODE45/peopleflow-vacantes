@@ -70,12 +70,13 @@ describe("public v2 contract", () => {
     const raw = "q=Go&location=CDMX&work_mode=remote&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&cursor=opaque&currency=MXN&salary_min=1e3&language=EN&seniority=mid&employment_type=contract&limit=900";
     const query = parseJobsQuery(raw);
     const url = buildJobsUrl(query);
-    expect(url).toBe("/vacantes?q=Go&work_mode=remote&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&cursor=opaque");
+    expect(url).toBe("/vacantes?q=Go&work_mode=remote&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&pagina=2&cursor=opaque");
     expect(parseJobsQuery("work_mode=bad&contract_type=bad&professional_area=bad&work_schedule=full_time&work_schedule=part_time")).toEqual({});
     const fetchMock = vi.fn().mockResolvedValue(response({ items: [listItem(vacancyDetail)], next_cursor: null }));
     vi.stubGlobal("fetch", fetchMock);
     expect((await listJobs(query)).ok).toBe(true);
-    expect(fetchMock.mock.calls[0][0]).toBe(`http://127.0.0.1:8080/v2/jobs${url.slice("/vacantes".length)}`);
+    // Page state is URL-only: the API receives the filters and the current cursor.
+    expect(fetchMock.mock.calls[0][0]).toBe(`http://127.0.0.1:8080/v2/jobs${url.slice("/vacantes".length).replace("&pagina=2", "")}`);
   });
   it("decodes v2 detail and preserves 400/404 classifications", async () => {
     const fetchMock = vi.fn().mockResolvedValue(response(vacancyDetail));

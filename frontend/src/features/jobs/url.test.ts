@@ -8,7 +8,7 @@ const valueOf = (url: string, key: string) => new URLSearchParams(url.split("?")
 
 describe("canonical v2 public query", () => {
   it("serializes exactly six filters in fixed order, then the opaque cursor", () => {
-    expect(buildJobsUrl({ ...filters, cursor: "opaque" })).toBe(`/vacantes?${raw}&cursor=opaque`);
+    expect(buildJobsUrl({ ...filters, cursor: "opaque" })).toBe(`/vacantes?${raw}&pagina=2&cursor=opaque`);
     expect(buildJobsUrl({})).toBe("/vacantes");
   });
   it("omits unknown, obsolete, invalid, empty and repeated values", () => {
@@ -57,7 +57,7 @@ describe("public salary filter in the URL", () => {
   const units = "salary_currency=MXN&salary_period=monthly&salary_basis=gross";
   it("serializes amounts then currency, period and basis after the six filters and before the cursor", () => {
     expect(buildJobsUrl({ q: "Go", professional_area: "engineering", salary_min: "30000", salary_max: "40000", salary_currency: "USD", salary_period: "yearly", salary_basis: "net", cursor: "c" }))
-      .toBe("/vacantes?q=Go&professional_area=engineering&salary_min=30000&salary_max=40000&salary_currency=USD&salary_period=yearly&salary_basis=net&cursor=c");
+      .toBe("/vacantes?q=Go&professional_area=engineering&salary_min=30000&salary_max=40000&salary_currency=USD&salary_period=yearly&salary_basis=net&pagina=2&cursor=c");
   });
   it("accepts one end alone in either direction", () => {
     expect(parseJobsQuery(`salary_min=30000&${units}`)).toEqual({ salary_min: "30000", salary_currency: "MXN", salary_period: "monthly", salary_basis: "gross" });
@@ -93,7 +93,7 @@ describe("public salary filter in the URL", () => {
     expect(buildFilterCommitUrl(current, { salary_min: "", salary_max: "" })).toBe("/vacantes?q=Go");
   });
   it("keeps sort in the URL only when it is not the default, and falls back to recent when invalid", () => {
-    expect(buildJobsUrl({ q: "Go", sort: "salary_desc", cursor: "c" })).toBe("/vacantes?q=Go&sort=salary_desc&cursor=c");
+    expect(buildJobsUrl({ q: "Go", sort: "salary_desc", cursor: "c" })).toBe("/vacantes?q=Go&sort=salary_desc&pagina=2&cursor=c");
     expect(buildJobsUrl({ sort: "recent" })).toBe("/vacantes");
     expect(parseJobsQuery("sort=salary_asc")).toEqual({ sort: "salary_asc" });
     for (const bad of ["recent", "SALARY_DESC", "price", ""]) expect(parseJobsQuery(`sort=${bad}`)).toEqual({});
@@ -105,6 +105,6 @@ describe("public salary filter in the URL", () => {
     const current = "/vacantes?q=Go&work_mode=remote&sort=salary_desc&cursor=old";
     expect(buildFilterCommitUrl(current, { sort: "salary_asc" })).toBe("/vacantes?q=Go&work_mode=remote&sort=salary_asc");
     expect(buildFilterCommitUrl(current, { sort: "recent" })).toBe("/vacantes?q=Go&work_mode=remote");
-    expect(buildNextJobsUrl("/vacantes?sort=salary_desc", "next")).toBe("/vacantes?sort=salary_desc&cursor=next");
+    expect(buildNextJobsUrl("/vacantes?sort=salary_desc", "next")).toBe("/vacantes?sort=salary_desc&pagina=2&cursor=next");
   });
 });

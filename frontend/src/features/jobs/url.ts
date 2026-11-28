@@ -9,13 +9,31 @@ type MultiKey = (typeof MULTI_KEYS)[number];
 export const SALARY_AMOUNT_KEYS = ["salary_min", "salary_max"] as const;
 export const SALARY_UNIT_KEYS = ["salary_currency", "salary_period", "salary_basis"] as const;
 const SALARY_KEYS = [...SALARY_AMOUNT_KEYS, ...SALARY_UNIT_KEYS] as const;
-const SINGLE_KEYS = ["q", "applicant_country", "work_schedule", "contract_type", "professional_area", ...SALARY_KEYS, "years_of_experience", "education_level", "sort", "cursor"] as const;
+const SINGLE_KEYS = ["q", "applicant_country", "work_schedule", "contract_type", "professional_area", ...SALARY_KEYS, "years_of_experience", "education_level", "sort", "pagina", "cursor"] as const;
 type SingleKey = (typeof SINGLE_KEYS)[number];
-export type JobsQueryKey = MultiKey | SingleKey;
+/**
+ * Page state (URL-only, never sent to `GET /v2/jobs`): `pagina` is the page
+ * number, `previo` the ordered cursors of the previous pages (page 2 first) and
+ * `cursor` the current page's cursor, the only one the API receives. Page 1
+ * carries none of them; a cursor without `pagina` (the old «Ver más» links) is
+ * page 2.
+ */
+const PAGE_STACK_KEY = "previo";
+/**
+ * URL bound: at most this many previous cursors travel (≈300 bytes each), the
+ * most recent ones. From a page deeper than the window, «Anterior» walks back
+ * through the kept cursors; once they run out it cannot rebuild the page before
+ * and the controls offer the first page instead. Browser back/forward is
+ * unaffected (every page is its own history entry).
+ */
+export const MAX_PREVIOUS_CURSORS = 9;
+export type JobsQueryKey = MultiKey | SingleKey | typeof PAGE_STACK_KEY;
 // Scalar inputs remain accepted for existing single-value links and callers.
-export type JobsQuery = Partial<Record<SingleKey, string> & Record<MultiKey, string | readonly string[]>>;
-export type JobsFilterPatch = Omit<JobsQuery, "cursor">;
-const ORDER: readonly JobsQueryKey[] = ["q", ...MULTI_KEYS, "applicant_country", "work_schedule", "contract_type", "professional_area", ...SALARY_KEYS, "years_of_experience", "education_level", "sort", "cursor"];
+export type JobsQuery = Partial<Record<SingleKey, string> & Record<MultiKey | typeof PAGE_STACK_KEY, string | readonly string[]>>;
+export type JobsFilterPatch = Omit<JobsQuery, "cursor" | "pagina" | typeof PAGE_STACK_KEY>;
+/** Keys that position the list rather than filter it. */
+export const PAGE_KEYS: readonly string[] = ["pagina", PAGE_STACK_KEY, "cursor"];
+const ORDER: readonly JobsQueryKey[] = ["q", ...MULTI_KEYS, "applicant_country", "work_schedule", "contract_type", "professional_area", ...SALARY_KEYS, "years_of_experience", "education_level", "sort", "pagina", PAGE_STACK_KEY, "cursor"];
 /** Public listing orders (`sort` of `GET /v2/jobs`). `recent` is the default and never travels in the URL. */
 export const JOBS_SORTS = ["recent", "salary_desc", "salary_asc"] as const;
 export type JobsSort = (typeof JOBS_SORTS)[number];
@@ -33,7 +51,8 @@ export function selectedValues(value: string | readonly string[] | undefined): r
 function validState(value: string) { return stateCodeSchema.safeParse(value).success && Number(value) >= 1 && Number(value) <= 32; }
 function canonicalValue(key: JobsQueryKey, value: string): string | undefined {
   if (key === "q") return value.trim() || undefined;
-  if (key === "cursor") return value || undefined;
+  if (key === "cursor" || key === PAGE_STACK_KEY) return value || undefined;
+  if (key === "pagina") return /^[1-9]\d{0,3}$/.test(value) && value !== "1" ? value : undefined;
   // Default order omitted; an unknown order falls back to it instead of breaking the page.
   if (key === "sort") return value !== "recent" && (JOBS_SORTS as readonly string[]).includes(value) ? value : undefined;
   // Codes stay opaque; as with geography, catalog membership is server-owned.
@@ -62,41 +81,62 @@ function canonicalSalary(query: JobsQuery): JobsQuery {
   for (const key of SALARY_UNIT_KEYS) out[key] = query[key] ?? DEFAULT_SALARY_UNITS[key];
   return out;
 }
-export function parseJobsQuery(query: string): JobsQuery {
-  const params = new URLSearchParams(query);
+/**
+ * Page state is canonical only on top of a cursor: without one the page is 1
+ * and nothing travels; with one the page is at least 2 and only the most
+ * recent previous cursors that page can have (`pagina - 2`, at most
+ * MAX_PREVIOUS_CURSORS) are kept, in order.
+ */
+function canonicalPage(query: JobsQuery): JobsQuery {
+  const out: JobsQuery = { ...query };
+  delete out.pagina;
+  delete out[PAGE_STACK_KEY];
+  if (out.cursor === undefined) return out;
+  const page = Number(query.pagina ?? 2);
+  out.pagina = String(page);
+  const keep = Math.min(MAX_PREVIOUS_CURSORS, page - 2);
+  const stack = selectedValues(query[PAGE_STACK_KEY]);
+  if (keep > 0 && stack.length) out[PAGE_STACK_KEY] = stack.slice(-keep);
+  return out;
+}
+/** One canonical query from raw values per key (a single key counts only with exactly one value). */
+function canonicalize(values: (key: JobsQueryKey) => readonly string[]): JobsQuery {
   const parsed: JobsQuery = {};
   for (const key of MULTI_KEYS) {
-    const values = [...new Set(params.getAll(key).filter(value => canonicalValue(key, value) !== undefined))];
-    if (values.length) parsed[key] = values;
+    const kept = [...new Set(values(key).filter(value => canonicalValue(key, value) !== undefined))];
+    if (kept.length) parsed[key] = kept;
   }
   for (const key of SINGLE_KEYS) {
-    const values = params.getAll(key);
-    if (values.length !== 1) continue;
-    const value = canonicalValue(key, values[0]);
+    const raw = values(key);
+    if (raw.length !== 1) continue;
+    const value = canonicalValue(key, raw[0]);
     if (value !== undefined) parsed[key] = value;
   }
-  return canonicalSalary(parsed);
+  // Cursors are opaque and ordered: no deduplication.
+  const stack = values(PAGE_STACK_KEY).filter(value => canonicalValue(PAGE_STACK_KEY, value) !== undefined);
+  if (stack.length) parsed[PAGE_STACK_KEY] = stack;
+  return canonicalPage(canonicalSalary(parsed));
+}
+function serialize(query: JobsQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of ORDER) for (const value of selectedValues(query[key])) params.append(key, value);
+  return params;
+}
+export function parseJobsQuery(query: string): JobsQuery {
+  const params = new URLSearchParams(query);
+  return canonicalize(key => params.getAll(key));
 }
 export function buildJobsUrl(query: JobsQuery): string {
-  const params = new URLSearchParams();
-  const salary: JobsQuery = {};
-  for (const key of SALARY_KEYS) {
-    const values = selectedValues(query[key]);
-    const value = values.length === 1 ? canonicalValue(key, values[0]) : undefined;
-    if (value !== undefined) salary[key] = value;
-  }
-  const canonical: JobsQuery = { ...query };
-  for (const key of SALARY_KEYS) delete canonical[key];
-  Object.assign(canonical, canonicalSalary(salary));
-  for (const key of ORDER) {
-    const values = selectedValues(canonical[key]);
-    if ((SINGLE_KEYS as readonly string[]).includes(key) && values.length !== 1) continue;
-    for (const value of new Set(values)) {
-      const canonical = canonicalValue(key, value);
-      if (canonical !== undefined) params.append(key, canonical);
-    }
-  }
+  const params = serialize(canonicalize(key => selectedValues(query[key])));
   return params.size ? `/vacantes?${params}` : "/vacantes";
+}
+/** Canonical `GET /v2/jobs` search (`""` or `"?..."`): the filters and the current cursor, without the URL-only page state. */
+export function buildJobsApiSearch(query: JobsQuery): string {
+  const canonical = canonicalize(key => selectedValues(query[key]));
+  delete canonical.pagina;
+  delete canonical[PAGE_STACK_KEY];
+  const params = serialize(canonical);
+  return params.size ? `?${params}` : "";
 }
 export function isCanonicalJobsQuery(query: string): boolean {
   const raw = new URLSearchParams(query);
@@ -105,8 +145,12 @@ export function isCanonicalJobsQuery(query: string): boolean {
 }
 export function buildFilterCommitUrl(currentUrl: string, patch: JobsFilterPatch): string {
   const parsed = parseJobsQuery(currentUrl.split("?")[1] ?? "");
-  return buildJobsUrl({ ...parsed, ...patch, cursor: undefined });
+  return buildJobsUrl({ ...parsed, ...patch, cursor: undefined, pagina: undefined, [PAGE_STACK_KEY]: undefined });
 }
+/** The page after the current one: the current cursor (if any) joins the stack and `cursor` becomes the next one. */
 export function buildNextJobsUrl(currentUrl: string, cursor: string): string {
-  return buildJobsUrl({ ...parseJobsQuery(currentUrl.split("?")[1] ?? ""), cursor });
+  const current = parseJobsQuery(currentUrl.split("?")[1] ?? "");
+  const page = current.cursor === undefined ? 1 : Number(current.pagina);
+  const stack = page >= 2 ? [...selectedValues(current[PAGE_STACK_KEY]), current.cursor as string] : [];
+  return buildJobsUrl({ ...current, pagina: String(page + 1), [PAGE_STACK_KEY]: stack, cursor });
 }

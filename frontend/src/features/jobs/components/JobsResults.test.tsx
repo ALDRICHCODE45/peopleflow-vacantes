@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 const reload = vi.hoisted(() => ({ reloadPage: vi.fn() }));
 vi.mock("./reload-page", () => reload);
 import "@testing-library/jest-dom/vitest";
@@ -72,20 +72,62 @@ describe("JobsResults v2 composition", () => {
     expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
     expect(container.querySelector('.lucide-search-x')).not.toBeNull();
   });
-  it("preserves every active filter and opaque cursor on the next link only", () => {
+  it("page 1 shows Siguiente (rel=next, every filter and the opaque cursor) only when there is a next cursor", () => {
     const query = { q: "Go", state: ["09", "14"], work_mode: "hybrid", work_schedule: "full_time", contract_type: "indefinite", professional_area: "technology_systems" };
     const { rerender } = render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: "opaque a+b/c=" } }} query={query} />);
-    const link = screen.getByRole("link", { name: "Ver más vacantes" });
-    expect(link).toHaveAttribute("href", "/vacantes?q=Go&state=09&state=14&work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&cursor=opaque+a%2Bb%2Fc%3D");
-    expect(link).toHaveAttribute("data-jobs-next-link", "true");
+    expect(screen.queryByText(/Ver más vacantes/)).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
+    const link = within(nav).getByRole("link", { name: /Siguiente/ });
+    expect(link).toHaveAttribute("href", "/vacantes?q=Go&state=09&state=14&work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&pagina=2&cursor=opaque+a%2Bb%2Fc%3D");
+    expect(link).toHaveAttribute("rel", "next");
+    expect(link).toHaveAttribute("data-jobs-page-link", "true");
+    expect(link).toHaveClass("min-h-11");
     // Punctual pending cue inside the action, shown only while the island marks it busy.
     const spinner = link.querySelector('[data-slot="spinner"]')!;
     expect(spinner).toHaveAttribute("aria-hidden", "true");
-    expect(spinner).toHaveAttribute("data-icon", "inline-start");
-    expect(spinner).toHaveClass("hidden", "group-aria-busy/next:block");
-    expect(link).toHaveClass("group/next");
+    expect(spinner).toHaveClass("hidden", "group-aria-busy/page:block");
+    expect(link).toHaveClass("group/page");
+    // Page 1 has no previous page: a disabled button, never a link.
+    expect(within(nav).queryByRole("link", { name: /Anterior/ })).toBeNull();
+    expect(within(nav).getByRole("button", { name: /Anterior/ })).toBeDisabled();
+    expect(nav).toHaveTextContent("Página 1");
     rerender(<JobsResults result={listOf([listItem(vacancyDetail)])} query={query} />);
-    expect(screen.queryByRole("link", { name: "Ver más vacantes" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Paginación de vacantes" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Siguiente/ })).toBeNull();
+  });
+  it("page N shows Anterior (rel=prev) popping the cursor stack, position above and controls below", () => {
+    const items = Array.from({ length: 20 }, (_, index) => listItem({ ...vacancyDetail, id: `${vacancyDetail.id.slice(0, -2)}${String(index).padStart(2, "0")}` }));
+    const { container } = render(<JobsResults result={{ ok: true, data: { items, next_cursor: "c4", total: { count: 137, capped: false } } }} query={{ q: "Go", pagina: "3", previo: ["c2"], cursor: "c3" }} />);
+    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
+    const previous = within(nav).getByRole("link", { name: /Anterior/ });
+    expect(previous).toHaveAttribute("href", "/vacantes?q=Go&pagina=2&cursor=c2");
+    expect(previous).toHaveAttribute("rel", "prev");
+    expect(within(nav).getByRole("link", { name: /Siguiente/ })).toHaveAttribute("href", "/vacantes?q=Go&pagina=4&previo=c2&previo=c3&cursor=c4");
+    expect(nav).toHaveTextContent("Página 3 de 7");
+    expect(nav).toHaveTextContent("Mostrando 41–60 de 137 vacantes");
+    const position = container.querySelector("[data-jobs-position]")!;
+    expect(position).toHaveTextContent("Página 3 de 7 · Mostrando 41–60 de 137 vacantes");
+    expect(position).toHaveAttribute("tabindex", "-1");
+    // Position line before the list, controls after it.
+    const list = screen.getByRole("list", { name: "Listado de vacantes" });
+    expect(position.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("capped totals read «de Y+» and «1,000+»", () => {
+    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: "c2", total: { count: 1000, capped: true } } }} query={{}} />);
+    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
+    expect(nav).toHaveTextContent("Página 1 de 50+");
+    expect(nav).toHaveTextContent("Mostrando 1–1 de 1,000+ vacantes");
+  });
+  it("beyond the kept cursor window offers the first page instead of a wrong Anterior", () => {
+    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: null } }} query={{ pagina: "12", cursor: "c12" }} />);
+    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
+    expect(within(nav).queryByRole("link", { name: /Anterior/ })).toBeNull();
+    expect(within(nav).getByRole("link", { name: /Primera página/ })).toHaveAttribute("href", "/vacantes");
+  });
+  it("shows a short notice when a stale page link was reset to page 1", () => {
+    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: "c2" } }} query={{ q: "Go" }} notice="stale-cursor" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Ese enlace de resultados ya no era válido; te mostramos la primera página.");
   });
   it("stays server-rendered without transport, cache or prototype enrichment", () => {
     const source = readFileSync(join(process.cwd(), "src/features/jobs/components/JobsResults.tsx"), "utf8");

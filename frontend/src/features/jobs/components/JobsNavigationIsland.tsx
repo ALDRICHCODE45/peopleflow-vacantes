@@ -15,7 +15,8 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, WORK_SCHEDULE_OPTIONS } from "../drafts/ui/draft-labels";
-import { buildFilterCommitUrl, JOBS_SORTS, jobsSortOf, selectedValues, type JobsQuery, type JobsFilterPatch, type JobsSort } from "../url";
+import { buildFilterCommitUrl, JOBS_SORTS, jobsSortOf, PAGE_KEYS, selectedValues, type JobsQuery, type JobsFilterPatch, type JobsSort } from "../url";
+import { requestJobsPageFocus } from "./JobsPagePosition";
 import type { PublicJobsTotal } from "../types";
 import { JobsGeoFields, JobsFilterChips, useJobsGeo } from "./JobsGeoFilters";
 import { CLEAR_SALARY_FILTER, hasSalaryFilter, JobsSalaryFilter, JobsSalaryFilterChip, validateSalaryFilter, type SalaryErrors } from "./JobsSalaryFilter";
@@ -55,7 +56,10 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     if (submitter) submitter.disabled = true;
     link?.setAttribute("aria-busy", "true");
     setPending({ routeKey, submitter, link });
-    startTransition(() => router.push(url));
+    // A page link scrolls to the results and focuses its position line (JobsPagePosition), not the top of the page.
+    const pageLink = link?.dataset.jobsPageLink !== undefined;
+    if (pageLink) requestJobsPageFocus();
+    startTransition(() => pageLink ? router.push(url, { scroll: false }) : router.push(url));
   }
   function submitterOf(event: React.SyntheticEvent): HTMLButtonElement | null {
     return event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter as HTMLButtonElement | null : null;
@@ -65,7 +69,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     const form = event.currentTarget;
     const patch: JobsFilterPatch = form.dataset.navIntent === "search" ? {} : { ...draft };
     for (const [key, value] of new FormData(form).entries()) {
-      if (typeof value === "string" && key !== "cursor") patch[key as keyof JobsFilterPatch] = value;
+      if (typeof value === "string" && !PAGE_KEYS.includes(key)) patch[key as keyof JobsFilterPatch] = value;
     }
     if (form.dataset.navIntent !== "search") {
       const salary = validateSalaryFilter(patch);
@@ -92,7 +96,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   function handleRootClickCapture(event: React.MouseEvent<HTMLDivElement>) {
     const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
     const href = anchor?.getAttribute("href");
-    if (!anchor || !href || (query && anchor.dataset.jobsNextLink === undefined)) return;
+    if (!anchor || !href || (query && anchor.dataset.jobsPageLink === undefined)) return;
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || anchor.target || anchor.hasAttribute("download")) return;
     event.preventDefault();
     startNavigation(href, null, anchor);
@@ -103,8 +107,8 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   if (query === undefined) return <div onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture}>{status}{children}</div>;
 
   const excludesLegacy = Boolean(query.work_schedule || query.contract_type || query.professional_area || selectedValues(query.state).length || selectedValues(query.municipality).length || selectedValues(query.language).length || hasSalaryFilter(query));
-  const activeCount = Object.entries(query).filter(([key]) => key !== "cursor" && key !== "sort" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).length, 0) + Number(hasSalaryFilter(query));
-  const draftCount = Object.entries(draft).filter(([key]) => key !== "cursor" && key !== "sort" && key !== "q" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).filter(Boolean).length, 0) + Number(hasSalaryFilter(draft));
+  const activeCount = Object.entries(query).filter(([key]) => !PAGE_KEYS.includes(key) && key !== "sort" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).length, 0) + Number(hasSalaryFilter(query));
+  const draftCount = Object.entries(draft).filter(([key]) => !PAGE_KEYS.includes(key) && key !== "sort" && key !== "q" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).filter(Boolean).length, 0) + Number(hasSalaryFilter(draft));
   const filterFields = (idPrefix: string) => <FieldGroup className="gap-4">
     <FieldSet><FieldLegend variant="label"><MapPinIcon aria-hidden="true" className="inline size-4" /> Ubicación y modalidad</FieldLegend><FieldGroup><JobsGeoFields idPrefix={idPrefix} query={draft} onChange={updateDraft} geo={geo} /></FieldGroup></FieldSet>
     <Separator />
@@ -172,7 +176,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           <div data-jobs-results aria-busy={pending ? true : undefined} className="relative min-w-0">
             <div className={cn("flex min-w-0 flex-col gap-2 transition-opacity motion-reduce:transition-none", replacingResults && "opacity-50")}>{children}</div>
             {/* Sticky so a long list still shows it mid-viewport; never blocks the results.
-                The next-page link shows its own spinner instead (JobsResults). */}
+                Page links show their own spinner instead (JobsResults). */}
             {replacingResults && <div data-jobs-results-pending className="pointer-events-none absolute inset-0 flex items-start justify-center">
               <div className="sticky top-1/2 mt-16 rounded-full bg-card p-3 shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10">
                 <Spinner aria-hidden="true" className="size-6 text-muted-foreground" />
@@ -214,7 +218,7 @@ export function jobsTotalLabel(total: PublicJobsTotal): string {
 
 /** Quick chips are the modality only; the schedule («Jornada») lives in the filter panel. */
 const QUICK_FILTERS = [
-  { label: "Todas", patch: { ...CLEAR_SALARY_FILTER, ...CLEAR_PROFILE_FILTERS, q: "", state: [], municipality: [], applicant_country: "", work_mode: [], work_schedule: "", contract_type: "", professional_area: "" }, isActive: (query: JobsQuery) => Object.keys(query).every(key => key === "sort") },
+  { label: "Todas", patch: { ...CLEAR_SALARY_FILTER, ...CLEAR_PROFILE_FILTERS, q: "", state: [], municipality: [], applicant_country: "", work_mode: [], work_schedule: "", contract_type: "", professional_area: "" }, isActive: (query: JobsQuery) => Object.keys(query).every(key => key === "sort" || PAGE_KEYS.includes(key)) },
   { label: "Presencial", patch: { work_mode: "onsite" }, isActive: (query: JobsQuery) => selectedValues(query.work_mode).includes("onsite") },
   { label: "Híbrido", patch: { work_mode: "hybrid" }, isActive: (query: JobsQuery) => selectedValues(query.work_mode).includes("hybrid") },
   { label: "Remoto", patch: { work_mode: "remote" }, isActive: (query: JobsQuery) => selectedValues(query.work_mode).includes("remote") },

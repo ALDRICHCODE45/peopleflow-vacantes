@@ -178,7 +178,7 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
               ? "job title link"
               : el.id === "desktop-salary_currency"
                 ? "currency select trigger"
-                : el.matches("[data-jobs-next-link]")
+                : el.matches("[data-jobs-page-link]")
                   ? "next-page link"
                   : null;
       });

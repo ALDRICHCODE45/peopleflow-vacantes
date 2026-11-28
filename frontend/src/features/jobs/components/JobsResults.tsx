@@ -1,18 +1,30 @@
 import Link from "next/link";
-import { Briefcase, SearchXIcon } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Briefcase, ChevronLeft, ChevronRight, ChevronsLeft, SearchXIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { StateCard } from "@/components/feedback/state-card";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import type { listJobs } from "../api/listJobs";
 import { buildJobsUrl, parseJobsQuery, selectedValues, type JobsQuery } from "../url";
 import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, SENIORITY_OPTIONS, WORK_MODE_OPTIONS, WORK_SCHEDULE_OPTIONS } from "../drafts/ui/draft-labels";
+import { jobsPagination, type JobsPaginationView } from "../pagination";
 import { JobsLoadError } from "./jobs-load-error";
+import { JobsPagePosition, JobsPageResetNotice } from "./JobsPagePosition";
 import { VacancyCard } from "./VacancyCard";
 
 type ListJobsResult = Awaited<ReturnType<typeof listJobs>>;
 
-export function JobsResults({ result, query }: { result: ListJobsResult; query: JobsQuery }) {
+/** Notices the page can attach to the results; `stale-cursor`: a stale page link was answered with page 1. */
+export type JobsResultsNotice = "stale-cursor";
+export const STALE_CURSOR_NOTICE = "Ese enlace de resultados ya no era válido; te mostramos la primera página.";
+
+export function JobsResults({ result, query, notice }: { result: ListJobsResult; query: JobsQuery; notice?: JobsResultsNotice }) {
+  const content = <JobsResultsContent result={result} query={query} />;
+  if (!notice) return content;
+  return <><JobsPageResetNotice href={buildJobsUrl(query)} text={STALE_CURSOR_NOTICE} />{content}</>;
+}
+
+function JobsResultsContent({ result, query }: { result: ListJobsResult; query: JobsQuery }) {
   if (!result.ok && result.error.kind === "status" && result.error.status === 400 && result.envelope) {
     const invalidFilter = result.envelope.code === "invalid_filter" || !query.cursor;
     return <StateCard role="alert" icon={SearchXIcon} tone="error"
@@ -58,8 +70,38 @@ export function JobsResults({ result, query }: { result: ListJobsResult; query: 
     return <StateCard icon={SearchXIcon} tone="empty" title="Sin resultados" description={description}
       primaryAction={{ href: "/vacantes", label: "Limpiar filtros" }} />;
   }
+  const pagination = jobsPagination({ query, itemCount: result.data.items.length, nextCursor: result.data.next_cursor, total: result.data.total });
   return <>
+    {pagination.multiple && <JobsPagePosition>{pagination.rangeLabel ? `${pagination.pageLabel} · ${pagination.rangeLabel}` : pagination.pageLabel}</JobsPagePosition>}
     <ul aria-label="Listado de vacantes" className="flex flex-col gap-4">{result.data.items.map((job) => <VacancyCard key={job.id} job={job} />)}</ul>
-    {result.data.next_cursor && <div className="flex justify-center pt-4"><Link href={buildJobsUrl({ ...query, cursor: result.data.next_cursor })} data-jobs-next-link="true" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "group/next min-h-10")}><Spinner aria-hidden="true" data-icon="inline-start" className="hidden group-aria-busy/next:block" />Ver más vacantes</Link></div>}
+    {pagination.multiple && <JobsPagination view={pagination} />}
   </>;
+}
+
+const pageControl = cn(buttonVariants({ variant: "outline", size: "lg" }), "group/page min-h-11 sm:min-h-10");
+const pageSpinner = <Spinner aria-hidden="true" data-icon="inline-start" className="hidden group-aria-busy/page:block" />;
+
+/**
+ * The tables' pagination pattern (audit log, dashboard table: «Página X de Y»,
+ * «Mostrando a–b de N», previous/next) as real, server-rendered links with
+ * visible labels: there is no «última página» or page jump with a cursor.
+ * Unavailable directions render as disabled buttons, never as links.
+ */
+function JobsPagination({ view }: { view: JobsPaginationView }) {
+  const previous = view.previousHref
+    ? <Link href={view.previousHref} rel="prev" data-jobs-page-link="true" className={pageControl}>{pageSpinner}<ChevronLeft aria-hidden="true" data-icon="inline-start" className="group-aria-busy/page:hidden" />Anterior</Link>
+    : view.page > 1
+      // Deeper than the cursors the URL keeps: the page before cannot be rebuilt, the first one can.
+      ? <Link href={view.firstHref} data-jobs-page-link="true" className={pageControl}>{pageSpinner}<ChevronsLeft aria-hidden="true" data-icon="inline-start" className="group-aria-busy/page:hidden" />Primera página</Link>
+      : <Button variant="outline" size="lg" disabled className="min-h-11 sm:min-h-10"><ChevronLeft aria-hidden="true" data-icon="inline-start" />Anterior</Button>;
+  const next = view.nextHref
+    ? <Link href={view.nextHref} rel="next" data-jobs-page-link="true" className={pageControl}>{pageSpinner}Siguiente<ChevronRight aria-hidden="true" data-icon="inline-end" /></Link>
+    : <Button variant="outline" size="lg" disabled className="min-h-11 sm:min-h-10">Siguiente<ChevronRight aria-hidden="true" data-icon="inline-end" /></Button>;
+  return <nav aria-label="Paginación de vacantes" className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-0.5">
+      <span className="text-sm font-medium tabular-nums text-foreground">{view.pageLabel}</span>
+      {view.rangeLabel && <span className="text-xs tabular-nums text-muted-foreground">{view.rangeLabel}</span>}
+    </div>
+    <div className="grid grid-cols-2 gap-2 sm:flex">{previous}{next}</div>
+  </nav>;
 }

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
-const listErrorSchema = z.object({ code: z.enum(["invalid_filter", "invalid_request"]), error: z.string() }).strict().transform(({ code }) => ({ code }));
+const listErrorSchema = z.object({ code: z.enum(["invalid_filter", "invalid_request", "invalid_cursor"]), error: z.string() }).strict().transform(({ code }) => ({ code }));
 export type ListJobsError = z.output<typeof listErrorSchema>;
 
 import { requestJson } from "../../../lib/api/server";
@@ -8,18 +8,21 @@ import type { RequestJsonResult } from "../../../lib/api/server";
 import { publicJobsListSchema } from "../schemas";
 import { listSampleJobs } from "../sample-jobs";
 import type { PublicJobsList } from "../types";
-import { buildJobsUrl, parseJobsQuery } from "../url";
+import { buildJobsApiSearch, parseJobsQuery } from "../url";
 import type { JobsQuery } from "../url";
 
-/** Canonical search text (`""` or `"?..."`), reused from the URL helpers. */
+/** Canonical API search text (`""` or `"?..."`): the URL helpers' filters and current cursor, without the URL-only page state. */
 function canonicalSearch(query: JobsQuery): string {
- return buildJobsUrl(query).slice("/vacantes".length);
+ return buildJobsApiSearch(query);
 }
 
 /** One canonical, frozen snapshot: trims text, deduplicates repeated dimensions,
  * and drops malformed values, empty selections and unknown keys. */
 function canonicalSnapshot(query: JobsQuery): JobsQuery {
  const snapshot = parseJobsQuery(canonicalSearch(query));
+ // The page number and previous cursors only shape the URL, never the read.
+ delete snapshot.pagina;
+ delete snapshot.previo;
  for (const value of Object.values(snapshot)) if (Array.isArray(value)) Object.freeze(value);
  return Object.freeze(snapshot);
 }

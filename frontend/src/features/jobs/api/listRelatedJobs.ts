@@ -5,7 +5,7 @@ import type { RequestJsonResult } from "@/lib/api/server";
 import { publicJobsListSchema } from "../schemas";
 import { listSampleJobs } from "../sample-jobs";
 import type { PublicJobsList } from "../types";
-import { buildJobsUrl, type JobsQuery } from "../url";
+import { buildJobsApiSearch, type JobsQuery } from "../url";
 
 /** Internal catalog controls deliberately do not extend the public URL grammar. */
 export type RelatedJobsQuery = Pick<JobsQuery, "professional_area" | "state" | "seniority" | "work_mode" | "cursor"> & {
@@ -33,7 +33,7 @@ export async function listRelatedJobs(query: RelatedJobsQuery): Promise<RequestJ
       return { ok: true, data: { items, next_cursor: null } };
     }
     const url = new URL("/v2/jobs", serverEnv.apiBaseUrl);
-    url.search = buildJobsUrl(query).slice("/vacantes".length);
+    url.search = buildJobsApiSearch(query);
     if (query.company_id !== undefined) url.searchParams.set("company_id", query.company_id);
     url.searchParams.set("limit", String(query.limit));
     return await requestJson(url.toString(), {

@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 
 import { listJobsQueryOptions } from "../../../../features/jobs/api/listJobs";
 import { JobsNavigationIsland } from "../../../../features/jobs/components/JobsNavigationIsland";
-import { JobsResults } from "../../../../features/jobs/components/JobsResults";
+import { JobsResults, type JobsResultsNotice } from "../../../../features/jobs/components/JobsResults";
+import { isStaleJobsCursor, jobsFirstPageQuery } from "../../../../features/jobs/pagination";
 import {
   buildJobsUrl,
   isCanonicalJobsQuery,
@@ -61,13 +62,21 @@ export default async function VacantesPage({
     redirect(`${canonical}${intent ? `${canonical.includes("?") ? "&" : "?"}${intent}` : ""}`);
   }
 
-  const query: JobsQuery = parseJobsQuery(rawQuery);
-  const routeKey = buildJobsUrl(query);
+  let query: JobsQuery = parseJobsQuery(rawQuery);
 
   // Fresh request-scoped server client: one `fetchQuery` per render, no
   // provider, no hydration/dehydration, and no client cache crosses requests.
   const queryClient = new QueryClient();
-  const result = await queryClient.fetchQuery(listJobsQueryOptions(query));
+  let result = await queryClient.fetchQuery(listJobsQueryOptions(query));
+  let notice: JobsResultsNotice | undefined;
+  // A stale or malformed page link (400 on its cursor) answers page 1 of the
+  // same search with a short notice instead of an error.
+  if (isStaleJobsCursor(result, query)) {
+    query = jobsFirstPageQuery(query);
+    result = await queryClient.fetchQuery(listJobsQueryOptions(query));
+    notice = "stale-cursor";
+  }
+  const routeKey = buildJobsUrl(query);
 
   return (
     <div className="flex flex-col gap-8">
@@ -85,7 +94,7 @@ export default async function VacantesPage({
       </section>
       <React.Suspense fallback={null}><SavedJobReturnIntent /></React.Suspense>
       <JobsNavigationIsland key={routeKey} routeKey={routeKey} query={query} total={result.ok ? result.data.total : undefined}>
-        <JobsResults result={result} query={query} />
+        <JobsResults result={result} query={query} notice={notice} />
       </JobsNavigationIsland>
     </div>
   );

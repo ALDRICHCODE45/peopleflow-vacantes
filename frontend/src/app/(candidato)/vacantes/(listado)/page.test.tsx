@@ -93,7 +93,7 @@ describe("/vacantes synchronous boundaries", () => {
     const fixture = (routeKey: string) => <JobsNavigationIsland routeKey={routeKey}>
       <form action="/vacantes?q=pending-search"><button>Buscar</button></form>
       <form action="/vacantes?contract_type=indefinite"><button>Aplicar filtros</button></form>
-      <Link href="/vacantes?cursor=opaque">Ver más vacantes</Link>
+      <Link href="/vacantes?pagina=2&cursor=opaque">Siguiente</Link>
     </JobsNavigationIsland>;
     const { rerender } = render(fixture("/vacantes"));
     fireEvent.click(screen.getByRole("button", { name: label }));
@@ -107,14 +107,14 @@ describe("/vacantes synchronous boundaries", () => {
     expect(screen.getByRole("status")).toHaveTextContent("");
     expect(screen.getByRole("button", { name: label })).toBeEnabled();
   });
-  it("marks only the next link busy and preserves surrounding controls", () => {
-    render(<JobsNavigationIsland routeKey="/vacantes"><button>Buscar</button><Link href="/vacantes?cursor=opaque">Ver más vacantes</Link></JobsNavigationIsland>);
-    const link = screen.getByRole("link", { name: "Ver más vacantes" });
+  it("marks only the page link busy and preserves surrounding controls", () => {
+    render(<JobsNavigationIsland routeKey="/vacantes"><button>Buscar</button><Link href="/vacantes?pagina=2&cursor=opaque">Siguiente</Link></JobsNavigationIsland>);
+    const link = screen.getByRole("link", { name: "Siguiente" });
     fireEvent.click(link);
     expect(link).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled();
     expect(screen.getByRole("status")).toHaveTextContent("Cargando vacantes");
-    expect(push).toHaveBeenCalledWith("/vacantes?cursor=opaque");
+    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2&cursor=opaque");
   });
   it("centers a spinner over the dimmed results while a filter navigation is pending", () => {
     const fixture = (routeKey: string) => <JobsNavigationIsland routeKey={routeKey} query={{}}>{vacancyList}</JobsNavigationIsland>;
@@ -136,10 +136,11 @@ describe("/vacantes synchronous boundaries", () => {
     expect(results.querySelector('[data-slot="spinner"]')).toBeNull();
     expect(screen.getByRole("list", { name: "Listado de vacantes" }).parentElement).not.toHaveClass("opacity-50");
   });
-  it("leaves the next-page cue to its own link instead of covering the results", () => {
-    const { container } = render(<JobsNavigationIsland routeKey="/vacantes" query={{}}>{vacancyList}<Link href="/vacantes?cursor=opaque" data-jobs-next-link="true">Ver más vacantes</Link></JobsNavigationIsland>);
-    fireEvent.click(screen.getByRole("link", { name: "Ver más vacantes" }));
-    expect(screen.getByRole("link", { name: "Ver más vacantes" })).toHaveAttribute("aria-busy", "true");
+  it("leaves the page-link cue to its own link instead of covering the results", () => {
+    const { container } = render(<JobsNavigationIsland routeKey="/vacantes" query={{}}>{vacancyList}<Link href="/vacantes?pagina=2&cursor=opaque" data-jobs-page-link="true">Siguiente</Link></JobsNavigationIsland>);
+    fireEvent.click(screen.getByRole("link", { name: "Siguiente" }));
+    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2&cursor=opaque", { scroll: false });
+    expect(screen.getByRole("link", { name: "Siguiente" })).toHaveAttribute("aria-busy", "true");
     const results = container.querySelector("[data-jobs-results]")!;
     expect(results).toHaveAttribute("aria-busy", "true");
     expect(results.querySelector("[data-jobs-results-pending]")).toBeNull();
@@ -160,6 +161,54 @@ describe("/vacantes synchronous boundaries", () => {
     read.mockResolvedValue({ ok: true, data: { items: [listItem(legacyDetail)], next_cursor: null, total: { count: 1000, capped: true } } });
     const capped = render(await Page({ searchParams: Promise.resolve({}) }));
     expect(capped.container.querySelector("[data-jobs-total]")).toHaveTextContent("1000+ vacantes");
+  });
+  it("resets a stale page link (400 on its cursor) to page 1 with a short notice", async () => {
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    read.mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope: { code: "invalid_request" } })
+      .mockResolvedValueOnce({ ok: true, data: { items: [listItem(legacyDetail)], next_cursor: "fresh", total: { count: 30, capped: false } } });
+    const Page = (await import("./page")).default;
+    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "3", previo: "c2", cursor: "c3" }) }));
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read.mock.calls[1][0].queryKey[1]).toEqual({ q: "Go" });
+    expect(screen.getByText("Ese enlace de resultados ya no era válido; te mostramos la primera página.")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Siguiente/ })).toHaveAttribute("href", "/vacantes?q=Go&pagina=2&cursor=fresh");
+    expect(screen.queryByRole("link", { name: /Anterior/ })).toBeNull();
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/vacantes?q=Go");
+    replaceState.mockRestore();
+  });
+  it("keeps the invalid-filter error for a 400 that is not about the cursor", async () => {
+    read.mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope: { code: "invalid_filter" } });
+    const Page = (await import("./page")).default;
+    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "2", cursor: "c2" }) }));
+    expect(read).toHaveBeenCalledOnce();
+    expect(screen.getByText("No se pudieron aplicar los filtros")).toBeVisible();
+    expect(screen.queryByText(/ya no era válido/)).toBeNull();
+  });
+  it("after a page change moves focus to the position line and scrolls to the top of the results", async () => {
+    const { JobsResults } = await import("../../../../features/jobs/components/JobsResults");
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const page1 = { ok: true as const, data: { items: [listItem(legacyDetail)], next_cursor: "c2", total: { count: 30, capped: false } } };
+    const first = render(<JobsNavigationIsland key="/vacantes" routeKey="/vacantes" query={{}}><JobsResults result={page1} query={{}} /></JobsNavigationIsland>);
+    // A first load never steals focus.
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByRole("link", { name: /Siguiente/ }));
+    first.unmount();
+    const page2 = { ok: true as const, data: { items: [listItem(legacyDetail)], next_cursor: null, total: { count: 30, capped: false } } };
+    const query = { pagina: "2", cursor: "c2" };
+    const { container } = render(<JobsNavigationIsland key="/vacantes?pagina=2&cursor=c2" routeKey="/vacantes?pagina=2&cursor=c2" query={query}><JobsResults result={page2} query={query} /></JobsNavigationIsland>);
+    const position = container.querySelector("[data-jobs-position]")!;
+    expect(position).toHaveTextContent("Página 2 de 2 · Mostrando 21–21 de 30 vacantes");
+    expect(document.activeElement).toBe(position);
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+  it("drops page state when a filter is committed from a deep page", () => {
+    const routeKey = "/vacantes?q=Go&pagina=4&previo=c2&previo=c3&cursor=c4";
+    render(<JobsNavigationIsland routeKey={routeKey} query={{ q: "Go", pagina: "4", previo: ["c2", "c3"], cursor: "c4" }}>{vacancyList}</JobsNavigationIsland>);
+    // Page state is not a filter: only q counts.
+    expect(screen.getByRole("button", { name: "Filtros (1)" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("group", { name: "Filtros rápidos" })).getByRole("button", { name: "Remoto" }));
+    expect(push).toHaveBeenCalledWith("/vacantes?q=Go&work_mode=remote");
   });
   it("redirects an invalid sort to the canonical URL and reads with a valid one", async () => {
     const Page = (await import("./page")).default;
