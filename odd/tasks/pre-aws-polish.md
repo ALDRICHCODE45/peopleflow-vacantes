@@ -28,8 +28,8 @@ Problems the user found while testing the production preview, to fix before the 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | P1 | S1 | Diagnose and fix the sticky toast | b9ea808b (rebased) |
-| P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | |
-| P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | |
+| P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | 53d8c954 (rebased) |
+| P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | 28a870f6 (designs), 5d141d89 |
 | P4 | S4 | «Tu empresa» industry: the system's Select/Combobox instead of the native select, and a much larger industry catalog (backend) | frontend 208ce9ad; backend 3c6b21a2 |
 
 ## Log
@@ -103,3 +103,10 @@ Problems the user found while testing the production preview, to fix before the 
   order, keyboard, aria wiring, 44 px options on phone) replaces the native select in «Tu empresa»; industry_unavailable
   clears the selection, remounts the field and reloads the catalog. The Configuración company form already used the
   shadcn Select (not native), left unchanged; switching it to the searchable combobox is a possible follow-up.
+- **L12** (2026-11-28) P3 5d141d89: application flow per design 02 — sticky vacancy card (desktop) / strip (phone),
+  stepper Datos · CV · Preguntas · Resumen with states and back navigation (aria-current="step"), one card per step,
+  CV preview panel, «Obligatoria» + counter, Resumen with «Editar» returning to the summary, result states (sent with
+  «Qué sigue» and «Ver mi postulación» deep link, closed, already applied), focus to step/result headings, success
+  toast removed; wizard logic and API body unchanged; shell header keeps only «Postularme» (title/company duplicates
+  removed). Deviations: no fixed phone action bar, no «Sugerido» CV / preselection, no «volverás con tus avances»
+  (progress isn't saved), phone/location not shown (not sent). Not yet checked in a browser.
