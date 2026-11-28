@@ -57,3 +57,9 @@ Cognito hosted UI with an embedded login (frontend feature `odd/tasks/embedded-a
   - Sign-in identifier: **Email** (Cognito user pool sign-in options) ✓. MFA: none. Device tracking: don't remember.
   - Checklist complete for the real pool; next: frontend sends `name` in SignUp, then a local test of the embedded login
     with real accounts using IDENTITY_PROVIDER=cognito_getuser + IDENTITY_COGNITO_REGION=us-east-1 on the backend.
+- **L9** 2026-11-28, local end-to-end test of the embedded login against the REAL Cognito pool (API on main e6e0b46a with
+  IDENTITY_PROVIDER=cognito_getuser, IDENTITY_COGNITO_REGION=us-east-1; frontend feat/embedded-auth production build):
+  sign-in with an existing account OK; new candidate signup → POST /v2/me/candidate-account 201 (users row + one
+  CandidateAccountCreated); new employer signup → POST /v2/me/employer-account 201 and POST /companies 201; password
+  recovery OK (frontend ↔ Cognito only). No identity warnings or errors. GetUser verified against real Cognito (~360 ms per
+  onboarding). Signing up with an email that already exists is rejected by Cognito before reaching the backend (expected).
