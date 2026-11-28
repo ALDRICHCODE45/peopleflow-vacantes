@@ -88,3 +88,7 @@ Problems the user found while testing the production preview, to fix before the 
   worker finishes, rebase this branch on main, fix requestPath.test.ts (drop CandidateAuthControls from the fetch
   allowlist; the «Crear cuenta» test becomes «sign-up goes through server actions, no client fetch») and the two toast
   tests outside the P1 worker's surfaces, then run the full suite and build here. main must not be pushed until then.
+- **L8** (2026-11-28) Backend industries migration 00070 ready on feat/industries-catalog (12d06a2a + review test fix;
+  review passed; not in main): GET /industries returns the 47 approved entries in order, «Otro» last; up/down/re-up
+  tested, down blocked atomically if a company uses a new industry; 136 packages, vet clean. Dev DB still at 69; the
+  backend applies 00070 once the user approves the merge. Frontend P4 (combobox) can proceed against the larger list.
