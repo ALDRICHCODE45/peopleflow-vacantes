@@ -92,3 +92,7 @@ Problems the user found while testing the production preview, to fix before the 
   review passed; not in main): GET /industries returns the 47 approved entries in order, «Otro» last; up/down/re-up
   tested, down blocked atomically if a company uses a new industry; 136 packages, vet clean. Dev DB still at 69; the
   backend applies 00070 once the user approves the merge. Frontend P4 (combobox) can proceed against the larger list.
+- **L9** (2026-11-28) Backend merged feat/industries-catalog to local main (3c6b21a2, user-approved) and applied 00070
+  on dev (version 70). Dev GET /industries returns 51: the 47 plus 4 leftover test industries with sort_order 0 that
+  appear FIRST («B», «WS2DB», «T9», «Test»; 38 test companies use three of them); the backend recommended
+  deactivating them to the user. P4 unblocked.
