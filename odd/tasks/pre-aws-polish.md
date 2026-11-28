@@ -96,3 +96,6 @@ Problems the user found while testing the production preview, to fix before the 
   on dev (version 70). Dev GET /industries returns 51: the 47 plus 4 leftover test industries with sort_order 0 that
   appear FIRST («B», «WS2DB», «T9», «Test»; 38 test companies use three of them); the backend recommended
   deactivating them to the user. P4 unblocked.
+- **L10** (2026-11-28) Fix branch rebased on main (embedded-auth) and verified in this worktree (env present):
+  typecheck 0 errors, lint 0 errors (13 known warnings), full Vitest 13580 passed / 2 skipped, production build ok.
+  Contents ready to merge: P1 toast fix, P2 «Ya te postulaste», requestPath guard fix for embedded auth.
