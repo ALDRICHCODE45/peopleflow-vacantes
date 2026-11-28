@@ -24,7 +24,6 @@ describe("single application-facing request path", () => {
     expect(fetchCallers.map(rel).sort()).toEqual([
       "app/(auth)/empresa/bootstrap-local/bootstrap-local-panel.tsx",
       "app/media/sitios/[id]/route.ts",
-      "components/auth/CandidateAuthControls.tsx",
       "features/audit-log/client.ts",
       "features/audit-log/export-button.tsx",
       // Bodyless PUT 204 (mark a company message read), server-only to the configured origin.
@@ -104,10 +103,12 @@ describe("single application-facing request path", () => {
     ]);
   });
 
-  it("lets «Crear cuenta» POST only to the fixed same-origin NextAuth sign-in route", () => {
+  it("creates candidate accounts through server actions, never a client fetch to Cognito or the API", () => {
     const controls = source(join(SRC, "components/auth/CandidateAuthControls.tsx"));
-    expect(controls.match(/\bfetch\([^,)]*/g)).toEqual(['fetch("/api/auth/signin/cognito"']);
-    expect(controls).not.toMatch(/https?:\/\/|lib\/api\/|authorization|cookie:/i);
+    expect(controls).not.toMatch(/\bfetch\(/);
+    expect(controls).not.toMatch(/https?:\/\/|lib\/api\/|authorization/i);
+    const actions = source(join(SRC, "lib/auth/sign-up/actions.ts"));
+    expect(actions).toMatch(/^["']use server["']/m);
   });
 
   it("keeps CV browser uploads fixed to one same-origin route and the file adapter server-only", () => {
@@ -312,6 +313,7 @@ describe("single application-facing request path", () => {
       "features/employer-team/client.ts",
       "features/geo/client.ts",
       "features/identity/candidate-account-client.ts",
+      "features/identity/employer-account-client.ts",
       "features/identity/me-client.ts",
       "features/jobs/api/getJob.ts",
       "features/jobs/api/listJobs.ts",
@@ -366,6 +368,7 @@ describe("single application-facing request path", () => {
       "features/employer-team/client.ts",
       "features/geo/client.ts",
       "features/identity/candidate-account-client.ts",
+      "features/identity/employer-account-client.ts",
       "features/identity/me-client.ts",
       "features/jobs/api/getJob.ts",
       "features/jobs/api/listJobs.ts",
