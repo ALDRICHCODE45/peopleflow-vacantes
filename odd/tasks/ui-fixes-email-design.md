@@ -95,3 +95,7 @@ fixes; item 5 is a product conversation before AWS/deployment work.
   T15 «→», T16 «+», T17 «…» (agent decision; «✓» rejected because it reads as done). Backend b4218e0c
   (feat/notifications-email-design), test-first, 15 packages and go vet green. Copy keeps «una empresa». U1.1 done
   pending the user's merge decision.
+- **L6** (2026-11-27) Merged to local main with the user's approval: frontend feat/notifications-stage2 as 2b5fb8e9,
+  backend feat/notifications-email-design as dbbdaaaa (backend checks green). Frontend on main: typecheck ok, lint 0
+  errors (13 known warnings), full Vitest 12826 passed / 2 skipped; build passed on the identical frontend tree.
+  Postal address: none yet (placeholder stays). Company verification: user and partners discussing.
