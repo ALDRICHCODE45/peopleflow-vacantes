@@ -9,7 +9,8 @@ legacy applications remain unchanged. Applying to a vacancy is P2b, not this cut
 
 `GET /v2/jobs` → `200 {"items": [...], "next_cursor": string | null, "total": {"count": int, "capped": bool}}`.
 All three keys are always present; empty items is `[]`, never null. See
-[Sort and total](#sort-and-total-public-jobs-sort-total).
+[Sort and total](#sort-and-total-public-jobs-sort-total) and
+[Page numbers](#page-numbers-public-jobs-page-pagination).
 
 Every query key is optional. Only `state`, `municipality`, `work_mode`, `language`, and `seniority` may
 repeat (one exact value per parameter, not comma-separated):
@@ -35,11 +36,13 @@ repeat (one exact value per parameter, not comma-separated):
 | `education_level` | One of `secondary`, `high_school`, `technical`, `tsu`, `bachelor`, `specialty`, `master`, `phd`; “what I have” |
 | `sort` | `recent` (default), `salary_desc`, `salary_asc`; single-valued |
 | `limit` | Decimal integer 1–50, default 20 |
-| `cursor` | Opaque `next_cursor` from the previous page |
+| `cursor` | Opaque `next_cursor` from the previous page; excludes `page` |
+| `page` | Decimal integer ≥ 1, at most `ceil(1000 / limit)`; single-valued; excludes `cursor` |
 
 The old `location` substring parameter is removed (now `400 invalid_request`).
 Unknown keys, repeated single-valued keys (except the filters documented below), invalid
-`q`/enum/limit/sort/cursor encoding or values return `400 invalid_request`. Invalid
+`q`/enum/limit/sort/cursor/page encoding or values, and `page` together with
+`cursor`, return `400 invalid_request`. Invalid
 `state`, `municipality`, `work_mode`, or `applicant_country` values/encoding return
 `400 invalid_filter`, including unknown catalog codes, blanks, duplicate selected
 values, and repeated `applicant_country` (even identical). Codes/enums are exact:
@@ -124,7 +127,8 @@ With `q`, order is rank descending; ties (and browse mode) use `published_at`
 descending, source descending in C collation, then UUID descending. The keyset
 anchors the last visible row across **both** sources; a newer insertion does not
 shift the next page. Rank is round-tripped at the same float8 precision as SQL.
-This is the `recent` sort. There is no offset paging; the bounded total is below.
+This is the `recent` sort. Numbered pages (`page`, an offset over the same order)
+and the bounded total are below.
 
 ### Sort and total (public-jobs-sort-total)
 
@@ -174,6 +178,46 @@ stops after 1001 rows, and more than 1000 matches return
 `{"count": 1000, "capped": true}` (exactly 1000 is `capped: false`). The total is
 read in the same statement as the page (a `LEFT JOIN` keeps it on an empty page)
 from the same inlined `ranked` CTE; the counting branch builds no card bodies.
+
+### Page numbers (public-jobs-page-pagination)
+
+`page` is optional and single-valued: a decimal integer ≥ 1 with no sign,
+leading zero, whitespace, decimal point or exponent. It selects rows
+`(page−1)·limit + 1 … page·limit` of the same order as the keyset (any `sort`,
+rank with `q`, then `published_at`, source in C collation and id, all
+descending); the trailing source/id pair makes the order total, so consecutive
+pages never repeat or skip rows with equal sort values. Absent `page` and
+`page=1` return byte-for-byte the same response; requests without `page` read
+exactly as before (offset 0).
+
+- **Exclusive with `cursor`**: both keys present (even a blank `cursor`) →
+  `400 invalid_request`. Use one paging style per request.
+- **Cap**: `page ≤ ceil(1000 / limit)`, computed with the **received** `limit`
+  (default 20 when absent). With `limit` 10, 20 or 50 the last allowed page is
+  100, 50 or 20. Above it → `400 invalid_request`, like an invalid `limit`.
+  The cap matches the bounded total: no page beyond the 1000th row exists.
+- **Past the end**: a page within the cap but after the last real page →
+  `200 {"items": [], "next_cursor": null, "total": {…}}` with the filtered total.
+- The envelope is unchanged. `total` ignores `page`, as it ignores `cursor`.
+  `next_cursor` is still computed from the page's last row (null when no row
+  follows), so `cursor=<next_cursor>` without `page` continues at `page+1`.
+- Offset pages are a snapshot per request: an insertion or removal between two
+  requests shifts later pages by that row, unlike the keyset cursor.
+
+```text
+GET /v2/jobs?limit=10&page=2                → items 11–20, total, next_cursor
+GET /v2/jobs?limit=10&page=100              → 200 (cap); [] when total ≤ 990
+GET /v2/jobs?limit=10&page=101              → 400 invalid_request (cap 100)
+GET /v2/jobs?limit=50&page=21               → 400 invalid_request (cap 20)
+GET /v2/jobs?page=51                        → 400 invalid_request (default limit 20, cap 50)
+GET /v2/jobs?page=0 | page=-1 | page=abc    → 400 invalid_request
+GET /v2/jobs?page=1&page=2                  → 400 invalid_request
+GET /v2/jobs?page=2&cursor=…                → 400 invalid_request
+```
+
+The statement applies `OFFSET (page−1)·limit` after the page's `LIMIT limit+1`,
+so the extra row still decides `next_cursor`; the total is read from the same
+statement and is unaffected.
 
 Schedule/contract/area filters exclude legacy rows, whose values are null.
 Legacy `employment_type` is never mapped to a schedule or contract type.
@@ -387,6 +431,9 @@ Paths below are relative to `backend/`.
 | `application/publicjobs/salary_filter_test.go` | SAL-8 salary keys: accepted one-sided/two-sided/zero/max amounts and every unit, each `invalid_filter` case, normalized cursor binding, unchanged binding without salary keys |
 | `application/publicjobs/sort_total_test.go` | public-jobs-sort-total: `sort` values and `invalid_request` cases; recent hash/bytes unchanged; cursor bound to its sort; forged anchors rejected; total via one read, bounded at cap+1, capped, injectable cap, fallback count and 3-key envelope |
 | `cmd/api/public_sort_total_integration_test.go` — `TestPublicJobsSortAndTotal`, `TestPublicJobsTotalCap` | public-jobs-sort-total over the production router and real SQL: recent byte-for-byte, salary desc/asc with ties, unit tiers, legacy and hidden last in both directions, paging at limits 1/2/4 without duplicates per sort, no hidden amount in cursors, cross-sort cursors and invalid sort 400, total with filters, cursor, empty page and past the end; 1000 → `capped:false`, 1001 → `capped:true` for every sort |
+| `application/publicjobs/page_test.go` — `TestParseQueryPage`, `TestParseQueryPageExclusiveWithCursor`, `TestCatalogPageOffset`, `TestCatalogPageFallbackCountIgnoresOffset` | public-jobs-page-pagination: strict `page` grammar, single key, cap from the received limit at 1/3/7/10/20/50 and default, exclusivity with a valid cursor, offset `(page−1)·limit`, re-validation of direct queries, injected cap, next_cursor from the last visible row, fallback count without offset |
+| `infrastructure/http/publicJobsHandler_test.go` — `TestPublicJobsHTTPPageParameter` | public-jobs-page-pagination: valid pages keep the 3-key envelope; every invalid page, page+cursor and above-cap case is the exact `invalid_request` body and never reaches the reader |
+| `cmd/api/public_page_pagination_integration_test.go` — `TestPublicJobsPagePagination` | public-jobs-page-pagination over the production router and real SQL with 47 rows across sources, salary ties and equal `published_at`: for recent, salary desc/asc and with a filter, at limits 10/20/50 every page equals its slice of the keyset walk, pages concatenate without duplicates or gaps, last partial page has no cursor, next_cursor continues at page+1, pages past the end up to the cap return `[]` with the total, absent page = page 1 byte-for-byte; HTTP 400 cases |
 | `cmd/api/public_salary_search_integration_test.go` | SAL-5..SAL-8 over real SQL: the SAL-7 example, inclusive bounds, one-sided bounds, exact cents, identical units, hidden/absent/legacy excluded only while active, HTTP `invalid_filter`, paging with equivalent amounts and rejected changed or dropped filters |
 | `application/publicjobs/filters_test.go` | G5 imported-catalog membership, independent dimensions, fail-closed catalog outages |
 | `cmd/api/public_geo_search_integration_test.go` | G5 state/municipality/work-mode OR and dimension AND, applicant-country eligibility and conservative legacy/migrated behavior, invalid filters on empty results, canonical cursor continuation, actual generated SQL state/municipality index capability and GIN containment-arm capability |
@@ -418,6 +465,7 @@ make test-integration PKG='./internal/features/jobs/infrastructure/postgres/draf
 make test-integration PKG=./cmd/api RUN='TestPublicRequirementsProfile|TestPublicListingEnrichment'
 make test-integration PKG=./db/migrations RUN='TestMigration00042'
 make test-integration PKG=./cmd/api RUN='TestPublicSalarySearchFilters|TestPublicProfileSearchFilters'
+make test-integration PKG=./cmd/api RUN='TestPublicJobsPagePagination|TestPublicJobsSortAndTotal|TestPublicJobsTotalCap'
 make test-integration PKG=./db/migrations RUN='TestMigration00020|TestMigration00025'
 make test
 go vet ./...
