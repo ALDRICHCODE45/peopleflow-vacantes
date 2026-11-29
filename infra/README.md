@@ -178,8 +178,7 @@ bootstrap so `gha-deploy-staging` can only start jobs on that app.
   `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
 - **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
   version floor is Terraform >= 1.11.
-- App work from design §12: CV storage on S3 (T7; bucket `*-cvs-*` already exists, no env var yet),
-  SES mailer (T8; Cognito uses its default sender meanwhile), Cognito post-confirmation Lambda
+- App work from design §12: SES mailer (T8; Cognito uses its default sender meanwhile), Cognito post-confirmation Lambda
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
 - DB TLS uses `sslmode=require` (encrypted, no CA verification: the image has no RDS CA bundle).

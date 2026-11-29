@@ -68,7 +68,7 @@ module "bucket_documents" {
   name = "${local.name}-documents-${local.account_id}"
 }
 
-# CVs: the API still stores them on disk (design §12, T7 adds the S3 adapter).
+# CVs: the API stores them here (CV_STORAGE=s3, design §12 T7).
 module "bucket_cvs" {
   source = "../../modules/s3-bucket"
 
@@ -178,6 +178,11 @@ module "api" {
     DOCUMENT_STORAGE     = "s3"
     DOCUMENT_S3_BUCKET   = module.bucket_documents.bucket_name
     DOCUMENT_S3_REGION   = var.aws_region
+    # CVs on S3 (T7); requires SITE_MEDIA_STORAGE=s3 (backend/docs/candidate-cvs.md).
+    CV_STORAGE   = "s3"
+    CV_S3_BUCKET = module.bucket_cvs.bucket_name
+    CV_S3_REGION = var.aws_region
+    CV_S3_PREFIX = "cvs/"
 
     # Log mailer until the SES adapter (T8) and the SES identity exist.
     NOTIFICATIONS_MAILER          = "log"

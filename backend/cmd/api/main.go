@@ -28,12 +28,14 @@ import (
 	audithttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/http"
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
 	auditreads "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres/reads"
+	cvs "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/application/cvs"
 	candidatesusecases "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/application/usecases"
 	candidateshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http"
 	cvshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http/cvs"
 	candidatespostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/postgres"
 	cvspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/postgres/cvs"
 	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
+	cvss3 "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage/s3"
 	talentbaseapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/talentbase"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/usecases"
 	companyentities "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/entities"
@@ -180,8 +182,10 @@ func run() error {
 		return errors.New("DATABASE_URL is required")
 	}
 
-	cvConfig, err := runtimeconfig.LoadCVConfig(os.Getenv)
+	cvConfig, err := runtimeconfig.LoadCVStorageConfig(os.Getenv)
 	if err != nil {
+		// Config errors are static messages, never the raw environment values.
+		slog.Error("CV storage configuration invalid", "reason", err.Error())
 		return err
 	}
 
@@ -312,17 +316,28 @@ func run() error {
 	candidateRepo := candidatespostgres.NewCandidateRepository(pool)
 	candidateService := candidatesusecases.NewCandidateService(candidateRepo, identityUserRepo, geography)
 	candidateHandler := candidateshttp.NewCandidateHandler(candidateService)
-	// An absent root disables only CV routes, after their usual identity gates.
+	// CV_STORAGE selects disk (CV_STORAGE_ROOT) or S3 (CV_S3_*). A disabled storage (disk without root) turns off only
+	// CV routes, after their usual identity gates.
 	var cvHandler *cvshttp.Handler
 	var siteStorage sitesapp.Storage
 	var movementStorage movementpostgres.Storage
 	var manualStorage manualCVStorage
-	if cvConfig.Root != "" {
-		privateCVStorage, err := cvstorage.NewLocal(cvConfig.Root)
+	var privateCVStorage cvs.Storage
+	switch {
+	case cvConfig.Mode == "s3":
+		// Site media is on S3 too (enforced by the config): there is no shared disk root.
+		s3CVStorage, err := cvss3.New(ctx, cvss3.Options{Bucket: cvConfig.Bucket, Region: cvConfig.Region, Prefix: cvConfig.Prefix, Endpoint: cvConfig.Endpoint, ForcePathStyle: cvConfig.ForcePathStyle})
 		if err != nil {
 			return errors.New("initialize private CV storage")
 		}
-		defer privateCVStorage.Close()
+		privateCVStorage = s3CVStorage
+	case cvConfig.Root != "":
+		localCVStorage, err := cvstorage.NewLocal(cvConfig.Root)
+		if err != nil {
+			return errors.New("initialize private CV storage")
+		}
+		defer localCVStorage.Close()
+		privateCVStorage = localCVStorage
 		// Disk-mode site media (images and hero videos) share the CV root and its flat 64-hex layout through their own
 		// adapter (streamed video writes, seekable reads); the CV reconciliation keeps every company_site_media key.
 		siteDisk, err := sitesdisk.New(cvConfig.Root)
@@ -331,6 +346,10 @@ func run() error {
 		}
 		defer siteDisk.Close()
 		siteStorage = siteDisk
+	}
+	// Explicit allowlist; never log the root, the SDK config, endpoint or credentials.
+	slog.Info("CV storage", "enabled", cvConfig.Enabled(), "mode", cvConfig.Mode, "bucket", cvConfig.Bucket, "region", cvConfig.Region, "prefix", cvConfig.Prefix)
+	if privateCVStorage != nil {
 		movementStorage = privateCVStorage
 		manualStorage = manualCVStorage{local: privateCVStorage}
 		cvHandler = cvshttp.NewHandler(cvspostgres.NewLibrary(pool, privateCVStorage), draftjson.Decode)

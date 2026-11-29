@@ -63,7 +63,48 @@ with it (case-insensitive): `CV Ana` → `CV Ana.pdf`, `CV Ana.pdf` → `CV Ana.
 Company site images can independently use [private S3/MinIO](site-media.md).
 Those settings do not change candidate CV storage.
 
-**`CV_STORAGE_ROOT` is optional.** When unset/empty, the API starts normally;
+### Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CV_STORAGE` | `disk` | `disk` or `s3` (case-sensitive) |
+| `CV_STORAGE_ROOT` | empty | `disk` only: **absolute** private directory. Empty = CV storage disabled (routes answer 503, see below) |
+| `CV_S3_BUCKET` | empty | `s3` only, required: bucket name, e.g. `peopleflow-staging-cvs-<account>` |
+| `CV_S3_REGION` | empty | `s3` only, required: e.g. `us-east-1` |
+| `CV_S3_PREFIX` | `cvs/v1` | `s3` only: relative key prefix (letters, digits, `/`, `_`, `-`; no leading slash, no empty segment). A trailing slash is trimmed. Must differ from `SITE_MEDIA_S3_PREFIX` and `DOCUMENT_S3_PREFIX` when the bucket is shared |
+| `CV_S3_ENDPOINT` | empty | `s3` only, **non-production only** (MinIO): an `http(s)` origin without credentials, path, query or fragment. Forbidden when `APP_ENV=production` |
+| `CV_S3_FORCE_PATH_STYLE` | `false` | `s3` only: boolean, `true` for MinIO |
+| `CV_S3_TEST_ENDPOINT` | empty | **tests only**: loopback MinIO origin that enables the `integration`-tagged CV S3 tests; never read by the API |
+
+Unset `CV_STORAGE` with only `CV_STORAGE_ROOT` is exactly the previous behaviour. A mixed or invalid configuration
+fails startup with a static message that never echoes a value: an unknown mode, any `CV_S3_*` with `disk`,
+`CV_STORAGE_ROOT` with `s3`, an invalid root, bucket, region, prefix, endpoint or boolean, an endpoint in production,
+the same bucket and prefix as site media or documents, and **`CV_STORAGE=s3` without `SITE_MEDIA_STORAGE=s3`** (disk
+site media lives in `CV_STORAGE_ROOT`, which S3 mode does not have).
+
+**S3 mode** (`internal/features/candidates/infrastructure/storage/s3`) implements the same `cvs.Storage` port. Objects
+live at `<prefix>/<64 random hex>`; the database stores only the 64-hex key, never a filename-derived name. `Put` is one
+`PutObject` with no ACL (private bucket), `x-amz-server-side-encryption: AES256` (SSE-S3) and a content type derived from
+the bytes (`application/pdf`, the DOCX type, else `application/octet-stream`); `Open` returns the `GetObject` body, so
+downloads stream. `Delete` is idempotent and `Keys` (used by `Reconcile`) lists only direct 64-hex children of the
+prefix, so reconciliation never touches another namespace. Credentials come only from the AWS SDK default chain (the ECS
+task role in deployment); SDK logging is off, provider errors become `CV storage unavailable` / `cvs.ErrNotFound`, and an
+endpoint override (explicit, `AWS_ENDPOINT_URL[_S3]` or a shared profile) is refused in production. The task role needs
+`s3:ListBucket` on the bucket and `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` (and `s3:AbortMultipartUpload`) on
+its objects. The startup log prints only `enabled`, `mode`, `bucket`, `region` and `prefix`.
+
+Local MinIO: because the adapter requests SSE-S3, MinIO needs a KMS key, e.g. `MINIO_KMS_SECRET_KEY=cv-local:<base64 of 32
+random bytes>` (the plain `backend/docker-compose.minio.yml` has none, so `PutObject` fails there). The integration
+tests create their own bucket `candidate-cvs` under a random prefix:
+
+```sh
+AWS_ACCESS_KEY_ID=<minio user> AWS_SECRET_ACCESS_KEY=<minio password> CV_S3_TEST_ENDPOINT=http://127.0.0.1:9000 \
+  DRAFT_TEST_DATABASE_URL=<disposable db> make test-integration-ci PKG=./internal/features/candidates/infrastructure/storage/s3/...
+```
+
+### Disk mode and the unconfigured state
+
+**`CV_STORAGE_ROOT` is optional.** When unset/empty (and `CV_STORAGE` is unset or `disk`), the API starts normally;
 all `/v2/me/cvs*` methods return `503 cv_storage_unavailable` with `{error,code}`
 and `Cache-Control: no-store`, after authentication and the candidate-role gate
 (401/403 take precedence). Applying, screening and the candidate applications list
