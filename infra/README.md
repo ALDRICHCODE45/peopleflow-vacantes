@@ -1,0 +1,180 @@
+# PeopleFlow infrastructure (Terraform)
+
+Design and decisions: `odd/tasks/aws-phase-design.md`. Costs: §3 there (staging ≈ USD 79/mo with
+`egress_mode = "public_subnets"`, ≈ USD 109/mo with `nat_gateway`).
+
+Agents only write and validate this code offline. **You** run every command below, with your own AWS
+credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwise.
+
+| Root | What it does | State |
+|---|---|---|
+| `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, roles `gha-ci-plan` (read-only) and `gha-deploy-staging` | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
+| `envs/staging/` | VPC, ALB + ACM + Route 53, ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms | S3 `envs/staging/terraform.tfstate` |
+| `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
+
+Key variables: `domain_name` (S5, OPEN), `egress_mode` (D1, OPEN: `public_subnets` or `nat_gateway`).
+Names follow `peopleflow-<env>-*`; the bootstrap deploy role is scoped to that convention.
+
+Prerequisites: Terraform >= 1.10, AWS CLI v2, `jq`, `openssl`, Docker with buildx.
+
+## 1. Bootstrap (once)
+
+```sh
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars      # account id, owner/repo
+terraform init
+terraform plan -out=bootstrap.tfplan
+terraform apply bootstrap.tfplan
+terraform output                                  # state_bucket_name, deploy_staging_role_arn
+cd ../..
+```
+
+If the account already has a GitHub OIDC provider, set `create_oidc_provider = false`.
+
+## 2. Staging: DNS zone first
+
+```sh
+cd infra/envs/staging
+cp backend.hcl.example backend.hcl                # bucket = state_bucket_name from step 1
+cp staging.tfvars.example staging.tfvars          # account id, owner/repo, domain_name, alarm_email
+terraform init -backend-config=backend.hcl
+terraform apply -var-file=staging.tfvars -target=module.dns.aws_route53_zone.this
+terraform output name_servers
+```
+
+Delegate `domain_name` to those four name servers (NS records at the parent zone, e.g. in the
+registrar/DNS of `trustpeople.company`). Check: `dig NS <domain_name> +short`.
+
+## 3. Staging: full apply (API at 0 tasks)
+
+Keep `api_desired_count = 0` in `staging.tfvars` for now. The certificate validation waits for the
+delegation from step 2.
+
+```sh
+terraform plan -var-file=staging.tfvars -out=staging.tfplan
+terraform apply staging.tfplan
+```
+
+Confirm the SNS subscription e-mail sent to `alarm_email`. Until step 6 the nightly purges fail
+(no image yet) and the failed-task rule e-mails you; that is expected.
+
+## 4. Secret values (once; never stored in Terraform state)
+
+```sh
+S() { terraform output -json secret_arns | jq -r ".$1"; }
+
+printf 'k1:%s' "$(openssl rand -base64 32)" | aws secretsmanager put-secret-value \
+  --secret-id "$(S notifications_unsubscribe_keys)" --secret-string file:///dev/stdin
+openssl rand -hex 32 | tr -d '\n' | aws secretsmanager put-secret-value \
+  --secret-id "$(S audit_proxy)" --secret-string file:///dev/stdin
+openssl rand -base64 32 | tr -d '\n' | aws secretsmanager put-secret-value \
+  --secret-id "$(S nextauth)" --secret-string file:///dev/stdin
+```
+
+### Database role and DSN
+
+The API reads one DSN from `DATABASE_URL`. The RDS-managed master secret only holds JSON
+username/password and RDS rotates it, so the API uses its own role (`peopleflow_app`, database owner)
+whose **composed DSN** you store once in the `db-app` secret. The password is generated locally and
+goes straight to Secrets Manager:
+
+```sh
+PW=$(openssl rand -hex 32)
+jq -n --arg u "$(terraform output -raw db_app_username)" --arg pw "$PW" \
+      --arg dsn "$(terraform output -raw db_app_dsn_template)" \
+      '{username: $u, password: $pw, dsn: ($dsn | sub("PASSWORD"; $pw))}' \
+  | aws secretsmanager put-secret-value --secret-id "$(S db_app)" --secret-string file:///dev/stdin
+unset PW
+```
+
+Create the role with the one-off `db-admin` task (psql, reads the master and db-app secrets from its
+environment; idempotent, re-run it after changing the password):
+
+```sh
+CLUSTER=$(terraform output -raw ecs_cluster_name)
+TASK=$(eval "$(terraform output -raw db_admin_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+```
+
+Logs: CloudWatch `/peopleflow/staging/jobs`, stream prefix `db-admin`.
+
+## 5. First image
+
+```sh
+SHA=$(git rev-parse HEAD)
+REPO=$(terraform output -raw ecr_repository_url)
+aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
+docker buildx build --platform linux/arm64 -t "$REPO:$SHA" --push ../../../backend
+```
+
+Set `api_image_tag = "<SHA>"` in `staging.tfvars` (still `api_desired_count = 0`), then
+`terraform apply -var-file=staging.tfvars`.
+
+## 6. First migration, then start the API
+
+```sh
+TASK=$(eval "$(terraform output -raw migrate_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+```
+
+Set `api_desired_count = 2`, `terraform apply -var-file=staging.tfvars`, then
+`curl -fsS "$(terraform output -raw api_url)/readyz"`.
+
+## 7. CD (GitHub Actions)
+
+Create the GitHub environment `staging` with the variables from
+`terraform output -json github_environment_variables` plus `AWS_DEPLOY_ROLE_ARN`
+(`terraform -chdir=../../bootstrap output -raw deploy_staging_role_arn`). From then on
+`deploy-staging.yml` builds, registers revisions, migrates and deploys. When you change task settings
+in Terraform, first set `api_image_tag` to the SHA currently deployed (Terraform registers its own
+revision with that image; the service ignores task-definition drift).
+
+## 8. Frontend (Amplify)
+
+Option A (Terraform): create the GitHub personal access token described in the Amplify guide
+"Setting up the Amplify GitHub App for AWS CloudFormation, CLI, and SDK deployments" (Amplify uses it
+once to install its GitHub App), set `enable_amplify = true` in `staging.tfvars`, then
+
+```sh
+export TF_VAR_amplify_github_access_token=<token>   # only for this apply; revoke afterwards
+terraform apply -var-file=staging.tfvars
+unset TF_VAR_amplify_github_access_token
+```
+
+Option B (console, no token): Amplify → *Create new app* → GitHub → this repo, branch `main`,
+monorepo root `frontend`, and the variables from `terraform output amplify_environment_variables`
+(also add `AMPLIFY_MONOREPO_APP_ROOT=frontend`); map `app.<domain_name>` under *Custom domains*.
+Keep `enable_amplify = false` in that case.
+
+Either way, set the secret branch variables (`S` is the helper from step 4) (Terraform ignores branch variables), then rebuild:
+
+```sh
+APP_ID=<amplify app id>
+G() { aws secretsmanager get-secret-value --secret-id "$(S "$1")" --query SecretString --output text; }
+aws amplify update-branch --app-id "$APP_ID" --branch-name main --environment-variables \
+  "NEXTAUTH_SECRET=$(G nextauth),AUDIT_PROXY_SECRET=$(G audit_proxy),COGNITO_CLIENT_SECRET=$(terraform output -raw cognito_web_client_secret)" > /dev/null
+aws amplify start-job --app-id "$APP_ID" --branch-name main --job-type RELEASE
+```
+
+Finally set `staging_amplify_app_id = "<APP_ID>"` in `bootstrap/terraform.tfvars` and re-apply the
+bootstrap so `gha-deploy-staging` can only start jobs on that app.
+
+## Open TODOs
+
+- **DSN**: the composed-DSN secret is a manual step (§4). Alternative: the API builds the DSN from parts
+  (host/port/db env + username/password secret keys), which would remove the `dsn` key.
+- **Least-privilege DB role**: `migrate` runs on the API task definition, so the API role owns the
+  schema. Splitting migrator/app roles needs a separate migrate task family or a migrate-only DSN env.
+- **Container health check** `/healthz`: the distroless image has no shell/curl; needs an
+  `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
+- **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
+  version floor is Terraform >= 1.11.
+- App work from design §12: CV storage on S3 (T7; bucket `*-cvs-*` already exists, no env var yet),
+  SES mailer (T8; Cognito uses its default sender meanwhile), Cognito post-confirmation Lambda
+  (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
+- Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
+- DB TLS uses `sslmode=require` (encrypted, no CA verification: the image has no RDS CA bundle).
+- `gha-ci-plan` uses `ReadOnlyAccess`, which can read state objects; narrow it before enabling plan in CI.
+- Bootstrap state is local; optionally move it into the bucket (`backend "s3"` + `terraform init -migrate-state`).

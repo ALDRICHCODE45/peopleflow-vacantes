@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. No secrets.
+aws_account_id    = "123456789012"
+aws_region        = "us-east-1"
+github_repository = "OWNER/peopleflow-vacantes"
+
+# Leave "*" until the staging Amplify app exists, then set its id and re-apply.
+staging_amplify_app_id = "*"

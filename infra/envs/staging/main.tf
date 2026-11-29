@@ -1,0 +1,249 @@
+# Staging environment (design §1–§2). Production will be a sibling root calling
+# the same modules with a different tfvars; keep env-specific values in
+# variables, not in this file.
+#
+# Naming convention (infra/bootstrap scopes the deploy role on it):
+#   name prefix      peopleflow-<environment>
+#   ECR repository   peopleflow-<environment>-api
+#   ECS cluster      peopleflow-<environment>, service "api"
+#   task families    peopleflow-<environment>-*
+#   IAM task roles   peopleflow-<environment>-ecs-*
+#   log groups       /peopleflow/<environment>/*
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  name       = "peopleflow-${var.environment}"
+  account_id = data.aws_caller_identity.current.account_id
+  api_domain = "api.${var.domain_name}"
+  app_domain = "app.${var.domain_name}"
+  api_url    = "https://${local.api_domain}"
+  app_url    = "https://${local.app_domain}"
+
+  api_container_name = "api"
+  api_container_port = 8080
+
+  log_groups = {
+    api  = "/peopleflow/${var.environment}/api"
+    jobs = "/peopleflow/${var.environment}/jobs"
+  }
+}
+
+# --- Network, DNS, certificates ----------------------------------------------
+
+module "network" {
+  source = "../../modules/network"
+
+  name               = local.name
+  cidr_block         = var.vpc_cidr
+  availability_zones = var.availability_zones
+  egress_mode        = var.egress_mode
+}
+
+module "dns" {
+  source = "../../modules/dns-cert"
+
+  domain_name = var.domain_name
+}
+
+# --- Storage -----------------------------------------------------------------
+
+module "ecr_api" {
+  source = "../../modules/ecr"
+
+  name = "${local.name}-api"
+}
+
+module "bucket_site_media" {
+  source = "../../modules/s3-bucket"
+
+  name = "${local.name}-site-media-${local.account_id}"
+}
+
+module "bucket_documents" {
+  source = "../../modules/s3-bucket"
+
+  name = "${local.name}-documents-${local.account_id}"
+}
+
+# CVs: the API still stores them on disk (design §12, T7 adds the S3 adapter).
+module "bucket_cvs" {
+  source = "../../modules/s3-bucket"
+
+  name = "${local.name}-cvs-${local.account_id}"
+}
+
+# --- Database ----------------------------------------------------------------
+
+module "db" {
+  source = "../../modules/rds"
+
+  identifier                 = local.name
+  vpc_id                     = module.network.vpc_id
+  subnet_ids                 = module.network.private_subnet_ids
+  allowed_security_group_ids = [module.api.task_security_group_id]
+  instance_class             = var.db_instance_class
+  allocated_storage          = var.db_allocated_storage
+  multi_az                   = var.db_multi_az
+  backup_retention_days      = var.db_backup_retention_days
+  deletion_protection        = var.db_deletion_protection
+}
+
+# --- Identity ----------------------------------------------------------------
+
+module "cognito" {
+  source = "../../modules/cognito"
+
+  name          = local.name
+  domain_prefix = var.cognito_domain_prefix
+  app_url       = local.app_url
+}
+
+# --- Load balancer -----------------------------------------------------------
+
+module "alb" {
+  source = "../../modules/alb"
+
+  name              = local.name
+  vpc_id            = module.network.vpc_id
+  vpc_cidr_block    = module.network.vpc_cidr_block
+  public_subnet_ids = module.network.public_subnet_ids
+  certificate_arn   = module.dns.certificate_arn
+  target_port       = local.api_container_port
+  health_check_path = "/readyz"
+}
+
+resource "aws_route53_record" "api" {
+  zone_id = module.dns.zone_id
+  name    = local.api_domain
+  type    = "A"
+
+  alias {
+    name                   = module.alb.dns_name
+    zone_id                = module.alb.zone_id
+    evaluate_target_health = true
+  }
+}
+
+# --- ECS ---------------------------------------------------------------------
+
+module "cluster" {
+  source = "../../modules/ecs-cluster"
+
+  name = local.name
+}
+
+module "api" {
+  source = "../../modules/ecs-service"
+
+  aws_region            = var.aws_region
+  family                = "${local.name}-api"
+  service_name          = "api"
+  cluster_arn           = module.cluster.cluster_arn
+  vpc_id                = module.network.vpc_id
+  vpc_cidr_block        = module.network.vpc_cidr_block
+  subnet_ids            = module.network.app_subnet_ids
+  assign_public_ip      = module.network.assign_public_ip
+  alb_security_group_id = module.alb.security_group_id
+  target_group_arn      = module.alb.target_group_arn
+  container_name        = local.api_container_name
+  container_port        = local.api_container_port
+  image                 = "${module.ecr_api.repository_url}:${var.api_image_tag}"
+  cpu                   = var.api_cpu
+  memory                = var.api_memory
+  desired_count         = var.api_desired_count
+  execution_role_arn    = aws_iam_role.task_execution.arn
+  task_role_arn         = aws_iam_role.task_api.arn
+  log_group_name        = module.observability.log_group_names["api"]
+
+  # Non-secret configuration (design §9). Names match backend/internal/runtime/config.
+  environment = {
+    APP_ENV = "production"
+
+    IDENTITY_PROVIDER       = "cognito_getuser"
+    IDENTITY_COGNITO_REGION = var.aws_region
+    IDENTITY_JWT_MODE       = "jwks"
+    IDENTITY_JWT_ISSUER     = module.cognito.issuer
+    IDENTITY_JWT_CLIENT_ID  = module.cognito.web_client_id
+    IDENTITY_JWT_TOKEN_USE  = "access"
+
+    SITE_MEDIA_STORAGE   = "s3"
+    SITE_MEDIA_S3_BUCKET = module.bucket_site_media.bucket_name
+    SITE_MEDIA_S3_REGION = var.aws_region
+    DOCUMENT_STORAGE     = "s3"
+    DOCUMENT_S3_BUCKET   = module.bucket_documents.bucket_name
+    DOCUMENT_S3_REGION   = var.aws_region
+
+    # Log mailer until the SES adapter (T8) and the SES identity exist.
+    NOTIFICATIONS_MAILER          = "log"
+    NOTIFICATIONS_EMAIL_FROM      = "PeopleFlow <no-reply@${var.domain_name}>"
+    APP_BASE_URL                  = local.app_url
+    NOTIFICATIONS_UNSUBSCRIBE_URL = "${local.app_url}/api/notificaciones/baja"
+
+    # Only the ALB (inside the VPC) may set X-Forwarded-For.
+    TRUSTED_PROXY_CIDRS = module.network.vpc_cidr_block
+  }
+
+  # The app reads a single DSN from DATABASE_URL. The RDS-managed master secret
+  # only holds JSON username/password (and RDS rotates it), so the API uses its
+  # own role whose composed DSN the user stores once in the db-app secret
+  # (infra/README.md, "Database role and DSN"). The password never enters
+  # Terraform state.
+  secrets = {
+    DATABASE_URL                   = "${aws_secretsmanager_secret.db_app.arn}:dsn::"
+    NOTIFICATIONS_UNSUBSCRIBE_KEYS = aws_secretsmanager_secret.notifications_unsubscribe_keys.arn
+    AUDIT_PROXY_SECRET             = aws_secretsmanager_secret.audit_proxy.arn
+  }
+
+  # The target group must be attached to the ALB (listener) before the service.
+  depends_on = [module.alb]
+}
+
+# --- Frontend ----------------------------------------------------------------
+
+module "amplify" {
+  source = "../../modules/amplify"
+  count  = var.enable_amplify ? 1 : 0
+
+  name                  = local.name
+  repository_url        = "https://github.com/${var.github_repository}"
+  github_access_token   = var.amplify_github_access_token
+  branch_name           = "main"
+  domain_name           = var.domain_name
+  subdomain_prefix      = "app"
+  zone_id               = module.dns.zone_id
+  environment_variables = local.amplify_environment_variables
+}
+
+locals {
+  # Non-secret frontend server variables (docs/decision-frontend-hosting.md).
+  # Secrets (NEXTAUTH_SECRET, COGNITO_CLIENT_SECRET, AUDIT_PROXY_SECRET) are set
+  # by the user on the Amplify branch.
+  amplify_environment_variables = {
+    PEOPLEFLOW_API_BASE_URL = local.api_url
+    PEOPLEFLOW_SITE_URL     = local.app_url
+    PEOPLEFLOW_SAMPLE_JOBS  = "false"
+    NEXTAUTH_URL            = local.app_url
+    COGNITO_CLIENT_ID       = module.cognito.web_client_id
+    COGNITO_ISSUER          = module.cognito.issuer
+    COGNITO_DOMAIN          = module.cognito.hosted_domain_url
+  }
+}
+
+# --- Observability -----------------------------------------------------------
+
+module "observability" {
+  source = "../../modules/observability"
+
+  name                    = local.name
+  log_group_names         = local.log_groups
+  log_retention_days      = var.log_retention_days
+  alarm_email             = var.alarm_email
+  alb_arn_suffix          = module.alb.arn_suffix
+  target_group_arn_suffix = module.alb.target_group_arn_suffix
+  ecs_cluster_name        = module.cluster.cluster_name
+  ecs_cluster_arn         = module.cluster.cluster_arn
+  ecs_service_name        = module.api.service_name
+  rds_identifier          = module.db.identifier
+  min_healthy_hosts       = var.api_desired_count > 0 ? 1 : 0
+}

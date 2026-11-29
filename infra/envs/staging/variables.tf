@@ -1,0 +1,168 @@
+variable "aws_region" {
+  description = "AWS region."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "aws_account_id" {
+  description = "AWS account id; the provider refuses to run against any other account."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "aws_account_id must be a 12-digit AWS account id."
+  }
+}
+
+variable "environment" {
+  description = "Environment name (tag env and name prefix peopleflow-<environment>)."
+  type        = string
+  default     = "staging"
+}
+
+variable "domain_name" {
+  description = "Environment domain (S5, still OPEN). api.<domain> → ALB, app.<domain> → Amplify."
+  type        = string
+}
+
+variable "github_repository" {
+  description = "GitHub repository as owner/repo (Amplify connection)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "github_repository must look like owner/repo."
+  }
+}
+
+# --- Network -----------------------------------------------------------------
+
+variable "vpc_cidr" {
+  description = "VPC CIDR block."
+  type        = string
+  default     = "10.40.0.0/16"
+}
+
+variable "availability_zones" {
+  description = "Availability zones (two)."
+  type        = list(string)
+  default     = ["us-east-1a", "us-east-1b"]
+}
+
+variable "egress_mode" {
+  description = "Decision D1 (OPEN): public_subnets (Option B, default) or nat_gateway (Option A)."
+  type        = string
+  default     = "public_subnets"
+
+  validation {
+    condition     = contains(["public_subnets", "nat_gateway"], var.egress_mode)
+    error_message = "egress_mode must be public_subnets or nat_gateway."
+  }
+}
+
+# --- API ---------------------------------------------------------------------
+
+variable "api_image_tag" {
+  description = "Image tag (git SHA) used by Terraform-registered task definition revisions. CD registers its own revisions."
+  type        = string
+  default     = "bootstrap"
+}
+
+variable "api_desired_count" {
+  description = "API task count (0 until the first image, secret values and migrations exist)."
+  type        = number
+  default     = 2
+}
+
+variable "api_cpu" {
+  description = "API task CPU units."
+  type        = number
+  default     = 256
+}
+
+variable "api_memory" {
+  description = "API task memory in MiB."
+  type        = number
+  default     = 512
+}
+
+# --- Database ----------------------------------------------------------------
+
+variable "db_instance_class" {
+  description = "RDS instance class."
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "db_allocated_storage" {
+  description = "RDS gp3 storage in GB."
+  type        = number
+  default     = 20
+}
+
+variable "db_multi_az" {
+  description = "RDS Multi-AZ (staging false)."
+  type        = bool
+  default     = false
+}
+
+variable "db_backup_retention_days" {
+  description = "RDS automated backup retention in days."
+  type        = number
+  default     = 7
+}
+
+variable "db_deletion_protection" {
+  description = "RDS deletion protection."
+  type        = bool
+  default     = true
+}
+
+variable "db_app_username" {
+  description = "Database role the API connects with (created by the db-admin task, not the master user)."
+  type        = string
+  default     = "peopleflow_app"
+}
+
+# --- Identity ----------------------------------------------------------------
+
+variable "cognito_domain_prefix" {
+  description = "Cognito prefix domain; must be unique within the region."
+  type        = string
+  default     = "peopleflow-staging"
+}
+
+# --- Frontend ----------------------------------------------------------------
+
+variable "enable_amplify" {
+  description = "Create the Amplify app with Terraform (needs amplify_github_access_token on the first apply)."
+  type        = bool
+  default     = false
+}
+
+variable "amplify_github_access_token" {
+  description = "GitHub token used only when the Amplify app is created; pass via TF_VAR_amplify_github_access_token, never in tfvars."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+# --- Jobs and observability --------------------------------------------------
+
+variable "jobs_schedule_timezone" {
+  description = "IANA time zone for the daily purge schedules."
+  type        = string
+  default     = "UTC"
+}
+
+variable "log_retention_days" {
+  description = "CloudWatch log retention (staging 14)."
+  type        = number
+  default     = 14
+}
+
+variable "alarm_email" {
+  description = "E-mail that receives alarms (confirm the SNS subscription e-mail)."
+  type        = string
+  default     = ""
+}
