@@ -138,3 +138,9 @@ Problems the user found while testing the production preview, to fix before the 
   expecting old copy (empty state, «Quitar filtros», quick chip, timeout alert) — baseline run on main to classify.
 - **L17** (2026-11-28) Baseline: the same 8 vacantes.spec.ts tests fail on main (b749f022) without the pagination
   change → pre-existing, recorded in frontend-backlog «Known failing e2e»; not caused by P5.
+- **L18** (2026-11-29) User checked /vacantes in the preview: nothing showed (dev has 14 published vacancies, under one
+  page of 20, and the pager was hidden on a single page). User, verbatim: «ninguna de las opciones que me das aqui es
+  como funciona normalmente una paginacion cuando no hay siguiente pagina, me parece que el estandar es otra cosa..»
+  → e7b497d3: the pager is always shown with results («Página 1 de 1», «Mostrando 1–14 de 14 vacantes», Anterior and
+  Siguiente disabled). Demo preview built with 5 per page (temporary source edit, reverted right after the build,
+  never committed) so the user can walk 3 pages. Also raised: /vacantes needs broader polish — to discuss after P5.
