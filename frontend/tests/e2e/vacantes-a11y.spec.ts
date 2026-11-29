@@ -84,6 +84,15 @@ test.describe("vacancy list axe WCAG A/AA matrix", () => {
             .withTags(["wcag2a", "wcag2aa"])
             .analyze();
           expect(results.violations).toEqual([]);
+          if (label === "desktop") {
+            // A live group panel open over the list: its chips, radio rows and note pass too.
+            await page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Condiciones" }).click();
+            await page.getByRole("dialog", { name: "Condiciones" }).getByRole("radio", { name: "Medio tiempo" }).click();
+            await expect(page).toHaveURL("/vacantes?work_schedule=part_time");
+            await expect(page.getByRole("dialog", { name: "Condiciones" }).getByRole("radio", { name: "Medio tiempo" })).toHaveAttribute("aria-checked", "true");
+            const panel = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+            expect(panel.violations).toEqual([]);
+          }
         });
       });
     }
@@ -97,15 +106,17 @@ test.describe("mobile filters Sheet accessibility", () => {
     page,
   }) => {
     await page.goto("/vacantes");
-    const trigger = page.getByRole("button", { name: /filtros/i });
+    const trigger = page.getByRole("button", { name: "Filtros", exact: true });
     await trigger.click();
 
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toHaveAccessibleName("Filtrar vacantes");
-    await expect(dialog.locator('[data-slot="sheet-title"]')).toHaveText(
-      "Filtrar vacantes",
-    );
+    await expect(dialog).toHaveAccessibleName("Filtros");
+    await expect(dialog.locator('[data-slot="sheet-title"]')).toHaveText("Filtros");
+    await dialog.getByRole("tab", { name: /^Salario/u }).click();
     await expect(dialog.getByLabel(/moneda/i)).toBeVisible();
+    // The open sheet passes axe too.
+    const sheetScan = await new AxeBuilder({ page }).include('[data-slot="sheet-content"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(sheetScan.violations).toEqual([]);
 
     // The open Sheet must not introduce horizontal overflow, and the popup
     // itself must stay inside the mobile viewport. The dialog role sits on the
@@ -149,8 +160,9 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
     const wanted = [
       "search input",
       "search submit button",
+      "modality radio",
+      "group trigger",
       "job title link",
-      "currency select trigger",
       "page link",
     ] as const;
     const found = new Map<string, FocusStyles>();
@@ -176,11 +188,13 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
             : el.tagName === "A" &&
                 el.closest('[aria-label="Listado de vacantes"]')
               ? "job title link"
-              : el.id === "desktop-salary_currency"
-                ? "currency select trigger"
-                : el.matches("[data-jobs-page-link]")
-                  ? "page link"
-                  : null;
+              : el.getAttribute("role") === "radio" && el.closest('[aria-label="Modalidad"]')
+                ? "modality radio"
+                : el.getAttribute("aria-haspopup") === "dialog" && el.closest('[aria-label="Filtros"]')
+                  ? "group trigger"
+                  : el.matches("[data-jobs-page-link]")
+                    ? "page link"
+                    : null;
       });
       if (!name || found.has(name)) continue;
       // The controls transition their ring via a 200ms box-shadow animation;
@@ -236,7 +250,8 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
     }
 
     // The installed InputGroup owns focus: its inner input has no border,
-    // outline or shadow; the group uses the semantic ring border and ring.
+    // outline or shadow; the group uses the brand ring border and halo
+    // (design/system.md «Brand purple» rule 6).
     expect(
       composedField,
       "search input must live inside a composed field wrapper",
@@ -250,7 +265,7 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
     const primaryColor = await page.evaluate(() => {
       const probe = document.createElement("span");
       document.body.appendChild(probe);
-      probe.style.color = "var(--ring)";
+      probe.style.color = "var(--brand-ring)";
       const primary = getComputedStyle(probe).color;
       probe.remove();
       return primary;
@@ -494,19 +509,25 @@ test.describe("reduced motion on vacancy controls", () => {
 
     const search = page.getByLabel(/buscar/i);
     const submit = page.getByRole("button", { name: /^buscar$/i });
-    const trigger = page.getByLabel(/moneda/i);
+    const salaryGroup = page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Salario" });
     for (const [label, locator] of [
       ["search input", search],
       ["search submit button", submit],
-      ["currency select trigger", trigger],
+      ["modality radio", page.getByRole("radio", { name: "Remoto" })],
+      ["salary group trigger", salaryGroup],
     ] as const) {
       assertMotionCollapsed(await motionOf(locator), label);
     }
 
-    // Keyboard Select: open the popup, highlight USD, commit, then submit the
-    // filters form with Enter so the canonical navigation completes without
-    // any pointing device. Timing assertions run while the popup is open so
-    // its enter/exit motion is covered as authored.
+    // Keyboard only: open the Salario panel, pick USD in its Select, then type
+    // an amount and commit it with Enter (the panel applies live). Timing
+    // assertions run while each popup is open so its motion is covered as authored.
+    await salaryGroup.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByRole("dialog", { name: "Salario" });
+    await expect(panel).toBeVisible();
+    assertMotionCollapsed(await motionOf(panel), "salary panel");
+    const trigger = panel.getByLabel(/moneda/i);
     await trigger.focus();
     await page.keyboard.press("Enter");
     const popup = page.getByRole("listbox");
@@ -528,12 +549,16 @@ test.describe("reduced motion on vacancy controls", () => {
     await expect(trigger).toBeFocused();
 
     // Currency is a salary unit, not a standalone filter; provide a bound.
-    await page.getByLabel("Salario desde", { exact: true }).fill("1");
-    const apply = page.getByRole("button", { name: /aplicar filtros/i });
-    await apply.focus();
+    const min = panel.getByLabel("Salario desde", { exact: true });
+    await min.focus();
+    await page.keyboard.type("1");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/vacantes?salary_min=1&salary_currency=USD&salary_period=monthly&salary_basis=gross");
     await expect(trigger).toHaveText(/^USD/);
+    // Escape closes the panel and returns focus to its trigger.
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Salario, 1 activo" })).toBeFocused();
     await expect(
       page.getByRole("list", { name: /listado de vacantes/i }),
     ).toBeVisible();
@@ -556,15 +581,16 @@ test.describe("reduced motion on vacancy controls", () => {
     // feedback island owns its own role="status" span, so scope to the nav <p>.
     const status = page.locator("p[role='status']");
     await expect(status).toHaveText("Cargando vacantes");
-    // The visible cue is the (static, under reduced motion) spinner over the results.
+    // The visible cue is the thin progress bar (static under reduced motion) over the dimmed results.
     await expect(page.locator("[data-jobs-results]")).toHaveAttribute("aria-busy", "true");
-    await expect(page.locator("[data-jobs-results-pending] [data-slot='spinner']")).toBeVisible();
+    await expect(page.locator("[data-jobs-progress]")).toBeVisible();
+    assertMotionCollapsed(await motionOf(page.locator("[data-jobs-progress] > div")), "results progress bar");
     // Focus must stay on the search input the whole time pending state is
     // announced; only the initiating submit button is disabled.
     await expect(search).toBeFocused();
     await expect(submit).toBeDisabled();
     await expect(
-      page.getByRole("button", { name: /aplicar filtros/i }),
+      page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Condiciones" }),
     ).toBeEnabled();
 
     await expect(page).toHaveURL(/q=pending-search/);
@@ -587,7 +613,7 @@ test.describe("reduced motion on vacancy controls", () => {
     await page.goto("/vacantes");
     await expectReducedMotionMatches(page);
 
-    const trigger = page.getByRole("button", { name: /filtros/i });
+    const trigger = page.getByRole("button", { name: "Filtros", exact: true });
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");

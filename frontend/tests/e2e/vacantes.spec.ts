@@ -18,6 +18,22 @@ const NATIVE_BUTTON_DIAGNOSTIC = /nativeButton|expected a native <button>/u;
 const overflowPx = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 // The navigation island's paragraph live region; prototype feedback statuses are spans.
 const navStatus = (page: Page) => page.locator("p[role='status']");
+const searchField = (page: Page) => page.getByLabel("Buscar vacantes");
+const modality = (page: Page) => page.getByRole("radiogroup", { name: "Modalidad" });
+const appliedChips = (page: Page) => page.getByRole("group", { name: "Filtros activos" });
+/** Opens one of the four live group panels of the desktop filter bar. */
+async function openGroup(page: Page, name: "Ubicación" | "Condiciones" | "Salario" | "Tu perfil") {
+  await page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: new RegExp(`^${name}`, "u") }).click();
+  const panel = page.getByRole("dialog", { name });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+/** The canonical unfiltered state: empty search, «Todas» checked, no applied chips. */
+async function expectDefaultControls(page: Page) {
+  await expect(searchField(page)).toHaveValue("");
+  await expect(modality(page).getByRole("radio", { name: "Todas" })).toHaveAttribute("aria-checked", "true");
+  await expect(appliedChips(page)).toHaveCount(0);
+}
 
 async function bufferMainDocuments(
   page: Page,
@@ -147,14 +163,12 @@ test("canonicalizes before API access", async ({ page, request }) => {
   await expect(page).toHaveURL("/vacantes");
 
   // The canonical URL owns the state: default controls show an empty
-  // search and the default currency, and the exact URL survives refresh.
-  await expect(page.getByLabel(/buscar/i)).toHaveValue("");
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/^MXN/);
+  // search, every modality and no applied filter, and the exact URL survives refresh.
+  await expectDefaultControls(page);
   const canonicalUrl = page.url();
   await page.reload();
   await expect(page).toHaveURL("/vacantes");
-  await expect(page.getByLabel(/buscar/i)).toHaveValue("");
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/^MXN/);
+  await expectDefaultControls(page);
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
   await expect
     .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
@@ -167,8 +181,7 @@ test("canonicalizes before API access", async ({ page, request }) => {
   try {
     await shared.goto(canonicalUrl);
     await expect(shared).toHaveURL("/vacantes");
-    await expect(shared.getByLabel(/buscar/i)).toHaveValue("");
-    await expect(shared.getByLabel(/moneda/i)).toHaveText(/^MXN/);
+    await expectDefaultControls(shared);
     await expect
       .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
       .toEqual(["", "", ""]);
@@ -178,7 +191,7 @@ test("canonicalizes before API access", async ({ page, request }) => {
   }
 });
 
-test("renders validated semantic vacancies with labeled scalar desktop filters", async ({
+test("renders validated semantic vacancies with labeled filters in four group panels", async ({
   page,
 }) => {
   await page.goto("/vacantes?currency=MXN");
@@ -189,21 +202,26 @@ test("renders validated semantic vacancies with labeled scalar desktop filters",
     }),
   ).toBeVisible();
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
-  await expect(page.getByLabel(/buscar/i)).toBeVisible();
-  // Labeled scalar filters live in the sidebar form; the hero location
-  // input shares the "Ubicación" label, so scope to the form.
-  const filtersForm = page.getByRole("form", { name: "Filtros" });
-  for (const label of [
-    /^Seniority$/,
-    /^Modalidad$/,
-    /^Jornada$/,
-    /^Tipo de contrato$/,
-    /^Área profesional$/,
-    /^Estado$/,
-    /^Municipio$/,
-    /^Moneda$/,
-  ])
-    await expect(filtersForm.getByLabel(label)).toBeVisible();
+  await expect(searchField(page)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Estado o municipio" })).toBeVisible();
+  await expect(modality(page).getByRole("radio")).toHaveText(["Todas", "Presencial", "Híbrido", "Remoto"]);
+  // Each group panel holds that group's labelled fields; Escape closes it and
+  // focus returns to its trigger.
+  const groups = [
+    ["Ubicación", [/^Estado$/, /^Municipio$/, /^Postulo desde$/]],
+    ["Condiciones", [/^Jornada$/, /^Tipo de contrato$/, /^Área profesional$/]],
+    ["Salario", [/^Salario desde$/, /^Salario hasta$/, /^Moneda$/, /^Periodo de pago$/, /^Base salarial$/]],
+    ["Tu perfil", [/^Idiomas$/, /^Seniority$/, /^Tus años de experiencia$/, /^Tu nivel de estudios$/]],
+  ] as const;
+  for (const [name, labels] of groups) {
+    const panel = await openGroup(page, name);
+    for (const label of labels) await expect(panel.getByLabel(label).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: new RegExp(`^${name}`, "u") })).toBeFocused();
+  }
+  // Modality is never a field of a panel, and desktop has no apply button.
+  await expect(page.getByRole("button", { name: /aplicar filtros/i })).toHaveCount(0);
 });
 
 test("renders the approved hero and supported quick chips with honest state", async ({
@@ -263,41 +281,37 @@ test("renders the approved hero and supported quick chips with honest state", as
   expect(await page.evaluate(() => localStorage.getItem("pf-theme"))).toBeNull();
   expect(await html.evaluate((el) => el.getAttribute("data-theme"))).toBeNull();
 
-  // Supported quick chips only, with honest pressed state.
-  const quickFilters = page.getByRole("group", { name: "Filtros rápidos", exact: true });
-  await expect(quickFilters.getByRole("button")).toHaveCount(4);
-  const todas = quickFilters.getByRole("button", { name: "Todas", exact: true });
-  await expect(todas).toHaveAttribute("aria-pressed", "true");
-  for (const label of [
-    "Remoto",
-    "Híbrido",
-    "Tiempo completo",
-  ]) {
-    await expect(
-      quickFilters.getByRole("button", { name: label, exact: true }),
-    ).toHaveAttribute("aria-pressed", "false");
-  }
-  await expect(
-    quickFilters.getByRole("button", { name: /prácticas|beca|presencial|medio|senior/i }),
-  ).toHaveCount(0);
+  // Modality is one single-choice segmented control with an honest checked state.
+  const radios = modality(page).getByRole("radio");
+  await expect(radios).toHaveText(["Todas", "Presencial", "Híbrido", "Remoto"]);
+  const todas = modality(page).getByRole("radio", { name: "Todas", exact: true });
+  const remoto = modality(page).getByRole("radio", { name: "Remoto", exact: true });
+  await expect(todas).toHaveAttribute("aria-checked", "true");
+  await expect(remoto).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("group", { name: "Filtros rápidos" })).toHaveCount(0);
 
-  // A chip commits through the canonical scalar pipeline and the pressed
-  // state follows the resulting canonical URL.
-  await quickFilters.getByRole("button", { name: "Remoto", exact: true }).click();
+  // Choosing commits through the canonical pipeline; the checked option is the
+  // solid brand fill with a check, and no separate «Modalidad: …» badge appears.
+  await remoto.click();
   await expect(page).toHaveURL("/vacantes?work_mode=remote");
-  await expect(todas).toHaveAttribute("aria-pressed", "false");
-  await expect(
-    quickFilters.getByRole("button", { name: "Remoto", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(remoto).toHaveAttribute("aria-checked", "true");
+  await expect(todas).toHaveAttribute("aria-checked", "false");
+  await expect(remoto.locator("svg")).toBeVisible();
+  const solid = await page.evaluate(() => { const probe = document.createElement("span"); probe.style.color = "var(--brand-solid)"; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; });
+  // Polled: the fill eases in over the 150 ms colour transition.
+  await expect.poll(() => remoto.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(solid);
+  await expect(page.getByRole("button", { name: /Quitar filtro Modalidad/u })).toHaveCount(0);
 
-  // Wait for the initiating quick filter's pending state to settle before
-  // beginning a second navigation (URL commits before its effect clears).
+  // Wait for the pending state to settle before a second navigation.
   await expect(navStatus(page)).not.toContainText(/cargando/i);
-  await expect(quickFilters.getByRole("button", { name: "Remoto", exact: true })).toBeEnabled();
-  // The reset chip returns to the unfiltered canonical list.
+  // Arrow keys move and select; «Todas» clears the modality.
+  await remoto.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL("/vacantes?work_mode=hybrid");
+  await expect(navStatus(page)).not.toContainText(/cargando/i);
   await todas.click();
   await expect(page).toHaveURL("/vacantes");
-  await expect(todas).toHaveAttribute("aria-pressed", "true");
+  await expect(todas).toHaveAttribute("aria-checked", "true");
 
   // Real pointer targets, measured in the browser at the reference widths
   // instead of inferred from classes.
@@ -413,22 +427,29 @@ test("public vacancies use the app shell, visitor card and mobile login instead 
   await page.reload();
 });
 
-test("uses a 240–280px desktop filter column beside flexible results", async ({
+test("has no filter column: results take the full width and the page ends at the pager", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/vacantes");
-  const filters = page.getByRole("form", { name: /filtros/i });
-  const [filterBox, resultsBox] = await Promise.all([
-    filters.boundingBox(),
-    page.getByRole("list", { name: "Listado de vacantes" }).boundingBox(),
-  ]);
-  expect(filterBox).not.toBeNull();
-  expect(resultsBox).not.toBeNull();
-  expect(filterBox!.width).toBeGreaterThanOrEqual(240);
-  expect(filterBox!.width).toBeLessThanOrEqual(280);
-  expect(filterBox!.x + filterBox!.width).toBeLessThanOrEqual(resultsBox!.x);
-  expect(resultsBox!.width).toBeGreaterThan(filterBox!.width);
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    // Three results: a short list must not leave anything to scroll past the pager (S4).
+    await page.goto("/vacantes?q=pagina-rechazada");
+    const pager = page.getByRole("navigation", { name: "Paginación de vacantes" });
+    await expect(pager).toContainText("Mostrando 1–3 de 3 vacantes");
+    await expect(page.getByRole("form", { name: /filtros/i })).toHaveCount(0);
+    const [bar, list] = await Promise.all([
+      page.getByRole("toolbar", { name: "Filtros" }).boundingBox(),
+      page.getByRole("list", { name: "Listado de vacantes" }).boundingBox(),
+    ]);
+    // The list is as wide as the filter bar's content: nothing sits beside it.
+    expect(list!.width).toBeGreaterThanOrEqual(viewport.width < 1024 ? viewport.width - 40 : bar!.width - 56);
+    const tail = await page.evaluate(() => {
+      const nav = document.querySelector("nav[aria-label='Paginación de vacantes']")!;
+      return document.documentElement.scrollHeight - (nav.getBoundingClientRect().bottom + window.scrollY);
+    });
+    // Only the page's own bottom padding and frame remain after the pager.
+    expect(tail).toBeLessThanOrEqual(64);
+  }
 });
 
 test("activates the empty-state reset to the unfiltered canonical list", async ({
@@ -442,8 +463,7 @@ test("activates the empty-state reset to the unfiltered canonical list", async (
   // The reset action lands on the exact canonical route with no query
   // state, default controls, and the unfiltered result list restored.
   await expect(page).toHaveURL("/vacantes");
-  await expect(page.getByLabel(/buscar/i)).toHaveValue("");
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/^MXN/);
+  await expectDefaultControls(page);
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
   await expect(emptyHeading).toHaveCount(0);
 });
@@ -487,15 +507,16 @@ async function expectRecoveryAfterRetry(
   await expect(before[before.length - 1]).toBe(recoverySearch);
 
   // URL-owned control state is preserved before the retry click.
+  const salaryChip = appliedChips(page).getByRole("button", { name: "Quitar filtro Salario: Desde $1 MXN mensual bruto" });
   await expect(page).toHaveURL(`/vacantes${recoverySearch}`);
-  await expect(page.getByLabel("Buscar vacantes")).toHaveValue("frontend");
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/MXN/);
+  await expect(searchField(page)).toHaveValue("frontend");
+  await expect(salaryChip).toBeVisible();
 
   await page.getByRole("button", { name: /intentar de nuevo/i }).click();
 
   await expect(page).toHaveURL(`/vacantes${recoverySearch}`);
-  await expect(page.getByLabel("Buscar vacantes")).toHaveValue("frontend");
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/MXN/);
+  await expect(searchField(page)).toHaveValue("frontend");
+  await expect(salaryChip).toBeVisible();
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
 
@@ -546,40 +567,52 @@ test("announces pending search navigation without blocking filters", async ({
 }) => {
   await page.goto("/vacantes");
   await request.get(`${fixtureUrl}/__delay?ms=1000`);
-  const search = page.getByLabel(/buscar/i),
+  const search = searchField(page),
     submit = page.getByRole("button", { name: /^buscar$/i });
   await search.fill("pending-search");
   await submit.click();
   await expectPending(
     page,
     submit,
-    page.getByRole("button", { name: /aplicar filtros/i }),
+    page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Condiciones" }),
   );
   await expect(page).toHaveURL(/q=pending-search/);
   await expect(navStatus(page)).not.toContainText(/cargando/i);
   await expect(search).toBeEnabled();
 });
 
-test("announces pending scalar-filter navigation without blocking search", async ({
+test("applies a salary panel live on Enter, with a pending state that keeps the panel and the search usable", async ({
   page,
   request,
 }) => {
   const usdSearch = "?salary_min=1&salary_currency=USD&salary_period=monthly&salary_basis=gross";
   const results = page.getByRole("list", { name: "Listado de vacantes" });
   await page.goto("/vacantes");
-  await page.getByLabel("Salario desde", { exact: true }).fill("1");
-  await request.get(`${fixtureUrl}/__delay?ms=500`);
-  await page.getByLabel(/moneda/i).click();
+  const panel = await openGroup(page, "Salario");
+  // This fixture pool sends no total, so the live note carries no count.
+  await expect(panel).toContainText("Se aplica al momento");
+  // Without an amount a unit waits for the next amount: no navigation yet.
+  await panel.getByLabel("Moneda").click();
   await page.getByRole("option", { name: "USD" }).click();
-  const submit = page.getByRole("button", { name: /aplicar filtros/i });
-  await submit.click();
-  await expectPending(
-    page,
-    submit,
-    page.getByRole("button", { name: /^buscar$/i }),
-  );
+  const min = panel.getByLabel("Salario desde", { exact: true });
+  await min.fill("1");
+  // Typing never navigates; Enter commits.
+  expect(await (await request.get(`${fixtureUrl}/__requests`)).json()).toEqual([""]);
+  await request.get(`${fixtureUrl}/__delay?ms=800`);
+  await min.press("Enter");
+  await expect(navStatus(page)).toHaveAttribute("aria-live", "polite");
+  await expect(navStatus(page)).toContainText(/cargando/i);
+  await expect(page.locator("[data-jobs-results]")).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("[data-jobs-progress]")).toBeVisible();
+  await expect(panel).toContainText("Actualizando…");
+  await expect(page.getByRole("button", { name: /^buscar$/i })).toBeEnabled();
   await expect(page).toHaveURL(/salary_currency=USD/);
   await expect(navStatus(page)).not.toContainText(/cargando/i);
+  // The panel stays open across the live apply.
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Se aplica al momento");
+  await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Salario, 1 activo" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // The scalar navigation commits the exact canonical URL, keeps the USD
   // selection in the control, and both the fixture log and the rendered
@@ -590,7 +623,8 @@ test("announces pending scalar-filter navigation without blocking search", async
   await expect
     .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
     .toEqual(["", usdSearch]);
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/^USD/);
+  const usdChip = (target: Page) => appliedChips(target).getByRole("button", { name: "Quitar filtro Salario: Desde $1 USD mensual bruto" });
+  await expect(usdChip(page)).toBeVisible();
   await expect(results).toContainText("Ingeniera Currency Proof");
   await expect(results).not.toContainText("Ingeniera Frontend");
 
@@ -600,8 +634,10 @@ test("announces pending scalar-filter navigation without blocking search", async
   const usdUrl = page.url();
   await page.reload();
   await expect(page).toHaveURL(`/vacantes${usdSearch}`);
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/^USD/);
-  await expect(page.getByLabel(/buscar/i)).toHaveValue("");
+  await expect(usdChip(page)).toBeVisible();
+  await expect((await openGroup(page, "Salario")).getByLabel("Moneda")).toHaveText(/^USD/);
+  await page.keyboard.press("Escape");
+  await expect(searchField(page)).toHaveValue("");
   await expect(results).toContainText("Ingeniera Currency Proof");
   await expect
     .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
@@ -610,8 +646,8 @@ test("announces pending scalar-filter navigation without blocking search", async
   try {
     await shared.goto(usdUrl);
     await expect(shared).toHaveURL(`/vacantes${usdSearch}`);
-    await expect(shared.getByLabel(/moneda/i)).toHaveText(/^USD/);
-    await expect(shared.getByLabel(/buscar/i)).toHaveValue("");
+    await expect(usdChip(shared)).toBeVisible();
+    await expect(searchField(shared)).toHaveValue("");
     await expect
       .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
       .toEqual(["", usdSearch, usdSearch, usdSearch]);
@@ -790,8 +826,32 @@ test.describe("numbered pager (page/limit with an exact total)", () => {
     // A filter change keeps the page size and starts again from page 1.
     await pager(page).getByRole("link", { name: "Página 2" }).click();
     await expect(page).toHaveURL(`${catalog}&pagina=2&por_pagina=10`);
-    await page.getByRole("group", { name: "Filtros rápidos" }).getByRole("button", { name: "Remoto" }).click();
+    await modality(page).getByRole("radio", { name: "Remoto" }).click();
     await expect(page).toHaveURL(`${catalog}&work_mode=remote&por_pagina=10`);
+    await expect(navStatus(page)).toHaveText("76 vacantes");
+
+    // A group panel applies each choice live: page 1, same page size, the scroll
+    // kept, the panel still open and its note reading the new total.
+    await pager(page).getByRole("link", { name: "Página 2" }).click();
+    await expect(page).toHaveURL(`${catalog}&work_mode=remote&pagina=2&por_pagina=10`);
+    await page.evaluate(() => window.scrollTo(0, 120));
+    const panel = await openGroup(page, "Condiciones");
+    await expect(panel).toContainText("Se aplica al momento · 76 vacantes");
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    await panel.getByRole("radio", { name: "Medio tiempo" }).click();
+    await expect(page).toHaveURL(`${catalog}&work_mode=remote&work_schedule=part_time&por_pagina=10`);
+    await expect(navStatus(page)).toHaveText("76 vacantes");
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("radio", { name: "Medio tiempo" })).toHaveAttribute("aria-checked", "true");
+    await expect(panel).toContainText("Se aplica al momento · 76 vacantes");
+    // Not reset to the top; scroll anchoring may add the height of the new chip row above the list.
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(scrollBefore);
+    await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Condiciones, 1 activo" })).toBeVisible();
+    // «Limpiar condiciones» clears only that group.
+    await panel.getByRole("button", { name: "Limpiar condiciones" }).click();
+    await expect(page).toHaveURL(`${catalog}&work_mode=remote&por_pagina=10`);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
   });
 
   test("a page past the end redirects to the last real page; a page beyond the cap is clamped first", async ({ page, request }) => {
@@ -837,14 +897,41 @@ test.describe("numbered pager (page/limit with an exact total)", () => {
   });
 });
 
-test("opens a titled Base UI mobile filters sheet", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/vacantes");
-  const filters = page.getByRole("button", { name: /filtros/i });
+test("phones: a sticky compact bar, the modality row, and a batch sheet with the four groups as tabs", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/vacantes?q=catalogo-paginado&state=09");
+  const filters = page.getByRole("button", { name: "Filtros (1)" });
   await expect(filters).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: /^Ubicación/u })).toBeHidden();
+  await expect(page.getByRole("button", { name: /aplicar filtros/i })).toHaveCount(0);
+  // The modality row spans the width, with 44 px targets.
+  const radios = modality(page).getByRole("radio");
+  for (const box of await Promise.all((await radios.all()).map(radio => radio.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(40);
+  expect((await modality(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The search row sticks to the top while the list scrolls.
+  await page.evaluate(() => window.scrollTo(0, 900));
+  const searchBox = await searchField(page).boundingBox();
+  expect(searchBox!.y).toBeGreaterThanOrEqual(0);
+  expect(searchBox!.y).toBeLessThan(80);
+  await expect(filters).toBeInViewport();
+
   await filters.click();
-  await expect(page.getByRole("dialog")).toHaveAccessibleName("Filtrar vacantes");
-  await expect(page.getByRole("dialog").getByLabel(/moneda/i)).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: "Filtros" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("tab")).toHaveText([/^Ubicación/u, /^Condiciones/u, /^Salario/u, /^Tu perfil/u]);
+  for (const tab of await sheet.getByRole("tab").all()) expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await sheet.getByRole("tab", { name: /^Salario/u }).click();
+  await expect(sheet.getByLabel("Moneda")).toBeVisible();
+  await sheet.getByRole("tab", { name: /^Condiciones/u }).click();
+  await sheet.getByRole("radio", { name: "Medio tiempo" }).click();
+  // Batch: nothing is requested until «Ver vacantes».
+  expect(await (await request.get(`${fixtureUrl}/__requests`)).json()).toEqual(["?q=catalogo-paginado&state=09"]);
+  for (const name of ["Limpiar", "Ver vacantes"]) expect((await sheet.getByRole("button", { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await sheet.getByRole("button", { name: "Ver vacantes" }).click();
+  await expect(page).toHaveURL("/vacantes?q=catalogo-paginado&state=09&work_schedule=part_time");
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Filtros (2)" })).toBeVisible();
+  expect(await overflowPx(page)).toBeLessThanOrEqual(0);
 });
 
 test("omits unavailable optional metadata", async ({ page }) => {
@@ -874,29 +961,38 @@ test("raw empty and repeated query states redirect before API access", async ({
 
 test("browser Back restores URL-owned control values", async ({ page }) => {
   await page.goto("/vacantes");
-  await page.getByLabel("Buscar vacantes").fill("frontend");
+  await searchField(page).fill("frontend");
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await page.waitForURL(/q=frontend/);
-  await page.getByLabel("Salario desde", { exact: true }).fill("1");
-  await page.getByLabel(/moneda/i).click();
+  await expect(navStatus(page)).not.toContainText(/cargando/i);
+  const panel = await openGroup(page, "Salario");
+  await panel.getByLabel("Moneda").click();
   await page.getByRole("option", { name: "USD" }).click();
-  await page.getByRole("button", { name: /aplicar filtros/i }).click();
+  await panel.getByLabel("Salario desde", { exact: true }).fill("1");
+  await panel.getByLabel("Salario desde", { exact: true }).blur();
   await page.waitForURL(/q=frontend&salary_min=1&salary_currency=USD&salary_period=monthly&salary_basis=gross/);
+  await expect(navStatus(page)).not.toContainText(/cargando/i);
   await page.goBack();
   await expect(page).toHaveURL(/\/vacantes\?q=frontend$/);
-  await expect(page.getByLabel(/moneda/i)).toHaveText(/^MXN/);
-  await expect(page.getByLabel("Salario desde", { exact: true })).toHaveValue("");
+  // The still-open panel adopts the previous URL.
+  await expect(panel.getByLabel("Moneda")).toHaveText(/^MXN/);
+  await expect(panel.getByLabel("Salario desde", { exact: true })).toHaveValue("");
+  await expect(appliedChips(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.goBack();
   await expect(page).toHaveURL(/\/vacantes$/);
-  await expect(page.getByLabel("Buscar vacantes")).toHaveValue("");
+  await expect(searchField(page)).toHaveValue("");
 });
 
-test("clears one scalar through its explicit null option", async ({ page }) => {
-  await page.goto("/vacantes?q=frontend&work_schedule=full_time");
-  await page.getByLabel("Jornada", { exact: true }).click();
-  await page.getByRole("option", { name: "Todas las opciones", exact: true }).click();
-  await page.getByRole("button", { name: /aplicar filtros/i }).click();
+test("clears one scalar through its explicit «Todas» option, and another through its chip", async ({ page }) => {
+  await page.goto("/vacantes?q=frontend&work_schedule=full_time&contract_type=indefinite");
+  const panel = await openGroup(page, "Condiciones");
+  await panel.getByRole("radiogroup", { name: "Jornada" }).getByRole("radio", { name: "Todas", exact: true }).click();
+  await expect(page).toHaveURL(/\/vacantes\?q=frontend&contract_type=indefinite$/);
+  await page.keyboard.press("Escape");
+  await appliedChips(page).getByRole("button", { name: "Quitar filtro Tipo de contrato: Indefinido" }).click();
   await expect(page).toHaveURL(/\/vacantes\?q=frontend$/);
+  await expect(appliedChips(page)).toHaveCount(0);
 });
 
 test("modified next-link clicks keep native new-tab semantics", async ({
@@ -920,17 +1016,20 @@ test("mobile filters trigger meets touch-target size and dialog exposes Cerrar",
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/vacantes");
-  const trigger = page.getByRole("button", { name: /filtros/i });
+  const trigger = page.getByRole("button", { name: "Filtros", exact: true });
   await expect(trigger).toBeVisible();
   const box = await trigger.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(44);
   await trigger.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toHaveAccessibleName("Filtrar vacantes");
-  await expect(
-    dialog.getByRole("button", { name: "Cerrar filtros" }),
-  ).toBeVisible();
+  await expect(dialog).toHaveAccessibleName("Filtros");
+  const close = dialog.getByRole("button", { name: "Cerrar filtros" });
+  await expect(close).toBeVisible();
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test("long vacancy content remains readable", async ({ page, request }) => {
@@ -1015,7 +1114,8 @@ test("long vacancy content remains readable", async ({ page, request }) => {
     });
     // React may separate excerpt and ellipsis with a hydration comment; both
     // remain inert text, with zero elements and the exact complete wire excerpt.
-    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", true, 0]);
+    // Without a filter column the card is full width (S4): at 1280 the excerpt fits its two lines, at 375 it is clamped.
+    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", viewport.width === 375, 0]);
 
     // Native Card composition: header, content and footer are stacked,
     // non-overlapping and inside the row at both reference widths (§6).
@@ -1132,8 +1232,9 @@ test("C2: buffered list error renders the final retryable state after the respon
       await expect(page).toHaveURL(`/vacantes${conjunctiveSearch}`);
 
       // The real list UI reflects the URL-owned active predicates.
-      await expect(page.getByLabel("Buscar vacantes")).toHaveValue("conjuntiva");
-      await expect(page.getByLabel(/moneda/i)).toHaveText(/^USD/);
+      await expect(searchField(page)).toHaveValue("conjuntiva");
+      await expect(modality(page).getByRole("radio", { name: "Remoto" })).toHaveAttribute("aria-checked", "true");
+      await expect(appliedChips(page).getByRole("button", { name: "Quitar filtro Salario: Desde $1 USD mensual bruto" })).toBeVisible();
 
       // One exact server request carries all six predicates AND-shaped.
       await expect
@@ -1248,13 +1349,12 @@ test("keeps button-styled board navigation on real links without native-button d
     if (message.type() === "error" && NATIVE_BUTTON_DIAGNOSTIC.test(message.text()))
       diagnostics.push(message.text().split("\n")[0]);
   });
-  // The currency Select opens only hydrated, which also flushes diagnostics.
+  // A group panel opens only hydrated, which also flushes diagnostics.
   // Every action remains an anchor, including StateCard's composed Button.
   const expectHydrated = async () => {
-    await page.locator("#desktop-salary_currency").click();
-    await expect(page.getByRole("listbox")).toBeVisible();
+    await openGroup(page, "Salario");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   const expectActionLink = async (link: Locator, href: string | RegExp) => {
     await expect(link).toHaveAttribute("href", href);
@@ -1269,7 +1369,7 @@ test("keeps button-styled board navigation on real links without native-button d
     await expect(link).toBeVisible();
   };
   const states = [
-    { url: "/vacantes", actions: [[/limpiar filtros/i, "/vacantes"], [/página siguiente/i, /^\/vacantes\?pagina=2$/]] },
+    { url: "/vacantes", actions: [[/página siguiente/i, /^\/vacantes\?pagina=2$/]] },
     { url: "/vacantes?q=empty", actions: [[/quitar filtros/i, "/vacantes"]] },
     // Retrying is an action (a button that refreshes the server data); the
     // error state's navigation link is the way back to the full list.
@@ -1281,16 +1381,12 @@ test("keeps button-styled board navigation on real links without native-button d
       await expectActionLink(page.getByRole("link", { name }), href);
     await expectHydrated();
   }
-  // The mobile reset link only mounts with the Sheet, whose open dialog is the
-  // fifth site's client proof.
+  // The phone sheet's batch actions are buttons (they edit and apply the draft), not links.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/vacantes");
-  await page.getByRole("button", { name: /filtros/i }).click();
+  await page.getByRole("button", { name: "Filtros", exact: true }).click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet).toHaveAccessibleName("Filtrar vacantes");
-  await expectActionLink(
-    sheet.getByRole("link", { name: /limpiar filtros/i }),
-    "/vacantes",
-  );
+  await expect(sheet).toHaveAccessibleName("Filtros");
+  for (const name of ["Limpiar", "Ver vacantes"]) await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
   expect(diagnostics).toEqual([]);
 });

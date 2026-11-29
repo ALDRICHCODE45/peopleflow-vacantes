@@ -85,22 +85,13 @@ export default async function VacantesPage({
   if (pastEnd) redirect(withIntent(pastEnd));
   const routeKey = buildJobsUrl(query);
 
+  // The brand header (title, search, location and count) belongs to the island,
+  // which is deliberately not keyed by the route: it stays mounted across
+  // navigations so a filter panel stays open while its changes apply live.
   return (
     <div className="flex flex-col gap-8">
-      <section>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Bolsa de trabajo
-        </p>
-        <h1 className="mt-3 max-w-2xl font-heading text-4xl font-bold leading-tight tracking-tight text-foreground md:text-5xl">
-          Encuentra tu próximo trabajo
-        </h1>
-        <p className="mt-3 max-w-xl text-base text-muted-foreground">
-          Explora vacantes publicadas y filtra por ubicación, modalidad,
-          jornada, tipo de contrato y área profesional.
-        </p>
-      </section>
       <React.Suspense fallback={null}><SavedJobReturnIntent /></React.Suspense>
-      <JobsNavigationIsland key={routeKey} routeKey={routeKey} query={query} total={result.ok ? result.data.total : undefined}>
+      <JobsNavigationIsland routeKey={routeKey} query={query} total={result.ok ? result.data.total : undefined}>
         <JobsResults result={result} query={query} notice={notice} />
       </JobsNavigationIsland>
     </div>

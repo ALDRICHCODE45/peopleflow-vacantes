@@ -3,10 +3,10 @@ import { buildFilterCommitUrl, buildJobsUrl, parseJobsQuery } from "./url";
 import { listSampleJobs } from "./sample-jobs";
 
 describe("geographic search query", () => {
-  it("canonicalizes repeated dimensions and ignores legacy location", () => {
+  it("canonicalizes repeated dimensions (modality to one) and ignores legacy location", () => {
     const query = parseJobsQuery("state=09&state=14&state=09&state=&state=none&state=99&municipality=09002&municipality=nope&work_mode=remote&work_mode=hybrid&work_mode=none&applicant_country=MX&location=CDMX");
-    expect(query).toEqual({ state: ["09", "14"], municipality: ["09002"], work_mode: ["remote", "hybrid"], applicant_country: "MX" });
-    expect(buildJobsUrl(query)).toBe("/vacantes?state=09&state=14&municipality=09002&work_mode=remote&work_mode=hybrid&applicant_country=MX");
+    expect(query).toEqual({ state: ["09", "14"], municipality: ["09002"], work_mode: ["remote"], applicant_country: "MX" });
+    expect(buildJobsUrl(query)).toBe("/vacantes?state=09&state=14&municipality=09002&work_mode=remote&applicant_country=MX");
   });
   it("keeps country single and drops malformed/blank/none codes", () => {
     expect(parseJobsQuery("applicant_country=MX&applicant_country=US&state=9&municipality=00000&work_mode=&location=x")).toEqual({});

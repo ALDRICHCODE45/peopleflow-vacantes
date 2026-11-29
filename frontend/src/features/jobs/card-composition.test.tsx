@@ -108,9 +108,11 @@ it("gives the draft preview a native dialog header and the shared detail without
   expect(body.querySelector('[data-slot="public-job-detail"]')).toBeInTheDocument();
 });
 
-it("keeps filter closing actions in a footer inside their original form", () => {
+it("applies desktop filters live and keeps the phone sheet's batch actions in its pinned footer", async () => {
   render(<JobsNavigationIsland routeKey="/vacantes" query={{}}><p>Resultados</p></JobsNavigationIsland>);
-  const submit = screen.getByRole("button", { name: "Aplicar filtros" });
-  expect(submit.closest('[data-slot="card-footer"]')).not.toBeNull();
-  expect(submit.closest("form")).toHaveAttribute("data-nav-intent", "filters");
+  expect(screen.queryByRole("button", { name: "Aplicar filtros" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+  const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+  const apply = within(sheet).getByRole("button", { name: "Ver vacantes" });
+  expect(apply.closest('[data-slot="sheet-footer"]')).toContainElement(within(sheet).getByRole("button", { name: "Limpiar" }));
 });

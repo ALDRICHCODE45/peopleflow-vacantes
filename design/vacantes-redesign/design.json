@@ -1,0 +1,28 @@
+{
+  "title": "Catálogo de vacantes · rediseño",
+  "brief": "T3 · S1–S6 (odd/tasks/vacantes-redesign.md, L1–L2). Tres direcciones para el catálogo público /vacantes con las tarjetas actuales intactas (S5, PublicVacancyCard), basadas en research.md (T1) y audit/audit.md (T2): morado de marca visible con la escalera de roles nueva (S1: tintes para lo elegido y el hero, degradado/brillo solo en el encabezado, íconos y anillo de foco morados, sólido para CTA y segmento activo, tarjetas neutras), modalidad como un solo control segmentado sin badge duplicado (S2), filtros que aplican solos y no alargan la página (S3), y la página termina en el paginador (S4). Filtros reales de GET /v2/jobs con sus etiquetas (Estado, Municipio, Modalidad, Postulo desde, Jornada, Tipo de contrato, Área profesional, Salario desde/hasta + Moneda/Periodo de pago/Base salarial, Idiomas, Seniority, Tus años de experiencia, Tu nivel de estudios), orden Recientes/Mayor salario/Menor salario y paginador numerado con «10 por página». Cada artboard: escritorio 1440 (arriba con popover o panel abierto; filtros aplicados con lista corta que termina en el paginador), teléfono 390 × 844 (barra compacta fija, hoja «Filtros (n)» con «Ver N vacantes» fijo, fila segmentada de modalidad) y al menos un marco de escritorio y uno de teléfono en oscuro; botón «Oscuro» para todos. Vacantes mexicanas realistas, español de México con tú. Solo tokens de design/system.md (incluida la sección nueva «Brand purple»).",
+  "feature": "odd/tasks/vacantes-redesign.md",
+  "artboards": [
+    {
+      "file": "01-barra-y-panel-de-filtros.html",
+      "title": "01 · Barra y panel de filtros · S1 S2 S3 S4 S5",
+      "tradeoff": "Híbrido (research §1A): hero lavanda compacto con búsqueda, ubicación, la cifra y la modalidad segmentada al lado; una barra con cuatro chips que muestran su valor (Ubicación, Salario, Contrato, Área), «Todos los filtros · n» bien visible y el orden; el resto en un panel derecho con secciones plegables y pie fijo «Limpiar» / «Ver N vacantes». Sin columna, la página mide lo que la lista (S4 resuelto del todo) y las tarjetas ocupan todo el ancho. A cambio, siete filtros quedan detrás de un botón (Baymard: estos botones a veces se pasan por alto), hay dos modos de aplicar (chips al momento, panel con confirmación) y la ubicación aparece en el hero y en su chip (mismo estado, dos lugares). «Ver N vacantes» necesita una consulta extra por cada cambio en el panel.",
+      "width": 1480,
+      "height": 5200
+    },
+    {
+      "file": "02-columna-fija-plegable.html",
+      "title": "02 · Columna fija plegable · S1 S2 S3 S4 S5",
+      "tradeoff": "La más cercana a hoy y a lo que Baymard recomienda con ~15 filtros: columna de 288 px, fija, nunca más alta que la ventana y con scroll propio; solo Modalidad, Ubicación y Salario abiertas; todo aplica al momento (sin «Aplicar filtros») y los chips sobre la lista resumen y quitan. Se ven todos los grupos a la vez y el costo de implementación es el menor (mismos campos, otro contenedor). A cambio, la lista pierde 312 px de ancho, la columna sigue teniendo un scroll interno cuando abres varias secciones (el aviso de Baymard sobre áreas con scroll) y cada clic dispara una consulta, así que depende de que /v2/jobs responda en menos de ~1 s.",
+      "width": 1480,
+      "height": 5050
+    },
+    {
+      "file": "03-filtros-por-grupo-en-el-encabezado.html",
+      "title": "03 · Filtros por grupo en el encabezado · S1 S2 S3 S4 S5",
+      "tradeoff": "La más «de marca»: encabezado con degradado lavanda y brillo morado como el dashboard del candidato, cifra grande en morado y, debajo, una sola barra con la modalidad y cuatro grupos (Ubicación, Condiciones, Salario, Tu perfil) cuyos paneles aplican al momento y dicen cuántas vacantes quedan. Sin columna ni panel lateral; en el teléfono los mismos grupos son pestañas en la hoja. Reutiliza la receta ya aprobada de la bitácora (nombre + conteo en el botón, valores en chips). A cambio, ningún valor se ve sin abrir un panel o leer los chips, los paneles de 600 px tapan la lista mientras eliges, y el encabezado grande empuja la primera tarjeta ~100 px más abajo que en 01.",
+      "width": 1480,
+      "height": 5280
+    }
+  ]
+}

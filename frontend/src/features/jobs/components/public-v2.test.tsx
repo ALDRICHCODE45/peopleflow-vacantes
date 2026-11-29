@@ -79,17 +79,15 @@ it("uses only public projection content even when ids match prototype enrichment
 });
 
 describe("v2 filters", () => {
-  it("shows contract catalog labels, submits raw values and drops the cursor", () => {
-    const query = { work_mode: "hybrid", work_schedule: "full_time", contract_type: "indefinite", professional_area: "technology_systems", cursor: "old" };
-    const { container } = render(<JobsNavigationIsland routeKey="/vacantes?cursor=old" query={query}><p>resultados</p></JobsNavigationIsland>);
-    for (const [name, value] of [["Modalidad", "Híbrido"], ["Jornada", "Tiempo completo"], ["Tipo de contrato", "Indefinido"], ["Área profesional", "Tecnología y sistemas"]]) {
-      expect(screen.getByRole("combobox", { name })).toHaveTextContent(value);
-    }
+  it("shows contract catalog labels in the modality control and the applied chips, and removes one live", () => {
+    const query = { work_mode: "hybrid", work_schedule: "full_time", contract_type: "indefinite", professional_area: "technology_systems" };
+    render(<JobsNavigationIsland routeKey="/vacantes?work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems" query={query}><p>resultados</p></JobsNavigationIsland>);
+    expect(screen.getByRole("radio", { name: "Híbrido" })).toHaveAttribute("aria-checked", "true");
+    const chips = within(screen.getByRole("group", { name: "Filtros activos" }));
+    for (const name of ["Jornada: Tiempo completo", "Tipo de contrato: Indefinido", "Área profesional: Tecnología y sistemas"]) expect(chips.getByRole("button", { name: `Quitar filtro ${name}` })).toBeVisible();
     for (const label of [/Sueldo mínimo/, /Idioma de trabajo/, /Senioridad/, /Tipo de empleo/]) expect(screen.queryByLabelText(label)).toBeNull();
-    const form = container.querySelector<HTMLFormElement>('form[data-nav-intent="filters"]')!;
-    expect(Object.fromEntries(new FormData(form))).toMatchObject({ work_schedule: "full_time", contract_type: "indefinite", professional_area: "technology_systems" });
-    fireEvent.submit(form);
-    expect(push).toHaveBeenCalledWith("/vacantes?work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems");
+    fireEvent.click(chips.getByRole("button", { name: "Quitar filtro Tipo de contrato: Indefinido" }));
+    expect(push).toHaveBeenCalledWith("/vacantes?work_mode=hybrid&work_schedule=full_time&professional_area=technology_systems", { scroll: false });
   });
   it.each(["work_schedule", "contract_type", "professional_area"])("explains catalog exclusions for %s", (key) => {
     const values = { work_schedule: "full_time", contract_type: "indefinite", professional_area: "technology_systems" };
@@ -106,7 +104,7 @@ describe("v2 filters", () => {
   it("does not show the exclusion note for text or work mode only", () => {
     render(<JobsNavigationIsland routeKey="/vacantes" query={{ q: "Go", work_mode: "remote" }}><p>resultados</p></JobsNavigationIsland>);
     expect(screen.queryByRole("note")).toBeNull();
-    const form = screen.getByRole("form", { name: "Filtros" });
-    expect(within(form).getAllByRole("combobox")).toHaveLength(13);
+    // The four groups live behind their buttons; the bar shows modality and the group triggers only.
+    expect(within(screen.getByRole("toolbar", { name: "Filtros" })).getAllByRole("button", { expanded: false })).toHaveLength(4);
   });
 });

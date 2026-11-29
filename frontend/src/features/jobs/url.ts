@@ -94,6 +94,9 @@ function canonicalize(values: (key: string) => readonly string[]): JobsQuery {
   const parsed: JobsQuery = {};
   for (const key of MULTI_KEYS) {
     const kept = [...new Set(values(key).filter(value => canonicalValue(key, value) !== undefined))];
+    // Modality is single choice (one segmented control): a link with several
+    // modes keeps the first in catalog order (onsite, remote, hybrid).
+    if (key === "work_mode" && kept.length > 1) kept.splice(0, kept.length, WORK_MODES.find(mode => kept.includes(mode))!);
     if (kept.length) parsed[key] = kept;
   }
   for (const key of SINGLE_KEYS) {
