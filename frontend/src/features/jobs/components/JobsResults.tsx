@@ -74,7 +74,8 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
   return <>
     {pagination.multiple && <JobsPagePosition>{pagination.rangeLabel ? `${pagination.pageLabel} · ${pagination.rangeLabel}` : pagination.pageLabel}</JobsPagePosition>}
     <ul aria-label="Listado de vacantes" className="flex flex-col gap-4">{result.data.items.map((job) => <VacancyCard key={job.id} job={job} />)}</ul>
-    {pagination.multiple && <JobsPagination view={pagination} />}
+    {/* Always shown with results, like any table pager: a single page reads «Página 1 de 1» with both directions disabled. */}
+    <JobsPagination view={pagination} />
   </>;
 }
 

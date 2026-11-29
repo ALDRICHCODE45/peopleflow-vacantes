@@ -92,8 +92,17 @@ describe("JobsResults v2 composition", () => {
     expect(within(nav).getByRole("button", { name: /Anterior/ })).toBeDisabled();
     expect(nav).toHaveTextContent("Página 1");
     rerender(<JobsResults result={listOf([listItem(vacancyDetail)])} query={query} />);
-    expect(screen.queryByRole("navigation", { name: "Paginación de vacantes" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Siguiente/ })).toBeNull();
+  });
+
+  it("a single page still shows the pagination: «Página 1 de 1», the range and both directions disabled", () => {
+    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail), listItem(vacancyDetail)], next_cursor: null, total: { count: 2, capped: false } } }} query={{}} />);
+    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
+    expect(nav).toHaveTextContent("Página 1 de 1");
+    expect(nav).toHaveTextContent("Mostrando 1–2 de 2 vacantes");
+    expect(within(nav).queryAllByRole("link")).toHaveLength(0);
+    expect(within(nav).getByRole("button", { name: /Anterior/ })).toBeDisabled();
+    expect(within(nav).getByRole("button", { name: /Siguiente/ })).toBeDisabled();
   });
   it("page N shows Anterior (rel=prev) popping the cursor stack, position above and controls below", () => {
     const items = Array.from({ length: 20 }, (_, index) => listItem({ ...vacancyDetail, id: `${vacancyDetail.id.slice(0, -2)}${String(index).padStart(2, "0")}` }));
