@@ -29,9 +29,9 @@ Vacancy cards stay (the only part the user likes).
 
 | ID | Specs | Route | Commit |
 |----|-------|-------|--------|
-| T1 | S6 | explore: UX research (job-board filter patterns, Dribbble/live references) → design/vacantes-redesign/research.md | |
-| T2 | S1–S4, S6 | worker: Playwright audit of the current /vacantes (1440/390, light/dark, measurements) → design/vacantes-redesign/audit/ | |
-| T3 | S1–S6 | worker: 3 directions as artboards + brand purple guidance in design/system.md; canvas | |
+| T1 | S6 | explore: UX research → design/vacantes-redesign/research.md | done |
+| T2 | S1–S4, S6 | worker: Playwright audit → design/vacantes-redesign/audit/audit.md | done |
+| T3 | S1–S6 | worker: 3 directions + system.md brand purple; canvas | done |
 | T4 | chosen | implementation (after the user picks) | |
 
 ## Log
@@ -61,3 +61,9 @@ Vacancy cards stay (the only part the user likes).
   «Aplicar filtros»), keyset/page API GET /v2/jobs with filters q, state, municipality, work_mode, applicant_country,
   work_schedule, contract_type, professional_area, salary_min/max + currency/period/basis, language, seniority,
   years_of_experience, education_level, sort; numbered pager (pagina, por_pagina) just shipped (822c8520).
+- **L3** (2026-11-29) T3 done: three directions in design/vacantes-redesign/ (01 barra y panel de filtros, 02 columna
+  fija plegable, 03 filtros por grupo en el encabezado; desktop 1440 + phone 390, light/dark, card unchanged), check
+  script 0 problems; design/system.md gets proposed «Brand purple» ladder + «Catalog filters» pattern, system.html
+  shows the ladder. Worker recommendation: 01 (+ live «N vacantes» in popover footers from 03). Open points: «Ver N
+  vacantes» needs an extra count request (no count-only endpoint/facet counts); live filtering assumes < ~1 s
+  navigations; modality becomes single-choice (old multi work_mode URLs need a rule).

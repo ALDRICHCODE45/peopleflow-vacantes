@@ -17,6 +17,11 @@ the design research; they were **carried over unchanged** and not re-read agains
 Product rules (composition, density, states) live in `docs/frontend-ui-design-rules.md`; this file only records tokens
 and the component recipes the canvas needs.
 
+**2026-11-29 (T3, `odd/tasks/vacantes-redesign.md`):** added the *proposed* sections «Brand purple» and «Catalog
+filters» (derived from existing tokens, not yet in code), the 18 px public vacancy card under Radius, the scope note
+on dashboard rule 9, the segmented filter variant, and audit corrections for `--pf-glow-alpha` / `--pf-grid-dot-alpha`
+and the neutral sidebar. Source of the gaps: `design/vacantes-redesign/audit/audit.md`.
+
 ## Colors — light (`frontend/src/app/globals.css` `:root`)
 
 | Token | Value | Usage |
@@ -43,8 +48,8 @@ and the component recipes the canvas needs.
 | `--chart-3` | `oklch(0.439 0 0)` | neutral chart preset |
 | `--chart-4` | `oklch(0.371 0 0)` | neutral chart preset |
 | `--chart-5` | `oklch(0.269 0 0)` | neutral chart preset |
-| `--pf-glow-alpha` | `0.12` | `/vacantes` top glow intensity (`.pf-top-glow`) |
-| `--pf-grid-dot-alpha` | `0.07` | `/vacantes` dot grid intensity (`.pf-dot-grid`) |
+| `--pf-glow-alpha` | `0.12` | glow intensity of `.pf-top-glow`; **no TSX uses `.pf-top-glow`** (audit 2026-11-29, `design/vacantes-redesign/audit/audit.md`), so `/vacantes` has no glow today. The «Brand purple» hero glow reuses this intensity (12 % light, 22 % dark) |
+| `--pf-grid-dot-alpha` | `0.07` | dot grid intensity of `.pf-dot-grid`; **no TSX uses `.pf-dot-grid`** (same audit). Not part of the catalog redesign |
 
 ## Colors — dashboard tokens (`frontend/src/app/globals.css`, «Dashboards» block)
 
@@ -89,6 +94,10 @@ with `rounded-3xl`, `ring-1 ring-primary/15`, `shadow-md` (`components/dashboard
 | `--sidebar-accent-foreground` | `oklch(0.205 0 0)` | `oklch(0.985 0 0)` |
 | `--sidebar-border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` |
 | `--sidebar-ring` | `oklch(0.708 0 0)` | `oklch(0.556 0 0)` |
+
+**Known drift (audit 2026-11-29, problem 13).** The sidebar tokens are pure neutrals (chroma 0) while `--background`,
+`--muted` and `--border` carry a violet cast, so in dark mode the anonymous shell reads grey next to the `#0C0912` page.
+Not changed here; a violet-cast `--sidebar` needs its own review because it touches every shell.
 
 ## Colors — dark (`frontend/src/app/globals.css` `.dark`)
 
@@ -239,6 +248,7 @@ editor's floating save bar. Below 400 px or with reduced motion the animated can
 | Button, input, input group | `rounded-2xl` = 18 px | `components/ui/button.tsx`, `input.tsx`, `input-group.tsx` |
 | Segmented control, list row, company logo tile 48 px, empty-state icon tile | `rounded-xl` = 14 px | `toggle-group.tsx`, `saved/queue.tsx`, `PublicCompanyAvatar.tsx`, `empty.tsx` |
 | Pipeline candidate card (`.pf-candidate-card`) | `var(--radius-xl)` = 14 px | `globals.css` |
+| Public vacancy card, public detail and action cards (`/vacantes`, `/vacantes/[id]`) | `rounded-[18px]` = **18 px**, `--card-spacing` 24 px, footer rail `bg-muted/40` with `border-t` | `features/jobs/components/public-vacancy-layout.ts` |
 | Badge | `rounded-md` = 8 px | `components/ui/badge.tsx` |
 | Chip (reason, section, salary) | `rounded-full` | `saved/queue.tsx`, `candidate-dashboard-overview.tsx` |
 | Removable filter chip (may wrap over several lines) | `rounded-xl` = 14 px, 40 px high at least | `features/audit-log/audit-filters.tsx` `FilterChip` |
@@ -251,7 +261,10 @@ editor's floating save bar. Below 400 px or with reduced motion the animated can
 | Empty (dashed frame) | `rounded-3xl` = 22 px; icon tile `rounded-xl` | `empty.tsx` |
 | Checkbox | 5 px; switch, avatar `rounded-full` | `checkbox.tsx`, `switch.tsx`, `avatar.tsx` |
 
-The 14 px card corner in older artboards (`calc(var(--radius)*1.4)`) is the pipeline card, not the shared card.
+The 14 px card corner in older artboards (`calc(var(--radius)*1.4)`) is the pipeline card, not the shared card. The
+public catalog deliberately keeps 18 px vacancy cards (S5 of `odd/tasks/vacantes-redesign.md`: «lo único que me gusta,
+son las cards»); the 24 px shell cards that sat next to them on `/vacantes` (search card, «Filtros» card) disappear in
+the redesign, so the page no longer mixes the two radii (audit problem 14).
 
 ## Shadows
 
@@ -334,7 +347,9 @@ The 14 px card corner in older artboards (`calc(var(--radius)*1.4)`) is the pipe
   **Label**: 14/500.
 - **Segmented control** (`toggle-group.tsx` `variant="segmented"`): `h-9 rounded-xl bg-muted p-1`, items `rounded-lg px-3`
   14/500 in `foreground/70`, the pressed item on `--background` with `shadow-sm` (dark: `foreground/10`, no shadow). Candidate page headers use it at `h-11` (44 px). Use it for one choice among 2–4
-  views or sorts; a count sits after the label in a quiet badge.
+  views or sorts; a count sits after the label in a quiet badge. **Filter variant** (a segmented control that filters a
+  list, e.g. Modalidad on `/vacantes`): see «Brand purple» → selected states; the chosen item is a solid
+  `--brand-solid` fill with a check, never the `bg-muted`/`--background` swap above, which looks like hover.
 - **Skeleton** (`components/ui/skeleton.tsx`): `rounded-2xl bg-muted animate-pulse`.
 - **Choice and file controls** (binding since 2026-11-23, S1–S3; artboard `design/choice-and-file-controls/03-lista-con-palomita-y-tarjeta.html`;
   `frontend/src/components/ui/choice-list.tsx`, `frontend/src/components/ui/file-field.tsx`; tokens in «Colors — selection tokens»).
@@ -359,6 +374,103 @@ The 14 px card corner in older artboards (`calc(var(--radius)*1.4)`) is the pipe
     paints the destructive frame and a `role="alert"` message that says what failed and what is allowed. The field never validates:
     the caller checks format and size and passes `error`.
 - **Targets** ≥ 40px for independent controls; semantic tokens only, no raw colors in product code (§3).
+
+## Brand purple (proposed 2026-11-29 · `odd/tasks/vacantes-redesign.md` S1 · artboards `design/vacantes-redesign/`)
+
+**Status: proposed, not yet in `globals.css`.** T4 adds these tokens to the `:root` and `.dark` blocks (and the
+`prefers-color-scheme` block) of `frontend/src/app/globals.css` and maps them in `@theme inline`. Every value is an
+expression over tokens that already exist (`--primary`, `--primary-text`, `--brand-decorative-strong`, `--card`,
+`--background`), so no new hue enters the system; the ≈ hex column is the computed sRGB of that expression for
+reading, not a value to paste. Declare every ladder token in **both** theme blocks: a custom property that holds
+`var(...)` resolves where it is declared, so a ladder declared only in `:root` keeps light values inside `.dark`.
+
+Why: today the brand purple shows up only as button fills on `/vacantes` (audit: 18 fills, 0 tints, 0 gradients, 0
+purple borders; problem 12) and tints appear ad hoc as `primary/7`, `/10`, `/12`, `/15` and 6–11 % `color-mix` in CSS
+modules (audit «What system.md lacks» 1–2). The user's reference (S1) is `/candidato/dashboard` and the company
+candidates table: «el morado se nota, y no está cargada la interfaz».
+
+### Role ladder
+
+| Token | Light | Dark | ≈ light / dark | Role |
+|---|---|---|---|---|
+| `--brand-wash` | `color-mix(in oklab, var(--primary) 6%, var(--card))` | `color-mix(in oklab, var(--primary) 11%, var(--card))` | `#F5F3FF` / `#1C152F` | Hero and banner base, «Todos los filtros» button rest, a filled field that holds a value. Same 6 %/11 % as «Siguiente paso» (`dashboard.module.css`) |
+| `--brand-selected-bg` | `color-mix(in oklab, var(--primary) 10%, var(--card))` | `color-mix(in oklab, var(--primary) 24%, var(--card))` | `#EEEBFF` / `#241842` | Selected chip, option, list row, active popover chip, section icon tile, quiet count pill |
+| `--brand-selected-fg` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Text and icon on `--brand-selected-bg`: **6.25:1** light, **5.85:1** dark |
+| `--brand-selected-edge` | `color-mix(in oklab, var(--primary) 40%, var(--card))` | `color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card))` | `#BEB0FC` / `#5D5188` | 1–1.5 px edge of a selected chip or filled field; 1 px ring on the dark solid segment. Decorative (1.95:1 / 2.64:1): selection is also carried by the fill, the weight and a check |
+| `--brand-ring` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Focus outline, 2 px, offset 2 px: **7.29:1** on the card and **6.74:1** on the page (light), **6.61:1** / **7.08:1** (dark) |
+| `--brand-ring-halo` | `color-mix(in oklab, var(--primary) 22%, transparent)` | `color-mix(in oklab, var(--brand-decorative-strong) 30%, transparent)` | — | Optional soft halo outside the focus outline (`0 0 0 6px`), and the «open» state of a popover trigger |
+| `--brand-accent` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Leading icons of filter controls, eyebrow and its dot, «Limpiar todo» and «Ver más» links, live-status dot |
+| `--brand-solid` / `--brand-solid-fg` | `var(--primary)` / `var(--primary-foreground)` | same | `#7008E7` / `#5D0EC0` | Primary CTA, the active segment, the current page, a filled count badge: **6.64:1** light, **8.35:1** dark |
+| `--brand-hero` | `linear-gradient(180deg, color-mix(in oklab, var(--primary) 9%, var(--background)) 0%, var(--background) 100%)` | same with `18%` | `#E9E4FC → #F7F5FB` | The one page-top band (catalog hero) |
+| `--brand-glow` (recipe) | `radial-gradient(38% 160% at 100% 0%, color-mix(in oklab, var(--primary-text) 12%, transparent), transparent 72%), radial-gradient(30% 120% at 0% 100%, color-mix(in oklab, var(--primary-text) 5%, transparent), transparent 70%)` | `22%` and `9%` | — | Layered over `--brand-hero` or a tinted card. 12 %/22 % = `--pf-glow-alpha` |
+
+Text on any tint stays `--foreground` unless it *is* the selected value (then `--brand-selected-fg`); metadata stays
+`--muted-foreground` (5.16:1 on the light page, 7.86:1 dark).
+
+### Rules
+
+1. **Budget.** Per screen: one hero wash with its glow; purple on every selected state, focus ring and leading icon of
+   a control; `--brand-solid` on the primary CTA, the active segment and the current page. Cards, list surfaces and
+   the page canvas stay neutral (`--card`, `--background`); the vacancy card never gets a tint or a purple border at
+   rest. Purple text is for links, the eyebrow and selected values, never for body copy.
+2. **Selected vs hover vs focus are three different looks.** Hover = `bg-muted` (neutral). Selected = tint
+   (`--brand-selected-bg`) + `--brand-selected-fg` + weight 600 + a check (chips, options, rows) or a solid fill + check
+   (segments). Focus = the `--brand-ring` outline. A selected chip that only changes to `bg-muted` (today's
+   `ToggleGroup variant="outline"`) is not allowed: it is indistinguishable from hover (audit problem 5, 1.06:1).
+3. **Selected chips and popover triggers** show their value inside the trigger («Ciudad de México ▾ ×», «desde
+   $20,000 ▾ ×»), with a split 32–40 px «Quitar» button. A control that is visible and shows its own state is never
+   echoed by a second badge (audit problem 6).
+4. **Segments.** A segmented control that filters is single choice (`role="radiogroup"`, arrow keys move and select,
+   roving tab stop on the checked item); the checked item is `--brand-solid` with `--brand-solid-fg`, 600 and a 14 px
+   check; in dark it adds a 1 px `--brand-selected-edge` ring because the dark solid is only 2.16:1 against the page.
+   Track `--card` with a 1 px `--border` inset, 44 px tall.
+5. **Gradients and glow** only in the page-top band of the catalog (hero) or one tinted card per screen (the
+   «Siguiente paso» pattern). Never on lists, cards, toolbars, sheets, popovers or buttons. The glow is a radial
+   wash, never a coloured shadow on text. In dark, the same recipe at the dark percentages; never a light block.
+6. **Focus ring.** Every interactive control uses `outline: 2px solid var(--brand-ring); outline-offset: 2px`, with the
+   optional halo. This replaces the grey `ring-3 ring-ring/30` halo for the catalog and candidate screens (audit
+   problem 8, «What system.md lacks» 7); T4 may also point `--ring` at `--primary-text`, which changes every
+   `focus-visible:ring-ring` call site and needs its own check.
+7. **Dark mode** never reuses the light tints: it uses the dark column (11 %/24 % of the deep dark `--primary`, the
+   light `--brand-decorative-strong` for text, edges and rings).
+
+## Catalog filters (proposed 2026-11-29 · `odd/tasks/vacantes-redesign.md` S2–S4)
+
+For a public, server-rendered, URL-owned catalog with many facets (`/vacantes`: ~15 filters over `GET /v2/jobs`).
+The audit log's «Filter bar with chips» (below) stays the recipe for tables; this one covers the catalog.
+
+1. **Apply live on desktop.** Single choices (segments, radio chips, selects, toggles, comboboxes) navigate as soon as
+   they change: one URL navigation in a transition (today's island uses `router.push`), scroll kept, `pagina` reset to 1, the list dimmed with a 3 px
+   `--brand-solid` progress bar instead of a blank list. Amounts (salary, years) commit on Enter or blur. No «Aplicar
+   filtros» on desktop. One persistent `role="status"` announces «N vacantes»; focus never moves to the results.
+2. **Batch where several decisions are grouped:** the phone bottom sheet, and the desktop «Todos los filtros» drawer
+   when that direction is chosen. Pinned footer: ghost «Limpiar» + primary «Ver N vacantes» (44 px on phones). N needs
+   a request with the draft (`/v2/jobs` returns `total`; there is no count-only endpoint today); while it loads the
+   button says «Ver vacantes» and is not disabled.
+3. **No duplicate indicators.** A filter has one control per surface. Modality is one segmented control; it is not
+   repeated as a select in a panel or as a badge. Visible controls are their own indicator; the applied-chips row
+   lists only what is not visible on its own.
+4. **Applied chips** (`--brand-selected-bg`, `Name: value` with the name at 85 % and the value 600, a «Quitar» button
+   ≥ 32 px desktop / 44 px phone, full value, wraps) sit directly above the list with a «Limpiar todo» link
+   (`--brand-accent`). Labels match the panel exactly (Estado, Salario, Idiomas…). «Limpiar todo» resets filters, not
+   the query or the sort.
+5. **Page length.** A secondary column never sets the page height: no filter column taller than the viewport. Either
+   no column (bar + popovers/drawer), or a sticky column `top: 16px; max-height: calc(100dvh - 32px); overflow-y:
+   auto; align-self: start` (no ancestor with `overflow: hidden`). The page ends at the pager (audit problem 1).
+6. **Progressive disclosure.** Collapsible sections with an icon tile, title and a one-line summary that shows the
+   chosen values in `--brand-selected-fg`, plus a quiet count; only the 2–3 most used open by default (Modalidad,
+   Ubicación, Salario). Option lists longer than ~7 show the first ones and «Ver N más». Helper text appears only
+   where it explains a rule (salary limits, «Postulo desde», experience/estudios minimums), 12 px, never in a 240 px
+   column wrapping to four lines.
+7. **Popover panels** for one filter or one group: 360–420 px (single filter) or up to 600 px (group), `p-4`,
+   22 px radius, a footer with the live note («Se aplica al momento», `--brand-accent` dot) and «Limpiar <grupo>».
+   Wider than the 288 px `Popover`, like the audit log's documented exception.
+8. **Phone (390 px).** A compact sticky bar (search summary + «Filtros (n)» with a solid count pill), a full-width
+   modality segmented row, applied chips in one horizontal row, then the cards; the first card's header is above
+   the fold. Filters open as a bottom sheet with a grab handle, 44 px close, sections or group tabs, and the pinned
+   footer of rule 2 (≈ 76 px; today's sheet footer is 213 px).
+9. **Sort** is a compact select («Ordenar: Recientes ▾», options Recientes · Mayor salario · Menor salario), not a
+   segmented control taking a full row; it changes live.
 
 ## Empty states (`frontend/src/components/feedback/state-card.tsx`, `components/ui/empty.tsx`, rules §22)
 
@@ -486,7 +598,10 @@ above; spacing is in Tailwind steps (4 px). Status: binding; approved with artbo
    green): a tiempo `--primary`; tarde `color-mix(in oklab, var(--primary) 45%, var(--card))`; pendiente
    `color-mix(in oklab, var(--muted-foreground) 35%, var(--card))`; vencida `--destructive`; sin meta
    `--border`. Every segment always carries its word and count; color never stands alone. `--status-success` and
-   `--status-review` stay for badges elsewhere, not for chart segments.
+   `--status-review` stay for badges elsewhere, not for chart segments. **Scope:** this austerity rule is for overview
+   surfaces (`/empresa/dashboard`, `/empresa/metricas` and their details). Candidate-facing screens and the public
+   catalog follow «Brand purple» (tinted selection, purple accents and focus, one hero glow), which is how
+   `/candidato/dashboard` already looks.
 10. **Typography roles.** Page 24/600 · section 18/600 · card title 15/600 · label 14/500 · body 14 · meta 12 muted.
     Numbers `tabular-nums`, right-aligned in tables.
 11. **Filters.** Period as a segmented control in the header (30 días · 90 días · Año · Personalizado). Other filters
