@@ -154,3 +154,8 @@ Problems the user found while testing the production preview, to fix before the 
   400 invalid_request; in-range page past the last real page → 200 items [] + total (frontend goes to the last
   page); response unchanged; branch fix/public-jobs-page-pagination. Replaces the cursor-stack pager in the UI.
 
+- **L20** (2026-11-29) Backend ready (not merged): fix/public-jobs-page-pagination 315036ec (code+tests), 0ee0fa65
+  (docs), e863d52f (odd) on main b749f022; contract docs/contracts/public-jobs-page-pagination-v1.md. Verified
+  responses: limit=10&page=2 → 10 items; page past the end within the cap → 200 items [] + total; 400
+  invalid_request for page over ceil(1000/limit), page 0/-1/abc/repeated, page+cursor; no page → byte-identical to
+  before. Integration 11/11, go vet and sqlc diff clean; native assess medium (no review due).
