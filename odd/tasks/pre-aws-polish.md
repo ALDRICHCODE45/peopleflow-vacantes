@@ -36,6 +36,7 @@ Problems the user found while testing the production preview, to fix before the 
 | P2 | S2 | «Ya te postulaste» state on the vacancy detail (and wherever «Postularme» shows) | 53d8c954 (rebased) |
 | P3 | S3 | Application flow design directions (`design/application-flow/`), then implementation | 28a870f6 (designs), 5d141d89 |
 | P5 | S5 | Real pagination on the candidate /vacantes list (branch feat/jobs-pagination) | fc867524 |
+| P5c | S5 | Classic numbered pager (frontend; needs backend `page` on GET /v2/jobs) | |
 | P4 | S4 | «Tu empresa» industry: the system's Select/Combobox instead of the native select, and a much larger industry catalog (backend) | frontend 208ce9ad; backend 3c6b21a2 |
 
 ## Log
@@ -144,3 +145,12 @@ Problems the user found while testing the production preview, to fix before the 
   → e7b497d3: the pager is always shown with results («Página 1 de 1», «Mostrando 1–14 de 14 vacantes», Anterior and
   Siguiente disabled). Demo preview built with 5 per page (temporary source edit, reverted right after the build,
   never committed) so the user can walk 3 pages. Also raised: /vacantes needs broader polish — to discuss after P5.
+- **L19** (2026-11-29) User, verbatim: «Pero sigue sin gustarme mucho.. me refiero a una paginacion de toda la vida:
+  [Image#13] algo asi pero que solo muestre cierto numero de paginas, despues "..." y despues otras mas, pero no todas,
+  me sigues?? y las flechas tambien.» Image: «Mostrando 1-20 de 76», «20 por página» select, «« ‹ 1 2 3 4 › »».
+  Answers: per-page selector «Sí: 10 / 20 / 50»; numbers «Más números» (1 2 … 4 5 6 7 8 … 11 12: two around the
+  current page, two at each end). Backend agreed: GET /v2/jobs `page` ≥ 1, exclusive with cursor (both → 400
+  invalid_request), OFFSET over the existing total order (ORDER BY ends in source, id), page ≤ ceil(1000/limit) else
+  400 invalid_request; in-range page past the last real page → 200 items [] + total (frontend goes to the last
+  page); response unchanged; branch fix/public-jobs-page-pagination. Replaces the cursor-stack pager in the UI.
+
