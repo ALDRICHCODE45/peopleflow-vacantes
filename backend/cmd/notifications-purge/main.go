@@ -38,8 +38,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 // runBatch is run with an injectable batch size, so tests cross a batch
 // boundary without seeding thousands of rows.
 func runBatch(ctx context.Context, args []string, stdout, stderr io.Writer, batchSize int) int {
-	fail := func() int {
-		fmt.Fprintln(stderr, "notifications purge failed")
+	// fail writes one stderr line: the stable prefix and a static, operator-safe stage reason (AWS S6 observability). The
+	// reason is always a literal from this function, never driver text, the DSN or an argument value.
+	fail := func(reason string) int {
+		fmt.Fprintln(stderr, "notifications purge failed: "+reason)
 		return 1
 	}
 	flags := flag.NewFlagSet("notifications-purge", flag.ContinueOnError)
@@ -49,28 +51,28 @@ func runBatch(ctx context.Context, args []string, stdout, stderr io.Writer, batc
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			if _, err = io.WriteString(stdout, usage); err != nil {
-				return fail()
+				return fail("output write failed")
 			}
 			return 0
 		}
-		return fail()
+		return fail("invalid arguments")
 	}
 	if flags.NArg() != 0 {
-		return fail()
+		return fail("invalid arguments")
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		return fail()
+		return fail("DATABASE_URL is required")
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return fail()
+		return fail("DATABASE_URL could not be parsed")
 	}
 	cfg.MaxConns = 1
 	cfg.ConnConfig.ConnectTimeout = 10 * time.Second
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		return fail()
+		return fail("database pool could not be created")
 	}
 	defer pool.Close()
 	s := newStore(pool, batchSize)
@@ -82,12 +84,12 @@ func runBatch(ctx context.Context, args []string, stdout, stderr io.Writer, batc
 		c, err = s.countExpired(ctx)
 	}
 	if err != nil {
-		return fail()
+		return fail("database connection or query failed")
 	}
 	// Counts only: no row content, ids or personal data.
 	if _, err = fmt.Fprintf(stdout, "notifications_%s=%d\nnotification_events_%s=%d\nnotification_email_deliveries_%s=%d\n",
 		verb, c.notifications, verb, c.events, verb, c.deliveries); err != nil {
-		return fail()
+		return fail("output write failed")
 	}
 	return 0
 }

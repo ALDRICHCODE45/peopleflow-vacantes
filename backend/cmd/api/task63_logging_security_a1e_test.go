@@ -38,6 +38,28 @@ func TestTask63A1e_APITerminalFailureLogIsBounded(t *testing.T) {
 		return ok && lit.Kind == kind && lit.Value == want
 	}
 
+	// The only value derived from err is the classifier result.
+	classified := 0
+	for _, stmt := range branch.Body.List {
+		assign, ok := stmt.(*ast.AssignStmt)
+		if !ok || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+			continue
+		}
+		lhs, ok := assign.Lhs[0].(*ast.Ident)
+		call, okCall := assign.Rhs[0].(*ast.CallExpr)
+		if !ok || !okCall || lhs.Name != "failure" {
+			continue
+		}
+		if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "classifyStartupFailure" && len(call.Args) == 1 {
+			if arg, ok := call.Args[0].(*ast.Ident); ok && arg.Name == "err" {
+				classified++
+			}
+		}
+	}
+	if classified != 1 {
+		t.Fatalf("terminal branch must assign failure := classifyStartupFailure(err) exactly once, got %d", classified)
+	}
+
 	errors, exits := 0, 0
 	ast.Inspect(branch.Body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
@@ -47,8 +69,13 @@ func TestTask63A1e_APITerminalFailureLogIsBounded(t *testing.T) {
 		switch {
 		case isPkgSelector(call.Fun, "slog", "Error"):
 			errors++
-			if len(call.Args) != 3 || !literal(call.Args[0], token.STRING, `"server failed"`) || !literal(call.Args[1], token.STRING, `"code_class"`) || !literal(call.Args[2], token.STRING, `"internal_error"`) {
-				t.Fatal("terminal slog.Error must be Error severity with message and literal attributes: server failed, code_class=internal_error")
+			// AWS S6: besides the literal message and code_class, the record may
+			// carry only the bounded classifier fields (failure.class and
+			// failure.reason from classifyStartupFailure), never the raw error.
+			if len(call.Args) != 7 || !literal(call.Args[0], token.STRING, `"server failed"`) || !literal(call.Args[1], token.STRING, `"code_class"`) || !literal(call.Args[2], token.STRING, `"internal_error"`) ||
+				!literal(call.Args[3], token.STRING, `"classification"`) || !isSelector(call.Args[4], "failure", "class") ||
+				!literal(call.Args[5], token.STRING, `"reason"`) || !isSelector(call.Args[6], "failure", "reason") {
+				t.Fatal("terminal slog.Error must be: server failed, code_class=internal_error, classification=failure.class, reason=failure.reason")
 			}
 		case isPkgSelector(call.Fun, "os", "Exit"):
 			exits++
@@ -61,4 +88,14 @@ func TestTask63A1e_APITerminalFailureLogIsBounded(t *testing.T) {
 	if errors != 1 || exits != 1 {
 		t.Fatalf("terminal branch must have one slog.Error and one os.Exit(1), got %d and %d", errors, exits)
 	}
+}
+
+// isSelector reports whether e is exactly the selector x.sel on an identifier.
+func isSelector(e ast.Expr, x, sel string) bool {
+	s, ok := e.(*ast.SelectorExpr)
+	if !ok || s.Sel.Name != sel {
+		return false
+	}
+	id, ok := s.X.(*ast.Ident)
+	return ok && id.Name == x
 }

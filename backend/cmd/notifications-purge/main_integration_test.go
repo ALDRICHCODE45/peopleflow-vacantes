@@ -329,7 +329,7 @@ func TestFailureOutputIsStaticWhenATableIsMissing(t *testing.T) {
 		f := purgeFixture(t)
 		f.exec(t, `DROP TABLE `+table+` CASCADE`)
 		for _, args := range [][]string{nil, {"-execute"}} {
-			if code, out, stderr := callPurge(1000, args...); code != 1 || out != "" || stderr != "notifications purge failed\n" {
+			if code, out, stderr := callPurge(1000, args...); code != 1 || out != "" || stderr != "notifications purge failed: database connection or query failed\n" {
 				t.Fatalf("failure without %s %q: %d %q %q", table, args, code, out, stderr)
 			}
 		}

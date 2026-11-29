@@ -35,8 +35,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 // runBatch is run with an injectable batch size, so tests cross a batch
 // boundary without seeding thousands of rows.
 func runBatch(ctx context.Context, args []string, stdout, stderr io.Writer, batchSize int) int {
-	fail := func() int {
-		fmt.Fprintln(stderr, "audit purge failed")
+	// fail writes one stderr line: the stable prefix and a static, operator-safe stage reason (AWS S6 observability). The
+	// reason is always a literal from this function, never driver text, the DSN or an argument value.
+	fail := func(reason string) int {
+		fmt.Fprintln(stderr, "audit purge failed: "+reason)
 		return 1
 	}
 	flags := flag.NewFlagSet("audit-purge", flag.ContinueOnError)
@@ -46,47 +48,47 @@ func runBatch(ctx context.Context, args []string, stdout, stderr io.Writer, batc
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			if _, err = io.WriteString(stdout, usage); err != nil {
-				return fail()
+				return fail("output write failed")
 			}
 			return 0
 		}
-		return fail()
+		return fail("invalid arguments")
 	}
 	if flags.NArg() != 0 {
-		return fail()
+		return fail("invalid arguments")
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		return fail()
+		return fail("DATABASE_URL is required")
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return fail()
+		return fail("DATABASE_URL could not be parsed")
 	}
 	cfg.MaxConns = 1
 	cfg.ConnConfig.ConnectTimeout = 10 * time.Second
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		return fail()
+		return fail("database pool could not be created")
 	}
 	defer pool.Close()
 	store := retention.NewStore(pool, batchSize)
 	if !*execute {
 		n, err := store.CountExpired(ctx)
 		if err != nil {
-			return fail()
+			return fail("database connection or query failed")
 		}
 		if _, err = fmt.Fprintf(stdout, "audit_events_would_delete=%d\n", n); err != nil {
-			return fail()
+			return fail("output write failed")
 		}
 		return 0
 	}
 	n, err := store.DeleteExpired(ctx)
 	if err != nil {
-		return fail()
+		return fail("database connection or query failed")
 	}
 	if _, err = fmt.Fprintf(stdout, "audit_events_deleted=%d\n", n); err != nil {
-		return fail()
+		return fail("output write failed")
 	}
 	return 0
 }
