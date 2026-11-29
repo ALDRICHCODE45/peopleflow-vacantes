@@ -156,6 +156,16 @@
     --color-selection: var(--selection);
     --color-selection-foreground: var(--selection-foreground);
     --color-control-edge: var(--control-edge);
+    /* Brand purple role ladder (`design/system.md` «Brand purple»). */
+    --color-brand-wash: var(--brand-wash);
+    --color-brand-selected: var(--brand-selected-bg);
+    --color-brand-selected-foreground: var(--brand-selected-fg);
+    --color-brand-selected-edge: var(--brand-selected-edge);
+    --color-brand-ring: var(--brand-ring);
+    --color-brand-ring-halo: var(--brand-ring-halo);
+    --color-brand-accent: var(--brand-accent);
+    --color-brand-solid: var(--brand-solid);
+    --color-brand-solid-foreground: var(--brand-solid-fg);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
@@ -630,6 +640,75 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
     --control-edge: color-mix(in oklab, var(--foreground) 50%, var(--card));
   }
 }
+/* Brand purple role ladder (`design/system.md` «Brand purple», adopted 2026-11-29 for /vacantes). Every value mixes
+   existing tokens, so no new hue enters the system. Declared in all three scheme blocks: a property holding `var()`
+   resolves where it is declared, so a ladder declared only in `:root` would keep light values inside `.dark`.
+   `--brand-glow` is layered over `--brand-hero` or one tinted card; its 12 % / 22 % equals `--pf-glow-alpha`.
+   `--brand-header-shadow` is the «Tinted cards» ring + glow (light) and a stronger ring without glow (dark). */
+:root {
+  --brand-wash: color-mix(in oklab, var(--primary) 6%, var(--card));
+  --brand-selected-bg: color-mix(in oklab, var(--primary) 10%, var(--card));
+  --brand-selected-fg: var(--primary-text);
+  --brand-selected-edge: color-mix(in oklab, var(--primary) 40%, var(--card));
+  --brand-ring: var(--primary-text);
+  --brand-ring-halo: color-mix(in oklab, var(--primary) 22%, transparent);
+  --brand-accent: var(--primary-text);
+  --brand-solid: var(--primary);
+  --brand-solid-fg: var(--primary-foreground);
+  --brand-hero: linear-gradient(180deg, color-mix(in oklab, var(--primary) 9%, var(--background)) 0%, var(--background) 100%);
+  --brand-glow: radial-gradient(38% 160% at 100% 0%, color-mix(in oklab, var(--primary-text) 12%, transparent), transparent 72%),
+    radial-gradient(30% 120% at 0% 100%, color-mix(in oklab, var(--primary-text) 5%, transparent), transparent 70%);
+  --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 16%, var(--border)),
+    0 10px 24px -18px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.dark {
+  --brand-wash: color-mix(in oklab, var(--primary) 11%, var(--card));
+  --brand-selected-bg: color-mix(in oklab, var(--primary) 24%, var(--card));
+  --brand-selected-fg: var(--primary-text);
+  --brand-selected-edge: color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card));
+  --brand-ring: var(--primary-text);
+  --brand-ring-halo: color-mix(in oklab, var(--brand-decorative-strong) 30%, transparent);
+  --brand-accent: var(--primary-text);
+  --brand-solid: var(--primary);
+  --brand-solid-fg: var(--primary-foreground);
+  --brand-hero: linear-gradient(180deg, color-mix(in oklab, var(--primary) 18%, var(--background)) 0%, var(--background) 100%);
+  --brand-glow: radial-gradient(38% 160% at 100% 0%, color-mix(in oklab, var(--primary-text) 22%, transparent), transparent 72%),
+    radial-gradient(30% 120% at 0% 100%, color-mix(in oklab, var(--primary-text) 9%, transparent), transparent 70%);
+  --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, var(--border));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --brand-wash: color-mix(in oklab, var(--primary) 11%, var(--card));
+    --brand-selected-bg: color-mix(in oklab, var(--primary) 24%, var(--card));
+    --brand-selected-fg: var(--primary-text);
+    --brand-selected-edge: color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card));
+    --brand-ring: var(--primary-text);
+    --brand-ring-halo: color-mix(in oklab, var(--brand-decorative-strong) 30%, transparent);
+    --brand-accent: var(--primary-text);
+    --brand-solid: var(--primary);
+    --brand-solid-fg: var(--primary-foreground);
+    --brand-hero: linear-gradient(180deg, color-mix(in oklab, var(--primary) 18%, var(--background)) 0%, var(--background) 100%);
+    --brand-glow: radial-gradient(38% 160% at 100% 0%, color-mix(in oklab, var(--primary-text) 22%, transparent), transparent 72%),
+      radial-gradient(30% 120% at 0% 100%, color-mix(in oklab, var(--primary-text) 9%, transparent), transparent 70%);
+    --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, var(--border));
+  }
+}
+/* The one tinted card of a screen (catalog brand header): the glow over the selected → wash gradient at 135°, with
+   the tinted-card ring. A utility, so `lg:` / `max-lg:` can place it on different boxes per breakpoint. */
+@utility pf-brand-surface {
+  background: var(--brand-glow), linear-gradient(135deg, var(--brand-selected-bg), var(--brand-wash));
+  box-shadow: var(--brand-header-shadow);
+}
+/* Live-filter progress: a thin indeterminate bar in `--brand-solid` above the dimmed results. The global
+   reduced-motion rule collapses the slide, leaving a static bar. */
+@keyframes pf-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.pf-progress-bar {
+  animation: pf-progress-slide 1.1s ease-in-out infinite;
+}
+
 /* The hero KPI tile is inverted (`bg-foreground text-background`). In dark mode that is a near-white block, so the
    tile swaps its two tokens: a dark violet surface with light text, dark on dark like the rest of the board. */
 .dark .pf-kpi-hero {

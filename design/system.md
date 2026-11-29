@@ -22,6 +22,11 @@ filters» (derived from existing tokens, not yet in code), the 18 px public vaca
 on dashboard rule 9, the segmented filter variant, and audit corrections for `--pf-glow-alpha` / `--pf-grid-dot-alpha`
 and the neutral sidebar. Source of the gaps: `design/vacantes-redesign/audit/audit.md`.
 
+**2026-11-29 (T4, `odd/tasks/vacantes-redesign.md`, artboard 03):** «Brand purple» and «Catalog filters» are
+**adopted**: the ladder is declared in the three scheme blocks of `globals.css` and mapped in `@theme inline`, and
+`/vacantes` implements direction 03 (brand header, modality segmented control, four live group panels, applied chips,
+phone sheet with group tabs).
+
 ## Colors — light (`frontend/src/app/globals.css` `:root`)
 
 | Token | Value | Usage |
@@ -139,7 +144,10 @@ The `@theme inline` block (48 entries: 39 colours, 7 radii, 2 fonts) only aliase
 utilities: `--color-<name>: var(--<name>)` for `background`, `foreground`, `card`, `card-foreground`, `popover`,
 `popover-foreground`, `primary`, `primary-foreground`, `primary-text`, `selection`, `selection-foreground`, `control-edge`, `secondary`, `secondary-foreground`, `muted`,
 `muted-foreground`, `accent`, `accent-foreground`, `destructive`, `border`, `input`, `ring`, `chart-1…5`, the eight
-`sidebar*` tokens and the four `status-info|review|success|danger` tones. Product code uses the utilities
+`sidebar*` tokens and the four `status-info|review|success|danger` tones. Since 2026-11-29 it also maps the «Brand
+purple» ladder: `brand-wash`, `brand-selected` (`--brand-selected-bg`), `brand-selected-foreground`
+(`--brand-selected-fg`), `brand-selected-edge`, `brand-ring`, `brand-ring-halo`, `brand-accent`, `brand-solid` and
+`brand-solid-foreground` (`--brand-solid-fg`). Product code uses the utilities
 (`bg-card`, `text-muted-foreground`, `border-status-info/40`), never raw colours.
 
 ## Fonts (`frontend/src/app/globals.css` `@theme inline`)
@@ -375,11 +383,17 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
     the caller checks format and size and passes `error`.
 - **Targets** ≥ 40px for independent controls; semantic tokens only, no raw colors in product code (§3).
 
-## Brand purple (proposed 2026-11-29 · `odd/tasks/vacantes-redesign.md` S1 · artboards `design/vacantes-redesign/`)
+## Brand purple (adopted 2026-11-29 · `odd/tasks/vacantes-redesign.md` S1, T4a · artboards `design/vacantes-redesign/`)
 
-**Status: proposed, not yet in `globals.css`.** T4 adds these tokens to the `:root` and `.dark` blocks (and the
-`prefers-color-scheme` block) of `frontend/src/app/globals.css` and maps them in `@theme inline`. Every value is an
-expression over tokens that already exist (`--primary`, `--primary-text`, `--brand-decorative-strong`, `--card`,
+**Status: adopted.** The tokens live in the «Brand purple role ladder» block of `frontend/src/app/globals.css`,
+declared in `:root`, `.dark` and the `prefers-color-scheme: dark` block, and mapped in `@theme inline` (utilities
+`bg-brand-wash`, `bg-brand-selected`, `text-brand-selected-foreground`, `border-brand-selected-edge`,
+`outline-brand-ring`, `ring-brand-ring-halo`, `text-brand-accent`, `bg-brand-solid`, `text-brand-solid-foreground`).
+The same block adds `--brand-header-shadow` (the «Tinted cards» ring + glow in light; a 34 % ring without glow in dark),
+the `pf-brand-surface` utility (`--brand-glow` over `linear-gradient(135deg, --brand-selected-bg, --brand-wash)` plus
+`--brand-header-shadow`; a Tailwind `@utility`, so `lg:` / `max-lg:` work) and `.pf-progress-bar` (the live-filter
+bar). First consumer: `/vacantes` (`frontend/src/features/jobs/components/JobsNavigationIsland.tsx` and its filter
+components). Every value is an expression over tokens that already exist (`--primary`, `--primary-text`, `--brand-decorative-strong`, `--card`,
 `--background`), so no new hue enters the system; the ≈ hex column is the computed sRGB of that expression for
 reading, not a value to paste. Declare every ladder token in **both** theme blocks: a custom property that holds
 `var(...)` resolves where it is declared, so a ladder declared only in `:root` keeps light values inside `.dark`.
@@ -434,10 +448,19 @@ Text on any tint stays `--foreground` unless it *is* the selected value (then `-
 7. **Dark mode** never reuses the light tints: it uses the dark column (11 %/24 % of the deep dark `--primary`, the
    light `--brand-decorative-strong` for text, edges and rings).
 
-## Catalog filters (proposed 2026-11-29 · `odd/tasks/vacantes-redesign.md` S2–S4)
+## Catalog filters (adopted 2026-11-29 · `odd/tasks/vacantes-redesign.md` S2–S4, T4b)
 
 For a public, server-rendered, URL-owned catalog with many facets (`/vacantes`: ~15 filters over `GET /v2/jobs`).
 The audit log's «Filter bar with chips» (below) stays the recipe for tables; this one covers the catalog.
+
+**As built on `/vacantes` (direction 03):** one bar with the modality segmented control and four group buttons
+(Ubicación, Condiciones, Salario, Tu perfil) that show their name and a solid count, never their values; each opens a
+panel up to 600 px with that group's fields that applies live, footer «Se aplica al momento · N vacantes» (N is the
+result total after the apply; no count-only read) and «Limpiar <grupo>». There is no «Todos los filtros» drawer.
+The phone sheet uses the same groups as tabs and its primary reads «Ver vacantes» (no count: there is no count
+endpoint). Modality is single choice: a URL with several `work_mode` values redirects to the first in catalog order
+(onsite, remote, hybrid). The brand header holds the search and an «Estado o municipio» combobox over the states and
+the municipalities of the chosen states (the same `state`/`municipality` as the Ubicación group).
 
 1. **Apply live on desktop.** Single choices (segments, radio chips, selects, toggles, comboboxes) navigate as soon as
    they change: one URL navigation in a transition (today's island uses `router.push`), scroll kept, `pagina` reset to 1, the list dimmed with a 3 px
