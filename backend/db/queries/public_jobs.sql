@@ -165,6 +165,9 @@ WITH catalog AS NOT MATERIALIZED (
          sqlc.narg('cursor_ts')::timestamptz,sqlc.arg('cursor_source')::text COLLATE "C",sqlc.arg('cursor_id')::uuid))
  ORDER BY sort_group ASC,sort_salary DESC,search_rank DESC,published_at DESC,source COLLATE "C" DESC,id DESC
  LIMIT sqlc.arg('page_limit')::int
+ -- public-jobs-page-pagination: (page-1)*limit over the same total order;
+ -- 0 for keyset/first-page requests, which therefore read as before.
+ OFFSET sqlc.arg('page_offset')::int
 ), total AS (
  -- public-jobs-sort-total S4: the page's filters without sort or cursor,
  -- bounded at count_limit (cap+1) so counting stops early; 0 skips it.
