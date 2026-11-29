@@ -1,0 +1,235 @@
+# AWS phase — staging design
+
+Design-first plan for the first AWS environment (staging, prod-like, ~USD 100/mo) plus the repository work it needs:
+container images, CI, Terraform, CD. Agents write code and guide; the user runs every AWS command. Branch `feat/aws-staging`.
+Open decisions are marked **OPEN** and wait for the user; everything else is a proposal the user can still change.
+
+## Specs
+
+- **S1 — Staging first, prod-like.** User: «Si, staging/pruebas pero no necesariamente tiene que ser "minimo", quiero que sea lo mas
+  parecido a produccion, para eso es staging.» Staging uses the same topology, the same Terraform modules and the same deploy path
+  as the future production; only sizes and a few cost knobs differ, each one listed in §Design 2.
+- **S2 — Budget.** User chose «Hasta ~USD 100/mes» for staging: same topology as prod, single-AZ DB, no RDS Proxy; cost trade-offs
+  are explicit in §Design 3.
+- **S3 — Who touches AWS.** User chose «Yo en consola/CLI, ustedes guían y escriben Terraform». Agents never run AWS CLI, Terraform
+  plan/apply or console actions; they write code, validate it offline and hand the user exact commands.
+- **S4 — CI/CD.** User chose «GitHub Actions + OIDC a AWS»: no long-lived AWS keys in GitHub.
+- **S5 — Domain.** User: «no importa si por el momento no tenemos ese dominio, si es que podemos ocupar otro provisionalmente y no es
+  un problema, vamos directamente a esa opcion y mas adelante en unos dias hacemos esa configuracion». The domain is one Terraform
+  variable; the provisional domain is **OPEN** (user leans to a delegated subdomain of `trustpeople.company`, «pero aun no esta
+  decidido»). Final target: `peopleflow.tech` once the internal system moves to `app.trustpeople.company`.
+- **S6 — Design scope (from the pre-AWS handoff, `odd/tasks/backend-handoff-pre-aws.md` §Pending 3–4).** IaC tool and structure;
+  staging equal to production with its own test data; CI/CD (unit, integration with a disposable Postgres, e2e, lint, archguard,
+  what blocks a merge); deployment strategy and rollback; backward-compatible migrations; secrets; observability (logs, metrics,
+  alerts); backups. Every integration test runs on a disposable DB only.
+
+## Design
+
+### 1. Target architecture (staging)
+
+Region `us-east-1`, account ****5308. All resources tagged `project=peopleflow`, `env=staging`, `managed-by=terraform`.
+
+```
+Browser ──HTTPS──> Amplify Hosting (Next.js SSR)   app.<domain>
+   │                    │ server-side fetch
+   │                    ▼
+   └──HTTPS──> ALB (public subnets, ACM cert)       api.<domain>
+                        │ :8080, SG: ALB only
+                        ▼
+              ECS Fargate service "api" (2 tasks, arm64, 2 AZs)
+                 │            │             │              │
+                 ▼            ▼             ▼              ▼
+          RDS Postgres 16   S3 buckets    Cognito        SES (later)
+          (private, 1 AZ)   media/docs/   user pool
+                            cvs           (staging)
+
+EventBridge Scheduler ──RunTask──> ECS one-off tasks: notifications-purge, audit-purge, psychometric-purge (daily)
+GitHub Actions (OIDC) ──> ECR push, migrate one-off task, ECS deploy, Amplify build
+```
+
+- **Network**: one VPC `10.40.0.0/16`, 2 AZs; public subnets (ALB, NAT/egress), private subnets (RDS; ECS tasks per the egress
+  choice in §3). S3 gateway endpoint (free) so S3 traffic never pays NAT.
+- **API**: ECS Fargate service, 2 tasks of 0.25 vCPU / 0.5 GB on Graviton (arm64), rolling deploy with the deployment circuit
+  breaker and automatic rollback; ALB health check `/readyz`, container health check `/healthz`.
+- **Jobs**: the same image runs `migrate up` (one-off task in CD before the service update) and the three purges (EventBridge
+  Scheduler, daily, `-execute`).
+- **DB**: RDS PostgreSQL 16, `db.t4g.micro`, gp3 20 GB, single-AZ, encrypted, automated backups 7 days, deletion protection on,
+  Performance Insights free tier. Prod: Multi-AZ + larger class (+ RDS Proxy only if connection counts need it).
+- **Frontend**: Amplify Hosting app connected to the GitHub repo, `frontend/` as app root, branch `main` → staging (prod later uses
+  a release branch or tag). Server env vars set in Amplify; changing them needs a rebuild (`docs/decision-frontend-hosting.md` §6).
+- **Identity**: a **new staging Cognito user pool** managed by Terraform (the existing «User pool - shqlba» stays as the dev pool,
+  untouched). Hosted UI domain under the custom domain later; Cognito prefix domain meanwhile.
+- **Storage**: three private S3 buckets (site media, documents, CVs), SSE-S3, versioning on, public access blocked, lifecycle for
+  old versions. CVs need app work (today disk-only → T7).
+- **Email**: `NOTIFICATIONS_MAILER=log` in staging until the SES adapter (T8) and the SES domain identity exist.
+
+### 2. Staging vs production (the only allowed differences)
+
+| Knob | Staging | Production |
+|---|---|---|
+| RDS | `db.t4g.micro`, single-AZ, 7-day backups | `db.t4g.small`+, Multi-AZ, 14–30-day backups |
+| RDS Proxy | no | only if connection count demands |
+| Egress | see §3 (OPEN) | NAT Gateway per AZ or one shared |
+| API tasks | 2 × 0.25 vCPU / 0.5 GB | 2–4 × 0.5 vCPU / 1 GB, autoscaling |
+| Log retention | 14 days | 90 days |
+| Domain | provisional (OPEN) | `peopleflow.tech` |
+| Data | own synthetic test data, never prod copies | real |
+
+Everything else (modules, images, task definitions, deploy pipeline, alarms, IAM shape) is identical; each env is one
+Terraform root calling the same modules with a different `.tfvars`.
+
+### 3. Cost estimate (staging, us-east-1, on-demand, before tax; orientative, not a quote)
+
+| Item | USD/mo |
+|---|---|
+| ALB (base ~16.4 + low LCU) | ~20 |
+| ALB public IPv4 (2 AZs × 3.65) | ~7 |
+| Fargate arm64, 2 × 0.25 vCPU / 0.5 GB, 24/7 | ~14 |
+| RDS db.t4g.micro single-AZ + 20 GB gp3 + backups | ~16 |
+| Amplify Hosting (builds + low SSR traffic) | ~5 |
+| CloudWatch logs + alarms | ~5 |
+| Secrets Manager (~5 secrets) | ~2 |
+| Route 53 zone, ECR, S3, Scheduler, KMS default keys | ~3 |
+| **Subtotal without managed egress** | **~72** |
+| Option A: one NAT Gateway (36.5 incl. IPv4 + data) | +~37 → **~109** |
+| Option B: ECS tasks in public subnets with public IPs, SG inbound only from the ALB | +~7 → **~79** |
+| Option C: NAT instance (`t4g.nano`, fck-nat AMI) | +~7 → **~79** |
+
+**OPEN — D1 egress.** The API needs outbound HTTPS (Cognito JWKS and GetUser, SES, ECR pulls, CloudWatch). Recommendation:
+**Option B** for staging: inside the budget, zero moving parts; tasks still accept traffic only from the ALB security group,
+and the DB stays private. The difference from prod (NAT) is the subnet type only, the app behaves the same. Option A is the most
+prod-faithful but exceeds ~USD 100; Option C is cheap but adds an instance to patch.
+
+### 4. Terraform layout
+
+```
+infra/
+  README.md                 # how the user runs each step (exact commands)
+  bootstrap/                # applied once with the user's IAM credentials
+    main.tf                 # S3 state bucket (versioned, native lockfile), GitHub OIDC provider,
+                            # roles: gha-ci-plan (read-only), gha-deploy-staging (ECR/ECS/Amplify scoped)
+  modules/
+    network/  ecr/  rds/  ecs-cluster/  ecs-service/  ecs-scheduled-task/  alb/
+    dns-cert/ s3-bucket/  cognito/  amplify/  ses/ (later)  observability/
+  envs/
+    staging/                # main.tf, variables.tf, staging.tfvars, backend.tf (key envs/staging)
+    production/             # later, same modules
+```
+
+- Terraform `~> 1.10` (S3 native state locking, no DynamoDB), AWS provider `~> 6.0`, pinned in `.terraform.lock.hcl`.
+- `domain_name` is a single variable (S5): ACM certs, Route 53 records, Cognito callback/logout URLs, `APP_BASE_URL`,
+  `NEXTAUTH_URL`, CORS all derive from it.
+- Offline checks the agents run: `terraform fmt -check`, `terraform validate` (via the `hashicorp/terraform` container),
+  `tflint`, `trivy config`. `plan`/`apply` only by the user.
+
+### 5. Container image
+
+One multi-stage `backend/Dockerfile`: `golang` builder (CGO off, `-trimpath`, `GOARCH` from buildx) builds `api`, `migrate`,
+`notifications-purge`, `audit-purge`, `psychometric-purge`; final stage `gcr.io/distroless/static-debian12:nonroot`, no shell,
+entrypoint selects the binary (`/app/api` default; tasks override `command`). Image tag = git SHA; ECR immutable tags, scan on push,
+lifecycle keeps the last 30.
+
+### 6. CI (GitHub Actions, no AWS)
+
+`.github/workflows/ci.yml` on pull requests and pushes to `main`; required checks block the merge:
+
+- **backend**: `gofmt` check, `go vet`, `go build ./...`, `make test` (unit), archguard gate, `sqlc` diff clean,
+  integration tests against a Postgres 16 **service container** (disposable, per job) through a CI-safe make target that never
+  sources `backend/.env`.
+- **frontend**: `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, `build`.
+- **e2e** (Playwright against the Cognito mock): runs on `main` and on PRs labelled `e2e`; non-blocking until the 7 known
+  `vacantes.spec` failures are fixed (frontend backlog), then blocking.
+- **docker**: build the backend image (no push) to catch Dockerfile breakage.
+- **infra**: `terraform fmt -check` + `validate` + `tflint` when `infra/**` changes.
+
+### 7. CD (GitHub Actions + OIDC)
+
+`.github/workflows/deploy-staging.yml` on push to `main` after CI passes (and `workflow_dispatch` with an image SHA for
+rollback/redeploy). GitHub environment `staging` with the role ARN as a variable:
+
+1. Assume `gha-deploy-staging` via OIDC (trust limited to `repo:<owner>/peopleflow-vacantes:environment:staging`).
+2. Build arm64 image, push `ECR:<sha>`.
+3. Register a task definition revision with the new image.
+4. Run `migrate up` as a one-off task with that revision; wait; fail the deploy on non-zero exit.
+5. Update the ECS service; wait for steady state (circuit breaker rolls back automatically on failed health checks).
+6. Smoke test `https://api.<domain>/readyz`.
+7. Frontend: Amplify auto-build on the same `main` push (or triggered by the workflow after step 5 to keep API-first order).
+
+**Rollback**: re-run the workflow with the previous SHA (`workflow_dispatch`) → redeploys that image; migrations are never rolled
+back automatically (see §8).
+
+### 8. Migration policy (backward compatible, expand/contract)
+
+- Every migration must be compatible with the **currently running** API version, because step 4 runs before step 5 and a rollback
+  reuses the new schema with the old code.
+- Destructive changes go in two releases: (1) expand (add nullable column/table, code writes both / stops reading), (2) contract
+  (drop) in a later release once no running version uses it.
+- `goose down` is not used in deployed envs; fixes are forward migrations.
+- Seed migrations (e.g. `00008_jobs_seed.sql`) already in the chain stay; staging test data comes from a separate dev seeder
+  run manually, never from new migrations.
+- A short checklist goes into `backend/db/migrations/README.md` and the PR template.
+
+### 9. Secrets and configuration
+
+- Secrets Manager: DB master credentials (RDS-managed secret), `NOTIFICATIONS_UNSUBSCRIBE_KEYS`, `AUDIT_PROXY_SECRET`,
+  `NEXTAUTH_SECRET`, Cognito app client secret. ECS injects them via `secrets`; Amplify gets them as environment variables set by
+  the user (Amplify cannot read Secrets Manager for SSR runtime without app code).
+- Non-secret config as plain task-definition env vars generated by Terraform (`APP_ENV=production`, `IDENTITY_*`, S3 buckets,
+  `TRUSTED_PROXY_CIDRS` = VPC CIDR, etc.).
+- The app connects with a least-privilege DB role, not the master user (created once by a bootstrap SQL the user runs; documented).
+- No secret ever lands in Terraform state as plain input where avoidable (`manage_master_user_password = true`, random secrets
+  generated in Secrets Manager).
+
+### 10. Observability
+
+- Logs: JSON slog to CloudWatch Logs (`/peopleflow/staging/api`, `/…/jobs`), 14-day retention.
+- Metrics: ALB (5xx, target response time, unhealthy hosts), ECS (CPU, memory, running count), RDS (CPU, free storage,
+  connections), scheduled job failures (EventBridge/ECS task stopped with non-zero exit).
+- Alarms → SNS topic → email to the user. Container Insights off in staging (cost); app metrics exporter is a later item.
+
+### 11. Backups and recovery
+
+- RDS automated backups 7 days (PITR) + manual snapshot before each risky migration (documented step).
+- S3 versioning on all buckets.
+- Terraform state bucket versioned. Restore drill documented once staging is up.
+
+### 12. App work required before or during staging
+
+| Gap | Why it matters on AWS | Task |
+|---|---|---|
+| CV storage is disk-only | Fargate disk is ephemeral; CVs would be lost on every deploy | T7 S3 CV adapter |
+| `ses` mailer rejected | No real email from staging | T8 SES adapter + domain identity (needs domain) |
+| In-memory rate limits | With 2 tasks each limit is per task (×2 effective) | Accept in staging, note; shared store later |
+| Email sender in every task | Verify the DB-lock claim so two tasks never double-send | T3 check |
+| Integration tests read `DATABASE_URL` (15 files) | They can write to whatever DB `.env` points to | T3 |
+
+## Tasks
+
+| ID | Specs | Task | Route | Commit |
+|---|---|---|---|---|
+| T1 | S1–S6 | This design document | inline | — |
+| T2 | S1, S6 | Backend Dockerfile (api, migrate, purges; distroless, multi-arch) + local smoke | inline | — |
+| T3 | S6 | Integration tests on disposable DB only (CI-safe make target; no ambient `DATABASE_URL`); verify single-sender lock | inline | — |
+| T4 | S4, S6 | `.github/workflows/ci.yml` (backend, frontend, docker, infra checks) | inline | — |
+| T5 | S1–S5 | `infra/` bootstrap + modules + `envs/staging`, offline-validated | inline/worker | — |
+| T6 | S3, S4, S6 | `deploy-staging.yml` CD + `infra/README.md` runbook for the user | inline | — |
+| T7 | S1 | S3 adapter for CV storage | inline | — |
+| T8 | S1 | SES mailer adapter (after domain) | later | — |
+| T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
+
+## Log
+
+- **L1** (2026-11-29, user): «HOla hermano, continuemos con AWS por favor.»
+- **L2** (user answers): executor «Yo en consola/CLI, ustedes guían y escriben Terraform»; environments «Si, staging/pruebas pero no
+  necesariamente tiene que ser "minimo", quiero que sea lo mas parecido a produccion, para eso es staging.»; CI/CD «GitHub Actions +
+  OIDC a AWS (Recommended)»; test industries «Marcar active=false (Recommended)» (done in dev DB).
+- **L3** (user): budget «Hasta ~USD 100/mes». Domain: «el dominio se compro en hostinger, y se quiere usar ese mismo, el tema es que ese
+  dominio ahora mismo esta siendo usado por un sistema de gestion interna […] 1. quitarle el dominio peopleflow.tech al sistema de
+  gestion interna que lo esta usando actualmente. 2. poner el sistema de gestion interna con un subdominio de trustpeoplel.company
+  (app.trustpeople.company) que actualmente esta comprado en siteground […] no importa si por el momento no tenemos ese dominio, si es
+  que podemos ocupar otro provisionalmente y no es un problema, vamos directamente a esa opcion y mas adelante en unos dias hacemos esa
+  configuracion».
+- **L4** (user): provisional domain «si hermano, me parece bien, la primera opcion.. pero aun no esta decidido.. el tema del dominio lo
+  podemos seguir platicando manana??». Working overnight from the phone: only terminal replies and commands, no browser.
+- **L5** (agent): deploy-readiness map (explorer task mx1n5sry-1-vev0): no Dockerfile, no workflows, no infra; CVs disk-only; SES
+  rejected; in-memory rate limits; 15 integration test files read `DATABASE_URL`; `make test-integration` sources `backend/.env`.
