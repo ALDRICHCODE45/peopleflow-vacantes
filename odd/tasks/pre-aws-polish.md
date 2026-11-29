@@ -159,3 +159,9 @@ Problems the user found while testing the production preview, to fix before the 
   responses: limit=10&page=2 → 10 items; page past the end within the cap → 200 items [] + total; 400
   invalid_request for page over ceil(1000/limit), page 0/-1/abc/repeated, page+cursor; no page → byte-identical to
   before. Integration 11/11, go vet and sqlc diff clean; native assess medium (no review due).
+- **L21** (2026-11-29) P5c frontend f6ece33b: numbered pager — «Mostrando a–b de N vacantes» + «N por
+  página» (10/20/50, URL por_pagina), arrows « ‹ › » (disabled when not applicable), numbers = first two, last two,
+  two around the current page, «…» only for gaps of 2+ (so 6 of 12 reads 1 2 3 4 5 6 7 8 … 11 12; agent decision:
+  a one-page «…» hides nothing), phone «Página X de Y»; URL pagina/por_pagina (cursor/previo removed, old links →
+  page 1); page past the end → last page; 400 → page 1 with notice. Jobs+vacantes unit 3563 pass, related 408,
+  a11y e2e 24/24, vacantes.spec 31 pass / 8 known failures only.
