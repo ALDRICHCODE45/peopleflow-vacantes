@@ -165,3 +165,6 @@ Problems the user found while testing the production preview, to fix before the 
   a one-page «…» hides nothing), phone «Página X de Y»; URL pagina/por_pagina (cursor/previo removed, old links →
   page 1); page past the end → last page; 400 → page 1 with notice. Jobs+vacantes unit 3563 pass, related 408,
   a11y e2e 24/24, vacantes.spec 31 pass / 8 known failures only.
+- **L22** (2026-11-29) User: «Bien, me gusta no me desagrada, merge por favor. yo hago push». Full verify on
+  feat/jobs-pagination: typecheck 0, lint 0 errors (13 known warnings), 13654 tests pass, build ok. Backend merged
+  fix/public-jobs-page-pagination to local main (531eac30); feat/jobs-pagination merged on top. P5c done.
