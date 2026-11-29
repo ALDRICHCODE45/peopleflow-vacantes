@@ -84,3 +84,4 @@ Vacancy cards stay (the only part the user likes).
   lists states + municipalities of chosen states; «Búsqueda» chip removed (search box shows it); «Todas» clears only
   the modality.
 
+- **L6** (2026-11-29) User: «si hermano, merge a main y yo pusheo». design/vacantes-redesign merged to local main.
