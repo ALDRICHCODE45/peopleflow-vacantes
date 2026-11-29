@@ -19,6 +19,7 @@ const snapshot00061Fields = `"location":null,"skills":[],"years_of_experience":n
 
 func TestDashboardV2_RecentTitleFromSnapshot(t *testing.T) {
 	h := newDraftFlowHarness(t)
+	draftFlowSeedGeoCatalog(t, h.pool) // the manual candidate references country 'US'
 	s := newMXDashboard(t, h)
 	candidateOf := func(pid uuid.UUID) uuid.UUID {
 		var id uuid.UUID

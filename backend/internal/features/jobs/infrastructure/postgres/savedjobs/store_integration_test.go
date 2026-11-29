@@ -207,6 +207,10 @@ func TestSnapshotsAvailabilityOrderingIsolationAndRemoval(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	v, l := f.vacancy(), f.legacy()
+	// The projection references geo_countries; seed the catalog row idempotently
+	// (left in place, like the other geo fixtures) so the test does not depend
+	// on an earlier package having inserted it.
+	f.exec(`INSERT INTO geo_countries(code,name_es,name_en) VALUES('MX','México','Mexico') ON CONFLICT DO NOTHING`)
 	f.exec(`UPDATE vacancy_public_projections SET country_code='MX',compensation='{"mode":"fixed","amount":"12500.00","min":null,"max":null,"currency":"MXN","pay_period":"monthly","basis":"gross"}' WHERE id=$1`, v)
 	f.save(v)
 	f.save(l)

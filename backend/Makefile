@@ -13,7 +13,13 @@
 #   make sqlc          # regenerate sqlc code from db/queries/*.sql
 #   make run           # run the API server (loads .env via godotenv)
 #   make test          # unit tests: make test PKG=./internal/foo/... RUN='^TestBar$' [COUNT=4] [TIMEOUT=300s]
-#   make test-integration # integration tests (loads .env, -p 1), same PKG/RUN/TIMEOUT knobs
+#   make test-integration # developer integration tests (-p 1), same PKG/RUN/TIMEOUT knobs.
+#                         # Sources .env for non-DB settings, then FORCES DATABASE_URL to
+#                         # DRAFT_TEST_DATABASE_URL (caller's value, else .env's) and fails
+#                         # fast if it is unset, so no test can reach the dev database.
+#   make test-integration-ci # CI integration tests: never sources .env; requires
+#                         # DRAFT_TEST_DATABASE_URL (disposable Postgres) and sets
+#                         # DATABASE_URL to it; same go test flags and knobs.
 #   make build         # go build ./...
 #   make vet           # go vet ./...
 #   make gate-build    # WS7A GREEN: real gate, JSON receipt under quality/receipts/
@@ -44,7 +50,7 @@ TIMEOUT ?=
 COUNT ?= 1
 TEST_FLAGS = $(if $(value RUN),-run '$(value RUN)') $(if $(TIMEOUT),-timeout $(TIMEOUT))
 
-.PHONY: db-up db-down db-migrate db-status db-new sqlc run test test-integration build vet closure-report $(GATES)
+.PHONY: db-up db-down db-migrate db-status db-new sqlc run test test-integration test-integration-ci build vet closure-report $(GATES)
 
 db-up:
 	docker compose up -d
@@ -84,8 +90,25 @@ test:
 	$(TEST_QUEUE) go test -p 4 -count=$(COUNT) $(TEST_FLAGS) $(PKG)
 
 # Integration tests share one database, so they stay serial (-p 1).
+# Both targets point every test (including legacy ones that read DATABASE_URL)
+# at the disposable database named by DRAFT_TEST_DATABASE_URL; the dev database
+# from .env is never used. For test-integration a DRAFT_TEST_DATABASE_URL given by
+# the caller wins over .env; otherwise the .env value is used. Legacy packages then
+# derive a private migrated database from it (internal/testsupport/legacydb).
+INTEGRATION_TEST = go test -tags=integration -p 1 -count=$(COUNT) -v $(TEST_FLAGS) $(PKG)
+REQUIRE_TEST_DB = if [ -z "$${DRAFT_TEST_DATABASE_URL:-}" ]; then \
+		echo 'error: DRAFT_TEST_DATABASE_URL is not set; integration tests run only against a disposable database (DATABASE_URL is forced to it).' >&2; \
+		exit 1; \
+	fi && export DATABASE_URL="$$DRAFT_TEST_DATABASE_URL"
+
 test-integration:
-	set -a && . ./.env && set +a && $(TEST_QUEUE) go test -tags=integration -p 1 -count=$(COUNT) -v $(TEST_FLAGS) $(PKG)
+	caller_test_db="$${DRAFT_TEST_DATABASE_URL:-}" && set -a && . ./.env && set +a && \
+	DRAFT_TEST_DATABASE_URL="$${caller_test_db:-$${DRAFT_TEST_DATABASE_URL:-}}" && \
+	$(REQUIRE_TEST_DB) && $(TEST_QUEUE) $(INTEGRATION_TEST)
+
+# CI: no .env; only the explicit environment of the job.
+test-integration-ci:
+	$(REQUIRE_TEST_DB) && $(TEST_QUEUE) $(INTEGRATION_TEST)
 
 build:
 	go build ./...

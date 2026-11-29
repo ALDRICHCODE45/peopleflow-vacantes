@@ -21,6 +21,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/testsupport/legacydb"
 )
 
 func skipIfNoDatabaseForJobs(t *testing.T) *pgxpool.Pool {
@@ -121,30 +123,21 @@ func TestJobsMigrationUpCreatesNamedObjects(t *testing.T) {
 }
 
 // TestJobsMigrationDownDropsTable proves "down drops table and indexes".
-// We drop the table manually (mirroring the down migration body) and
-// verify the table is gone. After the test we re-create the table with
-// the inline DDL constant so the schema is left in a state usable by
-// later integration tests.
+// A private database is migrated up to 00007, the real 00007 down migration
+// runs, and the table must be gone. The database is dropped afterwards, so no
+// hand-mirrored DDL is needed to restore a shared schema.
 func TestJobsMigrationDownDropsTable(t *testing.T) {
-	pool := skipIfNoDatabaseForJobs(t)
-	defer pool.Close()
+	db := legacydb.AtVersion(t, 7)
+	db.DownTo(t, 6)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	pool, err := pgxpool.New(ctx, db.DSN)
+	if err != nil {
+		t.Fatalf("connect private database: %v", err)
+	}
+	defer pool.Close()
 
-	// Migration 00010 added a FK reference from `applications(job_id)` to
-	// `jobs(id)`. Goose runs downs in reverse migration order, so 00010's
-	// down drops `applications` BEFORE 00007's down drops `jobs`. This test
-	// must mirror that order, otherwise PostgreSQL returns SQLSTATE 2BP01
-	// ("cannot drop table jobs because other objects depend on it"). Use
-	// IF EXISTS so a partial-schema DB state does not fail.
-	if _, err := pool.Exec(ctx, `DROP TABLE IF EXISTS applications`); err != nil {
-		t.Fatalf("drop applications: %v", err)
-	}
-	// Drop using the same DDL as migration down.
-	if _, err := pool.Exec(ctx, `DROP TABLE IF EXISTS jobs`); err != nil {
-		t.Fatalf("drop jobs table: %v", err)
-	}
 	var hasTable bool
 	if err := pool.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'jobs')`,
@@ -152,98 +145,16 @@ func TestJobsMigrationDownDropsTable(t *testing.T) {
 		t.Fatalf("query jobs table: %v", err)
 	}
 	if hasTable {
-		t.Fatal("expected table `jobs` to be gone after DROP")
+		t.Fatal("expected table `jobs` to be gone after 00007 down")
 	}
-
-	// Re-apply the up so the schema is left in a usable state for any
-	// later test in the same run. We must also re-create the dependent
-	// table introduced by migration 00010 — otherwise the rest of the
-	// integration suite (applications repository tests) would find
-	// `applications` missing.
-	if _, err := pool.Exec(ctx, createJobsTableDDL); err != nil {
-		t.Fatalf("re-create jobs table: %v", err)
+	var jobIndexes int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_indexes WHERE tablename = 'jobs'`).Scan(&jobIndexes); err != nil {
+		t.Fatalf("query jobs indexes: %v", err)
 	}
-	if _, err := pool.Exec(ctx, createApplicationsTableDDL); err != nil {
-		t.Fatalf("re-create applications table: %v", err)
+	if jobIndexes != 0 {
+		t.Errorf("expected no jobs indexes after 00007 down, found %d", jobIndexes)
 	}
 }
-
-// createJobsTableDDL mirrors the up migration body so the down test can
-// restore the schema after dropping it. Kept in sync by hand — if the
-// migration changes, this must change too.
-const createJobsTableDDL = `
-CREATE TABLE jobs (
-    id               UUID PRIMARY KEY,
-    company_id       UUID NOT NULL REFERENCES companies (id),
-    title            TEXT NOT NULL,
-    description      TEXT NOT NULL,
-    work_mode        TEXT NOT NULL
-        CONSTRAINT jobs_work_mode_check
-        CHECK (work_mode IN ('onsite', 'remote', 'hybrid')),
-    employment_type  TEXT NOT NULL
-        CONSTRAINT jobs_employment_type_check
-        CHECK (employment_type IN ('full_time', 'part_time', 'contract', 'internship')),
-    seniority        TEXT NOT NULL
-        CONSTRAINT jobs_seniority_check
-        CHECK (seniority IN ('intern', 'junior', 'mid', 'senior', 'lead')),
-    status           TEXT NOT NULL DEFAULT 'draft'
-        CONSTRAINT jobs_status_check
-        CHECK (status IN ('draft', 'published', 'closed')),
-    location         TEXT,
-    salary_min       INTEGER,
-    salary_max       INTEGER,
-    salary_currency  TEXT NOT NULL DEFAULT 'MXN'
-        CONSTRAINT jobs_salary_currency_check
-        CHECK (salary_currency IN ('USD', 'MXN')),
-    published_at     TIMESTAMPTZ,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    deleted_at       TIMESTAMPTZ,
-    CONSTRAINT jobs_published_integrity_check
-        CHECK (status <> 'published' OR published_at IS NOT NULL),
-    search_vector    tsvector GENERATED ALWAYS AS (
-        setweight(to_tsvector('spanish', coalesce(title, '')), 'A') ||
-        setweight(to_tsvector('spanish', coalesce(description, '')), 'B')
-    ) STORED
-);
-
-CREATE INDEX jobs_search_idx
-    ON jobs USING GIN (search_vector);
-CREATE INDEX jobs_company_id_idx
-    ON jobs (company_id);
-CREATE INDEX jobs_public_listing_idx
-    ON jobs (published_at DESC) WHERE status = 'published' AND deleted_at IS NULL;
-`
-
-// createApplicationsTableDDL mirrors the up body of migration 00010 so the
-// 00007 down test can restore the dependent table after dropping `jobs`.
-// Kept in sync with backend/db/migrations/00010_create_applications.sql —
-// if that file changes, this constant must change too.
-const createApplicationsTableDDL = `
-    CREATE TABLE applications (
-        id            UUID PRIMARY KEY,
-        job_id        UUID NOT NULL REFERENCES jobs (id),
-        candidate_id  UUID NOT NULL REFERENCES users (id),
-        status        TEXT NOT NULL DEFAULT 'submitted'
-            CONSTRAINT applications_status_check
-            CHECK (status IN ('submitted', 'in_review', 'rejected', 'hired')),
-        source        TEXT
-            CONSTRAINT applications_source_check
-            CHECK (source IN ('referral', 'linkedin', 'job_board', 'direct', 'other')),
-        cover_letter  TEXT,
-        cv_s3_key     TEXT,
-        anonymized_at TIMESTAMPTZ,
-        created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-        updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-        CONSTRAINT applications_job_candidate_unique UNIQUE (job_id, candidate_id)
-    );
-
-    CREATE INDEX applications_by_job_idx
-        ON applications (job_id, status, created_at DESC);
-    CREATE INDEX applications_by_candidate_idx
-        ON applications (candidate_id, created_at DESC);
-    `
 
 // TestJobsMigrationRejectsNullRequiredField proves the NOT NULL
 // constraints on title, description, work_mode, employment_type, and

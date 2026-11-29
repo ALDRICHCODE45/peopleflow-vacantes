@@ -125,7 +125,7 @@ func TestSenderCandidateWithoutParticipationUsesTheFallbacks(t *testing.T) {
 		typ, payload, subject string
 	}{
 		{"candidate_status_changed", `{"status":"closed"}`, "Tu postulación a una vacante cambió de estado"},
-		{"candidate_message_received", `{"status":"closed"}`, "una empresa te dejó un mensaje"},
+		{"candidate_message_received", `{"status":"closed"}`, "Una empresa te dejó un mensaje"},
 		{"candidate_test_pending", `{"invitation_id":"0193c0de-0000-7000-8000-0000000000aa"}`, "Tienes una prueba psicométrica pendiente"},
 	}
 	pool := disposableDB(t)
@@ -152,7 +152,8 @@ func TestSenderCandidateWithoutParticipationUsesTheFallbacks(t *testing.T) {
 			}
 		}
 		if m.Subject != want || !strings.Contains(m.Text, "https://app.peopleflow.test/candidato/postulaciones\n") ||
-			!strings.Contains(m.Text, "una empresa") || strings.Contains(m.Text, "Acme") || strings.Contains(m.Text, testTitle) {
+			// The fallback is capitalized when it leads a line (7b12721d).
+			!strings.Contains(m.Text, "Una empresa") || strings.Contains(m.Text, "Acme") || strings.Contains(m.Text, testTitle) {
 			t.Fatalf("%s: %q\n%s", m.Type, m.Subject, m.Text)
 		}
 	}

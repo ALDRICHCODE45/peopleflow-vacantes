@@ -5,13 +5,13 @@ package postgres
 import (
 	"context"
 	"net/netip"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres/audittest"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/requestmeta"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/testsupport/legacydb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,10 +19,9 @@ import (
 
 func auditAdapterPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("DRAFT_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("DRAFT_TEST_DATABASE_URL not set; isolated database execution skipped")
-	}
+	// The adapter writes to the shared draft_test database, migrated here so
+	// the test does not depend on an earlier package having migrated it.
+	dsn := legacydb.EnsureMigrated(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	pool, err := pgxpool.New(ctx, dsn)

@@ -28,6 +28,7 @@ type replFlow struct {
 func newReplFlow(t *testing.T) *replFlow {
 	t.Helper()
 	h := newDraftFlowHarness(t)
+	draftFlowSeedGeoCatalog(t, h.pool) // manual candidates reference country 'US'
 	company, ownerID, sub := draftFlowNewPrincipal(t, h.pool, "active")
 	f := &replFlow{t: t, h: h, company: company, owner: h.actor(t, ownerID, sub)}
 	t.Cleanup(func() { // runs before the company cleanup (LIFO): the chain FKs have no cascade
