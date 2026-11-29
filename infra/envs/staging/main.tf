@@ -6,8 +6,10 @@
 #   name prefix      peopleflow-<environment>
 #   ECR repository   peopleflow-<environment>-api
 #   ECS cluster      peopleflow-<environment>, service "api"
-#   task families    peopleflow-<environment>-*
-#   IAM task roles   peopleflow-<environment>-ecs-*
+#   task families    peopleflow-<environment>-api (deploy role may run only this
+#                    family), peopleflow-<environment>-db-admin (operator only)
+#   IAM task roles   peopleflow-<environment>-ecs-task-execution and -ecs-task-api
+#                    (the only roles the deploy role may pass)
 #   log groups       /peopleflow/<environment>/*
 
 data "aws_caller_identity" "current" {}

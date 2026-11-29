@@ -1,5 +1,5 @@
-# ECS task roles. Role names start with peopleflow-<environment>-ecs- so the
-# bootstrap deploy role can pass exactly these roles (iam:PassRole).
+# ECS task roles. The bootstrap deploy role may pass exactly the two API roles
+# below by name (infra/bootstrap/github_oidc.tf locals); keep names in sync.
 
 data "aws_iam_policy_document" "ecs_tasks_assume" {
   statement {
@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "task_api" {
 
   statement {
     sid     = "ObjectReadWrite"
-    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
     resources = [
       "${module.bucket_site_media.bucket_arn}/*",
       "${module.bucket_documents.bucket_arn}/*",

@@ -8,7 +8,7 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 
 | Root | What it does | State |
 |---|---|---|
-| `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, roles `gha-ci-plan` (read-only) and `gha-deploy-staging` | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
+| `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
 | `envs/staging/` | VPC, ALB + ACM + Route 53, ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms | S3 `envs/staging/terraform.tfstate` |
 | `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
 
@@ -124,7 +124,14 @@ Set `api_desired_count = 2`, `terraform apply -var-file=staging.tfvars`, then
 
 ## 7. CD (GitHub Actions)
 
-Create the GitHub environment `staging` with the variables from
+Create the GitHub environment `staging` (repo *Settings → Environments*) and protect it:
+
+- **Deployment branches and tags: Selected branches → `main` only.** Required: the deploy role trusts
+  the OIDC subject `repo:<owner>/<repo>:environment:staging`, so any job that may enter this
+  environment can assume `gha-deploy-staging`; the branch rule is what limits that to `main`.
+- **Required reviewers** (recommended) so each deploy waits for a human approval.
+
+Then add the variables from
 `terraform output -json github_environment_variables` plus `AWS_DEPLOY_ROLE_ARN`
 (`terraform -chdir=../../bootstrap output -raw deploy_staging_role_arn`). From then on
 `deploy-staging.yml` builds, registers revisions, migrates and deploys. When you change task settings
@@ -176,5 +183,10 @@ bootstrap so `gha-deploy-staging` can only start jobs on that app.
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
 - DB TLS uses `sslmode=require` (encrypted, no CA verification: the image has no RDS CA bundle).
-- `gha-ci-plan` uses `ReadOnlyAccess`, which can read state objects; narrow it before enabling plan in CI.
+- `gha-ci-plan` is not created unless `create_ci_plan_role = true` (bootstrap). When enabled it has
+  `ViewOnlyAccess`, read access to `envs/*/terraform.tfstate` plus its lock files, and an explicit deny
+  on object reads in `peopleflow-staging-*` buckets. The staging state **still contains the Cognito
+  web client secret** (`cognito_web_client_secret`), so any PR/main workflow using this role can read
+  it: enabling it is a conscious decision. `ViewOnlyAccess` may also lack some read actions
+  `terraform plan` needs; add them narrowly when the plan job is wired.
 - Bootstrap state is local; optionally move it into the bucket (`backend "s3"` + `terraform init -migrate-state`).

@@ -9,8 +9,8 @@ output "oidc_provider_arn" {
 }
 
 output "ci_plan_role_arn" {
-  description = "Read-only role for terraform plan in CI."
-  value       = aws_iam_role.ci_plan.arn
+  description = "View-only role for terraform plan in CI (null unless create_ci_plan_role)."
+  value       = one(aws_iam_role.ci_plan[*].arn)
 }
 
 output "deploy_staging_role_arn" {

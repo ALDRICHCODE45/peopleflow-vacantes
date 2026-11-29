@@ -5,3 +5,7 @@ github_repository = "OWNER/peopleflow-vacantes"
 
 # Leave "*" until the staging Amplify app exists, then set its id and re-apply.
 staging_amplify_app_id = "*"
+
+# Opt-in: gha-ci-plan can read the staging state (contains the Cognito client
+# secret). See infra/README.md before enabling.
+create_ci_plan_role = false

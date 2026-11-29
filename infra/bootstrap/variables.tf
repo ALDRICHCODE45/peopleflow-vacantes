@@ -47,3 +47,9 @@ variable "staging_amplify_app_id" {
   type        = string
   default     = "*"
 }
+
+variable "create_ci_plan_role" {
+  description = "Create gha-ci-plan (terraform plan in CI). Off by default: it can read the staging state, which contains the Cognito web client secret."
+  type        = bool
+  default     = false
+}
