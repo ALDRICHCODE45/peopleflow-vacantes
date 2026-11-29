@@ -1,0 +1,63 @@
+# /vacantes redesign (candidate catalog)
+
+Redesign of the public/candidate job catalog `/vacantes`: brand purple, modality filter, filter panel, page length.
+Design first (directions on the canvas, design/vacantes-redesign/), implementation only after the user picks one.
+Vacancy cards stay (the only part the user likes).
+
+## Specs
+
+- **S1 Brand purple** — «en general, color morado de peopleflow caracteriztico, no se usa casi nunca, solo se usa en
+  ciertos botones, mira esto: [Image#17] notas ls diferencia??? se utilizan y se aprovechan diferentes tonos de
+  morados, diferentes degradados, etc.. tambien como referencia esta la tabla de "candidatos" en una empresa, que,
+  aunque no hay "degradados" o cosas asi, el morado se nota, y no esta cargada la interfaz, no se si me explico??»
+  (Image#17 = candidate dashboard /candidato/dashboard: lavender «Siguiente paso» banner, dark card with purple glow,
+  purple accents in stat cards.)
+- **S2 Modality filter** — «no me gusta nada como se muestran los filtros de modalidad, en este caso "todas"
+  "presencial" "hibrido" y "remoto", cuando los clicko solo se pone un badge mal puesto y se ve pesimoo»
+- **S3 Filter panel** — «siento que el sidebar de filtros, es tan "largo" verticalmente que tengo que hacer scoll HASTA
+  ABAJOO de toda la pagin para poder ver todos los filtros disponibles, y en general ese sidebar de filtros se ve
+  horrible  la verdad, los filtros no se activan automaticamente, tengo que presionar "aplicar filtros", etc..»
+- **S4 Page length** — «aqui, las vacantes ya se acabaron en la pagina actual, y aun asi tengo que seguir haciendo
+  scroll.. esto no me gusta nada..»
+- **S5 Keep the cards** — «lo unico que me gusta, son las cards de las vacantes..»
+- **S6 Process** — «hay que tener un rediseno hermano, pero necesitas analizarlo todo a fondo, investigar sobre
+  estrategias de ux/ui en eststos casos, revisalo TU en el navegador, con playwhrite, comparalo con lo que
+  investigaste, revisa disenos en paginas como dribble, etc.. y realiza las propuestas en condiciones, si es necesario
+  actualiza tu system design, etc.. me sigues?»
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+|----|-------|-------|--------|
+| T1 | S6 | explore: UX research (job-board filter patterns, Dribbble/live references) → design/vacantes-redesign/research.md | |
+| T2 | S1–S4, S6 | worker: Playwright audit of the current /vacantes (1440/390, light/dark, measurements) → design/vacantes-redesign/audit/ | |
+| T3 | S1–S6 | worker: 3 directions as artboards + brand purple guidance in design/system.md; canvas | |
+| T4 | chosen | implementation (after the user picks) | |
+
+## Log
+
+- **L1** (2026-11-29) User, verbatim: «Bien hermano, te cuento: [Image#14] [Image#15] [Image#16] en las imagnes
+  sinceramente se ven varios errores y aun se sienten peor cuando estas usando la interfaz, encuentro varias cosas
+  problematicas, en general, color morado de peopleflow caracteriztico, no se usa casi nunca, solo se usa en ciertos
+  botones, mira esto: [Image#17] notas ls diferencia??? se utilizan y se aprovechan diferentes tonos de morados,
+  diferentes degradados, etc.. tambien como referencia esta la tabla de "candidatos" en una empresa, que, aunque no hay
+  "degradados" o cosas asi, el morado se nota, y no esta cargada la interfaz, no se si me explico?? eso primero,
+  despues, no me gusta nada como se muestran los filtros de modalidad, en este caso "todas" "presencial" "hibrido" y
+  "remoto", cuando los clicko solo se pone un badge mal puesto y se ve pesimoo, despues, siento que el sidebar de
+  filtros, es tan "largo" verticalmente que tengo que hacer scoll HASTA ABAJOO de toda la pagin para poder ver todos
+  los filtros disponibles, y en general ese sidebar de filtros se ve horrible  la verdad, los filtros no se activan
+  automaticamente, tengo que presionar "aplicar filtros", etc.. mira: [Image#18]  aqui, las vacantes ya se acabaron en
+  la pagina actual, y aun asi tengo que seguir haciendo scroll.. esto no me gusta nada.. lo unico que me gusta, son las
+  cards de las vacantes.. hay que tener un rediseno hermano, pero necesitas analizarlo todo a fondo, investigar sobre
+  estrategias de ux/ui en eststos casos, revisalo TU en el navegador, con playwhrite, comparalo con lo que
+  investigaste, revisa disenos en paginas como dribble, etc.. y realiza las propuestas en condiciones, si es necesario
+  actualiza tu system design, etc.. me sigues?»
+  Screenshots: Image#14 /vacantes?pagina=2&por_pagina=10 top (grey hero, white search card, pill chips Todas/
+  Presencial/Híbrido/Remoto with no selected styling, «Filtros» card with stacked selects and helper text, segmented
+  sort); Image#15 the filter column continues far below; Image#16 work_mode=hybrid: chip barely changes, a separate
+  «Modalidad: Híbrido ×» badge appears under the chips; Image#18 list ends with the pager but the filter column keeps
+  the page scrolling (salary, profile filters, «Aplicar filtros»).
+- **L2** Constraints known from the code: filters are URL-owned and server-rendered (JobsNavigationIsland draft +
+  «Aplicar filtros»), keyset/page API GET /v2/jobs with filters q, state, municipality, work_mode, applicant_country,
+  work_schedule, contract_type, professional_area, salary_min/max + currency/period/basis, language, seniority,
+  years_of_experience, education_level, sort; numbered pager (pagina, por_pagina) just shipped (822c8520).
