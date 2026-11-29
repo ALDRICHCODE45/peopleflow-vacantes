@@ -32,8 +32,8 @@ Vacancy cards stay (the only part the user likes).
 | T1 | S6 | explore: UX research → design/vacantes-redesign/research.md | done |
 | T2 | S1–S4, S6 | worker: Playwright audit → design/vacantes-redesign/audit/audit.md | done |
 | T3 | S1–S6 | worker: 3 directions + system.md brand purple; canvas | done |
-| T4a | S1 | brand purple ladder tokens in globals.css (light, dark, prefers-color-scheme) + system.md «proposed» → adopted | |
-| T4b | S1–S5 | /vacantes per artboard 03: brand header, modality segmented, 4 group popovers (live), applied chips, phone sheet with group tabs; page ends at the pager | |
+| T4a | S1 | brand purple ladder tokens in globals.css (light, dark, prefers-color-scheme) + system.md «proposed» → adopted | a4afe816 |
+| T4b | S1–S5 | /vacantes per artboard 03: brand header, modality segmented, 4 group popovers (live), applied chips, phone sheet with group tabs; page ends at the pager | 644c3f10 |
 
 ## Log
 
@@ -76,4 +76,11 @@ Vacancy cards stay (the only part the user likes).
   Enter/blur; the «N vacantes» line uses the current result total after each live apply (no count-only request);
   phone sheet stays batch («Ver vacantes» applies the draft; no preview count since there is no count endpoint);
   modality single-choice — a URL with several work_mode values canonicalizes to the first in canonical order.
+- **L5** (2026-11-29) T4 committed (a4afe816 tokens, 644c3f10 page). Full verify: typecheck 0, lint 0 errors (13 known
+  warnings), 13668 tests pass, build ok; jobs/vacantes unit 3577, vacantes-a11y e2e 24/24, vacantes.spec 32 pass /
+  7 known failures (backlog). Native assess unavailable (local binary missing) → medium, no verifier. Parent visual
+  check on the preview (1440 light/dark with the Salario panel open, 390 sheet with group tabs) matches artboard 03.
+  Deviations: phone sheet «Ver vacantes» without count; «Filtros (n)» counts the four groups only; header location
+  lists states + municipalities of chosen states; «Búsqueda» chip removed (search box shows it); «Todas» clears only
+  the modality.
 
