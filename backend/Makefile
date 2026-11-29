@@ -24,7 +24,8 @@
 #   make vet           # go vet ./...
 #   make gate-build    # WS7A GREEN: real gate, JSON receipt under quality/receipts/
 #   make gate-arch     # WS7B: archguard repository guards (task 7.2 REFACTOR)
-#   make closure-gate  # WS7A GREEN: all required gates in sequence
+#   make closure-gate  # WS7A GREEN: all required gates in sequence; gate-integration and
+#                      # gate-migrations require DRAFT_TEST_DATABASE_URL (disposable DB)
 #   make closure-report # CE-04: generate the docs/ closure report artifacts (GO/NO-GO)
 
 GOOSE ?= go tool goose
@@ -120,7 +121,10 @@ vet:
 # which captures output, scans test counts and emitted skips, and writes one
 # machine-readable JSON receipt (quality/receipts/<gate>.json) while mirroring
 # the check's exit status. The RED pass-through stub (gate-stub.sh) is kept as
-# historical RED evidence.
+# historical RED evidence. gate-integration and gate-migrations (and so
+# closure-gate) take their database ONLY from DRAFT_TEST_DATABASE_URL in the
+# environment (loopback host, database draft_test; .env is never read) and fail
+# closed when it is unset, unsafe, or unreachable.
 $(PLAIN_GATES):
 	$(CLOSURE_STUB) $@
 
