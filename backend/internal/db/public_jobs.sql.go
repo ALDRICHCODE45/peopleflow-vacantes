@@ -175,11 +175,14 @@ WITH catalog AS NOT MATERIALIZED (
         (-$22::int,COALESCE(NULLIF($23::text,''),'0')::numeric,$24::float8,
          $21::timestamptz,$25::text COLLATE "C",$26::uuid))
  ORDER BY sort_group ASC,sort_salary DESC,search_rank DESC,published_at DESC,source COLLATE "C" DESC,id DESC
- LIMIT $27::int
+ LIMIT $28::int
+ -- public-jobs-page-pagination: (page-1)*limit over the same total order;
+ -- 0 for keyset/first-page requests, which therefore read as before.
+ OFFSET $27::int
 ), total AS (
  -- public-jobs-sort-total S4: the page's filters without sort or cursor,
  -- bounded at count_limit (cap+1) so counting stops early; 0 skips it.
- SELECT count(*)::int AS total_count FROM (SELECT 1 FROM ranked LIMIT $28::int) bounded
+ SELECT count(*)::int AS total_count FROM (SELECT 1 FROM ranked LIMIT $29::int) bounded
 )
 SELECT page.body,COALESCE(page.search_rank,0)::float8 AS search_rank,COALESCE(page.sort_group,0)::int AS sort_group,
        COALESCE(page.sort_salary::text,'')::text AS sort_salary,total.total_count
@@ -216,6 +219,7 @@ type SearchPublicJobsParams struct {
 	CursorRank        float64            `json:"cursor_rank"`
 	CursorSource      string             `json:"cursor_source"`
 	CursorID          uuid.UUID          `json:"cursor_id"`
+	PageOffset        int32              `json:"page_offset"`
 	PageLimit         int32              `json:"page_limit"`
 	CountLimit        int32              `json:"count_limit"`
 }
@@ -259,6 +263,7 @@ func (q *Queries) SearchPublicJobs(ctx context.Context, arg SearchPublicJobsPara
 		arg.CursorRank,
 		arg.CursorSource,
 		arg.CursorID,
+		arg.PageOffset,
 		arg.PageLimit,
 		arg.CountLimit,
 	)

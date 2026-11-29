@@ -38,7 +38,7 @@ func (s *Store) SearchTotal(ctx context.Context, q catalog.Query, countLimit int
 	if sort == "" {
 		sort = catalog.SortRecent
 	}
-	p := db.SearchPublicJobsParams{SortOrder: sort, CountLimit: int32(countLimit), Languages: q.Languages, Seniorities: q.Seniorities, YearsOfExperience: q.YearsOfExperience, EducationLevel: q.EducationLevel, Q: q.Q, States: q.States, Municipalities: q.Municipalities, WorkModes: q.WorkModes, ApplicantCountry: q.ApplicantCountry, WorkSchedule: q.WorkSchedule, ContractType: q.ContractType, ProfessionalArea: q.ProfessionalArea, PageLimit: int32(q.Limit)}
+	p := db.SearchPublicJobsParams{SortOrder: sort, CountLimit: int32(countLimit), Languages: q.Languages, Seniorities: q.Seniorities, YearsOfExperience: q.YearsOfExperience, EducationLevel: q.EducationLevel, Q: q.Q, States: q.States, Municipalities: q.Municipalities, WorkModes: q.WorkModes, ApplicantCountry: q.ApplicantCountry, WorkSchedule: q.WorkSchedule, ContractType: q.ContractType, ProfessionalArea: q.ProfessionalArea, PageLimit: int32(q.Limit), PageOffset: int32(q.Offset)}
 	if q.CompanyID != "" {
 		id, err := uuid.Parse(q.CompanyID)
 		if err != nil {

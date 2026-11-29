@@ -236,3 +236,52 @@ func TestPublicJobsHTTPStrictAnonymousAndCacheHeaders(t *testing.T) {
 		t.Fatal("internal error leaked")
 	}
 }
+
+// public-jobs-page-pagination S1-S3: page errors use the exact invalid_request
+// envelope and never reach the reader; valid pages keep the 3-key envelope.
+func TestPublicJobsHTTPPageParameter(t *testing.T) {
+	at := time.Date(2026, 10, 16, 18, 0, 0, 0, time.UTC)
+	stub := &publicReaderStub{rows: []publicjobs.Row{
+		{Detail: publicjobs.Detail{Item: publicjobs.Item{ID: uuid.New(), Source: "vacancy", PublishedAt: at}}},
+		{Detail: publicjobs.Detail{Item: publicjobs.Item{ID: uuid.New(), Source: "vacancy", PublishedAt: at}}},
+	}}
+	r := chi.NewRouter()
+	r.Get("/v2/jobs", NewPublicJobsHandler(publicjobs.NewCatalog(stub)).List)
+	get := func(query string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v2/jobs?"+query, nil))
+		return w
+	}
+	first := get("limit=1")
+	var page publicjobs.Page
+	if err := json.Unmarshal(first.Body.Bytes(), &page); err != nil || page.NextCursor == nil {
+		t.Fatalf("cursor issuance: %d %s", first.Code, first.Body.String())
+	}
+	cursor := url.QueryEscape(*page.NextCursor)
+	for _, query := range []string{"page=1", "page=2&limit=1", "limit=10&page=100", "limit=20&page=50", "limit=50&page=20", "page=50"} {
+		w := get(query)
+		var body map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusOK || len(body) != 3 {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+	}
+	for _, query := range []string{
+		"page=0", "page=-1", "page=abc", "page=", "page=01", "page=1.5",
+		"page=1&page=1", "page=1&page=2",
+		"page=1&cursor=" + cursor, "cursor=" + cursor + "&page=2",
+		"limit=10&page=101", "limit=20&page=51", "limit=50&page=21", "page=51",
+	} {
+		before := stub.calls
+		w := get(query)
+		if w.Code != http.StatusBadRequest || w.Body.String() != "{\"error\":\"invalid request\",\"code\":\"invalid_request\"}\n" {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+		if w.Header().Get("ETag") != "" || w.Header().Get("Cache-Control") != "" {
+			t.Fatal("private cache headers")
+		}
+		if stub.calls != before {
+			t.Fatalf("%s reached reader", query)
+		}
+	}
+}

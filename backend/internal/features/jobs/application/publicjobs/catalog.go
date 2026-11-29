@@ -126,6 +126,12 @@ type Query struct {
 	Sort  string
 	Limit int
 	After *Position
+	// Page is the 1-based page number (public-jobs-page-pagination); 0 means
+	// absent. It excludes After and is capped at ceil(total cap / limit).
+	Page int
+	// Offset is derived by List from Page and Limit ((Page-1)*Limit, else 0)
+	// for readers; callers' values are never trusted.
+	Offset int
 }
 
 // SalaryFilter is an active public salary filter (SAL-5..SAL-8). Min and Max
@@ -166,6 +172,13 @@ func (c *Catalog) List(ctx context.Context, q Query) (Page, error) {
 	if limit < 1 || limit > 50 {
 		return Page{}, ErrInvalidRequest
 	}
+	if q.Page < 0 || q.Page > 0 && (q.After != nil || q.Page > maxPage(c.totalCap, limit)) {
+		return Page{}, ErrInvalidRequest
+	}
+	q.Offset = 0
+	if q.Page > 0 {
+		q.Offset = (q.Page - 1) * limit
+	}
 	q.Limit = limit + 1
 	rows, count, err := c.search(ctx, q)
 	if err != nil {
@@ -201,7 +214,7 @@ func (c *Catalog) search(ctx context.Context, q Query) ([]Row, int, error) {
 		return reader.SearchTotal(ctx, q, countLimit)
 	}
 	counted := q
-	counted.After, counted.Sort, counted.Limit = nil, SortRecent, countLimit
+	counted.After, counted.Sort, counted.Limit, counted.Offset = nil, SortRecent, countLimit, 0
 	all, err := c.reader.Search(ctx, counted)
 	if err != nil {
 		return nil, 0, err
@@ -209,6 +222,10 @@ func (c *Catalog) search(ctx context.Context, q Query) ([]Row, int, error) {
 	rows, err := c.reader.Search(ctx, q)
 	return rows, len(all), err
 }
+
+// maxPage is the last page number reachable within the total cap for limit:
+// ceil(totalCap/limit), so 1000 at limits 10/20/50 gives 100/50/20.
+func maxPage(totalCap, limit int) int { return (totalCap + limit - 1) / limit }
 
 func salarySort(sort string) bool { return sort == SortSalaryDesc || sort == SortSalaryAsc }
 
@@ -304,6 +321,12 @@ func ParseQuery(raw string) (Query, error) {
 				return Query{}, ErrInvalidRequest
 			}
 			q.Sort = v
+		case "page": // Capped after limit is known.
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || strconv.Itoa(n) != v {
+				return Query{}, ErrInvalidRequest
+			}
+			q.Page = n
 		case "cursor": // Decoded after all filters are known.
 		default:
 			return Query{}, ErrInvalidRequest
@@ -315,6 +338,13 @@ func ParseQuery(raw string) (Query, error) {
 			return Query{}, err
 		}
 		q.Salary = &filter
+	}
+	// page and cursor are exclusive; the cap uses the received limit.
+	if _, ok := values["cursor"]; ok && q.Page > 0 {
+		return Query{}, ErrInvalidRequest
+	}
+	if q.Page > maxPage(DefaultTotalCap, q.Limit) {
+		return Query{}, ErrInvalidRequest
 	}
 	if raw, ok := values["cursor"]; ok {
 		p, err := decodeCursor(q, raw[0])
