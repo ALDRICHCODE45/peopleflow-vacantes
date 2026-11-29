@@ -44,7 +44,14 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # workflow_run: only successful CI runs of a push to main in this repository
+    # (a fork PR from a branch named "main" would otherwise pass the branch filter).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     environment: staging
     env:
@@ -59,6 +66,11 @@ jobs:
           set -euo pipefail
           sha="${RUN_SHA:-$GITHUB_SHA}"
           tag="${INPUT_TAG:-$sha}"
+          # The tag is reused in later scripts: accept only a git SHA.
+          if ! [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "image_tag must be a git SHA (7-40 lowercase hex chars)" >&2
+            exit 1
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ -n "${INPUT_TAG:-}" ]; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
