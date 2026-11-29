@@ -46,9 +46,11 @@ Frontend follow-ups:
       takePendingVerification not validating email, role-null invitee sent to company step from the dashboard,
       flaky pipeline-movement/board.test.tsx and «announces pending page navigation…» e2e.
 - [ ] tests/fixtures/jobs-server.test.ts is not run by any script; tests/fixtures/README.md still mentions `cursor`.
-- [ ] Unmerged branches kept on purpose: feat/live-demo-data (9 commits, live demo seed), feat/rich-demo-data
-      (2, rich demo seed, dev only), feat/vacancy-team-production (1), backup/3a-30dcced7 (1),
-      chore/project-presentation (worktree peopleflow-vacantes-presentation — keep).
+- [ ] User decision: feat/vacancy-team-production (bdcc5340, frontend only) removes the vacancy-team prototype flag
+      so the vacancy team ships in production — prepared, not merged.
+- [ ] Unmerged branches kept on purpose: feat/live-demo-data (9 commits) and feat/rich-demo-data (2) are dev-only
+      demo seeds for reseeding dev data (never to main); chore/project-presentation (worktree
+      peopleflow-vacantes-presentation — keep).
 
 ## Company onboarding, verification and embedded auth (decided to build; details pending — 2026-11-27)
 
