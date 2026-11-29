@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, WORK_SCHEDULE_OPTIONS } from "../drafts/ui/draft-labels";
 import { buildFilterCommitUrl, JOBS_SORTS, jobsSortOf, PAGE_KEYS, selectedValues, type JobsQuery, type JobsFilterPatch, type JobsSort } from "../url";
 import { requestJobsPageFocus } from "./JobsPagePosition";
+import { JobsNavigationContext, type JobsNavigation } from "./jobs-navigation-context";
 import type { PublicJobsTotal } from "../types";
 import { JobsGeoFields, JobsFilterChips, useJobsGeo } from "./JobsGeoFilters";
 import { CLEAR_SALARY_FILTER, hasSalaryFilter, JobsSalaryFilter, JobsSalaryFilterChip, validateSalaryFilter, type SalaryErrors } from "./JobsSalaryFilter";
@@ -51,16 +52,18 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     setPending(null);
   }, [pending, routeKey]);
 
-  function startNavigation(url: string, submitter: HTMLButtonElement | null, link: HTMLAnchorElement | null) {
+  function startNavigation(url: string, submitter: HTMLButtonElement | null, link: HTMLAnchorElement | null, pageChange = false) {
     if (!link && url === routeKey) return;
     if (submitter) submitter.disabled = true;
     link?.setAttribute("aria-busy", "true");
     setPending({ routeKey, submitter, link });
-    // A page link scrolls to the results and focuses its position line (JobsPagePosition), not the top of the page.
-    const pageLink = link?.dataset.jobsPageLink !== undefined;
+    // A page link (or a page-size change) scrolls to the results and focuses
+    // its position line (JobsPagePosition), not the top of the page.
+    const pageLink = pageChange || link?.dataset.jobsPageLink !== undefined;
     if (pageLink) requestJobsPageFocus();
     startTransition(() => pageLink ? router.push(url, { scroll: false }) : router.push(url));
   }
+  const navigation: JobsNavigation = { navigate: url => startNavigation(url, null, null, true), pending: pending !== null };
   function submitterOf(event: React.SyntheticEvent): HTMLButtonElement | null {
     return event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter as HTMLButtonElement | null : null;
   }
@@ -104,7 +107,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   // Announced only; the visible cue is the spinner centered over the results.
   const replacingResults = Boolean(pending && !pending.link);
   const status = <p role="status" aria-live="polite" className="sr-only">{pending ? "Cargando vacantes" : ""}</p>;
-  if (query === undefined) return <div onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture}>{status}{children}</div>;
+  if (query === undefined) return <div onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture}>{status}<JobsNavigationContext.Provider value={navigation}>{children}</JobsNavigationContext.Provider></div>;
 
   const excludesLegacy = Boolean(query.work_schedule || query.contract_type || query.professional_area || selectedValues(query.state).length || selectedValues(query.municipality).length || selectedValues(query.language).length || hasSalaryFilter(query));
   const activeCount = Object.entries(query).filter(([key]) => !PAGE_KEYS.includes(key) && key !== "sort" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).length, 0) + Number(hasSalaryFilter(query));
@@ -174,7 +177,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           </ToggleGroup>}
           {excludesLegacy && <p role="note" className="flex items-start gap-2 text-sm text-muted-foreground"><InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />Algunas vacantes del catálogo anterior no tienen este dato y no aparecen con este filtro.</p>}
           <div data-jobs-results aria-busy={pending ? true : undefined} className="relative min-w-0">
-            <div className={cn("flex min-w-0 flex-col gap-2 transition-opacity motion-reduce:transition-none", replacingResults && "opacity-50")}>{children}</div>
+            <div className={cn("flex min-w-0 flex-col gap-2 transition-opacity motion-reduce:transition-none", replacingResults && "opacity-50")}><JobsNavigationContext.Provider value={navigation}>{children}</JobsNavigationContext.Provider></div>
             {/* Sticky so a long list still shows it mid-viewport; never blocks the results.
                 Page links show their own spinner instead (JobsResults). */}
             {replacingResults && <div data-jobs-results-pending className="pointer-events-none absolute inset-0 flex items-start justify-center">

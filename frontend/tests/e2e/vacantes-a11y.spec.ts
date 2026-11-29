@@ -141,7 +141,7 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    // `react` spans two fixture pages, so the next-page link is reachable.
+    // `react` spans two fixture pages, so the numbered pager has page links.
     await page.goto("/vacantes?q=react");
 
     // Walk the page with real keyboard Tabs (genuine :focus-visible modality)
@@ -151,7 +151,7 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
       "search submit button",
       "job title link",
       "currency select trigger",
-      "next-page link",
+      "page link",
     ] as const;
     const found = new Map<string, FocusStyles>();
     // The composed search field owns its focus indication on the installed
@@ -179,7 +179,7 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
               : el.id === "desktop-salary_currency"
                 ? "currency select trigger"
                 : el.matches("[data-jobs-page-link]")
-                  ? "next-page link"
+                  ? "page link"
                   : null;
       });
       if (!name || found.has(name)) continue;

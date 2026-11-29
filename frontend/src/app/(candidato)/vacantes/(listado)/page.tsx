@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { listJobsQueryOptions } from "../../../../features/jobs/api/listJobs";
 import { JobsNavigationIsland } from "../../../../features/jobs/components/JobsNavigationIsland";
 import { JobsResults, type JobsResultsNotice } from "../../../../features/jobs/components/JobsResults";
-import { isStaleJobsCursor, jobsFirstPageQuery } from "../../../../features/jobs/pagination";
+import { isInvalidJobsPage, jobsFirstPageQuery, jobsPastEndUrl } from "../../../../features/jobs/pagination";
 import {
   buildJobsUrl,
   isCanonicalJobsQuery,
@@ -52,14 +52,17 @@ export default async function VacantesPage({
 }) {
   const { guardar, ...filters } = await searchParams;
   const rawQuery = rawSearchText(filters);
+  const withIntent = (url: string) => {
+    const intent = rawSearchText({ guardar });
+    return `${url}${intent ? `${url.includes("?") ? "&" : "?"}${intent}` : ""}`;
+  };
 
   // Canonical redirect before any API access: non-canonical input (unknown
-  // keys, invalid enums, repeated values, unsanitized text) is redirected to
-  // its canonical URL and `redirect` throws before the query client exists.
+  // keys, invalid enums, repeated values, unsanitized text, a page beyond
+  // ceil(1000 / por_pagina), old cursor links) is redirected to its canonical
+  // URL and `redirect` throws before the query client exists.
   if (!isCanonicalJobsQuery(rawQuery)) {
-    const canonical = buildJobsUrl(parseJobsQuery(rawQuery));
-    const intent = rawSearchText({ guardar });
-    redirect(`${canonical}${intent ? `${canonical.includes("?") ? "&" : "?"}${intent}` : ""}`);
+    redirect(withIntent(buildJobsUrl(parseJobsQuery(rawQuery))));
   }
 
   let query: JobsQuery = parseJobsQuery(rawQuery);
@@ -69,13 +72,17 @@ export default async function VacantesPage({
   const queryClient = new QueryClient();
   let result = await queryClient.fetchQuery(listJobsQueryOptions(query));
   let notice: JobsResultsNotice | undefined;
-  // A stale or malformed page link (400 on its cursor) answers page 1 of the
-  // same search with a short notice instead of an error.
-  if (isStaleJobsCursor(result, query)) {
+  // A page link the backend rejects (a 400 that is not invalid_filter on a
+  // read with page or limit) answers page 1 of the same search with a short
+  // notice instead of an error.
+  if (isInvalidJobsPage(result, query)) {
     query = jobsFirstPageQuery(query);
     result = await queryClient.fetchQuery(listJobsQueryOptions(query));
-    notice = "stale-cursor";
+    notice = "invalid-page";
   }
+  // A page past the end (the list shrank, or a hand-edited link) goes to the last real page.
+  const pastEnd = jobsPastEndUrl(result, query);
+  if (pastEnd) redirect(withIntent(pastEnd));
   const routeKey = buildJobsUrl(query);
 
   return (

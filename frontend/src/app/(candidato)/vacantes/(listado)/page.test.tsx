@@ -66,11 +66,11 @@ describe("/vacantes v2 page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Presencial" }));
     expect(push).toHaveBeenCalledWith("/vacantes?work_mode=onsite");
   });
-  it("makes quick filter state reflect the URL and commits without a stale cursor", () => {
-    render(<JobsNavigationIsland routeKey="/vacantes?contract_type=indefinite&cursor=old" query={{ contract_type: "indefinite", cursor: "old" }}>{vacancyList}</JobsNavigationIsland>);
+  it("makes quick filter state reflect the URL and commits on page 1, keeping the page size", () => {
+    render(<JobsNavigationIsland routeKey="/vacantes?contract_type=indefinite&pagina=3&por_pagina=50" query={{ contract_type: "indefinite", pagina: "3", por_pagina: "50" }}>{vacancyList}</JobsNavigationIsland>);
     expect(screen.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(screen.getByRole("button", { name: "Remoto" }));
-    expect(push).toHaveBeenCalledWith("/vacantes?work_mode=remote&contract_type=indefinite");
+    expect(push).toHaveBeenCalledWith("/vacantes?work_mode=remote&contract_type=indefinite&por_pagina=50");
   });
 });
 
@@ -93,7 +93,7 @@ describe("/vacantes synchronous boundaries", () => {
     const fixture = (routeKey: string) => <JobsNavigationIsland routeKey={routeKey}>
       <form action="/vacantes?q=pending-search"><button>Buscar</button></form>
       <form action="/vacantes?contract_type=indefinite"><button>Aplicar filtros</button></form>
-      <Link href="/vacantes?pagina=2&cursor=opaque">Siguiente</Link>
+      <Link href="/vacantes?pagina=2">Siguiente</Link>
     </JobsNavigationIsland>;
     const { rerender } = render(fixture("/vacantes"));
     fireEvent.click(screen.getByRole("button", { name: label }));
@@ -108,13 +108,13 @@ describe("/vacantes synchronous boundaries", () => {
     expect(screen.getByRole("button", { name: label })).toBeEnabled();
   });
   it("marks only the page link busy and preserves surrounding controls", () => {
-    render(<JobsNavigationIsland routeKey="/vacantes"><button>Buscar</button><Link href="/vacantes?pagina=2&cursor=opaque">Siguiente</Link></JobsNavigationIsland>);
+    render(<JobsNavigationIsland routeKey="/vacantes"><button>Buscar</button><Link href="/vacantes?pagina=2">Siguiente</Link></JobsNavigationIsland>);
     const link = screen.getByRole("link", { name: "Siguiente" });
     fireEvent.click(link);
     expect(link).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled();
     expect(screen.getByRole("status")).toHaveTextContent("Cargando vacantes");
-    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2&cursor=opaque");
+    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2");
   });
   it("centers a spinner over the dimmed results while a filter navigation is pending", () => {
     const fixture = (routeKey: string) => <JobsNavigationIsland routeKey={routeKey} query={{}}>{vacancyList}</JobsNavigationIsland>;
@@ -137,9 +137,9 @@ describe("/vacantes synchronous boundaries", () => {
     expect(screen.getByRole("list", { name: "Listado de vacantes" }).parentElement).not.toHaveClass("opacity-50");
   });
   it("leaves the page-link cue to its own link instead of covering the results", () => {
-    const { container } = render(<JobsNavigationIsland routeKey="/vacantes" query={{}}>{vacancyList}<Link href="/vacantes?pagina=2&cursor=opaque" data-jobs-page-link="true">Siguiente</Link></JobsNavigationIsland>);
+    const { container } = render(<JobsNavigationIsland routeKey="/vacantes" query={{}}>{vacancyList}<Link href="/vacantes?pagina=2" data-jobs-page-link="true">Siguiente</Link></JobsNavigationIsland>);
     fireEvent.click(screen.getByRole("link", { name: "Siguiente" }));
-    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2&cursor=opaque", { scroll: false });
+    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2", { scroll: false });
     expect(screen.getByRole("link", { name: "Siguiente" })).toHaveAttribute("aria-busy", "true");
     const results = container.querySelector("[data-jobs-results]")!;
     expect(results).toHaveAttribute("aria-busy", "true");
@@ -162,24 +162,45 @@ describe("/vacantes synchronous boundaries", () => {
     const capped = render(await Page({ searchParams: Promise.resolve({}) }));
     expect(capped.container.querySelector("[data-jobs-total]")).toHaveTextContent("1000+ vacantes");
   });
-  it("resets a stale page link (400 on its cursor) to page 1 with a short notice", async () => {
+  it("redirects old cursor links to page 1 of the same search, and clamps pagina, before reading", async () => {
+    const Page = (await import("./page")).default;
+    await expect(Page({ searchParams: Promise.resolve({ q: "Go", pagina: "3", previo: "c2", cursor: "c3" }) })).rejects.toThrow("redirect:/vacantes?q=Go");
+    await expect(Page({ searchParams: Promise.resolve({ cursor: "c2", por_pagina: "50" }) })).rejects.toThrow("redirect:/vacantes?por_pagina=50");
+    await expect(Page({ searchParams: Promise.resolve({ pagina: "51" }) })).rejects.toThrow("redirect:/vacantes?pagina=50");
+    await expect(Page({ searchParams: Promise.resolve({ pagina: "1", por_pagina: "20" }) })).rejects.toThrow("redirect:/vacantes");
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("reads the page and page size from the URL", async () => {
+    read.mockResolvedValue({ ok: true, data: { items: [listItem(legacyDetail)], next_cursor: null, total: { count: 76, capped: false } } });
+    const Page = (await import("./page")).default;
+    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "8", por_pagina: "10" }) }));
+    expect(read.mock.calls[0][0].queryKey[1]).toEqual({ q: "Go", pagina: "8", por_pagina: "10" });
+    expect(screen.getByRole("navigation", { name: "Paginación de vacantes" })).toHaveTextContent("Mostrando 71–71 de 76 vacantes");
+  });
+  it("redirects a page past the end (no items, total > 0) to the last real page, keeping guardar", async () => {
+    read.mockResolvedValue({ ok: true, data: { items: [], next_cursor: null, total: { count: 76, capped: false } } });
+    const Page = (await import("./page")).default;
+    await expect(Page({ searchParams: Promise.resolve({ q: "Go", pagina: "9", por_pagina: "10" }) })).rejects.toThrow("redirect:/vacantes?q=Go&pagina=8&por_pagina=10");
+    await expect(Page({ searchParams: Promise.resolve({ pagina: "7", guardar: legacyDetail.id }) })).rejects.toThrow(`redirect:/vacantes?pagina=4&guardar=${legacyDetail.id}`);
+  });
+  it("resets an invalid page link (a 400 that is not invalid_filter) to page 1 with a short notice", async () => {
     const replaceState = vi.spyOn(window.history, "replaceState");
     read.mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope: { code: "invalid_request" } })
       .mockResolvedValueOnce({ ok: true, data: { items: [listItem(legacyDetail)], next_cursor: "fresh", total: { count: 30, capped: false } } });
     const Page = (await import("./page")).default;
-    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "3", previo: "c2", cursor: "c3" }) }));
+    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "3", por_pagina: "10" }) }));
     expect(read).toHaveBeenCalledTimes(2);
     expect(read.mock.calls[1][0].queryKey[1]).toEqual({ q: "Go" });
     expect(screen.getByText("Ese enlace de resultados ya no era válido; te mostramos la primera página.")).toBeVisible();
-    expect(screen.getByRole("link", { name: /Siguiente/ })).toHaveAttribute("href", "/vacantes?q=Go&pagina=2&cursor=fresh");
-    expect(screen.queryByRole("link", { name: /Anterior/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Página siguiente" })).toHaveAttribute("href", "/vacantes?q=Go&pagina=2");
+    expect(screen.queryByRole("link", { name: "Página anterior" })).toBeNull();
     expect(replaceState).toHaveBeenCalledWith(null, "", "/vacantes?q=Go");
     replaceState.mockRestore();
   });
-  it("keeps the invalid-filter error for a 400 that is not about the cursor", async () => {
+  it("keeps the invalid-filter error for a 400 that is not about the page", async () => {
     read.mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope: { code: "invalid_filter" } });
     const Page = (await import("./page")).default;
-    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "2", cursor: "c2" }) }));
+    render(await Page({ searchParams: Promise.resolve({ q: "Go", pagina: "2" }) }));
     expect(read).toHaveBeenCalledOnce();
     expect(screen.getByText("No se pudieron aplicar los filtros")).toBeVisible();
     expect(screen.queryByText(/ya no era válido/)).toBeNull();
@@ -192,23 +213,46 @@ describe("/vacantes synchronous boundaries", () => {
     const first = render(<JobsNavigationIsland key="/vacantes" routeKey="/vacantes" query={{}}><JobsResults result={page1} query={{}} /></JobsNavigationIsland>);
     // A first load never steals focus.
     expect(document.activeElement).toBe(document.body);
-    fireEvent.click(screen.getByRole("link", { name: /Siguiente/ }));
+    fireEvent.click(screen.getByRole("link", { name: "Página 2" }));
+    expect(push).toHaveBeenCalledWith("/vacantes?pagina=2", { scroll: false });
     first.unmount();
     const page2 = { ok: true as const, data: { items: [listItem(legacyDetail)], next_cursor: null, total: { count: 30, capped: false } } };
-    const query = { pagina: "2", cursor: "c2" };
-    const { container } = render(<JobsNavigationIsland key="/vacantes?pagina=2&cursor=c2" routeKey="/vacantes?pagina=2&cursor=c2" query={query}><JobsResults result={page2} query={query} /></JobsNavigationIsland>);
+    const query = { pagina: "2" };
+    const { container } = render(<JobsNavigationIsland key="/vacantes?pagina=2" routeKey="/vacantes?pagina=2" query={query}><JobsResults result={page2} query={query} /></JobsNavigationIsland>);
     const position = container.querySelector("[data-jobs-position]")!;
     expect(position).toHaveTextContent("Página 2 de 2 · Mostrando 21–21 de 30 vacantes");
     expect(document.activeElement).toBe(position);
     expect(scrollIntoView).toHaveBeenCalled();
   });
-  it("drops page state when a filter is committed from a deep page", () => {
-    const routeKey = "/vacantes?q=Go&pagina=4&previo=c2&previo=c3&cursor=c4";
-    render(<JobsNavigationIsland routeKey={routeKey} query={{ q: "Go", pagina: "4", previo: ["c2", "c3"], cursor: "c4" }}>{vacancyList}</JobsNavigationIsland>);
+  it("lends its router path to controls inside the results (the per-page select): page-change push, pending state, then focus", async () => {
+    const { useJobsNavigation } = await import("../../../../features/jobs/components/jobs-navigation-context");
+    function PerPageProbe() {
+      const { navigate, pending } = useJobsNavigation();
+      return <button type="button" aria-busy={pending || undefined} onClick={() => navigate("/vacantes?q=Go&por_pagina=50")}>50 por página</button>;
+    }
+    const { container } = render(<JobsNavigationIsland routeKey="/vacantes?q=Go&pagina=3" query={{ q: "Go", pagina: "3" }}>{vacancyList}<PerPageProbe /></JobsNavigationIsland>);
+    fireEvent.click(screen.getByRole("button", { name: "50 por página" }));
+    // Like a page link: no jump to the top; the next page's position line takes focus.
+    expect(push).toHaveBeenCalledWith("/vacantes?q=Go&por_pagina=50", { scroll: false });
+    expect(container.querySelector("[data-jobs-results]")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Cargando vacantes");
+    expect(screen.getByRole("button", { name: "50 por página" })).toHaveAttribute("aria-busy", "true");
+  });
+  it("renders the per-page select inside the pager, wired to the page size", async () => {
+    const { JobsResults } = await import("../../../../features/jobs/components/JobsResults");
+    const result = { ok: true as const, data: { items: [listItem(legacyDetail)], next_cursor: "n", total: { count: 76, capped: false } } };
+    const query = { q: "Go", pagina: "3", por_pagina: "10" };
+    render(<JobsNavigationIsland routeKey="/vacantes?q=Go&pagina=3&por_pagina=10" query={query}><JobsResults result={result} query={query} /></JobsNavigationIsland>);
+    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
+    expect(within(nav).getByRole("combobox", { name: "Vacantes por página" })).toHaveTextContent("10 por página");
+  });
+  it("drops the page (keeping the page size) when a filter is committed from a deep page", () => {
+    const routeKey = "/vacantes?q=Go&pagina=4&por_pagina=10";
+    render(<JobsNavigationIsland routeKey={routeKey} query={{ q: "Go", pagina: "4", por_pagina: "10" }}>{vacancyList}</JobsNavigationIsland>);
     // Page state is not a filter: only q counts.
     expect(screen.getByRole("button", { name: "Filtros (1)" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("group", { name: "Filtros rápidos" })).getByRole("button", { name: "Remoto" }));
-    expect(push).toHaveBeenCalledWith("/vacantes?q=Go&work_mode=remote");
+    expect(push).toHaveBeenCalledWith("/vacantes?q=Go&work_mode=remote&por_pagina=10");
   });
   it("redirects an invalid sort to the canonical URL and reads with a valid one", async () => {
     const Page = (await import("./page")).default;
@@ -219,8 +263,8 @@ describe("/vacantes synchronous boundaries", () => {
     render(await Page({ searchParams: Promise.resolve({ sort: "salary_desc" }) }));
     expect(read).toHaveBeenCalledOnce();
   });
-  it("offers the three sorts, marks the current one, and changing it navigates without the cursor", () => {
-    render(<JobsNavigationIsland routeKey="/vacantes?q=Go&sort=salary_desc&cursor=old" query={{ q: "Go", sort: "salary_desc", cursor: "old" }} total={{ count: 12, capped: false }}>{vacancyList}</JobsNavigationIsland>);
+  it("offers the three sorts, marks the current one, and changing it navigates to page 1", () => {
+    render(<JobsNavigationIsland routeKey="/vacantes?q=Go&sort=salary_desc&pagina=3" query={{ q: "Go", sort: "salary_desc", pagina: "3" }} total={{ count: 12, capped: false }}>{vacancyList}</JobsNavigationIsland>);
     const group = screen.getByRole("group", { name: "Ordenar vacantes" });
     expect(within(group).getAllByRole("button").map(item => item.textContent)).toEqual(["Recientes", "Mayor salario", "Menor salario"]);
     expect(within(group).getByRole("button", { name: "Mayor salario" })).toHaveAttribute("aria-pressed", "true");

@@ -16,8 +16,14 @@ afterEach(() => { env.sampleJobs = false; vi.unstubAllGlobals(); vi.clearAllMock
 
 it("pins the existing canonical list URL byte-for-byte", async () => {
   const fetch = vi.fn().mockResolvedValue(response([])); vi.stubGlobal("fetch", fetch);
-  await listJobs({ q: " Go ", state: ["09", "19", "09"], work_mode: "remote", professional_area: "technology_systems", cursor: "a+b/=" });
-  expect(fetch.mock.calls[0][0]).toBe("http://localhost:8080/v2/jobs?q=Go&state=09&state=19&work_mode=remote&professional_area=technology_systems&cursor=a%2Bb%2F%3D");
+  await listJobs({ q: " Go ", state: ["09", "19", "09"], work_mode: "remote", professional_area: "technology_systems", pagina: "2" });
+  expect(fetch.mock.calls[0][0]).toBe("http://localhost:8080/v2/jobs?q=Go&state=09&state=19&work_mode=remote&professional_area=technology_systems&page=2");
+});
+it("related reads never send the catalog page or page size", async () => {
+  const { listRelatedJobs } = await import("../api/listRelatedJobs");
+  const fetch = vi.fn().mockResolvedValue(response([])); vi.stubGlobal("fetch", fetch);
+  await listRelatedJobs({ professional_area: "technology_systems", limit: 7, cursor: "a+b/=", ...{ pagina: "3", por_pagina: "50" } } as Parameters<typeof listRelatedJobs>[0]);
+  expect(fetch.mock.calls[0][0]).toBe("http://localhost:8080/v2/jobs?professional_area=technology_systems&cursor=a%2Bb%2F%3D&limit=7");
 });
 it("reads company limit 4, excludes current and preserves catalog order with a cap of 3", async () => {
   const jobs = [item(4, true), item(3, true), item(2, true), item(1, true)];

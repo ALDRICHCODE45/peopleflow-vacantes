@@ -5,10 +5,12 @@ import type { RequestJsonResult } from "@/lib/api/server";
 import { publicJobsListSchema } from "../schemas";
 import { listSampleJobs } from "../sample-jobs";
 import type { PublicJobsList } from "../types";
-import { buildJobsApiSearch, type JobsQuery } from "../url";
+import { buildJobsFilterApiSearch, type JobsQuery } from "../url";
 
 /** Internal catalog controls deliberately do not extend the public URL grammar. */
-export type RelatedJobsQuery = Pick<JobsQuery, "professional_area" | "state" | "seniority" | "work_mode" | "cursor"> & {
+export type RelatedJobsQuery = Pick<JobsQuery, "professional_area" | "state" | "seniority" | "work_mode"> & {
+  /** Opaque continuation of this related read (never the catalog's page or page size). */
+  cursor?: string;
   company_id?: string;
   limit: number;
 };
@@ -33,7 +35,8 @@ export async function listRelatedJobs(query: RelatedJobsQuery): Promise<RequestJ
       return { ok: true, data: { items, next_cursor: null } };
     }
     const url = new URL("/v2/jobs", serverEnv.apiBaseUrl);
-    url.search = buildJobsApiSearch(query);
+    url.search = buildJobsFilterApiSearch(query);
+    if (query.cursor) url.searchParams.set("cursor", query.cursor);
     if (query.company_id !== undefined) url.searchParams.set("company_id", query.company_id);
     url.searchParams.set("limit", String(query.limit));
     return await requestJson(url.toString(), {

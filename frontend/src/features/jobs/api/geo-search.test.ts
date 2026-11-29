@@ -12,7 +12,7 @@ it("sends repeated dimensions exactly once per selected value", async () => {
 it.each(["invalid_filter", "invalid_request"])("captures %s without retry", async code => {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ code, error: "private text" }), { status: 400 }));
   vi.stubGlobal("fetch", fetch);
-  expect(await listJobs({ cursor: "old" })).toMatchObject({ ok: false, envelope: { code } });
+  expect(await listJobs({ pagina: "3" })).toMatchObject({ ok: false, envelope: { code } });
   expect(listJobsQueryOptions({}).retry).toBe(false);
   expect(fetch).toHaveBeenCalledTimes(1);
 });

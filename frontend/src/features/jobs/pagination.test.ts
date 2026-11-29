@@ -1,108 +1,190 @@
 import { describe, expect, it } from "vitest";
-import { buildFilterCommitUrl, buildJobsApiSearch, buildJobsUrl, isCanonicalJobsQuery, MAX_PREVIOUS_CURSORS, parseJobsQuery } from "./url";
-import { isStaleJobsCursor, JOBS_PAGE_SIZE, jobsFirstPageQuery, jobsNextPageUrl, jobsPageNumber, jobsPagination, jobsPreviousPageUrl } from "./pagination";
+import { buildFilterCommitUrl, buildJobsApiSearch, buildJobsFilterApiSearch, buildJobsUrl, isCanonicalJobsQuery, parseJobsQuery } from "./url";
+import {
+  isInvalidJobsPage, JOBS_PAGE_SIZE, JOBS_PAGE_SIZES, jobsFirstPageQuery, jobsLastPage, jobsPageItems, jobsPageNumber,
+  jobsPageSize, jobsPageUrl, jobsPagination, jobsPastEndUrl, jobsPerPageUrl,
+} from "./pagination";
 
 const parse = (url: string) => parseJobsQuery(url.split("?")[1] ?? "");
+/** Compact rendering of the page items for the table tests: «…» marks a gap. */
+const render = (current: number, count: number) => jobsPageItems(current, count).map(item => item === "gap" ? "…" : String(item)).join(" ");
+
+describe("page numbers («más números»: two at each end, two around the current page)", () => {
+  it.each([
+    // 1 page; 7 pages: the middle shows them all, the ends hide a two-page gap
+    [1, 1, "1"],
+    [1, 7, "1 2 3 … 6 7"],
+    [3, 7, "1 2 3 4 5 6 7"],
+    [4, 7, "1 2 3 4 5 6 7"],
+    [7, 7, "1 2 … 5 6 7"],
+    // 12 pages: start, middle, end
+    [1, 12, "1 2 3 … 11 12"],
+    [3, 12, "1 2 3 4 5 … 11 12"],
+    [5, 12, "1 2 3 4 5 6 7 … 11 12"],
+    [6, 12, "1 2 3 4 5 6 7 8 … 11 12"],
+    [7, 12, "1 2 … 5 6 7 8 9 10 11 12"],
+    [12, 12, "1 2 … 10 11 12"],
+    // 50 pages: start, middle, end
+    [1, 50, "1 2 3 … 49 50"],
+    [2, 50, "1 2 3 4 … 49 50"],
+    [25, 50, "1 2 … 23 24 25 26 27 … 49 50"],
+    [48, 50, "1 2 … 46 47 48 49 50"],
+    [50, 50, "1 2 … 48 49 50"],
+  ])("current %i of %i → %s", (current, count, expected) => {
+    expect(render(current, count)).toBe(expected);
+  });
+  it("a gap of exactly one page shows that page instead of «…»", () => {
+    // 2 → 4 would hide only page 3; 8 → 10 would hide only page 9.
+    expect(render(6, 11)).toBe("1 2 3 4 5 6 7 8 9 10 11");
+    expect(jobsPageItems(6, 11)).not.toContain("gap");
+    expect(render(5, 13)).toBe("1 2 3 4 5 6 7 … 12 13");
+  });
+  it("never lists a page outside 1..count, and treats count < 1 as one page", () => {
+    expect(render(1, 0)).toBe("1");
+    expect(render(3, 2)).toBe("1 2");
+  });
+});
 
 describe("page state in the public URL", () => {
-  it("keeps the backend default page size the list already used (no limit is sent)", () => {
+  it("pagina (omitted on page 1) and por_pagina (omitted for the default 20) round-trip in that order", () => {
     expect(JOBS_PAGE_SIZE).toBe(20);
-    expect(buildJobsApiSearch({ q: "Go", pagina: "3", previo: ["c2"], cursor: "c3" })).toBe("?q=Go&cursor=c3");
-    expect(buildJobsApiSearch({})).toBe("");
-  });
-  it("round-trips page number, ordered previous cursors and the current cursor", () => {
-    const url = "/vacantes?q=Go&sort=salary_desc&pagina=4&previo=c2&previo=c3&cursor=c4";
+    expect(JOBS_PAGE_SIZES).toEqual([10, 20, 50]);
+    const url = "/vacantes?q=Go&sort=salary_desc&pagina=4&por_pagina=10";
     expect(isCanonicalJobsQuery(url.split("?")[1])).toBe(true);
-    expect(parse(url)).toEqual({ q: "Go", sort: "salary_desc", pagina: "4", previo: ["c2", "c3"], cursor: "c4" });
+    expect(parse(url)).toEqual({ q: "Go", sort: "salary_desc", pagina: "4", por_pagina: "10" });
     expect(buildJobsUrl(parse(url))).toBe(url);
     expect(jobsPageNumber(parse(url))).toBe(4);
+    expect(jobsPageSize(parse(url))).toBe(10);
+    expect(jobsPageNumber({})).toBe(1);
+    expect(jobsPageSize({})).toBe(20);
+    expect(buildJobsUrl({ q: "Go", pagina: "1", por_pagina: "20" })).toBe("/vacantes?q=Go");
   });
-  it("page 1 carries no page state; a cursor alone (legacy «Ver más» link) is page 2", () => {
-    expect(buildJobsUrl({ q: "Go", pagina: "3", previo: ["x"] })).toBe("/vacantes?q=Go");
-    expect(jobsPageNumber({ q: "Go" })).toBe(1);
-    expect(isCanonicalJobsQuery("cursor=c2")).toBe(false);
-    expect(buildJobsUrl(parseJobsQuery("cursor=c2"))).toBe("/vacantes?pagina=2&cursor=c2");
-    for (const bad of ["1", "0", "-3", "2.5", "x", "", "00003"]) expect(buildJobsUrl(parseJobsQuery(`pagina=${bad}&cursor=c`))).toBe("/vacantes?pagina=2&cursor=c");
+  it("invalid values canonicalize away", () => {
+    for (const bad of ["1", "0", "-3", "2.5", "x", "", "00003", "3e2"]) expect(buildJobsUrl(parseJobsQuery(`q=Go&pagina=${encodeURIComponent(bad)}`))).toBe("/vacantes?q=Go");
+    for (const bad of ["20", "15", "100", "0", "x", "", "010"]) expect(buildJobsUrl(parseJobsQuery(`q=Go&por_pagina=${bad}`))).toBe("/vacantes?q=Go");
+    expect(isCanonicalJobsQuery("pagina=1")).toBe(false);
+    expect(isCanonicalJobsQuery("por_pagina=20")).toBe(false);
+    expect(isCanonicalJobsQuery("pagina=2&pagina=3")).toBe(false);
   });
-  it("bounds the URL: keeps only the most recent previous cursors, never more than the page allows", () => {
-    expect(MAX_PREVIOUS_CURSORS).toBe(9);
-    const many = Array.from({ length: 15 }, (_, index) => `c${index + 2}`);
-    const query = parse(buildJobsUrl({ pagina: "20", previo: many, cursor: "c20" }));
-    expect(query.previo).toEqual(many.slice(-9));
-    // Page 3 can only have one previous cursor (page 2's).
-    expect(parse(buildJobsUrl({ pagina: "3", previo: ["a", "b"], cursor: "c" })).previo).toEqual(["b"]);
-    expect(parse(buildJobsUrl({ pagina: "2", previo: ["a"], cursor: "c" })).previo).toBeUndefined();
+  it("clamps pagina to ceil(1000 / por_pagina)", () => {
+    expect(buildJobsUrl(parseJobsQuery("pagina=51"))).toBe("/vacantes?pagina=50");
+    expect(buildJobsUrl(parseJobsQuery("pagina=999999"))).toBe("/vacantes?pagina=50");
+    expect(buildJobsUrl(parseJobsQuery("pagina=101&por_pagina=10"))).toBe("/vacantes?pagina=100&por_pagina=10");
+    expect(buildJobsUrl(parseJobsQuery("pagina=21&por_pagina=50"))).toBe("/vacantes?pagina=20&por_pagina=50");
+    expect(isCanonicalJobsQuery("pagina=50")).toBe(true);
+    expect(isCanonicalJobsQuery("pagina=51")).toBe(false);
   });
-  it("Siguiente pushes the current cursor; Anterior pops it back", () => {
-    const page1 = parse("/vacantes?q=Go");
-    const page2Url = jobsNextPageUrl(page1, "c2");
-    expect(page2Url).toBe("/vacantes?q=Go&pagina=2&cursor=c2");
-    const page3Url = jobsNextPageUrl(parse(page2Url), "c3");
-    expect(page3Url).toBe("/vacantes?q=Go&pagina=3&previo=c2&cursor=c3");
-    const page4Url = jobsNextPageUrl(parse(page3Url), "c4");
-    expect(page4Url).toBe("/vacantes?q=Go&pagina=4&previo=c2&previo=c3&cursor=c4");
-    expect(jobsPreviousPageUrl(parse(page4Url))).toBe(page3Url);
-    expect(jobsPreviousPageUrl(parse(page3Url))).toBe(page2Url);
-    expect(jobsPreviousPageUrl(parse(page2Url))).toBe("/vacantes?q=Go");
-    expect(jobsPreviousPageUrl(page1)).toBeNull();
+  it("old cursor links (cursor, previo) canonicalize to page 1 of the same search", () => {
+    expect(isCanonicalJobsQuery("q=Go&cursor=c2")).toBe(false);
+    expect(buildJobsUrl(parseJobsQuery("q=Go&cursor=c2"))).toBe("/vacantes?q=Go");
+    expect(buildJobsUrl(parseJobsQuery("q=Go&work_mode=remote&pagina=4&previo=c2&previo=c3&cursor=c4"))).toBe("/vacantes?q=Go&work_mode=remote");
+    expect(buildJobsUrl(parseJobsQuery("q=Go&pagina=3&previo=c2&por_pagina=50"))).toBe("/vacantes?q=Go&por_pagina=50");
   });
-  it("beyond the kept window Anterior cannot be rebuilt (null) and the first page stays reachable", () => {
-    const deep = parse("/vacantes?pagina=5&cursor=c5");
-    expect(jobsPreviousPageUrl(deep)).toBeNull();
-    expect(buildJobsUrl(jobsFirstPageQuery(deep))).toBe("/vacantes");
+  it("the list read sends page and limit (limit only when not the default), never cursor", () => {
+    expect(buildJobsApiSearch({ q: "Go", pagina: "3", por_pagina: "50" })).toBe("?q=Go&page=3&limit=50");
+    expect(buildJobsApiSearch({ q: "Go", pagina: "3" })).toBe("?q=Go&page=3");
+    expect(buildJobsApiSearch({ por_pagina: "10" })).toBe("?limit=10");
+    expect(buildJobsApiSearch({ q: "Go", cursor: "c3" } as never)).toBe("?q=Go");
+    expect(buildJobsApiSearch({})).toBe("");
   });
-  it("any filter, search or sort change drops the whole page state", () => {
-    const current = "/vacantes?q=Go&pagina=4&previo=c2&previo=c3&cursor=c4";
-    expect(buildFilterCommitUrl(current, { q: "React" })).toBe("/vacantes?q=React");
-    expect(buildFilterCommitUrl(current, { work_mode: "remote" })).toBe("/vacantes?q=Go&work_mode=remote");
-    expect(buildFilterCommitUrl(current, { sort: "salary_asc" })).toBe("/vacantes?q=Go&sort=salary_asc");
+  it("the filter-only search (related jobs) never carries page or limit", () => {
+    expect(buildJobsFilterApiSearch({ professional_area: "engineering", pagina: "3", por_pagina: "50" })).toBe("?professional_area=engineering");
+  });
+  it("filter, search and sort changes reset to page 1 and keep por_pagina", () => {
+    const current = "/vacantes?q=Go&pagina=4&por_pagina=50";
+    expect(buildFilterCommitUrl(current, { q: "React" })).toBe("/vacantes?q=React&por_pagina=50");
+    expect(buildFilterCommitUrl(current, { work_mode: "remote" })).toBe("/vacantes?q=Go&work_mode=remote&por_pagina=50");
+    expect(buildFilterCommitUrl(current, { sort: "salary_asc" })).toBe("/vacantes?q=Go&sort=salary_asc&por_pagina=50");
+  });
+  it("page links keep filters and per-page; a per-page change resets to page 1", () => {
+    const query = parse("/vacantes?q=Go&pagina=4&por_pagina=10");
+    expect(jobsPageUrl(query, 1)).toBe("/vacantes?q=Go&por_pagina=10");
+    expect(jobsPageUrl(query, 7)).toBe("/vacantes?q=Go&pagina=7&por_pagina=10");
+    expect(jobsPerPageUrl(query, 50)).toBe("/vacantes?q=Go&por_pagina=50");
+    expect(jobsPerPageUrl(query, 20)).toBe("/vacantes?q=Go");
+    expect(buildJobsUrl(jobsFirstPageQuery(query))).toBe("/vacantes?q=Go");
   });
 });
 
-describe("position labels", () => {
-  const base = { pageSize: 20, nextCursor: null as string | null };
-  it("«Página X de Y» and «Mostrando a–b de N vacantes» from the total", () => {
-    const view = jobsPagination({ ...base, query: parse("/vacantes?pagina=3&previo=c2&cursor=c3"), itemCount: 20, nextCursor: "c4", total: { count: 137, capped: false } });
-    expect(view.page).toBe(3);
-    expect(view.pageLabel).toBe("Página 3 de 7");
-    expect(view.rangeLabel).toBe("Mostrando 41–60 de 137 vacantes");
-    expect(view.previousHref).toBe("/vacantes?pagina=2&cursor=c2");
-    expect(view.nextHref).toBe("/vacantes?pagina=4&previo=c2&previo=c3&cursor=c4");
+describe("pagination view", () => {
+  const items = (count: number) => count;
+  it("range, page label and the four directions in the middle of the list", () => {
+    const view = jobsPagination({ query: parse("/vacantes?q=Go&pagina=3"), itemCount: items(20), nextCursor: "n", total: { count: 137, capped: false } });
+    expect(view).toMatchObject({
+      page: 3, pageCount: 7, pageSize: 20,
+      pageLabel: "Página 3 de 7",
+      rangeLabel: "Mostrando 41–60 de 137 vacantes",
+      firstHref: "/vacantes?q=Go",
+      previousHref: "/vacantes?q=Go&pagina=2",
+      nextHref: "/vacantes?q=Go&pagina=4",
+      lastHref: "/vacantes?q=Go&pagina=7",
+    });
+    expect(view.items).toEqual([
+      { page: 1, href: "/vacantes?q=Go", current: false },
+      { page: 2, href: "/vacantes?q=Go&pagina=2", current: false },
+      { page: 3, href: "/vacantes?q=Go&pagina=3", current: true },
+      { page: 4, href: "/vacantes?q=Go&pagina=4", current: false },
+      { page: 5, href: "/vacantes?q=Go&pagina=5", current: false },
+      { page: 6, href: "/vacantes?q=Go&pagina=6", current: false },
+      { page: 7, href: "/vacantes?q=Go&pagina=7", current: false },
+    ]);
   });
-  it("formats N in es-MX and marks a capped total with «+»", () => {
-    const view = jobsPagination({ ...base, query: {}, itemCount: 20, nextCursor: "c2", total: { count: 1000, capped: true } });
-    expect(view.pageLabel).toBe("Página 1 de 50+");
+  it("first and last pages disable the directions that do not apply", () => {
+    const first = jobsPagination({ query: {}, itemCount: 20, nextCursor: "n", total: { count: 76, capped: false } });
+    expect(first).toMatchObject({ firstHref: null, previousHref: null, nextHref: "/vacantes?pagina=2", lastHref: "/vacantes?pagina=4", rangeLabel: "Mostrando 1–20 de 76 vacantes" });
+    const last = jobsPagination({ query: parse("/vacantes?pagina=4"), itemCount: 16, nextCursor: null, total: { count: 76, capped: false } });
+    expect(last).toMatchObject({ firstHref: "/vacantes", previousHref: "/vacantes?pagina=3", nextHref: null, lastHref: null, rangeLabel: "Mostrando 61–76 de 76 vacantes" });
+  });
+  it("a single page: «Página 1 de 1», every direction disabled, singular noun", () => {
+    expect(jobsPagination({ query: {}, itemCount: 1, nextCursor: null, total: { count: 1, capped: false } }))
+      .toMatchObject({ pageCount: 1, pageLabel: "Página 1 de 1", rangeLabel: "Mostrando 1–1 de 1 vacante", firstHref: null, previousHref: null, nextHref: null, lastHref: null, items: [{ page: 1, href: "/vacantes", current: true }] });
+  });
+  it("uses por_pagina for the range and the page count", () => {
+    expect(jobsPagination({ query: parse("/vacantes?pagina=2&por_pagina=50"), itemCount: 26, nextCursor: null, total: { count: 76, capped: false } }))
+      .toMatchObject({ pageSize: 50, pageCount: 2, rangeLabel: "Mostrando 51–76 de 76 vacantes", nextHref: null, previousHref: "/vacantes?por_pagina=50" });
+  });
+  it("formats N in es-MX and a capped total reads «1,000+» with the last page at ceil(1000 / limit)", () => {
+    const view = jobsPagination({ query: {}, itemCount: 20, nextCursor: "n", total: { count: 1000, capped: true } });
     expect(view.rangeLabel).toBe("Mostrando 1–20 de 1,000+ vacantes");
-    expect(view.previousHref).toBeNull();
+    expect(view.pageCount).toBe(50);
+    expect(view.pageLabel).toBe("Página 1 de 50+");
+    expect(view.lastHref).toBe("/vacantes?pagina=50");
+    expect(jobsPagination({ query: parse("/vacantes?por_pagina=10"), itemCount: 10, nextCursor: "n", total: { count: 1000, capped: true } }).pageCount).toBe(100);
   });
-  it("last page: no next, partial range, singular noun", () => {
-    expect(jobsPagination({ ...base, query: parse("/vacantes?pagina=7&previo=c6&cursor=c7"), itemCount: 17, total: { count: 137, capped: false } }))
-      .toMatchObject({ pageLabel: "Página 7 de 7", rangeLabel: "Mostrando 121–137 de 137 vacantes", nextHref: null });
-    expect(jobsPagination({ ...base, query: {}, itemCount: 1, total: { count: 1, capped: false } }).rangeLabel).toBe("Mostrando 1–1 de 1 vacante");
+  it("without a total: no range, pages known so far (a next cursor adds one), no last page", () => {
+    const view = jobsPagination({ query: parse("/vacantes?pagina=2"), itemCount: 20, nextCursor: "n" });
+    expect(view).toMatchObject({ pageCount: 3, pageLabel: "Página 2 de 3", rangeLabel: null, nextHref: "/vacantes?pagina=3", lastHref: null });
+    expect(jobsPagination({ query: {}, itemCount: 5, nextCursor: null })).toMatchObject({ pageCount: 1, nextHref: null });
   });
-  it("never claims fewer pages than the current one, and degrades without a total", () => {
-    expect(jobsPagination({ ...base, query: parse("/vacantes?pagina=9&cursor=c9"), itemCount: 3, total: { count: 40, capped: false } }).pageLabel).toBe("Página 9 de 9");
-    const noTotal = jobsPagination({ ...base, query: parse("/vacantes?pagina=2&cursor=c2"), itemCount: 10 });
-    expect(noTotal.pageLabel).toBe("Página 2");
-    expect(noTotal.rangeLabel).toBeNull();
-  });
-  it("multiple pages only when there is a previous page or a next cursor", () => {
-    expect(jobsPagination({ ...base, query: {}, itemCount: 5, total: { count: 5, capped: false } }).multiple).toBe(false);
-    expect(jobsPagination({ ...base, query: {}, itemCount: 20, nextCursor: "c2" }).multiple).toBe(true);
-    expect(jobsPagination({ ...base, query: parse("/vacantes?pagina=2&cursor=c2"), itemCount: 3 }).multiple).toBe(true);
+  it("never claims fewer pages than the current one", () => {
+    expect(jobsPagination({ query: parse("/vacantes?pagina=9"), itemCount: 3, nextCursor: null, total: { count: 40, capped: false } }).pageLabel).toBe("Página 9 de 9");
   });
 });
 
-describe("stale cursor detection", () => {
+describe("edge cases", () => {
   const status400 = (code: string) => ({ ok: false as const, error: { kind: "status" as const, status: 400, retryable: false }, envelope: { code } });
-  it("a 400 that is not invalid_filter on a page with a cursor is a stale cursor", () => {
-    expect(isStaleJobsCursor(status400("invalid_request"), { cursor: "old" })).toBe(true);
-    expect(isStaleJobsCursor(status400("invalid_cursor"), { pagina: "3", cursor: "old" })).toBe(true);
-    expect(isStaleJobsCursor(status400("invalid_filter"), { cursor: "old" })).toBe(false);
-    expect(isStaleJobsCursor(status400("invalid_request"), {})).toBe(false);
-    const unavailable = { ok: false as const, error: { kind: "status" as const, status: 503, retryable: true } };
-    const page = { ok: true as const, data: { items: [], next_cursor: null } };
-    expect(isStaleJobsCursor(unavailable, { cursor: "old" })).toBe(false);
-    expect(isStaleJobsCursor(page, { cursor: "old" })).toBe(false);
+  it("a 400 that is not invalid_filter on a read with page or limit is an invalid page", () => {
+    expect(isInvalidJobsPage(status400("invalid_request"), { pagina: "3" })).toBe(true);
+    expect(isInvalidJobsPage(status400("invalid_request"), { por_pagina: "50" })).toBe(true);
+    expect(isInvalidJobsPage(status400("invalid_cursor"), { pagina: "3" })).toBe(true);
+    expect(isInvalidJobsPage(status400("invalid_filter"), { pagina: "3" })).toBe(false);
+    expect(isInvalidJobsPage(status400("invalid_request"), { q: "Go" })).toBe(false);
+    expect(isInvalidJobsPage({ ok: false, error: { kind: "status", status: 503 } }, { pagina: "3" })).toBe(false);
+    expect(isInvalidJobsPage({ ok: true }, { pagina: "3" })).toBe(false);
+  });
+  it("last real page: ceil(count / limit), at least 1, at most ceil(1000 / limit)", () => {
+    expect(jobsLastPage({ count: 76, capped: false }, 20)).toBe(4);
+    expect(jobsLastPage({ count: 0, capped: false }, 20)).toBe(1);
+    expect(jobsLastPage({ count: 1000, capped: true }, 10)).toBe(100);
+    expect(jobsLastPage({ count: 1000, capped: true }, 50)).toBe(20);
+  });
+  it("a page past the end (items [] with total > 0 on page > 1) points at the last real page", () => {
+    const empty = (count: number) => ({ ok: true as const, data: { items: [], next_cursor: null, total: { count, capped: false } } });
+    expect(jobsPastEndUrl(empty(76), parse("/vacantes?q=Go&pagina=9&por_pagina=10"))).toBe("/vacantes?q=Go&pagina=8&por_pagina=10");
+    expect(jobsPastEndUrl(empty(15), parse("/vacantes?q=Go&pagina=3"))).toBe("/vacantes?q=Go");
+    expect(jobsPastEndUrl(empty(0), parse("/vacantes?pagina=3"))).toBeNull();
+    expect(jobsPastEndUrl(empty(76), {})).toBeNull();
+    expect(jobsPastEndUrl({ ok: true, data: { items: [], next_cursor: null } }, parse("/vacantes?pagina=3"))).toBeNull();
+    expect(jobsPastEndUrl({ ok: false, error: { kind: "network" } }, parse("/vacantes?pagina=3"))).toBeNull();
   });
 });

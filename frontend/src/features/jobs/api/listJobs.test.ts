@@ -22,7 +22,9 @@ describe("v2 list query", () => {
     expect(a.queryKey).toEqual(b.queryKey);
     expect(a.queryKey).toEqual(["jobs", "list", { q: "Go", work_mode: ["remote"], work_schedule: "full_time" }]);
     expect(JSON.parse(JSON.stringify(a.queryKey))).toEqual(a.queryKey);
-    expect(listJobsQueryOptions({ work_mode: "bad", contract_type: "bad", professional_area: "bad", cursor: "" }).queryKey).toEqual(["jobs", "list", {}]);
+    expect(listJobsQueryOptions({ work_mode: "bad", contract_type: "bad", professional_area: "bad", pagina: "1", por_pagina: "20" }).queryKey).toEqual(["jobs", "list", {}]);
+    // Each page and page size is its own read.
+    expect(listJobsQueryOptions({ q: "Go", pagina: "3", por_pagina: "10" }).queryKey).toEqual(["jobs", "list", { q: "Go", pagina: "3", por_pagina: "10" }]);
   });
   it("snapshots mutable caller input at options construction", async () => {
     const fetchMock = vi.fn().mockResolvedValue(response(payload));
@@ -36,9 +38,9 @@ describe("v2 list query", () => {
   it("sends only the canonical URL parameters, each once and in fixed order", async () => {
     const fetchMock = vi.fn().mockResolvedValue(response(payload));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await listJobs({ cursor: "opaque a+b/c=", professional_area: "technology_systems", contract_type: "indefinite", work_schedule: "full_time", work_mode: "hybrid", state: ["09"], q: " Go " })).toEqual({ ok: true, data: payload });
+    expect(await listJobs({ por_pagina: "50", pagina: "2", professional_area: "technology_systems", contract_type: "indefinite", work_schedule: "full_time", work_mode: "hybrid", state: ["09"], q: " Go " })).toEqual({ ok: true, data: payload });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("http://127.0.0.1:8080/v2/jobs?q=Go&state=09&work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&cursor=opaque+a%2Bb%2Fc%3D");
+    expect(url).toBe("http://127.0.0.1:8080/v2/jobs?q=Go&state=09&work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&page=2&limit=50");
     expect(init.method ?? "GET").toBe("GET");
     expect(new Headers(init.headers).get("accept")).toBe("application/json");
     expect([...new Headers(init.headers).keys()]).toEqual(["accept"]);

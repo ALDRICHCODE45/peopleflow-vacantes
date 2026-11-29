@@ -63,79 +63,115 @@ describe("JobsResults v2 composition", () => {
     expect(screen.getByText(q ? "No encontramos vacantes para «Diseño» con la modalidad «Remoto». Limpia los filtros para consultar el catálogo." : "No hay vacantes que coincidan con la modalidad «Remoto». Limpia los filtros para consultar el catálogo.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Limpiar filtros" })).toHaveAttribute("href", "/vacantes");
   });
-  it.each([{}, { q: "Diseño", work_mode: "remote", state: ["09", "14"] }])("recovers an exhausted cursor without claiming catalog emptiness: %j", filters => {
-    const { container } = render(<JobsResults result={listOf([])} query={{ ...filters, cursor: "opaque" }} />);
+  it.each([{}, { q: "Diseño", work_mode: "remote", state: ["09", "14"] }])("recovers a page past the end without a total, without claiming catalog emptiness: %j", filters => {
+    const { container } = render(<JobsResults result={listOf([])} query={{ ...filters, pagina: "3", por_pagina: "50" }} />);
     expect(screen.getByRole("heading", { name: "No hay más vacantes en esta búsqueda", level: 2 })).toBeVisible();
     expect(screen.getByText("Vuelve al inicio de la búsqueda conservando tus filtros.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Volver al inicio de la búsqueda" })).toHaveAttribute("href", filters.q ? "/vacantes?q=Dise%C3%B1o&state=09&state=14&work_mode=remote" : "/vacantes");
+    expect(screen.getByRole("link", { name: "Volver al inicio de la búsqueda" })).toHaveAttribute("href", filters.q ? "/vacantes?q=Dise%C3%B1o&state=09&state=14&work_mode=remote&por_pagina=50" : "/vacantes?por_pagina=50");
     expect(screen.queryByRole("link", { name: "Limpiar filtros" })).toBeNull();
     expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
     expect(container.querySelector('.lucide-search-x')).not.toBeNull();
   });
-  it("page 1 shows Siguiente (rel=next, every filter and the opaque cursor) only when there is a next cursor", () => {
-    const query = { q: "Go", state: ["09", "14"], work_mode: "hybrid", work_schedule: "full_time", contract_type: "indefinite", professional_area: "technology_systems" };
-    const { rerender } = render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: "opaque a+b/c=" } }} query={query} />);
-    expect(screen.queryByText(/Ver más vacantes/)).toBeNull();
-    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
-    const link = within(nav).getByRole("link", { name: /Siguiente/ });
-    expect(link).toHaveAttribute("href", "/vacantes?q=Go&state=09&state=14&work_mode=hybrid&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&pagina=2&cursor=opaque+a%2Bb%2Fc%3D");
-    expect(link).toHaveAttribute("rel", "next");
-    expect(link).toHaveAttribute("data-jobs-page-link", "true");
-    expect(link).toHaveClass("min-h-11");
-    // Punctual pending cue inside the action, shown only while the island marks it busy.
-    const spinner = link.querySelector('[data-slot="spinner"]')!;
+
+  const many = (length: number) => Array.from({ length }, (_, index) => listItem({ ...vacancyDetail, id: `${vacancyDetail.id.slice(0, -2)}${String(index).padStart(2, "0")}` }));
+  const pageOf = (length: number, count: number, capped = false) => ({ ok: true as const, data: { items: many(length), next_cursor: null, total: { count, capped } } });
+  const pager = () => screen.getByRole("navigation", { name: "Paginación de vacantes" });
+  const numbers = () => within(pager()).getByRole("list", { name: "Páginas" });
+
+  it("numbered pager: «Mostrando a–b de N», the per-page select, arrows and the page numbers with gaps", () => {
+    const query = { q: "Go", work_mode: "hybrid", pagina: "6" };
+    render(<JobsResults result={pageOf(20, 240)} query={query} />);
+    const nav = pager();
+    expect(nav).toHaveTextContent("Mostrando 101–120 de 240 vacantes");
+    expect(within(nav).getByRole("combobox", { name: "Vacantes por página" })).toHaveTextContent("20 por página");
+    // 12 pages, current 6: 1 2 3 4 5 6 7 8 … 11 12 (the one-page gap 2→4 shows page 3).
+    const items = within(numbers()).getAllByRole("listitem").map(item => item.textContent);
+    expect(items).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "…", "11", "12"]);
+    const gap = within(numbers()).getAllByRole("listitem")[8];
+    expect(gap.querySelector("a")).toBeNull();
+    const current = within(numbers()).getByRole("link", { name: "Página 6" });
+    expect(current).toHaveAttribute("aria-current", "page");
+    expect(current).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid&pagina=6");
+    expect(current).toHaveClass("bg-primary", "text-primary-foreground");
+    const other = within(numbers()).getByRole("link", { name: "Página 11" });
+    expect(other).not.toHaveAttribute("aria-current");
+    expect(other).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid&pagina=11");
+    expect(within(numbers()).getByRole("link", { name: "Página 1" })).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid");
+    // Every page is a real link the island intercepts (focus and scroll after the change).
+    for (const link of within(nav).getAllByRole("link")) expect(link).toHaveAttribute("data-jobs-page-link", "true");
+    expect(within(nav).getByRole("link", { name: "Primera página" })).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid");
+    const previous = within(nav).getByRole("link", { name: "Página anterior" });
+    expect(previous).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid&pagina=5");
+    expect(previous).toHaveAttribute("rel", "prev");
+    const next = within(nav).getByRole("link", { name: "Página siguiente" });
+    expect(next).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid&pagina=7");
+    expect(next).toHaveAttribute("rel", "next");
+    expect(within(nav).getByRole("link", { name: "Última página" })).toHaveAttribute("href", "/vacantes?q=Go&work_mode=hybrid&pagina=12");
+    // Phone: «Página X de Y» between the arrows instead of the numbers; 44 px targets.
+    expect(numbers()).toHaveClass("hidden", "sm:flex");
+    expect(within(nav).getByText("Página 6 de 12")).toHaveClass("sm:hidden");
+    expect(next).toHaveClass("size-11", "sm:size-9");
+    // Pending cue inside the activated link, shown only while the island marks it busy.
+    const spinner = next.querySelector('[data-slot="spinner"]')!;
     expect(spinner).toHaveAttribute("aria-hidden", "true");
     expect(spinner).toHaveClass("hidden", "group-aria-busy/page:block");
-    expect(link).toHaveClass("group/page");
-    // Page 1 has no previous page: a disabled button, never a link.
-    expect(within(nav).queryByRole("link", { name: /Anterior/ })).toBeNull();
-    expect(within(nav).getByRole("button", { name: /Anterior/ })).toBeDisabled();
-    expect(nav).toHaveTextContent("Página 1");
-    rerender(<JobsResults result={listOf([listItem(vacancyDetail)])} query={query} />);
-    expect(screen.queryByRole("link", { name: /Siguiente/ })).toBeNull();
   });
-
-  it("a single page still shows the pagination: «Página 1 de 1», the range and both directions disabled", () => {
-    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail), listItem(vacancyDetail)], next_cursor: null, total: { count: 2, capped: false } } }} query={{}} />);
-    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
-    expect(nav).toHaveTextContent("Página 1 de 1");
+  it("first page: «Primera página» and «Página anterior» are disabled buttons, never links", () => {
+    render(<JobsResults result={{ ok: true, data: { items: many(20), next_cursor: "n", total: { count: 76, capped: false } } }} query={{}} />);
+    const nav = pager();
+    expect(nav).toHaveTextContent("Mostrando 1–20 de 76 vacantes");
+    for (const name of ["Primera página", "Página anterior"]) {
+      expect(within(nav).queryByRole("link", { name })).toBeNull();
+      expect(within(nav).getByRole("button", { name })).toBeDisabled();
+    }
+    expect(within(nav).getByRole("link", { name: "Página siguiente" })).toHaveAttribute("href", "/vacantes?pagina=2");
+    expect(within(nav).getByRole("link", { name: "Última página" })).toHaveAttribute("href", "/vacantes?pagina=4");
+    expect(within(numbers()).getAllByRole("listitem").map(item => item.textContent)).toEqual(["1", "2", "3", "4"]);
+  });
+  it("last page: «Página siguiente» and «Última página» are disabled buttons", () => {
+    render(<JobsResults result={pageOf(16, 76)} query={{ pagina: "4" }} />);
+    const nav = pager();
+    expect(nav).toHaveTextContent("Mostrando 61–76 de 76 vacantes");
+    for (const name of ["Página siguiente", "Última página"]) {
+      expect(within(nav).queryByRole("link", { name })).toBeNull();
+      expect(within(nav).getByRole("button", { name })).toBeDisabled();
+    }
+    expect(within(nav).getByRole("link", { name: "Página anterior" })).toHaveAttribute("href", "/vacantes?pagina=3");
+  });
+  it("a single page still shows the pager: range, page 1 current and every arrow disabled", () => {
+    render(<JobsResults result={pageOf(2, 2)} query={{}} />);
+    const nav = pager();
     expect(nav).toHaveTextContent("Mostrando 1–2 de 2 vacantes");
-    expect(within(nav).queryAllByRole("link")).toHaveLength(0);
-    expect(within(nav).getByRole("button", { name: /Anterior/ })).toBeDisabled();
-    expect(within(nav).getByRole("button", { name: /Siguiente/ })).toBeDisabled();
+    expect(within(nav).getByText("Página 1 de 1")).toBeInTheDocument();
+    expect(within(nav).getAllByRole("link").map(link => link.getAttribute("aria-label"))).toEqual(["Página 1"]);
+    for (const name of ["Primera página", "Página anterior", "Página siguiente", "Última página"]) expect(within(nav).getByRole("button", { name })).toBeDisabled();
+    expect(within(nav).getByRole("combobox", { name: "Vacantes por página" })).toBeEnabled();
   });
-  it("page N shows Anterior (rel=prev) popping the cursor stack, position above and controls below", () => {
-    const items = Array.from({ length: 20 }, (_, index) => listItem({ ...vacancyDetail, id: `${vacancyDetail.id.slice(0, -2)}${String(index).padStart(2, "0")}` }));
-    const { container } = render(<JobsResults result={{ ok: true, data: { items, next_cursor: "c4", total: { count: 137, capped: false } } }} query={{ q: "Go", pagina: "3", previo: ["c2"], cursor: "c3" }} />);
-    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
-    const previous = within(nav).getByRole("link", { name: /Anterior/ });
-    expect(previous).toHaveAttribute("href", "/vacantes?q=Go&pagina=2&cursor=c2");
-    expect(previous).toHaveAttribute("rel", "prev");
-    expect(within(nav).getByRole("link", { name: /Siguiente/ })).toHaveAttribute("href", "/vacantes?q=Go&pagina=4&previo=c2&previo=c3&cursor=c4");
-    expect(nav).toHaveTextContent("Página 3 de 7");
-    expect(nav).toHaveTextContent("Mostrando 41–60 de 137 vacantes");
+  it("per-page sizes: 10, 20, 50 with the current one shown, and the range follows it", () => {
+    render(<JobsResults result={pageOf(26, 76)} query={{ pagina: "2", por_pagina: "50" }} />);
+    const nav = pager();
+    expect(nav).toHaveTextContent("Mostrando 51–76 de 76 vacantes");
+    expect(within(nav).getByRole("combobox", { name: "Vacantes por página" })).toHaveTextContent("50 por página");
+    expect(within(numbers()).getByRole("link", { name: "Página 1" })).toHaveAttribute("href", "/vacantes?por_pagina=50");
+  });
+  it("position line above the list when there is more than one page; controls below", () => {
+    const { container } = render(<JobsResults result={{ ok: true, data: { items: many(20), next_cursor: "n", total: { count: 137, capped: false } } }} query={{ q: "Go", pagina: "3" }} />);
     const position = container.querySelector("[data-jobs-position]")!;
     expect(position).toHaveTextContent("Página 3 de 7 · Mostrando 41–60 de 137 vacantes");
     expect(position).toHaveAttribute("tabindex", "-1");
-    // Position line before the list, controls after it.
     const list = screen.getByRole("list", { name: "Listado de vacantes" });
     expect(position.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(list.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.compareDocumentPosition(pager()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-  it("capped totals read «de Y+» and «1,000+»", () => {
-    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: "c2", total: { count: 1000, capped: true } } }} query={{}} />);
-    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
-    expect(nav).toHaveTextContent("Página 1 de 50+");
-    expect(nav).toHaveTextContent("Mostrando 1–1 de 1,000+ vacantes");
+  it("capped totals read «1,000+» and the last page is ceil(1000 / limit)", () => {
+    render(<JobsResults result={{ ok: true, data: { items: many(10), next_cursor: "n", total: { count: 1000, capped: true } } }} query={{ por_pagina: "10" }} />);
+    const nav = pager();
+    expect(nav).toHaveTextContent("Mostrando 1–10 de 1,000+ vacantes");
+    expect(within(nav).getByRole("link", { name: "Última página" })).toHaveAttribute("href", "/vacantes?pagina=100&por_pagina=10");
+    expect(within(numbers()).getAllByRole("listitem").map(item => item.textContent)).toEqual(["1", "2", "3", "…", "99", "100"]);
   });
-  it("beyond the kept cursor window offers the first page instead of a wrong Anterior", () => {
-    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: null } }} query={{ pagina: "12", cursor: "c12" }} />);
-    const nav = screen.getByRole("navigation", { name: "Paginación de vacantes" });
-    expect(within(nav).queryByRole("link", { name: /Anterior/ })).toBeNull();
-    expect(within(nav).getByRole("link", { name: /Primera página/ })).toHaveAttribute("href", "/vacantes");
-  });
-  it("shows a short notice when a stale page link was reset to page 1", () => {
-    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: "c2" } }} query={{ q: "Go" }} notice="stale-cursor" />);
+  it("shows a short notice when an invalid page link was reset to page 1", () => {
+    render(<JobsResults result={{ ok: true, data: { items: [listItem(vacancyDetail)], next_cursor: null } }} query={{ q: "Go" }} notice="invalid-page" />);
     expect(screen.getByRole("status")).toHaveTextContent("Ese enlace de resultados ya no era válido; te mostramos la primera página.");
   });
   it("stays server-rendered without transport, cache or prototype enrichment", () => {

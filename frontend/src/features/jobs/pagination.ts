@@ -1,85 +1,136 @@
 /**
- * Candidate catalog pagination over the keyset `GET /v2/jobs` (no prev_cursor,
- * no offsets): the page number and the cursor stack live in the URL (see
- * `url.ts`, MAX_PREVIOUS_CURSORS), so every page is a shareable, server-rendered
- * link and browser back/forward works. No jump to an arbitrary page.
+ * Candidate catalog pagination over `GET /v2/jobs?page=&limit=`: the page
+ * number and the page size live in the URL (`pagina`, `por_pagina`; see
+ * `url.ts`), so every page is a shareable, server-rendered link and browser
+ * back/forward works. `total` is exact up to 1000; beyond that the last page is
+ * ceil(1000 / limit).
  */
 import type { PublicJobsTotal } from "./types";
-import { buildJobsUrl, buildNextJobsUrl, PAGE_KEYS, selectedValues, type JobsQuery } from "./url";
+import { buildJobsUrl, JOBS_PAGE_SIZE, JOBS_PAGE_SIZES, jobsMaxPage, PAGE_KEYS, type JobsQuery } from "./url";
 
-/** The backend default page size (`limit` is never sent; the list has always used it). */
-export const JOBS_PAGE_SIZE = 20;
+export { JOBS_PAGE_SIZE, JOBS_PAGE_SIZES };
+export type JobsPageSize = (typeof JOBS_PAGE_SIZES)[number];
 
 const number = new Intl.NumberFormat("es-MX");
 
 export function jobsPageNumber(query: JobsQuery): number {
-  return query.cursor ? Number(query.pagina ?? 2) : 1;
+  return query.pagina ? Number(query.pagina) : 1;
 }
 
-/** Same filters and sort, page 1. */
+export function jobsPageSize(query: JobsQuery): number {
+  return query.por_pagina ? Number(query.por_pagina) : JOBS_PAGE_SIZE;
+}
+
+/** Same filters and sort, page 1 at the default page size (the reset after an invalid page). */
 export function jobsFirstPageQuery(query: JobsQuery): JobsQuery {
   return Object.fromEntries(Object.entries(query).filter(([key]) => !PAGE_KEYS.includes(key))) as JobsQuery;
 }
 
-export function jobsNextPageUrl(query: JobsQuery, nextCursor: string): string {
-  return buildNextJobsUrl(buildJobsUrl(query), nextCursor);
+/** Same filters, sort and page size, the given page. */
+export function jobsPageUrl(query: JobsQuery, page: number): string {
+  return buildJobsUrl({ ...query, pagina: String(page) });
 }
 
-/** «Anterior» pops the stack; `null` on page 1 or once the kept cursors run out (beyond the URL window). */
-export function jobsPreviousPageUrl(query: JobsQuery): string | null {
-  const page = jobsPageNumber(query);
-  if (page === 1) return null;
-  if (page === 2) return buildJobsUrl(jobsFirstPageQuery(query));
-  const stack = selectedValues(query.previo);
-  if (!stack.length) return null;
-  return buildJobsUrl({ ...query, pagina: String(page - 1), previo: stack.slice(0, -1), cursor: stack[stack.length - 1] });
+/** A page size change starts again from page 1. */
+export function jobsPerPageUrl(query: JobsQuery, size: number): string {
+  return buildJobsUrl({ ...query, pagina: undefined, por_pagina: String(size) });
 }
+
+/**
+ * The page numbers to show («más números»): the first two and the last two
+ * pages and two on each side of the current one, with `"gap"` («…») for the
+ * pages left out. A gap of exactly one page shows that page instead.
+ */
+export function jobsPageItems(current: number, count: number): (number | "gap")[] {
+  const last = Math.max(1, count);
+  const shown = new Set<number>();
+  for (const page of [1, 2, last - 1, last, current - 2, current - 1, current, current + 1, current + 2]) {
+    if (page >= 1 && page <= last) shown.add(page);
+  }
+  const sorted = [...shown].sort((a, b) => a - b);
+  const items: (number | "gap")[] = [];
+  sorted.forEach((page, index) => {
+    const previous = sorted[index - 1];
+    if (previous !== undefined && page - previous === 2) items.push(previous + 1);
+    else if (previous !== undefined && page - previous > 2) items.push("gap");
+    items.push(page);
+  });
+  return items;
+}
+
+/** The last real page for a total: ceil(count / limit), at least 1 and at most ceil(1000 / limit). */
+export function jobsLastPage(total: PublicJobsTotal, pageSize: number): number {
+  return Math.min(jobsMaxPage(pageSize), Math.max(1, Math.ceil(total.count / pageSize)));
+}
+
+export type JobsPageItem = { page: number; href: string; current: boolean } | { gap: true; key: string };
 
 export type JobsPaginationView = {
   page: number;
-  /** More than one page exists (a previous page or a next cursor). */
-  multiple: boolean;
+  pageCount: number;
+  pageSize: number;
+  /** Each page as a link, `{ gap }` for «…». */
+  items: JobsPageItem[];
+  /** `null` where the direction does not apply (rendered disabled, never as a link). */
+  firstHref: string | null;
   previousHref: string | null;
   nextHref: string | null;
-  firstHref: string;
+  lastHref: string | null;
+  /** «Página X de Y» (position line and phone pager). */
   pageLabel: string;
-  /** `null` without a total: the range would rest on a page size the response does not confirm. */
+  /** `null` without a total: the range would rest on a count the response does not give. */
   rangeLabel: string | null;
+  /** The page-size choices, each starting again from page 1. */
+  sizes: { size: JobsPageSize; href: string }[];
 };
 
-export function jobsPagination({ query, itemCount, nextCursor, total, pageSize = JOBS_PAGE_SIZE }: {
-  query: JobsQuery; itemCount: number; nextCursor: string | null; total?: PublicJobsTotal; pageSize?: number;
+export function jobsPagination({ query, itemCount, nextCursor, total }: {
+  query: JobsQuery; itemCount: number; nextCursor: string | null; total?: PublicJobsTotal;
 }): JobsPaginationView {
   const page = jobsPageNumber(query);
-  const previousHref = jobsPreviousPageUrl(query);
-  const nextHref = nextCursor ? jobsNextPageUrl(query, nextCursor) : null;
-  const plus = total?.capped ? "+" : "";
+  const pageSize = jobsPageSize(query);
   // A count that shifted under the reader never shows fewer pages than the current one.
-  const pageCount = total ? Math.max(page, Math.ceil(total.count / pageSize)) : null;
+  // Without a total, only the pages known so far: this one and, with a next cursor, the next.
+  const known = total ? jobsLastPage(total, pageSize) : nextCursor ? page + 1 : page;
+  const pageCount = Math.max(page, known);
+  const plus = total?.capped ? "+" : "";
   const from = (page - 1) * pageSize + 1;
   const to = from + itemCount - 1;
   const noun = total && total.count === 1 && !total.capped ? "vacante" : "vacantes";
   return {
     page,
-    multiple: page > 1 || nextHref !== null,
-    previousHref,
-    nextHref,
-    firstHref: buildJobsUrl(jobsFirstPageQuery(query)),
-    pageLabel: pageCount === null ? `Página ${number.format(page)}` : `Página ${number.format(page)} de ${number.format(pageCount)}${plus}`,
+    pageCount,
+    pageSize,
+    items: jobsPageItems(page, pageCount).map((item, index) => item === "gap" ? { gap: true as const, key: `gap-${index}` } : { page: item, href: jobsPageUrl(query, item), current: item === page }),
+    firstHref: page > 1 ? jobsPageUrl(query, 1) : null,
+    previousHref: page > 1 ? jobsPageUrl(query, page - 1) : null,
+    nextHref: page < pageCount ? jobsPageUrl(query, page + 1) : null,
+    lastHref: total && page < pageCount ? jobsPageUrl(query, pageCount) : null,
+    pageLabel: `Página ${number.format(page)} de ${number.format(pageCount)}${plus}`,
     rangeLabel: total ? `Mostrando ${number.format(from)}–${number.format(to)} de ${number.format(total.count)}${plus} ${noun}` : null,
+    sizes: JOBS_PAGE_SIZES.map(size => ({ size, href: jobsPerPageUrl(query, size) })),
   };
 }
 
-
 /** Structural view of a list read (the transport stays behind the guarded API functions). */
-type ListOutcome = { ok: true } | { ok: false; error: { kind: string; status?: number }; envelope?: { code: string } };
+type ListOutcome =
+  | { ok: true; data?: { items: readonly unknown[]; next_cursor?: string | null; total?: PublicJobsTotal } }
+  | { ok: false; error: { kind: string; status?: number }; envelope?: { code: string } };
 
 /**
- * A 400 on a page with a cursor that is not `invalid_filter` is a stale or
- * malformed cursor (the backend answers `invalid_request`; `invalid_cursor` is
+ * A 400 that is not `invalid_filter` on a read with a page or a page size is a
+ * page the backend no longer serves (`invalid_request`; `invalid_cursor` is
  * accepted too): the page resets to page 1 with a notice.
  */
-export function isStaleJobsCursor(result: ListOutcome, query: JobsQuery): boolean {
+export function isInvalidJobsPage(result: ListOutcome, query: JobsQuery): boolean {
   return !result.ok && result.error.kind === "status" && result.error.status === 400
-    && result.envelope !== undefined && result.envelope.code !== "invalid_filter" && Boolean(query.cursor);
+    && result.envelope !== undefined && result.envelope.code !== "invalid_filter" && PAGE_KEYS.some(key => query[key as keyof JobsQuery] !== undefined);
+}
+
+/** A page past the end (no items, but a total above zero, on page > 1): the URL of the last real page, else `null`. */
+export function jobsPastEndUrl(result: ListOutcome, query: JobsQuery): string | null {
+  if (!result.ok || !result.data || result.data.items.length > 0 || !result.data.total || result.data.total.count === 0) return null;
+  const page = jobsPageNumber(query);
+  const last = jobsLastPage(result.data.total, jobsPageSize(query));
+  return page > 1 && last < page ? jobsPageUrl(query, last) : null;
 }
