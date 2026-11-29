@@ -1,36 +1,51 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FilterIcon, InfoIcon, MapPinIcon, SearchIcon, BriefcaseBusinessIcon } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldGroup, FieldLabel, FieldSet, FieldLegend } from "@/components/ui/field";
+import { InfoIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Separator } from "@/components/ui/separator";
-import { Spinner } from "@/components/ui/spinner";
+import { Sheet, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, WORK_SCHEDULE_OPTIONS } from "../drafts/ui/draft-labels";
-import { buildFilterCommitUrl, JOBS_SORTS, jobsSortOf, PAGE_KEYS, selectedValues, type JobsQuery, type JobsFilterPatch, type JobsSort } from "../url";
+import { WORK_MODE_OPTIONS } from "../drafts/ui/draft-labels";
+import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
+import { buildFilterCommitUrl, jobsSortOf, PAGE_KEYS, selectedValues, type JobsFilterPatch, type JobsQuery } from "../url";
+import type { PublicJobsTotal } from "../types";
 import { requestJobsPageFocus } from "./JobsPagePosition";
 import { JobsNavigationContext, type JobsNavigation } from "./jobs-navigation-context";
-import type { PublicJobsTotal } from "../types";
-import { JobsGeoFields, JobsFilterChips, useJobsGeo } from "./JobsGeoFilters";
-import { CLEAR_SALARY_FILTER, hasSalaryFilter, JobsSalaryFilter, JobsSalaryFilterChip, validateSalaryFilter, type SalaryErrors } from "./JobsSalaryFilter";
+import { BRAND_FOCUS, JobsSortSelect, ModalityControl } from "./JobsFilterControls";
+import { JobsAppliedChips, conditionChips } from "./JobsAppliedChips";
+import { JobsFiltersSheetContent, JobsGroupPanels, jobsTotalLabel } from "./JobsFilterGroups";
+import { geoChips, JobsLocationField, useJobsGeo } from "./JobsGeoFilters";
+import { hasSalaryFilter, salaryChipValue, validateSalaryFilter, type SalaryErrors, CLEAR_SALARY_FILTER } from "./JobsSalaryFilter";
+import { profileChips, validateProfileFilters, type ProfileErrors } from "./JobsProfileFilters";
+import { CLEAR_ALL_FILTERS, CLEAR_GROUPS, groupClearPatch, groupOfKey, groupsCount, type FilterGroupId } from "./jobs-filter-groups";
 
-import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
-import { CLEAR_PROFILE_FILTERS, JobsProfileFilters, JobsProfileFilterChips, validateProfileFilters, type ProfileErrors } from "./JobsProfileFilters";
+export { jobsTotalLabel };
 
-/** URL-owned navigation; server-rendered results remain mounted during navigation. */
+type Pending = { routeKey: string; target: string; submitter: HTMLButtonElement | null; link: HTMLAnchorElement | null };
+/** `page`: a page link or page-size change (focus moves to the new position line); `filter`: a filter, search or sort commit (scroll kept); `plain`: a generic form or link. */
+type NavigationKind = "page" | "filter" | "plain";
+
+/** Todas · Presencial · Híbrido · Remoto: «Todas» is no modality filter. */
+const modeLabel = (mode: string) => WORK_MODE_OPTIONS.find(option => option.value === mode)!.label;
+const MODALITY_OPTIONS = [{ value: "", label: "Todas" }, ...["onsite", "hybrid", "remote"].map(value => ({ value, label: modeLabel(value) }))];
+
+/**
+ * URL-owned navigation for /vacantes (artboard 03 «Filtros por grupo en el
+ * encabezado»): brand header with search and location, one bar with the
+ * modality control and four live group panels, applied chips, and the
+ * server-rendered results, which stay mounted during navigation. The island
+ * itself stays mounted across navigations so an open panel survives a live
+ * apply; the URL remains the only filter state.
+ */
 export function JobsNavigationIsland({ children, routeKey, query, total }: { children: React.ReactNode; routeKey: string; query?: JobsQuery; total?: PublicJobsTotal }) {
   const router = useRouter();
-  const [, startTransition] = React.useTransition();
-  const [pending, setPending] = React.useState<{ routeKey: string; submitter: HTMLButtonElement | null; link: HTMLAnchorElement | null } | null>(null);
+  const [transitioning, startTransition] = React.useTransition();
+  const [pending, setPending] = React.useState<Pending | null>(null);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const [openGroup, setOpenGroup] = React.useState<FilterGroupId | null>(null);
+  const [sheetTab, setSheetTab] = React.useState<FilterGroupId>("location");
   const [draft, setDraft] = React.useState<JobsQuery>(query ?? {});
   const [draftRoute, setDraftRoute] = React.useState(routeKey);
   const languages = useLanguageCatalog();
@@ -44,57 +59,66 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   }
   const geo = useJobsGeo(query ?? {}, draft);
   const updateDraft = (patch: JobsFilterPatch) => setDraft(old => ({ ...old, ...patch }));
+  // The sheet shows the tab of the first invalid value, then focuses that field once it is rendered.
+  const [invalidFocus, setInvalidFocus] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!invalidFocus) return;
+    document.getElementById(`mobile-${invalidFocus}`)?.focus();
+    setInvalidFocus(null);
+  }, [invalidFocus, sheetTab]);
 
   React.useEffect(() => {
-    if (!pending || pending.routeKey === routeKey) return;
+    if (!pending) return;
+    // Done when the route changed, or when a navigation back to the very same
+    // URL (no new route key) finished its transition.
+    if (pending.routeKey === routeKey && !(pending.target === routeKey && !transitioning)) return;
     if (pending.submitter) pending.submitter.disabled = false;
     pending.link?.removeAttribute("aria-busy");
     setPending(null);
-  }, [pending, routeKey]);
+  }, [pending, routeKey, transitioning]);
 
-  function startNavigation(url: string, submitter: HTMLButtonElement | null, link: HTMLAnchorElement | null, pageChange = false) {
-    if (!link && url === routeKey) return;
+  // A change made while another is still loading builds on the URL already requested.
+  const currentUrl = pending?.target ?? routeKey;
+  function startNavigation(url: string, kind: NavigationKind, submitter: HTMLButtonElement | null = null, link: HTMLAnchorElement | null = null) {
+    if (!link && url === currentUrl) return;
     if (submitter) submitter.disabled = true;
     link?.setAttribute("aria-busy", "true");
-    setPending({ routeKey, submitter, link });
-    // A page link (or a page-size change) scrolls to the results and focuses
-    // its position line (JobsPagePosition), not the top of the page.
-    const pageLink = pageChange || link?.dataset.jobsPageLink !== undefined;
-    if (pageLink) requestJobsPageFocus();
-    startTransition(() => pageLink ? router.push(url, { scroll: false }) : router.push(url));
+    setPending({ routeKey, target: url, submitter, link });
+    if (kind === "page") requestJobsPageFocus();
+    startTransition(() => kind === "plain" ? router.push(url) : router.push(url, { scroll: false }));
   }
-  const navigation: JobsNavigation = { navigate: url => startNavigation(url, null, null, true), pending: pending !== null };
+  const commit = (patch: JobsFilterPatch) => startNavigation(buildFilterCommitUrl(currentUrl, patch), "filter");
+  const navigation: JobsNavigation = { navigate: url => startNavigation(url, "page"), pending: pending !== null };
   function submitterOf(event: React.SyntheticEvent): HTMLButtonElement | null {
     return event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter as HTMLButtonElement | null : null;
   }
-  function handleOwnedSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const patch: JobsFilterPatch = form.dataset.navIntent === "search" ? {} : { ...draft };
-    for (const [key, value] of new FormData(form).entries()) {
-      if (typeof value === "string" && !PAGE_KEYS.includes(key)) patch[key as keyof JobsFilterPatch] = value;
+    const q = new FormData(event.currentTarget).get("q");
+    startNavigation(buildFilterCommitUrl(currentUrl, { q: typeof q === "string" ? q : "" }), "filter", submitterOf(event));
+  }
+  function applySheet() {
+    const salary = validateSalaryFilter(draft);
+    const profile = validateProfileFilters(draft);
+    setSalaryErrors(salary);
+    setProfileErrors(profile);
+    const firstInvalidKey = Object.keys({ ...salary, ...profile })[0];
+    if (firstInvalidKey) {
+      setSheetTab(groupOfKey(firstInvalidKey) ?? sheetTab);
+      setInvalidFocus(firstInvalidKey);
+      return;
     }
-    if (form.dataset.navIntent !== "search") {
-      const salary = validateSalaryFilter(patch);
-      const profile = validateProfileFilters(patch);
-      const errors = { ...salary, ...profile };
-      setSalaryErrors(salary);
-      setProfileErrors(profile);
-      const firstInvalidKey = Object.keys(errors)[0];
-      if (firstInvalidKey) {
-        form.querySelector<HTMLInputElement>(`[name="${firstInvalidKey}"]`)?.focus();
-        return;
-      }
-    }
-    startNavigation(buildFilterCommitUrl(routeKey, patch), submitterOf(event), null);
-    if (form.dataset.navIntent === "mobile-filters") setFiltersOpen(false);
+    const patch: JobsFilterPatch = Object.fromEntries(Object.entries(draft).filter(([key]) => !PAGE_KEYS.includes(key)));
+    // A salary emptied in the draft clears its units too.
+    startNavigation(buildFilterCommitUrl(currentUrl, hasSalaryFilter(draft) ? patch : { ...patch, ...CLEAR_SALARY_FILTER }), "filter");
+    setFiltersOpen(false);
   }
   function handleRootSubmitCapture(event: React.FormEvent<HTMLDivElement>) {
     const form = event.target as HTMLFormElement;
     if (form.dataset.navIntent) return;
     event.preventDefault();
     const action = form.getAttribute("action");
-    if (action) startNavigation(action, submitterOf(event), null);
+    if (action) startNavigation(action, "plain", submitterOf(event));
   }
   function handleRootClickCapture(event: React.MouseEvent<HTMLDivElement>) {
     const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
@@ -102,148 +126,90 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     if (!anchor || !href || (query && anchor.dataset.jobsPageLink === undefined)) return;
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || anchor.target || anchor.hasAttribute("download")) return;
     event.preventDefault();
-    startNavigation(href, null, anchor);
+    startNavigation(href, anchor.dataset.jobsPageLink !== undefined ? "page" : "plain", null, anchor);
   }
-  // Announced only; the visible cue is the spinner centered over the results.
+  // A filter change dims the results under a thin progress bar; page links show their own spinner (JobsResults).
   const replacingResults = Boolean(pending && !pending.link);
-  const status = <p role="status" aria-live="polite" className="sr-only">{pending ? "Cargando vacantes" : ""}</p>;
+  // The one live region: «Cargando vacantes» while a navigation runs, then the new count.
+  const status = <p role="status" aria-live="polite" className="sr-only">{pending ? "Cargando vacantes" : total ? jobsTotalLabel(total) : ""}</p>;
   if (query === undefined) return <div onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture}>{status}<JobsNavigationContext.Provider value={navigation}>{children}</JobsNavigationContext.Provider></div>;
 
   const excludesLegacy = Boolean(query.work_schedule || query.contract_type || query.professional_area || selectedValues(query.state).length || selectedValues(query.municipality).length || selectedValues(query.language).length || hasSalaryFilter(query));
-  const activeCount = Object.entries(query).filter(([key]) => !PAGE_KEYS.includes(key) && key !== "sort" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).length, 0) + Number(hasSalaryFilter(query));
-  const draftCount = Object.entries(draft).filter(([key]) => !PAGE_KEYS.includes(key) && key !== "sort" && key !== "q" && !key.startsWith("salary_")).reduce((total, [, value]) => total + selectedValues(value).filter(Boolean).length, 0) + Number(hasSalaryFilter(draft));
-  const filterFields = (idPrefix: string) => <FieldGroup className="gap-4">
-    <FieldSet><FieldLegend variant="label"><MapPinIcon aria-hidden="true" className="inline size-4" /> Ubicación y modalidad</FieldLegend><FieldGroup><JobsGeoFields idPrefix={idPrefix} query={draft} onChange={updateDraft} geo={geo} /></FieldGroup></FieldSet>
-    <Separator />
-    <FieldSet><FieldLegend variant="label"><BriefcaseBusinessIcon aria-hidden="true" className="inline size-4" /> Condiciones</FieldLegend><FieldGroup><FilterFields idPrefix={idPrefix} query={draft} onChange={updateDraft} /></FieldGroup></FieldSet>
-    <Separator />
-    <JobsSalaryFilter idPrefix={idPrefix} query={draft} onChange={updateDraft} errors={salaryErrors} />
-    <Separator />
-    <JobsProfileFilters idPrefix={idPrefix} query={draft} onChange={updateDraft} languages={languages} errors={profileErrors} />
-    <p className="text-sm text-muted-foreground">Las opciones de un mismo filtro se suman. Entre filtros, las vacantes deben cumplir ambas condiciones.</p>
-  </FieldGroup>;
-  return <div data-jobs-navigation-island onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture} className="flex flex-col gap-6 md:-mx-[7px]">
+  const sheetCount = groupsCount(query);
+  const salaryValue = salaryChipValue(query);
+  const chips = [
+    ...geoChips(query, geo),
+    ...conditionChips(query),
+    ...(salaryValue ? [{ id: "salary", name: "Salario", value: salaryValue, patch: CLEAR_SALARY_FILTER }] : []),
+    ...profileChips(query, languages),
+  ];
+  const count = total ? (total.capped ? `${total.count}+` : String(total.count)) : null;
+  const countNoun = total?.count === 1 && !total.capped ? "vacante con tu búsqueda" : "vacantes con tu búsqueda";
+
+  return <div data-jobs-navigation-island onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture} className="flex flex-col gap-4 lg:gap-5">
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-      <Card>
-        <CardContent>
-          <form data-nav-intent="search" onSubmit={handleOwnedSubmit} className="flex flex-col gap-3 md:flex-row md:items-end">
-            <FieldGroup className="md:flex-row">
-              {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
-                  otherwise defaultValue keeps showing a search that no longer applies. */}
-              <ComposedSearchField key={query.q ?? ""} icon={SearchIcon} id="jobs-search" label="Buscar vacantes" name="q" defaultValue={query.q ?? ""} placeholder="Puesto o palabra clave" />
-            </FieldGroup>
-            <Button type="submit" size="lg" className="min-h-10 w-full md:w-auto"><SearchIcon aria-hidden="true" data-icon="inline-start" />Buscar</Button>
+      {/* Brand header (S1): the screen's one tinted card. On phones the box dissolves (display: contents) so the
+          search row can stick to the top of the page while the title becomes a compact tinted card. */}
+      <section aria-labelledby="jobs-title" className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-10 lg:gap-y-6 lg:rounded-[24px] lg:px-8 lg:py-7 lg:pf-brand-surface">
+        <div className="flex flex-col gap-1 rounded-[22px] px-4 pt-4 pb-4 max-lg:pf-brand-surface lg:p-0">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-accent"><span aria-hidden="true" className="size-1.5 rounded-full bg-brand-accent" />Bolsa de trabajo</p>
+          <h1 id="jobs-title" className="mt-1 font-heading text-[22px] leading-7 font-semibold tracking-tight text-foreground lg:text-[30px] lg:leading-[38px]">Encuentra tu próximo trabajo</h1>
+          <p className="mt-0.5 text-[15px] leading-6 text-muted-foreground max-lg:hidden">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+          {count && <p className="text-[13px] leading-[18px] text-muted-foreground lg:hidden"><b className="font-semibold text-primary-text tabular-nums">{count}</b> {countNoun}</p>}
+        </div>
+        {count && <p className="hidden justify-items-end gap-0.5 text-right lg:grid">
+          <b data-jobs-total className="text-[40px] leading-[44px] font-semibold tracking-tight text-primary-text tabular-nums">{count}</b>
+          <span className="text-[13px] leading-[18px] text-muted-foreground">{countNoun}</span>
+        </p>}
+        <div className="sticky top-0 z-30 -mx-4 flex items-center gap-2 border-b bg-background/92 px-4 py-2.5 backdrop-blur-md lg:static lg:col-span-2 lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          <form role="search" data-nav-intent="search" onSubmit={handleSearchSubmit}
+            className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm lg:rounded-[22px] lg:p-1.5 dark:ring-foreground/10">
+            {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
+                otherwise defaultValue keeps showing a search that no longer applies. */}
+            <label htmlFor="jobs-search" className="sr-only">Buscar vacantes</label>
+            <InputGroup className="h-auto min-h-11 flex-1 bg-transparent px-1 focus-within:bg-brand-wash has-[[data-slot=input-group-control]:focus-visible]:border-brand-ring has-[[data-slot=input-group-control]:focus-visible]:ring-brand-ring-halo lg:min-h-12 lg:px-2">
+              <InputGroupAddon><SearchIcon aria-hidden="true" className="size-[18px] text-brand-accent" /></InputGroupAddon>
+              <InputGroupInput key={query.q ?? ""} id="jobs-search" name="q" defaultValue={query.q ?? ""} placeholder="Puesto o palabra clave" autoComplete="off" enterKeyHint="search" className="min-h-11 text-base lg:min-h-12 lg:text-base" />
+            </InputGroup>
+            <span aria-hidden="true" className="h-7 w-px shrink-0 bg-border max-lg:hidden" />
+            <div className="w-80 shrink-0 max-lg:hidden"><JobsLocationField query={query} geo={geo} onChange={commit} /></div>
+            <Button type="submit" className={cn("min-h-12 px-6 max-lg:hidden", BRAND_FOCUS)}><SearchIcon aria-hidden="true" data-icon="inline-start" />Buscar</Button>
           </form>
-        </CardContent>
-      </Card>
-      {/* The live region stays mounted for announcements but shares the quick-filter row. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <ToggleGroup multiple value={QUICK_FILTERS.filter((item) => item.isActive(query)).map((item) => item.label)} variant="outline" aria-label="Filtros rápidos" className="max-w-full flex-wrap">
-          {QUICK_FILTERS.map((item) => <ToggleGroupItem key={item.label} value={item.label} className="min-h-10" onClick={(event) => startNavigation(buildFilterCommitUrl(routeKey, item.patch), event.currentTarget, null)}>{item.label}</ToggleGroupItem>)}
-        </ToggleGroup>
-        {status}
+          <SheetTrigger aria-label={`Filtros${sheetCount ? ` (${sheetCount})` : ""}`} render={<Button type="button" variant="outline" className={cn("min-h-11 shrink-0 gap-1.5 rounded-2xl px-3.5 lg:hidden", sheetCount > 0 && "border-brand-selected-edge bg-brand-wash font-semibold text-brand-selected-foreground", BRAND_FOCUS)} />}>
+            <SlidersHorizontalIcon aria-hidden="true" className="size-4 text-brand-accent" />Filtros
+            {sheetCount > 0 && <span aria-hidden="true" className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-brand-solid px-1.5 text-xs font-semibold tabular-nums text-brand-solid-foreground">{sheetCount}</span>}
+          </SheetTrigger>
+        </div>
+      </section>
+      {/* Filter bar: modality (both sizes), then the four live group panels (desktop). */}
+      <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 lg:sticky lg:top-0 lg:z-20 lg:-mx-6 lg:border-b lg:bg-background/94 lg:px-6 lg:py-3 lg:backdrop-blur-md">
+        <ModalityControl options={MODALITY_OPTIONS} value={selectedValues(query.work_mode)[0] ?? ""} onChange={mode => commit({ work_mode: mode ? [mode] : [] })} className="max-lg:flex max-lg:w-full" />
+        <span aria-hidden="true" className="mx-1 h-7 w-px bg-border max-lg:hidden" />
+        <div className="hidden flex-wrap items-center gap-2 lg:flex">
+          <JobsGroupPanels query={query} total={total} pending={pending !== null} open={openGroup} onOpenChange={setOpenGroup} onCommit={commit} onClear={group => commit(groupClearPatch(group))} geo={geo} languages={languages} />
+        </div>
       </div>
-      <JobsFilterChips query={query} geo={geo} onRemove={patch => startNavigation(buildFilterCommitUrl(routeKey, patch), null, null)}>
-        <JobsProfileFilterChips query={query} languages={languages} onRemove={patch => startNavigation(buildFilterCommitUrl(routeKey, patch), null, null)} />
-        <JobsSalaryFilterChip query={query} onRemove={patch => startNavigation(buildFilterCommitUrl(routeKey, patch), null, null)} />
-      </JobsFilterChips>
+      <JobsAppliedChips chips={chips} onRemove={commit} onClearAll={() => commit(CLEAR_ALL_FILTERS)} />
       {geo.loaders}
-      <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        <div className="hidden w-full shrink-0 md:sticky md:top-24 md:block md:w-60">
-          <form data-nav-intent="filters" onSubmit={handleOwnedSubmit} aria-label="Filtros">
-            <Card>
-              <CardHeader className="border-b"><CardTitle><h2>Filtros</h2></CardTitle></CardHeader>
-              <CardContent>
-                {filterFields("desktop-")}
-              </CardContent>
-              <CardFooter className="flex-col items-stretch gap-2">
-                <Button type="submit" className="min-h-10">Aplicar filtros</Button>
-                <Link href="/vacantes" className={cn(buttonVariants({ variant: "ghost" }), "min-h-10")}>Limpiar filtros</Link>
-              </CardFooter>
-            </Card>
-          </form>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">Vacantes disponibles</h2>
-              {total && <span data-jobs-total className="text-sm tabular-nums text-muted-foreground">{jobsTotalLabel(total)}</span>}
-            </div>
-            <SheetTrigger render={<Button variant="outline" className="h-11 md:hidden">Filtros{activeCount ? ` (${activeCount})` : ""}</Button>} />
-          </div>
+      {status}
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          {/* Phones show the count in the heading's place (artboard 03); the heading's name stays the same. */}
+          <h2 className={cn("font-heading text-xl font-semibold tracking-tight text-foreground", count && "max-lg:sr-only")}>Vacantes disponibles</h2>
+          {count && <p aria-hidden="true" className="text-sm text-muted-foreground lg:hidden"><b className="font-semibold text-foreground tabular-nums">{count}</b> {total?.count === 1 && !total.capped ? "vacante" : "vacantes"}</p>}
           {/* Only a response that carries `total` comes from a backend that sorts; without it the sort control would offer orders the listing cannot apply. */}
-          {total !== undefined && total.count > 0 && <ToggleGroup variant="segmented" aria-label="Ordenar vacantes" className="h-11! max-sm:grid max-sm:w-full max-sm:grid-cols-3" value={[jobsSortOf(query)]} onValueChange={(values: string[]) => { const sort = values[0] as JobsSort | undefined; if (sort) startNavigation(buildFilterCommitUrl(routeKey, { sort }), null, null); }}>
-            {JOBS_SORTS.map(sort => <ToggleGroupItem key={sort} value={sort} className="max-sm:px-2">{SORT_LABELS[sort]}</ToggleGroupItem>)}
-          </ToggleGroup>}
-          {excludesLegacy && <p role="note" className="flex items-start gap-2 text-sm text-muted-foreground"><InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />Algunas vacantes del catálogo anterior no tienen este dato y no aparecen con este filtro.</p>}
-          <div data-jobs-results aria-busy={pending ? true : undefined} className="relative min-w-0">
-            <div className={cn("flex min-w-0 flex-col gap-2 transition-opacity motion-reduce:transition-none", replacingResults && "opacity-50")}><JobsNavigationContext.Provider value={navigation}>{children}</JobsNavigationContext.Provider></div>
-            {/* Sticky so a long list still shows it mid-viewport; never blocks the results.
-                Page links show their own spinner instead (JobsResults). */}
-            {replacingResults && <div data-jobs-results-pending className="pointer-events-none absolute inset-0 flex items-start justify-center">
-              <div className="sticky top-1/2 mt-16 rounded-full bg-card p-3 shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10">
-                <Spinner aria-hidden="true" className="size-6 text-muted-foreground" />
-              </div>
-            </div>}
-          </div>
+          {total !== undefined && total.count > 0 && <JobsSortSelect value={jobsSortOf(query)} onChange={sort => commit({ sort })} />}
+        </div>
+        {excludesLegacy && <p role="note" className="flex items-start gap-2 text-sm text-muted-foreground"><InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />Algunas vacantes del catálogo anterior no tienen este dato y no aparecen con este filtro.</p>}
+        <div data-jobs-results aria-busy={pending ? true : undefined} className="relative min-w-0">
+          {replacingResults && <div data-jobs-progress aria-hidden="true" className="absolute inset-x-0 -top-2.5 h-[3px] overflow-hidden rounded-full bg-brand-selected">
+            <div className="pf-progress-bar h-full w-2/5 rounded-full bg-brand-solid" />
+          </div>}
+          <div className={cn("flex min-w-0 flex-col gap-2 transition-opacity duration-150 motion-reduce:transition-none", replacingResults && "opacity-50")}><JobsNavigationContext.Provider value={navigation}>{children}</JobsNavigationContext.Provider></div>
         </div>
       </div>
-      <SheetContent side="right" showCloseButton={false} className="gap-0">
-        <SheetHeader className="border-b"><FilterIcon aria-hidden="true" /><SheetTitle>Filtrar vacantes</SheetTitle><SheetDescription>Elige dónde y cómo quieres trabajar.</SheetDescription></SheetHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
-          <form id="mobile-job-filters" data-nav-intent="mobile-filters" onSubmit={handleOwnedSubmit} className="flex flex-col gap-4">{filterFields("mobile-")}</form>
-        </div>
-        <SheetFooter className="border-t">
-          <p role="status" className="text-sm text-muted-foreground">{draftCount === 1 ? "1 valor seleccionado" : `${draftCount} valores seleccionados`}. Aplica los filtros para consultar los resultados.</p>
-          <Button type="submit" form="mobile-job-filters" className="min-h-10">Aplicar filtros</Button>
-          <Link href="/vacantes" className={cn(buttonVariants({ variant: "ghost" }), "min-h-10")}>Limpiar filtros</Link>
-          <SheetClose render={<Button variant="outline" className="h-11 w-full">Cerrar filtros</Button>} />
-        </SheetFooter>
-      </SheetContent>
+      <JobsFiltersSheetContent query={query} draft={draft} onDraft={updateDraft} tab={sheetTab} onTabChange={setSheetTab} onApply={applySheet} onClear={() => updateDraft(CLEAR_GROUPS)}
+        geo={geo} languages={languages} salaryErrors={salaryErrors} profileErrors={profileErrors} />
     </Sheet>
   </div>;
-}
-
-function ComposedSearchField({ icon: Icon, id, label, name, defaultValue, placeholder }: { icon: typeof SearchIcon; id: string; label: string; name: "q"; defaultValue: string; placeholder: string }) {
-  return <Field className="min-w-0 flex-1" data-jobs-composed-field>
-    <FieldLabel htmlFor={id}>{label}</FieldLabel>
-    <InputGroup className="min-h-10"><InputGroupInput id={id} name={name} defaultValue={defaultValue} placeholder={placeholder} className="min-h-10" /><InputGroupAddon><Icon aria-hidden="true" /></InputGroupAddon></InputGroup>
-  </Field>;
-}
-
-const SORT_LABELS: Record<JobsSort, string> = { recent: "Recientes", salary_desc: "Mayor salario", salary_asc: "Menor salario" };
-
-/** «137 vacantes», «1 vacante»; a capped count reads «1000+ vacantes». */
-export function jobsTotalLabel(total: PublicJobsTotal): string {
-  if (total.capped) return `${total.count}+ vacantes`;
-  return total.count === 1 ? "1 vacante" : `${total.count} vacantes`;
-}
-
-/** Quick chips are the modality only; the schedule («Jornada») lives in the filter panel. */
-const QUICK_FILTERS = [
-  { label: "Todas", patch: { ...CLEAR_SALARY_FILTER, ...CLEAR_PROFILE_FILTERS, q: "", state: [], municipality: [], applicant_country: "", work_mode: [], work_schedule: "", contract_type: "", professional_area: "" }, isActive: (query: JobsQuery) => Object.keys(query).every(key => key === "sort" || PAGE_KEYS.includes(key)) },
-  { label: "Presencial", patch: { work_mode: "onsite" }, isActive: (query: JobsQuery) => selectedValues(query.work_mode).includes("onsite") },
-  { label: "Híbrido", patch: { work_mode: "hybrid" }, isActive: (query: JobsQuery) => selectedValues(query.work_mode).includes("hybrid") },
-  { label: "Remoto", patch: { work_mode: "remote" }, isActive: (query: JobsQuery) => selectedValues(query.work_mode).includes("remote") },
-] satisfies { label: string; patch: JobsFilterPatch; isActive: (query: JobsQuery) => boolean }[];
-
-const FILTERS = [
-  { key: "work_schedule", label: "Jornada", options: WORK_SCHEDULE_OPTIONS },
-  { key: "contract_type", label: "Tipo de contrato", options: CONTRACT_TYPE_OPTIONS },
-  { key: "professional_area", label: "Área profesional", options: PROFESSIONAL_AREA_OPTIONS },
-] as const;
-
-function FilterFields({ idPrefix, query, onChange }: { idPrefix: string; query: JobsQuery; onChange: (patch: JobsFilterPatch) => void }) {
-  return <>
-    {FILTERS.map(({ key, label, options }) => {
-      const items = [{ value: null, label: "Todas las opciones" }, ...options];
-      return <Field key={key}>
-        <FieldLabel htmlFor={`${idPrefix}${key}`}>{label}</FieldLabel>
-        <Select name={key} value={query[key] || null} onValueChange={value => onChange({ [key]: value ?? "" })} items={items}>
-          <SelectTrigger id={`${idPrefix}${key}`} className="min-h-10 w-full"><SelectValue placeholder="Todas las opciones" /></SelectTrigger>
-          <SelectContent className="min-w-max"><SelectGroup>{items.map((item) => <SelectItem key={item.label} value={item.value} className="min-h-10">{item.label}</SelectItem>)}</SelectGroup></SelectContent>
-        </Select>
-      </Field>;
-    })}
-  </>;
 }

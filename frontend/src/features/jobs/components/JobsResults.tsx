@@ -74,7 +74,8 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
   }
   const pagination = jobsPagination({ query, itemCount: result.data.items.length, nextCursor: result.data.next_cursor, total: result.data.total });
   return <>
-    {pagination.pageCount > 1 && <JobsPagePosition>{pagination.rangeLabel ? `${pagination.pageLabel} · ${pagination.rangeLabel}` : pagination.pageLabel}</JobsPagePosition>}
+    {/* Keyed by the URL: the island stays mounted across navigations, so the line remounts (and may take focus) per page. */}
+    {pagination.pageCount > 1 && <JobsPagePosition key={buildJobsUrl(query)}>{pagination.rangeLabel ? `${pagination.pageLabel} · ${pagination.rangeLabel}` : pagination.pageLabel}</JobsPagePosition>}
     <ul aria-label="Listado de vacantes" className="flex flex-col gap-4">{result.data.items.map((job) => <VacancyCard key={job.id} job={job} />)}</ul>
     {/* Always shown with results, like any table pager: a single page shows page 1 with every arrow disabled. */}
     <JobsPagination view={pagination} />

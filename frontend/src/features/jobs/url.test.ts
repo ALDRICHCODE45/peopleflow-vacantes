@@ -52,6 +52,23 @@ describe("canonical v2 public query", () => {
   });
 });
 
+describe("modality is single choice", () => {
+  it("canonicalizes several work_mode values to the first in canonical order (onsite, remote, hybrid)", () => {
+    expect(parseJobsQuery("work_mode=hybrid&work_mode=remote")).toEqual({ work_mode: ["remote"] });
+    expect(parseJobsQuery("work_mode=hybrid&work_mode=onsite&work_mode=remote")).toEqual({ work_mode: ["onsite"] });
+    expect(parseJobsQuery("work_mode=bad&work_mode=hybrid")).toEqual({ work_mode: ["hybrid"] });
+    expect(buildJobsUrl({ q: "Go", work_mode: ["hybrid", "remote"] })).toBe("/vacantes?q=Go&work_mode=remote");
+  });
+  it("marks a multi-modality link as non-canonical so the page redirects it", () => {
+    expect(isCanonicalJobsQuery("work_mode=remote&work_mode=hybrid")).toBe(false);
+    expect(isCanonicalJobsQuery("work_mode=remote")).toBe(true);
+  });
+  it("a modality change replaces the previous one, resets the page and keeps por_pagina", () => {
+    expect(buildFilterCommitUrl("/vacantes?work_mode=onsite&pagina=3&por_pagina=10", { work_mode: "hybrid" })).toBe("/vacantes?work_mode=hybrid&por_pagina=10");
+    expect(buildFilterCommitUrl("/vacantes?work_mode=onsite&pagina=3&por_pagina=10", { work_mode: [] })).toBe("/vacantes?por_pagina=10");
+  });
+});
+
 describe("public salary filter in the URL", () => {
   const units = "salary_currency=MXN&salary_period=monthly&salary_basis=gross";
   it("serializes amounts then currency, period and basis after the six filters and before the page", () => {
