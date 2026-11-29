@@ -1,0 +1,13 @@
+# Keep the build context to the Go sources the image needs.
+# Secrets and local state never enter the image.
+.env
+.env.*
+*.test
+.scratch/
+quality/
+docs/
+docker/
+scripts/
+**/testdata/
+**/*.md
+!db/**

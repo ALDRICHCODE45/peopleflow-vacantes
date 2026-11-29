@@ -168,6 +168,9 @@ module "api" {
     IDENTITY_JWT_ISSUER     = module.cognito.issuer
     IDENTITY_JWT_CLIENT_ID  = module.cognito.web_client_id
     IDENTITY_JWT_TOKEN_USE  = "access"
+    # Required by the verifier config; the API refuses to start without them.
+    IDENTITY_JWT_CACHE_TTL     = "10m"
+    IDENTITY_JWT_FETCH_TIMEOUT = "5s"
 
     SITE_MEDIA_STORAGE   = "s3"
     SITE_MEDIA_S3_BUCKET = module.bucket_site_media.bucket_name
