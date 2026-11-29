@@ -207,13 +207,15 @@ back automatically (see §8).
 
 | ID | Specs | Task | Route | Commit |
 |---|---|---|---|---|
-| T1 | S1–S6 | This design document | inline | — |
-| T2 | S1, S6 | Backend Dockerfile (api, migrate, purges; distroless, multi-arch) + local smoke | inline | — |
-| T3 | S6 | Integration tests on disposable DB only (CI-safe make target; no ambient `DATABASE_URL`); verify single-sender lock | inline | — |
-| T4 | S4, S6 | `.github/workflows/ci.yml` (backend, frontend, docker, infra checks) | inline | — |
-| T5 | S1–S5 | `infra/` bootstrap + modules + `envs/staging`, offline-validated | inline/worker | — |
-| T6 | S3, S4, S6 | `deploy-staging.yml` CD + `infra/README.md` runbook for the user | inline | — |
-| T7 | S1 | S3 adapter for CV storage | inline | — |
+| T1 | S1–S6 | This design document | inline | f7e4aac7 |
+| T2 | S1, S6 | Backend Dockerfile (api, migrate, purges; distroless, multi-arch) + local smoke | inline | 55759816 |
+| T3 | S6 | Integration tests on disposable DB only; `make test-integration-ci`; single-sender lock verified (SKIP LOCKED + lease) | worker | 2b283643 |
+| T3b | S6 | Closure gate DB checks bound to `DRAFT_TEST_DATABASE_URL` | worker | ab314405 |
+| T4 | S4, S6 | `.github/workflows/ci.yml` (backend, integration, frontend, e2e informational, image build) | inline | 38bd5db6 |
+| T5 | S1–S5 | `infra/` bootstrap + modules + `envs/staging`, offline-validated; verify fixes | worker | 154d4854, 500018e8 |
+| T6 | S3, S4, S6 | `deploy-staging.yml` CD + `infra/README.md` runbook; fork/tag hardening | inline | 2bdc0c53, eb3ca894 |
+| T7 | S1 | S3 adapter for CV storage (`CV_STORAGE=s3`), on in staging | worker | f19a018f |
+| T10 | S6 | Safe startup failure classification in API logs; purge failure stages | worker | c99853c1 |
 | T8 | S1 | SES mailer adapter (after domain) | later | — |
 | T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
 
@@ -233,3 +235,4 @@ back automatically (see §8).
   podemos seguir platicando manana??». Working overnight from the phone: only terminal replies and commands, no browser.
 - **L5** (agent): deploy-readiness map (explorer task mx1n5sry-1-vev0): no Dockerfile, no workflows, no infra; CVs disk-only; SES
   rejected; in-memory rate limits; 15 integration test files read `DATABASE_URL`; `make test-integration` sources `backend/.env`.
+- **L6** (agent, overnight 2026-11-29): image smoke found staging Terraform missing `IDENTITY_JWT_CACHE_TTL` / `IDENTITY_JWT_FETCH_TIMEOUT` (API would not start) → fixed in 55759816; the startup log hid the cause → T10. Independent verify of T5/T6 (risk item 2) found a fork-deploy blocker in `deploy-staging.yml` and an over-broad deploy role → fixed (eb3ca894, 500018e8). Still OPEN for the user: D1 egress (default `public_subnets`), provisional domain (S5). Nothing applied to AWS; workflows never ran on GitHub.
