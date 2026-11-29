@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-panel-dividido.html",
+  "handoffs": {
+    "01-panel-dividido.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-11-27T23:53:00.006Z",
+      "startedAt": "2026-11-27T23:53:11.925Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/embedded-auth.md",
+      "note": "Elegida por el usuario. El panel izquierdo mantiene la animación FloatingLines actual tal cual (empresa y candidato). Implementación por slices con RDD."
+    }
+  }
+}

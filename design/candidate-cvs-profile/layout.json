@@ -1,0 +1,33 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 27
+    },
+    "01-cvs-galeria.html": {
+      "x": 1520,
+      "y": 27
+    },
+    "02-cvs-version-actual.html": {
+      "x": 3040,
+      "y": 27
+    },
+    "03-cvs-vista-previa.html": {
+      "x": 4560,
+      "y": 27
+    },
+    "04-perfil-como-te-ven.html": {
+      "x": 6080,
+      "y": 27
+    },
+    "05-perfil-una-pagina.html": {
+      "x": 7594,
+      "y": 0
+    },
+    "06-perfil-tarjetas.html": {
+      "x": 9120,
+      "y": 27
+    }
+  }
+}

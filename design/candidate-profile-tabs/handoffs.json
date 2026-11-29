@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "01-identidad-y-pestanas.html",
+  "handoffs": {
+    "01-identidad-y-pestanas.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-19T00:05:28.485Z",
+      "startedAt": "2026-11-19T00:06:02.108Z",
+      "implementedAt": "2026-11-19T00:57:41.352Z",
+      "feature": "odd/tasks/candidate-dashboard-modern.md",
+      "note": "dee65e8c; suite green; checked at 1440, 390 and dark.",
+      "previewUrl": "http://localhost:3000/candidato/perfil"
+    }
+  }
+}

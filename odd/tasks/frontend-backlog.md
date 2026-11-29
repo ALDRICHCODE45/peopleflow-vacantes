@@ -19,6 +19,37 @@ presentación» (frontend `d348896b`, backend migration 00062 drops both columns
 placement and vacancy documents (not started), replacement processes linked to the original vacancy (not started),
 prefill from CV/LinkedIn/OCC (postponed: feasibility and terms), login and cloud on AWS (postponed to the end).
 
+## Pending after the pre-AWS sessions (left noted on 2026-11-29 — do not forget)
+
+State at close: local main 4729ca4b (user pushes). Next sessions: AWS.
+
+AWS phase (user does console steps; agents never touch AWS):
+- [ ] Social IdPs (Google / Microsoft / LinkedIn) on Cognito and the PreSignUp account-linking Lambda.
+- [ ] SES for transactional email (production sender, domain, DKIM); postal address for the email footer.
+- [ ] Shared rate-limit store and trusted-proxy config for the auth BFF (in-memory today).
+- [ ] PreventUserExistenceErrors is already on — keep it.
+
+Decisions waiting on the user:
+- [ ] 4 leftover test industries in dev (sort_order 0, shown first in the combobox) — recommend active=false (backend).
+- [ ] Company verification (docs/propuestas/verificacion-de-empresas.md) — partners deciding.
+
+Frontend follow-ups:
+- [ ] tests/e2e/vacantes.spec.ts: 7 pre-existing failures (list below) — rewrite against the redesigned catalog.
+- [ ] /vacantes phone sheet «Ver vacantes» shows no count: needs a count-only request on GET /v2/jobs if wanted.
+- [ ] Live filtering was not timed against the real API (NN/g < ~1 s); measure on AWS.
+- [ ] Brand purple ladder (design/system.md «Brand purple») adopted only on /vacantes; roll it to the other
+      public/candidate screens where purple is missing.
+- [ ] Configuración company form: searchable industry combobox (registration has it; settings keeps the Select).
+- [ ] application flow: «Ver la vacante completa» back-link and the «edita tu perfil… volverás con tus avances» line
+      need saved progress; 409 already_applied after submit links to the list (no application id in the response).
+- [ ] Known advisories: e2e reuse of :3100 server, process.chdir in action tests, ForgotPassword LimitExceeded hint,
+      takePendingVerification not validating email, role-null invitee sent to company step from the dashboard,
+      flaky pipeline-movement/board.test.tsx and «announces pending page navigation…» e2e.
+- [ ] tests/fixtures/jobs-server.test.ts is not run by any script; tests/fixtures/README.md still mentions `cursor`.
+- [ ] Unmerged branches kept on purpose: feat/live-demo-data (9 commits, live demo seed), feat/rich-demo-data
+      (2, rich demo seed, dev only), feat/vacancy-team-production (1), backup/3a-30dcced7 (1),
+      chore/project-presentation (worktree peopleflow-vacantes-presentation — keep).
+
 ## Company onboarding, verification and embedded auth (decided to build; details pending — 2026-11-27)
 
 Source: `odd/tasks/ui-fixes-email-design.md` S5/L2 and `docs/propuestas/verificacion-de-empresas.md`. The user: «de que

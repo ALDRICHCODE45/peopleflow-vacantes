@@ -117,6 +117,8 @@ Problems the user found while testing the production preview, to fix before the 
   toast removed; wizard logic and API body unchanged; shell header keeps only «Postularme» (title/company duplicates
   removed). Deviations: no fixed phone action bar, no «Sugerido» CV / preselection, no «volverás con tus avances»
   (progress isn't saved), phone/location not shown (not sent). Not yet checked in a browser.
+- **L13** (2026-11-28) User reviewed the preview: «todo esta bien», merge approved. fix/pre-aws-polish merged to local
+  main (b749f022, frontend identical to the verified branch: suite 13597 pass, build ok). P1–P4 done.
 - **L14** (2026-11-28) User, verbatim: «Bien hermano, si, todo esta bien. mere por favor. Otra duda, el candidato ve todas
   las vacantes en el apartado de "/vacantes"??? o solo ve algunas?? o hay infinit scroll?? o hay paginacion?? yo creo que
   deberia de haber paginacion, solo es duda.» Finding: JobsResults shows one page and a «Ver más vacantes» link to the

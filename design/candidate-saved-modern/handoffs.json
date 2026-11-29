@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "02-postulate-primero.html",
+  "handoffs": {
+    "02-postulate-primero.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-18T18:36:23.550Z",
+      "startedAt": null,
+      "implementedAt": "2026-11-18T19:55:35.578Z",
+      "feature": "odd/tasks/candidate-dashboard-modern.md",
+      "note": "Implemented in 00f962fd on feat/candidate-dashboard-redesign; checked at 1440, 390 and dark.",
+      "previewUrl": "http://localhost:3000/candidato/guardadas"
+    }
+  }
+}

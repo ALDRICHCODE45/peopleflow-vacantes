@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "chosen": "02-pasos-con-tarjeta-de-vacante.html",
+  "handoffs": {
+    "01-una-pagina-con-resumen-fijo.html": {
+      "status": "sent",
+      "queued": true,
+      "sentAt": "2026-11-28T07:11:32.831Z",
+      "startedAt": null,
+      "implementedAt": null,
+      "feature": "odd/tasks/pre-aws-polish.md"
+    },
+    "02-pasos-con-tarjeta-de-vacante.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-28T07:12:49.492Z",
+      "startedAt": "2026-11-28T07:13:39.970Z",
+      "implementedAt": "2026-11-28T08:55:41.346Z",
+      "feature": "odd/tasks/pre-aws-polish.md",
+      "note": "Implementado en 5d141d89 (rama fix/pre-aws-polish). Abrí una vacante como candidato y entrá a «Postularme» (/vacantes/<id>/postular). Suite completa y build en verde; falta la revisión a ojo.",
+      "previewUrl": "http://localhost:3000/"
+    }
+  }
+}

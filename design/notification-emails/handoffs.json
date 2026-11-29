@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "03-centrada.html",
+  "handoffs": {
+    "03-centrada.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-27T04:17:07.733Z",
+      "startedAt": "2026-11-27T04:17:33.981Z",
+      "implementedAt": "2026-11-27T04:32:02.032Z",
+      "feature": "odd/tasks/ui-fixes-email-design.md",
+      "note": "Aplicado en las plantillas Go del backend (feat/notifications-email-design 2a1d8495). T1–T17 en Mailpit (buscar to:preview+t10r3@peopleflow.test). T2/T8/T12/T15/T17 dan igual byte a byte que los samples. Pendiente: el sello del candidato sin empresa (en vez de «…» va el glifo del tono).",
+      "previewUrl": "http://127.0.0.1:8025/"
+    }
+  }
+}

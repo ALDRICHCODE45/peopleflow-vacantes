@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "01-postulaciones.html",
+  "handoffs": {
+    "01-postulaciones.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-18T20:51:21.511Z",
+      "startedAt": null,
+      "implementedAt": "2026-11-18T21:25:23.822Z",
+      "feature": "odd/tasks/candidate-dashboard-modern.md",
+      "note": "af9a9183; checked at 1440, 1024, 390 and dark.",
+      "previewUrl": "http://localhost:3000/candidato/postulaciones"
+    }
+  }
+}
