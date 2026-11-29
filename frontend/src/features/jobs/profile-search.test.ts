@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFilterCommitUrl, buildJobsUrl, buildNextJobsUrl, parseJobsQuery } from "./url";
+import { buildFilterCommitUrl, buildJobsUrl, parseJobsQuery } from "./url";
 
 describe("H5 profile search URL", () => {
   const search = "language=en&language=nah&seniority=junior&seniority=semi_senior&years_of_experience=1.5&education_level=bachelor";
@@ -9,8 +9,7 @@ describe("H5 profile search URL", () => {
     const params = new URLSearchParams(buildJobsUrl(query).split("?")[1]);
     expect(params.getAll("language")).toEqual(["en", "nah"]);
     expect(parseJobsQuery(params.toString())).toEqual(query);
-    expect(buildNextJobsUrl(`/vacantes?${search}`, "next")).toContain("cursor=next");
-    expect(buildFilterCommitUrl(`/vacantes?${search}&cursor=old`, { education_level: "" })).not.toMatch(/cursor|education_level/);
+    expect(buildFilterCommitUrl(`/vacantes?${search}&pagina=3`, { education_level: "" })).not.toMatch(/pagina|education_level/);
   });
   it.each(["01", "1.50", "60.1", "61", "-1", "+1", "1e1", " 2", "2 ", "", "0.00"])("drops invalid years %j on read and write", value => {
     expect(parseJobsQuery(`years_of_experience=${encodeURIComponent(value)}`)).toEqual({});

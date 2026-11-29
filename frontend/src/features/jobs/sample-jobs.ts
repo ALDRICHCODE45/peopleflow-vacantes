@@ -273,7 +273,7 @@ function encodeCursorOffset(offset: number): string {
  * can never select an arbitrary slice. The result parses through the list
  * schema, keeping the sample read on the same contract as the wire read.
  */
-export function listSampleJobs(query: JobsQuery): PublicJobsList {
+export function listSampleJobs(query: JobsQuery & { cursor?: string }): PublicJobsList {
   const canonical = canonicalQuery(query);
   const matched = PUBLIC_SAMPLE_DETAILS.filter((job) => matchesFilters(job, canonical));
   const ordered = [...matched].sort((left, right) =>
@@ -281,7 +281,7 @@ export function listSampleJobs(query: JobsQuery): PublicJobsList {
   );
 
   const decoded =
-    canonical.cursor === undefined ? null : decodeCursorOffset(canonical.cursor);
+    query.cursor ? decodeCursorOffset(query.cursor) : null;
   const offset = decoded !== null && decoded <= ordered.length ? decoded : 0;
   const items = ordered.slice(offset, offset + SAMPLE_PAGE_SIZE).map(sampleItem);
   const nextOffset = offset + SAMPLE_PAGE_SIZE;

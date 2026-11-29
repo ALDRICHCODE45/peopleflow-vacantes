@@ -537,7 +537,7 @@ async function expectPending(
   await expect(initiating).toBeDisabled();
   await expect(usable).toBeEnabled();
   await expect(
-    page.getByRole("link", { name: /ver más vacantes/i }),
+    page.getByRole("link", { name: "Página siguiente" }),
   ).not.toHaveAttribute("aria-busy", "true");
 }
 
@@ -661,97 +661,180 @@ test("renders only the vacancy matching every predicate of the combined scalar-f
   await expect(list).not.toContainText(/And Proof (Híbrida|Junior|Dólares)/);
 });
 
-test("announces pending next navigation and preserves its opaque cursor", async ({
+test("announces pending page navigation and focuses the new page's position", async ({
   page, request,
 }) => {
-  // `react` spans two fixture pages, so a real next link exists.
+  // `react` spans two fixture pages, so a real «Página siguiente» link exists.
   await page.goto("/vacantes?q=react&salary_min=1&salary_currency=MXN&salary_period=monthly&salary_basis=gross");
-  const next = page.getByRole("link", { name: /ver más vacantes/i });
-  await expect(next).toHaveAttribute(
-    "href",
-    /q=react.*salary_currency=MXN.*cursor=opaque\+a%2Bb%2Fc%3D/,
-  );
+  const next = page.getByRole("link", { name: "Página siguiente" });
+  await expect(next).toHaveAttribute("href", /q=react.*salary_basis=gross&pagina=2$/);
+  await expect(next).toHaveAttribute("rel", "next");
   await request.get(`${fixtureUrl}/__delay?ms=1000`);
   await next.click();
   await expect(navStatus(page)).toHaveAttribute("aria-live", "polite");
   await expect(navStatus(page)).toContainText(/cargando/i);
   await expect(next).toHaveAttribute("aria-busy", "true");
   await expect(page.getByRole("button", { name: /^buscar$/i })).toBeEnabled();
-  await expect(page).toHaveURL(/cursor=opaque\+a%2Bb%2Fc%3D/);
+  await expect(page).toHaveURL(/salary_basis=gross&pagina=2$/);
   await expect(navStatus(page)).not.toContainText(/cargando/i);
+  // The new page's position line takes focus (announcing the new range).
+  await expect(page.locator("[data-jobs-position]")).toBeFocused();
+  await expect(page.locator("[data-jobs-position]")).toContainText("Página 2");
 });
 
-test("forwards all six filters AND-shaped, resets the cursor on filter submission, preserves it on next, and omits pagination on the nonempty final page", async ({
+test("forwards all six filters AND-shaped with the page, resets the page on filter submission, and disables the forward arrows on the final page", async ({
   page,
   request,
 }) => {
   const six =
     "q=frontend&state=19&work_mode=remote&seniority=senior&work_schedule=full_time&salary_min=1&salary_currency=MXN&salary_period=monthly&salary_basis=gross";
-  const cursor = "cursor=opaque+a%2Bb%2Fc%3D";
   const filtered = (q: string) => six.replace("q=frontend", `q=${q}`);
 
-  // Prohibited pagination: forward next links/buttons, reverse controls,
-  // and numbered/total placeholders must be absent on every final page.
-  const expectNoPagination = async () => {
-    await expect(
-      page.getByRole("link", { name: /ver más vacantes|siguiente/i }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: /ver más|siguiente/i }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: /anterior|página anterior/i }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: /anterior|página anterior/i }),
-    ).toHaveCount(0);
-    await expect(page.getByText(/página \d+/i)).toHaveCount(0);
-    await expect(page.getByText(/de \d+ páginas?/i)).toHaveCount(0);
+  // Final page 2: the forward arrows are disabled buttons, «Página anterior»
+  // returns to page 1 of the same search; this fixture sends no total, so
+  // there is no «Mostrando» range and no last-page jump.
+  const expectFinalPage = async (q: string) => {
+    const pagination = page.getByRole("navigation", { name: "Paginación de vacantes" });
+    for (const name of ["Página siguiente", "Última página"]) {
+      await expect(pagination.getByRole("link", { name })).toHaveCount(0);
+      await expect(pagination.getByRole("button", { name })).toBeDisabled();
+    }
+    await expect(pagination.getByRole("link", { name: "Página anterior" })).toHaveAttribute("href", `/vacantes?${filtered(q)}`);
+    await expect(pagination.getByRole("link", { name: "Página anterior" })).toHaveAttribute("rel", "prev");
+    await expect(pagination.getByRole("link", { name: "Página 2" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText(/mostrando/i)).toHaveCount(0);
     await expect(page.getByText(/\d+ vacantes/i)).toHaveCount(0);
   };
 
-  // A canonical load with every supported filter plus an existing cursor
-  // forwards all six values AND-shaped in one exact server request; a
-  // cursor request answers the nonempty final page, so results are
-  // visible while every pagination control is omitted.
-  await page.goto(`/vacantes?${filtered("frontend")}&${cursor}`);
-  await expect(page).toHaveURL(`/vacantes?${filtered("frontend")}&${cursor}`);
+  // A canonical page-2 load with every supported filter forwards all six
+  // values AND-shaped plus `page=2` (never a cursor) in one exact request.
+  await page.goto(`/vacantes?${filtered("frontend")}&pagina=2`);
+  await expect(page).toHaveURL(`/vacantes?${filtered("frontend")}&pagina=2`);
   await expect
     .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
-    .toEqual([`?${filtered("frontend")}&${cursor}`]);
+    .toEqual([`?${filtered("frontend")}&page=2`]);
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
-  await expectNoPagination();
+  await expectFinalPage("frontend");
 
   // Submitting a changed filter preserves all six active filters and
-  // resets pagination: the committed canonical URL omits the old cursor.
+  // resets pagination: the committed canonical URL omits the page.
   await page.getByLabel("Buscar vacantes").fill("react");
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   const commitUrl = `/vacantes?${filtered("react")}`;
   await expect(page).toHaveURL(commitUrl);
   await expect
     .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
-    .toEqual([`?${filtered("frontend")}&${cursor}`, `?${filtered("react")}`]);
+    .toEqual([`?${filtered("frontend")}&page=2`, `?${filtered("react")}`]);
 
-  // The next link carries all six filters plus the exact fixture cursor
-  // (decoded value `opaque a+b/c=`); activating it requests that exact
-  // URL, which is again the nonempty final page without pagination.
-  const nextHref = `${commitUrl}&${cursor}`;
-  await expect(
-    page.getByRole("link", { name: /ver más vacantes/i }),
-  ).toHaveAttribute("href", nextHref);
-  await page.getByRole("link", { name: /ver más vacantes/i }).click();
+  // «Página siguiente» carries all six filters and the page number.
+  const nextHref = `${commitUrl}&pagina=2`;
+  await expect(page.getByRole("link", { name: "Página siguiente" })).toHaveAttribute("href", nextHref);
+  await page.getByRole("link", { name: "Página siguiente" }).click();
   await expect(page).toHaveURL(nextHref);
   await expect(page.getByLabel("Buscar vacantes")).toHaveValue("react");
   await expect
     .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
     .toEqual([
-      `?${filtered("frontend")}&${cursor}`,
+      `?${filtered("frontend")}&page=2`,
       `?${filtered("react")}`,
-      `?${filtered("react")}&${cursor}`,
+      `?${filtered("react")}&page=2`,
     ]);
   await expect(navStatus(page)).not.toContainText(/cargando/i);
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
-  await expectNoPagination();
+  await expectFinalPage("react");
+
+  // Browser back returns to page 1 of the same search.
+  await page.goBack();
+  await expect(page).toHaveURL(commitUrl);
+  await expect(page.getByRole("link", { name: "Página siguiente" })).toHaveAttribute("href", nextHref);
+});
+
+test.describe("numbered pager (page/limit with an exact total)", () => {
+  const catalog = "/vacantes?q=catalogo-paginado";
+  const pager = (page: Page) => page.getByRole("navigation", { name: "Paginación de vacantes" });
+  const pageNumbers = (page: Page) => pager(page).getByRole("list", { name: "Páginas" }).getByRole("listitem");
+  const requests = async (request: import("@playwright/test").APIRequestContext) => (await request.get(`${fixtureUrl}/__requests`)).json();
+  // The middleware's canonical redirect may answer on another host name (localhost); compare path and search only.
+  const pathOf = (page: Page) => { const url = new URL(page.url()); return url.pathname + url.search; };
+
+  test("shows the range, the page numbers and the arrows; numbers, arrows and the page size navigate", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(catalog);
+    await expect(pager(page)).toContainText("Mostrando 1–20 de 76 vacantes");
+    await expect(pageNumbers(page)).toHaveText(["1", "2", "3", "4"]);
+    await expect(pager(page).getByRole("link", { name: "Página 1" })).toHaveAttribute("aria-current", "page");
+    for (const name of ["Primera página", "Página anterior"]) await expect(pager(page).getByRole("button", { name })).toBeDisabled();
+    await expect(pager(page).getByRole("combobox", { name: "Vacantes por página" })).toContainText("20 por página");
+
+    await pager(page).getByRole("link", { name: "Página 3" }).click();
+    await expect(page).toHaveURL(`${catalog}&pagina=3`);
+    await expect(pager(page)).toContainText("Mostrando 41–60 de 76 vacantes");
+    await expect(page.locator("[data-jobs-position]")).toBeFocused();
+    await expect(page.locator("[data-jobs-position]")).toHaveText("Página 3 de 4 · Mostrando 41–60 de 76 vacantes");
+    await expect(pager(page).getByRole("link", { name: "Página 3" })).toHaveAttribute("aria-current", "page");
+
+    await pager(page).getByRole("link", { name: "Última página" }).click();
+    await expect(page).toHaveURL(`${catalog}&pagina=4`);
+    await expect(pager(page)).toContainText("Mostrando 61–76 de 76 vacantes");
+    for (const name of ["Página siguiente", "Última página"]) await expect(pager(page).getByRole("button", { name })).toBeDisabled();
+
+    // A page-size change goes back to page 1 at the new size.
+    await pager(page).getByRole("combobox", { name: "Vacantes por página" }).click();
+    await page.getByRole("option", { name: "10 por página" }).click();
+    await expect(page).toHaveURL(`${catalog}&por_pagina=10`);
+    await expect(pager(page)).toContainText("Mostrando 1–10 de 76 vacantes");
+    await expect(pageNumbers(page)).toHaveText(["1", "2", "3", "…", "7", "8"]);
+    await expect(pager(page).getByRole("link", { name: "Página 2" })).toHaveAttribute("href", `${catalog}&pagina=2&por_pagina=10`);
+    expect(await requests(request)).toEqual(["?q=catalogo-paginado", "?q=catalogo-paginado&page=3", "?q=catalogo-paginado&page=4", "?q=catalogo-paginado&limit=10"]);
+
+    // A filter change keeps the page size and starts again from page 1.
+    await pager(page).getByRole("link", { name: "Página 2" }).click();
+    await expect(page).toHaveURL(`${catalog}&pagina=2&por_pagina=10`);
+    await page.getByRole("group", { name: "Filtros rápidos" }).getByRole("button", { name: "Remoto" }).click();
+    await expect(page).toHaveURL(`${catalog}&work_mode=remote&por_pagina=10`);
+  });
+
+  test("a page past the end redirects to the last real page; a page beyond the cap is clamped first", async ({ page, request }) => {
+    await page.goto(`${catalog}&pagina=9&por_pagina=10`);
+    await expect(page).toHaveURL(`${catalog}&pagina=8&por_pagina=10`);
+    await expect(pager(page)).toContainText("Mostrando 71–76 de 76 vacantes");
+    await page.goto(`${catalog}&pagina=60`);
+    await expect.poll(() => pathOf(page)).toBe(`${catalog}&pagina=4`);
+    const sent = await requests(request);
+    expect(sent).toContain("?q=catalogo-paginado&page=50");
+    expect(sent.some((search: string) => search.includes("page=60"))).toBe(false);
+  });
+
+  test("old cursor links open page 1 of the same search, never sending a cursor", async ({ page, request }) => {
+    await page.goto(`${catalog}&pagina=3&previo=c2&cursor=c3`);
+    await expect.poll(() => pathOf(page)).toBe(catalog);
+    await expect(pager(page)).toContainText("Mostrando 1–20 de 76 vacantes");
+    expect((await requests(request)).some((search: string) => search.includes("cursor"))).toBe(false);
+  });
+
+  test("a page link the backend rejects shows page 1 with a short notice", async ({ page }) => {
+    await page.goto("/vacantes?q=pagina-rechazada&pagina=2");
+    await expect(page.getByText("Ese enlace de resultados ya no era válido; te mostramos la primera página.")).toBeVisible();
+    await expect(page).toHaveURL("/vacantes?q=pagina-rechazada");
+    await expect(pager(page)).toContainText("Mostrando 1–3 de 3 vacantes");
+  });
+
+  test("phones show «Página X de Y» between 44 px arrows and keep the page size usable", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`${catalog}&pagina=2`);
+    await expect(pager(page).getByRole("list", { name: "Páginas" })).toBeHidden();
+    await expect(pager(page).getByText("Página 2 de 4", { exact: true })).toBeVisible();
+    for (const name of ["Primera página", "Página anterior", "Página siguiente", "Última página"]) {
+      const box = await pager(page).getByRole("link", { name }).boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await overflowPx(page)).toBe(0);
+    await pager(page).getByRole("combobox", { name: "Vacantes por página" }).click();
+    await page.getByRole("option", { name: "50 por página" }).click();
+    await expect(page).toHaveURL(`${catalog}&por_pagina=50`);
+    await expect(pager(page).getByText("Página 1 de 2", { exact: true })).toBeVisible();
+  });
 });
 
 test("opens a titled Base UI mobile filters sheet", async ({ page }) => {
@@ -820,7 +903,7 @@ test("modified next-link clicks keep native new-tab semantics", async ({
   page,
 }) => {
   await page.goto("/vacantes?work_schedule=full_time");
-  const next = page.getByRole("link", { name: /ver más vacantes/i });
+  const next = page.getByRole("link", { name: /siguiente/i });
   const [popup] = await Promise.all([
     page.context().waitForEvent("page"),
     next.click({ modifiers: ["ControlOrMeta"] }),
@@ -1186,7 +1269,7 @@ test("keeps button-styled board navigation on real links without native-button d
     await expect(link).toBeVisible();
   };
   const states = [
-    { url: "/vacantes", actions: [[/limpiar filtros/i, "/vacantes"], [/ver más vacantes/i, /^\/vacantes\?cursor=/]] },
+    { url: "/vacantes", actions: [[/limpiar filtros/i, "/vacantes"], [/página siguiente/i, /^\/vacantes\?pagina=2$/]] },
     { url: "/vacantes?q=empty", actions: [[/quitar filtros/i, "/vacantes"]] },
     // Retrying is an action (a button that refreshes the server data); the
     // error state's navigation link is the way back to the full list.

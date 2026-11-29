@@ -15,9 +15,9 @@ describe("geographic search query", () => {
   it("never emits repeated single-valued fields from untyped callers", () => {
     expect(buildJobsUrl({ applicant_country: ["MX", "US"] } as unknown as Parameters<typeof buildJobsUrl>[0])).toBe("/vacantes");
   });
-  it("drops cursor on every filter commit, including clearing", () => {
-    expect(buildFilterCommitUrl("/vacantes?state=09&cursor=old", { state: ["14", "14"] })).toBe("/vacantes?state=14");
-    expect(buildFilterCommitUrl("/vacantes?work_mode=remote&cursor=old", { work_mode: [] })).toBe("/vacantes");
+  it("drops the page on every filter commit, including clearing", () => {
+    expect(buildFilterCommitUrl("/vacantes?state=09&pagina=3", { state: ["14", "14"] })).toBe("/vacantes?state=14");
+    expect(buildFilterCommitUrl("/vacantes?work_mode=remote&pagina=3", { work_mode: [] })).toBe("/vacantes");
   });
   it("never infers geography or remote eligibility for legacy sample rows", () => {
     expect(listSampleJobs({ state: ["09"] }).items).toEqual([]);

@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); push.mockReset(); });
 
 describe("salary filter commits", () => {
   function setup(query: JobsQuery = {}) {
-    return render(<JobsNavigationIsland routeKey={buildJobsUrl({ ...query, cursor: "old" })} query={query}><p>resultados</p></JobsNavigationIsland>);
+    return render(<JobsNavigationIsland routeKey={buildJobsUrl({ ...query, pagina: "3" })} query={query}><p>resultados</p></JobsNavigationIsland>);
   }
   function amount(label: string, value: string) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -175,13 +175,13 @@ describe("JobsNavigationIsland boundaries", () => {
     expect(source).toContain('filterFields("mobile-")');
     expect(source).not.toContain("JobsVisualPreferences");
   });
-  it("resets all filters and cursor through Todas", () => {
-    render(<JobsNavigationIsland routeKey="/vacantes?q=Go&contract_type=indefinite&cursor=old" query={{ q: "Go", contract_type: "indefinite", cursor: "old" }}><p>resultados</p></JobsNavigationIsland>);
+  it("resets all filters and the page through Todas", () => {
+    render(<JobsNavigationIsland routeKey="/vacantes?q=Go&contract_type=indefinite&pagina=3" query={{ q: "Go", contract_type: "indefinite", pagina: "3" }}><p>resultados</p></JobsNavigationIsland>);
     fireEvent.click(screen.getByRole("button", { name: "Todas" }));
     expect(push).toHaveBeenCalledWith("/vacantes");
   });
-  it("commits new text while preserving the canonical filters and clearing the cursor", () => {
-    const { container } = render(<JobsNavigationIsland routeKey="/vacantes?contract_type=indefinite&cursor=old" query={{ contract_type: "indefinite", cursor: "old" }}><p>resultados</p></JobsNavigationIsland>);
+  it("commits new text while preserving the canonical filters and resetting the page", () => {
+    const { container } = render(<JobsNavigationIsland routeKey="/vacantes?contract_type=indefinite&pagina=3" query={{ contract_type: "indefinite", pagina: "3" }}><p>resultados</p></JobsNavigationIsland>);
     fireEvent.change(screen.getByLabelText("Buscar vacantes"), { target: { value: " Go " } });
     fireEvent.submit(container.querySelector('form[data-nav-intent="search"]')!);
     expect(push).toHaveBeenCalledWith("/vacantes?q=Go&contract_type=indefinite");

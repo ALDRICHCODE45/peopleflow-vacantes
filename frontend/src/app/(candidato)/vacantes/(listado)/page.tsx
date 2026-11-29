@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 
 import { listJobsQueryOptions } from "../../../../features/jobs/api/listJobs";
 import { JobsNavigationIsland } from "../../../../features/jobs/components/JobsNavigationIsland";
-import { JobsResults } from "../../../../features/jobs/components/JobsResults";
+import { JobsResults, type JobsResultsNotice } from "../../../../features/jobs/components/JobsResults";
+import { isInvalidJobsPage, jobsFirstPageQuery, jobsPastEndUrl } from "../../../../features/jobs/pagination";
 import {
   buildJobsUrl,
   isCanonicalJobsQuery,
@@ -51,23 +52,38 @@ export default async function VacantesPage({
 }) {
   const { guardar, ...filters } = await searchParams;
   const rawQuery = rawSearchText(filters);
+  const withIntent = (url: string) => {
+    const intent = rawSearchText({ guardar });
+    return `${url}${intent ? `${url.includes("?") ? "&" : "?"}${intent}` : ""}`;
+  };
 
   // Canonical redirect before any API access: non-canonical input (unknown
-  // keys, invalid enums, repeated values, unsanitized text) is redirected to
-  // its canonical URL and `redirect` throws before the query client exists.
+  // keys, invalid enums, repeated values, unsanitized text, a page beyond
+  // ceil(1000 / por_pagina), old cursor links) is redirected to its canonical
+  // URL and `redirect` throws before the query client exists.
   if (!isCanonicalJobsQuery(rawQuery)) {
-    const canonical = buildJobsUrl(parseJobsQuery(rawQuery));
-    const intent = rawSearchText({ guardar });
-    redirect(`${canonical}${intent ? `${canonical.includes("?") ? "&" : "?"}${intent}` : ""}`);
+    redirect(withIntent(buildJobsUrl(parseJobsQuery(rawQuery))));
   }
 
-  const query: JobsQuery = parseJobsQuery(rawQuery);
-  const routeKey = buildJobsUrl(query);
+  let query: JobsQuery = parseJobsQuery(rawQuery);
 
   // Fresh request-scoped server client: one `fetchQuery` per render, no
   // provider, no hydration/dehydration, and no client cache crosses requests.
   const queryClient = new QueryClient();
-  const result = await queryClient.fetchQuery(listJobsQueryOptions(query));
+  let result = await queryClient.fetchQuery(listJobsQueryOptions(query));
+  let notice: JobsResultsNotice | undefined;
+  // A page link the backend rejects (a 400 that is not invalid_filter on a
+  // read with page or limit) answers page 1 of the same search with a short
+  // notice instead of an error.
+  if (isInvalidJobsPage(result, query)) {
+    query = jobsFirstPageQuery(query);
+    result = await queryClient.fetchQuery(listJobsQueryOptions(query));
+    notice = "invalid-page";
+  }
+  // A page past the end (the list shrank, or a hand-edited link) goes to the last real page.
+  const pastEnd = jobsPastEndUrl(result, query);
+  if (pastEnd) redirect(withIntent(pastEnd));
+  const routeKey = buildJobsUrl(query);
 
   return (
     <div className="flex flex-col gap-8">
@@ -85,7 +101,7 @@ export default async function VacantesPage({
       </section>
       <React.Suspense fallback={null}><SavedJobReturnIntent /></React.Suspense>
       <JobsNavigationIsland key={routeKey} routeKey={routeKey} query={query} total={result.ok ? result.data.total : undefined}>
-        <JobsResults result={result} query={query} />
+        <JobsResults result={result} query={query} notice={notice} />
       </JobsNavigationIsland>
     </div>
   );

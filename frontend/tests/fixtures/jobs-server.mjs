@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { publicPayload, publicPage, publicSearchRank, matchesPublic, catalogResponse } from "./public-jobs.mjs";
+import { publicPayload, publicPage, publicSearchRank, matchesPublic, catalogResponse, PUBLIC_NEXT_CURSOR } from "./public-jobs.mjs";
 import { createEmployerDashboardFixture } from "./employer-dashboard.mjs";
 import { createCompanySitesFixture, nexoCompanyId, nexoJobs } from "./company-sites.mjs";
 import { createEmbeddedAuthAccounts } from "./embedded-auth-accounts.mjs";
@@ -373,6 +373,56 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
+// Numbered pager contract (GET /v2/jobs `page` ≥ 1 and `limit` 1–50, exclusive
+// with `cursor`; page ≤ ceil(1000 / limit); total exact up to 1000). The
+// regular pools keep their two-row fixture pages: without `limit`, page 2+ is
+// the continuation a cursor used to request; with `limit`, rows are sliced by
+// offset. They still send no total, like the legacy backend shape.
+const PAGED_CATALOG_Q = "catalogo-paginado";
+const REJECTED_PAGE_Q = "pagina-rechazada";
+function pageParamsError(params) {
+  if (!params.has("page") && !params.has("limit")) return null;
+  const page = Number(params.get("page") ?? "1");
+  const limit = Number(params.get("limit") ?? "20");
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 50)
+    return "page y limit deben ser enteros válidos";
+  if (params.has("cursor")) return "page y cursor son excluyentes";
+  if (page > Math.ceil(1000 / limit)) return "page fuera de rango";
+  return null;
+}
+function isContinuation(params) {
+  return params.has("cursor") || Number(params.get("page") ?? "1") > 1;
+}
+function pagedPublic(items, params) {
+  if (!params.has("limit")) {
+    if (!isContinuation(params) || params.has("cursor")) return publicPage(items, params);
+    const continuation = new URLSearchParams(params);
+    continuation.set("cursor", PUBLIC_NEXT_CURSOR);
+    return publicPage(items, continuation);
+  }
+  const page = Number(params.get("page") ?? "1");
+  const limit = Number(params.get("limit"));
+  const rows = items.slice((page - 1) * limit, page * limit);
+  return { items: rows, ...(items.length > page * limit ? { next_cursor: PUBLIC_NEXT_CURSOR } : {}) };
+}
+// `q=catalogo-paginado`: 76 published rows with an exact total, served by
+// page/limit (default 20) like the real backend, including the in-range page
+// past the end (200, items [] and the total).
+const pagedCatalogJobs = Array.from({ length: 76 }, (_, index) => ({
+  ...job,
+  id: `0198f5a2-7c1b-7ddd-9c2e-${String(index + 1).padStart(12, "0")}`,
+  title: `Vacante de catálogo ${index + 1}`,
+}));
+function pagedCatalog(params) {
+  const page = Number(params.get("page") ?? "1");
+  const limit = Number(params.get("limit") ?? "20");
+  const rows = pagedCatalogJobs.slice((page - 1) * limit, page * limit);
+  return {
+    ...publicPayload({ items: rows, next_cursor: pagedCatalogJobs.length > page * limit ? PUBLIC_NEXT_CURSOR : null }),
+    total: { count: pagedCatalogJobs.length, capped: false },
+  };
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   if (embeddedAuthAccounts.handle(request, response, url)) return;
@@ -472,9 +522,26 @@ const server = createServer((request, response) => {
       ? isHidden(detailId)
         ? undefined
         : detailJobs[detailId]
-      : url.searchParams.has("cursor")
+      : isContinuation(url.searchParams)
         ? { items: listItems }
         : { items: listItems, next_cursor: "opaque a+b/c=" };
+  if (v2 && detailId === undefined) {
+    const pageError = pageParamsError(url.searchParams);
+    if (pageError) return respond(response, 400, { error: pageError, code: "invalid_request" });
+    const q = url.searchParams.get("q");
+    if (q === PAGED_CATALOG_Q) {
+      const body = pagedCatalog(url.searchParams);
+      const ms = delayState.ms;
+      return ms > 0 ? setTimeout(() => sendJson(response, 200, body), ms) : sendJson(response, 200, body);
+    }
+    // A backend that rejects the page link (e.g. a stale deploy): 400 on any
+    // page/limit read, page 1 otherwise.
+    if (q === REJECTED_PAGE_Q) {
+      if (url.searchParams.has("page") || url.searchParams.has("limit"))
+        return respond(response, 400, { error: "page no admitido", code: "invalid_request" });
+      return sendJson(response, 200, { ...publicPayload({ items: pagedCatalogJobs.slice(0, 3), next_cursor: null }), total: { count: 3, capped: false } });
+    }
+  }
   // Keep the legacy and unfiltered pools unchanged. Company reads use the
   // same predicates/pagination over those public rows plus Nexo's vacancies.
   // Run before sentinel shortcuts so q cannot bypass company isolation.
@@ -490,11 +557,11 @@ const server = createServer((request, response) => {
     if (failureState.kind === "5xx") return respond(response, 500, { error: "internal server error" });
     if (failureState.kind === "schema") return respond(response, 200, { items: [{ ...job, id: "not-a-uuid" }] });
     if (failureState.kind === "timeout") {
-      const timer = setTimeout(() => send(response, 200, publicPage(items, url.searchParams)), 1500);
+      const timer = setTimeout(() => send(response, 200, pagedPublic(items, url.searchParams)), 1500);
       response.on("close", () => clearTimeout(timer));
       return;
     }
-    return respond(response, 200, publicPage(items, url.searchParams), url.searchParams.has("cursor") ? 300 : 0);
+    return respond(response, 200, pagedPublic(items, url.searchParams), isContinuation(url.searchParams) ? 300 : 0);
   }
   if (url.searchParams.get("q") === "error") {
     return respond(response, 503, { error: "unavailable" });
@@ -531,8 +598,8 @@ const server = createServer((request, response) => {
     const items = pool
       .filter(item => !isHidden(item.id) && matchesPublic(item, url.searchParams))
       .sort((a, b) => publicSearchRank(b, url.searchParams) - publicSearchRank(a, url.searchParams));
-    return respond(response, 200, publicPage(items, url.searchParams),
-      q === "pending-search" || url.searchParams.has("cursor") ? 300 : 0);
+    return respond(response, 200, pagedPublic(items, url.searchParams),
+      q === "pending-search" || isContinuation(url.searchParams) ? 300 : 0);
   }
   // Task 6.2 GREEN — dedicated USD currency-proof vacancy for exact title/salary
   // evidence profile. Returns only this vacancy with no next_cursor.
@@ -549,7 +616,7 @@ const server = createServer((request, response) => {
     const items = andProofPool.filter((vacancy) =>
       matchesEveryPredicate(vacancy, url.searchParams),
     );
-    const filtered = url.searchParams.has("cursor")
+    const filtered = isContinuation(url.searchParams)
       ? { items }
       : { items, next_cursor: "opaque a+b/c=" };
     return respond(response, 200, filtered);
@@ -563,7 +630,7 @@ const server = createServer((request, response) => {
       ),
       // Pagination stays pagination: a cursor request answers the nonempty
       // final page, a first page advertises the next cursor.
-      ...(url.searchParams.has("cursor")
+      ...(isContinuation(url.searchParams)
         ? {}
         : { next_cursor: "opaque a+b/c=" }),
     });
@@ -573,7 +640,7 @@ const server = createServer((request, response) => {
   if (
     detailId === undefined &&
     !url.searchParams.has("q") &&
-    !url.searchParams.has("cursor") &&
+    !isContinuation(url.searchParams) &&
     url.searchParams.has("currency")
   ) {
     const currency = url.searchParams.get("currency");
@@ -588,7 +655,7 @@ const server = createServer((request, response) => {
     return respond(response, 200, { items, next_cursor: "opaque a+b/c=" });
   }
   if (
-    url.searchParams.has("cursor") ||
+    isContinuation(url.searchParams) ||
     url.searchParams.get("q") === "pending-search" ||
     url.searchParams.get("currency") === "USD"
   )

@@ -70,12 +70,16 @@ describe("public v2 contract", () => {
     const raw = "q=Go&location=CDMX&work_mode=remote&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&cursor=opaque&currency=MXN&salary_min=1e3&language=EN&seniority=mid&employment_type=contract&limit=900";
     const query = parseJobsQuery(raw);
     const url = buildJobsUrl(query);
-    expect(url).toBe("/vacantes?q=Go&work_mode=remote&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems&cursor=opaque");
+    // An old cursor link is page 1 of the same search.
+    expect(url).toBe("/vacantes?q=Go&work_mode=remote&work_schedule=full_time&contract_type=indefinite&professional_area=technology_systems");
     expect(parseJobsQuery("work_mode=bad&contract_type=bad&professional_area=bad&work_schedule=full_time&work_schedule=part_time")).toEqual({});
     const fetchMock = vi.fn().mockResolvedValue(response({ items: [listItem(vacancyDetail)], next_cursor: null }));
     vi.stubGlobal("fetch", fetchMock);
     expect((await listJobs(query)).ok).toBe(true);
+    // The UI never sends a cursor: page 1 carries neither page nor limit.
     expect(fetchMock.mock.calls[0][0]).toBe(`http://127.0.0.1:8080/v2/jobs${url.slice("/vacantes".length)}`);
+    await listJobs(parseJobsQuery(`${raw.replace("&cursor=opaque", "")}&pagina=3&por_pagina=50`));
+    expect(fetchMock.mock.calls[1][0]).toBe(`http://127.0.0.1:8080/v2/jobs${url.slice("/vacantes".length)}&page=3&limit=50`);
   });
   it("decodes v2 detail and preserves 400/404 classifications", async () => {
     const fetchMock = vi.fn().mockResolvedValue(response(vacancyDetail));

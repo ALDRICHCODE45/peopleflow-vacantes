@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
-const listErrorSchema = z.object({ code: z.enum(["invalid_filter", "invalid_request"]), error: z.string() }).strict().transform(({ code }) => ({ code }));
+const listErrorSchema = z.object({ code: z.enum(["invalid_filter", "invalid_request", "invalid_cursor"]), error: z.string() }).strict().transform(({ code }) => ({ code }));
 export type ListJobsError = z.output<typeof listErrorSchema>;
 
 import { requestJson } from "../../../lib/api/server";
@@ -8,18 +8,19 @@ import type { RequestJsonResult } from "../../../lib/api/server";
 import { publicJobsListSchema } from "../schemas";
 import { listSampleJobs } from "../sample-jobs";
 import type { PublicJobsList } from "../types";
-import { buildJobsUrl, parseJobsQuery } from "../url";
+import { buildJobsApiSearch, buildJobsUrl, parseJobsQuery } from "../url";
 import type { JobsQuery } from "../url";
 
-/** Canonical search text (`""` or `"?..."`), reused from the URL helpers. */
+/** Canonical API search text (`""` or `"?..."`): the filters, then `page` and `limit` from the URL's `pagina` and `por_pagina`. */
 function canonicalSearch(query: JobsQuery): string {
- return buildJobsUrl(query).slice("/vacantes".length);
+ return buildJobsApiSearch(query);
 }
 
 /** One canonical, frozen snapshot: trims text, deduplicates repeated dimensions,
- * and drops malformed values, empty selections and unknown keys. */
+ * and drops malformed values, empty selections and unknown keys. The page and
+ * page size stay in it: each page is its own read. */
 function canonicalSnapshot(query: JobsQuery): JobsQuery {
- const snapshot = parseJobsQuery(canonicalSearch(query));
+ const snapshot = parseJobsQuery(buildJobsUrl(query).split("?")[1] ?? "");
  for (const value of Object.values(snapshot)) if (Array.isArray(value)) Object.freeze(value);
  return Object.freeze(snapshot);
 }
@@ -41,8 +42,8 @@ export function listJobsQueryOptions(query: JobsQuery) {
 
 /**
  * Server-only query function for `GET /v2/jobs`: direct
- * calls are canonicalized at runtime before forwarding, the cursor stays an
- * opaque value, payloads decode through `publicJobsListSchema`, and no list status
+ * calls are canonicalized at runtime before forwarding (the UI never sends a
+ * cursor), payloads decode through `publicJobsListSchema`, and no list status
  * ever maps to not-found (no detail-only `notFoundStatus`).
  */
 export async function listJobs(
