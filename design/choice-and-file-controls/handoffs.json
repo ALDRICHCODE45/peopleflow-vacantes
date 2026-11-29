@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "03-lista-con-palomita-y-tarjeta.html",
+  "handoffs": {
+    "03-lista-con-palomita-y-tarjeta.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-24T00:09:36.530Z",
+      "startedAt": "2026-11-24T00:09:55.943Z",
+      "implementedAt": "2026-11-24T08:46:07.644Z",
+      "feature": "odd/tasks/modern-choice-controls.md",
+      "note": "Merged to local main 1dbb4350; browser-checked on the production build.",
+      "previewUrl": "http://localhost:3000/empresa/vacantes"
+    }
+  }
+}

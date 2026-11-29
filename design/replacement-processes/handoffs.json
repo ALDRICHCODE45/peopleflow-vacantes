@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "04-tarjeta-y-dialogo.html",
+  "handoffs": {
+    "04-tarjeta-y-dialogo.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-11-20T04:12:29.529Z",
+      "startedAt": "2026-11-20T04:12:37.499Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/replacement-processes.md",
+      "note": "Approved by the user. Step 1 (schema tolerance) in progress; card menu and dialog next."
+    }
+  }
+}

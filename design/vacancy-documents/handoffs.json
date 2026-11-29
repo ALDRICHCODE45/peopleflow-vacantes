@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-expediente-tabla-unica.html",
+  "handoffs": {
+    "03-expediente-tabla-unica.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-23T02:30:46.910Z",
+      "startedAt": "2026-11-23T02:30:56.647Z",
+      "implementedAt": "2026-11-23T20:27:32.129Z",
+      "feature": "odd/tasks/vacancy-documents.md",
+      "note": "Merged to main af244292 with the tabs from 04; browser-checked as owner, recruiter and stakeholder."
+    }
+  }
+}

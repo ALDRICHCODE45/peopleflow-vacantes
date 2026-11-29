@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "01-barra-de-filtros-en-linea-con-chips.html",
+  "handoffs": {
+    "01-barra-de-filtros-en-linea-con-chips.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-24T23:20:40.572Z",
+      "startedAt": "2026-11-24T23:20:58.542Z",
+      "implementedAt": "2026-11-25T00:52:33.424Z",
+      "feature": "odd/tasks/settings-and-audit-redesign.md",
+      "note": "Merged to local main 648e92ce; browser-checked on the production build (axe 0).",
+      "previewUrl": "http://localhost:3000/empresa/auditoria"
+    }
+  }
+}

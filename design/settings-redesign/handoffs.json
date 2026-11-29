@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "02-resumen-compacto-y-secciones.html",
+  "handoffs": {
+    "02-resumen-compacto-y-secciones.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-24T23:41:05.935Z",
+      "startedAt": "2026-11-24T23:41:23.002Z",
+      "implementedAt": "2026-11-25T00:52:34.481Z",
+      "feature": "odd/tasks/settings-and-audit-redesign.md",
+      "note": "Merged to local main 648e92ce; browser-checked on the production build (axe 0).",
+      "previewUrl": "http://localhost:3000/empresa/configuracion"
+    }
+  }
+}

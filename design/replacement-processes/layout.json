@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-dialogo-en-pasos.html": {
+      "x": 1520,
+      "y": 0
+    },
+    "02-pagina-de-configuracion.html": {
+      "x": 3043,
+      "y": 0
+    },
+    "03-hoja-lateral.html": {
+      "x": 4560,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "chosen": "04-perfil-como-te-ven.html",
+  "handoffs": {
+    "03-cvs-vista-previa.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-18T21:44:51.860Z",
+      "startedAt": "2026-11-18T21:45:27.929Z",
+      "implementedAt": "2026-11-18T22:46:20.038Z",
+      "feature": "odd/tasks/candidate-dashboard-modern.md",
+      "note": "cfd6a6a8 + pdf.js 55f4f236; independently verified.",
+      "previewUrl": "http://localhost:3000/candidato/cvs"
+    },
+    "04-perfil-como-te-ven.html": {
+      "status": "implemented",
+      "queued": true,
+      "sentAt": "2026-11-18T21:45:18.288Z",
+      "startedAt": "2026-11-18T21:47:31.429Z",
+      "implementedAt": "2026-11-18T22:46:20.988Z",
+      "feature": "odd/tasks/candidate-dashboard-modern.md",
+      "note": "d5594931 with the backend-confirmed visibility map; independently verified.",
+      "previewUrl": "http://localhost:3000/candidato/perfil"
+    }
+  }
+}

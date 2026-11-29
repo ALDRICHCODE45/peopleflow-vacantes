@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "01-pagina-propia-de-tabla.html",
+  "handoffs": {
+    "01-pagina-propia-de-tabla.html": {
+      "status": "sent",
+      "queued": false,
+      "sentAt": "2026-11-25T05:27:58.573Z",
+      "startedAt": null,
+      "implementedAt": null,
+      "feature": "odd/tasks/recruiter-table-redesign.md"
+    }
+  }
+}

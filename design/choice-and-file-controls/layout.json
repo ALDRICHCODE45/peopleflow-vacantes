@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-tarjetas-seleccionables-y-dropzone.html": {
+      "x": 1520,
+      "y": 0
+    },
+    "02-segmentado-chips-y-franja.html": {
+      "x": 3040,
+      "y": 0
+    },
+    "03-lista-con-palomita-y-tarjeta.html": {
+      "x": 4711,
+      "y": 8
+    }
+  }
+}

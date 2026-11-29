@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-tablero-y-tabla.html",
+  "handoffs": {
+    "01-tablero-y-tabla.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-11-07T08:54:32.490Z",
+      "startedAt": "2026-11-07T08:54:54.711Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/stakeholder-metrics.md",
+      "note": "T4 (role, invitation, sidebar) and T5 (metrics screen) in progress against contract v1"
+    }
+  }
+}

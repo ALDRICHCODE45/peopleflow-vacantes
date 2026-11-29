@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "03-filtros-por-grupo-en-el-encabezado.html",
+  "handoffs": {
+    "03-filtros-por-grupo-en-el-encabezado.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-29T06:59:10.095Z",
+      "startedAt": "2026-11-29T06:59:18.905Z",
+      "implementedAt": "2026-11-29T08:33:48.365Z",
+      "feature": "odd/tasks/vacantes-redesign.md",
+      "note": "Implementado en a4afe816 (tokens) y 644c3f10 (página), rama design/vacantes-redesign. Suite completa y build en verde.",
+      "previewUrl": "http://localhost:3000/vacantes"
+    }
+  }
+}
