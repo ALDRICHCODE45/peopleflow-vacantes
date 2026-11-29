@@ -28,6 +28,9 @@ Migrations on main go up to **00070**. The dev DB is at **70**.
   unless the user asks. Email preview program: `.scratch/notifications-demo-v2/design-preview/`.
 - Nothing is running: no API, Mailpit container stopped (not removed), test containers stopped.
 - Demo-data branches kept on purpose (dev only, never for main): `feat/live-demo-data`, `feat/rich-demo-data`.
+- Also kept: `feat/vacancy-team-production` (frontend commit bdcc5340 that removes the vacancy-team prototype flag in
+  production — «Prepared for the user's decision, not merged»: pending product decision). `backup/3a-30dcced7` is a
+  superseded pre-rewrite backup of the stakeholder 3a branch (feature already on main) — deletable.
 
 ## Pending — do not forget
 
