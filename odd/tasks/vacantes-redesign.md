@@ -32,7 +32,8 @@ Vacancy cards stay (the only part the user likes).
 | T1 | S6 | explore: UX research → design/vacantes-redesign/research.md | done |
 | T2 | S1–S4, S6 | worker: Playwright audit → design/vacantes-redesign/audit/audit.md | done |
 | T3 | S1–S6 | worker: 3 directions + system.md brand purple; canvas | done |
-| T4 | chosen | implementation (after the user picks) | |
+| T4a | S1 | brand purple ladder tokens in globals.css (light, dark, prefers-color-scheme) + system.md «proposed» → adopted | |
+| T4b | S1–S5 | /vacantes per artboard 03: brand header, modality segmented, 4 group popovers (live), applied chips, phone sheet with group tabs; page ends at the pager | |
 
 ## Log
 
@@ -67,3 +68,12 @@ Vacancy cards stay (the only part the user likes).
   shows the ladder. Worker recommendation: 01 (+ live «N vacantes» in popover footers from 03). Open points: «Ver N
   vacantes» needs an extra count request (no count-only endpoint/facet counts); live filtering assumes < ~1 s
   navigations; modality becomes single-choice (old multi work_mode URLs need a rule).
+- **L4** (2026-11-29) User picked direction 03 via the canvas handoff: «Implement the design artboard
+  design/vacantes-redesign/03-filtros-por-grupo-en-el-encabezado.html … Implement it in the project's real stack. Use
+  the artboard as the visual spec: map its parts to the project's existing components and styles, and do not copy the
+  artboard HTML verbatim. Take colors, typography, spacing, radius and shadows from design/system.md». Agent
+  decisions: every desktop group panel applies live (URL navigation, pagina reset, por_pagina kept), salary commits on
+  Enter/blur; the «N vacantes» line uses the current result total after each live apply (no count-only request);
+  phone sheet stays batch («Ver vacantes» applies the draft; no preview count since there is no count endpoint);
+  modality single-choice — a URL with several work_mode values canonicalizes to the first in canonical order.
+
