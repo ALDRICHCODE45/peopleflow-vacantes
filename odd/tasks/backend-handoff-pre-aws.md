@@ -29,8 +29,8 @@ Migrations on main go up to **00070**. The dev DB is at **70**.
 - Nothing is running: no API, Mailpit container stopped (not removed), test containers stopped.
 - Demo-data branches kept on purpose (dev only, never for main): `feat/live-demo-data`, `feat/rich-demo-data`.
 - Also kept: `feat/vacancy-team-production` (frontend commit bdcc5340 that removes the vacancy-team prototype flag in
-  production — «Prepared for the user's decision, not merged»: pending product decision). `backup/3a-30dcced7` is a
-  superseded pre-rewrite backup of the stakeholder 3a branch (feature already on main) — deletable.
+  production — «Prepared for the user's decision, not merged»: pending product decision). `backup/3a-30dcced7` (a
+  superseded pre-rewrite backup of the stakeholder 3a branch) was deleted by the frontend session on 2026-11-29.
 
 ## Pending — do not forget
 
