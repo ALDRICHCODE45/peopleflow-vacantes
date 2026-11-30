@@ -234,6 +234,7 @@ back automatically (see §8).
 | T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
 | T12 | S4, S6 | Speed up the CI frontend unit job (~25 min today: 729 files / ~12.6k tests run serially with `--no-file-parallelism` on a 4-core runner): shard with `vitest --shard=i/5` across a 5-job matrix (files stay serial inside each shard); target 5–7 min | inline | (this commit) |
 | T13 | S6 | Make `TestPublicGeoSearchIndexCapability` (cmd/api, from d47b1772) deterministic: on a near-empty disposable DB the planner may pick `vacancy_public_company_idx` instead of the asserted state/municipality index (seen in CI run 46375624274, passed in run 46355931464 and locally), so the plan-shape assertion is flaky | inline | (this commit) |
+| T14 | S4, S6 | Move Playwright e2e from ci.yml to its own e2e.yml so deploy-staging (workflow_run on ci) never waits for it | inline | (this commit) |
 | T11 | S1–S6 | Full staging documentation once the first automatic deploy works: architecture, runbooks, CI/CD flow, operations, cost, learning notes | inline | — |
 
 ## Log
@@ -279,3 +280,7 @@ back automatically (see §8).
   table, every estimate clamps to rows=1 and `vacancy_public_company_idx` ties/beats the state index (reproduced on 16.14 and
   16.16). Fix: the test seeds 256 projections in its rolled-back tx and ANALYZEs, so the asserted index wins on cost; assertion
   unchanged. CI Postgres pinned to `postgres:16.16` for deliberate upgrades (staging RDS is engine "16" with auto minor upgrades).
+- **L15** (2026-11-30): PR #1 merged (9b7bb0b5). The ci run on main waited 18+ min on the informational e2e job, so it was
+  cancelled after every required job had passed and deploy-staging was dispatched on main: run 46384665213 succeeded (OIDC,
+  build/push, task def, migrate, rolling deploy, smoke 200); the workflow_run deploy from the cancelled ci was skipped as
+  designed. User: «Si hermano, adelante» → T14.
