@@ -95,7 +95,7 @@ Terraform root calling the same modules with a different `.tfvars`.
 | Option B: ECS tasks in public subnets with public IPs, SG inbound only from the ALB | +~7 → **~79** |
 | Option C: NAT instance (`t4g.nano`, fck-nat AMI) | +~7 → **~79** |
 
-**OPEN — D1 egress.** The API needs outbound HTTPS (Cognito JWKS and GetUser, SES, ECR pulls, CloudWatch). Recommendation:
+**DECIDED (L9) — D1 egress: Option A (NAT Gateway).** Original analysis: The API needs outbound HTTPS (Cognito JWKS and GetUser, SES, ECR pulls, CloudWatch). Recommendation:
 **Option B** for staging: inside the budget, zero moving parts; tasks still accept traffic only from the ALB security group,
 and the DB stays private. The difference from prod (NAT) is the subnet type only, the app behaves the same. Option A is the most
 prod-faithful but exceeds ~USD 100; Option C is cheap but adds an instance to patch.
@@ -259,3 +259,7 @@ back automatically (see §8).
 - **L8** (2026-11-29, user asked «no deberia ser la rama main la rama de produccion?? y tener otra rama para staging?? […] dime las
   mejores practicas usadas en equipos de software engineering»): agent explained trunk-based + build once / promote the same
   artifact vs environment branches; user agreed («Perfecto hermano») and asked to record it → §Design 7b.
+- **L9** (2026-11-29, user): D1 egress decided — «la vdd creo que lo mejor es tener lo mas parecido a produccion, vamos con la
+  opcion de NAT GATEWAY por favor.» → `egress_mode = "nat_gateway"` (tasks in private subnets, one NAT). This knowingly exceeds
+  the S2 ceiling: ~USD 109/mo fixed + ~USD 2–5 usage, before tax. Bootstrap applied, its state migrated to the bucket, and
+  `peopleflow.tech` delegated to Route 53. GitHub environment `staging` created (deployment branches: `main` only).
