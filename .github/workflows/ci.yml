@@ -1,7 +1,7 @@
 # Continuous integration. No AWS access: every job runs on the GitHub runner,
 # integration tests use a disposable Postgres service container.
 # Required checks for merging into main: backend, backend-integration,
-# frontend, docker-image. e2e is informational until the known
+# frontend, frontend-unit (all shards), docker-image. e2e is informational until the known
 # vacantes.spec failures are fixed (odd/tasks/frontend-backlog.md).
 name: ci
 
@@ -70,7 +70,7 @@ jobs:
       - run: make test-integration-ci
 
   frontend:
-    name: frontend (lint, typecheck, unit, build)
+    name: frontend (lint, typecheck, build)
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -88,7 +88,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
       # Server env is validated when modules load, so the build needs values.
       # CI uses the documented local-preview profile (loopback http origins,
       # docs/local-production-preview.md) plus obviously fake Cognito/NextAuth
@@ -107,6 +106,32 @@ jobs:
           COGNITO_CLIENT_SECRET: ci-build-placeholder-not-a-secret
           COGNITO_ISSUER: https://cognito-idp.us-east-1.amazonaws.com/us-east-1_CIBUILD
           COGNITO_DOMAIN: https://ci-build.auth.us-east-1.amazoncognito.com
+
+  frontend-unit:
+    # ~12.6k Vitest tests in ~730 files: one serial run took ~25 min on a
+    # 4-core runner, so the suite is split into parallel shards (each keeps the
+    # project's serial --no-file-parallelism; only the files are divided).
+    name: frontend unit (shard ${{ matrix.shard }}/5)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test --shard=${{ matrix.shard }}/5
 
   e2e:
     name: frontend e2e (informational)
