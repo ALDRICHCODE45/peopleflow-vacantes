@@ -1,7 +1,8 @@
 # Company site media: disk or private S3
 
-Site images and hero videos use this selection. Candidate CV storage and `CV_STORAGE_ROOT`
-semantics are unchanged. The frontend always uses the API-relative capability URL
+Site images and hero videos use this selection. Candidate CV storage (`CV_STORAGE`,
+[candidate-cvs.md](candidate-cvs.md)) is selected separately; `CV_STORAGE=s3` requires
+`SITE_MEDIA_STORAGE=s3` because disk site media lives in `CV_STORAGE_ROOT`. The frontend always uses the API-relative capability URL
 `/v2/company-sites/media/{id}`, never an S3 URL or a presigned URL.
 
 ## Kinds and image rules
@@ -82,8 +83,9 @@ reconciliation keeps every key referenced by `company_site_media`.
 | `SITE_MEDIA_S3_ENDPOINT` | empty | Local/MinIO origin, e.g. `http://127.0.0.1:9000`; forbidden when `APP_ENV=production` |
 | `SITE_MEDIA_S3_FORCE_PATH_STYLE` | `false` | Optional boolean; use `true` for local MinIO |
 
-Disk mode reuses the existing private `CV_STORAGE_ROOT`. Without that root, media
-storage is disabled as before. S3 mode works independently of the CV root. S3-only
+Disk mode reuses the existing private `CV_STORAGE_ROOT` (CV disk mode). Without that
+root, media storage is disabled as before; with `CV_STORAGE=s3` startup refuses disk
+site media. S3 mode works independently of the CV root. S3-only
 settings in disk mode, missing bucket/region, malformed names/prefix/origin or a
 non-boolean path-style setting fail startup with a static, value-free error.
 Prefixes permit letters, digits, slash, underscore and hyphen (no leading slash,

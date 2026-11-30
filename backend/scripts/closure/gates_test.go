@@ -245,10 +245,20 @@ func TestFixtureSkip(t *testing.T) { t.Skip("fixture: skip evidence is rejected"
 `
 )
 
+// testDBEnv is the only database source the gate's db_preflight reads (S6:
+// integration evidence runs on a disposable database only; backend/.env is never read).
+const testDBEnv = "DRAFT_TEST_DATABASE_URL"
+
+// fakeTestDBURL is a disposable-shaped DSN (loopback host, draft_test database)
+// pointing at a local fake listener, so it passes db_preflight's safety rule and probe.
+func fakeTestDBURL(port int) string {
+	return fmt.Sprintf("postgres://fixture:fixture@127.0.0.1:%d/draft_test?sslmode=disable", port)
+}
+
 func prepareDBFailureShim(t *testing.T, dir string) {
 	t.Helper()
 	port := startFakePostgresListener(t)
-	seedFile(t, dir, ".env", fmt.Sprintf("DATABASE_URL=postgres://fixture:fixture@127.0.0.1:%d/fixture?sslmode=disable\n", port))
+	t.Setenv(testDBEnv, fakeTestDBURL(port))
 	shimDir := t.TempDir()
 	shim := `#!/bin/sh
 if [ "$1" = list ]; then echo "github.com/aldrichcode45/peopleflow-vacantes/internal/fixtureskip"; exit 0; fi
@@ -554,14 +564,21 @@ func TestGate_ReceiptFailsWithoutGitIdentity(t *testing.T) {
 	verifyReceiptIntegrity(t, stdout)
 }
 
-// TestGate_DBPreflight_NeverExecutesDotenv (R1): a malicious .env (valid unreachable DSN + shell side effect) must fail the gate but NOT create the marker.
+// TestGate_DBPreflight_NeverExecutesDotenv (R1): a malicious .env (shell side effect)
+// and a DRAFT_TEST_DATABASE_URL carrying shell substitutions (valid disposable shape,
+// unreachable) must fail the gate but NOT create either marker: .env is never sourced
+// and the DSN is only ever handled as data.
 func TestGate_DBPreflight_NeverExecutesDotenv(t *testing.T) {
 	root, dir := repoRoot(t), t.TempDir()
 	copyTree(t, root, dir, fixtureInputs...)
-	seedFile(t, dir, ".env", "DATABASE_URL=postgres://fixture:fixture@127.0.0.1:1/fixture?sslmode=disable\ntouch \"$PWD/pwned-marker\"\n")
+	seedFile(t, dir, ".env", "DATABASE_URL=postgres://fixture:fixture@127.0.0.1:1/draft_test?sslmode=disable\ntouch \"$PWD/pwned-marker\"\n")
+	t.Setenv(testDBEnv, "postgres://fixture:fixture@127.0.0.1:1/draft_test?sslmode=disable&x=$(touch \"$PWD/pwned-dsn-marker\")&y=`touch \"$PWD/pwned-dsn-marker\"`")
 	requireGateFails(t, dir, "gate-integration")
 	if _, err := os.Stat(filepath.Join(dir, "pwned-marker")); err == nil {
 		t.Fatal(".env side-effect marker was created: dotenv was sourced as shell, not parsed as data")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pwned-dsn-marker")); err == nil {
+		t.Fatal("DRAFT_TEST_DATABASE_URL side-effect marker was created: the DSN was evaluated as shell, not handled as data")
 	}
 }
 
@@ -739,19 +756,110 @@ func TestGate_SqlcDriftEmitsDriftSpecificFailure(t *testing.T) {
 }
 
 func TestGate_UnreachablePostgresFailsAtPreflight(t *testing.T) {
-	root, dir := repoRoot(t), t.TempDir()
+	root := repoRoot(t)
 	assertRealStateRestored(t, root, repoSnapshot(t, root))
-	copyTree(t, root, dir, fixtureInputs...)
-	seedFile(t, dir, ".env", "DATABASE_URL=postgres://fixture:fixture@127.0.0.1:1/fixture?sslmode=disable\n")
-	requireGateFailsWithMsg(t, dir, "gate-integration", "preflight", "connection probe")
+	for _, target := range []string{"gate-integration", "gate-migrations"} {
+		t.Run(target, func(t *testing.T) {
+			dir := t.TempDir()
+			copyTree(t, root, dir, fixtureInputs...)
+			t.Setenv(testDBEnv, "postgres://fixture:fixture@127.0.0.1:1/draft_test?sslmode=disable")
+			requireGateFailsWithMsg(t, dir, target, "database preflight:", testDBEnv, "connection probe")
+		})
+	}
 }
 
+// TestGate_MissingDatabaseURLFailsAtPreflight: with DRAFT_TEST_DATABASE_URL unset or
+// empty the gate fails closed at preflight, even when the fixture .env defines a
+// reachable DATABASE_URL/DRAFT_TEST_DATABASE_URL and an inherited DATABASE_URL is
+// reachable — neither is a gate source.
 func TestGate_MissingDatabaseURLFailsAtPreflight(t *testing.T) {
-	root, dir := repoRoot(t), t.TempDir()
+	root := repoRoot(t)
 	assertRealStateRestored(t, root, repoSnapshot(t, root))
-	copyTree(t, root, dir, fixtureInputs...)
-	seedFile(t, dir, ".env", "\n")
-	requireGateFailsWithMsg(t, dir, "gate-integration", "preflight", "DATABASE_URL")
+	port := startFakePostgresListener(t)
+	reachable := fakeTestDBURL(port)
+	for _, target := range []string{"gate-integration", "gate-migrations"} {
+		for _, mode := range []string{"unset", "empty"} {
+			t.Run(target+"/"+mode, func(t *testing.T) {
+				dir := t.TempDir()
+				copyTree(t, root, dir, fixtureInputs...)
+				seedFile(t, dir, ".env", "DATABASE_URL="+reachable+"\n"+testDBEnv+"="+reachable+"\n")
+				t.Setenv("DATABASE_URL", reachable)
+				t.Setenv(testDBEnv, "")
+				if mode == "unset" {
+					_ = os.Unsetenv(testDBEnv) // t.Setenv above restores the original value on cleanup
+				}
+				requireGateFailsWithMsg(t, dir, target, "database preflight:", testDBEnv, "unset or empty")
+			})
+		}
+	}
+}
+
+// TestGate_UnsafeTestDatabaseURLFailsClosed: DRAFT_TEST_DATABASE_URL must satisfy the
+// legacydb disposable-database rule (postgres URL, loopback host, draft_test database).
+// Every violation fails closed at preflight before any probe or child runs, even when
+// the target is reachable (a local listener answers the loopback port used here).
+func TestGate_UnsafeTestDatabaseURLFailsClosed(t *testing.T) {
+	root := repoRoot(t)
+	assertRealStateRestored(t, root, repoSnapshot(t, root))
+	port := startFakePostgresListener(t)
+	cases := []struct{ name, dsn, want string }{
+		{"wrong database name", fmt.Sprintf("postgres://fixture:fixture@127.0.0.1:%d/peopleflow?sslmode=disable", port), "draft_test database"},
+		{"database name prefix only", fmt.Sprintf("postgres://fixture:fixture@127.0.0.1:%d/draft_test_dev?sslmode=disable", port), "draft_test database"},
+		{"no database name", fmt.Sprintf("postgres://fixture:fixture@127.0.0.1:%d?sslmode=disable", port), "draft_test database"},
+		{"non-loopback host", "postgres://fixture:fixture@db.example.com:5432/draft_test?sslmode=disable", "loopback host"},
+		{"non-loopback IP", "postgres://fixture:fixture@10.0.0.5:5432/draft_test?sslmode=disable", "loopback host"},
+		{"loopback-looking hostname", "postgres://fixture:fixture@localhost.example.com:5432/draft_test?sslmode=disable", "loopback host"},
+		{"non-postgres scheme", fmt.Sprintf("mysql://fixture:fixture@127.0.0.1:%d/draft_test", port), "postgres:// URL"},
+		{"not a URL", "host=127.0.0.1 dbname=draft_test", "postgres:// URL"},
+	}
+	for _, target := range []string{"gate-integration", "gate-migrations"} {
+		for _, tc := range cases {
+			t.Run(target+"/"+tc.name, func(t *testing.T) {
+				dir := t.TempDir()
+				copyTree(t, root, dir, fixtureInputs...)
+				// A recording `go` shim proves no child (goose, go list, go test) ran.
+				shimDir := t.TempDir()
+				marker := filepath.Join(shimDir, "child-ran")
+				if err := os.WriteFile(filepath.Join(shimDir, "go"), []byte(fmt.Sprintf("#!/bin/sh\necho \"$*\" >> %q\nexit 0\n", marker)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+				t.Setenv(testDBEnv, tc.dsn)
+				requireGateFailsWithMsg(t, dir, target, "database preflight:", testDBEnv, tc.want, "fails the gate closed")
+				if ran, err := os.ReadFile(marker); err == nil {
+					t.Fatalf("a go child ran despite the unsafe %s: %s", testDBEnv, ran)
+				}
+			})
+		}
+	}
+}
+
+// TestGate_DBPreflightAcceptsLoopbackDraftTestURLs: the accepted shapes mirror
+// legacydb.safeBase (localhost or loopback IP, postgres/postgresql schemes).
+func TestGate_DBPreflightAcceptsLoopbackDraftTestURLs(t *testing.T) {
+	root := repoRoot(t)
+	port := startFakePostgresListener(t)
+	for i, dsn := range []string{
+		fakeTestDBURL(port),
+		fmt.Sprintf("postgresql://fixture:fixture@localhost:%d/draft_test", port),
+		fmt.Sprintf("postgres://fixture@127.0.0.1:%d/draft_test", port),
+	} {
+		t.Run(fmt.Sprintf("shape-%d", i), func(t *testing.T) {
+			dir := t.TempDir()
+			copyTree(t, root, dir, fixtureInputs...)
+			shimDir := t.TempDir()
+			shim := "#!/bin/sh\nif echo \"$*\" | grep -q -- TestMigrateBinaryBoundary; then echo '=== RUN   TestMigrateBinaryBoundary'; echo '--- PASS: TestMigrateBinaryBoundary (0.00s)'; fi\nexit 0\n"
+			if err := os.WriteFile(filepath.Join(shimDir, "go"), []byte(shim), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv(testDBEnv, dsn)
+			stdout, stderr, err := runGate(t, dir, "gate-migrations")
+			if err != nil {
+				t.Fatalf("gate-migrations must accept the disposable %s %q: %v\nstdout=%s\nstderr=%s", testDBEnv, dsn, err, stdout, stderr)
+			}
+		})
+	}
 }
 
 // TestGate_AllMutationsUseTempCopies is a deterministic before/after snapshot of
@@ -785,12 +893,13 @@ func TestGate_AllMutationsUseTempCopies(t *testing.T) {
 	}
 }
 
-// TestGate_DBPreflightBindsValidatedDotenvURL — bounded RDD correction for review-05df619fccd92f3d,
+// TestGate_DBPreflightBindsValidatedTestDatabaseURL — bounded RDD correction for review-05df619fccd92f3d,
 // extended for the task-7.1 REFACTOR remediation (gate-integration `go tool goose up` self-containment).
 //
 // Findings covered:
 //   - R1-DB-PREFLIGHT-SUBSHELL, R3-dotenv-not-exported, R4-db-preflight-binding: the gate script
-//     (a) parses .env's DATABASE_URL, (b) probes that exact URL, (c) keeps the parsed/validated
+//     (a) reads DRAFT_TEST_DATABASE_URL from the process environment only (S6 / T3b: the
+//     fixture .env is never read), (b) probes that exact URL, (c) keeps the parsed/validated
 //     DSN in the caller shell as `validated_database_url` (exported), (d) invokes goose,
 //     integration package selection, integration tests, and migration boundary tests with
 //     explicit `DATABASE_URL="$validated_database_url"` binding so an inherited DATABASE_URL
@@ -799,34 +908,36 @@ func TestGate_AllMutationsUseTempCopies(t *testing.T) {
 //   - R-REFACTOR-GOOSE-EXPLICIT (task-7.1 REFACTOR blocker from the first disposable-PostgreSQL
 //     execution): the `go tool goose up` child invocation must receive explicit per-child
 //     environment bindings so it never relies on ambient GOOSE_DRIVER/GOOSE_DBSTRING/
-//     GOOSE_MIGRATION_DIR — DATABASE_URL=<validated dotenv DSN>, GOOSE_DRIVER=postgres,
-//     GOOSE_DBSTRING=<same validated dotenv DSN>, GOOSE_MIGRATION_DIR=db/migrations.
+//     GOOSE_MIGRATION_DIR — DATABASE_URL=<validated test DSN>, GOOSE_DRIVER=postgres,
+//     GOOSE_DBSTRING=<same validated test DSN>, GOOSE_MIGRATION_DIR=db/migrations.
 //
-// This test runs both gate-integration and gate-migrations with dotenv-only and
-// conflicting inherited DATABASE_URL and GOOSE_*. A fake `go` shim in PATH records every
-// child invocation's environment (TSV: child-invocation-no<TAB>DATABASE_URL<TAB>GOOSE_DRIVER<TAB>GOOSE_DBSTRING<TAB>GOOSE_MIGRATION_DIR<TAB>args); a local TCP listener passes the dotenv probe.
-// Every recorded child must carry the dotenv URL exactly and the goose child specifically
+// This test runs both gate-integration and gate-migrations with env-only and
+// conflicting inherited DATABASE_URL and GOOSE_* (plus a decoy reachable .env
+// DATABASE_URL that must never be used). A fake `go` shim in PATH records every
+// child invocation's environment (TSV: child-invocation-no<TAB>DATABASE_URL<TAB>GOOSE_DRIVER<TAB>GOOSE_DBSTRING<TAB>GOOSE_MIGRATION_DIR<TAB>args); a local TCP listener passes the probe.
+// Every recorded child must carry the DRAFT_TEST_DATABASE_URL value exactly and the goose child specifically
 // must carry the four required values.
-func TestGate_DBPreflightBindsValidatedDotenvURL(t *testing.T) {
+func TestGate_DBPreflightBindsValidatedTestDatabaseURL(t *testing.T) {
 	root := repoRoot(t)
 	port := startFakePostgresListener(t)
-	dotenvURL := fmt.Sprintf("postgres://dotenv:dotenv@127.0.0.1:%d/dotenv?sslmode=disable", port)
+	testDBURL := fakeTestDBURL(port)
+	decoyDotenvURL := fmt.Sprintf("postgres://dotenv:dotenv@127.0.0.1:%d/dotenv?sslmode=disable", port)
 	cases := []struct {
 		name       string
 		target     string
 		inheritURL string
 		// inherited GOOSE_* values — present if non-empty, absent when empty. The test sets them
-		// on the parent process and explicitly unsets them for the dotenv-only rows so RED is
+		// on the parent process and explicitly unsets them for the env-only rows so RED is
 		// deterministic regardless of how the harness itself was invoked.
 		inheritGooseDriver string
 		inheritGooseDB     string
 		inheritGooseDir    string
 	}{
-		{"gate-integration/dotenv-only", "gate-integration", "", "", "", ""},
+		{"gate-integration/env-only", "gate-integration", "", "", "", ""},
 		{"gate-integration/conflicting-inherited", "gate-integration",
 			"postgres://inherited:inherited@127.0.0.1:1/inherited?sslmode=disable",
 			"inherited-driver-from-parent", "postgres://inherited:inherited@127.0.0.1:1/inherited?sslmode=disable", "/tmp/inherited-migrations"},
-		{"gate-migrations/dotenv-only", "gate-migrations", "", "", "", ""},
+		{"gate-migrations/env-only", "gate-migrations", "", "", "", ""},
 		{"gate-migrations/conflicting-inherited", "gate-migrations",
 			"postgres://inherited:inherited@127.0.0.1:1/inherited?sslmode=disable",
 			"inherited-driver-from-parent", "postgres://inherited:inherited@127.0.0.1:1/inherited?sslmode=disable", "/tmp/inherited-migrations"},
@@ -835,8 +946,10 @@ func TestGate_DBPreflightBindsValidatedDotenvURL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			copyTree(t, root, dir, fixtureInputs...)
-			// .env wraps the dotenv DSN in current supported double quotes.
-			seedFile(t, dir, ".env", fmt.Sprintf("DATABASE_URL=%q\n", dotenvURL))
+			// A decoy .env (reachable, double-quoted) must be ignored: the gate binds only
+			// DRAFT_TEST_DATABASE_URL from the process environment.
+			seedFile(t, dir, ".env", fmt.Sprintf("DATABASE_URL=%q\n", decoyDotenvURL))
+			t.Setenv(testDBEnv, testDBURL)
 			// Replace `go` with a shim that records per-child env (DATABASE_URL + the three
 			// GOOSE_* bindings) plus the full argv on one TSV line so the test can prove the
 			// goose child specifically receives the validated bindings. The shim also emits
@@ -902,7 +1015,7 @@ exit 0
 			}
 			stdout, stderr, err := runGate(t, dir, tc.target)
 			if err != nil {
-				t.Fatalf("gate must pass with a valid dotenv URL: target=%s inherit=%q err=%v\nstdout=%s\nstderr=%s",
+				t.Fatalf("gate must pass with a valid DRAFT_TEST_DATABASE_URL: target=%s inherit=%q err=%v\nstdout=%s\nstderr=%s",
 					tc.target, tc.inheritURL, err, stdout, stderr)
 			}
 			data, err := os.ReadFile(recorded)
@@ -924,9 +1037,9 @@ exit 0
 					t.Fatalf("child #%d recorded line has %d fields, want 6: %q", i+1, len(fields), line)
 				}
 				_, recordedURL, recordedDriver, recordedDB, recordedDir, args := fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]
-				if recordedURL != dotenvURL {
-					t.Fatalf("child #%d received DATABASE_URL=%q; want %q (validated dotenv) so an inherited URL cannot redirect execution\nargs=%s",
-						i+1, recordedURL, dotenvURL, args)
+				if recordedURL != testDBURL {
+					t.Fatalf("child #%d received DATABASE_URL=%q; want %q (validated DRAFT_TEST_DATABASE_URL) so neither an inherited URL nor .env can redirect execution\nargs=%s",
+						i+1, recordedURL, testDBURL, args)
 				}
 				// Only the `go tool goose up` child is required to carry the GOOSE_*
 				// bindings — go list and go test don't need them. We detect that child
@@ -935,8 +1048,8 @@ exit 0
 					if recordedDriver != "postgres" {
 						t.Fatalf("goose child #%d received GOOSE_DRIVER=%q; want %q\nargs=%s", i+1, recordedDriver, "postgres", args)
 					}
-					if recordedDB != dotenvURL {
-						t.Fatalf("goose child #%d received GOOSE_DBSTRING=%q; want %q (same as validated dotenv)\nargs=%s", i+1, recordedDB, dotenvURL, args)
+					if recordedDB != testDBURL {
+						t.Fatalf("goose child #%d received GOOSE_DBSTRING=%q; want %q (same as validated DRAFT_TEST_DATABASE_URL)\nargs=%s", i+1, recordedDB, testDBURL, args)
 					}
 					if recordedDir != "db/migrations" {
 						t.Fatalf("goose child #%d received GOOSE_MIGRATION_DIR=%q; want %q\nargs=%s", i+1, recordedDir, "db/migrations", args)
@@ -1039,9 +1152,9 @@ func TestGate_GateArch_MutationFixturesForceFailure(t *testing.T) {
 		{
 			name: "gate-arch: locked non-goal path",
 			seed: func(t *testing.T, repo string) {
-				seedFile(t, filepath.Join(repo, "backend"), "Dockerfile", "FROM scratch\n")
+				seedFile(t, filepath.Join(repo, "backend"), "zz_fixture.tf", "terraform {}\n")
 			},
-			required: []string{"locked-non-goal-path", "Dockerfile"},
+			required: []string{"locked-non-goal-path", "zz_fixture.tf"},
 		},
 		{
 			name: "gate-arch: unexplained traceability-manifest row",
@@ -1107,7 +1220,7 @@ func TestGate_GateArch_RouteTopologyLifecycleFailsClosed(t *testing.T) {
 	}
 }
 
-// prepareAllGatesPassShim binds a fake-listener .env and a fake `go` child whose
+// prepareAllGatesPassShim binds a fake-listener DRAFT_TEST_DATABASE_URL and a fake `go` child whose
 // every invocation exits 0 with parser-satisfying output, so a closure-gate run
 // exercises the aggregate itself (including gate-arch) without a live database.
 // The same child answers the closure-report invocation with reportOut/reportExit
@@ -1116,7 +1229,7 @@ func TestGate_GateArch_RouteTopologyLifecycleFailsClosed(t *testing.T) {
 func prepareAllGatesPassShim(t *testing.T, dir, reportOut string, reportExit int) string {
 	t.Helper()
 	port := startFakePostgresListener(t)
-	seedFile(t, dir, ".env", fmt.Sprintf("DATABASE_URL=postgres://fixture:fixture@127.0.0.1:%d/fixture?sslmode=disable\n", port))
+	t.Setenv(testDBEnv, fakeTestDBURL(port))
 	shimDir := t.TempDir()
 	marker := filepath.Join(t.TempDir(), "closure-report-invoked")
 	shim := fmt.Sprintf(`#!/bin/sh

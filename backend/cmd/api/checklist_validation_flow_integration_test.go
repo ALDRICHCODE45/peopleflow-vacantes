@@ -21,6 +21,7 @@ func checklistCriteriaBody(criteria ...string) string {
 
 func TestChecklistFlowVacancyRulesAndExactValidationFields(t *testing.T) {
 	h := newDraftFlowHarness(t)
+	draftFlowSeedGeoCatalog(t, h.pool) // location criteria validate against MX and its states
 	_, uid, sub := draftFlowNewPrincipal(t, h.pool, "active")
 	owner := h.actor(t, uid, sub)
 	q, open, a, b := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()

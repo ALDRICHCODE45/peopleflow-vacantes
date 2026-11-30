@@ -193,7 +193,7 @@ func TestFailureOutputIsStaticWhenTheTableIsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{nil, {"-execute"}} {
-		if code, out, stderr := callPurge(1000, args...); code != 1 || out != "" || stderr != "audit purge failed\n" {
+		if code, out, stderr := callPurge(1000, args...); code != 1 || out != "" || stderr != "audit purge failed: database connection or query failed\n" {
 			t.Fatalf("failure %q: %d %q %q", args, code, out, stderr)
 		}
 	}

@@ -1,0 +1,151 @@
+locals {
+  assign_public_ip_flag = module.network.assign_public_ip ? "ENABLED" : "DISABLED"
+  network_configuration = "awsvpcConfiguration={subnets=[${join(",", module.network.app_subnet_ids)}],securityGroups=[${module.api.task_security_group_id}],assignPublicIp=${local.assign_public_ip_flag}}"
+}
+
+output "name_servers" {
+  description = "Name servers of the domain_name subzone (informational: Terraform delegates them from parent_zone_name automatically)."
+  value       = module.dns.name_servers
+}
+
+output "alb_dns_name" {
+  description = "ALB DNS name."
+  value       = module.alb.dns_name
+}
+
+output "api_url" {
+  description = "Public API URL."
+  value       = local.api_url
+}
+
+output "app_url" {
+  description = "Public frontend URL."
+  value       = local.app_url
+}
+
+output "ecr_repository_url" {
+  description = "ECR repository URL for the backend image."
+  value       = module.ecr_api.repository_url
+}
+
+output "ecr_repository_name" {
+  description = "ECR repository name."
+  value       = module.ecr_api.repository_name
+}
+
+output "ecs_cluster_name" {
+  description = "ECS cluster name."
+  value       = module.cluster.cluster_name
+}
+
+output "ecs_service_name" {
+  description = "API ECS service name."
+  value       = module.api.service_name
+}
+
+output "ecs_task_family" {
+  description = "API task definition family."
+  value       = module.api.task_definition_family
+}
+
+output "ecs_container_name" {
+  description = "API container name."
+  value       = module.api.container_name
+}
+
+output "db_address" {
+  description = "RDS hostname (used to compose the db-app DSN)."
+  value       = module.db.address
+}
+
+output "db_app_dsn_template" {
+  description = "DSN shape stored under the dsn key of the db-app secret; replace PASSWORD (hex only, no URL escaping needed)."
+  value       = "postgres://${var.db_app_username}:PASSWORD@${module.db.address}:${module.db.port}/${module.db.db_name}?sslmode=require"
+}
+
+output "db_app_username" {
+  description = "API database role name (username key of the db-app secret)."
+  value       = var.db_app_username
+}
+
+output "db_master_secret_arn" {
+  description = "RDS-managed master credentials secret."
+  value       = module.db.master_user_secret_arn
+}
+
+output "secret_arns" {
+  description = "Secrets whose values the user sets once (infra/README.md)."
+  value = {
+    db_app                         = aws_secretsmanager_secret.db_app.arn
+    notifications_unsubscribe_keys = aws_secretsmanager_secret.notifications_unsubscribe_keys.arn
+    audit_proxy                    = aws_secretsmanager_secret.audit_proxy.arn
+    nextauth                       = aws_secretsmanager_secret.nextauth.arn
+  }
+}
+
+output "migrate_command" {
+  description = "Manual equivalent of the CD migrate step (uses the latest API task definition revision)."
+  value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${module.api.task_definition_family} --network-configuration '${local.network_configuration}' --overrides '{\"containerOverrides\":[{\"name\":\"${module.api.container_name}\",\"command\":[\"/app/migrate\",\"up\"]}]}' --started-by manual-migrate --query 'tasks[0].taskArn' --output text"
+}
+
+output "db_admin_command" {
+  description = "One-off task that creates the API database role (run once after setting the db-app secret)."
+  value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${aws_ecs_task_definition.db_admin.family} --network-configuration '${local.network_configuration}' --started-by manual-db-admin --query 'tasks[0].taskArn' --output text"
+}
+
+output "cognito_user_pool_id" {
+  description = "Staging Cognito user pool id."
+  value       = module.cognito.user_pool_id
+}
+
+output "cognito_web_client_id" {
+  description = "Cognito web app client id."
+  value       = module.cognito.web_client_id
+}
+
+output "cognito_issuer" {
+  description = "Cognito issuer URL."
+  value       = module.cognito.issuer
+}
+
+output "cognito_domain_url" {
+  description = "Cognito prefix domain URL (COGNITO_DOMAIN)."
+  value       = module.cognito.hosted_domain_url
+}
+
+output "cognito_web_client_secret" {
+  description = "Cognito web client secret (COGNITO_CLIENT_SECRET for Amplify). terraform output -raw cognito_web_client_secret"
+  value       = module.cognito.web_client_secret
+  sensitive   = true
+}
+
+output "amplify_app_id" {
+  description = "Amplify app id (empty when enable_amplify = false)."
+  value       = try(module.amplify[0].app_id, "")
+}
+
+output "amplify_environment_variables" {
+  description = "Non-secret Amplify variables (set them by hand when the app is created in the console)."
+  value       = local.amplify_environment_variables
+}
+
+output "alarm_topic_arn" {
+  description = "SNS topic receiving alarms."
+  value       = module.observability.alarm_topic_arn
+}
+
+output "github_environment_variables" {
+  description = "Variables for the GitHub environment \"staging\" used by deploy-staging.yml (plus AWS_DEPLOY_ROLE_ARN from infra/bootstrap)."
+  value = {
+    AWS_REGION           = var.aws_region
+    ECR_REPOSITORY       = module.ecr_api.repository_name
+    ECS_CLUSTER          = module.cluster.cluster_name
+    ECS_SERVICE          = module.api.service_name
+    ECS_TASK_FAMILY      = module.api.task_definition_family
+    ECS_CONTAINER_NAME   = module.api.container_name
+    ECS_SUBNETS          = join(",", module.network.app_subnet_ids)
+    ECS_SECURITY_GROUPS  = module.api.task_security_group_id
+    ECS_ASSIGN_PUBLIC_IP = local.assign_public_ip_flag
+    API_BASE_URL         = local.api_url
+  }
+}

@@ -1,0 +1,165 @@
+# Continuous deployment of the backend API to staging (ECS Fargate).
+#
+# Runs after CI succeeds on main, or by hand with an image tag to roll back or
+# redeploy. Authenticates to AWS through GitHub OIDC (no stored AWS keys).
+#
+# Configuration lives in the GitHub environment "staging" as variables
+# (values come from `terraform output` in infra/envs/staging):
+#   AWS_REGION              us-east-1
+#   AWS_DEPLOY_ROLE_ARN     gha-deploy-staging role ARN
+#   ECR_REPOSITORY          ECR repository name (not the URL)
+#   ECS_CLUSTER             cluster name
+#   ECS_SERVICE             API service name
+#   ECS_TASK_FAMILY         API task definition family
+#   ECS_CONTAINER_NAME      container name inside the task definition
+#   ECS_SUBNETS             comma-separated subnet ids for one-off tasks
+#   ECS_SECURITY_GROUPS     comma-separated security group ids for one-off tasks
+#   ECS_ASSIGN_PUBLIC_IP    ENABLED (egress_mode=public_subnets) or DISABLED
+#   API_BASE_URL            https://api.<domain>
+#
+# Order (design §7): build+push → new task definition → migrate (one-off) →
+# service update (circuit breaker rolls back) → smoke test.
+# Migrations are never rolled back automatically (design §8).
+name: deploy-staging
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Existing image tag (git SHA) to deploy; empty builds the current commit"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # workflow_run: only successful CI runs of a push to main in this repository
+    # (a fork PR from a branch named "main" would otherwise pass the branch filter).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    environment: staging
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - name: Resolve commit and image tag
+        id: ref
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          sha="${RUN_SHA:-$GITHUB_SHA}"
+          tag="${INPUT_TAG:-$sha}"
+          # The tag is reused in later scripts: accept only a git SHA.
+          if ! [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "image_tag must be a git SHA (7-40 lowercase hex chars)" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ -n "${INPUT_TAG:-}" ]; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - if: steps.ref.outputs.build == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        if: steps.ref.outputs.build == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.ref.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Register task definition with the new image
+        id: taskdef
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ steps.ref.outputs.tag }}
+          FAMILY: ${{ vars.ECS_TASK_FAMILY }}
+          CONTAINER: ${{ vars.ECS_CONTAINER_NAME }}
+        run: |
+          set -euo pipefail
+          aws ecr describe-images --repository-name "${{ vars.ECR_REPOSITORY }}" \
+            --image-ids imageTag="${{ steps.ref.outputs.tag }}" > /dev/null
+          aws ecs describe-task-definition --task-definition "$FAMILY" \
+            --query taskDefinition > current.json
+          jq --arg img "$IMAGE" --arg c "$CONTAINER" '
+            .containerDefinitions |= map(if .name == $c then .image = $img else . end)
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                  .compatibilities, .registeredAt, .registeredBy)' current.json > next.json
+          arn=$(aws ecs register-task-definition --cli-input-json file://next.json \
+            --query taskDefinition.taskDefinitionArn --output text)
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+
+      - name: Run database migrations (one-off task)
+        env:
+          TASKDEF: ${{ steps.taskdef.outputs.arn }}
+          CONTAINER: ${{ vars.ECS_CONTAINER_NAME }}
+        run: |
+          set -euo pipefail
+          net=$(jq -cn --arg s "${{ vars.ECS_SUBNETS }}" --arg g "${{ vars.ECS_SECURITY_GROUPS }}" \
+            --arg p "${{ vars.ECS_ASSIGN_PUBLIC_IP }}" \
+            '{awsvpcConfiguration:{subnets:($s|split(",")),securityGroups:($g|split(",")),assignPublicIp:$p}}')
+          overrides=$(jq -cn --arg c "$CONTAINER" '{containerOverrides:[{name:$c,command:["/app/migrate","up"]}]}')
+          task=$(aws ecs run-task --cluster "${{ vars.ECS_CLUSTER }}" --launch-type FARGATE \
+            --task-definition "$TASKDEF" --network-configuration "$net" --overrides "$overrides" \
+            --started-by "gha-migrate-${{ steps.ref.outputs.tag }}" \
+            --query 'tasks[0].taskArn' --output text)
+          echo "migrate task: $task"
+          aws ecs wait tasks-stopped --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$task"
+          code=$(aws ecs describe-tasks --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$task" \
+            --query "tasks[0].containers[?name=='$CONTAINER'].exitCode | [0]" --output text)
+          echo "migrate exit code: $code"
+          test "$code" = "0"
+
+      - name: Deploy API service
+        run: |
+          set -euo pipefail
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service "${{ vars.ECS_SERVICE }}" \
+            --task-definition "${{ steps.taskdef.outputs.arn }}" > /dev/null
+          aws ecs wait services-stable --cluster "${{ vars.ECS_CLUSTER }}" --services "${{ vars.ECS_SERVICE }}"
+          running=$(aws ecs describe-services --cluster "${{ vars.ECS_CLUSTER }}" --services "${{ vars.ECS_SERVICE }}" \
+            --query "services[0].deployments[?status=='PRIMARY'].taskDefinition | [0]" --output text)
+          echo "primary task definition: $running"
+          # The circuit breaker may have rolled back to the previous revision.
+          test "$running" = "${{ steps.taskdef.outputs.arn }}"
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 10); do
+            if curl -fsS --max-time 5 "${{ vars.API_BASE_URL }}/readyz"; then echo; exit 0; fi
+            sleep 6
+          done
+          echo "readyz did not answer 200" >&2
+          exit 1

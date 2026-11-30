@@ -302,6 +302,7 @@ func TestPsychometricAutoManualIntake(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = local.Close() })
 			h := newDraftFlowHarness(t, local)
+			draftFlowSeedGeoCatalog(t, h.pool) // the intake residence is MX/14/14039
 			company, uid, sub := draftFlowNewPrincipal(t, h.pool, "active")
 			actor := h.actor(t, uid, sub)
 			id := publicationFlowReady(t, h, actor)

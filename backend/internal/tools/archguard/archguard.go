@@ -19,7 +19,6 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -247,7 +246,9 @@ func CheckErrorCatalogUsage(files []SourceFile) []Violation {
 }
 
 // CheckNonGoals rejects newly introduced locked non-goal paths for this
-// closure: Docker, Terraform, workers, outbox, and deployment-resource paths.
+// closure: Terraform, workers, outbox, and deployment-resource paths. Docker
+// left the list when the AWS phase made the container image a goal
+// (odd/tasks/aws-phase-design.md T2): backend/Dockerfile ships the API.
 func CheckNonGoals(paths []string) []Violation {
 	var violations []Violation
 	for _, p := range paths {
@@ -268,10 +269,7 @@ func CheckNonGoals(paths []string) []Violation {
 // nonGoalRule returns the non-goal category a path belongs to, or "" when the
 // path is allowed. First match wins so a path yields at most one violation.
 func nonGoalRule(p string) string {
-	base := path.Base(p)
 	switch {
-	case strings.HasPrefix(base, "Dockerfile"):
-		return "docker"
 	case strings.HasSuffix(p, ".tf"):
 		return "terraform"
 	case containsSegment(p, "outbox"):

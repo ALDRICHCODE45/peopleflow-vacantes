@@ -1,0 +1,27 @@
+# Copy to staging.tfvars (git-ignored) and fill in. No secrets here: tokens go
+# through TF_VAR_* environment variables, secret values through Secrets Manager.
+
+aws_account_id    = "123456789012"
+aws_region        = "us-east-1"
+environment       = "staging"
+github_repository = "OWNER/peopleflow-vacantes"
+
+# S5: staging subzone, delegated automatically from the root zone that
+# infra/bootstrap owns (root_domain_name). Hosts: app./api.staging.peopleflow.tech.
+parent_zone_name = "peopleflow.tech"
+domain_name      = "staging.peopleflow.tech"
+
+# D1: public_subnets (Option B, ~USD 79/mo) or nat_gateway (Option A, ~USD 109/mo).
+egress_mode = "public_subnets"
+
+# 0 until the first image, the secret values and the first migration exist;
+# then 2 (infra/README.md). Keep api_image_tag at the deployed git SHA.
+api_desired_count = 0
+api_image_tag     = "bootstrap"
+
+cognito_domain_prefix = "peopleflow-staging"
+
+# true once you export TF_VAR_amplify_github_access_token for the creating apply.
+enable_amplify = false
+
+alarm_email = "alerts@example.com"

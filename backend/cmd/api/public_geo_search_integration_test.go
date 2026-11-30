@@ -200,6 +200,7 @@ func TestPublicGeoSearchIndexCapability(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	seedPublicSearchPlanStats(t, ctx, tx)
 	for _, tc := range []struct {
 		name, index string
 		params      db.SearchPublicJobsParams
@@ -220,6 +221,63 @@ func TestPublicGeoSearchIndexCapability(t *testing.T) {
 	// containment arm (the exact operator/type used by the generated query).
 	assertPublicSearchPlan(t, ctx, tx, `EXPLAIN SELECT id FROM vacancy_public_projections WHERE remote_scope_kind='countries' AND remote_countries @> ARRAY[$1::text::char(2)]`, []any{"MX"}, "vacancy_public_remote_countries_idx")
 }
+
+// seedPublicSearchPlanStats gives the planner representative statistics inside
+// the test's rolled-back transaction. On an empty (or analyzed-while-empty)
+// projection table every scan is clamped to rows=1, so a filter-only full scan
+// of the smallest index (vacancy_public_company_idx) ties with — and on some
+// autoanalyze timings beats — the state/municipality index, making the plan
+// assertion flaky. With 256 projections spread over 32 states x 4
+// municipalities of one company, `state_code = ANY('{14}')` selects ~3% and
+// `municipality_code = ANY('{14039}')` ~0.8% of the table, so the selective
+// predicate index is the clear choice while the assertion stays exact.
+// Both join inputs are analyzed so every branch of the plan (page and
+// bounded total) costs against the same representative sizes.
+// ANALYZE runs inside the transaction (it sees its own uncommitted rows); its
+// pg_statistic rows roll back with it. Only the in-place pg_class estimates
+// (relpages/reltuples) outlive the rollback, exactly as after any autoanalyze.
+func seedPublicSearchPlanStats(t *testing.T, ctx context.Context, tx pgx.Tx) {
+	t.Helper()
+	companyID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	sub := "plan-stats-" + userID.String()
+	for _, step := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO companies (id, name, rfc, industry_id, status) VALUES ($1, $2, $3, 'technology', 'active')`,
+			[]any{companyID, "Plan Stats " + companyID.String(), strings.ToUpper(strings.ReplaceAll(companyID.String(), "-", ""))}},
+		{`INSERT INTO users (id, cognito_sub, email, full_name, user_type) VALUES ($1, $2, $3, 'Plan Stats', 'recruiter')`,
+			[]any{userID, sub, sub + "@example.test"}},
+		{`INSERT INTO geo_countries(code,name_es,name_en) VALUES('MX','México','Mexico') ON CONFLICT DO NOTHING`, nil},
+		// States 01..32, municipalities sss036..sss039 (includes 14 / 14039).
+		{`INSERT INTO geo_states(country_code,code,name,abbreviation)
+		  SELECT 'MX', lpad(s::text,2,'0'), 'Plan State '||s, 'PS'||s FROM generate_series(1,32) s ON CONFLICT DO NOTHING`, nil},
+		{`INSERT INTO geo_municipalities(country_code,state_code,code,name)
+		  SELECT 'MX', lpad(s::text,2,'0'), lpad(s::text,2,'0')||lpad(m::text,3,'0'), 'Plan Municipality '||s||'-'||m
+		  FROM generate_series(1,32) s, generate_series(36,39) m ON CONFLICT DO NOTHING`, nil},
+		// Two published vacancies per municipality, through the real FK chain
+		// (job_drafts -> vacancy_processes -> vacancy_public_projections).
+		{`WITH g AS MATERIALIZED (
+		    SELECT gen_random_uuid() AS id, lpad(s::text,2,'0') AS st, lpad(s::text,2,'0')||lpad(m::text,3,'0') AS mu
+		    FROM generate_series(1,32) s, generate_series(36,39) m, generate_series(1,2) k),
+		  d AS (INSERT INTO job_drafts (id, company_id, created_by, fields) SELECT id, $1, $2, '\x'::bytea FROM g),
+		  v AS (INSERT INTO vacancy_processes (id, company_id, status, published_at, published_by) SELECT id, $1, 'published', now(), $2 FROM g)
+		  INSERT INTO vacancy_public_projections (id, company_id, title, description_plain, work_mode, work_schedule, contract_type,
+		    professional_area, benefits, published_at, source_draft_version, skills, screening_questions, requirements_profile,
+		    country_code, state_code, municipality_code)
+		  SELECT id, $1, 'Plan stats', 'Plan stats', 'onsite', 'full_time', 'indefinite', 'technology',
+		    '{"predefined":[],"custom":[]}'::jsonb, now(), 1, '{}'::text[], 0,
+		    '{"languages":[],"min_years_of_experience":null,"min_education_level":null,"accepts_in_progress_education":false}'::jsonb,
+		    'MX', st, mu
+		  FROM g`, []any{companyID, userID}},
+		{`ANALYZE vacancy_public_projections, vacancy_processes`, nil},
+	} {
+		if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
+			t.Fatalf("seed plan statistics: %v\n%s", err, step.sql)
+		}
+	}
+}
+
 func assertPublicSearchPlan(t *testing.T, ctx context.Context, tx pgx.Tx, sql string, args []any, index string) {
 	t.Helper()
 	rows, err := tx.Query(ctx, sql, args...)

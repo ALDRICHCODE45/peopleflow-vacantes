@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -28,12 +27,14 @@ import (
 	audithttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/http"
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
 	auditreads "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres/reads"
+	cvs "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/application/cvs"
 	candidatesusecases "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/application/usecases"
 	candidateshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http"
 	cvshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http/cvs"
 	candidatespostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/postgres"
 	cvspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/postgres/cvs"
 	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
+	cvss3 "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage/s3"
 	talentbaseapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/talentbase"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/usecases"
 	companyentities "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/entities"
@@ -141,7 +142,11 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
 	if err := run(); err != nil {
-		slog.Error("server failed", "code_class", "internal_error")
+		// AWS S6 observability: the one record CloudWatch keeps for a dead task
+		// names a bounded cause — a static class and an operator-safe reason
+		// (startup_failure.go), never the raw error text or an environment value.
+		failure := classifyStartupFailure(err)
+		slog.Error("server failed", "code_class", "internal_error", "classification", failure.class, "reason", failure.reason)
 		os.Exit(1)
 	}
 }
@@ -157,7 +162,7 @@ func run() error {
 	// IDENTITY_JWT_* config aborts startup (no deny-all fallback).
 	verifier, verifierErr := auth.NewVerifierConfigFromEnv(os.Getenv, auth.NewJWKSVerifier)
 	if verifierErr != nil {
-		return fmt.Errorf("identity verifier configuration: %w", verifierErr)
+		return configFailure("identity verifier configuration", verifierErr)
 	}
 	// run() owns the verifier: on every return path, Close cancels the
 	// verifier-owned JWKS lifecycle context and awaits in-flight refresh work.
@@ -168,7 +173,7 @@ func run() error {
 
 	identityConfig, err := runtimeconfig.LoadIdentityConfig(os.Getenv)
 	if err != nil {
-		return err
+		return configFailure("identity provider configuration", err)
 	}
 
 	// Root context cancelled on SIGINT/SIGTERM. This is the graceful shutdown trigger.
@@ -177,31 +182,33 @@ func run() error {
 
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		return errors.New("DATABASE_URL is required")
+		return staticFailure(startupClassDatabaseConfig, "DATABASE_URL is required", nil)
 	}
 
-	cvConfig, err := runtimeconfig.LoadCVConfig(os.Getenv)
+	cvConfig, err := runtimeconfig.LoadCVStorageConfig(os.Getenv)
 	if err != nil {
-		return err
+		// Config errors are static messages, never the raw environment values.
+		slog.Error("CV storage configuration invalid", "reason", err.Error())
+		return configFailure("CV storage configuration", err)
 	}
 
 	siteConfig, err := runtimeconfig.LoadSiteMediaConfig(os.Getenv)
 	if err != nil {
 		// Config errors are static messages, never the raw environment values.
 		slog.Error("site media configuration invalid", "reason", err.Error())
-		return err
+		return configFailure("site media configuration", err)
 	}
 
 	documentConfig, err := runtimeconfig.LoadDocumentStorageConfig(os.Getenv)
 	if err != nil {
 		// Config errors are static messages, never the raw environment values.
 		slog.Error("document storage configuration invalid", "reason", err.Error())
-		return err
+		return configFailure("document storage configuration", err)
 	}
 
 	trustedProxies, err := runtimeconfig.LoadTrustedProxyCIDRs(os.Getenv)
 	if err != nil {
-		return err
+		return configFailure("trusted proxy configuration", err)
 	}
 	// Unset means no forwarded client header is ever trusted (peer only).
 	auditProxySecret := runtimeconfig.LoadAuditProxySecret(os.Getenv)
@@ -210,7 +217,7 @@ func run() error {
 	if err != nil {
 		// Config errors are static messages, never the raw environment values.
 		slog.Error("notifications email configuration invalid", "reason", err.Error())
-		return err
+		return configFailure("notifications email configuration", err)
 	}
 	// notifications-v2 D13: only the mailer kind is logged, never another key.
 	slog.Info("notifications email", "mailer", string(notificationsEmail.Mailer), "deliveries", notificationsEmail.Enabled(),
@@ -222,26 +229,28 @@ func run() error {
 	notificationUnsubscribeSigner, err := newNotificationUnsubscribeSigner(notificationsEmail, nil)
 	if err != nil {
 		slog.Error("notifications unsubscribe keys invalid", "reason", err.Error())
-		return err
+		return staticFailure(startupClassConfig, "notifications unsubscribe keys invalid", err)
 	}
 
 	// Connection pool: pgx manages a set of reusable connections, not a single one.
+	// pgx errors echo the DSN (user, host, database), so only static reasons
+	// reach the terminal record.
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
-		return err
+		return staticFailure(startupClassDatabaseConfig, "DATABASE_URL could not be parsed", err)
 	}
 	defer pool.Close()
 
 	// Fail fast: prove we can reach Postgres before we start serving traffic.
 	if err := pool.Ping(ctx); err != nil {
-		return err
+		return staticFailure(startupClassDatabase, "database connection failed (ping)", err)
 	}
 	// notifications-v2 D12 / L13: the email sender is composed before any background loop starts, so a non-off mailer that
 	// cannot be fully composed (unsubscribe signer, renderer settings) refuses startup; nil with the mailer off (D13).
 	notificationSender, err := newNotificationSender(pool, notificationsEmail, notificationUnsubscribeSigner, slog.Default())
 	if err != nil {
 		slog.Error("notifications email sender configuration invalid", "reason", err.Error())
-		return err
+		return staticFailure(startupClassConfig, "notifications email sender configuration invalid", err)
 	}
 	slog.Info("connected to postgres")
 
@@ -312,25 +321,40 @@ func run() error {
 	candidateRepo := candidatespostgres.NewCandidateRepository(pool)
 	candidateService := candidatesusecases.NewCandidateService(candidateRepo, identityUserRepo, geography)
 	candidateHandler := candidateshttp.NewCandidateHandler(candidateService)
-	// An absent root disables only CV routes, after their usual identity gates.
+	// CV_STORAGE selects disk (CV_STORAGE_ROOT) or S3 (CV_S3_*). A disabled storage (disk without root) turns off only
+	// CV routes, after their usual identity gates.
 	var cvHandler *cvshttp.Handler
 	var siteStorage sitesapp.Storage
 	var movementStorage movementpostgres.Storage
 	var manualStorage manualCVStorage
-	if cvConfig.Root != "" {
-		privateCVStorage, err := cvstorage.NewLocal(cvConfig.Root)
+	var privateCVStorage cvs.Storage
+	switch {
+	case cvConfig.Mode == "s3":
+		// Site media is on S3 too (enforced by the config): there is no shared disk root.
+		s3CVStorage, err := cvss3.New(ctx, cvss3.Options{Bucket: cvConfig.Bucket, Region: cvConfig.Region, Prefix: cvConfig.Prefix, Endpoint: cvConfig.Endpoint, ForcePathStyle: cvConfig.ForcePathStyle})
 		if err != nil {
-			return errors.New("initialize private CV storage")
+			return staticFailure(startupClassStorage, "initialize private CV storage", err)
 		}
-		defer privateCVStorage.Close()
+		privateCVStorage = s3CVStorage
+	case cvConfig.Root != "":
+		localCVStorage, err := cvstorage.NewLocal(cvConfig.Root)
+		if err != nil {
+			return staticFailure(startupClassStorage, "initialize private CV storage", err)
+		}
+		defer localCVStorage.Close()
+		privateCVStorage = localCVStorage
 		// Disk-mode site media (images and hero videos) share the CV root and its flat 64-hex layout through their own
 		// adapter (streamed video writes, seekable reads); the CV reconciliation keeps every company_site_media key.
 		siteDisk, err := sitesdisk.New(cvConfig.Root)
 		if err != nil {
-			return errors.New("initialize site media storage")
+			return staticFailure(startupClassStorage, "initialize site media storage", err)
 		}
 		defer siteDisk.Close()
 		siteStorage = siteDisk
+	}
+	// Explicit allowlist; never log the root, the SDK config, endpoint or credentials.
+	slog.Info("CV storage", "enabled", cvConfig.Enabled(), "mode", cvConfig.Mode, "bucket", cvConfig.Bucket, "region", cvConfig.Region, "prefix", cvConfig.Prefix)
+	if privateCVStorage != nil {
 		movementStorage = privateCVStorage
 		manualStorage = manualCVStorage{local: privateCVStorage}
 		cvHandler = cvshttp.NewHandler(cvspostgres.NewLibrary(pool, privateCVStorage), draftjson.Decode)
@@ -338,7 +362,7 @@ func run() error {
 	if siteConfig.Mode == "s3" {
 		siteStorage, err = sitess3.New(ctx, sitess3.Options{Bucket: siteConfig.Bucket, Region: siteConfig.Region, Prefix: siteConfig.Prefix, Endpoint: siteConfig.Endpoint, ForcePathStyle: siteConfig.ForcePathStyle})
 		if err != nil {
-			return err
+			return staticFailure(startupClassStorage, "initialize site media storage", err)
 		}
 	}
 	// Explicit allowlist; never log the SDK config, endpoint or credentials.
@@ -348,7 +372,7 @@ func run() error {
 	// slices) answer 503 document_storage_unavailable while it is nil.
 	documentStorage, closeDocumentStorage, err := newDocumentStorage(ctx, documentConfig)
 	if err != nil {
-		return err
+		return staticFailure(startupClassStorage, "initialize document storage", err)
 	}
 	defer closeDocumentStorage()
 	// Q8: reconcile once at startup and then every 24 h, one instance at a time (advisory lock). Stopped, and waited for, on
@@ -523,14 +547,17 @@ func run() error {
 	// deadline, and force-closes only if the drain deadline expires.
 	srv, err := server.New(cfg, r)
 	if err != nil {
-		return err
+		return configFailure("server configuration", err)
 	}
 	// Task 6.3 (ws6c-3a): one structured startup event with an explicit
 	// non-secret allowlist (address, effective timeouts, enforced JSON body
 	// cap), after server.New validates the config and before server.Run.
 	// Replaces the former addr-only slog.Info("listening", ...) record.
 	logStartupConfig(slog.Default(), cfg, startupMaxJSONBodyBytes)
-	return server.Run(ctx, srv, cfg.DrainTimeout)
+	if err := server.Run(ctx, srv, cfg.DrainTimeout); err != nil {
+		return serverRunFailure(err)
+	}
+	return nil
 }
 
 // startupMaxJSONBodyBytes is the currently enforced 1 MiB JSON request-body

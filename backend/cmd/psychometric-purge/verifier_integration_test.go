@@ -47,7 +47,7 @@ func TestPurgeVerifierLockedAndFailure(t *testing.T) {
 		t.Fatalf("dry: %d %q %q", code, out, stderr)
 	}
 	if code, out, stderr := callPurge("-execute"); code != 1 ||
-		out != "" || stderr != "psychometric purge failed\n" {
+		out != "" || stderr != "psychometric purge failed: database connection or query failed\n" {
 		t.Fatalf("failure: %d %q %q", code, out, stderr)
 	}
 	if snapshot(t, p, "") != before {

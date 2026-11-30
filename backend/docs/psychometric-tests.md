@@ -403,9 +403,12 @@ Both modes print only aggregate counts, one `table=count` line for
 `psychometric_answer_events`, `psychometric_consents`, `psychometric_results`
 and `psychometric_comparisons`, in that order. Invitation counts mean **scrubbed
 tombstones**, not deleted invitation rows. No IDs, tokens, answers or PII are
-printed. Success exits 0; configuration/database failures exit 1 with only
-`psychometric purge failed` on stderr. Invalid arguments use the same static
-failure; `-help` prints usage without connecting.
+printed. Success exits 0; configuration/database failures exit 1 with one
+stderr line `psychometric purge failed: <stage>`, where `<stage>` is a fixed
+literal (`invalid arguments`, `DATABASE_URL is required`, `DATABASE_URL could
+not be parsed`, `database pool could not be created`, `database connection or
+query failed`, `output write failed`) and never driver text, the DSN or an
+argument value; `-help` prints usage without connecting.
 
 The database wall clock determines eligibility: finite, non-NULL `purge_after`
 **at or before** that clock. Future, NULL and non-finite deadlines are untouched.

@@ -22,23 +22,46 @@ try:
     socket.create_connection((s.hostname, s.port or 5432), timeout=3).close()
 except Exception: sys.exit(1)' 2>/dev/null
 }
-# db_preflight: missing/empty DATABASE_URL or unreachable DSN fails closed (design §9).
+# db_safety: the same disposable-database rule as internal/testsupport/legacydb
+# (safeBase): a postgres:// or postgresql:// URL on a loopback host (localhost or
+# a loopback IP) naming the draft_test database. DSN on stdin, parsed as data;
+# prints the violated rule and exits non-zero (fail closed) otherwise.
+db_safety() {
+  printf '%s' "$DATABASE_URL" | python3 -c 'import sys,ipaddress
+from urllib.parse import urlsplit
+try:
+    s = urlsplit(sys.stdin.read())
+    host = s.hostname
+except Exception:
+    print("must be a postgres:// URL"); sys.exit(1)
+if s.scheme not in ("postgres", "postgresql"):
+    print("must be a postgres:// URL"); sys.exit(1)
+if s.path.lstrip("/") != "draft_test":
+    print("must name the draft_test database"); sys.exit(1)
+def loopback(h):
+    if h == "localhost": return True
+    try: return ipaddress.ip_address(h).is_loopback
+    except ValueError: return False
+if not host or not loopback(host):
+    print("must point at a loopback host"); sys.exit(1)' 2>/dev/null
+}
+# db_preflight (design §9, S6 "every integration test runs on a disposable DB only"):
+# the gate database comes ONLY from DRAFT_TEST_DATABASE_URL in the process
+# environment — backend/.env (the developer database) is never read, sourced, or
+# executed, and an inherited DATABASE_URL/GOOSE_* is ignored. Unset/empty, a URL
+# that is not a loopback draft_test database, or an unreachable DSN fails closed.
 # When called directly (not in a sed pipeline), the validated DSN remains in the
 # caller shell via `validated_database_url`, which is exported so goose, integration
 # package selection/tests, and migration-boundary tests can bind it explicitly.
 db_preflight() {
-  if [ ! -f .env ]; then echo "database preflight: backend/.env is required; missing DATABASE_URL fails the gate"; return 1; fi
-  envline="$(grep -m1 '^DATABASE_URL=' .env || true)"
-  DATABASE_URL="${envline#DATABASE_URL=}"
-  case "$DATABASE_URL" in
-    \"*\") DATABASE_URL="${DATABASE_URL#\"}"; DATABASE_URL="${DATABASE_URL%\"}" ;;
-    \'*\') DATABASE_URL="${DATABASE_URL#\'}"; DATABASE_URL="${DATABASE_URL%\'}" ;;
-  esac
-  [ -n "$DATABASE_URL" ] || { echo "database preflight: backend/.env must define a non-empty DATABASE_URL; missing DATABASE_URL fails the gate"; return 1; }
-  db_probe || { echo "database preflight: DATABASE_URL failed the connection probe (unreachable or malformed); fails the gate closed"; return 1; }
+  DATABASE_URL="${DRAFT_TEST_DATABASE_URL:-}"
+  [ -n "$DATABASE_URL" ] || { echo "database preflight: DRAFT_TEST_DATABASE_URL must be set to a disposable loopback draft_test database (backend/.env is never read); unset or empty fails the gate"; return 1; }
+  local unsafe
+  unsafe="$(db_safety)" || { echo "database preflight: DRAFT_TEST_DATABASE_URL ${unsafe:-failed the disposable-database check} (loopback draft_test only); fails the gate closed"; return 1; }
+  db_probe || { echo "database preflight: DRAFT_TEST_DATABASE_URL failed the connection probe (unreachable or malformed); fails the gate closed"; return 1; }
   validated_database_url="$DATABASE_URL"
   export validated_database_url
-  echo "database preflight: validated dotenv DATABASE_URL bound to goose/integration/migration children"
+  echo "database preflight: validated DRAFT_TEST_DATABASE_URL bound as DATABASE_URL to goose/integration/migration children"
 }
 check_command=$(case "$gate" in
     gate-build)       printf 'go build ./...' ;;
@@ -80,14 +103,14 @@ run_check() {
       # Bind the goose driver's per-child env explicitly so `go tool goose up` is
       # self-contained: a missing or inherited GOOSE_DRIVER/GOOSE_DBSTRING/
       # GOOSE_MIGRATION_DIR prints usage and exits non-zero. DATABASE_URL +
-      # GOOSE_DBSTRING both carry the validated dotenv DSN.
+      # GOOSE_DBSTRING both carry the validated DRAFT_TEST_DATABASE_URL DSN.
       DATABASE_URL="$validated_database_url" GOOSE_DRIVER=postgres GOOSE_DBSTRING="$validated_database_url" GOOSE_MIGRATION_DIR=db/migrations go tool goose up || return 1
       local pkgs; pkgs="$(DATABASE_URL="$validated_database_url" go list -tags=integration -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...)" || { echo "integration package selection failed"; return 1; }
       [ -n "$pkgs" ] || { echo "no integration test-bearing packages found"; return 1; }
-      DATABASE_URL="$validated_database_url" go test -tags=integration -p 1 -count=1 -json $pkgs ;;
+      DRAFT_TEST_DATABASE_URL="$validated_database_url" DATABASE_URL="$validated_database_url" go test -tags=integration -p 1 -count=1 -json $pkgs ;;
     gate-migrations)
       db_preflight >&2 || return 1
-      DATABASE_URL="$validated_database_url" go test -tags=integration -p 1 -count=1 -v -run '^TestMigrateBinaryBoundary$' ./cmd/migrate || return 1
+      DRAFT_TEST_DATABASE_URL="$validated_database_url" DATABASE_URL="$validated_database_url" go test -tags=integration -p 1 -count=1 -v -run '^TestMigrateBinaryBoundary$' ./cmd/migrate || return 1
       local mig_runs mig_passes
       mig_runs="$(grep -c '^=== RUN   TestMigrateBinaryBoundary$' "$out_file")"; mig_passes="$(grep -c '^--- PASS: TestMigrateBinaryBoundary (' "$out_file")"
       [ "$mig_runs" -eq 1 ] && [ "$mig_passes" -eq 1 ] || { echo "gate-migrations: boundary test lifecycle check failed — TestMigrateBinaryBoundary absent, skipped, or not run exactly once"; return 1; } ;;

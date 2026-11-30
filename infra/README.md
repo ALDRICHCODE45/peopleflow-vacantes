@@ -1,0 +1,275 @@
+# PeopleFlow infrastructure (Terraform)
+
+Design and decisions: `odd/tasks/aws-phase-design.md`. Costs: §3 there (staging ≈ USD 79/mo with
+`egress_mode = "public_subnets"`, ≈ USD 109/mo with `nat_gateway`).
+
+Agents only write and validate this code offline. **You** run every command below, with your own AWS
+credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwise.
+
+| Root | What it does | State |
+|---|---|---|
+| `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default), root Route 53 zone `peopleflow.tech` (`prevent_destroy`) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
+| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms | S3 `envs/staging/terraform.tfstate` |
+| `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
+
+Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
+(staging, `peopleflow.tech` + `staging.peopleflow.tech` → `app.staging.peopleflow.tech`,
+`api.staging.peopleflow.tech`), `egress_mode` (D1, OPEN: `public_subnets` or `nat_gateway`).
+Names follow `peopleflow-<env>-*`; the bootstrap deploy role is scoped to that convention.
+
+Prerequisites: Terraform >= 1.10, AWS CLI v2, `jq`, `openssl`, Docker with buildx.
+
+## 1. Bootstrap (once)
+
+```sh
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars      # account id, owner/repo, root_domain_name
+terraform init
+terraform plan -out=bootstrap.tfplan
+terraform apply bootstrap.tfplan
+terraform output                                  # state_bucket_name, deploy_staging_role_arn
+terraform output root_zone_name_servers           # (a) the 4 Route 53 NS for the registrar
+cd ../..
+```
+
+If the account already has a GitHub OIDC provider, set `create_oidc_provider = false`.
+
+**(a)** This apply creates the long-lived public hosted zone `peopleflow.tech` (`root_domain_name`)
+with `prevent_destroy`; it never goes away with an environment. Nothing resolves through it yet: the
+registrar still points at Cloudflare until step 2c.
+
+## 2. Domain and DNS: move `peopleflow.tech` to Route 53 (once)
+
+Layout: the root zone `peopleflow.tech` belongs to `bootstrap/`; each environment owns a subzone
+(`staging.peopleflow.tech`) that its own apply delegates from the root zone with an NS record.
+Production will later use the root zone directly.
+
+### 2b. BEFORE touching the registrar: recreate the records that must survive
+
+Today the authoritative DNS for `peopleflow.tech` is Cloudflare. The moment the registrar points to
+Route 53, **only what exists in the Route 53 root zone resolves**; any Cloudflare record not copied
+disappears (web, mail, verification TXT records, etc.).
+
+Inventory taken 2026-11-29 from Cloudflare (17 records). **Nothing needs to be recreated in Route 53.**
+
+| Name | Type | Value | Keep? | Notes |
+|---|---|---|---|---|
+| `peopleflow.tech` | A | VPS (proxied) | No | Old internal app; it moved to `app.trustpeople.company`. |
+| `www` | CNAME | `peopleflow.tech` (proxied) | No | Same as above. |
+| `server` | A | VPS (proxied) | No | Dokploy panel; moved to `server.trustpeople.company` before the switch. |
+| `peopleflow.tech` | CAA ×14 | letsencrypt, pki.goog, digicert, … | **No** | Added by Cloudflare for its own certificates. They omit `amazon.com`, so copying them would block ACM. |
+| `peopleflow.tech` | NS ×2 | `ns1/ns2.dns-parking.com` | No | Hostinger parking leftovers. |
+
+No MX/TXT records (no mail on this domain) and no DNSSEC (no DS record at the registrar).
+
+Notes while copying:
+
+- Cloudflare **proxied** records (orange cloud) resolve to Cloudflare IPs; in Route 53 use the real
+  origin value (or decide the service stays behind Cloudflare and keep a CNAME to it).
+- Copy mail records exactly (MX, SPF `TXT`, DKIM, DMARC `_dmarc`) or mail delivery breaks.
+- Do not copy NS/SOA of the apex (Route 53 manages its own), and do not create a `staging` record
+  in the root zone: staging's apply creates that NS delegation.
+- If DNSSEC is enabled for the domain (DS record at Hostinger, signed by Cloudflare), remove the DS
+  record at the registrar and wait for its TTL **before** step 2c, or the domain stops resolving.
+
+Create the records in the root zone (`terraform -chdir=infra/bootstrap output -raw root_zone_id`),
+by console or `aws route53 change-resource-record-sets`, and compare each one against Cloudflare:
+
+```sh
+NS1=$(terraform -chdir=infra/bootstrap output -json root_zone_name_servers | jq -r '.[0]')
+dig <name> <type> @"$NS1" +short      # Route 53 answer, before the switch
+dig <name> <type> +short               # current public answer (Cloudflare)
+```
+
+### 2c. Replace the name servers at Hostinger
+
+In Hostinger (registrar) → domain `peopleflow.tech` → *Nameservers* → custom name servers: replace
+the Cloudflare name servers with the four values of `root_zone_name_servers` (without trailing dot).
+The change propagates within minutes to ~48 h (the `.tech` NS TTL).
+
+### 2d. Verify the delegation
+
+```sh
+dig NS peopleflow.tech +short                   # must list the 4 awsdns name servers
+dig NS peopleflow.tech @"$NS1" +short           # Route 53 answers authoritatively for the zone
+```
+
+Do not continue to step 3 until the public answer (first command) shows only the Route 53 name
+servers: the staging certificate validation resolves through this delegation.
+
+## 3. Staging: full apply (API at 0 tasks)
+
+```sh
+cd infra/envs/staging
+cp backend.hcl.example backend.hcl                # bucket = state_bucket_name from step 1
+cp staging.tfvars.example staging.tfvars          # account id, owner/repo, parent_zone_name, domain_name, alarm_email
+terraform init -backend-config=backend.hcl
+```
+
+Keep `api_desired_count = 0` in `staging.tfvars` for now.
+
+```sh
+terraform plan -var-file=staging.tfvars -out=staging.tfplan
+terraform apply staging.tfplan
+```
+
+**(e)** This apply creates the subzone `staging.peopleflow.tech`, writes its NS delegation into the
+root zone (`aws_route53_record.delegation`, TTL 300) and validates the ACM certificate for
+`staging.peopleflow.tech` + `*.staging.peopleflow.tech` (covers `app.` and `api.`) in the same run.
+No `-target` step and no manual delegation are needed anymore: both zones are in the same account,
+so Terraform creates the NS record itself and `aws_acm_certificate_validation` keeps polling until
+the validation record resolves. If the apply times out on the certificate validation, step 2d was
+not complete; fix the delegation and re-run the apply. Check afterwards (informational,
+`terraform output name_servers`):
+
+```sh
+dig NS staging.peopleflow.tech +short
+```
+
+Confirm the SNS subscription e-mail sent to `alarm_email`. Until step 6 the nightly purges fail
+(no image yet) and the failed-task rule e-mails you; that is expected.
+
+## 4. Secret values (once; never stored in Terraform state)
+
+```sh
+S() { terraform output -json secret_arns | jq -r ".$1"; }
+
+printf 'k1:%s' "$(openssl rand -base64 32)" | aws secretsmanager put-secret-value \
+  --secret-id "$(S notifications_unsubscribe_keys)" --secret-string file:///dev/stdin
+openssl rand -hex 32 | tr -d '\n' | aws secretsmanager put-secret-value \
+  --secret-id "$(S audit_proxy)" --secret-string file:///dev/stdin
+openssl rand -base64 32 | tr -d '\n' | aws secretsmanager put-secret-value \
+  --secret-id "$(S nextauth)" --secret-string file:///dev/stdin
+```
+
+### Database role and DSN
+
+The API reads one DSN from `DATABASE_URL`. The RDS-managed master secret only holds JSON
+username/password and RDS rotates it, so the API uses its own role (`peopleflow_app`, database owner)
+whose **composed DSN** you store once in the `db-app` secret. The password is generated locally and
+goes straight to Secrets Manager:
+
+```sh
+PW=$(openssl rand -hex 32)
+jq -n --arg u "$(terraform output -raw db_app_username)" --arg pw "$PW" \
+      --arg dsn "$(terraform output -raw db_app_dsn_template)" \
+      '{username: $u, password: $pw, dsn: ($dsn | sub("PASSWORD"; $pw))}' \
+  | aws secretsmanager put-secret-value --secret-id "$(S db_app)" --secret-string file:///dev/stdin
+unset PW
+```
+
+Create the role with the one-off `db-admin` task (psql, reads the master and db-app secrets from its
+environment; idempotent, re-run it after changing the password):
+
+```sh
+CLUSTER=$(terraform output -raw ecs_cluster_name)
+TASK=$(eval "$(terraform output -raw db_admin_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+```
+
+Logs: CloudWatch `/peopleflow/staging/jobs`, stream prefix `db-admin`.
+
+## 5. First image
+
+```sh
+SHA=$(git rev-parse HEAD)
+REPO=$(terraform output -raw ecr_repository_url)
+aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
+docker buildx build --platform linux/arm64 -t "$REPO:$SHA" --push ../../../backend
+```
+
+Set `api_image_tag = "<SHA>"` in `staging.tfvars` (still `api_desired_count = 0`), then
+`terraform apply -var-file=staging.tfvars`.
+
+## 6. First migration, then start the API
+
+```sh
+CLUSTER=$(terraform output -raw ecs_cluster_name)
+TASK=$(eval "$(terraform output -raw migrate_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+```
+
+The ECS service ignores `task_definition` changes (CD owns which revision runs), so it still points
+at the first revision (`:bootstrap`, an image that never existed). Point it at the latest revision and
+start it in one call, then record the count in `staging.tfvars` so Terraform does not scale it back:
+
+```sh
+aws ecs update-service --cluster "$CLUSTER" --service api \
+  --task-definition "$(terraform output -raw ecs_task_family)" --desired-count 2 \
+  --query 'service.taskDefinition' --output text
+aws ecs wait services-stable --cluster "$CLUSTER" --services api
+curl -fsS "$(terraform output -raw api_url)/readyz"
+```
+
+Then set `api_desired_count = 2` in `staging.tfvars`; `terraform plan -var-file=staging.tfvars` must
+report no changes.
+
+## 7. CD (GitHub Actions)
+
+Create the GitHub environment `staging` (repo *Settings → Environments*) and protect it:
+
+- **Deployment branches and tags: Selected branches → `main` only.** Required: the deploy role trusts
+  the OIDC subject `repo:<owner>/<repo>:environment:staging`, so any job that may enter this
+  environment can assume `gha-deploy-staging`; the branch rule is what limits that to `main`.
+- **Required reviewers** (recommended) so each deploy waits for a human approval.
+
+Then add the variables from
+`terraform output -json github_environment_variables` plus `AWS_DEPLOY_ROLE_ARN`
+(`terraform -chdir=../../bootstrap output -raw deploy_staging_role_arn`). From then on
+`deploy-staging.yml` builds, registers revisions, migrates and deploys. When you change task settings
+in Terraform, first set `api_image_tag` to the SHA currently deployed (Terraform registers its own
+revision with that image; the service ignores task-definition drift).
+
+## 8. Frontend (Amplify)
+
+Option A (Terraform): create the GitHub personal access token described in the Amplify guide
+"Setting up the Amplify GitHub App for AWS CloudFormation, CLI, and SDK deployments" (Amplify uses it
+once to install its GitHub App), set `enable_amplify = true` in `staging.tfvars`, then
+
+```sh
+export TF_VAR_amplify_github_access_token=<token>   # only for this apply; revoke afterwards
+terraform apply -var-file=staging.tfvars
+unset TF_VAR_amplify_github_access_token
+```
+
+Option B (console, no token): Amplify → *Create new app* → GitHub → this repo, branch `main`,
+monorepo root `frontend`, and the variables from `terraform output amplify_environment_variables`
+(also add `AMPLIFY_MONOREPO_APP_ROOT=frontend`); map `app.<domain_name>` under *Custom domains*.
+Keep `enable_amplify = false` in that case.
+
+Either way, set the secret branch variables (`S` is the helper from step 4) (Terraform ignores branch variables), then rebuild:
+
+```sh
+APP_ID=<amplify app id>
+G() { aws secretsmanager get-secret-value --secret-id "$(S "$1")" --query SecretString --output text; }
+aws amplify update-branch --app-id "$APP_ID" --branch-name main --environment-variables \
+  "NEXTAUTH_SECRET=$(G nextauth),AUDIT_PROXY_SECRET=$(G audit_proxy),COGNITO_CLIENT_SECRET=$(terraform output -raw cognito_web_client_secret)" > /dev/null
+aws amplify start-job --app-id "$APP_ID" --branch-name main --job-type RELEASE
+```
+
+Finally set `staging_amplify_app_id = "<APP_ID>"` in `bootstrap/terraform.tfvars` and re-apply the
+bootstrap so `gha-deploy-staging` can only start jobs on that app.
+
+## Open TODOs
+
+- **DSN**: the composed-DSN secret is a manual step (§4). Alternative: the API builds the DSN from parts
+  (host/port/db env + username/password secret keys), which would remove the `dsn` key.
+- **Least-privilege DB role**: `migrate` runs on the API task definition, so the API role owns the
+  schema. Splitting migrator/app roles needs a separate migrate task family or a migrate-only DSN env.
+- **Container health check** `/healthz`: the distroless image has no shell/curl; needs an
+  `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
+- **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
+  version floor is Terraform >= 1.11.
+- App work from design §12: SES mailer (T8; Cognito uses its default sender meanwhile), Cognito post-confirmation Lambda
+  (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
+- Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
+- DB TLS uses `sslmode=require` (encrypted, no CA verification: the image has no RDS CA bundle).
+- `gha-ci-plan` is not created unless `create_ci_plan_role = true` (bootstrap). When enabled it has
+  `ViewOnlyAccess`, read access to `envs/*/terraform.tfstate` plus its lock files, and an explicit deny
+  on object reads in `peopleflow-staging-*` buckets. The staging state **still contains the Cognito
+  web client secret** (`cognito_web_client_secret`), so any PR/main workflow using this role can read
+  it: enabling it is a conscious decision. `ViewOnlyAccess` may also lack some read actions
+  `terraform plan` needs; add them narrowly when the plan job is wired.
+- Bootstrap state lives in the state bucket under `bootstrap/terraform.tfstate` (migrated after the first apply; see `infra/bootstrap/backend.tf`). On a new machine: `cp backend.hcl.example backend.hcl`, fill the bucket, `terraform init -backend-config=backend.hcl`.

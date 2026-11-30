@@ -6,7 +6,6 @@ import (
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/application/cvs"
-	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
 )
 
 // Cross-feature CV policy is composed here, not in applications infrastructure.
@@ -25,7 +24,8 @@ func (manualCVInspector) Inspect(name string, content []byte) (string, error) {
 	return mime, err
 }
 
-type manualCVStorage struct{ local *cvstorage.Local }
+// manualCVStorage adapts the private CV storage (disk or S3, selected by CV_STORAGE); nil means not configured.
+type manualCVStorage struct{ local cvs.Storage }
 
 func (s manualCVStorage) Put(content []byte) (string, error) {
 	if s.local == nil {

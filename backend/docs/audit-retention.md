@@ -34,8 +34,11 @@ go run ./cmd/audit-purge -help
 - `-execute` deletes in batches of 1000 rows ordered by `(occurred_at, id)`; each batch is its own transaction.
   It prints `audit_events_deleted=<n>`. Batches already committed stay committed if a later one fails.
 - Running it again is safe: with nothing left to expire it prints `audit_events_deleted=0`.
-- Failure: exit code 1, stderr `audit purge failed`, empty stdout. Driver errors, DSNs and argument values are never
-  printed (the same rule as `cmd/psychometric-purge`). `SIGINT`/`SIGTERM` cancel the current batch (rolled back) and
+- Failure: exit code 1, empty stdout, and one stderr line `audit purge failed: <stage>` where `<stage>` is a fixed
+  literal: `invalid arguments`, `DATABASE_URL is required`, `DATABASE_URL could not be parsed`,
+  `database pool could not be created`, `database connection or query failed` (the pool connects lazily, so a wrong host
+  or password lands here) or `output write failed`. Driver errors, DSNs and argument values are never printed (the same
+  rule as `cmd/psychometric-purge` and `cmd/notifications-purge`). `SIGINT`/`SIGTERM` cancel the current batch (rolled back) and
   exit 1.
 - Output carries counts only: no row content, no IDs, no personal data.
 

@@ -43,7 +43,8 @@ Uses `NoStore → RequireAuth → RequireCandidateRole`. No account →
 `403 account_required`; recruiter → `403 wrong_role`; no session → 401.
 Every private response (including errors) has `Cache-Control: no-store`.
 Applying and the candidate list do not access file storage: they remain available
-when `CV_STORAGE_ROOT` is unset (only CV-library routes return 503).
+when CV storage is not configured (`CV_STORAGE` disk without `CV_STORAGE_ROOT`; only
+CV-library routes return 503).
 No cover letter or client-supplied actor, source, stage, evaluation or status.
 Unknown/duplicate JSON keys, unknown fields and malformed identifiers are rejected.
 JSON bodies have the existing 1 MiB budget (`413 payload_too_large`).

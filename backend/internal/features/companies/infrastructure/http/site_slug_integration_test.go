@@ -6,22 +6,21 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/usecases"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/entities"
 	companypostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/testsupport/legacydb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestGetCompanySiteSlugIntegration(t *testing.T) {
-	dsn := os.Getenv("DRAFT_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("DRAFT_TEST_DATABASE_URL not set")
-	}
+	// Migrated here so the test does not depend on an earlier package having
+	// migrated the shared draft_test database.
+	dsn := legacydb.EnsureMigrated(t)
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {

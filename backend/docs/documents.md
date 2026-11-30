@@ -4,7 +4,7 @@ Internal process documents of a vacancy or of one candidate participation (contr
 behavior of the routes (authorization, scopes, versions, replacement links, errors, audit) is the contract
 [`docs/contracts/placement-vacancy-documents-v1.md`](../../docs/contracts/placement-vacancy-documents-v1.md); this page is
 the operator's side: which variables to set, how files are stored, what the periodic cleanup does and the limits that apply.
-Candidate CV storage (`CV_STORAGE_ROOT`, [candidate-cvs.md](candidate-cvs.md)) and site images
+Candidate CV storage (`CV_STORAGE` disk/s3, [candidate-cvs.md](candidate-cvs.md)) and site images
 ([site-media.md](site-media.md)) are separate and unchanged: documents never share their root, bucket prefix or keys.
 
 ## Configuration
