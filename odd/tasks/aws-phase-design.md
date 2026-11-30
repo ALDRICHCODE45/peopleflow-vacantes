@@ -284,3 +284,7 @@ back automatically (see §8).
   cancelled after every required job had passed and deploy-staging was dispatched on main: run 46384665213 succeeded (OIDC,
   build/push, task def, migrate, rolling deploy, smoke 200); the workflow_run deploy from the cancelled ci was skipped as
   designed. User: «Si hermano, adelante» → T14.
+- **L16** (2026-11-30, agent): T14 verified. After merging PR #2 (2ca4bab7) the ci run on main finished in ~9 min without e2e,
+  and deploy-staging started by itself (`workflow_run`, run 46390016119) and succeeded while e2e.yml was still running;
+  /readyz 200. First fully automatic deploy. Overnight drafts on branches: docs/staging-guide (T11), feat/amplify-prep
+  (Amplify build hardening), feat/ses-mailer (T8, separate worktree).
