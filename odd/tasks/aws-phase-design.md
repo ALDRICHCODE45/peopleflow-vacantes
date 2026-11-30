@@ -236,3 +236,9 @@ back automatically (see §8).
 - **L5** (agent): deploy-readiness map (explorer task mx1n5sry-1-vev0): no Dockerfile, no workflows, no infra; CVs disk-only; SES
   rejected; in-memory rate limits; 15 integration test files read `DATABASE_URL`; `make test-integration` sources `backend/.env`.
 - **L6** (agent, overnight 2026-11-29): image smoke found staging Terraform missing `IDENTITY_JWT_CACHE_TTL` / `IDENTITY_JWT_FETCH_TIMEOUT` (API would not start) → fixed in 55759816; the startup log hid the cause → T10. Independent verify of T5/T6 (risk item 2) found a fork-deploy blocker in `deploy-staging.yml` and an over-broad deploy role → fixed (eb3ca894, 500018e8). Still OPEN for the user: D1 egress (default `public_subnets`), provisional domain (S5). Nothing applied to AWS; workflows never ran on GitHub.
+- **L7** (2026-11-29, user): internal app moved to `app.trustpeople.company` and `peopleflow.tech` freed for this project
+  («ese era todo el motivo de "liberar" el dominio peopleflow.tech para usarlo aqui en este proyecto»). DNS of `peopleflow.tech`
+  is on Cloudflare today (registrar Hostinger). Layout chosen: «Zona raíz aparte + subzona staging» (user: «Si la opcion que me
+  recomiendas es la mejor opcion considerando las mejores practicas que se usan, entonces si»): root zone `peopleflow.tech` in
+  `infra/bootstrap` (prevent_destroy), staging zone `staging.peopleflow.tech` delegated automatically from it; hosts
+  `app.staging.peopleflow.tech` / `api.staging.peopleflow.tech`. S5 is no longer OPEN. User wants console steps one at a time.
