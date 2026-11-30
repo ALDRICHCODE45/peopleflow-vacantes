@@ -129,6 +129,26 @@ output "amplify_environment_variables" {
   value       = local.amplify_environment_variables
 }
 
+output "ses_identity_arn" {
+  description = "SES domain identity ARN (domain_name)."
+  value       = module.ses.identity_arn
+}
+
+output "ses_configuration_set_name" {
+  description = "SES configuration set (NOTIFICATIONS_SES_CONFIGURATION_SET when enable_ses_sending = true)."
+  value       = module.ses.configuration_set_name
+}
+
+output "ses_events_topic_arn" {
+  description = "SNS topic with SES BOUNCE/COMPLAINT events (no subscriber yet; ingestion into email_suppressions is a later task)."
+  value       = module.ses.events_topic_arn
+}
+
+output "ses_verified_for_sending" {
+  description = "Whether SES reports the domain identity as verified (DKIM); refreshes on each plan/apply."
+  value       = module.ses.verified_for_sending
+}
+
 output "alarm_topic_arn" {
   description = "SNS topic receiving alarms."
   value       = module.observability.alarm_topic_arn

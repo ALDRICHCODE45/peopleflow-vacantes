@@ -36,7 +36,9 @@ resource "aws_cognito_user_pool" "this" {
     }
   }
 
-  # Cognito's built-in sender (low daily quota) until the SES identity exists (T8).
+  # Cognito's built-in sender (low daily quota). The SES identity now exists (T8,
+  # infra/modules/ses); switching Cognito to SES (and the Spanish verification
+  # email) is a follow-up, see infra/README.md §9e.
   email_configuration {
     email_sending_account = "COGNITO_DEFAULT"
   }

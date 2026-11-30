@@ -7,6 +7,7 @@ import (
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email/logmail"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email/sesmail"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email/smtpmail"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/sender"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/unsubscribe"
@@ -15,17 +16,24 @@ import (
 )
 
 // newNotificationMailer composes the Mailer adapter of NOTIFICATIONS_MAILER
-// (notifications-v2 D13): nil when off (no sender is started), the value-free
-// log adapter, or plain SMTP to Mailpit in dev. ses stays reserved and is
-// refused by the config loader.
-func newNotificationMailer(cfg runtimeconfig.NotificationsEmailConfig, logger *slog.Logger) email.Mailer {
+// (notifications-v2 D13, AWS T8): nil when off (no sender is started), the
+// value-free log adapter, plain SMTP to Mailpit in dev, or Amazon SES v2
+// over the SDK default credential chain (ECS task role). A ses client that
+// cannot be built is a static error (no region, endpoint or SDK detail).
+func newNotificationMailer(ctx context.Context, cfg runtimeconfig.NotificationsEmailConfig, logger *slog.Logger) (email.Mailer, error) {
 	switch cfg.Mailer {
 	case runtimeconfig.MailerLog:
-		return logmail.New(logger)
+		return logmail.New(logger), nil
 	case runtimeconfig.MailerSMTP:
-		return smtpmail.New(cfg.SMTPHost, cfg.SMTPPort)
+		return smtpmail.New(cfg.SMTPHost, cfg.SMTPPort), nil
+	case runtimeconfig.MailerSES:
+		m, err := sesmail.New(ctx, sesmail.Options{Region: cfg.SESRegion, ConfigurationSet: cfg.SESConfigurationSet})
+		if err != nil {
+			return nil, errors.New("notifications email sender: " + err.Error())
+		}
+		return m, nil
 	default:
-		return nil
+		return nil, nil
 	}
 }
 
@@ -41,15 +49,18 @@ type senderRunner interface {
 // nil (no sender, D13). A non-off mailer that cannot be fully composed — no
 // signer, settings the renderer refuses, an unknown mailer — is a startup
 // error (L13): never a silently idle queue. The pool is only used once the
-// loop runs.
-func newNotificationSender(pool *pgxpool.Pool, cfg runtimeconfig.NotificationsEmailConfig, signer *unsubscribe.Signer, logger *slog.Logger) (senderRunner, error) {
+// loop runs; ctx only bounds loading the SES client configuration.
+func newNotificationSender(ctx context.Context, pool *pgxpool.Pool, cfg runtimeconfig.NotificationsEmailConfig, signer *unsubscribe.Signer, logger *slog.Logger) (senderRunner, error) {
 	if !cfg.Enabled() {
 		if cfg.Mailer != "" && cfg.Mailer != runtimeconfig.MailerOff {
 			return nil, errors.New("notifications email sender: unknown mailer")
 		}
 		return nil, nil
 	}
-	mailer := newNotificationMailer(cfg, logger)
+	mailer, err := newNotificationMailer(ctx, cfg, logger)
+	if err != nil {
+		return nil, err
+	}
 	if mailer == nil {
 		return nil, errors.New("notifications email sender: no mailer adapter")
 	}
