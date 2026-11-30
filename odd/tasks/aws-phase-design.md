@@ -232,6 +232,7 @@ back automatically (see §8).
 | T10 | S6 | Safe startup failure classification in API logs; purge failure stages | worker | c99853c1 |
 | T8 | S1 | SES mailer adapter (after domain) | later | — |
 | T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
+| T11 | S1–S6 | Full staging documentation once the first automatic deploy works: architecture, runbooks, CI/CD flow, operations, cost, learning notes | inline | — |
 
 ## Log
 
@@ -263,3 +264,5 @@ back automatically (see §8).
   opcion de NAT GATEWAY por favor.» → `egress_mode = "nat_gateway"` (tasks in private subnets, one NAT). This knowingly exceeds
   the S2 ceiling: ~USD 109/mo fixed + ~USD 2–5 usage, before tax. Bootstrap applied, its state migrated to the bucket, and
   `peopleflow.tech` delegated to Route 53. GitHub environment `staging` created (deployment branches: `main` only).
+- **L10** (2026-11-29, user): «cuando terminemos esto y tengamos por primera vez staging funcionando, vamos a tener que documentar
+  todo esto de una muy buena forma.» → T11. Staging API live (api.staging.peopleflow.tech), PR #1 opened to bring the workflows to main.
