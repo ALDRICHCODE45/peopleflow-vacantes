@@ -1,7 +1,6 @@
 # Bootstrap root: applied once by the user with their own IAM credentials.
-# State is LOCAL (terraform.tfstate in this folder, git-ignored) because this
-# root creates the remote state bucket itself. Keep a copy of the state file in
-# a safe place (or migrate it into the bucket later, see infra/README.md).
+# Its first apply used local state because this root creates the remote state
+# bucket itself; the state now lives in that bucket (see backend.tf).
 terraform {
   required_version = ">= 1.10"
 

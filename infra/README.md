@@ -259,4 +259,4 @@ bootstrap so `gha-deploy-staging` can only start jobs on that app.
   web client secret** (`cognito_web_client_secret`), so any PR/main workflow using this role can read
   it: enabling it is a conscious decision. `ViewOnlyAccess` may also lack some read actions
   `terraform plan` needs; add them narrowly when the plan job is wired.
-- Bootstrap state is local; optionally move it into the bucket (`backend "s3"` + `terraform init -migrate-state`).
+- Bootstrap state lives in the state bucket under `bootstrap/terraform.tfstate` (migrated after the first apply; see `infra/bootstrap/backend.tf`). On a new machine: `cp backend.hcl.example backend.hcl`, fill the bucket, `terraform init -backend-config=backend.hcl`.
