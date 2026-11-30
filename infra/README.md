@@ -50,11 +50,17 @@ Today the authoritative DNS for `peopleflow.tech` is Cloudflare. The moment the 
 Route 53, **only what exists in the Route 53 root zone resolves**; any Cloudflare record not copied
 disappears (web, mail, verification TXT records, etc.).
 
-<!-- TODO(parent): fill the inventory exported from Cloudflare (DNS → Records → Export). -->
+Inventory taken 2026-11-29 from Cloudflare (17 records). **Nothing needs to be recreated in Route 53.**
 
-| Name | Type | Value | TTL | Keep? | Notes |
-|---|---|---|---|---|---|
-| _TBD_ | | | | | |
+| Name | Type | Value | Keep? | Notes |
+|---|---|---|---|---|
+| `peopleflow.tech` | A | VPS (proxied) | No | Old internal app; it moved to `app.trustpeople.company`. |
+| `www` | CNAME | `peopleflow.tech` (proxied) | No | Same as above. |
+| `server` | A | VPS (proxied) | No | Dokploy panel; moved to `server.trustpeople.company` before the switch. |
+| `peopleflow.tech` | CAA ×14 | letsencrypt, pki.goog, digicert, … | **No** | Added by Cloudflare for its own certificates. They omit `amazon.com`, so copying them would block ACM. |
+| `peopleflow.tech` | NS ×2 | `ns1/ns2.dns-parking.com` | No | Hostinger parking leftovers. |
+
+No MX/TXT records (no mail on this domain) and no DNSSEC (no DS record at the registrar).
 
 Notes while copying:
 
