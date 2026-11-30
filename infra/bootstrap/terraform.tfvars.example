@@ -13,3 +13,7 @@ staging_amplify_app_id = "*"
 # Opt-in: gha-ci-plan can read the staging state (contains the Cognito client
 # secret). See infra/README.md before enabling.
 create_ci_plan_role = false
+
+# Account-wide monthly cost budget and who gets its emails.
+budget_monthly_usd = 130
+budget_alert_email = "you@example.com"

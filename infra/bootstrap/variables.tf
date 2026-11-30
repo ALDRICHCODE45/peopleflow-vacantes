@@ -63,3 +63,24 @@ variable "create_ci_plan_role" {
   type        = bool
   default     = false
 }
+
+variable "budget_monthly_usd" {
+  description = "Monthly cost budget for the whole account, in USD."
+  type        = number
+  default     = 130
+
+  validation {
+    condition     = var.budget_monthly_usd > 0
+    error_message = "budget_monthly_usd must be positive."
+  }
+}
+
+variable "budget_alert_email" {
+  description = "Email that receives the budget notifications."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.budget_alert_email))
+    error_message = "budget_alert_email must be an email address."
+  }
+}
