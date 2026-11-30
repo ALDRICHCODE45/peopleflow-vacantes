@@ -257,10 +257,13 @@ locals {
     PEOPLEFLOW_API_BASE_URL = local.api_url
     PEOPLEFLOW_SITE_URL     = local.app_url
     PEOPLEFLOW_SAMPLE_JOBS  = "false"
-    NEXTAUTH_URL            = local.app_url
-    COGNITO_CLIENT_ID       = module.cognito.web_client_id
-    COGNITO_ISSUER          = module.cognito.issuer
-    COGNITO_DOMAIN          = module.cognito.hosted_domain_url
+    # Measure on the first deploy (docs/decision-frontend-hosting.md §7): if the
+    # API records a CloudFront/AWS address instead of the viewer IP, set "1".
+    AUDIT_TRUSTED_PROXY_HOPS = "0"
+    NEXTAUTH_URL             = local.app_url
+    COGNITO_CLIENT_ID        = module.cognito.web_client_id
+    COGNITO_ISSUER           = module.cognito.issuer
+    COGNITO_DOMAIN           = module.cognito.hosted_domain_url
   }
 }
 

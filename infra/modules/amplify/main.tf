@@ -22,11 +22,11 @@ locals {
             preBuild:
               commands:
                 - nvm install 22 && nvm use 22
-                - corepack enable
+                - npm i -g corepack@latest && corepack enable && corepack prepare pnpm@10.34.5 --activate
                 - pnpm install --frozen-lockfile
             build:
               commands:
-                - env | grep -E '^(PEOPLEFLOW_|NEXTAUTH_|COGNITO_|AUDIT_)' >> .env.production || true
+                - env | grep -E '^(PEOPLEFLOW_|NEXTAUTH_|COGNITO_|AUDIT_|AUTH_SOCIAL_)' >> .env.production || true
                 - pnpm build
           artifacts:
             baseDirectory: .next

@@ -239,6 +239,12 @@ monorepo root `frontend`, and the variables from `terraform output amplify_envir
 (also add `AMPLIFY_MONOREPO_APP_ROOT=frontend`); map `app.<domain_name>` under *Custom domains*.
 Keep `enable_amplify = false` in that case.
 
+Before the first build counts: the frontend validates `NEXTAUTH_SECRET` and `COGNITO_CLIENT_SECRET` when its
+modules load, so a build that starts before the secret branch variables exist fails with
+`NEXTAUTH_SECRET: must be a non-empty string`; set them (below) and `start-job` again. Test login only on
+`https://app.<domain_name>` once the custom domain shows *Available*: the `*.amplifyapp.com` URL is not a
+registered Cognito callback.
+
 Either way, set the secret branch variables (`S` is the helper from step 4) (Terraform ignores branch variables), then rebuild:
 
 ```sh
