@@ -233,6 +233,7 @@ back automatically (see §8).
 | T8 | S1 | SES mailer adapter (after domain) | later | — |
 | T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
 | T12 | S4, S6 | Speed up the CI frontend unit job (~25 min today: 729 files / ~12.6k tests run serially with `--no-file-parallelism` on a 4-core runner): shard with `vitest --shard=i/5` across a 5-job matrix (files stay serial inside each shard); target 5–7 min | inline | (this commit) |
+| T13 | S6 | Make `TestPublicGeoSearchIndexCapability` (cmd/api, from d47b1772) deterministic: on a near-empty disposable DB the planner may pick `vacancy_public_company_idx` instead of the asserted state/municipality index (seen in CI run 46375624274, passed in run 46355931464 and locally), so the plan-shape assertion is flaky | later | — |
 | T11 | S1–S6 | Full staging documentation once the first automatic deploy works: architecture, runbooks, CI/CD flow, operations, cost, learning notes | inline | — |
 
 ## Log
@@ -271,3 +272,6 @@ back automatically (see §8).
   «Si, esta bien, dejalo anotado para hacerlo despues.» → T12.
 - **L12** (2026-11-30, user): «ahora no tengo tanto tiempo, puedes implementar esa mejora de velocidad en los tests del frontend
   para este deploy por favor?» → T12 done now: `frontend` job keeps lint/typecheck/build, new `frontend-unit` matrix (5 shards).
+- **L13** (2026-11-30, agent): CI run 46375624274 — 5 frontend shards took 3–6.5 min (was ~28 min serial); T12 verified.
+  `backend-integration` failed only on the pre-existing plan-shape test `TestPublicGeoSearchIndexCapability` (planner chose
+  `vacancy_public_company_idx`); failed job re-run once as a known flake, root fix tracked as T13.
