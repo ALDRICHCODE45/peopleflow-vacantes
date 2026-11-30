@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform: state, bootstrap y el huevo y la gallina — PeopleFlow</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --line:#2a2f3d; --text:#e6e8ee; --muted:#9aa1b2;
+    --you:#7c5cff; --tf:#5b8def; --aws:#ff9f43; --state:#2ecc8f; --gh:#c9d1d9; --warn:#ff6b6b;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f6f7fb; --panel:#fff; --line:#dfe3ec; --text:#1b1f2a; --muted:#5d6577; --gh:#24292f; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  main{max-width:1080px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:1.9rem;margin:0 0 6px}
+  h2{font-size:1.35rem;margin:56px 0 8px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:1.05rem;margin:0 0 6px}
+  p.lead{color:var(--muted);margin:0 0 24px;max-width:70ch}
+  p{max-width:75ch}
+  .tag{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid currentColor;margin-right:6px}
+  .row{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:22px 0}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:180px;flex:1}
+  .box small{color:var(--muted);display:block;margin-top:4px}
+  .arrow{display:flex;align-items:center;justify-content:center;min-width:56px;color:var(--muted);font-size:.8rem;text-align:center;padding:0 4px}
+  .arrow::after{content:"→";font-size:1.6rem;display:block;line-height:1}
+  .arrow span{display:block}
+  .you{border-top:4px solid var(--you)} .tf{border-top:4px solid var(--tf)} .aws{border-top:4px solid var(--aws)}
+  .state{border-top:4px solid var(--state)} .gh{border-top:4px solid var(--gh)} .warn{border-top:4px solid var(--warn)}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .callout{background:var(--panel);border-left:4px solid var(--state);border-radius:10px;padding:14px 16px;margin:18px 0}
+  .callout.warn{border-left-color:var(--warn)}
+  .steps{counter-reset:s;list-style:none;padding:0;margin:18px 0}
+  .steps li{counter-increment:s;position:relative;padding:12px 14px 12px 56px;margin:10px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .steps li::before{content:counter(s);position:absolute;left:14px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--you);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.9rem}
+  .steps li.done::before{background:var(--state);content:"✓"}
+  .steps li.now{outline:2px solid var(--you)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:.85rem}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  table{border-collapse:collapse;width:100%;margin:12px 0}
+  td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:.85rem}
+  .chicken{font-size:2.2rem;text-align:center;margin:8px 0}
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:720px){.vs{grid-template-columns:1fr}.arrow{min-width:100%;padding:6px 0}.arrow::after{content:"↓"}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Terraform en PeopleFlow: state, bootstrap y el huevo y la gallina</h1>
+  <p class="lead">Guía visual de lo que estamos haciendo para crear el entorno de staging en AWS. Leé en orden: cada sección se apoya en la anterior.</p>
+  <div class="legend">
+    <span><i style="background:var(--you)"></i>Vos</span>
+    <span><i style="background:var(--tf)"></i>Terraform (tu máquina)</span>
+    <span><i style="background:var(--aws)"></i>AWS</span>
+    <span><i style="background:var(--state)"></i>State</span>
+    <span><i style="background:var(--gh)"></i>GitHub</span>
+  </div>
+
+  <!-- 1 -->
+  <h2>1. El ciclo de Terraform</h2>
+  <p>Escribís <strong>cómo querés que quede</strong> la infraestructura. Terraform compara eso con lo que ya existe y calcula la diferencia.</p>
+  <div class="row">
+    <div class="box you"><h3>Código (.tf)</h3>«Quiero una zona DNS <code>peopleflow.tech</code>»<small>Lo que deseás</small></div>
+    <div class="arrow"><span>terraform plan</span></div>
+    <div class="box tf"><h3>Plan</h3><code>+ crear zona</code><br><code>~ modificar …</code><br><code>- borrar …</code><small>No cambia nada todavía</small></div>
+    <div class="arrow"><span>apply + «yes»</span></div>
+    <div class="box aws"><h3>AWS</h3>La zona existe de verdad, con un ID real: <code>Z0123ABC</code></div>
+  </div>
+  <div class="row">
+    <div class="box state" style="flex:3"><h3>terraform.tfstate</h3>Después del apply, Terraform anota: <code>aws_route53_zone.root = Z0123ABC</code>. En el próximo <code>plan</code> lee este archivo para saber qué es suyo y qué ya existe.</div>
+  </div>
+
+  <!-- 2 -->
+  <h2>2. ¿Qué es el state y por qué importa tanto?</h2>
+  <p>Es la <strong>memoria</strong> de Terraform: la relación entre tu código y los recursos reales de AWS.</p>
+  <div class="grid">
+    <div class="card"><h3>Sin state</h3>Terraform no sabe que la zona ya existe → en el próximo apply intenta crearla <strong>otra vez</strong> (duplicada o error).</div>
+    <div class="card"><h3>State en tu laptop</h3>Funciona, pero si se pierde el disco perdés la memoria. Y GitHub Actions no puede leerlo.</div>
+    <div class="card"><h3>State en S3 (lo ideal)</h3>Versionado (podés volver atrás), cifrado, accesible para vos y para la CI, y con <strong>lock</strong>: si alguien está aplicando, otro no puede aplicar al mismo tiempo.</div>
+  </div>
+  <div class="callout warn"><strong>Cuidado:</strong> el state puede contener valores sensibles (por ejemplo el secreto del cliente de Cognito). Por eso nunca se sube a git y el bucket es privado.</div>
+
+  <!-- 3 -->
+  <h2>3. El problema del huevo y la gallina</h2>
+  <div class="chicken">🥚 ⇄ 🐔</div>
+  <div class="vs">
+    <div class="card"><h3>Queremos</h3>Guardar el state de <strong>staging</strong> en un bucket S3 (sección 2).</div>
+    <div class="card"><h3>Pero</h3>Ese bucket también es infraestructura → queremos crearlo <strong>con Terraform</strong>… ¿y dónde guarda Terraform el state <em>del bucket</em> si el bucket todavía no existe?</div>
+  </div>
+  <p><strong>Solución:</strong> dos carpetas de Terraform separadas.</p>
+  <div class="row">
+    <div class="box tf"><h3>infra/bootstrap</h3>Se aplica <strong>una sola vez</strong>. Su state queda <strong>local</strong> (<code>terraform.tfstate</code> en tu laptop) porque es chiquito y casi no cambia.<small>Crea el bucket de state</small></div>
+    <div class="arrow"><span>crea</span></div>
+    <div class="box state"><h3>Bucket S3</h3><code>peopleflow-tfstate-471112545308</code><br>versionado · cifrado · privado</div>
+    <div class="arrow"><span>guarda el state de</span></div>
+    <div class="box tf"><h3>infra/envs/staging</h3>Toda la infraestructura grande (red, ECS, RDS, Cognito…). Su state vive en el bucket.<small>Lo vas a aplicar muchas veces</small></div>
+  </div>
+  <div class="callout">El huevo (bootstrap, state local) pone a la gallina (el bucket), y desde ahí todas las demás gallinas (staging, después producción) guardan su state en el bucket. Hacé una copia privada de <code>infra/bootstrap/terraform.tfstate</code> (por ejemplo en un gestor de contraseñas o un disco cifrado).</div>
+
+  <!-- 4 -->
+  <h2>4. Qué crea el bootstrap</h2>
+  <table>
+    <tr><th>Recurso</th><th>Para qué</th></tr>
+    <tr><td><strong>Bucket S3 de state</strong></td><td>Memoria de staging y producción (sección 3).</td></tr>
+    <tr><td><strong>Proveedor OIDC de GitHub</strong></td><td>Le dice a AWS: «confiá en los tokens que firma GitHub Actions». Así no hay claves de AWS guardadas en GitHub.</td></tr>
+    <tr><td><strong>Rol <code>gha-deploy-staging</code></strong></td><td>Lo asume el workflow de deploy, <em>solo</em> desde el repo <code>ALDRICHCODE45/peopleflow-vacantes</code> y el entorno <code>staging</code>. Puede subir imágenes y desplegar la API; nada más.</td></tr>
+    <tr><td><strong>Zona Route 53 <code>peopleflow.tech</code></strong></td><td>El DNS del dominio en AWS. Protegida con <code>prevent_destroy</code>: Terraform se niega a borrarla.</td></tr>
+  </table>
+
+  <h3 style="margin-top:22px">Cómo entra GitHub a AWS sin claves (OIDC)</h3>
+  <div class="row">
+    <div class="box gh"><h3>GitHub Actions</h3>Pide un token firmado: «soy el repo X, entorno staging»</div>
+    <div class="arrow"><span>token</span></div>
+    <div class="box aws"><h3>AWS STS</h3>Verifica la firma con el proveedor OIDC y las condiciones del rol (repo exacto, entorno exacto)</div>
+    <div class="arrow"><span>credenciales de 1 h</span></div>
+    <div class="box aws"><h3>Deploy</h3>ECR push, migraciones, ECS update</div>
+  </div>
+
+  <!-- 5 -->
+  <h2>5. El dominio: zona raíz y subzona de staging</h2>
+  <div class="row">
+    <div class="box you"><h3>Hostinger</h3>Registrador: donde está «comprado» el dominio. Dice qué nameservers mandan.</div>
+    <div class="arrow"><span>NS apuntan a</span></div>
+    <div class="box aws"><h3>Zona <code>peopleflow.tech</code></h3>Creada por bootstrap. Futuro: producción.</div>
+    <div class="arrow"><span>delega (NS)</span></div>
+    <div class="box aws"><h3>Zona <code>staging.peopleflow.tech</code></h3>Creada por staging: <code>app.staging…</code>, <code>api.staging…</code></div>
+  </div>
+  <p>Si un día borrás staging, se borra solo su subzona; el dominio raíz y producción ni se enteran.</p>
+
+  <!-- 6 -->
+  <h2>6. Dónde estamos</h2>
+  <ol class="steps">
+    <li class="done">App interna movida a <code>app.trustpeople.company</code> y panel de Dokploy a <code>server.trustpeople.company</code>.</li>
+    <li class="done">Inventario de Cloudflare: nada que copiar.</li>
+    <li class="done">Terraform instalado y <code>terraform init</code> en <code>infra/bootstrap</code>.</li>
+    <li class="now"><strong>Ahora:</strong> <code>terraform plan</code> del bootstrap → leer qué va a crear.</li>
+    <li><code>terraform apply</code> del bootstrap → anota los 4 nameservers de Route 53.</li>
+    <li>Cambiar los nameservers en Hostinger (Cloudflare → Route 53) y verificar con <code>dig</code>.</li>
+    <li>Configurar el entorno <code>staging</code> en GitHub (solo rama <code>main</code>).</li>
+    <li><code>init/plan/apply</code> de <code>infra/envs/staging</code> (con la API en 0 tareas al principio).</li>
+    <li>Cargar secretos, crear el usuario de la base, primera imagen, migraciones, subir la API a 2 tareas.</li>
+  </ol>
+</main>
+</body>
+</html>

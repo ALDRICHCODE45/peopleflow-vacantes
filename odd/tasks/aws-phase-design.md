@@ -158,6 +158,20 @@ rollback/redeploy). GitHub environment `staging` with the role ARN as a variable
 **Rollback**: re-run the workflow with the previous SHA (`workflow_dispatch`) → redeploys that image; migrations are never rolled
 back automatically (see §8).
 
+### 7b. Branching and promotion strategy (decided, L8)
+
+- **Trunk-based development**: `main` is the only long-lived branch and must always be deployable; work arrives through short-lived
+  feature branches and pull requests, and CI (required checks) blocks the merge when anything fails.
+- **Environments are decided by the pipeline, not by branches**: every merge to `main` deploys automatically to **staging**;
+  there is no `staging` or `develop` branch.
+- **Build once, deploy many**: production never rebuilds. It **promotes the exact image already running in staging** (same git
+  SHA / ECR tag) through a `deploy-production` workflow triggered by a release tag (`vX.Y.Z`) or manual dispatch, gated by the
+  GitHub environment `production` with required reviewers. Its AWS role trusts only `repo:<repo>:environment:production`.
+- **Why not one branch per environment (GitFlow-style)**: the merge into the production branch creates a new commit and a new
+  build, so production runs something that was never tested in staging; hotfixes must be back-merged and branches drift.
+- **Frontend (Amplify) nuance**: Amplify deploys branches, not images. Production will track a `production` branch that is only
+  fast-forwarded to a commit already verified in staging (no new commits), to be detailed when production is designed.
+
 ### 8. Migration policy (backward compatible, expand/contract)
 
 - Every migration must be compatible with the **currently running** API version, because step 4 runs before step 5 and a rollback
@@ -242,3 +256,6 @@ back automatically (see §8).
   recomiendas es la mejor opcion considerando las mejores practicas que se usan, entonces si»): root zone `peopleflow.tech` in
   `infra/bootstrap` (prevent_destroy), staging zone `staging.peopleflow.tech` delegated automatically from it; hosts
   `app.staging.peopleflow.tech` / `api.staging.peopleflow.tech`. S5 is no longer OPEN. User wants console steps one at a time.
+- **L8** (2026-11-29, user asked «no deberia ser la rama main la rama de produccion?? y tener otra rama para staging?? […] dime las
+  mejores practicas usadas en equipos de software engineering»): agent explained trunk-based + build once / promote the same
+  artifact vs environment branches; user agreed («Perfecto hermano») and asked to record it → §Design 7b.
