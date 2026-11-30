@@ -1152,9 +1152,9 @@ func TestGate_GateArch_MutationFixturesForceFailure(t *testing.T) {
 		{
 			name: "gate-arch: locked non-goal path",
 			seed: func(t *testing.T, repo string) {
-				seedFile(t, filepath.Join(repo, "backend"), "Dockerfile", "FROM scratch\n")
+				seedFile(t, filepath.Join(repo, "backend"), "zz_fixture.tf", "terraform {}\n")
 			},
-			required: []string{"locked-non-goal-path", "Dockerfile"},
+			required: []string{"locked-non-goal-path", "zz_fixture.tf"},
 		},
 		{
 			name: "gate-arch: unexplained traceability-manifest row",

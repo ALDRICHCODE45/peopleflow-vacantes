@@ -247,7 +247,7 @@ func TestGuard_NonGoalScan(t *testing.T) {
 		paths []string
 		want  int
 	}{
-		{"new Dockerfile path fails", []string{"backend/Dockerfile"}, 1},
+		{"container image paths pass (AWS phase goal)", []string{"Dockerfile", "docker/minio/Dockerfile"}, 0},
 		{"new Terraform path fails", []string{"infra/main.tf"}, 1},
 		{"new outbox package fails", []string{"internal/features/jobs/outbox/outbox.go"}, 1},
 		{"new worker deployment resource fails", []string{"deploy/worker-lambda.yaml"}, 1},
