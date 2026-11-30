@@ -185,13 +185,26 @@ Set `api_image_tag = "<SHA>"` in `staging.tfvars` (still `api_desired_count = 0`
 ## 6. First migration, then start the API
 
 ```sh
+CLUSTER=$(terraform output -raw ecs_cluster_name)
 TASK=$(eval "$(terraform output -raw migrate_command)")
 aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
 aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
 ```
 
-Set `api_desired_count = 2`, `terraform apply -var-file=staging.tfvars`, then
-`curl -fsS "$(terraform output -raw api_url)/readyz"`.
+The ECS service ignores `task_definition` changes (CD owns which revision runs), so it still points
+at the first revision (`:bootstrap`, an image that never existed). Point it at the latest revision and
+start it in one call, then record the count in `staging.tfvars` so Terraform does not scale it back:
+
+```sh
+aws ecs update-service --cluster "$CLUSTER" --service api \
+  --task-definition "$(terraform output -raw ecs_task_family)" --desired-count 2 \
+  --query 'service.taskDefinition' --output text
+aws ecs wait services-stable --cluster "$CLUSTER" --services api
+curl -fsS "$(terraform output -raw api_url)/readyz"
+```
+
+Then set `api_desired_count = 2` in `staging.tfvars`; `terraform plan -var-file=staging.tfvars` must
+report no changes.
 
 ## 7. CD (GitHub Actions)
 
