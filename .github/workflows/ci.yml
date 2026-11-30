@@ -1,8 +1,9 @@
 # Continuous integration. No AWS access: every job runs on the GitHub runner,
 # integration tests use a disposable Postgres service container.
 # Required checks for merging into main: backend, backend-integration,
-# frontend, frontend-unit (all shards), docker-image. e2e is informational until the known
-# vacantes.spec failures are fixed (odd/tasks/frontend-backlog.md).
+# frontend, frontend-unit (all shards), docker-image. Playwright e2e lives in
+# e2e.yml: deploy-staging waits for this whole workflow (workflow_run), so a
+# slow informational job here would delay every deploy.
 name: ci
 
 on:
@@ -134,34 +135,6 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --shard=${{ matrix.shard }}/5
-
-  e2e:
-    name: frontend e2e (informational)
-    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e')
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: frontend/.nvmrc
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: frontend/playwright-report
-          retention-days: 7
 
   docker-image:
     name: backend image builds (no push)
