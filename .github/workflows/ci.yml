@@ -89,9 +89,24 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Server env is validated when modules load, so the build needs values.
+      # CI uses the documented local-preview profile (loopback http origins,
+      # docs/local-production-preview.md) plus obviously fake Cognito/NextAuth
+      # placeholders; this build is never deployed and real values live only in
+      # Amplify.
       - run: pnpm build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          PEOPLEFLOW_LOCAL_PREVIEW: "true"
+          PEOPLEFLOW_API_BASE_URL: http://127.0.0.1:4010
+          PEOPLEFLOW_SITE_URL: http://127.0.0.1:3100
+          NEXTAUTH_URL: http://127.0.0.1:3100
+          PEOPLEFLOW_API_TIMEOUT_MS: "1000"
+          NEXTAUTH_SECRET: ci-build-placeholder-not-a-secret
+          COGNITO_CLIENT_ID: ci-build-placeholder
+          COGNITO_CLIENT_SECRET: ci-build-placeholder-not-a-secret
+          COGNITO_ISSUER: https://cognito-idp.us-east-1.amazonaws.com/us-east-1_CIBUILD
+          COGNITO_DOMAIN: https://ci-build.auth.us-east-1.amazoncognito.com
 
   e2e:
     name: frontend e2e (informational)
