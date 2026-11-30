@@ -1,9 +1,10 @@
 # Route 53 public hosted zone for domain_name (S5: the domain is one variable)
 # and a DNS-validated ACM certificate for domain_name and *.domain_name.
 #
-# The zone must be delegated (NS records at the parent registrar/zone) before
-# certificate validation can finish; infra/README.md creates the zone first
-# with -target, then delegates, then runs the full apply.
+# The zone must be delegated (NS record in the parent zone) before certificate
+# validation can finish. The caller creates that NS record from the
+# name_servers output (infra/envs/staging/main.tf, aws_route53_record.delegation)
+# in the same apply; the validation keeps polling until it resolves.
 
 resource "aws_route53_zone" "this" {
   name    = var.domain_name

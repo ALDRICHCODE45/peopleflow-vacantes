@@ -20,9 +20,24 @@ variable "environment" {
   default     = "staging"
 }
 
-variable "domain_name" {
-  description = "Environment domain (S5, still OPEN). api.<domain> → ALB, app.<domain> → Amplify."
+variable "parent_zone_name" {
+  description = "Root public hosted zone owned by infra/bootstrap (root_domain_name, e.g. peopleflow.tech); domain_name is delegated from it."
   type        = string
+
+  validation {
+    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", var.parent_zone_name))
+    error_message = "parent_zone_name must be a lowercase domain name without a trailing dot, e.g. peopleflow.tech."
+  }
+}
+
+variable "domain_name" {
+  description = "Environment subzone (S5), e.g. staging.peopleflow.tech. api.<domain> → ALB, app.<domain> → Amplify."
+  type        = string
+
+  validation {
+    condition     = endswith(var.domain_name, ".${var.parent_zone_name}") && can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", var.domain_name))
+    error_message = "domain_name must be a lowercase subdomain of parent_zone_name, e.g. staging.peopleflow.tech."
+  }
 }
 
 variable "github_repository" {

@@ -24,6 +24,16 @@ variable "github_repository" {
   }
 }
 
+variable "root_domain_name" {
+  description = "Root domain whose public Route 53 hosted zone bootstrap owns (e.g. peopleflow.tech); environments delegate subzones from it."
+  type        = string
+
+  validation {
+    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", var.root_domain_name))
+    error_message = "root_domain_name must be a lowercase domain name without a trailing dot, e.g. peopleflow.tech."
+  }
+}
+
 variable "state_bucket_name" {
   description = "Terraform state bucket name; empty uses peopleflow-tfstate-<account id>."
   type        = string

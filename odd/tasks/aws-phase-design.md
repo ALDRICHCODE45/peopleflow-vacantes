@@ -16,8 +16,8 @@ Open decisions are marked **OPEN** and wait for the user; everything else is a p
 - **S4 — CI/CD.** User chose «GitHub Actions + OIDC a AWS»: no long-lived AWS keys in GitHub.
 - **S5 — Domain.** User: «no importa si por el momento no tenemos ese dominio, si es que podemos ocupar otro provisionalmente y no es
   un problema, vamos directamente a esa opcion y mas adelante en unos dias hacemos esa configuracion». The domain is one Terraform
-  variable; the provisional domain is **OPEN** (user leans to a delegated subdomain of `trustpeople.company`, «pero aun no esta
-  decidido»). Final target: `peopleflow.tech` once the internal system moves to `app.trustpeople.company`.
+  variable. Decided (L7): `peopleflow.tech` directly, no provisional domain — root zone `peopleflow.tech` in `infra/bootstrap`,
+  staging subzone `staging.peopleflow.tech` delegated from it (`app.staging.peopleflow.tech`, `api.staging.peopleflow.tech`).
 - **S6 — Design scope (from the pre-AWS handoff, `odd/tasks/backend-handoff-pre-aws.md` §Pending 3–4).** IaC tool and structure;
   staging equal to production with its own test data; CI/CD (unit, integration with a disposable Postgres, e2e, lint, archguard,
   what blocks a merge); deployment strategy and rollback; backward-compatible migrations; secrets; observability (logs, metrics,

@@ -3,6 +3,10 @@ aws_account_id    = "123456789012"
 aws_region        = "us-east-1"
 github_repository = "OWNER/peopleflow-vacantes"
 
+# Root hosted zone (long-lived, never destroyed with an environment). Set the
+# root_zone_name_servers output at the registrar (infra/README.md).
+root_domain_name = "peopleflow.tech"
+
 # Leave "*" until the staging Amplify app exists, then set its id and re-apply.
 staging_amplify_app_id = "*"
 

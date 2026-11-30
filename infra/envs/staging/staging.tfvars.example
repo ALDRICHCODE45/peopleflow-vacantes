@@ -6,8 +6,10 @@ aws_region        = "us-east-1"
 environment       = "staging"
 github_repository = "OWNER/peopleflow-vacantes"
 
-# S5: provisional domain still OPEN (e.g. a delegated subdomain).
-domain_name = "staging.example.com"
+# S5: staging subzone, delegated automatically from the root zone that
+# infra/bootstrap owns (root_domain_name). Hosts: app./api.staging.peopleflow.tech.
+parent_zone_name = "peopleflow.tech"
+domain_name      = "staging.peopleflow.tech"
 
 # D1: public_subnets (Option B, ~USD 79/mo) or nat_gateway (Option A, ~USD 109/mo).
 egress_mode = "public_subnets"

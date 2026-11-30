@@ -4,7 +4,7 @@ output "zone_id" {
 }
 
 output "name_servers" {
-  description = "Name servers to delegate the domain to (NS record at the parent)."
+  description = "Name servers of the zone; the caller delegates domain_name to them (NS record in the parent zone)."
   value       = aws_route53_zone.this.name_servers
 }
 

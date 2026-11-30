@@ -42,10 +42,34 @@ module "network" {
   egress_mode        = var.egress_mode
 }
 
+# The environment owns its own subzone (domain_name, e.g. staging.peopleflow.tech);
+# the root zone (parent_zone_name) is long-lived and owned by infra/bootstrap.
 module "dns" {
   source = "../../modules/dns-cert"
 
   domain_name = var.domain_name
+}
+
+data "aws_route53_zone" "parent" {
+  name         = var.parent_zone_name
+  private_zone = false
+}
+
+# Delegates the subzone from the root zone in the same apply, so the ACM DNS
+# validation records in the subzone become publicly resolvable without a manual
+# step. The certificate validation does not depend on this record (it would be
+# a cycle through module.dns); it is created within seconds while
+# aws_acm_certificate_validation keeps polling (60m timeout).
+#
+# TTL 300 instead of the usual 172800: staging may be destroyed and recreated,
+# which gives the subzone new name servers; a short TTL lets resolvers pick up
+# the new delegation in minutes instead of two days.
+resource "aws_route53_record" "delegation" {
+  zone_id = data.aws_route53_zone.parent.zone_id
+  name    = var.domain_name
+  type    = "NS"
+  ttl     = 300
+  records = module.dns.name_servers
 }
 
 # --- Storage -----------------------------------------------------------------

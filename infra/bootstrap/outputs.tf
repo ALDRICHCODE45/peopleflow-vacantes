@@ -13,6 +13,16 @@ output "ci_plan_role_arn" {
   value       = one(aws_iam_role.ci_plan[*].arn)
 }
 
+output "root_zone_id" {
+  description = "Root public hosted zone id (root_domain_name)."
+  value       = aws_route53_zone.root.zone_id
+}
+
+output "root_zone_name_servers" {
+  description = "The four Route 53 name servers to set at the registrar for root_domain_name."
+  value       = aws_route53_zone.root.name_servers
+}
+
 output "deploy_staging_role_arn" {
   description = "Deploy role: GitHub environment staging variable AWS_DEPLOY_ROLE_ARN."
   value       = aws_iam_role.deploy_staging.arn

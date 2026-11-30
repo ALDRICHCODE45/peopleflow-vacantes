@@ -4,7 +4,7 @@ locals {
 }
 
 output "name_servers" {
-  description = "Delegate domain_name to these name servers (NS record at the parent zone/registrar)."
+  description = "Name servers of the domain_name subzone (informational: Terraform delegates them from parent_zone_name automatically)."
   value       = module.dns.name_servers
 }
 

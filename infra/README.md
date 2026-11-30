@@ -8,11 +8,13 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 
 | Root | What it does | State |
 |---|---|---|
-| `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
-| `envs/staging/` | VPC, ALB + ACM + Route 53, ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms | S3 `envs/staging/terraform.tfstate` |
+| `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default), root Route 53 zone `peopleflow.tech` (`prevent_destroy`) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
+| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms | S3 `envs/staging/terraform.tfstate` |
 | `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
 
-Key variables: `domain_name` (S5, OPEN), `egress_mode` (D1, OPEN: `public_subnets` or `nat_gateway`).
+Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
+(staging, `peopleflow.tech` + `staging.peopleflow.tech` → `app.staging.peopleflow.tech`,
+`api.staging.peopleflow.tech`), `egress_mode` (D1, OPEN: `public_subnets` or `nat_gateway`).
 Names follow `peopleflow-<env>-*`; the bootstrap deploy role is scoped to that convention.
 
 Prerequisites: Terraform >= 1.10, AWS CLI v2, `jq`, `openssl`, Docker with buildx.
@@ -21,38 +23,101 @@ Prerequisites: Terraform >= 1.10, AWS CLI v2, `jq`, `openssl`, Docker with build
 
 ```sh
 cd infra/bootstrap
-cp terraform.tfvars.example terraform.tfvars      # account id, owner/repo
+cp terraform.tfvars.example terraform.tfvars      # account id, owner/repo, root_domain_name
 terraform init
 terraform plan -out=bootstrap.tfplan
 terraform apply bootstrap.tfplan
 terraform output                                  # state_bucket_name, deploy_staging_role_arn
+terraform output root_zone_name_servers           # (a) the 4 Route 53 NS for the registrar
 cd ../..
 ```
 
 If the account already has a GitHub OIDC provider, set `create_oidc_provider = false`.
 
-## 2. Staging: DNS zone first
+**(a)** This apply creates the long-lived public hosted zone `peopleflow.tech` (`root_domain_name`)
+with `prevent_destroy`; it never goes away with an environment. Nothing resolves through it yet: the
+registrar still points at Cloudflare until step 2c.
+
+## 2. Domain and DNS: move `peopleflow.tech` to Route 53 (once)
+
+Layout: the root zone `peopleflow.tech` belongs to `bootstrap/`; each environment owns a subzone
+(`staging.peopleflow.tech`) that its own apply delegates from the root zone with an NS record.
+Production will later use the root zone directly.
+
+### 2b. BEFORE touching the registrar: recreate the records that must survive
+
+Today the authoritative DNS for `peopleflow.tech` is Cloudflare. The moment the registrar points to
+Route 53, **only what exists in the Route 53 root zone resolves**; any Cloudflare record not copied
+disappears (web, mail, verification TXT records, etc.).
+
+<!-- TODO(parent): fill the inventory exported from Cloudflare (DNS → Records → Export). -->
+
+| Name | Type | Value | TTL | Keep? | Notes |
+|---|---|---|---|---|---|
+| _TBD_ | | | | | |
+
+Notes while copying:
+
+- Cloudflare **proxied** records (orange cloud) resolve to Cloudflare IPs; in Route 53 use the real
+  origin value (or decide the service stays behind Cloudflare and keep a CNAME to it).
+- Copy mail records exactly (MX, SPF `TXT`, DKIM, DMARC `_dmarc`) or mail delivery breaks.
+- Do not copy NS/SOA of the apex (Route 53 manages its own), and do not create a `staging` record
+  in the root zone: staging's apply creates that NS delegation.
+- If DNSSEC is enabled for the domain (DS record at Hostinger, signed by Cloudflare), remove the DS
+  record at the registrar and wait for its TTL **before** step 2c, or the domain stops resolving.
+
+Create the records in the root zone (`terraform -chdir=infra/bootstrap output -raw root_zone_id`),
+by console or `aws route53 change-resource-record-sets`, and compare each one against Cloudflare:
+
+```sh
+NS1=$(terraform -chdir=infra/bootstrap output -json root_zone_name_servers | jq -r '.[0]')
+dig <name> <type> @"$NS1" +short      # Route 53 answer, before the switch
+dig <name> <type> +short               # current public answer (Cloudflare)
+```
+
+### 2c. Replace the name servers at Hostinger
+
+In Hostinger (registrar) → domain `peopleflow.tech` → *Nameservers* → custom name servers: replace
+the Cloudflare name servers with the four values of `root_zone_name_servers` (without trailing dot).
+The change propagates within minutes to ~48 h (the `.tech` NS TTL).
+
+### 2d. Verify the delegation
+
+```sh
+dig NS peopleflow.tech +short                   # must list the 4 awsdns name servers
+dig NS peopleflow.tech @"$NS1" +short           # Route 53 answers authoritatively for the zone
+```
+
+Do not continue to step 3 until the public answer (first command) shows only the Route 53 name
+servers: the staging certificate validation resolves through this delegation.
+
+## 3. Staging: full apply (API at 0 tasks)
 
 ```sh
 cd infra/envs/staging
 cp backend.hcl.example backend.hcl                # bucket = state_bucket_name from step 1
-cp staging.tfvars.example staging.tfvars          # account id, owner/repo, domain_name, alarm_email
+cp staging.tfvars.example staging.tfvars          # account id, owner/repo, parent_zone_name, domain_name, alarm_email
 terraform init -backend-config=backend.hcl
-terraform apply -var-file=staging.tfvars -target=module.dns.aws_route53_zone.this
-terraform output name_servers
 ```
 
-Delegate `domain_name` to those four name servers (NS records at the parent zone, e.g. in the
-registrar/DNS of `trustpeople.company`). Check: `dig NS <domain_name> +short`.
-
-## 3. Staging: full apply (API at 0 tasks)
-
-Keep `api_desired_count = 0` in `staging.tfvars` for now. The certificate validation waits for the
-delegation from step 2.
+Keep `api_desired_count = 0` in `staging.tfvars` for now.
 
 ```sh
 terraform plan -var-file=staging.tfvars -out=staging.tfplan
 terraform apply staging.tfplan
+```
+
+**(e)** This apply creates the subzone `staging.peopleflow.tech`, writes its NS delegation into the
+root zone (`aws_route53_record.delegation`, TTL 300) and validates the ACM certificate for
+`staging.peopleflow.tech` + `*.staging.peopleflow.tech` (covers `app.` and `api.`) in the same run.
+No `-target` step and no manual delegation are needed anymore: both zones are in the same account,
+so Terraform creates the NS record itself and `aws_acm_certificate_validation` keeps polling until
+the validation record resolves. If the apply times out on the certificate validation, step 2d was
+not complete; fix the delegation and re-run the apply. Check afterwards (informational,
+`terraform output name_servers`):
+
+```sh
+dig NS staging.peopleflow.tech +short
 ```
 
 Confirm the SNS subscription e-mail sent to `alarm_email`. Until step 6 the nightly purges fail
