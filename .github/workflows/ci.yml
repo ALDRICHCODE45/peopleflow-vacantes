@@ -43,7 +43,9 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16
+        # Pinned (not the floating 16 tag) so CI only changes Postgres on purpose;
+        # keep the minor in step with the staging RDS engine version.
+        image: postgres:16.16
         env:
           POSTGRES_USER: draft_test
           POSTGRES_PASSWORD: draft_test
