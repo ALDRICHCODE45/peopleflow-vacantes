@@ -15,7 +15,10 @@ output "task_definition_arn" {
 
 output "task_definition_arn_without_revision" {
   description = "Family ARN without revision (resolves to the latest ACTIVE revision)."
-  value       = aws_ecs_task_definition.this.arn_without_revision
+  # Built from values known at plan time (region, account, family) instead of
+  # arn_without_revision, which is unknown whenever the task definition is
+  # replaced and made every consumer (purge schedules) show a spurious update.
+  value = "arn:${data.aws_partition.current.partition}:ecs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:task-definition/${var.family}"
 }
 
 output "container_name" {

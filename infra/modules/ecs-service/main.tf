@@ -1,3 +1,7 @@
+data "aws_partition" "current" {}
+data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
+
 # ECS Fargate service behind the ALB (design §1 API, §7).
 #
 # - arm64 (Graviton), awsvpc, read-only root filesystem with a writable /tmp.

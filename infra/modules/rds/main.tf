@@ -38,9 +38,12 @@ resource "aws_db_parameter_group" "this" {
   family      = "postgres16"
   description = "PostgreSQL 16 parameters for ${var.identifier} (SSL forced)"
 
+  # AWS records rds.force_ssl with apply_method "pending-reboot"; declaring the
+  # same value here avoids a perpetual in-place diff on every plan.
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 
   lifecycle {
