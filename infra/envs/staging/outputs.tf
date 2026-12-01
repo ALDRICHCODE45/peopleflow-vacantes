@@ -88,6 +88,11 @@ output "migrate_command" {
   value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${module.api.task_definition_family} --network-configuration '${local.network_configuration}' --overrides '{\"containerOverrides\":[{\"name\":\"${module.api.container_name}\",\"command\":[\"/app/migrate\",\"up\"]}]}' --started-by manual-migrate --query 'tasks[0].taskArn' --output text"
 }
 
+output "geo_import_command" {
+  description = "One-off task that loads/refreshes the geo catalog (countries, MX states, municipalities, postal codes) from the CSVs baked into the image. Idempotent; run after migrate and whenever backend/db/geo changes."
+  value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${module.api.task_definition_family} --network-configuration '${local.network_configuration}' --overrides '{\"containerOverrides\":[{\"name\":\"${module.api.container_name}\",\"command\":[\"/app/geoimport\",\"-dir\",\"/app/db/geo\"]}]}' --started-by manual-geo-import --query 'tasks[0].taskArn' --output text"
+}
+
 output "db_admin_command" {
   description = "One-off task that creates the API database role (run once after setting the db-app secret)."
   value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${aws_ecs_task_definition.db_admin.family} --network-configuration '${local.network_configuration}' --started-by manual-db-admin --query 'tasks[0].taskArn' --output text"
