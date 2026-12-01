@@ -412,3 +412,21 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
   it: enabling it is a conscious decision. `ViewOnlyAccess` may also lack some read actions
   `terraform plan` needs; add them narrowly when the plan job is wired.
 - Bootstrap state lives in the state bucket under `bootstrap/terraform.tfstate` (migrated after the first apply; see `infra/bootstrap/backend.tf`). On a new machine: `cp backend.hcl.example backend.hcl`, fill the bucket, `terraform init -backend-config=backend.hcl`.
+
+## 10. Remove the dev-only demo catalog (staging now, production after its first migrate)
+
+Migration `00008_jobs_seed.sql` is a dev-only seed (3 fake companies, 6 "legacy" jobs) but, being a migration, it
+runs everywhere. Soft-delete it in deployed environments with the idempotent script `infra/ops/remove-dev-seed.sql`
+through the `db-admin` task (master credentials, private VPC). From `infra/envs/staging`:
+
+```sh
+OV=$(jq -cn --rawfile sql ../../ops/remove-dev-seed.sql \
+  '{containerOverrides:[{name:"db-admin",command:["sh","-c",("psql -v ON_ERROR_STOP=1 -1 <<'"'"'SQL'"'"'\n" + $sql + "\nSQL\n")]}]}')
+CLUSTER=$(terraform output -raw ecs_cluster_name)
+TASK=$(eval "$(terraform output -raw db_admin_command) --overrides \"\$OV\"")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+aws logs tail /peopleflow/staging/jobs --log-stream-name-prefix db-admin --since 15m
+```
+
+The log shows the before/after counts (jobs 6 → 0 live, companies 3 → 0). Dev and the integration tests keep the seed.
