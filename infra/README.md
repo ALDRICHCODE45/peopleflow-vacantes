@@ -224,9 +224,22 @@ revision with that image; the service ignores task-definition drift).
 
 ## 8. Frontend (Amplify)
 
-Option A (Terraform): create the GitHub personal access token described in the Amplify guide
-"Setting up the Amplify GitHub App for AWS CloudFormation, CLI, and SDK deployments" (Amplify uses it
-once to install its GitHub App), set `enable_amplify = true` in `staging.tfvars`, then
+Option A (Terraform). The order is mandatory (Amplify guide "Setting up the Amplify GitHub App for
+CloudFormation, CLI, and SDK deployments"):
+
+1. **Install the Amplify GitHub App first**: `https://github.com/apps/aws-amplify-us-east-1/installations/new`
+   → your account → *Only select repositories* → this repo → *Install*. The redirect back to the AWS
+   console may show "Bad request"; the installation itself succeeded if GitHub → Settings → Applications →
+   Installed GitHub Apps lists it with this repo.
+2. Create a **classic** personal access token with **only `admin:repo_hook`**, shortest expiry.
+3. Set `enable_amplify = true` in `staging.tfvars` and apply with the token (below), then revoke it.
+
+If the app is created before step 1, Amplify falls back to SSH deploy-key cloning and every build fails
+with `Permission denied (publickey)` / "Unable to clone repository". `update-app --access-token` does not
+migrate it (migration is console-only); recreate it instead, after step 1:
+`terraform apply -var-file=staging.tfvars -replace='module.amplify[0].aws_amplify_app.this'` (new app id:
+set the branch secrets again and narrow `staging_amplify_app_id` in bootstrap). Amplify creates its own
+Route 53 records in a same-account zone, so the module does not (`manage_dns_records = false`).
 
 ```sh
 export TF_VAR_amplify_github_access_token=<token>   # only for this apply; revoke afterwards

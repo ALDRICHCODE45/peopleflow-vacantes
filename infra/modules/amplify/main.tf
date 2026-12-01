@@ -40,9 +40,11 @@ locals {
 }
 
 resource "aws_amplify_app" "this" {
-  name         = var.name
-  repository   = var.repository_url
-  access_token = var.github_access_token
+  name       = var.name
+  repository = var.repository_url
+  # Only needed for the creating apply; afterwards the variable is empty and the
+  # provider rejects "" (length 1-4096), so pass null (ignore_changes keeps it).
+  access_token = var.github_access_token != "" ? var.github_access_token : null
   platform     = "WEB_COMPUTE"
   build_spec   = local.build_spec
 
@@ -54,7 +56,10 @@ resource "aws_amplify_app" "this" {
   })
 
   lifecycle {
-    ignore_changes = [access_token]
+    # repository: reconnecting the repo (update-app --access-token, needed when
+    # the Amplify GitHub App is installed after creation) stores it lowercased,
+    # and changing it here would require a token again. Both are out-of-band.
+    ignore_changes = [access_token, repository]
   }
 }
 
@@ -86,7 +91,7 @@ resource "aws_amplify_domain_association" "this" {
 
 # Amplify returns "<name> CNAME <value>" strings; publish them in Route 53.
 resource "aws_route53_record" "certificate_verification" {
-  count = var.enable_custom_domain ? 1 : 0
+  count = var.enable_custom_domain && var.manage_dns_records ? 1 : 0
 
   zone_id = var.zone_id
   name    = split(" ", aws_amplify_domain_association.this[0].certificate_verification_dns_record)[0]
@@ -96,7 +101,7 @@ resource "aws_route53_record" "certificate_verification" {
 }
 
 resource "aws_route53_record" "subdomain" {
-  count = var.enable_custom_domain ? 1 : 0
+  count = var.enable_custom_domain && var.manage_dns_records ? 1 : 0
 
   zone_id = var.zone_id
   name    = "${var.subdomain_prefix}.${var.domain_name}"
