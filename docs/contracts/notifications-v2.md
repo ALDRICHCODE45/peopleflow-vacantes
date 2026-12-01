@@ -101,7 +101,7 @@ digest is stage 3 (S1). The system is not in production and all data is disposab
 | D10 | S4 | **Coalescing per `(recipient, group_key)` with a fixed 10-minute window** for the three grouped types; single groups (`n:<id>`, every mandatory type) send immediately. One open delivery per recipient and group, enforced by a partial unique index. Exact rules in §Coalescing. |
 | D11 | S4, S6 | **At send time a delivery is skipped** (no email) when the recipient is gone or has no address, the address got suppressed, the email preference is now off, every linked notification is resolved (any kind), or — non-mandatory only — every linked notification was already read in the app. |
 | D12 | — | **Sender = in-process loop in every instance** (like the fan-out, v1 D4): short claim tx with `FOR UPDATE SKIP LOCKED` and a lease, send outside any tx, fenced finalize; transient failures retry with backoff, permanent ones fail at once; per-instance throttle. Package names avoid `worker` / `outbox` (archguard). |
-| D13 | S7 | **`Mailer` port with `log` and `smtp` adapters now** (Mailpit in the dev compose); `ses` is a reserved value, rejected until the SES adapter ships. `NOTIFICATIONS_MAILER=off` (default) creates no deliveries and starts no sender. |
+| D13 | S7 | **`Mailer` port with `log` and `smtp` adapters now** (Mailpit in the dev compose); `ses` was reserved until 2026-11-30 and is now implemented (SES v2 raw MIME, backend/docs/notifications-mailer.md). `NOTIFICATIONS_MAILER=off` (default) creates no deliveries and starts no sender. |
 | D14 | S6 | **Email content is minimal**: type, count (groups), vacancy title (Q2), company name, dates in `America/Mexico_City`, one deep link to the app and the footer link(s). **Never** candidate names, actor names, free text (discard messages, reassignment notes) or ids in visible text. |
 | D15 | S7 | **Non-mandatory emails carry `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058) and a visible «Dejar de recibir este tipo de correo» link; mandatory emails carry no unsubscribe header and only link to «Mis preferencias».** |
 | D16 | S7 | **Unsubscribe token = stateless HMAC-SHA256 with a key id, payload `{v, u, c, t, x}`, 365-day expiry, verified in constant time; every invalid token gets one identical response.** Key rotation by keeping old keys as verify-only. Details in §Unsubscribe. |
@@ -448,7 +448,7 @@ type Mailer interface {
 | `off` (default) | none | no deliveries created, no sender (D13) |
 | `log` | writes one structured line per email: delivery id, type, template, has-unsubscribe — no address, no body | CI, dev without Mailpit |
 | `smtp` | plain SMTP to `NOTIFICATIONS_SMTP_HOST:NOTIFICATIONS_SMTP_PORT`, `multipart/alternative` text + HTML, no auth in dev | Mailpit in dev |
-| `ses` | reserved; startup error until the SES adapter exists | after AWS is released (S9) |
+| `ses` | SES v2 `SendEmail` with the same raw MIME as `smtp` (`NOTIFICATIONS_SES_REGION` required) | staging once SES production access is granted (infra/README.md §9) |
 
 Dev compose: a `mailpit` service added to `backend/docker-compose.yml` (pinned `axllent/mailpit` tag, SMTP
 `127.0.0.1:1025`, web UI `127.0.0.1:8025`, no volume — mails are disposable).

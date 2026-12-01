@@ -19,7 +19,8 @@ import (
 // Notification email settings (notifications-v2 §Config keys, D13). E4 loaded
 // the mailer kind, which gates delivery creation; E5 adds the keys the
 // renderer and the adapters need (sender, frontend origin, one-click URL,
-// SMTP host/port); E7 the unsubscribe token keys; E6 the sender throttle.
+// SMTP host/port); E7 the unsubscribe token keys; E6 the sender throttle;
+// AWS T8 the SES region and optional configuration set.
 // Values are validated and never echoed or logged.
 
 const (
@@ -37,6 +38,12 @@ const (
 	// (Mailpit in dev).
 	EnvNotificationsSMTPHost = "NOTIFICATIONS_SMTP_HOST"
 	EnvNotificationsSMTPPort = "NOTIFICATIONS_SMTP_PORT"
+	// EnvNotificationsSESRegion is the Amazon SES v2 region (required for
+	// ses); credentials come from the SDK default chain (ECS task role).
+	EnvNotificationsSESRegion = "NOTIFICATIONS_SES_REGION"
+	// EnvNotificationsSESConfigurationSet optionally names the SES
+	// configuration set every send uses (bounce/complaint event destinations).
+	EnvNotificationsSESConfigurationSet = "NOTIFICATIONS_SES_CONFIGURATION_SET"
 	// EnvNotificationsUnsubscribeKeys holds the unsubscribe token keys
 	// (§Unsubscribe): a comma list of kid:base64key, the first signs and every
 	// listed key verifies (rotation: prepend a new key, drop an old one after
@@ -118,8 +125,8 @@ const (
 	MailerLog NotificationsMailer = "log"
 	// MailerSMTP sends plain SMTP (Mailpit in dev).
 	MailerSMTP NotificationsMailer = "smtp"
-	// mailerSES is reserved: refused until the SES adapter exists (S9).
-	mailerSES NotificationsMailer = "ses"
+	// MailerSES sends through Amazon SES v2 (AWS T8).
+	MailerSES NotificationsMailer = "ses"
 )
 
 // NotificationsEmailConfig is the typed notifications email configuration.
@@ -136,6 +143,8 @@ type NotificationsEmailConfig struct {
 	// SMTPHost and SMTPPort are set only for MailerSMTP.
 	SMTPHost string
 	SMTPPort int
+	// SESRegion and SESConfigurationSet are set only for MailerSES.
+	SESRegion, SESConfigurationSet string
 	// UnsubscribeKeys are the token keys in order (the first signs); required
 	// when the mailer is not off, loaded whenever present when it is off.
 	UnsubscribeKeys UnsubscribeKeys
@@ -148,16 +157,23 @@ type NotificationsEmailConfig struct {
 
 // Enabled reports whether email deliveries are created (mailer ≠ off).
 func (c NotificationsEmailConfig) Enabled() bool {
-	return c.Mailer == MailerLog || c.Mailer == MailerSMTP
+	return c.Mailer == MailerLog || c.Mailer == MailerSMTP || c.Mailer == MailerSES
 }
 
 var smtpHostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
+
+// sesRegionPattern is an AWS region identifier (us-east-1, us-gov-west-1).
+var sesRegionPattern = regexp.MustCompile(`^[a-z]{2}(-[a-z]+){1,2}-[0-9]{1,2}$`)
+
+// sesConfigurationSetPattern is the SES configuration set name rule.
+var sesConfigurationSetPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // LoadNotificationsEmailConfig validates the notifications email keys with
 // static error messages (no environment value is ever quoted). With the
 // mailer off the other keys are ignored; otherwise the sender, APP_BASE_URL
 // and NOTIFICATIONS_UNSUBSCRIBE_URL are required, plus SMTP host/port for
-// smtp, which is refused in production (dev only, Mailpit).
+// smtp, which is refused in production (dev only, Mailpit), and the SES
+// region (optional configuration set) for ses.
 func LoadNotificationsEmailConfig(getenv func(string) string) (NotificationsEmailConfig, error) {
 	if getenv == nil {
 		return NotificationsEmailConfig{}, errors.New("notifications email configuration lookup required")
@@ -176,12 +192,10 @@ func LoadNotificationsEmailConfig(getenv func(string) string) (NotificationsEmai
 			off.UnsubscribeKeys = keys
 		}
 		return off, nil
-	case MailerLog, MailerSMTP:
+	case MailerLog, MailerSMTP, MailerSES:
 		c.Mailer = m
-	case mailerSES:
-		return NotificationsEmailConfig{}, errors.New("NOTIFICATIONS_MAILER=ses is reserved until the SES adapter ships")
 	default:
-		return NotificationsEmailConfig{}, errors.New("NOTIFICATIONS_MAILER must be off, log or smtp")
+		return NotificationsEmailConfig{}, errors.New("NOTIFICATIONS_MAILER must be off, log, smtp or ses")
 	}
 	production := strings.EqualFold(getenv("APP_ENV"), "production")
 
@@ -239,6 +253,18 @@ func LoadNotificationsEmailConfig(getenv func(string) string) (NotificationsEmai
 			return NotificationsEmailConfig{}, errors.New(EnvNotificationsSMTPPort + " is required and must be a TCP port number")
 		}
 		c.SMTPHost, c.SMTPPort = host, port
+	}
+
+	if c.Mailer == MailerSES {
+		region := getenv(EnvNotificationsSESRegion)
+		if !sesRegionPattern.MatchString(region) {
+			return NotificationsEmailConfig{}, errors.New(EnvNotificationsSESRegion + " is required for NOTIFICATIONS_MAILER=ses and must be an AWS region identifier")
+		}
+		set := getenv(EnvNotificationsSESConfigurationSet)
+		if set != "" && !sesConfigurationSetPattern.MatchString(set) {
+			return NotificationsEmailConfig{}, errors.New(EnvNotificationsSESConfigurationSet + " must be 1-64 letters, digits, underscores or hyphens")
+		}
+		c.SESRegion, c.SESConfigurationSet = region, set
 	}
 	return c, nil
 }

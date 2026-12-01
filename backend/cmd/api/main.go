@@ -246,8 +246,9 @@ func run() error {
 		return staticFailure(startupClassDatabase, "database connection failed (ping)", err)
 	}
 	// notifications-v2 D12 / L13: the email sender is composed before any background loop starts, so a non-off mailer that
-	// cannot be fully composed (unsubscribe signer, renderer settings) refuses startup; nil with the mailer off (D13).
-	notificationSender, err := newNotificationSender(pool, notificationsEmail, notificationUnsubscribeSigner, slog.Default())
+	// cannot be fully composed (unsubscribe signer, renderer settings, the SES client) refuses startup; nil with the mailer
+	// off (D13).
+	notificationSender, err := newNotificationSender(ctx, pool, notificationsEmail, notificationUnsubscribeSigner, slog.Default())
 	if err != nil {
 		slog.Error("notifications email sender configuration invalid", "reason", err.Error())
 		return staticFailure(startupClassConfig, "notifications email sender configuration invalid", err)

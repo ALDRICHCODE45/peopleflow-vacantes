@@ -34,6 +34,9 @@ func validEmailEnv(mailer string) map[string]string {
 		env["NOTIFICATIONS_SMTP_HOST"] = "localhost"
 		env["NOTIFICATIONS_SMTP_PORT"] = "1025"
 	}
+	if mailer == "ses" {
+		env["NOTIFICATIONS_SES_REGION"] = "us-east-1"
+	}
 	return env
 }
 
@@ -42,7 +45,7 @@ func loadEmail(env map[string]string) (NotificationsEmailConfig, error) {
 }
 
 // notifications-v2 §Config keys, D13: NOTIFICATIONS_MAILER is off | log |
-// smtp (default off); ses is reserved and refused until its adapter ships.
+// smtp | ses (default off; ses since AWS T8).
 // Errors are static: no environment value is ever echoed.
 func TestLoadNotificationsEmailConfig(t *testing.T) {
 	tests := []struct {
@@ -56,7 +59,8 @@ func TestLoadNotificationsEmailConfig(t *testing.T) {
 		{name: "off", value: "off", want: MailerOff},
 		{name: "log", value: "log", want: MailerLog, enabled: true},
 		{name: "smtp", value: "smtp", want: MailerSMTP, enabled: true},
-		{name: "ses reserved", value: "ses", invalid: true},
+		{name: "ses", value: "ses", want: MailerSES, enabled: true},
+		{name: "ses upper case", value: "SES", invalid: true},
 		{name: "upper case", value: "LOG", invalid: true},
 		{name: "padded", value: " smtp ", invalid: true},
 		{name: "unknown secret", value: "secret-provider", invalid: true},
@@ -182,6 +186,19 @@ func TestLoadNotificationsEmailConfigRejectsInvalidE5Keys(t *testing.T) {
 		{"smtp port zero", "smtp", "NOTIFICATIONS_SMTP_PORT", "0", ""},
 		{"smtp port too large", "smtp", "NOTIFICATIONS_SMTP_PORT", "65536", ""},
 		{"smtp in production", "smtp", "NOTIFICATIONS_SMTP_HOST", "localhost", "production"},
+		{"from missing ses", "ses", "NOTIFICATIONS_EMAIL_FROM", "", ""},
+		{"unsubscribe keys missing ses", "ses", "NOTIFICATIONS_UNSUBSCRIBE_KEYS", "", ""},
+		{"ses region missing", "ses", "NOTIFICATIONS_SES_REGION", "", ""},
+		{"ses region missing in production", "ses", "NOTIFICATIONS_SES_REGION", "", "production"},
+		{"ses region text", "ses", "NOTIFICATIONS_SES_REGION", "secret", ""},
+		{"ses region upper case", "ses", "NOTIFICATIONS_SES_REGION", "US-EAST-1", ""},
+		{"ses region padded", "ses", "NOTIFICATIONS_SES_REGION", " us-east-1", ""},
+		{"ses region line break", "ses", "NOTIFICATIONS_SES_REGION", "us-east-1\nsecret", ""},
+		{"ses region url", "ses", "NOTIFICATIONS_SES_REGION", "https://secret.test", ""},
+		{"ses configuration set spaces", "ses", "NOTIFICATIONS_SES_CONFIGURATION_SET", "secret set", ""},
+		{"ses configuration set symbols", "ses", "NOTIFICATIONS_SES_CONFIGURATION_SET", "secret.set", ""},
+		{"ses configuration set too long", "ses", "NOTIFICATIONS_SES_CONFIGURATION_SET", "secret" + strings.Repeat("x", 59), ""},
+		{"ses configuration set line break", "ses", "NOTIFICATIONS_SES_CONFIGURATION_SET", "secret\nset", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -211,14 +228,79 @@ func TestLoadNotificationsEmailConfigRejectsInvalidE5Keys(t *testing.T) {
 	}
 }
 
-// Production accepts https URLs for the log mailer (smtp is dev only).
+// Production accepts https URLs for the log and ses mailers (smtp is dev only).
 func TestLoadNotificationsEmailConfigProductionLog(t *testing.T) {
-	env := validEmailEnv("log")
+	for _, mailer := range []string{"log", "ses"} {
+		env := validEmailEnv(mailer)
+		env["APP_ENV"] = "production"
+		env["APP_BASE_URL"] = "https://app.peopleflow.test"
+		env["NOTIFICATIONS_UNSUBSCRIBE_URL"] = "https://app.peopleflow.test/api/notificaciones/baja"
+		if _, err := loadEmail(env); err != nil {
+			t.Fatalf("%s: %v", mailer, err)
+		}
+	}
+}
+
+// AWS T8: NOTIFICATIONS_MAILER=ses requires NOTIFICATIONS_SES_REGION (a region
+// identifier) and accepts an optional NOTIFICATIONS_SES_CONFIGURATION_SET
+// (SES name rules: 1–64 letters, digits, '_' or '-'). The SES keys belong to
+// ses only: log and smtp ignore them (invalid or not), and ses ignores the
+// SMTP keys. Throttle and postal address apply to ses as to every mailer.
+func TestLoadNotificationsEmailConfigSES(t *testing.T) {
+	env := validEmailEnv("ses")
 	env["APP_ENV"] = "production"
-	env["APP_BASE_URL"] = "https://app.peopleflow.test"
+	env["APP_BASE_URL"] = "https://app.peopleflow.test/"
 	env["NOTIFICATIONS_UNSUBSCRIBE_URL"] = "https://app.peopleflow.test/api/notificaciones/baja"
-	if _, err := loadEmail(env); err != nil {
+	env["NOTIFICATIONS_SES_CONFIGURATION_SET"] = "peopleflow-staging_1"
+	env["NOTIFICATIONS_EMAIL_MAX_PER_SECOND"] = "14"
+	env["NOTIFICATIONS_SMTP_HOST"] = "secret host"
+	env["NOTIFICATIONS_SMTP_PORT"] = "secret"
+	got, err := loadEmail(env)
+	if err != nil {
 		t.Fatal(err)
+	}
+	want := NotificationsEmailConfig{
+		Mailer:              MailerSES,
+		From:                `"PeopleFlow" <no-reply@peopleflow.test>`,
+		AppBaseURL:          "https://app.peopleflow.test",
+		UnsubscribeURL:      "https://app.peopleflow.test/api/notificaciones/baja",
+		SESRegion:           "us-east-1",
+		SESConfigurationSet: "peopleflow-staging_1",
+		UnsubscribeKeys:     []UnsubscribeKey{{ID: "k1", Secret: unsubscribeKeyA}},
+		MaxPerSecond:        14,
+		PostalAddress:       DefaultNotificationsEmailPostalAddress,
+	}
+	if !reflect.DeepEqual(got, want) || !got.Enabled() {
+		t.Fatalf("got %+v\nwant %+v", got, want)
+	}
+
+	for _, region := range []string{"us-east-1", "eu-west-2", "ap-southeast-2", "us-gov-west-1", "il-central-1"} {
+		env := validEmailEnv("ses")
+		env["NOTIFICATIONS_SES_REGION"] = region
+		got, err := loadEmail(env)
+		if err != nil || got.SESRegion != region || got.SESConfigurationSet != "" {
+			t.Fatalf("%s: %+v %v", region, got, err)
+		}
+	}
+	setMax := strings.Repeat("a", 64)
+	env = validEmailEnv("ses")
+	env["NOTIFICATIONS_SES_CONFIGURATION_SET"] = setMax
+	if got, err := loadEmail(env); err != nil || got.SESConfigurationSet != setMax {
+		t.Fatalf("64-char configuration set: %+v %v", got, err)
+	}
+
+	for _, mailer := range []string{"log", "smtp"} {
+		env := validEmailEnv(mailer)
+		env["NOTIFICATIONS_SES_REGION"] = "secret region"
+		env["NOTIFICATIONS_SES_CONFIGURATION_SET"] = "secret set"
+		got, err := loadEmail(env)
+		if err != nil || got.SESRegion != "" || got.SESConfigurationSet != "" {
+			t.Fatalf("%s must ignore the SES keys: %+v %v", mailer, got, err)
+		}
+	}
+	got, err = loadEmail(map[string]string{"NOTIFICATIONS_MAILER": "off", "NOTIFICATIONS_SES_REGION": "secret region"})
+	if err != nil || !reflect.DeepEqual(got, NotificationsEmailConfig{Mailer: MailerOff}) {
+		t.Fatalf("mailer off: %+v %v", got, err)
 	}
 }
 
