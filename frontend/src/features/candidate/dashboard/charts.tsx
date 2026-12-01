@@ -150,7 +150,7 @@ function ResponseValue({ insights }: { insights: Insights }) {
 
 function FirstVisit() {
   const entrance = useEntrance();
-  return <section aria-label="Tu búsqueda" className={cn(CARD, "col-span-2 xl:col-span-9", entrance)}>
+  return <section aria-label="Tu búsqueda" className={cn(CARD, "col-span-2 xl:col-span-9", motion.alone, entrance)}>
     <SectionEmpty tone="empty" icon={BriefcaseBusiness} title="Aquí empieza tu búsqueda" description="Cuando envíes tu primera postulación verás tu ritmo del mes, tu racha semanal y cuánto tardan las empresas en responder." primaryAction={{ href: "/vacantes", label: "Explorar vacantes" }} />
   </section>;
 }
@@ -189,21 +189,25 @@ export const ApplicationsBento = memo(function ApplicationsBento({ source, insig
   </>;
 });
 
-/** Saved vacancies not applied to: a bento tile, never a pending step (L8). */
+/**
+ * Saved vacancies not applied to: a bento tile, never a pending step (L8). Below `sm`, when it would sit alone in its row
+ * (after the first-visit card or with no bento), dashboard.module.css lays it out as one row «Guardadas · N» + link.
+ */
 export const SavedTile = memo(function SavedTile({ source }: { source: Source<SavedJobs> }) {
   const data = source.result?.ok ? source.result.data : undefined;
   const pending = data?.items.filter(item => item.application === null) ?? [];
   const open = pending.filter(item => item.availability === "open").length;
-  return <Tile title="Guardadas" icon={Bookmark} order={4} ready={source.result !== undefined} className="xl:col-span-3">
-    {!source.result ? <TileLoading label="Cargando guardadas" /> : !source.result.ok ? <SourceError failure={source.result} retry={source.retry} label="tus guardadas" /> : !data?.items.length ? <>
-      <div><p className={VALUE}>0</p><p className={CONTEXT}>Aún no guardas vacantes</p></div>
-      <Link href="/vacantes" className={FOOT_LINK}>Explorar vacantes</Link>
+  const link = cn(FOOT_LINK, motion.link);
+  return <Tile title="Guardadas" icon={Bookmark} order={4} ready={source.result !== undefined} className={cn("xl:col-span-3", motion.saved, source.result?.ok !== false && motion.row)}>
+    {!source.result ? <div className={motion.pending}><TileLoading label="Cargando guardadas" /></div> : !source.result.ok ? <SourceError failure={source.result} retry={source.retry} label="tus guardadas" /> : !data?.items.length ? <>
+      <div className={motion.figure}><p className={VALUE}>0</p><p className={cn(CONTEXT, motion.context)}>Aún no guardas vacantes</p></div>
+      <Link href="/vacantes" className={link}>Explorar vacantes</Link>
     </> : !pending.length ? <>
-      <div><p className={VALUE}>0 <small className={UNIT}>sin postular</small></p><p className={CONTEXT}>Ya postulaste a todas las que guardaste</p></div>
-      <Link href="/vacantes" className={FOOT_LINK}>Explorar vacantes</Link>
+      <div className={motion.figure}><p className={VALUE}>0 <small className={UNIT}>sin postular</small></p><p className={cn(CONTEXT, motion.context)}>Ya postulaste a todas las que guardaste</p></div>
+      <Link href="/vacantes" className={link}>Explorar vacantes</Link>
     </> : <>
-      <div><p className={VALUE}>{pending.length}</p><p className={CONTEXT}>sin postular · {open === pending.length ? (open === 1 ? "sigue abierta" : "todas abiertas") : `${open} de ${pending.length} abiertas`}</p></div>
-      <Link href="/candidato/guardadas" className={FOOT_LINK}>Ver guardadas</Link>
+      <div className={motion.figure}><p className={VALUE}>{pending.length}</p><p className={cn(CONTEXT, motion.context)}>sin postular · {open === pending.length ? (open === 1 ? "sigue abierta" : "todas abiertas") : `${open} de ${pending.length} abiertas`}</p></div>
+      <Link href="/candidato/guardadas" className={link}>Ver guardadas</Link>
     </>}
   </Tile>;
 });
