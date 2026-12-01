@@ -121,7 +121,10 @@ it.each([1, 2])("reports its live coverage (%i of 2) to the frame, which words t
   vi.mocked(loadBoardAction).mockResolvedValueOnce({ ok: true, data: board });
   render(<MovementBoard vacancyId={vacancyId} onBoardChange={onBoardChange} />);
   await screen.findByRole("heading", { name: "Entrada" });
-  expect(onBoardChange).toHaveBeenCalledWith(expect.objectContaining({ coverage: expect.objectContaining({ covered, required: 2 }) }));
+  // The report is an effect after the board renders: wait for it (same race as a0a03425).
+  await waitFor(() =>
+    expect(onBoardChange).toHaveBeenCalledWith(expect.objectContaining({ coverage: expect.objectContaining({ covered, required: 2 }) })),
+  );
 });
 it("S9: the board has no «Pipeline» h2 and no «Configuración de la vacante» button or link (the Configuración tab replaces it)", async () => {
   await mount();
