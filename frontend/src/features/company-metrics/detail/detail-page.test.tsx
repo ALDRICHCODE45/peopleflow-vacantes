@@ -41,7 +41,7 @@ describe("metrics detail page (artboard 08)", () => {
     const chips = screen.getByRole("list", { name: "Filtros activos" });
     expect(within(chips).getByText("Reclutador: Jorge Paredes")).toBeInTheDocument();
     expect(within(chips).getByText("Estado: Tarde")).toBeInTheDocument();
-    expect(lastCall()).toEqual({ kind: "deliveries", query: { from: "2026-08-01", to: "2026-10-31", recruiter_id: jorgeId, result: "late" } });
+    await waitFor(() => expect(lastCall()).toEqual({ kind: "deliveries", query: { from: "2026-08-01", to: "2026-10-31", recruiter_id: jorgeId, result: "late" } }));
   });
 
   it("returns «Volver» to the board it came from, not to one rebuilt from the figure's filters", async () => {
@@ -51,7 +51,7 @@ describe("metrics detail page (artboard 08)", () => {
     render(<MetricsDetailPage />);
     const crumb = await screen.findByRole("navigation", { name: "Ruta" });
     expect(within(crumb).getByRole("link", { name: "Métricas" })).toHaveAttribute("href", back);
-    expect(lastCall()).toEqual({ kind: "vacancies", query: { from: "2026-05-02", to: "2026-07-31", recruiter_id: jorgeId, scope: "assigned" } });
+    await waitFor(() => expect(lastCall()).toEqual({ kind: "vacancies", query: { from: "2026-05-02", to: "2026-07-31", recruiter_id: jorgeId, scope: "assigned" } }));
     await userEvent.click(await screen.findByRole("button", { name: "Quitar filtro Reclutador: Jorge Paredes" }));
     expect(search()).toEqual({ kind: "vacancies", from: "2026-05-02", to: "2026-07-31", scope: "assigned", back });
     expect(within(crumb).getByRole("link", { name: "Métricas" })).toHaveAttribute("href", back);
@@ -231,7 +231,7 @@ describe("metrics detail page (artboard 08)", () => {
     load.mockResolvedValue(ok({ kind: "candidates", page: candidateList() }));
     render(<MetricsDetailPage />);
     expect(await screen.findByRole("heading", { level: 2, name: "Candidatos detenidos en Screening" })).toBeInTheDocument();
-    expect(lastCall()).toEqual({ kind: "candidates", query: { from: "2026-08-01", to: "2026-10-31", stage_kind: "screening", stalled: "true" } });
+    await waitFor(() => expect(lastCall()).toEqual({ kind: "candidates", query: { from: "2026-08-01", to: "2026-10-31", stage_kind: "screening", stalled: "true" } }));
     expect(screen.getByText(/Foto de hoy/)).toBeInTheDocument();
     expect(await summaryText("2 candidatos detenidos hoy.")).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Candidato", "Vacante", "Etapa", "Días hábiles en etapa", "Detenido", "Entró a la etapa"]);
@@ -295,7 +295,7 @@ describe("process filter and «Reemplazo» badge on the detail lists (S7)", () =
     load.mockResolvedValue(ok({ kind: "placements", page: placementList({ applied_filters: { process_kind: "replacement" } }) }));
     render(<MetricsDetailPage />);
     expect(await screen.findByRole("heading", { level: 2, name: "Placements que no se sostuvieron · Reemplazos" })).toBeInTheDocument();
-    expect(lastCall()).toEqual({ kind: "placements", query: { from: "2026-08-01", to: "2026-10-31", process_kind: "replacement", held: "false" } });
+    await waitFor(() => expect(lastCall()).toEqual({ kind: "placements", query: { from: "2026-08-01", to: "2026-10-31", process_kind: "replacement", held: "false" } }));
     const chips = screen.getByRole("list", { name: "Filtros activos" });
     expect(within(chips).getByText("Proceso: Reemplazos")).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Ruta" })).getByRole("link", { name: "Métricas" })).toHaveAttribute("href", `/empresa/metricas?${period}&process_kind=replacement`);
