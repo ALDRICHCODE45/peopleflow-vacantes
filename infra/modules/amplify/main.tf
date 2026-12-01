@@ -40,9 +40,11 @@ locals {
 }
 
 resource "aws_amplify_app" "this" {
-  name         = var.name
-  repository   = var.repository_url
-  access_token = var.github_access_token
+  name       = var.name
+  repository = var.repository_url
+  # Only needed for the creating apply; afterwards the variable is empty and the
+  # provider rejects "" (length 1-4096), so pass null (ignore_changes keeps it).
+  access_token = var.github_access_token != "" ? var.github_access_token : null
   platform     = "WEB_COMPUTE"
   build_spec   = local.build_spec
 
