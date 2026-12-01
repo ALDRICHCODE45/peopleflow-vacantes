@@ -19,6 +19,12 @@ import { cn } from "cn";
 export type IngresarMenuProps = {
   /** Trigger-only styling hook so PublicShell and marketing fit their tokens. */
   className?: string;
+  /**
+   * Below sm the anonymous trigger collapses to an icon by default (the public
+   * header needs the room). The marketing bar has room for the label because
+   * its theme control and CTA live in the mobile menu, so it opts out.
+   */
+  compactOnMobile?: boolean;
 };
 
 /**
@@ -32,15 +38,15 @@ export type IngresarMenuProps = {
  * label plus both items share one `DropdownMenuGroup`, because Base UI group
  * parts throw outside a group.
  */
-export function IngresarMenu({ className }: IngresarMenuProps) {
+export function IngresarMenu({ className, compactOnMobile = true }: IngresarMenuProps) {
   return (
     <IdentitySessionProvider>
-      <IdentityMenu className={className} />
+      <IdentityMenu className={className} compactOnMobile={compactOnMobile} />
     </IdentitySessionProvider>
   );
 }
 
-function IdentityMenu({ className }: IngresarMenuProps) {
+function IdentityMenu({ className, compactOnMobile = true }: IngresarMenuProps) {
   const { status, result } = useIdentity();
   const role = status === "ready" && result?.ok ? result.data.role : null;
   const name = status === "ready" && result?.ok ? result.data.user?.full_name ?? "" : "";
@@ -72,12 +78,12 @@ function IdentityMenu({ className }: IngresarMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button type="button" variant="ghost" className={cn("min-h-10 gap-1.5 px-3 max-sm:min-w-10 max-sm:px-0", className)} />}
+        render={<Button type="button" variant="ghost" className={cn("min-h-10 gap-1.5 px-3", compactOnMobile && "max-sm:min-w-10 max-sm:px-0", className)} />}
       >
         {/* Below sm the trigger collapses to its 40px icon target so the public
             header keeps brand, theme control, and the unchanged publish CTA
             inside 375px; the label still carries the accessible name. */}
-        <span className="max-sm:sr-only">Ingresar</span>
+        <span className={compactOnMobile ? "max-sm:sr-only" : undefined}>Ingresar</span>
         <ChevronDownIcon aria-hidden="true" className="size-4 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom" className="min-w-44">
