@@ -285,7 +285,8 @@ it("wires lifecycle actions and adopts their response without reloading candidat
   fireEvent.click(await screen.findByRole("menuitem", { name: "Pausar" }));
   fireEvent.click(screen.getByRole("button", { name: "Pausar" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Pausar" })).not.toBeInTheDocument());
-  expect(onLifecycleChange).toHaveBeenLastCalledWith(expect.objectContaining({ publication: "paused" }));
+  // The adopted lifecycle is reported from a board effect, which can trail the dialog closing (same race as a0a03425).
+  await waitFor(() => expect(onLifecycleChange).toHaveBeenLastCalledWith(expect.objectContaining({ publication: "paused" })));
   expect(loadBoardAction).toHaveBeenCalledTimes(1);
   expect(transitionLifecycleAction).toHaveBeenCalledWith(expect.objectContaining({ draftId: vacancyId, action: "pause", ifMatch: "lifecycle-tag" }));
 });

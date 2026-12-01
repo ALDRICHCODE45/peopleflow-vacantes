@@ -380,7 +380,8 @@ it("retains the form and recovery action if the reconciliation GET fails", async
   vi.mocked(loadDraftPipelineAction).mockResolvedValue({ ok: false, reason: "server_error", reference: { status: 500 } });
   mount(); edit(); confirmSave(); fireEvent.click(await screen.findByRole("button", { name: "Comprobar" }));
   await waitFor(() => expect(loadDraftPipelineAction).toHaveBeenCalledTimes(1));
-  expect(field(2)).toHaveValue("Filtro"); expect(screen.getByRole("button", { name: "Comprobar" })).toBeEnabled();
+  // «Comprobar» is re-enabled only after the reconciliation GET resolves.
+  expect(field(2)).toHaveValue("Filtro"); await waitFor(() => expect(screen.getByRole("button", { name: "Comprobar" })).toBeEnabled());
 });
 it.each([
   ["unauthenticated", "Tu sesión expiró", "/empresa/login"],

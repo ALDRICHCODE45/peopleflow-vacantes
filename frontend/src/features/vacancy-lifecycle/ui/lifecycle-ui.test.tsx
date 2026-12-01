@@ -53,8 +53,9 @@ it("keeps the form and refreshes lifecycle after coverage rejection", async () =
  vi.mocked(transitionLifecycleAction).mockResolvedValue({ ok: false, reason: "close_reason_not_covered", reload: true, coverage: { covered: 1, required: 2 }, message: "Hay 1 de 2 posiciones cubiertas.", reference: { status: 422 } });
  mount(); fireEvent.click(screen.getByRole("radio", { name: "Cubierta" })); fireEvent.click(screen.getByRole("button", { name: "Cerrar vacante" }));
  await waitFor(() => expect(getLifecycleAction).toHaveBeenCalledWith("id"));
- expect(screen.getByRole("alertdialog")).toBeVisible(); expect(screen.getByText("Hay 1 de 2 posiciones cubiertas.")).toBeVisible();
- expect(screen.getByRole("radio", { name: "Cubierta" })).toHaveAttribute("aria-disabled", "true"); expect(transitionLifecycleAction).toHaveBeenCalledTimes(1);
+ // The rejected coverage renders after the transition resolves; the refresh call alone does not prove it painted.
+ expect(screen.getByRole("alertdialog")).toBeVisible(); expect(await screen.findByText("Hay 1 de 2 posiciones cubiertas.")).toBeVisible();
+ await waitFor(() => expect(screen.getByRole("radio", { name: "Cubierta" })).toHaveAttribute("aria-disabled", "true")); expect(transitionLifecycleAction).toHaveBeenCalledTimes(1);
 
  // The explanation sits in the dialog; a toast would repeat it (and land under the backdrop).
  expect(notifyActionResult).not.toHaveBeenCalled();
@@ -110,7 +111,8 @@ it.each(["continue", "finish"] as const)("confirms close with %s process choice"
  if (process === "finish") fireEvent.click(screen.getByRole("button", { name: "Finalizar el proceso" }));
  fireEvent.click(screen.getByRole("button", { name: "Cerrar vacante" }));
  await waitFor(() => expect(transitionLifecycleAction).toHaveBeenCalledWith(expect.objectContaining({ action: "close", body: { process, reason: "cancelled", reason_note: null }, ifMatch: snapshot.etag, idempotencyKey: expect.any(String) })));
- expect(changed).toHaveBeenCalled();
+ // onChanged and the notice follow the transition's resolution, not its call.
+ await waitFor(() => expect(changed).toHaveBeenCalled());
  expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ title: "Vacante cerrada", description: process === "finish" ? "El proceso finalizó y el tablero quedó en solo lectura." : "El proceso continúa y el tablero sigue funcionando." }));
 });
 it.each(["pause", "close"] as const)("checks an uncertain %s and replays the exact intent with the same key", async action => {
