@@ -654,3 +654,48 @@
   width: 18px;
   height: 18px;
 }
+
+/* --------------------------------------------------------------------------
+   11. Mobile header (below xl, 1280px): one solid sticky bar instead of the
+   detached capsule (design/landing-mobile/01-pila-editorial.html). The shared
+   capsule classes stay untouched so the public navbar and the desktop landing
+   keep their exact frame; only the scoped landing shell is retuned here.
+   -------------------------------------------------------------------------- */
+@media (max-width: 1279.98px) {
+  .pf-reference-landing #nav {
+    padding: 0;
+  }
+  .pf-reference-landing #nav [data-pf-nav-floating],
+  .pf-reference-landing #nav.scrolled [data-pf-nav-floating] {
+    max-width: none;
+    min-height: 60px;
+    padding: 8px 16px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    border-color: rgb(var(--pf-line));
+    background-color: rgb(var(--pf-base) / 0.92);
+    box-shadow: none;
+  }
+  .pf-reference-landing #nav .pf-nav-ingresar[aria-haspopup] {
+    border: 1px solid rgb(var(--pf-line));
+    border-radius: 0.75rem;
+    background-color: rgb(var(--pf-surface));
+    color: rgb(var(--pf-ink));
+  }
+  .pf-reference-landing #nav [data-pf-nav-menu] {
+    background-color: rgb(var(--pf-base));
+    box-shadow: 0 18px 40px -24px rgb(var(--pf-overlay) / 0.6);
+  }
+}
+
+/* Showcase columns scroll row (below sm): visible keyboard focus, and the
+   snap row's soft momentum respects reduced motion. */
+.pf-reference-landing [data-pf-scroll-x]:focus-visible {
+  outline: 2px solid rgb(var(--pf-brand));
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pf-reference-landing [data-pf-scroll-x] {
+    scroll-behavior: smooth;
+  }
+}

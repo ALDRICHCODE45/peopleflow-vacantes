@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PeopleFlow para empresas — 02 Deslizable con CTA fija (mobile)</title>
+<style>
+/* Tokens: identical to 01-pila-editorial.html */
+:root{
+  --base:#F7F5FB;--surface:#FFFFFF;--surface2:#F1EEF7;--line:#E4DFF0;--ink:#1A1626;--muted:#6B6480;
+  --brand:#9336EA;--brand-ink:#7B22C9;--cyan:#22D3EE;--cyan-ink:#0E7490;--grass:#22C55E;--magenta:#D946EF;
+  --on-green:#166534;--on-cyan:#155E75;--on-amber:#92400E;--green-bg:#DCFCE7;--cyan-bg:#CFFAFE;--amber-bg:#FEF3C7;
+  --r-xl:.75rem;--r-2xl:1rem;--r-3xl:1.5rem;
+  --display:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+[data-theme="dark"]{
+  --base:#0C0912;--surface:#15121F;--surface2:#171226;--line:#262233;--ink:#F6F2FF;--muted:#A79FBF;
+  --brand-ink:#C084FC;--cyan-ink:#22D3EE;--on-green:#34D07A;--on-cyan:#22D3EE;--on-amber:#E0A83E;
+  --green-bg:rgba(34,197,94,.14);--cyan-bg:rgba(34,211,238,.14);--amber-bg:rgba(224,168,62,.14);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--base);color:var(--ink);font-family:var(--display);-webkit-font-smoothing:antialiased;overflow-x:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+a{color:inherit}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px;border-radius:8px}
+.wrap{padding:0 20px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--brand-ink);font-weight:600;margin:0 0 12px}
+h1,h2,h3{margin:0;letter-spacing:-.025em}
+p{margin:0}
+.lead{font-size:16px;line-height:1.55;color:var(--muted)}
+.btn{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;border-radius:var(--r-xl);font-weight:650;font-size:16px;text-decoration:none;border:1px solid transparent;width:100%;text-align:center}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-3xl);overflow:hidden}
+.av{width:36px;height:36px;border-radius:50%;flex:none;background:var(--c)}
+.pill{font-weight:700;font-size:14px;padding:4px 10px;border-radius:999px;flex:none}
+.live{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;color:var(--cyan-ink);flex:none}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 4px var(--cyan-bg)}
+
+/* Header: compact, one CTA visible, everything else in the sheet */
+header{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--base) 88%,transparent);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:8px;height:60px;padding:0 16px}
+.logo{display:inline-flex;align-items:center;min-height:44px;font-weight:800;font-size:22px;letter-spacing:-.04em;text-decoration:none;margin-right:auto;white-space:nowrap}
+.logo i{font-family:Georgia,"Times New Roman",serif;color:var(--brand);font-weight:400;letter-spacing:-.02em}
+.bar .btn{width:auto;min-height:44px;font-size:14px;padding:0 14px;white-space:nowrap}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:var(--r-xl);border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.sheet{padding:4px 16px 18px;border-top:1px solid var(--line)}
+.sheet[hidden]{display:none}
+.sheet a.nav{display:flex;justify-content:space-between;align-items:center;min-height:48px;text-decoration:none;font-weight:600;border-bottom:1px solid var(--line)}
+.sheet .row{display:flex;gap:10px;margin-top:14px}
+.sheet .row .btn{flex:1;min-height:44px}
+
+/* Hero */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(36px,10.5vw,44px);line-height:1;font-weight:850;margin-bottom:14px}
+.hero .lead{margin-bottom:20px}
+.ctas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Product preview card */
+.preview{margin-top:24px}
+.pv-head{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.pv-head .top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin-bottom:4px}
+.pv-head b{display:block;font-size:15px;line-height:1.3}
+.pv-list{list-style:none;margin:0;padding:6px 16px}
+.pv-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pv-list li:last-child{border-bottom:0}
+.who{flex:1;min-width:0}
+.who b{display:block;font-size:15px}
+.who small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+/* Flow: horizontal 4-chip timeline */
+.timeline{list-style:none;margin:0;padding:14px 12px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--surface2);position:relative}
+.timeline::before{content:"";position:absolute;left:12%;right:12%;top:31px;height:2px;background:linear-gradient(90deg,#8B5CF6,#22D3EE)}
+.tl{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0}
+.tl .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:2px solid var(--c);font-weight:800;font-size:14px;margin-bottom:2px}
+.tl .t{font-weight:700;font-size:12px;line-height:1.2}
+.tl .s{font-size:12px;line-height:1.2;color:var(--muted)}
+.tl.active .n{background:var(--cyan-bg)}
+.timeline-cap{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 16px 12px;background:var(--surface2)}
+
+/* Stats: one strip with dividers */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat{padding:14px 8px 14px 0}
+.stat+.stat{padding-left:12px;border-left:1px solid var(--line)}
+.stat b{display:block;font-size:22px;letter-spacing:-.03em}
+.stat span{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:4px}
+
+section.block{padding:40px 0 0}
+section.block h2{font-size:clamp(26px,7.6vw,30px);line-height:1.1;font-weight:800;margin-bottom:10px}
+.block .lead{margin-bottom:20px}
+
+/* Two systems: segmented control */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-2xl)}
+.seg button{min-height:44px;border:0;border-radius:var(--r-xl);background:transparent;color:var(--muted);font-weight:700;font-size:15px;cursor:pointer}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 12%,transparent)}
+.seg-cap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--muted);padding:10px 0}
+.seg-cap svg{color:var(--brand)}
+.sys{padding:20px}
+.sys[hidden]{display:none}
+.badge{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:5px 9px;border-radius:999px;background:var(--surface2);color:var(--brand-ink);font-weight:700;margin-bottom:12px}
+.sys h3{font-size:22px;margin-bottom:8px}
+.sys p{font-size:15px;line-height:1.55;color:var(--muted);margin-bottom:14px}
+.sys ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.sys li{display:flex;gap:10px;font-size:15px;line-height:1.4}
+.sys li::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/12px no-repeat}
+
+/* Carousels (bento + board) */
+.track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 20px;padding:2px 20px 6px;scrollbar-width:none;overscroll-behavior-x:contain}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 86%;scroll-snap-align:start;padding:20px;display:flex;flex-direction:column}
+.slide h3{font-size:20px;margin-bottom:8px}
+.slide p{font-size:15px;line-height:1.55;color:var(--muted);margin-bottom:16px}
+.slide .viz{margin-top:auto}
+.dots{display:flex;justify-content:center;gap:0;margin-top:4px}
+.dots button{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0}
+.dots button::before{content:"";width:8px;height:8px;border-radius:99px;background:var(--line)}
+.dots button[aria-current="true"]::before{width:22px;background:var(--brand)}
+.mk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mk-col{background:var(--surface2);border-radius:var(--r-xl);padding:8px;display:grid;gap:6px;align-content:start}
+.mk-col h4{margin:0 0 2px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-col h4 em{font-style:normal;color:var(--muted);font-weight:600}
+.mk-row{background:var(--surface);border-radius:8px;padding:8px;display:grid;gap:5px}
+.bar1,.bar2{height:6px;border-radius:99px;background:var(--line);display:block}
+.bar1{width:85%}.bar2{width:55%}
+.score{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:var(--r-2xl);padding:10px 12px;margin-top:8px}
+.score:first-child{margin-top:0}
+.score .bars,.team .bars{flex:1;display:grid;gap:6px;min-width:0}
+.team{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:var(--r-2xl);padding:12px}
+.stack{display:flex}
+.stack .av{width:32px;height:32px;border:2px solid var(--surface2);margin-left:-8px}
+.stack .av:first-child{margin-left:0}
+.team .bars{background:var(--surface);border-radius:var(--r-xl);padding:10px}
+
+/* Board: stage chips jump to a column */
+.board-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.board-top b{font-size:14px;flex:1 1 100%;min-width:0;line-height:1.3}
+.chip-btn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer}
+.chip-btn.p{background:var(--brand);border-color:var(--brand);color:#fff}
+.stage-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 20px 10px;scrollbar-width:none}
+.stage-chips::-webkit-scrollbar{display:none}
+.stage-chips button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.stage-chips button .d{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.stage-chips button em{font-style:normal;color:var(--muted)}
+.stage-chips button[aria-current="true"]{background:var(--ink);color:var(--base);border-color:var(--ink)}
+.stage-chips button[aria-current="true"] em{color:inherit;opacity:.75}
+.col{flex:0 0 86%;scroll-snap-align:start;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-2xl);padding:12px;display:grid;gap:10px;align-content:start}
+.col h4{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.col h4 .d{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.col h4 em{font-style:normal;color:var(--muted);margin-left:auto;font-weight:600}
+.cand{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);padding:12px;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.cand .av{grid-row:span 2}
+.cand b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cand small{font-size:13px;color:var(--muted);grid-column:2}
+.cand .pill{grid-row:1/3;grid-column:3}
+.cand .tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:12px;padding:4px 8px;border-radius:8px;background:var(--surface2);color:var(--muted);font-weight:600}
+
+/* Closing CTA */
+.closing{margin-top:40px;background:linear-gradient(160deg,#2A1247,#1A1626);color:#F6F2FF;border-radius:var(--r-3xl);padding:26px 20px}
+.closing h2{color:#fff;font-size:28px;line-height:1.1;font-weight:800;margin-bottom:10px}
+.closing .lead{color:#CFC6E6;margin-bottom:20px}
+.closing .ctas{grid-template-columns:1fr}
+.closing .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.28)}
+
+/* Footer: collapsible link groups */
+footer{padding:32px 0 24px;border-top:1px solid var(--line);margin-top:40px}
+footer .about{font-size:15px;line-height:1.55;color:var(--muted);margin:10px 0 16px}
+.social{display:flex;gap:10px;margin-bottom:16px}
+.social a{width:44px;height:44px;border-radius:var(--r-xl);border:1px solid var(--line);display:grid;place-items:center;text-decoration:none;font-weight:700;font-size:14px;background:var(--surface)}
+footer details{border-top:1px solid var(--line)}
+footer details:last-of-type{border-bottom:1px solid var(--line)}
+footer summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+footer summary::-webkit-details-marker{display:none}
+footer summary::after{content:"+";font-size:20px;color:var(--muted);font-weight:400}
+footer details[open] summary::after{content:"−"}
+footer details a{display:flex;align-items:center;min-height:44px;font-size:15px;color:var(--muted);text-decoration:none}
+footer details div{padding-bottom:8px}
+.legal{margin-top:20px;font-size:13px;color:var(--muted);line-height:1.6}
+.legal nav{display:flex;gap:4px 16px;flex-wrap:wrap}
+.legal nav a{display:inline-flex;align-items:center;min-height:44px}
+
+/* Sticky bottom CTA bar */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);transform:translateY(110%);visibility:hidden}
+.dock.show{transform:none;visibility:visible}
+.dock .btn{min-height:48px;font-size:15px}
+@media (prefers-reduced-motion:no-preference){
+  .dock{transition:transform .25s ease,visibility .25s}
+  .btn,.chip-btn,.icon-btn{transition:transform .15s}.btn:active{transform:scale(.98)}
+  .track{scroll-behavior:smooth}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="#">people<i>flow</i></a>
+    <a class="btn btn-primary" href="#empezar">Empezar gratis</a>
+    <button class="icon-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="sheet" aria-label="Abrir menú">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </div>
+  <nav class="sheet" id="sheet" aria-label="Principal" hidden>
+    <a class="nav" href="#">Vacantes <span aria-hidden="true">›</span></a>
+    <a class="nav" href="#producto">Producto <span aria-hidden="true">›</span></a>
+    <a class="nav" href="#soluciones">Soluciones <span aria-hidden="true">›</span></a>
+    <a class="nav" href="#">Para candidatos <span aria-hidden="true">›</span></a>
+    <div class="row">
+      <a class="btn btn-ghost" href="#">Ingresar</a>
+      <button class="icon-btn" type="button" id="themeBtn" aria-pressed="false" aria-label="Tema oscuro">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap" id="hero" aria-labelledby="h1">
+    <p class="eyebrow">Ecosistema de reclutamiento</p>
+    <h1 id="h1">Publica. Recibe. Contrata.</h1>
+    <p class="lead">Publica tus vacantes en la bolsa de trabajo, recibe postulaciones y gestiona cada candidato en tu pipeline. La bolsa y el ATS, conectados de punta a punta.</p>
+    <div class="ctas" id="heroCtas">
+      <a class="btn btn-primary" href="#empezar">Empezar gratis</a>
+      <a class="btn btn-ghost" href="#">Agendar demo</a>
+    </div>
+
+    <div class="card preview" role="group" aria-label="Pipeline de ejemplo">
+      <div class="pv-head">
+        <div class="top"><span>Pipeline de ejemplo</span><span class="live">En vivo</span></div>
+        <b>Vacante · Backend Developer (Senior)</b>
+      </div>
+      <ul class="pv-list">
+        <li><span class="av" style="--c:#22D3EE"></span><span class="who"><b>Mateo Gómez</b><small>Backend Engineer · Screening</small></span><span class="pill" style="background:var(--green-bg);color:var(--on-green)">92%</span></li>
+        <li><span class="av" style="--c:#D946EF"></span><span class="who"><b>Andrés Vega</b><small>Backend Engineer · Entrevista</small></span><span class="pill" style="background:var(--green-bg);color:var(--on-green)">90%</span></li>
+        <li><span class="av" style="--c:#C026D3"></span><span class="who"><b>Lucía Peña</b><small>Frontend Engineer · Entrevista</small></span><span class="pill" style="background:var(--cyan-bg);color:var(--on-cyan)">88%</span></li>
+      </ul>
+      <ol class="timeline" aria-label="Etapas del pipeline">
+        <li class="tl" style="--c:#9336EA"><span class="n">24</span><span class="t">Nueva vacante</span><span class="s">+21</span></li>
+        <li class="tl active" style="--c:#22D3EE"><span class="n">8</span><span class="t">Screening</span><span class="s">IA + filtros</span></li>
+        <li class="tl" style="--c:#D946EF"><span class="n">3</span><span class="t">Entrevista</span><span class="s">Agendadas</span></li>
+        <li class="tl" style="--c:#22C55E"><span class="n">1</span><span class="t">Contratado</span><span class="s">Oferta enviada</span></li>
+      </ol>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>−68%</b><span>tiempo por vacante</span></div>
+      <div class="stat"><b>100%</b><span>del pipeline, siempre visible</span></div>
+      <div class="stat"><b>1</b><span>solo lugar para todo el equipo</span></div>
+    </div>
+  </section>
+
+  <section class="block" id="soluciones" aria-labelledby="h-sol">
+    <div class="wrap">
+      <p class="eyebrow">Un ecosistema, dos sistemas</p>
+      <h2 id="h-sol">La bolsa de trabajo y tu ATS, conectados.</h2>
+      <p class="lead">Publica una vacante en la bolsa y cada postulación entra sola a tu pipeline. Bolsa y ATS, el mismo ecosistema de principio a fin.</p>
+      <div class="seg" role="tablist" aria-label="Sistemas">
+        <button type="button" role="tab" id="tab-a" aria-controls="sys-a" aria-selected="true">Sistema A</button>
+        <button type="button" role="tab" id="tab-b" aria-controls="sys-b" aria-selected="false" tabindex="-1">Sistema B</button>
+      </div>
+      <p class="seg-cap" aria-hidden="true">Sistema A <span>fluye a</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+        Sistema B <span>en tiempo real</span></p>
+      <article class="card sys" role="tabpanel" id="sys-a" aria-labelledby="tab-a" tabindex="0">
+        <span class="badge">Sistema A</span>
+        <h3>Bolsa de trabajo</h3>
+        <p>Publica vacantes y llega a candidatos. Ellos buscan, filtran y se postulan desde tu bolsa pública.</p>
+        <ul><li>Publicación de vacantes en minutos</li><li>Postulaciones self-service</li><li>Página de marca empleadora</li></ul>
+      </article>
+      <article class="card sys" role="tabpanel" id="sys-b" aria-labelledby="tab-b" tabindex="0" hidden>
+        <span class="badge">Sistema B</span>
+        <h3>ATS · Pipeline</h3>
+        <p>Cada postulación entra directo a tu pipeline. Screening con IA, scoring, entrevistas y decisiones del equipo, todo en un solo lugar.</p>
+        <ul><li>Screening con IA y scoring automático</li><li>Pipeline por etapas con drag &amp; drop</li><li>Coordinación y decisiones del equipo</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-ctrl">
+    <div class="wrap">
+      <h2 id="h-ctrl">Todo el proceso, bajo tu control</h2>
+      <p class="lead">Desde la vacante hasta la contratación, cada etapa es visible, medible y tuya.</p>
+    </div>
+    <div class="track" id="bento" tabindex="0" aria-label="Ventajas, desliza para ver más">
+      <article class="card slide">
+        <h3>Pipeline visible</h3>
+        <p>Mira a cada candidato avanzar por tus etapas en tiempo real. Sin hojas de cálculo, sin cajas negras.</p>
+        <div class="viz mk" aria-hidden="true">
+          <div class="mk-col"><h4>Nueva <em>4</em></h4><div class="mk-row"><span class="bar1"></span><span class="bar2"></span></div><div class="mk-row"><span class="bar1"></span><span class="bar2"></span></div><div class="mk-row"><span class="bar1"></span><span class="bar2"></span></div></div>
+          <div class="mk-col"><h4>Screening <em>2</em></h4><div class="mk-row"><span class="bar1"></span><span class="bar2"></span></div><div class="mk-row"><span class="bar1"></span><span class="bar2"></span></div></div>
+          <div class="mk-col"><h4>Contratado <em>1</em></h4><div class="mk-row"><span class="bar1"></span><span class="bar2"></span></div></div>
+        </div>
+      </article>
+      <article class="card slide">
+        <h3>Screening con IA</h3>
+        <p>La IA filtra y ordena los mejores perfiles. La decisión final siempre es tuya.</p>
+        <div class="viz" aria-hidden="true">
+          <div class="score"><span class="av" style="--c:#7C3AED"></span><span class="bars"><span class="bar1"></span><span class="bar2"></span></span><span class="pill" style="background:var(--green-bg);color:var(--on-green)">94%</span></div>
+          <div class="score"><span class="av" style="--c:#22D3EE"></span><span class="bars"><span class="bar1"></span><span class="bar2"></span></span><span class="pill" style="background:var(--cyan-bg);color:var(--on-cyan)">88%</span></div>
+          <div class="score"><span class="av" style="--c:#A855F7"></span><span class="bars"><span class="bar1"></span><span class="bar2"></span></span><span class="pill" style="background:var(--amber-bg);color:var(--on-amber)">76%</span></div>
+        </div>
+      </article>
+      <article class="card slide">
+        <h3>Tu equipo, coordinado</h3>
+        <p>Comentarios, evaluaciones y decisiones en un solo lugar. Todos alineados, sin correos perdidos.</p>
+        <div class="viz team" aria-hidden="true">
+          <span class="stack"><span class="av" style="--c:#7C3AED"></span><span class="av" style="--c:#22D3EE"></span><span class="av" style="--c:#D946EF"></span><span class="av" style="--c:#22C55E"></span></span>
+          <span class="bars"><span class="bar1"></span><span class="bar2"></span></span>
+        </div>
+      </article>
+    </div>
+    <div class="dots" id="bentoDots" role="group" aria-label="Tarjetas">
+      <button type="button" aria-label="Tarjeta 1 de 3" aria-current="true"></button>
+      <button type="button" aria-label="Tarjeta 2 de 3"></button>
+      <button type="button" aria-label="Tarjeta 3 de 3"></button>
+    </div>
+  </section>
+
+  <section class="block" id="producto" aria-labelledby="h-prod">
+    <div class="wrap">
+      <p class="eyebrow">El producto</p>
+      <h2 id="h-prod">Tu tablero, en acción</h2>
+      <p class="lead">Arrastra candidatos entre etapas, deja comentarios y decide en equipo. Todo el proceso en una sola vista.</p>
+      <div class="board-top"><b>Vacante · Backend Developer (Senior)</b><button class="chip-btn" type="button">Filtrar</button><button class="chip-btn p" type="button">+ Candidato</button></div>
+    </div>
+    <div class="stage-chips" id="stageChips" role="group" aria-label="Ir a etapa">
+      <button type="button" style="--c:#9336EA" aria-current="true"><span class="d"></span>Nueva vacante <em>3</em></button>
+      <button type="button" style="--c:#22D3EE"><span class="d"></span>Screening <em>2</em></button>
+      <button type="button" style="--c:#D946EF"><span class="d"></span>Entrevista <em>2</em></button>
+      <button type="button" style="--c:#22C55E"><span class="d"></span>Contratado <em>1</em></button>
+    </div>
+    <div class="track" id="board" tabindex="0" aria-label="Columnas del tablero, desliza para ver más">
+      <div class="col" style="--c:#9336EA"><h4><span class="d"></span>Nueva vacante <em>3</em></h4>
+        <div class="cand"><span class="av" style="--c:#7C3AED"></span><b>Sofía Ramírez</b><small>Frontend Engineer</small><span class="tags"><span class="tag">React</span><span class="tag">Remoto</span></span></div>
+        <div class="cand"><span class="av" style="--c:#A855F7"></span><b>Diego Herrera</b><small>Backend Engineer</small><span class="tags"><span class="tag">Go</span><span class="tag">Senior</span></span></div>
+        <div class="cand"><span class="av" style="--c:#8B5CF6"></span><b>Valeria Cruz</b><small>Fullstack</small><span class="tags"><span class="tag">Node</span></span></div>
+      </div>
+      <div class="col" style="--c:#22D3EE"><h4><span class="d"></span>Screening <em>2</em></h4>
+        <div class="cand"><span class="av" style="--c:#22D3EE"></span><b>Mateo Gómez</b><small>Backend Engineer</small><span class="pill" style="background:var(--green-bg);color:var(--on-green)">92%</span><span class="tags"><span class="tag">Go · K8s</span></span></div>
+        <div class="cand"><span class="av" style="--c:#06B6D4"></span><b>Camila Ríos</b><small>DevOps</small><span class="pill" style="background:var(--cyan-bg);color:var(--on-cyan)">87%</span><span class="tags"><span class="tag">AWS</span></span></div>
+      </div>
+      <div class="col" style="--c:#D946EF"><h4><span class="d"></span>Entrevista <em>2</em></h4>
+        <div class="cand"><span class="av" style="--c:#D946EF"></span><b>Andrés Vega</b><small>Backend Engineer</small><span class="pill" style="background:var(--green-bg);color:var(--on-green)">90%</span><span class="tags"><span class="tag">Mié · 15:00</span></span></div>
+        <div class="cand"><span class="av" style="--c:#C026D3"></span><b>Lucía Peña</b><small>Frontend Engineer</small><span class="pill" style="background:var(--cyan-bg);color:var(--on-cyan)">88%</span><span class="tags"><span class="tag">Jue · 11:30</span></span></div>
+      </div>
+      <div class="col" style="--c:#22C55E"><h4><span class="d"></span>Contratado <em>1</em></h4>
+        <div class="cand"><span class="av" style="--c:#22C55E"></span><b>Javier Solís</b><small>Backend Engineer</small><span class="tags"><span class="tag" style="background:var(--green-bg);color:var(--on-green)">✓ Oferta aceptada</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="empezar" aria-labelledby="h-cta">
+    <div class="closing">
+      <h2 id="h-cta">Empieza a ver todo tu proceso</h2>
+      <p class="lead">Publica tu primera vacante en la bolsa y sigue cada postulación en tu pipeline. Sin tarjeta, sin fricción.</p>
+      <div class="ctas"><a class="btn btn-primary" href="#">Empezar gratis</a><a class="btn btn-ghost" href="#">Agendar demo</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="#" style="font-size:20px">people<i>flow</i></a>
+    <p class="about">De la vacante publicada en la bolsa al candidato contratado en tu pipeline — un solo ecosistema.</p>
+    <div class="social"><a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="X">X</a><a href="#" aria-label="Instagram">IG</a></div>
+    <details><summary>Producto</summary><div><a href="#">Bolsa de trabajo</a><a href="#">Pipeline</a><a href="#">Screening IA</a><a href="#">Precios</a></div></details>
+    <details><summary>Empresa</summary><div><a href="#">Nosotros</a><a href="#">Clientes</a><a href="#">Contacto</a></div></details>
+    <details><summary>Recursos</summary><div><a href="#">Blog</a><a href="#">Guías</a><a href="#">Soporte</a></div></details>
+    <div class="legal">© 2026 PeopleFlow — Todos los derechos reservados.<nav aria-label="Legal"><a href="#">Privacidad</a><a href="#">Términos</a><a href="#">Cookies</a></nav></div>
+  </div>
+</footer>
+
+<div class="dock" id="dock" role="region" aria-label="Acciones rápidas" inert>
+  <a class="btn btn-primary" href="#empezar">Empezar gratis</a>
+  <a class="btn btn-ghost" href="#">Agendar demo</a>
+</div>
+
+<script>
+// Menu sheet
+const mb=document.getElementById('menuBtn'),sh=document.getElementById('sheet');
+mb.addEventListener('click',()=>{const o=sh.hidden;sh.hidden=!o;mb.setAttribute('aria-expanded',o);mb.setAttribute('aria-label',o?'Cerrar menú':'Abrir menú')});
+// Theme
+const tb=document.getElementById('themeBtn');
+tb.addEventListener('click',()=>{const r=document.documentElement,d=r.dataset.theme!=='dark';r.dataset.theme=d?'dark':'';tb.setAttribute('aria-pressed',d)});
+// Segmented control (tabs)
+const tabs=[...document.querySelectorAll('.seg [role=tab]')];
+function sel(t){tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>sel(t));t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];sel(n);n.focus();e.preventDefault()}})});
+// Carousels: indicator sync + jump
+function carousel(track,ctrls){
+  const items=[...track.children];
+  const go=i=>track.scrollTo({left:items[i].offsetLeft-track.offsetLeft-20,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  ctrls.forEach((c,i)=>c.addEventListener('click',()=>go(i)));
+  track.addEventListener('scroll',()=>{const w=items[0].getBoundingClientRect().width+12;const i=Math.min(items.length-1,Math.round(track.scrollLeft/w));ctrls.forEach((c,k)=>c.setAttribute('aria-current',k===i))},{passive:true});
+}
+carousel(document.getElementById('bento'),[...document.querySelectorAll('#bentoDots button')]);
+carousel(document.getElementById('board'),[...document.querySelectorAll('#stageChips button')]);
+// Sticky CTA dock: visible after hero CTAs leave view, hidden while closing CTA is visible
+const dock=document.getElementById('dock');let pastHero=false,nearEnd=false;
+function upd(){const s=pastHero&&!nearEnd;dock.classList.toggle('show',s);dock.inert=!s}
+new IntersectionObserver(([e])=>{pastHero=!e.isIntersecting&&e.boundingClientRect.top<0;upd()}).observe(document.getElementById('heroCtas'));
+new IntersectionObserver(([e])=>{nearEnd=e.isIntersecting||e.boundingClientRect.top<0;upd()},{rootMargin:'0px 0px 120px 0px'}).observe(document.getElementById('empezar'));
+</script>
+</body>
+</html>

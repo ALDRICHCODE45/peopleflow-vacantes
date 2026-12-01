@@ -2,7 +2,8 @@ import * as React from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 
 import { PeopleFlowNavbar } from "@/components/navigation/PeopleFlowNavbar";
@@ -217,28 +218,32 @@ describe("PeopleFlowNavbar marketing mode", () => {
     }
   });
 
-  it("renders one accessible Ingresar menu trigger instead of a login placeholder", () => {
+  it("renders one accessible Ingresar menu trigger instead of a login placeholder", async () => {
     stubMatchMedia();
     renderMarketingNavbar();
-    const header = document.querySelector("header")!;
-    // The shared menu owns the destinations, so no direct login anchor remains.
-    expect(findHeaderLink(header, "Iniciar sesión")).toBeUndefined();
-    expect(findHeaderLink(header, "Ingresar")).toBeUndefined();
-    const triggers = screen.getAllByRole("button", { name: /^ingresar$/i });
-    expect(triggers).toHaveLength(1);
-    expect(triggers[0]).toHaveAttribute("aria-haspopup", "menu");
-    expect(triggers[0]).toHaveAttribute("aria-expanded", "false");
-    // The login entry stays visible at mobile width via its compact shared
-    // trigger: it is never hidden and reserves the 40px target.
-    const tokens = new Set(triggers[0].className.split(/\s+/).filter(Boolean));
-    expect(Array.from(tokens).filter((t) => /:?hidden$/.test(t))).toHaveLength(
-      0,
-    );
-    expect(tokens.has("min-h-10")).toBe(true);
-    expect(tokens.has("max-sm:px-0")).toBe(true);
-    // Closed menu: no auth destination is duplicated outside the popup.
-    expect(header.querySelector('a[href="/candidato/login"]')).toBeNull();
-    expect(header.querySelector('a[href="/empresa/login"]')).toBeNull();
+    await waitFor(() => {
+      const header = document.querySelector("header")!;
+      // The shared menu owns the destinations, so no direct login anchor remains.
+      expect(findHeaderLink(header, "Iniciar sesión")).toBeUndefined();
+      expect(findHeaderLink(header, "Ingresar")).toBeUndefined();
+      const triggers = screen.getAllByRole("button", { name: /^ingresar$/i });
+      expect(triggers).toHaveLength(1);
+      expect(triggers[0]).toHaveAttribute("aria-haspopup", "menu");
+      expect(triggers[0]).toHaveAttribute("aria-expanded", "false");
+      // The login entry stays visible at mobile width with its label (the
+      // mobile bar has room once theme/CTA move into the menu): it is never
+      // hidden, reserves the 40px target and grows to 44px below xl.
+      const tokens = new Set(triggers[0].className.split(/\s+/).filter(Boolean));
+      expect(Array.from(tokens).filter((t) => /:?hidden$/.test(t))).toHaveLength(
+        0,
+      );
+      expect(tokens.has("min-h-10")).toBe(true);
+      expect(tokens.has("max-xl:min-h-11")).toBe(true);
+      expect(tokens.has("max-sm:px-0")).toBe(false);
+      // Closed menu: no auth destination is duplicated outside the popup.
+      expect(header.querySelector('a[href="/candidato/login"]')).toBeNull();
+      expect(header.querySelector('a[href="/empresa/login"]')).toBeNull();
+    });
   });
 
   it("points the Empezar gratis primary CTA at the closing section", () => {
@@ -308,22 +313,26 @@ describe("PeopleFlowNavbar marketing mode", () => {
     expect(toggles[0]).toHaveAttribute("data-pf-theme-toggle");
   });
 
-  it("renders exactly the shared login trigger and theme toggle, never a hamburger", () => {
+  it("renders the shared login trigger, the theme toggle and one below-xl menu button", async () => {
     stubMatchMedia();
     renderMarketingNavbar();
-    const buttons = screen.getAllByRole("button");
-    // Two controls only: the shared Ingresar menu and the theme toggle.
-    expect(buttons).toHaveLength(2);
-    const trigger = ingresarTrigger();
-    const toggle = screen.getByRole("button", { name: /cambiar tema/i });
-    expect(buttons).toContain(trigger);
-    expect(buttons).toContain(toggle);
-    // The login entry is the shared menu, not a sheet/hamburger control.
-    expect(trigger).not.toHaveAttribute("data-pf-theme-toggle");
-    expect(toggle).not.toHaveAttribute("aria-haspopup");
-    expect(
-      screen.queryByRole("button", { name: /abr?ir?.*men[úu]/i }),
-    ).not.toBeInTheDocument();
+    await waitFor(() => {
+      const buttons = screen.getAllByRole("button");
+      // Three controls: the shared Ingresar menu, the theme toggle and the
+      // mobile menu disclosure (hidden from xl up).
+      expect(buttons).toHaveLength(3);
+      const trigger = ingresarTrigger();
+      const toggle = screen.getByRole("button", { name: /cambiar tema/i });
+      const menu = screen.getByRole("button", { name: /abrir menú/i });
+      expect(buttons).toContain(trigger);
+      expect(buttons).toContain(toggle);
+      expect(buttons).toContain(menu);
+      // The login entry is the shared menu, not the mobile disclosure.
+      expect(trigger).not.toHaveAttribute("data-pf-theme-toggle");
+      expect(toggle).not.toHaveAttribute("aria-haspopup");
+      expect(menu).not.toHaveAttribute("aria-haspopup");
+      expect(menu).toHaveClass("xl:hidden");
+    });
   });
 
   it("composes the shared IngresarMenu without re-owning menu logic", () => {
@@ -344,6 +353,114 @@ describe("PeopleFlowNavbar marketing mode", () => {
     const marks = header.querySelectorAll("img[alt='PeopleFlow']");
     expect(marks.length).toBeGreaterThanOrEqual(1);
     expect(marks[0].className).toContain("h-7");
+  });
+});
+
+// ─── Marketing mobile menu (below xl) ─────────────────────────────────────────
+
+describe("PeopleFlowNavbar marketing mobile menu", () => {
+  beforeEach(stubMatchMedia);
+
+  function menuButton() {
+    return screen.getByRole("button", { name: /(abrir|cerrar) menú/i });
+  }
+
+  function menuPanel() {
+    return document.getElementById(menuButton().getAttribute("aria-controls")!);
+  }
+
+  it("no longer renders the floating «Para candidatos» pill outside the bar", async () => {
+    renderMarketingNavbar();
+    await waitFor(() => {
+      const header = document.querySelector("header")!;
+      // Closed menu: the only /candidatos link is the desktop list entry.
+      const links = Array.from(header.querySelectorAll('a[href="/candidatos"]'));
+      expect(links).toHaveLength(1);
+      expect(links[0].closest("ul")).not.toBeNull();
+      // The header holds the bar only: no detached pill sibling.
+      expect(header.children).toHaveLength(1);
+      expect(header.querySelector(".w-fit.rounded-full")).toBeNull();
+    });
+  });
+
+  it("renders a 44px disclosure button wired to a closed panel", async () => {
+    renderMarketingNavbar();
+    await waitFor(() => {
+      const button = menuButton();
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button).toHaveAccessibleName("Abrir menú");
+      expect(button).toHaveClass("size-11");
+      expect(button.getAttribute("aria-controls")).toBeTruthy();
+      expect(menuPanel()).toBeNull();
+    });
+  });
+
+  it("opens a panel with every destination, the theme toggle and the CTA", async () => {
+    const user = userEvent.setup();
+    renderMarketingNavbar();
+    await user.click(await screen.findByRole("button", { name: /abrir menú/i }));
+    await waitFor(() => {
+      const button = menuButton();
+      expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(button).toHaveAccessibleName("Cerrar menú");
+      const panel = menuPanel()!;
+      expect(panel).not.toBeNull();
+      expect(panel).toHaveClass("xl:hidden");
+      const scoped = within(panel);
+      expect(scoped.getByRole("link", { name: /para candidatos/i })).toHaveAttribute("href", "/candidatos");
+      expect(scoped.getByRole("link", { name: /vacantes/i })).toHaveAttribute("href", "/vacantes");
+      expect(scoped.getByRole("link", { name: /producto/i })).toHaveAttribute("href", "#producto");
+      expect(scoped.getByRole("link", { name: /soluciones/i })).toHaveAttribute("href", "#soluciones");
+      expect(scoped.getByRole("link", { name: /empezar gratis/i })).toHaveAttribute("href", "#empezar");
+      expect(scoped.getByRole("button", { name: /cambiar tema/i })).toHaveAttribute("data-pf-theme-toggle");
+    });
+  });
+
+  it("closes on Escape and returns focus to the menu button", async () => {
+    const user = userEvent.setup();
+    renderMarketingNavbar();
+    await user.click(await screen.findByRole("button", { name: /abrir menú/i }));
+    await waitFor(() => expect(menuButton()).toHaveAttribute("aria-expanded", "true"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+      expect(menuButton()).toHaveFocus();
+      expect(menuPanel()).toBeNull();
+    });
+  });
+
+  it("closes when a destination in the panel is chosen", async () => {
+    const user = userEvent.setup();
+    renderMarketingNavbar();
+    await user.click(await screen.findByRole("button", { name: /abrir menú/i }));
+    await waitFor(() => expect(menuPanel()).not.toBeNull());
+    await user.click(within(menuPanel()!).getByRole("link", { name: /soluciones/i }));
+    await waitFor(() => expect(menuButton()).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("keeps the bar to brand, Ingresar and menu below xl", async () => {
+    renderMarketingNavbar();
+    await waitFor(() => {
+      const header = document.querySelector("header")!;
+      // Theme toggle and CTA move into the panel below xl; desktop keeps them.
+      const toggle = screen.getByRole("button", { name: /cambiar tema/i });
+      expect(toggle).toHaveClass("hidden", "xl:inline-flex");
+      expect(findHeaderLink(header, "Empezar gratis")).toHaveClass("hidden", "xl:inline");
+      // Ingresar keeps its visible label on phones (no icon-only collapse).
+      expect(ingresarTrigger().querySelector(".max-sm\\:sr-only")).toBeNull();
+    });
+  });
+
+  it("offers the employer destination in the candidate marketing menu", async () => {
+    const user = userEvent.setup();
+    render(<PeopleFlowNavbar mode="candidate-marketing" />);
+    await user.click(await screen.findByRole("button", { name: /abrir menú/i }));
+    await waitFor(() => {
+      const panel = menuPanel()!;
+      expect(panel).not.toBeNull();
+      expect(within(panel).getByRole("link", { name: /para empresas/i })).toHaveAttribute("href", "/");
+      expect(within(panel).getByRole("link", { name: /explorar vacantes/i })).toHaveAttribute("href", "/vacantes");
+    });
   });
 });
 

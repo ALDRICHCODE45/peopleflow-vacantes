@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "cn";
+import { ChevronRight, Menu, X } from "lucide-react";
 
 import { PeopleFlowLogo } from "@/components/brand/logo";
 import { IngresarMenu } from "@/components/navigation/IngresarMenu";
@@ -85,7 +86,112 @@ const CANDIDATE_MARKETING_NAV_LINKS = [
 // section `scroll-margin`, so the router never has to emulate anchor scrolling.
 const marketingLinkClass = `transition hover:text-ink ${navTarget}`;
 
+type MarketingLink = { readonly label: string; readonly href: string };
+
+// In-page anchors stay plain `<a>`; routes go through Next Link.
+function MarketingAnchor({ link, className, onClick, children }: { link: MarketingLink; className: string; onClick?: () => void; children: React.ReactNode }) {
+  return link.href.startsWith("#") ? (
+    <a href={link.href} className={className} onClick={onClick}>{children}</a>
+  ) : (
+    <Link href={link.href} className={className} onClick={onClick}>{children}</Link>
+  );
+}
+
+/**
+ * Below xl the marketing header is one solid bar (brand, Ingresar, menu). The
+ * nav destinations, the theme control and the primary CTA move into a
+ * disclosure panel: the button owns aria-expanded/aria-controls, Escape and an
+ * outside press close it (focus returns to the button on Escape), and choosing
+ * a destination closes it. The panel renders only while open, so the closed DOM
+ * keeps a single theme control and CTA; `xl:hidden` retires both on desktop.
+ */
+function useMarketingMenu() {
+  const [open, setOpen] = React.useState(false);
+  const panelId = React.useId();
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const close = React.useCallback(() => setOpen(false), []);
+  const toggle = React.useCallback(() => setOpen((value) => !value), []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open]);
+
+  return { open, panelId, buttonRef, panelRef, close, toggle };
+}
+
+type MarketingMenuState = ReturnType<typeof useMarketingMenu>;
+
+function MarketingMenuButton({ menu }: { menu: MarketingMenuState }) {
+  return (
+    <button
+      ref={menu.buttonRef}
+      type="button"
+      aria-expanded={menu.open}
+      aria-controls={menu.panelId}
+      aria-label={menu.open ? "Cerrar menú" : "Abrir menú"}
+      onClick={menu.toggle}
+      className="ml-2 grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink transition-colors hover:border-brand/60 xl:hidden"
+    >
+      {menu.open ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+    </button>
+  );
+}
+
+function MarketingMenuPanel({ menu, candidate, links }: { menu: MarketingMenuState; candidate: boolean; links: readonly MarketingLink[] }) {
+  if (!menu.open) return null;
+  return (
+    <div
+      ref={menu.panelRef}
+      id={menu.panelId}
+      data-pf-nav-menu=""
+      className="pointer-events-auto absolute inset-x-0 top-full border-b border-line bg-base px-4 pt-1 pb-4 shadow-lg xl:hidden"
+    >
+      <nav aria-label="Menú principal">
+        <ul>
+          {links.map((link) => (
+            <li key={link.label} className="border-b border-line">
+              <MarketingAnchor link={link} onClick={menu.close} className="flex min-h-12 items-center justify-between rounded-md text-[16px] font-semibold text-ink">
+                {link.label}
+                <ChevronRight aria-hidden="true" className="size-4 text-muted" />
+              </MarketingAnchor>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="mt-4 flex items-center gap-2.5">
+        <ThemeToggle className="size-11 shrink-0 border-line bg-surface/40 text-muted hover:border-brand/60 hover:bg-surface/60 hover:text-ink" />
+        <a
+          href={candidate ? "/vacantes" : "#empezar"}
+          onClick={menu.close}
+          className="btn btn-primary flex min-h-11 flex-1 items-center justify-center rounded-xl bg-brand px-4 text-[15px] font-semibold text-white"
+        >
+          {candidate ? "Explorar vacantes" : "Empezar gratis"}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 const MarketingNavbar = React.memo(function MarketingNavbar({ candidate = false }: { candidate?: boolean }) {
+  const links = candidate ? CANDIDATE_MARKETING_NAV_LINKS : MARKETING_NAV_LINKS;
+  const menu = useMarketingMenu();
   return (
     <header id="nav" data-pf-marketing-navbar={candidate ? undefined : ""} data-pf-candidate-marketing-navbar={candidate ? "" : undefined} className={floatingShellClass}>
       {/* Detached floating capsule: the sticky shell above owns positioning and
@@ -99,40 +205,35 @@ const MarketingNavbar = React.memo(function MarketingNavbar({ candidate = false 
           <Link
             href={candidate ? "/candidatos" : "/"}
             aria-label="PeopleFlow"
-            className={`${navTarget} shrink-0 select-none`}
+            className={`${navTarget} shrink-0 select-none max-xl:min-h-11`}
           >
             <PeopleFlowLogo className="h-7 w-auto" />
           </Link>
           <ul className="hidden items-center gap-6 text-[15px] text-muted xl:flex">
-            {(candidate ? CANDIDATE_MARKETING_NAV_LINKS : MARKETING_NAV_LINKS).map((link) => (
+            {links.map((link) => (
               <li key={link.label}>
-                {link.href.startsWith("#") ? (
-                  <a href={link.href} className={marketingLinkClass}>
-                    {link.label}
-                  </a>
-                ) : (
-                  <Link href={link.href} className={marketingLinkClass}>
-                    {link.label}
-                  </Link>
-                )}
+                <MarketingAnchor link={link} className={marketingLinkClass}>
+                  {link.label}
+                </MarketingAnchor>
               </li>
             ))}
           </ul>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-4">
-          <IngresarMenu className="text-[15px] font-normal text-muted hover:text-ink" />
-          <ThemeToggle className="size-10 border-line bg-surface/40 text-muted hover:border-brand/60 hover:bg-surface/60 hover:text-ink" />
+        {/* Below xl the bar keeps brand, Ingresar and the menu button; the
+            theme control and CTA move into the menu panel. */}
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-4">
+          <IngresarMenu compactOnMobile={false} className="pf-nav-ingresar text-[15px] font-normal text-muted hover:text-ink max-xl:min-h-11 max-xl:font-semibold" />
+          <ThemeToggle className="hidden size-10 border-line bg-surface/40 text-muted hover:border-brand/60 hover:bg-surface/60 hover:text-ink xl:inline-flex" />
           <a
             href={candidate ? "/vacantes" : "#empezar"}
-            className="btn btn-primary min-h-10 whitespace-nowrap rounded-xl bg-brand px-3 py-2.5 text-[13px] font-semibold text-white sm:px-5 sm:text-[14px]"
+            className="btn btn-primary hidden min-h-10 whitespace-nowrap rounded-xl bg-brand px-3 py-2.5 text-[13px] font-semibold text-white sm:px-5 sm:text-[14px] xl:inline"
           >
             {candidate ? "Explorar vacantes" : "Empezar gratis"}
           </a>
         </div>
+        <MarketingMenuButton menu={menu} />
       </nav>
-      <div className="pointer-events-auto mx-auto mt-2 flex w-fit justify-center rounded-full border border-border bg-background px-4 shadow-sm xl:hidden">
-        <Link href={candidate ? "/" : "/candidatos"} className={`${navTarget} ${focusRing} text-sm font-medium text-foreground`}>{candidate ? "Para empresas" : "Para candidatos"}</Link>
-      </div>
+      <MarketingMenuPanel menu={menu} candidate={candidate} links={links} />
     </header>
   );
 });
