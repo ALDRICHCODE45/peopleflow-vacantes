@@ -191,6 +191,26 @@ aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
 aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
 ```
 
+### 6b. Load the geo catalog
+
+Migrations create the geo tables empty; countries, MX states, municipalities and postal codes come
+from the CSVs in `backend/db/geo/`, baked into the image under `/app/db/geo` (images built before
+`/app/geoimport` existed cannot run this step: deploy a newer image first). Without it
+`/v2/geo/countries` returns `{"items":[]}` and the UI shows «No pudimos cargar estados».
+
+```sh
+TASK=$(eval "$(terraform output -raw geo_import_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+curl -fsS "$(terraform output -raw api_url)/v2/geo/countries/MX/states"   # 32 states (once the API runs)
+```
+
+Logs: CloudWatch `/peopleflow/staging/api` (API task definition), line `imported countries=249 states=32 municipalities=2478 ...`.
+Re-run it whenever `backend/db/geo` changes (after that image is deployed). It is idempotent: one
+transaction, upserts, never deletes, and appends a history row per source. If a refresh drops
+previously imported codes it refuses with exit 1 (`orphan check refused import`); review the codes
+before re-running with `-allow-orphans` (old codes are retained, never deleted).
+
 The ECS service ignores `task_definition` changes (CD owns which revision runs), so it still points
 at the first revision (`:bootstrap`, an image that never existed). Point it at the latest revision and
 start it in one call, then record the count in `staging.tfvars` so Terraform does not scale it back:
