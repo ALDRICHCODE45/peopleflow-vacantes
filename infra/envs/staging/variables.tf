@@ -147,6 +147,20 @@ variable "cognito_domain_prefix" {
   default     = "peopleflow-staging"
 }
 
+# --- Email (SES) ---------------------------------------------------------------
+
+variable "enable_ses_sending" {
+  description = "Switch the API to NOTIFICATIONS_MAILER=ses and grant its task role ses:SendEmail. Keep false on the apply that creates the SES identity; set true only after DKIM is verified and SES production access is granted (sandbox accounts can only send to verified addresses). infra/README.md, SES section."
+  type        = bool
+  default     = false
+}
+
+variable "ses_dmarc_rua_email" {
+  description = "Optional mailbox for DMARC aggregate reports of domain_name (empty = no rua tag)."
+  type        = string
+  default     = ""
+}
+
 # --- Frontend ----------------------------------------------------------------
 
 variable "enable_amplify" {

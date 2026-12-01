@@ -84,3 +84,26 @@ resource "aws_iam_role_policy" "task_api" {
   role   = aws_iam_role.task_api.id
   policy = data.aws_iam_policy_document.task_api.json
 }
+
+# SES sending (T8), only with enable_ses_sending: the API sends raw messages
+# (SES v2 SendEmail, authorized as ses:SendEmail or ses:SendRawEmail) from the
+# environment's domain identity through its configuration set — no other
+# identity or configuration set.
+data "aws_iam_policy_document" "task_api_ses" {
+  statement {
+    sid     = "SendFromTheDomainIdentity"
+    actions = ["ses:SendEmail", "ses:SendRawEmail"]
+    resources = [
+      module.ses.identity_arn,
+      module.ses.configuration_set_arn,
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "task_api_ses" {
+  count = var.enable_ses_sending ? 1 : 0
+
+  name   = "ses-send"
+  role   = aws_iam_role.task_api.id
+  policy = data.aws_iam_policy_document.task_api_ses.json
+}

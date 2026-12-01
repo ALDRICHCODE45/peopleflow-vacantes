@@ -72,6 +72,33 @@ resource "aws_route53_record" "delegation" {
   records = module.dns.name_servers
 }
 
+# --- Email (SES, design §12 T8) -----------------------------------------------
+
+# Domain identity (Easy DKIM, MAIL FROM, DMARC) and configuration set in the
+# environment subzone. Always created; the API only sends through it when
+# enable_ses_sending = true (a second apply, after DKIM is verified and SES
+# production access is granted — infra/README.md, SES section).
+module "ses" {
+  source = "../../modules/ses"
+
+  name            = local.name
+  domain_name     = var.domain_name
+  zone_id         = module.dns.zone_id
+  dmarc_rua_email = var.ses_dmarc_rua_email
+}
+
+locals {
+  # NOTIFICATIONS_MAILER=log until enable_ses_sending; then ses in this region
+  # with the configuration set (bounce/complaint events → SNS).
+  notifications_mailer_environment = var.enable_ses_sending ? tomap({
+    NOTIFICATIONS_MAILER                = "ses"
+    NOTIFICATIONS_SES_REGION            = var.aws_region
+    NOTIFICATIONS_SES_CONFIGURATION_SET = module.ses.configuration_set_name
+    }) : tomap({
+    NOTIFICATIONS_MAILER = "log"
+  })
+}
+
 # --- Storage -----------------------------------------------------------------
 
 module "ecr_api" {
@@ -183,7 +210,7 @@ module "api" {
   log_group_name        = module.observability.log_group_names["api"]
 
   # Non-secret configuration (design §9). Names match backend/internal/runtime/config.
-  environment = {
+  environment = merge(local.notifications_mailer_environment, {
     APP_ENV = "production"
 
     IDENTITY_PROVIDER       = "cognito_getuser"
@@ -208,15 +235,15 @@ module "api" {
     CV_S3_REGION = var.aws_region
     CV_S3_PREFIX = "cvs/"
 
-    # Log mailer until the SES adapter (T8) and the SES identity exist.
-    NOTIFICATIONS_MAILER          = "log"
+    # NOTIFICATIONS_MAILER (log or ses) and the SES keys come from
+    # local.notifications_mailer_environment (enable_ses_sending).
     NOTIFICATIONS_EMAIL_FROM      = "PeopleFlow <no-reply@${var.domain_name}>"
     APP_BASE_URL                  = local.app_url
     NOTIFICATIONS_UNSUBSCRIBE_URL = "${local.app_url}/api/notificaciones/baja"
 
     # Only the ALB (inside the VPC) may set X-Forwarded-For.
     TRUSTED_PROXY_CIDRS = module.network.vpc_cidr_block
-  }
+  })
 
   # The app reads a single DSN from DATABASE_URL. The RDS-managed master secret
   # only holds JSON username/password (and RDS rotates it), so the API uses its
@@ -257,10 +284,13 @@ locals {
     PEOPLEFLOW_API_BASE_URL = local.api_url
     PEOPLEFLOW_SITE_URL     = local.app_url
     PEOPLEFLOW_SAMPLE_JOBS  = "false"
-    NEXTAUTH_URL            = local.app_url
-    COGNITO_CLIENT_ID       = module.cognito.web_client_id
-    COGNITO_ISSUER          = module.cognito.issuer
-    COGNITO_DOMAIN          = module.cognito.hosted_domain_url
+    # Measure on the first deploy (docs/decision-frontend-hosting.md §7): if the
+    # API records a CloudFront/AWS address instead of the viewer IP, set "1".
+    AUDIT_TRUSTED_PROXY_HOPS = "0"
+    NEXTAUTH_URL             = local.app_url
+    COGNITO_CLIENT_ID        = module.cognito.web_client_id
+    COGNITO_ISSUER           = module.cognito.issuer
+    COGNITO_DOMAIN           = module.cognito.hosted_domain_url
   }
 }
 

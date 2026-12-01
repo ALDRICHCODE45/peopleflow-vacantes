@@ -25,3 +25,9 @@ cognito_domain_prefix = "peopleflow-staging"
 enable_amplify = false
 
 alarm_email = "alerts@example.com"
+
+# SES (T8). The identity is always created; keep false until DKIM is verified
+# and SES production access is granted, then true + apply + deploy
+# (infra/README.md, SES section).
+enable_ses_sending = false
+# ses_dmarc_rua_email = "dmarc@example.com"

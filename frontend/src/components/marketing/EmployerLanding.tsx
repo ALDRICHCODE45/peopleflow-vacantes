@@ -9,6 +9,7 @@ import {
 
 import { PeopleFlowLogo } from "@/components/brand/logo";
 import { HeroAurora } from "@/components/marketing/HeroAurora";
+import { ShowcaseColumnsScroller } from "@/components/marketing/ShowcaseColumnsScroller";
 import { ACME_PROTOTYPE_JOBS } from "@/features/jobs/prototype-jobs";
 import { workModeLabel } from "@/features/jobs/formatters";
 import { Button } from "@/components/ui/button";
@@ -108,6 +109,121 @@ function PipelineNode({
   );
 }
 
+type PipelineNodeModel = PipelineNodeProps;
+
+/** The four hero pipeline nodes, shared by the desktop stage and the mobile stepper. */
+function pipelineNodes(candidate: boolean): PipelineNodeModel[] {
+  return [
+    {
+      left: 0,
+      top: 171,
+      accent: "#9336ea",
+      accentShadow: "0 0 12px 1px rgba(147, 54, 234, 0.6)",
+      title: candidate ? "Explora" : "Nueva vacante",
+      count: candidate ? "01" : "24",
+      avatars: [
+        { color: "#7c4dff", ring: "ring-surface" },
+        { color: "#b266ff", ring: "ring-surface" },
+        { color: "#9b6bff", ring: "ring-surface" },
+      ],
+      trailing: candidate ? "A tu manera" : "+21",
+    },
+    {
+      left: 205,
+      top: 171,
+      accent: "#22d3ee",
+      accentShadow: "0 0 12px 1px rgba(34, 211, 238, 0.6)",
+      title: candidate ? "Postúlate" : "Screening",
+      count: candidate ? "02" : "8",
+      countStyle: { background: "rgba(34, 211, 238, 0.16)", color: "var(--pf-on-cyan)" },
+      avatars: [
+        { color: "#22d3ee", ring: "ring-surface2" },
+        { color: "#7c4dff", ring: "ring-surface2" },
+        { color: "#1fc4de", ring: "ring-surface2" },
+      ],
+      trailing: candidate ? "Presenta tu perfil" : "IA + filtros",
+      active: true,
+    },
+    {
+      left: 410,
+      top: 66,
+      accent: "#d946ef",
+      accentShadow: "0 0 12px 1px rgba(217, 70, 239, 0.55)",
+      title: candidate ? "En revisión" : "Entrevista",
+      count: candidate ? "03" : "3",
+      avatars: [
+        { color: "#d946ef", ring: "ring-surface" },
+        { color: "#b266ff", ring: "ring-surface" },
+        { color: "#e879f9", ring: "ring-surface" },
+      ],
+      trailing: candidate ? "Conoce la etapa" : "Agendadas",
+    },
+    {
+      left: 410,
+      top: 276,
+      accent: "#22c55e",
+      accentShadow: "0 0 12px 1px rgba(34, 197, 94, 0.55)",
+      title: candidate ? "Próximo paso" : "Contratado",
+      count: candidate ? "04" : "1",
+      countStyle: { background: "rgba(34, 197, 94, 0.16)", color: "var(--pf-on-green)" },
+      avatars: [{ color: "#22c55e", ring: "ring-surface" }],
+      trailing: candidate ? "Continúa tu camino" : "Oferta enviada",
+    },
+  ];
+}
+
+/**
+ * Mobile (< md) replacement for the fixed 580x420 stage: the same four nodes,
+ * counts, trailing text and accents as a vertical stepper, with the active
+ * (Screening) step highlighted. Static, so reduced motion needs no override.
+ */
+function PipelineStepper({ candidate = false }: AudienceProps) {
+  return (
+    <div data-pf-pipeline-stepper="" className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 md:hidden">
+      <span
+        aria-hidden="true"
+        className="absolute top-10 bottom-10 left-10 w-0.5 -translate-x-1/2 rounded-full"
+        style={{ background: "linear-gradient(#8b5cf6, #22d3ee)" }}
+      />
+      <ol className="relative">
+        {pipelineNodes(candidate).map((node) => (
+          <li
+            key={node.title}
+            className={
+              node.active
+                ? "relative -mx-3 flex items-center gap-3.5 rounded-2xl border border-cyan/70 px-3 py-2.5"
+                : "relative flex items-center gap-3.5 py-2.5"
+            }
+            style={node.active ? { background: "rgba(34, 211, 238, 0.1)" } : undefined}
+          >
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-full border-2 bg-surface"
+              style={{ borderColor: node.accent }}
+            >
+              <span className="size-3.5 rounded-full" style={{ background: node.accent, boxShadow: node.accentShadow }} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold text-ink">{node.title}</span>
+              <span className="block text-[14px] text-muted">{node.trailing}</span>
+            </span>
+            <span
+              className={
+                node.countStyle
+                  ? "grid h-7 min-w-9 shrink-0 place-items-center rounded-full px-2.5 text-[14px] font-bold"
+                  : "grid h-7 min-w-9 shrink-0 place-items-center rounded-full overlay-soft px-2.5 text-[14px] font-bold text-ink"
+              }
+              style={node.countStyle}
+            >
+              {node.count}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function PipelineStage({ candidate = false }: AudienceProps) {
   return (
     <div className="pf-pipeline-scaler">
@@ -187,61 +303,9 @@ function PipelineStage({ candidate = false }: AudienceProps) {
           </circle>
         </svg>
 
-        <PipelineNode
-          left={0}
-          top={171}
-          accent="#9336ea"
-          accentShadow="0 0 12px 1px rgba(147, 54, 234, 0.6)"
-          title={candidate ? "Explora" : "Nueva vacante"}
-          count={candidate ? "01" : "24"}
-          avatars={[
-            { color: "#7c4dff", ring: "ring-surface" },
-            { color: "#b266ff", ring: "ring-surface" },
-            { color: "#9b6bff", ring: "ring-surface" },
-          ]}
-          trailing={candidate ? "A tu manera" : "+21"}
-        />
-        <PipelineNode
-          left={205}
-          top={171}
-          accent="#22d3ee"
-          accentShadow="0 0 12px 1px rgba(34, 211, 238, 0.6)"
-          title={candidate ? "Postúlate" : "Screening"}
-          count={candidate ? "02" : "8"}
-          countStyle={{ background: "rgba(34, 211, 238, 0.16)", color: "var(--pf-on-cyan)" }}
-          avatars={[
-            { color: "#22d3ee", ring: "ring-surface2" },
-            { color: "#7c4dff", ring: "ring-surface2" },
-            { color: "#1fc4de", ring: "ring-surface2" },
-          ]}
-          trailing={candidate ? "Presenta tu perfil" : "IA + filtros"}
-          active
-        />
-        <PipelineNode
-          left={410}
-          top={66}
-          accent="#d946ef"
-          accentShadow="0 0 12px 1px rgba(217, 70, 239, 0.55)"
-          title={candidate ? "En revisión" : "Entrevista"}
-          count={candidate ? "03" : "3"}
-          avatars={[
-            { color: "#d946ef", ring: "ring-surface" },
-            { color: "#b266ff", ring: "ring-surface" },
-            { color: "#e879f9", ring: "ring-surface" },
-          ]}
-          trailing={candidate ? "Conoce la etapa" : "Agendadas"}
-        />
-        <PipelineNode
-          left={410}
-          top={276}
-          accent="#22c55e"
-          accentShadow="0 0 12px 1px rgba(34, 197, 94, 0.55)"
-          title={candidate ? "Próximo paso" : "Contratado"}
-          count={candidate ? "04" : "1"}
-          countStyle={{ background: "rgba(34, 197, 94, 0.16)", color: "var(--pf-on-green)" }}
-          avatars={[{ color: "#22c55e", ring: "ring-surface" }]}
-          trailing={candidate ? "Continúa tu camino" : "Oferta enviada"}
-        />
+        {pipelineNodes(candidate).map(({ left, top, ...node }) => (
+          <PipelineNode key={node.title} left={left} top={top} {...node} />
+        ))}
       </div>
     </div>
   );
@@ -253,33 +317,33 @@ export function EmployerHero({ candidate = false }: AudienceProps = {}) {
   return (
     <div className="relative">
       <HeroAurora audience={candidate ? "candidate" : "employer"} />
-      <section aria-label={candidate ? "Tu siguiente paso" : undefined} data-pf-candidate-section={candidate ? "hero" : undefined} className="relative z-10 mx-auto max-w-[1280px] px-8 pt-24 pb-20 md:pt-32">
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)]">
+      <section aria-label={candidate ? "Tu siguiente paso" : undefined} data-pf-candidate-section={candidate ? "hero" : undefined} className="relative z-10 mx-auto max-w-[1280px] px-8 pt-24 pb-20 max-sm:px-5 max-sm:pt-9 max-sm:pb-12 md:pt-32">
+        <div className="grid items-center gap-10 max-sm:gap-7 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)]">
           {/* Hero copy */}
           <div className="reveal">
-            <p className="eyebrow mb-6 font-mono text-[12px] font-semibold uppercase text-brand">
+            <p className="eyebrow mb-6 font-mono text-[12px] font-semibold uppercase text-brand max-sm:mb-4">
               {candidate ? "PeopleFlow para candidatos" : "Ecosistema de reclutamiento"}
             </p>
-            <h1 className="font-display text-[64px] font-bold leading-[1.02] tracking-tight text-ink">
+            <h1 className="font-display text-[64px] font-bold leading-[1.02] tracking-tight text-ink max-sm:text-[clamp(40px,12vw,52px)] max-sm:leading-[0.98]">
               {candidate ? "Explora. Postúlate. Avanza." : "Publica. Recibe. Contrata."}
             </h1>
-            <p className="mt-7 max-w-[520px] text-[17px] leading-relaxed text-muted">
+            <p className="mt-7 max-w-[520px] text-[17px] leading-relaxed text-muted max-sm:mt-5">
               {candidate
                 ? "Encuentra oportunidades, presenta lo que sabes hacer y sigue tus postulaciones. Tu búsqueda y tu siguiente paso profesional, en un mismo lugar."
                 : <>Publica tus vacantes en la bolsa de trabajo, recibe postulaciones
                   y gestiona cada candidato en tu pipeline. La bolsa y el ATS,
                   conectados de punta a punta.</>}
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-9 flex flex-wrap items-center gap-4 max-sm:mt-7 max-sm:grid max-sm:gap-2.5">
               <a
                 href={candidate ? "/vacantes" : "#"}
-                className="btn btn-primary rounded-xl bg-brand px-7 py-3.5 text-[15px] font-semibold text-white"
+                className="btn btn-primary rounded-xl bg-brand px-7 py-3.5 text-[15px] font-semibold text-white max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
               >
                 {candidate ? "Explorar vacantes" : "Empezar gratis"}
               </a>
               <a
                 href={candidate ? "/candidato/login" : "#"}
-                className="btn btn-ghost rounded-xl border border-line bg-surface px-7 py-3.5 text-[15px] font-semibold text-ink"
+                className="btn btn-ghost rounded-xl border border-line bg-surface px-7 py-3.5 text-[15px] font-semibold text-ink max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
               >
                 {candidate ? "Ingresar a mi perfil" : "Agendar demo"}
               </a>
@@ -288,8 +352,9 @@ export function EmployerHero({ candidate = false }: AudienceProps = {}) {
 
           {/* Hero pipeline visual */}
           <div className="reveal relative">
+            <PipelineStepper candidate={candidate} />
             <div
-              className="relative flex items-center overflow-hidden rounded-3xl border border-line bg-surface/40 p-8"
+              className="relative flex items-center overflow-hidden rounded-3xl border border-line bg-surface/40 p-8 max-md:hidden"
               style={{ minHeight: "540px" }}
             >
               <div className="canvas-grid pointer-events-none absolute inset-0" />
@@ -302,22 +367,22 @@ export function EmployerHero({ candidate = false }: AudienceProps = {}) {
         </div>
 
         {/* stats / trust strip */}
-        <div className="reveal mt-24 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line/50 sm:grid-cols-3">
-          <div className="bg-base/70 px-8 py-8 text-center">
-            <p className="font-display text-[38px] font-bold text-ink">
+        <div className="reveal mt-24 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line/50 max-sm:mt-4 max-sm:grid-cols-3 sm:grid-cols-3">
+          <div className="bg-base/70 px-8 py-8 text-center max-sm:min-w-0 max-sm:px-2 max-sm:py-4">
+            <p className="font-display text-[38px] font-bold text-ink max-sm:text-[clamp(17px,5.6vw,24px)] max-sm:leading-tight">
               {candidate ? "Explora" : "−68%"}
             </p>
-            <p className="mt-1.5 text-[13px] text-muted">{candidate ? "oportunidades a tu manera" : "tiempo por vacante"}</p>
+            <p className="mt-1.5 text-[13px] text-muted max-sm:mt-1 max-sm:text-[12px] max-sm:leading-snug">{candidate ? "oportunidades a tu manera" : "tiempo por vacante"}</p>
           </div>
-          <div className="bg-base/70 px-8 py-8 text-center">
-            <p className="font-display text-[38px] font-bold text-ink">{candidate ? "Postúlate" : "100%"}</p>
-            <p className="mt-1.5 text-[13px] text-muted">
+          <div className="bg-base/70 px-8 py-8 text-center max-sm:min-w-0 max-sm:px-2 max-sm:py-4">
+            <p className="font-display text-[38px] font-bold text-ink max-sm:text-[clamp(17px,5.6vw,24px)] max-sm:leading-tight">{candidate ? "Postúlate" : "100%"}</p>
+            <p className="mt-1.5 text-[13px] text-muted max-sm:mt-1 max-sm:text-[12px] max-sm:leading-snug">
               {candidate ? "con tu experiencia al frente" : "del pipeline, siempre visible"}
             </p>
           </div>
-          <div className="bg-base/70 px-8 py-8 text-center">
-            <p className="font-display text-[38px] font-bold text-ink">{candidate ? "Avanza" : "1"}</p>
-            <p className="mt-1.5 text-[13px] text-muted">
+          <div className="bg-base/70 px-8 py-8 text-center max-sm:min-w-0 max-sm:px-2 max-sm:py-4">
+            <p className="font-display text-[38px] font-bold text-ink max-sm:text-[clamp(17px,5.6vw,24px)] max-sm:leading-tight">{candidate ? "Avanza" : "1"}</p>
+            <p className="mt-1.5 text-[13px] text-muted max-sm:mt-1 max-sm:text-[12px] max-sm:leading-snug">
               {candidate ? "con tus procesos en un solo lugar" : "solo lugar para todo el equipo"}
             </p>
           </div>
@@ -349,7 +414,7 @@ function SystemCard({
   const accentText = tone === "brand" ? "text-brand" : "text-cyan";
   const accentBorder = tone === "brand" ? "border-brand/30" : "border-cyan/30";
   return (
-    <article className="card reveal relative flex h-full flex-col gap-5 overflow-hidden rounded-3xl border border-line bg-surface p-8 lg:p-9">
+    <article className="card reveal relative flex h-full flex-col gap-5 overflow-hidden rounded-3xl border border-line bg-surface p-8 max-sm:gap-4 max-sm:p-5 lg:p-9">
       <span
         className="pointer-events-none absolute h-64 w-64 rounded-full"
         style={cornerStyle}
@@ -367,12 +432,12 @@ function SystemCard({
         </span>
       </div>
       <div className="relative">
-        <h3 className="text-[24px] font-bold text-ink">{title}</h3>
+        <h3 className="text-[24px] font-bold text-ink max-sm:text-[22px]">{title}</h3>
         <p className="mt-2 max-w-[440px] text-[15px] leading-relaxed text-muted">
           {description}
         </p>
       </div>
-      <ul className="relative mt-auto flex flex-col gap-3 pt-2 text-[14px] text-ink">
+      <ul className="relative mt-auto flex flex-col gap-3 pt-2 text-[14px] text-ink max-sm:pt-0 max-sm:text-[15px]">
         {bullets.map((bullet) => (
           <li key={bullet} className="flex items-start gap-3">
             <CircleCheck className={`mt-[3px] h-4 w-4 shrink-0 ${accentText}`} />
@@ -390,16 +455,16 @@ export function TwoSystemsSection({ candidate = false }: AudienceProps = {}) {
       id="soluciones"
       aria-label={candidate ? "Cómo funciona" : undefined}
       data-pf-candidate-section={candidate ? "discovery" : undefined}
-      className="relative z-10 mx-auto max-w-[1280px] scroll-mt-28 px-8 py-24"
+      className="relative z-10 mx-auto max-w-[1280px] scroll-mt-28 px-8 py-24 max-sm:px-5 max-sm:py-12"
     >
-      <div className="reveal mx-auto mb-16 max-w-[720px] text-center">
-        <p className="eyebrow mb-4 font-mono text-[12px] font-semibold uppercase text-glow">
+      <div className="reveal mx-auto mb-16 max-w-[720px] text-center max-sm:mb-7 max-sm:text-left">
+        <p className="eyebrow mb-4 font-mono text-[12px] font-semibold uppercase text-glow max-sm:mb-3">
           {candidate ? "Tu búsqueda, conectada" : "Un ecosistema, dos sistemas"}
         </p>
-        <h2 className="font-display text-[42px] font-bold leading-tight tracking-tight text-ink">
+        <h2 className="font-display text-[42px] font-bold leading-tight tracking-tight text-ink max-sm:text-[clamp(30px,8.6vw,36px)] max-sm:leading-[1.08]">
           {candidate ? "Las oportunidades y tu talento, conectados." : "La bolsa de trabajo y tu ATS, conectados."}
         </h2>
-        <p className="mt-5 text-[18px] leading-relaxed text-muted">
+        <p className="mt-5 text-[18px] leading-relaxed text-muted max-sm:mt-3 max-sm:text-[17px]">
           {candidate
             ? "Conoce lo que ofrece cada vacante y dale contexto a tu experiencia. De explorar oportunidades a presentar tu perfil, sin perder el hilo."
             : <>Publica una vacante en la bolsa y cada postulación entra sola a tu
@@ -407,7 +472,7 @@ export function TwoSystemsSection({ candidate = false }: AudienceProps = {}) {
         </p>
       </div>
 
-      <div className="grid items-stretch gap-6 lg:grid-cols-[1fr_auto_1fr]">
+      <div className="grid items-stretch gap-6 max-sm:gap-3 lg:grid-cols-[1fr_auto_1fr]">
         <SystemCard
           tone="brand"
           icon={Megaphone}
@@ -438,7 +503,7 @@ export function TwoSystemsSection({ candidate = false }: AudienceProps = {}) {
             {candidate ? "conecta con" : "fluye a"}
           </span>
           <span
-            className="grid h-14 w-14 place-items-center rounded-full border border-brand/40 bg-base/70 text-brand"
+            className="grid h-14 w-14 place-items-center rounded-full border border-brand/40 bg-base/70 text-brand max-sm:h-11 max-sm:w-11"
             style={{ boxShadow: "0 0 28px 0 rgba(147, 54, 234, 0.45)" }}
           >
             <ArrowRight className="hidden h-6 w-6 lg:block" />
@@ -488,6 +553,8 @@ interface MiniKanbanRow {
 interface MiniKanbanColumn {
   dot: string;
   label: string;
+  /** Phone-width header (the full label returns from sm). */
+  short?: string;
   rows: MiniKanbanRow[];
 }
 
@@ -495,6 +562,7 @@ const MINI_KANBAN: MiniKanbanColumn[] = [
   {
     dot: "bg-brand",
     label: "Nueva vacante",
+    short: "Nueva",
     rows: [
       { color: "#7c4dff", primary: "w-16", secondary: "w-10" },
       { color: "#b266ff", primary: "w-14", secondary: "w-10" },
@@ -519,37 +587,47 @@ const MINI_KANBAN: MiniKanbanColumn[] = [
 
 function MiniKanban({ candidate = false }: AudienceProps) {
   return (
-    <div className="grid flex-1 grid-cols-3 gap-3">
-      {MINI_KANBAN.map((column, index) => (
+    <div className="grid flex-1 grid-cols-3 gap-3 max-sm:gap-1.5">
+      {MINI_KANBAN.map((column, index) => {
+        const label = candidate ? ["Postulada", "En revisión", "Entrevista"][index] : column.label;
+        const short = candidate ? label : column.short ?? label;
+        return (
         <div
           key={column.label}
-          className="flex flex-col gap-2.5 rounded-2xl bg-base/70 p-3"
+          className="flex flex-col gap-2.5 rounded-2xl bg-base/70 p-3 max-sm:min-w-0 max-sm:gap-1.5 max-sm:rounded-xl max-sm:p-2"
         >
-          <div className="flex items-center gap-2">
-            <span className={`h-2.5 w-2.5 rounded-full ${column.dot}`} />
-            <span className="text-[12px] font-semibold text-ink">
-              {candidate ? ["Postulada", "En revisión", "Entrevista"][index] : column.label}
+          <div className="flex items-center gap-2 max-sm:min-w-0 max-sm:gap-1.5">
+            <span className={`h-2.5 w-2.5 rounded-full ${column.dot} max-sm:hidden`} />
+            <span className="text-[12px] font-semibold text-ink max-sm:truncate">
+              {short === label ? label : (
+                <>
+                  <span className="max-sm:hidden">{label}</span>
+                  <span className="sm:hidden">{short}</span>
+                </>
+              )}
             </span>
+            <span className="ml-auto text-[12px] font-semibold text-muted sm:hidden">{column.rows.length}</span>
           </div>
           {column.rows.map((row) => (
             <div
               key={row.color}
-              className="flex items-center gap-2 rounded-lg bg-elevated p-2.5"
+              className="flex items-center gap-2 rounded-lg bg-elevated p-2.5 max-sm:p-2"
             >
               <span
-                className="h-5 w-5 rounded-full"
+                className="h-5 w-5 rounded-full max-sm:hidden"
                 style={{ background: row.color }}
               />
-              <span className="flex flex-col gap-1.5">
-                <span className={`block h-1.5 ${row.primary} rounded bg-line`} />
+              <span className="flex flex-col gap-1.5 max-sm:min-w-0 max-sm:flex-1">
+                <span className={`block h-1.5 ${row.primary} rounded bg-line max-sm:w-[85%]`} />
                 <span
-                  className={`block h-1 ${row.secondary} rounded bg-line/70`}
+                  className={`block h-1 ${row.secondary} rounded bg-line/70 max-sm:w-[55%]`}
                 />
               </span>
             </div>
           ))}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -590,21 +668,21 @@ const TEAM_AVATARS = ["#7c4dff", "#22d3ee", "#d946ef", "#22c55e"];
 
 export function ValuePropsSection({ candidate = false }: AudienceProps = {}) {
   return (
-    <section aria-label={candidate ? "Tu búsqueda a tu manera" : undefined} data-pf-candidate-section={candidate ? "benefits" : undefined} className="mx-auto max-w-[1280px] px-8 py-24">
-      <div className="reveal mx-auto mb-14 max-w-[640px] text-center">
-        <h2 className="font-display text-[42px] font-bold leading-tight tracking-tight text-ink">
+    <section aria-label={candidate ? "Tu búsqueda a tu manera" : undefined} data-pf-candidate-section={candidate ? "benefits" : undefined} className="mx-auto max-w-[1280px] px-8 py-24 max-sm:px-5 max-sm:py-12">
+      <div className="reveal mx-auto mb-14 max-w-[640px] text-center max-sm:mb-7 max-sm:text-left">
+        <h2 className="font-display text-[42px] font-bold leading-tight tracking-tight text-ink max-sm:text-[clamp(30px,8.6vw,36px)] max-sm:leading-[1.08]">
           {candidate ? "Tu siguiente paso, a tu manera" : "Todo el proceso, bajo tu control"}
         </h2>
-        <p className="mt-4 text-[18px] leading-relaxed text-muted">
+        <p className="mt-4 text-[18px] leading-relaxed text-muted max-sm:mt-3 max-sm:text-[17px]">
           {candidate ? "Lo que buscas, lo que sabes hacer y las oportunidades que te interesan. Dale a tu búsqueda un lugar propio." : <>Desde la vacante hasta la contratación, cada etapa es visible, medible
           y tuya.</>}
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card reveal flex flex-col gap-6 rounded-3xl border border-line bg-surface p-8">
+      <div className="grid gap-6 max-sm:gap-3.5 lg:grid-cols-2">
+        <div className="card reveal flex flex-col gap-6 rounded-3xl border border-line bg-surface p-8 max-sm:min-w-0 max-sm:gap-5 max-sm:p-5">
           <div>
-            <h3 className="text-[24px] font-bold text-ink">{candidate ? "Tus postulaciones, a la vista" : "Pipeline visible"}</h3>
+            <h3 className="text-[24px] font-bold text-ink max-sm:text-[22px]">{candidate ? "Tus postulaciones, a la vista" : "Pipeline visible"}</h3>
             <p className="mt-2 max-w-[440px] text-[15px] leading-relaxed text-muted">
               {candidate ? "Consulta las oportunidades a las que te postulaste y la etapa de cada proceso desde tu perfil." : <>Mira a cada candidato avanzar por tus etapas en tiempo real. Sin
               hojas de cálculo, sin cajas negras.</>}
@@ -614,8 +692,8 @@ export function ValuePropsSection({ candidate = false }: AudienceProps = {}) {
           {candidate && <p className="text-[12px] text-muted">Vista ilustrativa de las etapas, no son postulaciones reales.</p>}
         </div>
 
-        <div className="flex flex-col gap-6">
-          <div className="card reveal flex flex-col gap-5 rounded-3xl border border-line bg-surface p-7">
+        <div className="flex flex-col gap-6 max-sm:min-w-0 max-sm:gap-3.5">
+          <div className="card reveal flex flex-col gap-5 rounded-3xl border border-line bg-surface p-7 max-sm:p-5">
             <div>
               <h3 className="text-[20px] font-bold text-ink">
                 {candidate ? "Tu experiencia cuenta" : "Screening con IA"}
@@ -635,16 +713,16 @@ export function ValuePropsSection({ candidate = false }: AudienceProps = {}) {
                     className="h-7 w-7 shrink-0 rounded-full"
                     style={{ background: row.color }}
                   />
-                  <span className="flex flex-1 flex-col gap-1.5">
+                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <span
-                      className={`block h-2 ${row.primary} rounded bg-line`}
+                      className={`block h-2 ${row.primary} max-w-full rounded bg-line`}
                     />
                     <span
-                      className={`block h-1.5 ${row.secondary} rounded bg-line/70`}
+                      className={`block h-1.5 ${row.secondary} max-w-full rounded bg-line/70`}
                     />
                   </span>
                   <span
-                    className="rounded-full px-2.5 py-1 text-[12px] font-bold"
+                    className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold"
                     style={row.scoreStyle}
                   >
                     {candidate ? ["Experiencia", "Habilidades", "Formación"][index] : row.score}
@@ -654,7 +732,7 @@ export function ValuePropsSection({ candidate = false }: AudienceProps = {}) {
             </div>
           </div>
 
-          <div className="card reveal flex flex-col gap-5 rounded-3xl border border-line bg-surface p-7">
+          <div className="card reveal flex flex-col gap-5 rounded-3xl border border-line bg-surface p-7 max-sm:p-5">
             <div>
               <h3 className="text-[20px] font-bold text-ink">
                 {candidate ? "Conoce a tu próximo equipo" : "Tu equipo, coordinado"}
@@ -664,8 +742,8 @@ export function ValuePropsSection({ candidate = false }: AudienceProps = {}) {
                 alineados, sin correos perdidos.</>}
               </p>
             </div>
-            <div className="flex items-center gap-4 rounded-xl bg-base/70 p-4">
-              <div className="avatar-stack flex">
+            <div className="flex items-center gap-4 rounded-xl bg-base/70 p-4 max-sm:gap-3 max-sm:p-3">
+              <div className="avatar-stack flex shrink-0">
                 {TEAM_AVATARS.map((color) => (
                   <span
                     key={color}
@@ -674,9 +752,9 @@ export function ValuePropsSection({ candidate = false }: AudienceProps = {}) {
                   />
                 ))}
               </div>
-              <span className="flex flex-1 flex-col gap-1.5 rounded-lg bg-elevated p-3">
-                <span className="block h-2 w-32 rounded bg-line" />
-                <span className="block h-1.5 w-20 rounded bg-line/70" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg bg-elevated p-3">
+                <span className="block h-2 w-32 max-w-full rounded bg-line max-sm:w-[85%]" />
+                <span className="block h-1.5 w-20 max-w-full rounded bg-line/70 max-sm:w-[55%]" />
               </span>
             </div>
           </div>
@@ -824,20 +902,20 @@ function ShowcaseCard({ card }: { card: ShowcaseCardModel }) {
   const tone = card.tone ?? "green";
   return (
     <div
-      className={`rounded-xl border ${card.borderClass} bg-surface p-3.5${
+      className={`rounded-xl border ${card.borderClass} bg-surface p-3.5 max-sm:p-3${
         card.hoverClass ? ` transition ${card.hoverClass}` : ""
       }`}
     >
       <div className="flex items-center gap-2.5">
         <span
-          className="h-8 w-8 rounded-full"
+          className="h-8 w-8 shrink-0 rounded-full"
           style={{ background: card.color }}
         />
-        <span>
-          <span className="block text-[13px] font-semibold text-ink">
+        <span className="max-sm:min-w-0">
+          <span className="block text-[13px] font-semibold text-ink max-sm:truncate max-sm:text-[15px]">
             {card.href ? <a href={card.href} className="inline-flex min-h-10 items-center hover:underline">{card.name}</a> : card.name}
           </span>
-          <span className="block text-[11px] text-muted">{card.role}</span>
+          <span className="block text-[11px] text-muted max-sm:text-[13px]">{card.role}</span>
         </span>
       </div>
 
@@ -846,7 +924,7 @@ function ShowcaseCard({ card }: { card: ShowcaseCardModel }) {
           {card.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-md overlay-soft px-2 py-0.5 text-[10.5px] text-muted"
+              className="rounded-md overlay-soft px-2 py-0.5 text-[10.5px] text-muted max-sm:text-[12px]"
             >
               {tag}
             </span>
@@ -857,11 +935,11 @@ function ShowcaseCard({ card }: { card: ShowcaseCardModel }) {
       {card.metaBadge || card.metaText ? (
         <div className="mt-3 flex items-center justify-between">
           {card.metaBadge ? (
-            <span className="rounded-md overlay-soft px-2 py-0.5 text-[10.5px] text-muted">
+            <span className="rounded-md overlay-soft px-2 py-0.5 text-[10.5px] text-muted max-sm:text-[12px]">
               {card.metaBadge}
             </span>
           ) : (
-            <span className="text-[10.5px] text-muted">{card.metaText}</span>
+            <span className="text-[10.5px] text-muted max-sm:text-[12px]">{card.metaText}</span>
           )}
           {card.check ? (
             <span
@@ -922,31 +1000,31 @@ export function ShowcaseSection({ candidate = false }: AudienceProps = {}) {
       id="producto"
       aria-label={candidate ? "Oportunidades y postulaciones" : undefined}
       data-pf-candidate-section={candidate ? "showcase" : undefined}
-      className="relative z-10 mx-auto max-w-[1280px] scroll-mt-28 px-8 py-24"
+      className="relative z-10 mx-auto max-w-[1280px] scroll-mt-28 px-8 py-24 max-sm:px-5 max-sm:py-12"
     >
-      <div className="reveal mx-auto mb-12 max-w-[660px] text-center">
-        <p className="eyebrow mb-4 font-mono text-[12px] font-semibold uppercase text-brand">
+      <div className="reveal mx-auto mb-12 max-w-[660px] text-center max-sm:mb-6 max-sm:text-left">
+        <p className="eyebrow mb-4 font-mono text-[12px] font-semibold uppercase text-brand max-sm:mb-3">
           {candidate ? "De la búsqueda al siguiente paso" : "El producto"}
         </p>
-        <h2 className="font-display text-[42px] font-bold leading-tight tracking-tight text-ink">
+        <h2 className="font-display text-[42px] font-bold leading-tight tracking-tight text-ink max-sm:text-[clamp(30px,8.6vw,36px)] max-sm:leading-[1.08]">
           {candidate ? "Tu búsqueda, en acción" : "Tu tablero, en acción"}
         </h2>
-        <p className="mt-4 text-[18px] leading-relaxed text-muted">
+        <p className="mt-4 text-[18px] leading-relaxed text-muted max-sm:mt-3 max-sm:text-[17px]">
           {candidate ? "Explora una vacante, presenta tu perfil y sigue tu camino. Así se conectan los pasos de tu búsqueda en PeopleFlow." : <>Arrastra candidatos entre etapas, deja comentarios y decide en equipo.
           Todo el proceso en una sola vista.</>}
         </p>
       </div>
 
       <div className="reveal card overflow-hidden rounded-2xl border border-line bg-surface/60 shadow-2xl backdrop-blur-sm">
-        <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-          <span className="flex gap-2">
+        <div className="flex items-center gap-3 border-b border-line px-5 py-3.5 max-sm:px-4">
+          <span className="flex gap-2 max-sm:hidden">
             <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
             <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
             <span className="h-3 w-3 rounded-full bg-[#28c840]" />
           </span>
-          <div className="ml-3 flex items-center gap-2 rounded-lg border border-line bg-base/60 px-3 py-1.5 text-[12px] text-muted">
-            <span className="h-2 w-2 rounded-full bg-brand" />
-            {candidate ? "Tu recorrido · Vista de ejemplo" : "Vacante · Backend Developer (Senior)"}
+          <div className="ml-3 flex items-center gap-2 rounded-lg border border-line bg-base/60 px-3 py-1.5 text-[12px] text-muted max-sm:ml-0 max-sm:min-w-0 max-sm:flex-1 max-sm:text-[13px]">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-brand" />
+            <span className="max-sm:truncate">{candidate ? "Tu recorrido · Vista de ejemplo" : "Vacante · Backend Developer (Senior)"}</span>
           </div>
           <div className="ml-auto hidden items-center gap-2 sm:flex">
             <span className="rounded-md overlay-soft px-2.5 py-1 text-[12px] text-muted">
@@ -958,16 +1036,19 @@ export function ShowcaseSection({ candidate = false }: AudienceProps = {}) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 p-5 lg:grid-cols-4">
+        <ShowcaseColumnsScroller
+          label="Columnas del tablero, desliza para ver más"
+          className="grid grid-cols-2 gap-4 p-5 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-4 max-sm:gap-3 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:p-4 lg:grid-cols-4"
+        >
           {(candidate ? CANDIDATE_SHOWCASE_COLUMNS : SHOWCASE_COLUMNS).map((column) => (
             <div
               key={column.title}
-              className="flex flex-col gap-3 rounded-xl bg-base/50 p-3"
+              className="flex flex-col gap-3 rounded-xl bg-base/50 p-3 max-sm:w-[78%] max-sm:shrink-0 max-sm:snap-start"
             >
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
                   <span className={`h-2.5 w-2.5 rounded-full ${column.dot}`} />
-                  <span className="text-[13px] font-semibold text-ink">
+                  <span className="text-[13px] font-semibold text-ink max-sm:text-[15px]">
                     {column.title}
                   </span>
                 </div>
@@ -978,7 +1059,7 @@ export function ShowcaseSection({ candidate = false }: AudienceProps = {}) {
               ))}
             </div>
           ))}
-        </div>
+        </ShowcaseColumnsScroller>
       </div>
     </section>
   );
@@ -992,28 +1073,28 @@ export function ClosingCtaSection({ candidate = false }: AudienceProps = {}) {
       id="empezar"
       aria-label={candidate ? "Empieza tu búsqueda" : undefined}
       data-pf-candidate-section={candidate ? "closing" : undefined}
-      className="relative z-10 mx-auto max-w-[1280px] scroll-mt-28 px-8 py-20"
+      className="relative z-10 mx-auto max-w-[1280px] scroll-mt-28 px-8 py-20 max-sm:px-5 max-sm:py-10"
     >
-      <div className="reveal relative overflow-hidden rounded-3xl border border-line bg-surface/50 px-8 py-20 text-center backdrop-blur-sm">
+      <div className="reveal relative overflow-hidden rounded-3xl border border-line bg-surface/50 px-8 py-20 text-center backdrop-blur-sm max-sm:px-5 max-sm:py-8 max-sm:text-left">
         <div className="glow-purple pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[720px] -translate-x-1/2 -translate-y-1/2" />
         <div className="relative">
-          <h2 className="font-display text-[46px] font-bold leading-tight tracking-tight text-ink">
+          <h2 className="font-display text-[46px] font-bold leading-tight tracking-tight text-ink max-sm:text-[clamp(30px,8.6vw,36px)] max-sm:leading-[1.08]">
             {candidate ? "Tu siguiente paso empieza aquí" : "Empieza a ver todo tu proceso"}
           </h2>
-          <p className="mx-auto mt-4 max-w-[560px] text-[18px] leading-relaxed text-muted">
+          <p className="mx-auto mt-4 max-w-[560px] text-[18px] leading-relaxed text-muted max-sm:mt-3 max-sm:text-[17px]">
             {candidate ? "Empieza por explorar. Cuando encuentres una oportunidad que te interese, conoce los detalles y muestra lo que puedes aportar." : <>Publica tu primera vacante en la bolsa y sigue cada postulación en
             tu pipeline. Sin tarjeta, sin fricción.</>}
           </p>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-4 max-sm:mt-7 max-sm:grid max-sm:justify-stretch max-sm:gap-2.5">
             <a
               href={candidate ? "/vacantes" : "#"}
-              className="btn btn-primary rounded-xl bg-brand px-8 py-3.5 text-[15px] font-semibold text-white"
+              className="btn btn-primary rounded-xl bg-brand px-8 py-3.5 text-[15px] font-semibold text-white max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
             >
               {candidate ? "Explorar vacantes" : "Empezar gratis"}
             </a>
             <a
               href={candidate ? "/candidato/login" : "#"}
-              className="btn btn-ghost rounded-xl border border-line bg-surface px-8 py-3.5 text-[15px] font-semibold text-ink"
+              className="btn btn-ghost rounded-xl border border-line bg-surface px-8 py-3.5 text-[15px] font-semibold text-ink max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
             >
               {candidate ? "Ingresar a mi perfil" : "Agendar demo"}
             </a>
@@ -1049,10 +1130,10 @@ const CANDIDATE_FOOTER_HREFS: Record<string, string> = {
 export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
   return (
     <footer role="contentinfo" className="relative z-10 border-t border-line">
-      <div className="mx-auto max-w-[1280px] px-8 py-14">
-        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
-          <div>
-            <a href={candidate ? "/candidatos" : "#"} aria-label="PeopleFlow" className="inline-block select-none">
+      <div className="mx-auto max-w-[1280px] px-8 py-14 max-sm:px-5 max-sm:py-10">
+        <div className="grid gap-10 max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-7 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <div className="max-md:col-span-2">
+            <a href={candidate ? "/candidatos" : "#"} aria-label="PeopleFlow" className="inline-block select-none max-md:inline-flex max-md:min-h-11 max-md:items-center">
               <PeopleFlowLogo className="h-6 w-auto" />
             </a>
             <p className="mt-4 max-w-[280px] text-[14px] leading-relaxed text-muted">
@@ -1061,11 +1142,11 @@ export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
             </p>
             <div className="mt-5 flex gap-3">
               {["in", "X", "IG"].map((network) => candidate ? (
-                <Button key={network} type="button" variant="outline" size="icon" aria-label={`${network} (próximamente)`}>{network}</Button>
+                <Button key={network} type="button" variant="outline" size="icon" className="max-md:size-11" aria-label={`${network} (próximamente)`}>{network}</Button>
               ) : (
                 <span
                   key={network}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:border-brand/50 hover:text-ink"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:border-brand/50 hover:text-ink max-md:h-11 max-md:w-11 max-md:rounded-xl"
                 >
                   {network}
                 </span>
@@ -1074,13 +1155,13 @@ export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
           </div>
           {(candidate ? CANDIDATE_FOOTER_COLUMNS : FOOTER_COLUMNS).map((column) => (
             <div key={column.heading}>
-              <p className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-ink">
+              <p className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-ink max-md:mb-1">
                 {column.heading}
               </p>
-              <ul className="flex flex-col gap-2.5 text-[14px] text-muted">
+              <ul className="flex flex-col gap-2.5 text-[14px] text-muted max-md:gap-0 max-md:text-[15px]">
                 {column.links.map((link) => (
                   <li key={link}>
-                    <a href={candidate ? CANDIDATE_FOOTER_HREFS[link] : "#"} className={candidate ? "inline-flex min-h-10 items-center transition hover:text-ink" : "transition hover:text-ink"}>
+                    <a href={candidate ? CANDIDATE_FOOTER_HREFS[link] : "#"} className={candidate ? "inline-flex min-h-10 items-center transition hover:text-ink max-md:min-h-11" : "transition hover:text-ink max-md:inline-flex max-md:min-h-11 max-md:items-center"}>
                       {link}
                     </a>
                   </li>
@@ -1089,13 +1170,13 @@ export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
             </div>
           ))}
         </div>
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-line pt-6 text-[13px] text-muted sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-line pt-6 text-[13px] text-muted max-sm:mt-8 max-sm:gap-1 sm:flex-row sm:items-center">
           <span>© 2026 PeopleFlow — Todos los derechos reservados.</span>
-          <div className="flex gap-6">
+          <div className="flex gap-6 max-sm:gap-5">
             {["Privacidad", "Términos", "Cookies"].map((link) => candidate ? (
-              <Button key={link} type="button" variant="link" className="min-h-10 text-muted" aria-label={`${link} (próximamente)`}>{link}</Button>
+              <Button key={link} type="button" variant="link" className="min-h-10 text-muted max-md:min-h-11" aria-label={`${link} (próximamente)`}>{link}</Button>
             ) : (
-              <a key={link} href="#" className="transition hover:text-ink">
+              <a key={link} href="#" className="transition hover:text-ink max-md:inline-flex max-md:min-h-11 max-md:items-center">
                 {link}
               </a>
             ))}

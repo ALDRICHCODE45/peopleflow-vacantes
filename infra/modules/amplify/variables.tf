@@ -54,3 +54,9 @@ variable "zone_id" {
   description = "Route 53 zone id for the custom domain records."
   type        = string
 }
+
+variable "manage_dns_records" {
+  description = "Create the certificate-verification and subdomain CNAMEs in zone_id. Leave false when zone_id is a Route 53 zone in this account: Amplify creates and owns those records itself (a second copy fails with \"already exists\")."
+  type        = bool
+  default     = false
+}

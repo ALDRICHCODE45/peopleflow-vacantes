@@ -5,31 +5,76 @@ import (
 	"context"
 	"encoding/base64"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email/logmail"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email/sesmail"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email/smtpmail"
 	runtimeconfig "github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/config"
 )
 
-// notifications-v2 D13: off → no mailer; log → value-free log adapter; smtp →
-// plain SMTP to the configured host/port (Mailpit in dev).
+// isolateSESEnv keeps the AWS SDK off the developer's shared config,
+// credentials and instance metadata while a test composes the ses mailer.
+func isolateSESEnv(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("AWS_CONFIG_FILE", filepath.Join(dir, "config"))
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", filepath.Join(dir, "credentials"))
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDTEST")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "test-secret")
+	for _, key := range []string{"AWS_PROFILE", "AWS_SESSION_TOKEN", "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_SESV2", "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "APP_ENV"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// notifications-v2 D13 + AWS T8: off → no mailer; log → value-free log
+// adapter; smtp → plain SMTP to the configured host/port (Mailpit in dev);
+// ses → Amazon SES v2 in the configured region. A ses mailer that cannot be
+// built (no region, endpoint override in production) is a startup error.
 func TestNewNotificationMailer(t *testing.T) {
-	if m := newNotificationMailer(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerOff}, slog.Default()); m != nil {
+	isolateSESEnv(t)
+	ctx := context.Background()
+	build := func(cfg runtimeconfig.NotificationsEmailConfig) email.Mailer {
+		t.Helper()
+		m, err := newNotificationMailer(ctx, cfg, slog.Default())
+		if err != nil {
+			t.Fatalf("%s: %v", cfg.Mailer, err)
+		}
+		return m
+	}
+	if m := build(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerOff}); m != nil {
 		t.Fatalf("off built %T", m)
 	}
-	if m := newNotificationMailer(runtimeconfig.NotificationsEmailConfig{}, slog.Default()); m != nil {
+	if m := build(runtimeconfig.NotificationsEmailConfig{}); m != nil {
 		t.Fatalf("zero config built %T", m)
 	}
-	if _, ok := newNotificationMailer(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerLog}, slog.Default()).(*logmail.Mailer); !ok {
+	if _, ok := build(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerLog}).(*logmail.Mailer); !ok {
 		t.Fatal("log mailer not built")
 	}
-	m, ok := newNotificationMailer(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerSMTP, SMTPHost: "localhost", SMTPPort: 1025}, slog.Default()).(*smtpmail.Mailer)
+	m, ok := build(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerSMTP, SMTPHost: "localhost", SMTPPort: 1025}).(*smtpmail.Mailer)
 	if !ok || m.Addr() != "localhost:1025" {
 		t.Fatalf("smtp mailer %v", m)
+	}
+	if _, ok := build(runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerSES, SESRegion: "us-east-1", SESConfigurationSet: "peopleflow-staging"}).(*sesmail.Mailer); !ok {
+		t.Fatal("ses mailer not built")
+	}
+	if m, err := newNotificationMailer(ctx, runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerSES}, slog.Default()); err == nil || m != nil {
+		t.Fatalf("ses without a region: %v %v", m, err)
+	}
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("AWS_ENDPOINT_URL", "http://secret.invalid")
+	m2, err := newNotificationMailer(ctx, runtimeconfig.NotificationsEmailConfig{Mailer: runtimeconfig.MailerSES, SESRegion: "us-east-1"}, slog.Default())
+	if err == nil || m2 != nil || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("ses with a production endpoint override: %v %v", m2, err)
 	}
 }
 
@@ -45,6 +90,9 @@ func e6Env(mailer string) map[string]string {
 	if mailer == "smtp" {
 		env["NOTIFICATIONS_SMTP_HOST"], env["NOTIFICATIONS_SMTP_PORT"] = "localhost", "1025"
 	}
+	if mailer == "ses" {
+		env["NOTIFICATIONS_SES_REGION"] = "us-east-1"
+	}
 	return env
 }
 
@@ -59,21 +107,26 @@ func composeSender(env map[string]string) (senderRunner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newNotificationSender(nil, cfg, signer, slog.Default())
+	return newNotificationSender(context.Background(), nil, cfg, signer, slog.Default())
 }
 
 // L13 (2) / E6: startup refuses a non-off mailer without any of its required
 // keys (sender, origin, one-click URL, unsubscribe keys; SMTP host/port for
-// smtp; an invalid throttle), builds a sender for log and smtp with every key,
-// and builds none with the mailer off — keys present or not.
+// smtp, the SES region for ses; an invalid throttle), builds a sender for
+// log, smtp and ses with every key, and builds none with the mailer off —
+// keys present or not.
 func TestNotificationSenderStartupComposition(t *testing.T) {
-	for _, mailer := range []string{"log", "smtp"} {
+	isolateSESEnv(t)
+	for _, mailer := range []string{"log", "smtp", "ses"} {
 		if s, err := composeSender(e6Env(mailer)); err != nil || s == nil {
 			t.Fatalf("%s: sender %v err %v", mailer, s, err)
 		}
 		required := []string{"NOTIFICATIONS_EMAIL_FROM", "APP_BASE_URL", "NOTIFICATIONS_UNSUBSCRIBE_URL", "NOTIFICATIONS_UNSUBSCRIBE_KEYS"}
 		if mailer == "smtp" {
 			required = append(required, "NOTIFICATIONS_SMTP_HOST", "NOTIFICATIONS_SMTP_PORT")
+		}
+		if mailer == "ses" {
+			required = append(required, "NOTIFICATIONS_SES_REGION")
 		}
 		for _, key := range required {
 			env := e6Env(mailer)
@@ -102,7 +155,7 @@ func TestNewNotificationSenderFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s, err := newNotificationSender(nil, full, nil, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, full, nil, slog.Default()); err == nil || s != nil {
 		t.Fatalf("nil signer: %v %v", s, err)
 	}
 	signer, err := newNotificationUnsubscribeSigner(full, nil)
@@ -111,11 +164,17 @@ func TestNewNotificationSenderFailsClosed(t *testing.T) {
 	}
 	broken := full
 	broken.AppBaseURL = ""
-	if s, err := newNotificationSender(nil, broken, signer, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, broken, signer, slog.Default()); err == nil || s != nil {
 		t.Fatalf("invalid settings: %v %v", s, err)
 	}
-	if s, err := newNotificationSender(nil, runtimeconfig.NotificationsEmailConfig{Mailer: "ses"}, signer, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, runtimeconfig.NotificationsEmailConfig{Mailer: "secret-provider"}, signer, slog.Default()); err == nil || s != nil {
 		t.Fatalf("unknown mailer: %v %v", s, err)
+	}
+	isolateSESEnv(t)
+	noRegion := full
+	noRegion.Mailer = runtimeconfig.MailerSES
+	if s, err := newNotificationSender(context.Background(), nil, noRegion, signer, slog.Default()); err == nil || s != nil {
+		t.Fatalf("ses without a region: %v %v", s, err)
 	}
 }
 

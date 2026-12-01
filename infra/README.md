@@ -9,7 +9,7 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 | Root | What it does | State |
 |---|---|---|
 | `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default), root Route 53 zone `peopleflow.tech` (`prevent_destroy`) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
-| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms | S3 `envs/staging/terraform.tfstate` |
+| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms, SES domain identity (§9) | S3 `envs/staging/terraform.tfstate` |
 | `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
 
 Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
@@ -191,6 +191,26 @@ aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
 aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
 ```
 
+### 6b. Load the geo catalog
+
+Migrations create the geo tables empty; countries, MX states, municipalities and postal codes come
+from the CSVs in `backend/db/geo/`, baked into the image under `/app/db/geo` (images built before
+`/app/geoimport` existed cannot run this step: deploy a newer image first). Without it
+`/v2/geo/countries` returns `{"items":[]}` and the UI shows «No pudimos cargar estados».
+
+```sh
+TASK=$(eval "$(terraform output -raw geo_import_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+curl -fsS "$(terraform output -raw api_url)/v2/geo/countries/MX/states"   # 32 states (once the API runs)
+```
+
+Logs: CloudWatch `/peopleflow/staging/api` (API task definition), line `imported countries=249 states=32 municipalities=2478 ...`.
+Re-run it whenever `backend/db/geo` changes (after that image is deployed). It is idempotent: one
+transaction, upserts, never deletes, and appends a history row per source. If a refresh drops
+previously imported codes it refuses with exit 1 (`orphan check refused import`); review the codes
+before re-running with `-allow-orphans` (old codes are retained, never deleted).
+
 The ECS service ignores `task_definition` changes (CD owns which revision runs), so it still points
 at the first revision (`:bootstrap`, an image that never existed). Point it at the latest revision and
 start it in one call, then record the count in `staging.tfvars` so Terraform does not scale it back:
@@ -224,9 +244,22 @@ revision with that image; the service ignores task-definition drift).
 
 ## 8. Frontend (Amplify)
 
-Option A (Terraform): create the GitHub personal access token described in the Amplify guide
-"Setting up the Amplify GitHub App for AWS CloudFormation, CLI, and SDK deployments" (Amplify uses it
-once to install its GitHub App), set `enable_amplify = true` in `staging.tfvars`, then
+Option A (Terraform). The order is mandatory (Amplify guide "Setting up the Amplify GitHub App for
+CloudFormation, CLI, and SDK deployments"):
+
+1. **Install the Amplify GitHub App first**: `https://github.com/apps/aws-amplify-us-east-1/installations/new`
+   → your account → *Only select repositories* → this repo → *Install*. The redirect back to the AWS
+   console may show "Bad request"; the installation itself succeeded if GitHub → Settings → Applications →
+   Installed GitHub Apps lists it with this repo.
+2. Create a **classic** personal access token with **only `admin:repo_hook`**, shortest expiry.
+3. Set `enable_amplify = true` in `staging.tfvars` and apply with the token (below), then revoke it.
+
+If the app is created before step 1, Amplify falls back to SSH deploy-key cloning and every build fails
+with `Permission denied (publickey)` / "Unable to clone repository". `update-app --access-token` does not
+migrate it (migration is console-only); recreate it instead, after step 1:
+`terraform apply -var-file=staging.tfvars -replace='module.amplify[0].aws_amplify_app.this'` (new app id:
+set the branch secrets again and narrow `staging_amplify_app_id` in bootstrap). Amplify creates its own
+Route 53 records in a same-account zone, so the module does not (`manage_dns_records = false`).
 
 ```sh
 export TF_VAR_amplify_github_access_token=<token>   # only for this apply; revoke afterwards
@@ -238,6 +271,12 @@ Option B (console, no token): Amplify → *Create new app* → GitHub → this r
 monorepo root `frontend`, and the variables from `terraform output amplify_environment_variables`
 (also add `AMPLIFY_MONOREPO_APP_ROOT=frontend`); map `app.<domain_name>` under *Custom domains*.
 Keep `enable_amplify = false` in that case.
+
+Before the first build counts: the frontend validates `NEXTAUTH_SECRET` and `COGNITO_CLIENT_SECRET` when its
+modules load, so a build that starts before the secret branch variables exist fails with
+`NEXTAUTH_SECRET: must be a non-empty string`; set them (below) and `start-job` again. Test login only on
+`https://app.<domain_name>` once the custom domain shows *Available*: the `*.amplifyapp.com` URL is not a
+registered Cognito callback.
 
 Either way, set the secret branch variables (`S` is the helper from step 4) (Terraform ignores branch variables), then rebuild:
 
@@ -252,6 +291,104 @@ aws amplify start-job --app-id "$APP_ID" --branch-name main --job-type RELEASE
 Finally set `staging_amplify_app_id = "<APP_ID>"` in `bootstrap/terraform.tfvars` and re-apply the
 bootstrap so `gha-deploy-staging` can only start jobs on that app.
 
+## 9. Email (SES)
+
+The API sends notification email through Amazon SES v2 (`NOTIFICATIONS_MAILER=ses`,
+`backend/docs/notifications-mailer.md`). `envs/staging` always creates the SES side
+(`modules/ses`): the domain identity `staging.peopleflow.tech` with Easy DKIM (3 CNAMEs in the
+subzone), custom MAIL FROM `mail.staging.peopleflow.tech` (MX + SPF), DMARC
+`_dmarc.staging.peopleflow.tech` (`p=none`; optional `ses_dmarc_rua_email`), the configuration set
+`peopleflow-staging` (TLS required, account suppression of bounces/complaints) and the SNS topic
+`peopleflow-staging-ses-events` with its BOUNCE/COMPLAINT events. Sender: `PeopleFlow
+<no-reply@staging.peopleflow.tech>`.
+
+**Why two applies (`enable_ses_sending`, default `false`)**: a new SES account is in the **sandbox**: it
+can only send to verified addresses (and at most 200 emails/day, 1/s), so real candidates and companies
+would bounce at SES and every delivery would end failed. The identity is also unusable until DKIM is
+verified. So the first apply only creates the identity; the API stays on the `log` mailer. Only after
+DKIM is verified and AWS grants production access does `enable_ses_sending = true` switch the API to
+`ses` and grant its task role `ses:SendEmail`/`ses:SendRawEmail` (scoped to the identity and
+configuration set ARNs).
+
+### 9a. Apply the identity (`enable_ses_sending = false`)
+
+```sh
+cd infra/envs/staging
+terraform plan -var-file=staging.tfvars -out=staging.tfplan   # SES identity, records, config set, SNS; no API change
+terraform apply staging.tfplan
+```
+
+### 9b. Wait until DKIM is verified (minutes, up to 72 h)
+
+```sh
+aws sesv2 get-email-identity --email-identity staging.peopleflow.tech \
+  --query '{dkim:DkimAttributes.Status,verified:VerifiedForSendingStatus,mailFrom:MailFromAttributes.MailFromDomainStatus}'
+```
+
+Continue when it shows `"dkim": "SUCCESS"`, `"verified": true`, `"mailFrom": "SUCCESS"`
+(`terraform output ses_verified_for_sending` also turns `true` after the next plan/apply).
+
+### 9c. Request SES production access (leave the sandbox)
+
+Console: **SES → Account dashboard → Request production access** (region `us-east-1`), mail type
+**Transactional**, website `https://app.staging.peopleflow.tech`, and a use case such as: "Transactional
+notifications of the PeopleFlow recruiting platform (application received, process updates) to users who
+created an account; every non-mandatory email has one-click unsubscribe (RFC 8058); bounces and
+complaints go to a configuration set with SNS events and the SES suppression list." Or the CLI
+equivalent:
+
+```sh
+aws sesv2 put-account-details --production-access-enabled --mail-type TRANSACTIONAL \
+  --website-url https://app.staging.peopleflow.tech --contact-language EN \
+  --use-case-description "<text above>"
+aws sesv2 get-account --query '{production:ProductionAccessEnabled,quota:SendQuota}'   # after AWS answers (~24 h)
+```
+
+Optional sandbox test before approval: verify your own mailbox
+(`aws sesv2 create-email-identity --email-identity <you@example.com>`, click the link) and send one
+email with `aws sesv2 send-email --from-email-address no-reply@staging.peopleflow.tech --destination
+ToAddresses=<you@example.com> --content 'Simple={Subject={Data=Prueba},Body={Text={Data=Hola}}}'
+--configuration-set-name peopleflow-staging`; delete that identity afterwards
+(`aws sesv2 delete-email-identity --email-identity <you@example.com>`).
+
+### 9d. Switch the API to SES (`enable_ses_sending = true`)
+
+Once production access is granted and DKIM is verified: in `staging.tfvars` set
+`enable_ses_sending = true` and `api_image_tag` to the SHA currently deployed (§7), then
+
+```sh
+terraform plan -var-file=staging.tfvars -out=staging.tfplan   # new API task def revision (NOTIFICATIONS_MAILER=ses,
+terraform apply staging.tfplan                                 # NOTIFICATIONS_SES_REGION, ..._CONFIGURATION_SET) + ses-send policy
+```
+
+The service ignores task-definition drift, so deploy the new revision: re-run **deploy-staging** from
+GitHub Actions (*Run workflow* on `main`, `image_tag` = that SHA; CD copies the latest revision), or
+
+```sh
+aws ecs update-service --cluster "$(terraform output -raw ecs_cluster_name)" --service api \
+  --task-definition "$(terraform output -raw ecs_task_family)" > /dev/null
+aws ecs wait services-stable --cluster "$(terraform output -raw ecs_cluster_name)" --services api
+```
+
+Check the startup log line `notifications email` shows `mailer=ses`, then trigger one notification
+email to your own account. With `NOTIFICATIONS_EMAIL_MAX_PER_SECOND` unset each task sends at most
+1/s (2/s with 2 tasks); raise it only within the SES quota (`floor(max send rate / tasks)`).
+
+**Rollback**: `enable_ses_sending = false`, apply, deploy (back to `log`): pending deliveries are then
+finalized by the log mailer (logged, not emailed). To keep them pending instead, the API needs
+`NOTIFICATIONS_MAILER=off` (no sender; kill switch).
+
+### 9e. Follow-ups (not implemented)
+
+- **Bounce/complaint ingestion**: `terraform output ses_events_topic_arn` has no subscriber yet. A later
+  task adds the consumer that inserts into `email_suppressions` (contract D18). Meanwhile the
+  configuration set keeps bounced/complaining addresses on the SES account suppression list.
+- **Cognito verification email in Spanish** (`odd/tasks/backend-handoff-pre-aws.md`, Pending 2): the
+  staging user pool still uses Cognito's default sender and English template. Follow-up: set the pool's
+  `email_configuration` to `DEVELOPER` with this SES identity and `no-reply@staging.peopleflow.tech`, and
+  the verification message subject «Tu código de verificación de PeopleFlow», body «Tu código de
+  verificación es {####}.» (`modules/cognito`).
+
 ## Open TODOs
 
 - **DSN**: the composed-DSN secret is a manual step (§4). Alternative: the API builds the DSN from parts
@@ -262,7 +399,9 @@ bootstrap so `gha-deploy-staging` can only start jobs on that app.
   `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
 - **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
   version floor is Terraform >= 1.11.
-- App work from design §12: SES mailer (T8; Cognito uses its default sender meanwhile), Cognito post-confirmation Lambda
+- **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`; Cognito
+  verification email in Spanish through SES (below).
+- App work from design §12: Cognito post-confirmation Lambda
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
 - DB TLS uses `sslmode=require` (encrypted, no CA verification: the image has no RDS CA bundle).

@@ -2,8 +2,10 @@
 // D14, D15, D22, §Templates): the Mailer port and its Message, the renderer
 // that turns a delivery view into a Message with the verbatim Spanish copy,
 // labels, fallbacks, Mexico City dates and the frontend path map, and the
-// TokenSigner seam of the unsubscribe links (the HMAC signer is E7). Adapters
-// live in email/logmail and email/smtpmail; the sender loop (E6) composes them.
+// TokenSigner seam of the unsubscribe links (the HMAC signer is E7), and the
+// raw MIME builder (BuildRaw) every transport shares. Adapters live in
+// email/logmail, email/smtpmail and email/sesmail (AWS T8); the sender loop
+// (E6) composes them.
 package email
 
 import (
@@ -14,8 +16,8 @@ import (
 	"log/slog"
 )
 
-// ErrPermanent marks a send failure that must not be retried (SMTP 5xx,
-// invalid address); adapters wrap it. Any other error is transient.
+// ErrPermanent marks a send failure that must not be retried (SMTP 5xx, SES
+// MessageRejected, invalid address); adapters wrap it. Any other error is transient.
 var ErrPermanent = errors.New("email: permanent failure")
 
 // Message is one rendered email. To, From, Subject, Text, HTML, MessageID and

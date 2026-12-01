@@ -149,7 +149,8 @@ it("shows the server's invalid_request on the target close date as a field error
   vi.mocked(saveDraftManagementAction).mockResolvedValue({ ok: false, reason: "invalid_request", reference: { status: 400, code: "invalid_request" } });
   const user = userEvent.setup(); mount(); await pickTarget(user); fireEvent.click(save());
   const error = await screen.findByText("No pudimos guardar esta fecha. Elige otra.");
-  expect(error).toHaveAttribute("data-slot", "field-error"); expect(targetField()).toHaveAttribute("aria-invalid", "true"); expect(targetField()).toHaveFocus();
+  // Focus moves from an effect after the rejected save renders, so it can trail the error text.
+  expect(error).toHaveAttribute("data-slot", "field-error"); expect(targetField()).toHaveAttribute("aria-invalid", "true"); await waitFor(() => expect(targetField()).toHaveFocus());
   expect(targetField()).toHaveTextContent("15 de diciembre de 2026"); expect(save()).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Quitar fecha objetivo" })); expect(screen.queryByText("No pudimos guardar esta fecha. Elige otra.")).not.toBeInTheDocument();
 });

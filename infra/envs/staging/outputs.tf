@@ -88,6 +88,11 @@ output "migrate_command" {
   value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${module.api.task_definition_family} --network-configuration '${local.network_configuration}' --overrides '{\"containerOverrides\":[{\"name\":\"${module.api.container_name}\",\"command\":[\"/app/migrate\",\"up\"]}]}' --started-by manual-migrate --query 'tasks[0].taskArn' --output text"
 }
 
+output "geo_import_command" {
+  description = "One-off task that loads/refreshes the geo catalog (countries, MX states, municipalities, postal codes) from the CSVs baked into the image. Idempotent; run after migrate and whenever backend/db/geo changes."
+  value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${module.api.task_definition_family} --network-configuration '${local.network_configuration}' --overrides '{\"containerOverrides\":[{\"name\":\"${module.api.container_name}\",\"command\":[\"/app/geoimport\",\"-dir\",\"/app/db/geo\"]}]}' --started-by manual-geo-import --query 'tasks[0].taskArn' --output text"
+}
+
 output "db_admin_command" {
   description = "One-off task that creates the API database role (run once after setting the db-app secret)."
   value       = "aws ecs run-task --cluster ${module.cluster.cluster_name} --launch-type FARGATE --task-definition ${aws_ecs_task_definition.db_admin.family} --network-configuration '${local.network_configuration}' --started-by manual-db-admin --query 'tasks[0].taskArn' --output text"
@@ -127,6 +132,26 @@ output "amplify_app_id" {
 output "amplify_environment_variables" {
   description = "Non-secret Amplify variables (set them by hand when the app is created in the console)."
   value       = local.amplify_environment_variables
+}
+
+output "ses_identity_arn" {
+  description = "SES domain identity ARN (domain_name)."
+  value       = module.ses.identity_arn
+}
+
+output "ses_configuration_set_name" {
+  description = "SES configuration set (NOTIFICATIONS_SES_CONFIGURATION_SET when enable_ses_sending = true)."
+  value       = module.ses.configuration_set_name
+}
+
+output "ses_events_topic_arn" {
+  description = "SNS topic with SES BOUNCE/COMPLAINT events (no subscriber yet; ingestion into email_suppressions is a later task)."
+  value       = module.ses.events_topic_arn
+}
+
+output "ses_verified_for_sending" {
+  description = "Whether SES reports the domain identity as verified (DKIM); refreshes on each plan/apply."
+  value       = module.ses.verified_for_sending
 }
 
 output "alarm_topic_arn" {

@@ -1,0 +1,27 @@
+{
+  "title": "Landing empresas — mobile",
+  "brief": "Rediseño mobile (390px) de la landing de empresas «Publica. Recibe. Contrata.»: solo diseño, mismo contenido",
+  "artboards": [
+    {
+      "file": "01-pila-editorial.html",
+      "title": "Pila editorial",
+      "tradeoff": "Mismo orden y visuales rehechos para 390px; la más fiel y de menor riesgo, pero la página sigue siendo larga",
+      "width": 390,
+      "height": 4900
+    },
+    {
+      "file": "02-deslizable-con-cta-fija.html",
+      "title": "Deslizable con CTA fija",
+      "tradeoff": "Más corta y la CTA siempre a mano; los carruseles esconden parte del contenido",
+      "width": 390,
+      "height": 3780
+    },
+    {
+      "file": "03-producto-primero.html",
+      "title": "Producto primero",
+      "tradeoff": "La más clara y rápida de leer; menos impacto visual y de marca",
+      "width": 390,
+      "height": 3700
+    }
+  ]
+}

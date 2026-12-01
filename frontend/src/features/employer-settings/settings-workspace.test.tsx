@@ -207,7 +207,9 @@ describe("Próximamente card (S5)", () => {
     expect(within(soon).queryByRole("button")).toBeNull();
     expect(persist).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
-    expect(screen.queryByRole("status")).toBeNull();
+    // The Base de talento section announces its own load ("Cargando visibilidad…")
+    // until its action resolves; once settled, nothing on the page reports status.
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
