@@ -148,8 +148,9 @@ it("hides «Siguiente paso» when nothing is pending, even with saved vacancies 
   render(<CandidateDashboardWorkspace />);
   expect(await within(await screen.findByRole("article", { name: "Guardadas" })).findByText("2")).toBeVisible();
   await waitFor(() => expect(within(tile("Perfil")).getByText("Perfil completo")).toBeVisible());
+  // Each source settles on its own; wait until none is loading before checking that «Siguiente paso» stays hidden.
+  await waitFor(() => expect(screen.queryByLabelText(/Cargando/)).toBeNull());
   expect(screen.queryByRole("region", { name: "Siguiente paso" })).toBeNull();
-  expect(screen.queryByLabelText(/Cargando/)).toBeNull();
 });
 
 it("leads with the dark «Este mes» hero: count, first month, the advance sentence and the status counts", async () => {

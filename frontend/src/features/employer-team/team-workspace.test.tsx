@@ -123,7 +123,8 @@ it.each([false, true])("uses real offboarding, including a DELETE race=%s", asyn
   expect(offboardMemberAction).toHaveBeenCalledTimes(1);
   expect(vi.mocked(offboardMemberAction).mock.calls[0][0]).toBe(members[1].id);
   expect(notifyActionResult).toHaveBeenCalledExactlyOnceWith({ key: "team-member-write", type: "success", title: "José Real salió de la empresa. Pasaron 2 vacantes a otras personas." });
-  expect(screen.queryByText("José Real")).not.toBeInTheDocument();
+  // The row leaves when the refreshed list resolves, not when it is requested.
+  await waitFor(() => expect(screen.queryByText("José Real")).not.toBeInTheDocument());
 });
 it.each(["offboard_unresolved_vacancies", "offboard_reassignment_not_applicable", "not_company_member"])("keeps real offboard rejection %s in the existing feedback", async code => {
   vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "api");
@@ -229,7 +230,8 @@ it("confirms role change, writes member id, disables pending controls and refres
   await act(async () => resolve({ ok: true }));
   await waitFor(() => expect(listTeamMembersAction).toHaveBeenCalledTimes(2));
   expect(screen.getByText("Rol actualizado")).toBeInTheDocument();
-  expect(within(row(members[1].id)).getByText("Dueño")).toBeInTheDocument();
+  // The new role comes from the refreshed list, which resolves after it is requested.
+  await waitFor(() => expect(within(row(members[1].id)).getByText("Dueño")).toBeInTheDocument());
   expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
 });
 it("confirms removal naming the person and refreshes after DELETE", async () => {
@@ -244,7 +246,7 @@ it("confirms removal naming the person and refreshes after DELETE", async () => 
   await user.click(within(dialog).getByRole("button", { name: "Quitar del equipo" }));
   expect(removeTeamMemberAction).toHaveBeenCalledExactlyOnceWith(members[1].id);
   await waitFor(() => expect(listTeamMembersAction).toHaveBeenCalledTimes(2));
-  expect(screen.queryByText("José Real")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText("José Real")).not.toBeInTheDocument());
   expect(screen.getByText("Miembro quitado del equipo")).toBeInTheDocument();
 });
 it("cancel never writes; failed writes keep persistent feedback and do not claim success", async () => {

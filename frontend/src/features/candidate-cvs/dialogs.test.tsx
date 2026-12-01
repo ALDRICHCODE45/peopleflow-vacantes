@@ -80,7 +80,8 @@ describe("CV dialogs", () => {
     expect(deleteCvAction).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Eliminar CV" }));
     await waitFor(() => expect(deleteCvAction).toHaveBeenCalledWith(cv.id));
-    expect(onSaved).toHaveBeenCalledWith(null); expect(onClose).toHaveBeenCalled();
+    // onSaved/onClose run only after the delete resolves, not when it is called.
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(null)); expect(onClose).toHaveBeenCalled();
   });
   it("canceling deletion writes nothing and leaves the library untouched", async () => {
     show("delete"); fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));

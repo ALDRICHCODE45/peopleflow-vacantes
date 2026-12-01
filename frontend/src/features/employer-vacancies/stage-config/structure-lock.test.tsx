@@ -51,7 +51,8 @@ it("previews, groups real impact, cancels without writing then confirms with ETa
   await userEvent.setup().click(within(reopened).getByRole("button", { name: "Guardar" }));
   await waitFor(() => expect(saveDraftPipelineAction).toHaveBeenCalledTimes(1));
   expect(vi.mocked(saveDraftPipelineAction).mock.calls[0][0]).toMatchObject({ ifMatch: '"opaque"', body: { confirm_impact: true } });
-  expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ title: "Columnas guardadas.", description: expect.stringContaining("El impacto cambió desde la vista previa:") }));
+  // The notice is reported after the save resolves, not when it is called.
+  await waitFor(() => expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ title: "Columnas guardadas.", description: expect.stringContaining("El impacto cambió desde la vista previa:") })));
 });
 it("without candidates confirms without preview or impact details", async () => {
   setup(false); const dialog = await open();
