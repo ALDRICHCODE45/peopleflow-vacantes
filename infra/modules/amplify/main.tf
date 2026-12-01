@@ -56,7 +56,10 @@ resource "aws_amplify_app" "this" {
   })
 
   lifecycle {
-    ignore_changes = [access_token]
+    # repository: reconnecting the repo (update-app --access-token, needed when
+    # the Amplify GitHub App is installed after creation) stores it lowercased,
+    # and changing it here would require a token again. Both are out-of-band.
+    ignore_changes = [access_token, repository]
   }
 }
 
