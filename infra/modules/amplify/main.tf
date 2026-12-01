@@ -86,7 +86,7 @@ resource "aws_amplify_domain_association" "this" {
 
 # Amplify returns "<name> CNAME <value>" strings; publish them in Route 53.
 resource "aws_route53_record" "certificate_verification" {
-  count = var.enable_custom_domain ? 1 : 0
+  count = var.enable_custom_domain && var.manage_dns_records ? 1 : 0
 
   zone_id = var.zone_id
   name    = split(" ", aws_amplify_domain_association.this[0].certificate_verification_dns_record)[0]
@@ -96,7 +96,7 @@ resource "aws_route53_record" "certificate_verification" {
 }
 
 resource "aws_route53_record" "subdomain" {
-  count = var.enable_custom_domain ? 1 : 0
+  count = var.enable_custom_domain && var.manage_dns_records ? 1 : 0
 
   zone_id = var.zone_id
   name    = "${var.subdomain_prefix}.${var.domain_name}"
