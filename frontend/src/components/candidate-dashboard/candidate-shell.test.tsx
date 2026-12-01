@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { existsSync, readFileSync } from "node:fs";
@@ -287,5 +287,51 @@ describe("candidate PeopleFlow violet primary", () => {
     // The frame keeps its tint, which now derives from the peopleflow violet primary.
     renderShell();
     expect(document.querySelector("[data-slot='sidebar-wrapper']")).toHaveClass("bg-primary/5");
+  });
+});
+
+// The card frame: from md the inset is a viewport-tall card whose four corners stay
+// visible; the header bar is pinned inside it and only the content region scrolls.
+// Below md nothing changes: the document keeps its normal scroll.
+describe("candidate shell scroll card", () => {
+  const scrollArea = () => document.querySelector("[data-slot='candidate-scroll-area']") as HTMLElement;
+  const mdTokens = (el: Element) => el.className.split(/\s+/);
+  const baseTokens = (el: Element) => mdTokens(el).filter((token) => !token.includes(":"));
+
+  it("sizes the inset to the viewport from md and scrolls only the content region inside it", async () => {
+    renderShell();
+    const inset = document.querySelector("[data-slot='sidebar-inset']") as HTMLElement;
+    await waitFor(() => expect(scrollArea()).not.toBeNull());
+    // The inset className stays shared with the employer frame (employer-shell.test.tsx parity).
+    expect(inset.className).not.toMatch(/md:h-|overflow-y|overflow-hidden/);
+    expect(scrollArea().parentElement).toBe(inset);
+    // 1.5rem = the provider's md:py-3 on both edges, so the card bottom never leaves the viewport.
+    expect(scrollArea()).toHaveClass("flex", "flex-1", "flex-col", "md:h-[calc(100dvh-1.5rem-var(--header-height))]", "md:flex-none", "md:min-h-0", "md:overflow-y-auto", "md:overscroll-contain", "md:mt-(--header-height)", "md:rounded-b-3xl");
+    expect(within(scrollArea()).getByText("contenido de la ruta")).toBeInTheDocument();
+    // Phones keep the document scroll: no unprefixed height, overflow or offset tokens.
+    for (const el of [inset, scrollArea()]) {
+      expect(baseTokens(el).filter((token) => /^(h-|overflow-y|overscroll|mt-)/.test(token))).toEqual([]);
+    }
+  });
+
+  it("pins the header bar at the top of the card instead of scrolling it", async () => {
+    renderShell();
+    const header = await waitFor(() => document.querySelector("header") as HTMLElement);
+    // The header renders inside the scroll region (pages own it), but from md its containing
+    // block is the positioned inset, so it neither scrolls nor gets clipped by the region.
+    expect(header).toHaveClass("md:absolute", "md:inset-x-0", "md:top-0", "md:z-10", "md:rounded-t-3xl", "md:bg-background");
+    expect(baseTokens(header)).not.toContain("absolute");
+    expect(scrollArea()).not.toHaveClass("relative");
+  });
+
+  it("returns the content region to the top on a route change, not on a same-route render", async () => {
+    const { rerender } = renderShell("/candidato/dashboard");
+    await waitFor(() => expect(scrollArea()).not.toBeNull());
+    scrollArea().scrollTop = 480;
+    rerender(<CandidateShell><CandidateHeader /><p>contenido de la ruta</p></CandidateShell>);
+    await waitFor(() => expect(scrollArea().scrollTop).toBe(480));
+    pathnameMock.mockReturnValue("/candidato/perfil");
+    rerender(<CandidateShell><CandidateHeader title="Perfil" /><p>otra ruta</p></CandidateShell>);
+    await waitFor(() => expect(scrollArea().scrollTop).toBe(0));
   });
 });

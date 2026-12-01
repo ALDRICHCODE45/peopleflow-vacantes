@@ -320,6 +320,75 @@ it("teaches the first visit instead of showing zeros", async () => {
   expect(items(within(card).getByRole("list", { name: "Datos que faltan" }))).toEqual(["Título profesional", "Empresa actual", "Años de experiencia", "+7 más"]);
 });
 
+// Below `sm` the Guardadas tile turns into one full-width row («Guardadas · N» and its link) only when it would sit alone in
+// its row: after the first-visit card or with no bento at all. In the 2×2 bento it stays a tile; desktop never changes.
+const compact = (element: Element) => element.matches(`.${motion.saved}:first-child, .${motion.alone} + .${motion.saved}`);
+const expectRow = (card: HTMLElement, count: string, link: string, href: string) => {
+  expect(compact(card)).toBe(true);
+  expect(card).toHaveClass(motion.saved, motion.row, "xl:col-span-3");
+  const value = within(card).getByText(count);
+  expect(value.parentElement).toHaveClass(motion.figure);
+  expect(value).toHaveClass("sm:text-[32px]", "font-semibold", "tabular-nums");
+  expect(within(card).getByRole("link", { name: link })).toHaveAttribute("href", href);
+  expect(within(card).getByRole("link", { name: link })).toHaveClass(motion.link, "min-h-10", "sm:-mb-3");
+};
+
+it("turns Guardadas into one full-width row on phones when it would sit alone, keeping the desktop tile", async () => {
+  vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: [], next_cursor: null } });
+  vi.mocked(loadSavedJobsAction).mockResolvedValue(saved([]));
+  render(<CandidateDashboardWorkspace />);
+  await screen.findByRole("heading", { name: "Aquí empieza tu búsqueda" });
+  await waitFor(() => expect(within(tile("Guardadas")).getByText("Aún no guardas vacantes")).toHaveClass(motion.context));
+  expectRow(tile("Guardadas"), "0", "Explorar vacantes", "/vacantes");
+  expect(screen.getByRole("region", { name: "Tu búsqueda" })).toHaveClass(motion.alone, "col-span-2");
+});
+
+it("keeps the Guardadas row with a real count, its link and a 44 px loading row", async () => {
+  let resolve!: (value: ReturnType<typeof saved>) => void;
+  vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: [], next_cursor: null } });
+  vi.mocked(loadSavedJobsAction).mockReturnValue(new Promise(done => { resolve = done; }));
+  render(<CandidateDashboardWorkspace />);
+  await screen.findByRole("heading", { name: "Aquí empieza tu búsqueda" });
+  await waitFor(() => expect(within(tile("Guardadas")).getByLabelText("Cargando guardadas").parentElement).toHaveClass(motion.pending));
+  expect(compact(tile("Guardadas"))).toBe(true);
+  expect(tile("Guardadas")).toHaveClass(motion.row);
+  await act(async () => resolve(saved([savedRow("s1", false), savedRow("s2", false), savedRow("s3", true)])));
+  await waitFor(() => expect(within(tile("Guardadas")).getByText("2")).toBeVisible());
+  expectRow(tile("Guardadas"), "2", "Ver guardadas", "/candidato/guardadas");
+  expect(within(tile("Guardadas")).getByText("sin postular · todas abiertas")).toHaveClass(motion.context);
+});
+
+it("keeps Guardadas a tile in the full 2×2 bento and a full-width column card for its own error", async () => {
+  render(<CandidateDashboardWorkspace />);
+  await screen.findByRole("region", { name: "Este mes" });
+  await waitFor(() => expect(within(tile("Guardadas")).getByText("2")).toBeVisible());
+  expect(compact(tile("Guardadas"))).toBe(false);
+  cleanup();
+  vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: [], next_cursor: null } });
+  vi.mocked(loadSavedJobsAction).mockResolvedValue({ ok: false, reason: "no_response", reference: {} } as never);
+  render(<CandidateDashboardWorkspace />);
+  await waitFor(() => expect(within(tile("Guardadas")).getByRole("button", { name: "Reintentar" })).toBeVisible());
+  expect(compact(tile("Guardadas"))).toBe(true);
+  expect(tile("Guardadas")).not.toHaveClass(motion.row);
+});
+
+it("turns Guardadas into the row when the applications read fails and the bento is gone", async () => {
+  vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: false, reason: "no_response", reference: {} } as never);
+  render(<CandidateDashboardWorkspace />);
+  await screen.findByRole("button", { name: "Reintentar" });
+  await waitFor(() => expect(within(tile("Guardadas")).getByText("2")).toBeVisible());
+  expect(screen.queryByRole("region", { name: "Tu búsqueda" })).toBeNull();
+  expectRow(tile("Guardadas"), "2", "Ver guardadas", "/candidato/guardadas");
+});
+
+it("styles the Guardadas row only below sm", () => {
+  const css = readFileSync("src/features/candidate/dashboard/dashboard.module.css", "utf8");
+  const rules = css.slice(css.indexOf("@media (width < 40rem)"));
+  expect(rules).toMatch(/^@media \(width < 40rem\)/);
+  for (const name of [".saved:first-child", ".alone + .saved", ".row", ".figure", ".context", ".link", ".pending"]) expect(rules).toContain(name);
+  expect(rules).toMatch(/min-height: 2\.75rem/);
+});
+
 it("notes when only the latest page of applications is summarised", async () => {
   vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: apps, next_cursor: "another-page" } });
   render(<CandidateDashboardWorkspace />);

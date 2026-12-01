@@ -61,3 +61,54 @@
 @keyframes fade { from { opacity: 0; transform: scale(0.96); } }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 @keyframes appear { from { opacity: 0; } }
+
+/* «Guardadas» below `sm` when it would sit alone in its row (after the first-visit card, or with no bento at all):
+   one full-width row «Guardadas · N» with its link (44 px), no big figure. In the 2×2 bento it stays a tile, and
+   from `sm` up nothing here applies. The error state only takes the full width; it keeps its column layout. */
+@media (width < 40rem) {
+  .saved:first-child,
+  .alone + .saved {
+    grid-column: span 2 / span 2;
+  }
+  :is(.saved:first-child, .alone + .saved).row {
+    flex-direction: row;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    padding-block: calc(var(--spacing) * 1.5);
+  }
+  :is(.saved:first-child, .alone + .saved).row > h3 {
+    flex-shrink: 0;
+  }
+  :is(.saved:first-child, .alone + .saved) .figure {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: calc(var(--spacing) * 2);
+  }
+  :is(.saved:first-child, .alone + .saved) .figure::before {
+    content: "·" / "";
+    color: var(--muted-foreground);
+  }
+  :is(.saved:first-child, .alone + .saved) .figure > p:first-child {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    letter-spacing: normal;
+  }
+  :is(.saved:first-child, .alone + .saved) :is(.context, .figure small) {
+    display: none;
+  }
+  :is(.saved:first-child, .alone + .saved) .link {
+    flex-shrink: 0;
+    align-self: center;
+    min-height: 2.75rem;
+    margin-block: 0;
+    margin-inline-start: auto;
+  }
+  :is(.saved:first-child, .alone + .saved) .pending {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+}
