@@ -226,3 +226,18 @@ tflint --recursive --config "$PWD/.tflint.hcl"
 
 `validate` revisa sintaxis y tipos; **no** sabe si AWS aceptará los valores. Eso solo lo dice `plan`, que requiere
 credenciales y lo corre el dueño de la cuenta.
+
+## 11. Lo que nos enseñaron Amplify, SES y el catálogo geo
+
+Casos reales del 2026-12-01 (detalle en [incidentes 12–17](incidentes-y-lecciones.md#12-registros-dns-duplicados-de-amplify)):
+
+| Concepto | Qué pasó | Regla |
+|---|---|---|
+| `terraform apply -replace=<dirección>` | La app de Amplify quedó conectada por llave SSH y no había forma de migrarla por API | Recrea **un** recurso (y lo que dependa de él) sin tocar el resto: `-replace='module.amplify[0].aws_amplify_app.this'`. Revisar el plan: el id cambia |
+| `null` vs `""` | El token de GitHub vacío (`""`) hacía fallar la validación del provider aunque el atributo estuviera en `ignore_changes` | Para "no enviar nada" se usa `null`: `var.x != "" ? var.x : null` |
+| `ignore_changes` para cambios externos | AWS guardó la URL del repositorio en minúsculas tras una reconexión fuera de Terraform | Ignorar el atributo que otro actor cambia a propósito, y documentar por qué en un comentario |
+| Recursos que el servicio crea solo | Amplify crea sus registros en Route 53 si la zona es de la misma cuenta; declararlos otra vez choca | Antes de modelar algo, revisar qué crea el servicio por su cuenta (`manage_dns_records = false`) |
+| Outputs nuevos | `geo_import_command` no existía en el state hasta correr `apply` | Un output nuevo necesita un `apply` (aunque no cambie recursos) para que `terraform output` lo vea |
+| Módulos nuevos | `modules/ses` apareció tras un `git pull` | `terraform init` otra vez antes de `plan` |
+| Directorio de trabajo | Fuera del root, `terraform output` devuelve vacío | Correr siempre dentro de `infra/envs/staging` o `infra/bootstrap` |
+| Feature flags de infraestructura | SES se crea en dos etapas con `enable_ses_sending` | Una variable booleana permite aplicar la parte segura hoy y activar la riesgosa después, con el mismo código |

@@ -13,6 +13,13 @@ aws sts get-caller-identity          # confirma cuenta y usuario antes de tocar 
 cd infra/envs/staging                # casi todos los comandos usan `terraform output` de este root
 ```
 
+> **Correr Terraform solo dentro de `infra/envs/staging` o `infra/bootstrap`.** Fuera de esos directorios
+> `terraform output` no encuentra state y devuelve vacío; los comandos que lo usan fallan de formas confusas (por
+> ejemplo, `TASK=$(eval "$(terraform output -raw geo_import_command)")` queda vacío y el siguiente
+> `aws ecs wait tasks-stopped` responde «Tasks can not be blank»). Si un
+> `git pull` trae un **módulo nuevo** (por ejemplo `modules/ses`), correr `terraform init` otra vez antes de `plan`.
+> Un **output nuevo** solo aparece después de un `terraform apply` (aunque no cambie ningún recurso).
+
 Nombres fijos de staging (útiles cuando no se quiere leer outputs):
 
 | Recurso | Nombre |
@@ -24,10 +31,13 @@ Nombres fijos de staging (útiles cuando no se quiere leer outputs):
 | Log groups | `/peopleflow/staging/api` (API, migrate, purgas), `/peopleflow/staging/jobs` (`db-admin`) |
 | Prefijo de alarmas | `peopleflow-staging-` |
 | Presupuesto | `peopleflow-monthly` |
+| App de Amplify / rama | `d1bx36059ypj0t` / `main` |
+| Identidad SES / configuration set | `staging.peopleflow.tech` / `peopleflow-staging` |
 
 Índice: [primer despliegue](#primer-despliegue-orden) · [deploy manual](#deploy-manual) · [rollback](#rollback) ·
-[migraciones](#correr-migraciones-a-mano) · [db-admin](#correr-db-admin) · [secretos](#rotar-secretos) ·
-[escalar](#escalar-la-api) · [logs y alarmas](#logs-y-alarmas) · [drift](#revisar-drift) ·
+[migraciones](#correr-migraciones-a-mano) · [catálogo geo](#cargar-o-refrescar-el-catálogo-geográfico) ·
+[db-admin](#correr-db-admin) · [secretos](#rotar-secretos) · [Amplify](#seguir-un-build-de-amplify) ·
+[SES](#ses-estado-y-etapa-2) · [CI en rojo en main](#ci-falló-en-main-y-no-hubo-deploy) · [escalar](#escalar-la-api) · [logs y alarmas](#logs-y-alarmas) · [drift](#revisar-drift) ·
 [costos](#costos-y-presupuesto) · [emergencias](#emergencias)
 
 ## Primer despliegue (orden)
@@ -43,8 +53,12 @@ Ya se hizo una vez (L9–L15). Sirve para recrear staging o como plantilla de pr
 | 5 | Cargar los valores de los secretos y el DSN de `db-app`; correr `db-admin` | §4 |
 | 6 | Construir y subir la primera imagen; poner `api_image_tag = "<SHA>"` y aplicar | §5 |
 | 7 | Correr la primera migración; apuntar el servicio a la última revisión con `--desired-count 2`; poner `api_desired_count = 2`; el plan debe quedar sin cambios | §6 |
+| 7b | Cargar el catálogo geográfico (tarea `geoimport`) | §6b |
 | 8 | Crear el environment `staging` en GitHub (solo rama `main`) y sus variables | §7 |
-| 9 | Frontend en Amplify | §8 — **Pendiente** |
+| 9 | Frontend en Amplify: **primero** instalar la Amplify GitHub App, luego `enable_amplify = true` + apply con token, variables secretas de rama, acotar el bootstrap al app id | §8 |
+| 10 | SES: identidad (`enable_ses_sending = false`), esperar DKIM, pedir acceso a producción | §9a–§9c |
+
+Estado al 2026-12-01: pasos 1–10 hechos; falta §9d (activar el envío) cuando AWS apruebe el acceso a producción.
 
 Hasta el paso 7 las purgas nocturnas fallan (no hay imagen) y llega un correo por cada una: es esperado.
 
@@ -98,6 +112,31 @@ aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" \
 Si sale distinto de 0, el log está en `/peopleflow/staging/api` (el binario `migrate` imprime una línea JSON
 `{"command","stage","error"}` y sale con código 3; ver [`backend/docs/runtime-startup-failures.md`](../../backend/docs/runtime-startup-failures.md)).
 
+## Cargar o refrescar el catálogo geográfico
+
+Las migraciones crean las tablas geo vacías. Sin este paso `/v2/geo/countries` responde `{"items":[]}` y la UI muestra
+«No pudimos cargar estados» (eso pasó en staging; ver [incidentes](incidentes-y-lecciones.md#16-catálogo-geográfico-vacío-en-staging)).
+Requiere una imagen que ya traiga `/app/geoimport` (desde PR #6, `a5db63c4`).
+
+```sh
+CLUSTER=$(terraform output -raw ecs_cluster_name)
+TASK=$(eval "$(terraform output -raw geo_import_command)")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" \
+  --query 'tasks[0].containers[0].exitCode'                    # 0
+aws logs tail /peopleflow/staging/api --since 15m --filter-pattern '"imported"'
+curl -fsS "$(terraform output -raw api_url)/v2/geo/countries/MX/states"   # 32 estados
+```
+
+Resultado esperado (carga del 2026-12-01): `countries=249 states=32 municipalities=2478` y 31,867 códigos postales.
+
+- Si `terraform output geo_import_command` no existe: el output es nuevo y todavía no está en el state. Correr
+  `terraform apply -var-file=staging.tfvars` (no cambia recursos, solo registra outputs) y repetir.
+- Es **idempotente** (una transacción, upserts, nunca borra): se puede repetir sin miedo. Volver a correrlo cuando
+  cambie `backend/db/geo` y la imagen nueva ya esté desplegada.
+- Si un refresco deja fuera códigos importados antes, sale con exit 1 (`orphan check refused import`). Revisar esos
+  códigos antes de repetir con `-allow-orphans` (los viejos se conservan).
+
 ## Correr db-admin
 
 Crea o re-asigna contraseña al rol `peopleflow_app` desde el secreto `db-app` y lo hace dueño de la BD. Es idempotente.
@@ -132,7 +171,7 @@ deploy nuevo (`redeploy`). Las purgas toman el valor nuevo en su siguiente ejecu
 | `db-app` (DSN de la API) | API, migrate, purgas, `db-admin` | Ver abajo. |
 | `notifications-unsubscribe-keys` | API | Lista `kid:base64key`; **la primera firma y todas verifican**. Anteponer una llave nueva y conservar la anterior. |
 | `audit-proxy-secret` | API y BFF de Next.js | Cambiar en Secrets Manager, `redeploy`, y (cuando exista Amplify) actualizar la variable de rama y reconstruir. Hay una ventana breve en que no coinciden. |
-| `nextauth-secret` | Solo frontend | **Pendiente** (Amplify). Rotarlo cierra las sesiones activas. |
+| `nextauth-secret` | Solo frontend (variable de rama de Amplify) | Cambiar en Secrets Manager, volver a cargar las variables de rama y reconstruir ([Amplify](#variables-secretas-de-la-rama)). Rotarlo cierra las sesiones activas. |
 | Maestro de RDS | Solo `db-admin` | Lo administra y rota RDS; no hay que hacer nada. |
 | Secreto del cliente web de Cognito | Frontend | Lo genera Terraform y está en el state. Procedimiento de rotación **Pendiente**. |
 
@@ -171,6 +210,135 @@ openssl rand -hex 32 | tr -d '\n' | aws secretsmanager put-secret-value \
   --secret-id "$(S audit_proxy)" --secret-string file:///dev/stdin
 redeploy
 ```
+
+## Seguir un build de Amplify
+
+Amplify construye solo en cada push a `main` (no espera a CI). Para ver en qué va:
+
+```sh
+APP_ID=d1bx36059ypj0t
+aws amplify list-jobs --app-id "$APP_ID" --branch-name main --max-results 5 \
+  --query 'jobSummaries[].[jobId,status,commitId,startTime]' --output table
+JOB=<jobId>
+aws amplify get-job --app-id "$APP_ID" --branch-name main --job-id "$JOB" \
+  --query 'job.steps[].[stepName,status,logUrl]' --output table
+```
+
+`logUrl` es un enlace temporal al log de cada paso (`curl -s "<logUrl>" | tail -50`). En la consola: *Amplify → Apps
+→ la app → rama `main` → Deployments*. La consola puede mostrar «We couldn't load your Amplify plan» con el usuario
+IAM; no impidió ver ni correr builds.
+
+Lanzar un build a mano (después de cambiar variables, por ejemplo):
+
+```sh
+aws amplify start-job --app-id "$APP_ID" --branch-name main --job-type RELEASE
+```
+
+| Síntoma en el log | Causa probable | Acción |
+|---|---|---|
+| `Permission denied (publickey)` / «Unable to clone repository» | La app se creó antes de instalar la Amplify GitHub App y quedó clonando con llave SSH | [Recrear la app](#recrear-la-app-de-amplify) |
+| `NEXTAUTH_SECRET: must be a non-empty string` | Faltan las variables secretas de rama | [Cargarlas](#variables-secretas-de-la-rama) y `start-job` |
+| El build pasa pero el login falla en `*.amplifyapp.com` | Esa URL no es callback de Cognito | Probar solo en `https://app.staging.peopleflow.tech` |
+
+### Variables secretas de la rama
+
+Terraform maneja las variables no secretas (a nivel app) e **ignora** las de la rama. Las secretas se cargan así (helpers
+`S`/`G` de [rotar secretos](#rotar-secretos)):
+
+```sh
+aws amplify update-branch --app-id "$APP_ID" --branch-name main --environment-variables \
+  "NEXTAUTH_SECRET=$(G nextauth),AUDIT_PROXY_SECRET=$(G audit_proxy),COGNITO_CLIENT_SECRET=$(terraform output -raw cognito_web_client_secret)" > /dev/null
+aws amplify start-job --app-id "$APP_ID" --branch-name main --job-type RELEASE
+```
+
+`--environment-variables` **reemplaza** el conjunto completo de variables de la rama: pasar siempre las tres. La
+salida se manda a `/dev/null` porque la respuesta incluye los valores.
+
+### Recrear la app de Amplify
+
+Solo si la app quedó conectada por llave SSH (síntoma de arriba) o hay que reconectarla desde cero.
+`aws amplify update-app --access-token` **no** migra la conexión (la migración a la GitHub App solo existe en la
+consola), así que se recrea:
+
+1. Confirmar que la **Amplify GitHub App** (`aws-amplify-us-east-1`) está instalada con *Only select repositories* →
+   este repo (*GitHub → Settings → Applications → Installed GitHub Apps*). Si al instalarla el regreso a AWS muestra
+   «Bad request», no importa: lo que cuenta es que aparezca en esa lista.
+2. Crear un token **clásico** con **solo `admin:repo_hook`** y la expiración más corta.
+3. Recrear:
+
+   ```sh
+   export TF_VAR_amplify_github_access_token=<token>
+   terraform apply -var-file=staging.tfvars -replace='module.amplify[0].aws_amplify_app.this'
+   unset TF_VAR_amplify_github_access_token
+   ```
+
+4. **Revocar el token** en GitHub de inmediato.
+5. La app tiene un **id nuevo** (`terraform output -raw amplify_app_id`): cargar otra vez las
+   [variables secretas de rama](#variables-secretas-de-la-rama) y lanzar un build.
+6. Acotar el rol de deploy al id nuevo ([abajo](#acotar-el-rol-de-deploy-a-la-app-de-amplify)).
+7. Esperar a que el dominio `app.staging.peopleflow.tech` aparezca como *Available* en la consola (Amplify crea sus
+   propios registros en Route 53).
+
+Después, `terraform plan -var-file=staging.tfvars` debe quedar sin cambios aunque el token ya no exista (el módulo pasa
+`null` y ignora `access_token` y `repository`).
+
+### Acotar el rol de deploy a la app de Amplify
+
+El bootstrap empieza con `staging_amplify_app_id = "*"` porque la app aún no existe. Cuando ya existe:
+
+```sh
+cd ../../bootstrap
+# terraform.tfvars: staging_amplify_app_id = "d1bx36059ypj0t"
+terraform plan                     # solo cambia la política de gha-deploy-staging
+terraform apply
+cd ../envs/staging
+```
+
+Con eso `gha-deploy-staging` solo puede `StartJob`/`GetJob`/`GetBranch` en `apps/d1bx36059ypj0t/branches/main`. Ya se
+hizo para la app actual; repetirlo si la app se recrea.
+
+## SES: estado y etapa 2
+
+Estado al 2026-12-01:
+
+| Qué | Estado |
+|---|---|
+| Identidad `staging.peopleflow.tech` | Verificada: `verified=True`, DKIM `SUCCESS`, MAIL FROM `mail.staging.peopleflow.tech` `SUCCESS`; DMARC `p=none` publicado |
+| Acceso a producción (salir del sandbox) | Solicitado; AWS responde `PENDING` |
+| Envío desde la API | **Apagado**: `enable_ses_sending = false` → `NOTIFICATIONS_MAILER=log` |
+
+Revisar:
+
+```sh
+aws sesv2 get-email-identity --email-identity staging.peopleflow.tech \
+  --query '{verified:VerifiedForSendingStatus,dkim:DkimAttributes.Status,mailFrom:MailFromAttributes.MailFromDomainStatus}'
+aws sesv2 get-account --query '{production:ProductionAccessEnabled,review:Details.ReviewDetails.Status,quota:SendQuota}'
+```
+
+**Etapa 2** (cuando `production` sea `true`), detalle en [`infra/README.md` §9d](../../infra/README.md):
+
+1. En `staging.tfvars`: `enable_ses_sending = true` y `api_image_tag` = SHA desplegado hoy ([deploy manual](#deploy-manual)
+   muestra cómo verlo).
+2. `terraform plan -var-file=staging.tfvars -out=staging.tfplan` → revisión nueva de la task definition
+   (`NOTIFICATIONS_MAILER=ses`, región y configuration set) + política `ses-send`; `terraform apply staging.tfplan`.
+3. Desplegar esa revisión (el servicio ignora el cambio): `gh workflow run deploy-staging.yml --ref main -f image_tag=<SHA>`.
+4. Confirmar en el log de arranque la línea `notifications email` con `mailer=ses` y provocar un correo hacia una cuenta
+   propia.
+
+Rollback: `enable_ses_sending = false`, apply y deploy (regresa a `log`).
+
+## CI falló en main y no hubo deploy
+
+Un merge **no** despliega la API si la corrida de `ci` en `main` falla ([flujo de entrega](flujo-de-entrega.md#si-ci-falla-en-main)).
+
+```sh
+gh run list --workflow ci.yml --branch main --limit 3
+gh run rerun <run-id> --failed              # re-run solo de los jobs fallidos
+gh run list --workflow deploy-staging.yml --limit 3   # al quedar verde, deploy-staging arranca solo
+```
+
+Solo re-correr si la falla es inestable (carrera de un test, runner). Si un test falla de verdad, corregirlo con otro
+PR. Ojo: Amplify ya publicó el frontend de ese merge aunque CI esté en rojo.
 
 ## Escalar la API
 

@@ -1,8 +1,11 @@
 # Incidentes y lecciones al levantar staging
 
-Lo que falló (o casi falla) entre el diseño (2026-11-29) y el primer deploy automático (2026-11-30), cómo se arregló
-y qué nos llevamos. Evidencia: el log L1–L15 de [`odd/tasks/aws-phase-design.md`](../../odd/tasks/aws-phase-design.md)
-y los commits en `main` (`git show --stat <sha>`).
+Lo que falló (o casi falla) entre el diseño (2026-11-29), el primer deploy automático de la API (2026-11-30) y staging
+completo con frontend en Amplify (2026-12-01), cómo se arregló y qué nos llevamos. Evidencia: el log L1–L17 de
+[`odd/tasks/aws-phase-design.md`](../../odd/tasks/aws-phase-design.md) y los commits en `main` (`git show --stat <sha>`).
+
+Cada incidente sigue el mismo formato: **síntoma** (lo que se vio), **causa**, **arreglo** (con commit o PR) y
+**lección**.
 
 ## Resumen
 
@@ -19,6 +22,13 @@ y los commits en `main` (`git show --stat <sha>`).
 | 9 | Tests unitarios del frontend: 20–28 min | CI del PR #1 (L11) | 5 shards en paralelo (T12) | `d1519704` |
 | 10 | Test de plan geo inestable | CI run `46375624274` (L13) | Sembrar datos + `ANALYZE`; fijar Postgres 16.16 (T13) | `187cfc8f` |
 | 11 | e2e retrasaba el deploy 18+ min | CI de `main` tras el merge (L15) | e2e en su propio workflow (T14) | `f0385ae1` |
+| 12 | El apply de Amplify fallaba: registros DNS «already exists» | Primer apply real de Amplify | Amplify administra sus registros (`manage_dns_records = false`) | `dbff7dcb` (PR #5) |
+| 13 | `terraform plan` fallaba sin el token de GitHub | Plans después de crear la app | Pasar `null` en vez de `""` | `aaa547eb` (PR #5) |
+| 14 | Todos los builds de Amplify: `Permission denied (publickey)` | Primer build | Instalar la Amplify GitHub App y recrear la app; ignorar drift de `repository` | `eaea7f2d`, `f43a2ace` (PR #5) |
+| 15 | Tests del frontend que fallaban solo en CI | CI de PRs y de `main` | `await waitFor(...)` tras efectos | PR #3 `f10f3d5e`, PR #4 `e0d0d281`, PR #7 `90587ce9` + `52bf8a54`, PR #10 `38c81572` |
+| 16 | Catálogo geográfico vacío: «No pudimos cargar estados» | Primer uso de la UI en staging | `geoimport` en la imagen + tarea one-off | `a6b72a95` (PR #6) |
+| 17 | «Tasks can not be blank» / outputs vacíos | Operación desde la terminal | Correr Terraform en su root; `apply` para registrar outputs nuevos; `init` tras módulo nuevo | (operación, sin commit) |
+| 18 | Un merge no siempre despliega; Amplify publica aunque CI falle | Merges del 2026-12-01 en `main` | Solo mergear PRs en verde; re-run en `main` | (proceso, sin commit) |
 
 ## Detalle
 
@@ -107,6 +117,106 @@ después del apply es requisito; si no, los cambios reales se esconden entre los
 - **Arreglo** (`f0385ae1`): e2e se mudó a `e2e.yml`, que corre en paralelo y no bloquea.
 - **Lección**: con `workflow_run`, el workflow disparador debe contener solo lo que debe bloquear el deploy.
 
+### 12. Registros DNS duplicados de Amplify
+
+- **Síntoma**: el primer apply con `enable_amplify = true` falló al crear los CNAME de `app.staging.peopleflow.tech` y
+  de la verificación del certificado: el registro ya existía («already exists»).
+- **Causa**: cuando la zona de Route 53 está en la **misma cuenta**, Amplify crea y administra esos registros por sí
+  mismo al asociar el dominio. El módulo intentaba crear una segunda copia.
+- **Arreglo** (`dbff7dcb`, PR #5): variable `manage_dns_records` en `modules/amplify`, por defecto `false`; solo se usaría
+  con una zona en otra cuenta o en otro proveedor.
+- **Lección**: antes de declarar un recurso en Terraform, saber qué crea el servicio por su cuenta. Dos dueños del
+  mismo registro terminan en conflicto.
+
+### 13. Token de GitHub vacío
+
+- **Síntoma**: después de crear la app y revocar el token, `terraform plan` fallaba al validar `access_token`.
+- **Causa**: la variable del token queda en `""` y el provider rechaza una cadena vacía (longitud 1–4096), aunque el
+  atributo esté en `ignore_changes`.
+- **Arreglo** (`aaa547eb`, PR #5): `access_token = var.github_access_token != "" ? var.github_access_token : null`.
+- **Lección**: "no definido" en Terraform es `null`, no `""`. `ignore_changes` evita el diff, pero no la validación del
+  valor.
+
+### 14. Amplify no podía clonar el repositorio
+
+- **Síntoma**: cada build de Amplify fallaba al clonar con `Permission denied (publickey)` / «Unable to clone
+  repository».
+- **Causa**: la app se creó **antes** de instalar la Amplify GitHub App (`aws-amplify-us-east-1`). Sin la GitHub App,
+  Amplify usa el método viejo: una llave SSH de deploy que no tenía acceso. El orden correcto está en la guía de AWS
+  "Setting up the Amplify GitHub App for CloudFormation, CLI, and SDK deployments".
+- **Intento que no funcionó**: `aws amplify update-app --access-token` reconectó el repositorio, pero **no migra** la
+  app a la GitHub App (esa migración solo existe en la consola). Efecto colateral: AWS guardó la URL del repositorio en
+  minúsculas, y Terraform quería cambiarla de vuelta (lo cual pediría otro token).
+- **Arreglo**:
+  1. Instalar la Amplify GitHub App solo para este repositorio. El regreso a la consola de AWS mostró «Bad request»,
+     pero la instalación sí quedó hecha (se confirma en *GitHub → Settings → Applications*).
+  2. Token **clásico** con solo `admin:repo_hook`, revocado justo después del apply.
+  3. Recrear la app: `terraform apply -var-file=staging.tfvars -replace='module.amplify[0].aws_amplify_app.this'`.
+     Resultado: app `d1bx36059ypj0t`.
+  4. Con el id nuevo: variables secretas de rama con `aws amplify update-branch` y acotar `staging_amplify_app_id` en
+     el bootstrap.
+  5. `ignore_changes = [access_token, repository]` en el módulo (`eaea7f2d`) y el orden documentado en
+     `infra/README.md` §8 (`f43a2ace`), ambos en PR #5.
+- **Lección**: en integraciones con terceros el **orden** de los pasos importa tanto como los pasos. Y
+  `terraform apply -replace=<dirección>` es la herramienta para recrear un solo recurso sin tocar el resto.
+
+### 15. Carreras en tests del frontend en runners lentos
+
+- **Síntoma**: tests de Vitest que en local siempre pasaban fallaban de vez en cuando en CI (en PRs y en `main`), sin
+  relación con el cambio del PR. Un fallo en `main` dejaba **sin deploy** un merge ya hecho.
+- **Causa**: el test esperaba el primer elemento (`findBy*` o `render`) y afirmaba de inmediato algo que depende de
+  trabajo posterior: un efecto que carga datos, una acción que se resuelve, el pintado de un canvas. En una laptop ese
+  trabajo ya terminó; en un runner de GitHub (más lento y con 5 shards en paralelo) aún no.
+- **Arreglo** (sin tocar código de producción, solo tests):
+  - PR #3 `f10f3d5e` (pipeline) y PR #4 `e0d0d281` (configuración de la base de talento): los primeros casos.
+  - PR #7 `90587ce9` + `52bf8a54`: barrido de **13 aserciones** en 9 archivos con el mismo patrón.
+  - PR #10 `38c81572`: la vista previa de PDF de CVs espera el pintado del canvas.
+- **Regla**: después de `findBy*`/`render`, todo lo que dependa de efectos se afirma con `await waitFor(...)`.
+- **Lección**: "en mi máquina pasa" no prueba nada sobre carreras. Re-correr un job fallido destraba el deploy
+  (ver 18), pero el arreglo es el test.
+
+### 16. Catálogo geográfico vacío en staging
+
+- **Síntoma**: en staging los selectores de ubicación mostraban «No pudimos cargar estados»; `/v2/geo/countries`
+  respondía `{"items":[]}`.
+- **Causa**: las migraciones crean las tablas geo **vacías**. En desarrollo los datos se habían cargado aparte desde
+  los CSV de `backend/db/geo/`, pero la imagen no traía ni el importador ni los CSV.
+- **Arreglo** (`a6b72a95`, PR #6): la imagen incluye `/app/geoimport` y `/app/db/geo` (~500 KB), y Terraform expone el
+  output `geo_import_command` (tarea one-off con la task definition de la API). Carga en staging: **249 países, 32
+  estados, 2,478 municipios y 31,867 códigos postales**. Es idempotente.
+- **Tropiezo**: el output nuevo no apareció hasta correr `terraform apply` (ver 17).
+- **Pendiente**: el archivo de códigos postales viene de SEPOMEX (`backend/db/geo/sources.json`). Falta revisar el
+  aviso de redistribución de esos datos y el riesgo de publicarlos si el repositorio es público: **decisión del usuario
+  pendiente**.
+- **Lección**: "migraciones aplicadas" no significa "datos de referencia cargados". Un ambiente nuevo necesita una
+  lista explícita de cargas de catálogo, y la imagen debe traer todo lo que esas cargas usan.
+
+### 17. Outputs vacíos y «Tasks can not be blank»
+
+- **Síntoma**: `TASK=$(eval "$(terraform output -raw geo_import_command)")` dejaba `TASK` vacío y el siguiente
+  `aws ecs wait tasks-stopped` fallaba con «Tasks can not be blank».
+- **Causas** (dos, independientes):
+  - Terraform se corrió **fuera** de `infra/envs/staging`: sin state, `terraform output` no devuelve nada.
+  - Un output **nuevo** solo se guarda en el state cuando corre un `apply`; antes, `terraform output` no lo conoce.
+- **Arreglo**: correr siempre dentro de `infra/envs/staging` o `infra/bootstrap`; `terraform apply -var-file=staging.tfvars`
+  después de un `git pull` que agrega outputs; y `terraform init` cuando aparece un **módulo nuevo** (por ejemplo
+  `modules/ses`), o `plan` falla pidiendo instalarlo.
+- **Lección**: en scripts, validar que una variable no esté vacía antes de usarla; un error de AWS lejano suele venir
+  de un valor vacío más arriba.
+
+### 18. Merge ≠ deploy, y Amplify no espera a CI
+
+- **Síntoma**: un PR ya mergeado no llegó a la API de staging porque la corrida de `ci` en `main` falló por un test
+  inestable; al re-correr el job fallido y quedar en verde, el deploy arrancó solo. Amplify, en cambio, construye el
+  frontend de cualquier push a `main`, con o sin CI en verde.
+- **Causa**: `deploy-staging` depende de la corrida de `ci` **en `main`** (`workflow_run`), no de la del PR. Si esa
+  corrida falla (por ejemplo, un test inestable, ver 15), el deploy se omite. Amplify, en cambio, construye en cada
+  push a `main` sin mirar CI.
+- **Arreglo**: re-correr el job fallido en `main`; al quedar verde, `workflow_run` dispara el deploy solo. Regla de
+  proceso: **solo mergear PRs con CI en verde**.
+- **Lección**: con dos caminos de entrega (API por GitHub Actions, frontend por Amplify) hay que saber qué vigila
+  cada uno. Explicación de push/PR/merge en [flujo de entrega](flujo-de-entrega.md#antes-de-empezar-push-pull-request-y-merge).
+
 ## Otras lecciones del camino
 
 | Tema | Lección | Evidencia |
@@ -118,3 +228,8 @@ después del apply es requisito; si no, los cambios reales se esconden entre los
 | Pruebas de integración | Solo contra BD desechable; nunca leer `backend/.env` en CI | T3 `2b283643`, T3b `ab314405` |
 | Disco efímero | Fargate pierde su disco en cada deploy: los CVs pasaron a S3 | T7 `f19a018f` |
 | Secretos | Terraform crea los contenedores de Secrets Manager, el operador carga los valores; así no llegan al state | `envs/staging/secretsmanager.tf` |
+| SES en dos etapas | Una cuenta SES nueva está en *sandbox* (solo destinatarios verificados, 200/día): primero la identidad con el envío apagado, después pedir producción y recién entonces `enable_ses_sending = true`. La identidad quedó verificada (DKIM, MAIL FROM, DMARC) el 2026-12-01; la solicitud sigue en `PENDING` | PR #8 (`1157ef9d`), `infra/README.md` §9 |
+| Mínimo privilegio sobre Amplify | El bootstrap arranca con `staging_amplify_app_id = "*"` (la app no existe aún); en cuanto existe se acota a `d1bx36059ypj0t`. Si la app se recrea, hay que repetirlo | `infra/bootstrap/github_oidc.tf` |
+| Variables de Next.js en Amplify | El SSR de Amplify solo ve las variables que existen al construir; el build las escribe en `.env.production`. Cambiar una variable exige un build nuevo | `modules/amplify` (PR #3, `ea8610a1`) |
+| Consola de Amplify | Mostró «We couldn't load your Amplify plan» para el usuario IAM; no afectó builds ni deploys. Sin investigar | Sesión del 2026-12-01 |
+| Primer cambio de UI de punta a punta | El rediseño móvil de la landing (PR #9) fue el primer cambio de interfaz que recorrió PR → CI → merge → Amplify sin pasos manuales | `3e385d8f` |

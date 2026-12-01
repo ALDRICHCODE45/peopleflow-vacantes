@@ -230,12 +230,12 @@ back automatically (see §8).
 | T6 | S3, S4, S6 | `deploy-staging.yml` CD + `infra/README.md` runbook; fork/tag hardening | inline | 2bdc0c53, eb3ca894 |
 | T7 | S1 | S3 adapter for CV storage (`CV_STORAGE=s3`), on in staging | worker | f19a018f |
 | T10 | S6 | Safe startup failure classification in API logs; purge failure stages | worker | c99853c1 |
-| T8 | S1 | SES mailer adapter (after domain) | later | — |
+| T8 | S1 | SES mailer adapter (after domain). **Partially done** (L17): adapter + identity/config set merged (PR #8), identity verified, production access requested (PENDING); stage 2 (`enable_ses_sending = true`, infra/README §9d) and the follow-ups in §9e still open | separate worktree | 1157ef9d |
 | T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
 | T12 | S4, S6 | Speed up the CI frontend unit job (~25 min today: 729 files / ~12.6k tests run serially with `--no-file-parallelism` on a 4-core runner): shard with `vitest --shard=i/5` across a 5-job matrix (files stay serial inside each shard); target 5–7 min | inline | (this commit) |
 | T13 | S6 | Make `TestPublicGeoSearchIndexCapability` (cmd/api, from d47b1772) deterministic: on a near-empty disposable DB the planner may pick `vacancy_public_company_idx` instead of the asserted state/municipality index (seen in CI run 46375624274, passed in run 46355931464 and locally), so the plan-shape assertion is flaky | inline | (this commit) |
 | T14 | S4, S6 | Move Playwright e2e from ci.yml to its own e2e.yml so deploy-staging (workflow_run on ci) never waits for it | inline | (this commit) |
-| T11 | S1–S6 | Full staging documentation once the first automatic deploy works: architecture, runbooks, CI/CD flow, operations, cost, learning notes | inline | — |
+| T11 | S1–S6 | Full staging documentation once the first automatic deploy works: architecture, runbooks, CI/CD flow, operations, cost, learning notes. `docs/aws/` drafted (L16) and updated with Amplify, geo catalog, SES, CI races and push/PR/merge flow (L17) | inline | (this commit) |
 
 ## Log
 
@@ -288,3 +288,20 @@ back automatically (see §8).
   and deploy-staging started by itself (`workflow_run`, run 46390016119) and succeeded while e2e.yml was still running;
   /readyz 200. First fully automatic deploy. Overnight drafts on branches: docs/staging-guide (T11), feat/amplify-prep
   (Amplify build hardening), feat/ses-mailer (T8, separate worktree).
+- **L17** (2026-12-01, agent): staging is complete. Frontend live on Amplify at https://app.staging.peopleflow.tech (app
+  `d1bx36059ypj0t`, WEB_COMPUTE, Next.js SSR) after PR #3 (build hardening, 86063829) and PR #5 (8d8761f7): Amplify owns
+  its Route 53 records (`manage_dns_records = false`), null access token after creation, `repository` drift ignored, and the
+  documented order — install the Amplify GitHub App first; creating the app first left it on SSH deploy-key cloning
+  («Permission denied (publickey)»), `update-app --access-token` does not migrate it, so it was recreated with
+  `terraform apply -replace='module.amplify[0].aws_amplify_app.this'` (classic PAT, `admin:repo_hook` only, revoked).
+  Deploy role narrowed to `apps/d1bx36059ypj0t` (bootstrap `staging_amplify_app_id`). Login on the staging Cognito pool
+  works. PR #6 (a5db63c4): image ships `/app/geoimport` + `/app/db/geo`, one-off `geo_import_command`; staging catalog
+  loaded (249 countries, 32 states, 2,478 municipalities, 31,867 postal codes); SEPOMEX redistribution notice and the
+  public-repo risk are a user decision still OPEN. PR #8 (504b4efc): SES identity `staging.peopleflow.tech` verified
+  (DKIM, MAIL FROM, DMARC p=none), production access requested (PENDING), sending off (`enable_ses_sending = false`) →
+  T8 partially done. CI races on slow runners fixed in PR #3/#4/#7 (13-assertion sweep) and #10 (PDF canvas); rule: after
+  findBy*/render assert effect-driven work with `await waitFor(...)`; a failed ci run on main skips the deploy, and
+  re-running it green triggers deploy-staging via workflow_run; Amplify does not wait for CI, so only green PRs are merged.
+  PR #9 (3e385d8f, landing mobile layout) was the first UI change through the full PR → CI → merge → Amplify flow.
+  T11: `docs/aws/` updated with all of the above (status, Amplify/SES/geo architecture, push/PR/merge flow, runbooks,
+  incidents 12–18).

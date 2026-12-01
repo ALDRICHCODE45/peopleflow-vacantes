@@ -1,7 +1,22 @@
 # Flujo de entrega: de un PR a staging
 
-Cómo pasa el código de una rama a la API de staging, qué bloquea un merge, cómo se revierte un deploy y qué reglas
-siguen las migraciones. Fuentes: diseño §6–§8 y §7b, y los workflows en [`.github/workflows/`](../../.github/workflows/).
+Cómo pasa el código de una rama a staging (API y frontend), qué bloquea un merge, cómo se revierte un deploy y qué
+reglas siguen las migraciones. Fuentes: diseño §6–§8 y §7b, y los workflows en [`.github/workflows/`](../../.github/workflows/).
+
+## Antes de empezar: push, pull request y merge
+
+Tres acciones de Git/GitHub que suelen confundirse y que en este proyecto disparan cosas distintas:
+
+| Acción | Qué es | Qué dispara aquí |
+|---|---|---|
+| **Push** | Subir commits de tu rama local a GitHub (`git push origin mi-rama`). No cambia `main`. | Si la rama ya tiene un PR abierto: `ci.yml` vuelve a correr sobre el PR (y cancela la corrida anterior del mismo PR). Sin PR: nada. |
+| **Pull request (PR)** | Pedir que los cambios de tu rama entren a `main`. Es una propuesta: se revisa y se ve el resultado de CI. | Al abrirlo, `ci.yml` corre sobre el resultado de *combinar* tu rama con `main`. `infra.yml` si toca `infra/**`; `e2e.yml` solo con label `e2e`. |
+| **Merge** | Aceptar el PR: GitHub crea un commit en `main` ("Merge pull request #N"). Eso es un **push a `main`**. | `ci.yml` corre **otra vez**, ahora sobre `main`; `e2e.yml` en paralelo; si `ci` termina en verde, `deploy-staging.yml` despliega la API. Amplify construye el frontend por su cuenta. |
+
+**¿Por qué CI corre otra vez en `main` si ya pasó en el PR?** Porque lo que se probó en el PR no es exactamente lo que
+queda en `main`: entre que CI pasó y el merge pudieron entrar otros PRs, y el commit de merge es nuevo. El deploy solo
+confía en una corrida de CI sobre **ese** commit de `main`, y de ahí toma el SHA que construye. Consecuencia práctica:
+**mergear un PR no garantiza que se despliegue**; se despliega cuando la corrida de `ci` en `main` termina en verde.
 
 ## Estrategia de ramas y promoción (decidida en L8)
 
@@ -29,7 +44,12 @@ flowchart LR
     main --> e2e2[e2e.yml en main<br/>en paralelo, no bloquea]
     ci2 -- "workflow_run: success" --> cd[deploy-staging.yml]
     cd --> stg[API staging]
+    main -- "Amplify GitHub App<br/>(no espera a CI)" --> amp[Build de Amplify]
+    amp --> web[Frontend staging]
 ```
+
+Hay **dos caminos independientes** desde `main`: la API pasa por CI y `deploy-staging`; el frontend lo construye
+Amplify directamente en cada push a `main`, sin esperar a CI (ver [§5](#5-frontend-amplify)).
 
 ## 1. Pull request → `ci.yml`
 
@@ -57,6 +77,18 @@ alineado con la versión menor de RDS de staging (motor `16` con actualizaciones
 | `e2e.yml` | Push a `main`; PR con label `e2e`; manual | Playwright con el mock de Cognito (~20+ min, timeout 45). **Informativo** hasta corregir las fallas conocidas de `vacantes.spec`. Sube el reporte si falla. Está fuera de `ci.yml` a propósito (T14). |
 | `infra.yml` | PR o push a `main` que toque `infra/**` | `terraform fmt -check`, `init -backend=false` + `validate` de `bootstrap` y `envs/staging`, `tflint`. Sin credenciales de AWS. |
 
+### Tests inestables (flaky) en CI
+
+Los runners de GitHub son más lentos que una laptop, y eso destapó carreras en tests del frontend que en local siempre
+pasaban: el test afirmaba algo que depende de un efecto (`useEffect`, una promesa resuelta, el pintado de un canvas)
+justo después de que apareció el primer elemento. Se corrigieron en los PR #3 y #4 (primeros casos), #7 (barrido de 13
+aserciones) y #10 (vista previa de PDF). Regla del proyecto:
+
+> Después de `findBy*` o `render`, todo lo que dependa de trabajo disparado por efectos se afirma con
+> `await waitFor(...)`, nunca de inmediato.
+
+Detalle en [incidentes](incidentes-y-lecciones.md#15-carreras-en-tests-del-frontend-en-runners-lentos).
+
 ## 2. Merge → `deploy-staging.yml`
 
 Se dispara con `workflow_run` cuando **todo** `ci` termina en `main`. Solo continúa si la corrida de CI fue exitosa,
@@ -81,6 +113,19 @@ El job entra al environment `staging` de GitHub, de donde salen las variables (`
 
 Orden deliberado: **migrar antes de cambiar el código**. Por eso cada migración debe ser compatible con la versión
 que todavía está corriendo (ver abajo).
+
+### Si CI falla en `main`
+
+Si la corrida de `ci` en `main` falla (por ejemplo, un test inestable), `deploy-staging` se omite: la API se queda en
+la versión anterior aunque el merge ya esté hecho. Opciones:
+
+- **Re-run del job fallido** (*Actions → ci → la corrida → Re-run failed jobs*). Cuando la corrida termina en verde,
+  `workflow_run` dispara `deploy-staging` **solo**, con el SHA de esa corrida. Sirve si la falla fue de un test
+  inestable o de la infraestructura del runner; si el test está roto de verdad, corregirlo en un PR nuevo.
+- **Deploy manual** (`workflow_dispatch`) cuando todos los checks requeridos ya pasaron y lo que falta no bloquea
+  (así se hizo el primer deploy, L15). Ver [runbooks → deploy manual](runbooks.md#deploy-manual).
+
+Para saber si un merge llegó a staging: *Actions → deploy-staging* debe tener una corrida exitosa con ese SHA.
 
 ## 3. Rollback
 
@@ -110,8 +155,24 @@ Además, ECS revierte solo si las tareas nuevas no pasan el health check (circui
 **Pendiente** (diseño §8): el checklist corto en `backend/db/migrations/README.md` y en una plantilla de PR todavía no
 existe en el repositorio.
 
-## 5. Frontend
+## 5. Frontend (Amplify)
 
-**Pendiente.** Con Amplify conectado, el push a `main` dispararía su propio build (diseño §7 paso 7). El rol de deploy
-ya tiene permiso para `amplify:StartJob` sobre una sola app, por si se decide dispararlo desde el workflow después del
-deploy de la API (orden API primero).
+El frontend no pasa por `deploy-staging`. La app de Amplify `d1bx36059ypj0t` está conectada a GitHub con la Amplify
+GitHub App y tiene **build automático en la rama `main`**: cada push a `main` (es decir, cada merge) dispara un job de
+Amplify que instala dependencias con `pnpm` fijado por corepack, escribe las variables en `.env.production`, corre
+`pnpm build` y publica en `https://app.staging.peopleflow.tech`.
+
+| Diferencia con la API | Consecuencia |
+|---|---|
+| Amplify **no espera a CI** | Un PR que se mergea con CI en rojo igual se publica en el frontend. **Regla: solo mergear PRs con CI en verde.** |
+| Amplify **no** usa imágenes | No hay "build once, deploy many" para el frontend; producción seguirá una rama propia (§estrategia de ramas). |
+| Las variables se leen **al construir** | Cambiar una variable de Amplify exige un build nuevo (`start-job`). |
+| Orden con la API | No está garantizado: el frontend puede publicarse antes que la API nueva. Si un cambio de UI depende de un endpoint nuevo, mergear primero el cambio de API (compatible) y después el de UI. |
+
+El rol de deploy puede `amplify:StartJob` solo sobre esa app y rama, por si más adelante se decide disparar el build
+desde el workflow después del deploy de la API (orden API primero). Hoy no se usa.
+
+Cómo seguir un build: [runbooks → builds de Amplify](runbooks.md#seguir-un-build-de-amplify).
+
+**Primer cambio de UI por el flujo completo**: el rediseño móvil de la landing (PR #9, merge `3e385d8f`) pasó por PR
+→ CI → merge → build de Amplify sin intervención manual.

@@ -4,9 +4,12 @@ Esta carpeta explica el primer ambiente en AWS de PeopleFlow (**staging**): qué
 ahí, cómo se opera y qué aprendimos al levantarlo. Está escrita para el equipo que está aprendiendo AWS y Terraform
 con este proyecto.
 
-> Estado al 2026-11-30: la **API de staging está en línea** en `https://api.staging.peopleflow.tech` y se despliega
-> sola en cada merge a `main` (primer deploy exitoso: run `46384665213`). El **frontend en Amplify**, el **correo
-> con SES** y **producción** están **Pendientes**.
+> Estado al 2026-12-01: **staging está completo y en línea**. El frontend corre en Amplify en
+> `https://app.staging.peopleflow.tech` (Next.js SSR) y la API en `https://api.staging.peopleflow.tech`; el login con
+> el pool de Cognito de staging funciona y el catálogo geográfico está cargado. La API se despliega sola en cada
+> merge a `main` con CI en verde, y Amplify construye el frontend en cada push a `main`. El primer cambio de UI que
+> recorrió el flujo completo (PR → CI → merge → deploy) fue el rediseño móvil de la landing (PR #9, `3e385d8f`).
+> Pendiente: **envío real de correo con SES** (identidad verificada, acceso a producción solicitado) y **producción**.
 
 ## Qué existe hoy
 
@@ -17,8 +20,12 @@ con este proyecto.
 | Ambiente staging: VPC + NAT, ALB + ACM, ECS Fargate (API), RDS Postgres 16, S3, Cognito, Secrets Manager, purgas diarias, alarmas | Aplicado, API corriendo | [`infra/envs/staging/`](../../infra/envs/staging/) |
 | CI (`ci.yml`), e2e (`e2e.yml`), checks de Terraform (`infra.yml`) | Activos en GitHub | [`.github/workflows/`](../../.github/workflows/) |
 | CD a staging (`deploy-staging.yml`) | Activo | [`deploy-staging.yml`](../../.github/workflows/deploy-staging.yml) |
-| Frontend en Amplify (`app.staging.peopleflow.tech`) | **Pendiente** | [`infra/README.md` §8](../../infra/README.md) |
-| Correo real con SES (T8) | **Pendiente** (hoy `NOTIFICATIONS_MAILER=log`) | [`docs/decision-email-provider.md`](../decision-email-provider.md) |
+| Frontend en Amplify (`app.staging.peopleflow.tech`, app `d1bx36059ypj0t`, `WEB_COMPUTE`) | En línea; build automático en cada push a `main` (PR #3, #5) | [`modules/amplify`](../../infra/modules/amplify/), [`infra/README.md` §8](../../infra/README.md) |
+| Login con el user pool de Cognito de staging | Funciona en `app.staging.peopleflow.tech` | [`modules/cognito`](../../infra/modules/cognito/) |
+| Catálogo geográfico (países, estados, municipios, códigos postales) | Cargado con la tarea one-off `geoimport` (PR #6) | [`infra/README.md` §6b](../../infra/README.md) |
+| SES: identidad `staging.peopleflow.tech` (DKIM, MAIL FROM, DMARC) | Verificada | [`modules/ses`](../../infra/modules/ses/), [`infra/README.md` §9](../../infra/README.md) |
+| SES: acceso a producción (salir del sandbox) | **Solicitado, en espera** (`PENDING`) | [`infra/README.md` §9c](../../infra/README.md) |
+| Correo real con SES (T8, etapa 2) | **Pendiente**: `enable_ses_sending = false`, la API sigue con `NOTIFICATIONS_MAILER=log` | [`infra/README.md` §9d](../../infra/README.md), [`docs/decision-email-provider.md`](../decision-email-provider.md) |
 | Producción | **Pendiente** (mismo código de Terraform, otro root) | Diseño §2 y §7b |
 
 ## Por dónde empezar
@@ -33,7 +40,7 @@ con este proyecto.
 
 Fuentes de verdad (esta carpeta las resume, no las sustituye):
 
-- Diseño y decisiones: [`odd/tasks/aws-phase-design.md`](../../odd/tasks/aws-phase-design.md) (specs S1–S6, log L1–L15).
+- Diseño y decisiones: [`odd/tasks/aws-phase-design.md`](../../odd/tasks/aws-phase-design.md) (specs S1–S6, log L1–L17).
 - Comandos de instalación paso a paso: [`infra/README.md`](../../infra/README.md).
 - Guía visual del bootstrap: [`docs/architecture/terraform-bootstrap-explicado.html`](../architecture/terraform-bootstrap-explicado.html).
 - Diagrama objetivo: [`docs/architecture/peopleflow-aws-target.html`](../architecture/peopleflow-aws-target.html).
@@ -54,16 +61,20 @@ Fuentes de verdad (esta carpeta las resume, no las sustituye):
 |---|---|
 | **ACM** | AWS Certificate Manager. Emite el certificado TLS de `staging.peopleflow.tech` y `*.staging.peopleflow.tech`. |
 | **ALB** | Application Load Balancer. Recibe HTTPS público y reparte a las tareas de la API. |
+| **Amplify Hosting** | Servicio que construye y sirve el frontend Next.js (SSR, plataforma `WEB_COMPUTE`) desde la rama `main` de GitHub. |
+| **Amplify GitHub App** | App de GitHub (`aws-amplify-us-east-1`) con la que Amplify clona el repositorio. Debe instalarse **antes** de crear la app de Amplify. |
 | **Apply** | `terraform apply`: ejecuta los cambios de un plan en AWS. |
 | **Bootstrap** | Root de Terraform que se aplica una vez y crea lo que los demás necesitan (bucket de state, OIDC, zona raíz). |
 | **Circuit breaker** | Mecanismo de ECS que revierte solo un deploy cuyas tareas nuevas no pasan el health check. |
 | **Cognito (user pool)** | Servicio de identidad. Staging tiene su propio pool, separado del de desarrollo. |
+| **DKIM / DMARC / MAIL FROM** | Registros DNS que prueban que el correo de `staging.peopleflow.tech` es legítimo: firma (DKIM), política (DMARC) y dominio de rebote propio (MAIL FROM). |
 | **Drift** | Diferencia entre lo que dice Terraform y lo que realmente existe en AWS (por un cambio manual, por ejemplo). |
 | **ECR** | Registro de imágenes Docker de AWS. Repositorio `peopleflow-staging-api`, tags = SHA de git, inmutables. |
 | **ECS / Fargate** | Servicio de contenedores. Fargate los corre sin que administremos servidores. Cluster `peopleflow-staging`, servicio `api`. |
 | **Egress** | Tráfico de salida a internet. En staging sale por un NAT Gateway (decisión D1, L9). |
 | **EventBridge Scheduler** | Cron administrado. Lanza las tres purgas diarias como tareas de ECS. |
 | **Expand/contract** | Forma de cambiar el esquema de BD en dos releases para que la versión anterior siga funcionando. |
+| **Flaky test** | Test que a veces pasa y a veces falla sin cambios de código; en este repo casi siempre por una carrera con el render. |
 | **IAM role** | Identidad con permisos que una persona, un servicio o un workflow "asume" temporalmente. |
 | **NAT Gateway** | Permite que las tareas en subnets privadas salgan a internet sin ser alcanzables desde afuera. |
 | **OIDC** | Protocolo con el que GitHub Actions demuestra a AWS quién es y obtiene credenciales temporales. |
@@ -71,6 +82,7 @@ Fuentes de verdad (esta carpeta las resume, no las sustituye):
 | **RDS** | Postgres administrado por AWS. Instancia `peopleflow-staging`, `db.t4g.micro`, una sola AZ. |
 | **Route 53** | DNS de AWS. Zona raíz `peopleflow.tech` y subzona `staging.peopleflow.tech`. |
 | **Secrets Manager** | Guarda secretos (DSN de la BD, llaves); ECS los inyecta como variables al arrancar la tarea. |
+| **SES** | Simple Email Service. Envía el correo de notificaciones. Una cuenta nueva empieza en *sandbox* (solo destinatarios verificados). |
 | **Security group (SG)** | Firewall por recurso: define quién puede hablar con quién y en qué puerto. |
 | **SNS** | Servicio de notificaciones. Las alarmas mandan correo a través de un tópico SNS. |
 | **State** | Archivo donde Terraform recuerda qué recursos creó. Vive en S3, con candado nativo. |
