@@ -97,6 +97,12 @@ function ListDetail({ state, role, navigate }: { state: DetailState & { kind: Li
     list.data && `Definiciones ${list.data.page.definitions_version}`].filter(Boolean).join(" · ");
   const go = (next: DetailState) => navigate(detailHref(next));
   const chips = filterChips(state, applied);
+  // From md the dashboard card scrolls, not the window; phones still scroll the window.
+  const scrollPageTop = (from: Element) => {
+    const card = from.closest<HTMLElement>("[data-slot$='scroll-area']");
+    if (card && card.scrollHeight > card.clientHeight) card.scrollTo?.({ top: 0 });
+    else window.scrollTo?.({ top: 0 });
+  };
   const facetParam = FACET_PARAM[state.kind];
   const statusFiltered = Boolean(state.params[facetParam]);
 
@@ -108,7 +114,7 @@ function ListDetail({ state, role, navigate }: { state: DetailState & { kind: Li
     // Owner: the vacancy board. Stakeholder: the same metrics, filtered by the vacancy (v2 §7). A replacement carries its badge beside the link.
     if (role === "owner") return <VacancyWithKind kind={ref.kind}><Link href={vacancyHref(ref)} className={className}>{title}</Link></VacancyWithKind>;
     const href = vacancyHref(ref);
-    return <VacancyWithKind kind={ref.kind}><a href={href} className={className} onClick={event => { if (plainClick(event)) { event.preventDefault(); navigate(href); window.scrollTo?.({ top: 0 }); } }}>{title}</a></VacancyWithKind>;
+    return <VacancyWithKind kind={ref.kind}><a href={href} className={className} onClick={event => { if (plainClick(event)) { event.preventDefault(); navigate(href); scrollPageTop(event.currentTarget); } }}>{title}</a></VacancyWithKind>;
   };
 
   return <>

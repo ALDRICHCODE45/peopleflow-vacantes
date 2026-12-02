@@ -133,10 +133,10 @@ it("renders the tab content below the tabs", () => {
 });
 it("fills the viewport only when asked (the live board), keeping page scroll otherwise", () => {
   const { container, unmount } = frame({ fill: true });
-  expect(container.firstElementChild).toHaveClass("md:h-[calc(100dvh-1rem)]", "md:overflow-hidden", "min-h-0", "flex-1");
+  expect(container.firstElementChild).toHaveClass("md:h-full", "md:overflow-hidden", "min-h-0", "flex-1");
   unmount();
   const other = frame();
-  expect(other.container.firstElementChild).not.toHaveClass("md:h-[calc(100dvh-1rem)]");
+  expect(other.container.firstElementChild).not.toHaveClass("md:h-full");
 });
 it("lets the tab's content place one line (the replacement link) in the tab row, and inline when there is no frame", () => {
   const { container } = render(<VacancyFrame vacancyId={id} active="pipeline" title="T" lifecycle={lifecycle()}><InVacancyTabRow><p>Aviso de reemplazo</p></InVacancyTabRow></VacancyFrame>);
