@@ -30,4 +30,7 @@ alarm_email = "alerts@example.com"
 # and SES production access is granted, then true + apply + deploy
 # (infra/README.md, SES section).
 enable_ses_sending = false
+# Legal footer line of every email (set before enable_ses_sending = true).
+# notifications_email_postal_address = "Calle 123, Col. Centro, 06000 Ciudad de México, CDMX, México"
+# notifications_email_max_per_second = 5   # per API task; tasks x rate < SES max send rate
 # ses_dmarc_rua_email = "dmarc@example.com"

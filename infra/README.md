@@ -354,7 +354,8 @@ ToAddresses=<you@example.com> --content 'Simple={Subject={Data=Prueba},Body={Tex
 ### 9d. Switch the API to SES (`enable_ses_sending = true`)
 
 Once production access is granted and DKIM is verified: in `staging.tfvars` set
-`enable_ses_sending = true` and `api_image_tag` to the SHA currently deployed (§7), then
+`enable_ses_sending = true`, `notifications_email_postal_address` (legal footer line of every email, max 200
+characters) and `api_image_tag` to the SHA currently deployed (§7), then
 
 ```sh
 terraform plan -var-file=staging.tfvars -out=staging.tfplan   # new API task def revision (NOTIFICATIONS_MAILER=ses,
@@ -371,8 +372,9 @@ aws ecs wait services-stable --cluster "$(terraform output -raw ecs_cluster_name
 ```
 
 Check the startup log line `notifications email` shows `mailer=ses`, then trigger one notification
-email to your own account. With `NOTIFICATIONS_EMAIL_MAX_PER_SECOND` unset each task sends at most
-1/s (2/s with 2 tasks); raise it only within the SES quota (`floor(max send rate / tasks)`).
+email to your own account. Each task sends at most `notifications_email_max_per_second` (default 5,
+`NOTIFICATIONS_EMAIL_MAX_PER_SECOND`); keep `api_desired_count` x that rate under the SES maximum send rate
+(14/s after production access).
 
 **Rollback**: `enable_ses_sending = false`, apply, deploy (back to `log`): pending deliveries are then
 finalized by the log mailer (logged, not emailed). To keep them pending instead, the API needs
