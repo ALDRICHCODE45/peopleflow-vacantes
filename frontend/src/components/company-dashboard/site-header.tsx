@@ -41,7 +41,9 @@ export function SiteHeader({
   status?: React.ReactNode
 }) {
   return (
-    <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
+    // From md the bar is pinned to the top of the shell's card (its containing block is the
+    // positioned inset, not the scroll area), so it never scrolls with the content.
+    <header className="flex h-(--header-height) shrink-0 md:absolute md:inset-x-0 md:top-0 md:z-10 md:rounded-t-3xl md:bg-background items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
       <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
         <SidebarTrigger className="-ml-1" />
         <Separator
