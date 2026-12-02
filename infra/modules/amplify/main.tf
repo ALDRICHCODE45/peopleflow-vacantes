@@ -27,7 +27,9 @@ locals {
             build:
               commands:
                 - env | grep -E '^(PEOPLEFLOW_|NEXTAUTH_|COGNITO_|AUDIT_|AUTH_SOCIAL_)' >> .env.production || true
-                - pnpm build
+                # Node's default heap (~2 GB) runs out during `next build` type
+                # checking; the Standard build host has 8 GB.
+                - NODE_OPTIONS=--max-old-space-size=6144 pnpm build
           artifacts:
             baseDirectory: .next
             files:
