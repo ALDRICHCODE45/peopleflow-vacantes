@@ -90,13 +90,21 @@ module "ses" {
 locals {
   # NOTIFICATIONS_MAILER=log until enable_ses_sending; then ses in this region
   # with the configuration set (bounce/complaint events → SNS).
-  notifications_mailer_environment = var.enable_ses_sending ? tomap({
-    NOTIFICATIONS_MAILER                = "ses"
-    NOTIFICATIONS_SES_REGION            = var.aws_region
-    NOTIFICATIONS_SES_CONFIGURATION_SET = module.ses.configuration_set_name
-    }) : tomap({
-    NOTIFICATIONS_MAILER = "log"
-  })
+  notifications_mailer_environment = merge(
+    var.enable_ses_sending ? tomap({
+      NOTIFICATIONS_MAILER                = "ses"
+      NOTIFICATIONS_SES_REGION            = var.aws_region
+      NOTIFICATIONS_SES_CONFIGURATION_SET = module.ses.configuration_set_name
+      # Per API task; keep tasks x rate under the account's SES max send rate.
+      NOTIFICATIONS_EMAIL_MAX_PER_SECOND = tostring(var.notifications_email_max_per_second)
+      }) : tomap({
+      NOTIFICATIONS_MAILER = "log"
+    }),
+    # Legal footer line of every email; empty keeps the backend placeholder.
+    var.notifications_email_postal_address != "" ? tomap({
+      NOTIFICATIONS_EMAIL_POSTAL_ADDRESS = var.notifications_email_postal_address
+    }) : tomap({}),
+  )
 }
 
 # --- Storage -----------------------------------------------------------------

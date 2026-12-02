@@ -155,6 +155,28 @@ variable "enable_ses_sending" {
   default     = false
 }
 
+variable "notifications_email_max_per_second" {
+  description = "Emails per second each API task may send (NOTIFICATIONS_EMAIL_MAX_PER_SECOND). Keep api_desired_count x this under the account's SES maximum send rate (14/s after production access)."
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.notifications_email_max_per_second >= 1 && var.notifications_email_max_per_second == floor(var.notifications_email_max_per_second)
+    error_message = "notifications_email_max_per_second must be a whole number >= 1."
+  }
+}
+
+variable "notifications_email_postal_address" {
+  description = "Company postal address shown in the legal footer of every email (NOTIFICATIONS_EMAIL_POSTAL_ADDRESS, max 200 characters). Empty keeps the backend placeholder; set it before enabling SES sending."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = length(var.notifications_email_postal_address) <= 200
+    error_message = "notifications_email_postal_address must be at most 200 characters."
+  }
+}
+
 variable "ses_dmarc_rua_email" {
   description = "Optional mailbox for DMARC aggregate reports of domain_name (empty = no rua tag)."
   type        = string
