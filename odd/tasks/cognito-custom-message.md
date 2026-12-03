@@ -15,10 +15,17 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 - **S3** Show the user a rendered example before implementing the trigger (S2 quote).
 - **S4** Spanish (Mexican «tú» product copy), `lang="es"` in the HTML (Gmail flagged the stage-1 text
   as English). The code stays readable without images.
-- **S5** Notification email output stays byte-identical (existing design tests keep passing).
+- **S5** Notification email output stays byte-identical except the header change of S10 (L9): the
+  regenerated notification goldens differ from the previous ones only in the wordmark/logo lines.
 - **S6** Infra: Lambda function, permission for Cognito, `lambda_config` custom message trigger on the
   staging pool behind a switch; the pool must update in-place, never be replaced.
 - **S7** Build and deploy the Lambda through the existing CI/CD (arm64), with tests per template.
+- **S10** Every email (account and notification) shows the real PeopleFlow logo as a PNG image in the
+  header instead of the text wordmark. User: «el tema es que peopleFlow no es el logo, es texto.. cuando me
+  diste la propuesta pense que eso se iba a remplazar por el logo.» Chose «En todos los emails
+  (recomendado)». Images may be blocked: the alt text keeps reading «peopleflow»; PNG, not WebP (Outlook).
+- **S11** The legal line must not repeat the brand: staging postal address value becomes «Ciudad de México,
+  México» (the renderer already prefixes «PeopleFlow · »).
 - **S9** The trigger never blocks a user: unknown trigger sources (e.g. MFA/authentication) and any
   render failure return the event unchanged, so Cognito falls back to the stage-1 Spanish template.
   The code and username come from the event's `codeParameter` / `usernameParameter`. No event data
@@ -54,7 +61,9 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 | T3 | S1, S4, S7, S9 | worker: Lambda handler (cmd + adapter) + tests + build target | done | 2c1dec43, 90c278ad |
 | T4 | S6, S7 | worker: Terraform function (code from the Makefile zip), permission, trigger switch + CI build of the zip | done | d368986c |
 | T5 | S7 | merged into T4 (Terraform owns the code; CI builds and tests the zip) | — | — |
-| T6 | S1, S6 | user: plan/apply, test each email in staging | pending | — |
+| T6 | S1, S6 | user: plan/apply, test each email in staging | in progress (forgot password OK with design) | — |
+| T7 | S5, S10 | worker: logo image in the shared header + PNG asset + goldens | in progress | — |
+| T8 | S11 | user: postal address value in staging.tfvars, plan/apply, API redeploy | pending | — |
 
 ## Log
 
@@ -92,3 +101,8 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
   no transient AccessDenied on enable/disable), reproducible zip (no VCS stamp/build id, fixed mtime;
   two builds → same sha), corrected `main` exit comment. Open advisory follow-ups: size-guard test,
   fallback outcomes at WARN + metric alarm.
+- **L9** (2026-12-02) T6: user applied (5 add, 1 in-place change); forgot-password email arrived in the inbox
+  with the design. User: «Todo bien hermano: el tema es que peopleFlow no es el logo, es texto.. cuando me
+  diste la propuesta pense que eso se iba a remplazar por el logo.» Chose «En todos los emails
+  (recomendado)». Screenshot also showed «PeopleFlow · PeopleFlow · Ciudad de México, México» (agent gave a
+  postal value that already included the brand) → S11.
