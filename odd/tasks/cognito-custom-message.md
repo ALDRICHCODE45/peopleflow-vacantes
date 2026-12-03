@@ -46,7 +46,7 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S2, S5 | explore renderer + Lambda patterns | done (explore mx6v8f89) | — |
-| T2 | S1–S5, S8 | worker: `email/account.go` seam + goldens + preview for the user | in progress | — |
+| T2 | S1–S5, S8 | worker: `email/account.go` seam + goldens + preview for the user | done; awaiting user approval of preview | d88e20b9 |
 | T3 | S1, S4, S7 | Lambda handler (cmd) + tests | pending | — |
 | T4 | S6 | Terraform: function, permission, trigger switch | pending | — |
 | T5 | S7 | CI/CD build + deploy | pending | — |
@@ -66,3 +66,7 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
   no `deploy`/`worker`/`outbox` path segments). No Lambda build/infra precedent (postconfirmation
   unprovisioned). Notification HTML ~14k chars vs Cognito ~20k message limit (unverified): add a size
   test. Copy for 5 of 6 events did not exist → S8 drafted.
+- **L3** (2026-12-02) T2 worker: `RenderAccount` + `AccountEmails` (5 kinds, S8 verbatim), optional
+  code/note/button/preferences blocks in the shared layout; notification goldens untouched (verified),
+  `make gate-arch` pass; HTML 12.7–12.8k chars. Tone brand purple, seal «@» («+» invitation).
+  Previews /tmp/pf-account-emails/*.html (placeholder postal address; the Lambda gets the real one).
