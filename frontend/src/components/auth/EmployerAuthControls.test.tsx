@@ -18,6 +18,8 @@ vi.mock("next-auth/react", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => auth.query }));
 vi.mock("./sign-in/navigate", () => ({ navigateTo: auth.navigate }));
+const role = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("@/features/identity/session-role", () => ({ loadSessionRoleAction: role.load }));
 
 import { EmployerAuthControls } from "./EmployerAuthControls";
 
@@ -30,6 +32,7 @@ beforeEach(() => {
   auth.signIn.mockReset().mockResolvedValue({ ok: true, error: null, status: 200, url: "http://localhost:3000/empresa/dashboard" });
   auth.signOut.mockReset().mockResolvedValue(undefined);
   auth.navigate.mockReset();
+  role.load.mockReset().mockResolvedValue("recruiter");
 });
 
 function signInWithPassword() {
@@ -104,27 +107,28 @@ describe("employer return path", () => {
 });
 
 describe("employer session and logout", () => {
-  it("does not claim company permissions from the authenticated identity", () => {
+  it("does not claim company permissions from the authenticated identity", async () => {
     auth.session = { status: "authenticated", data: { user: { name: "Recruiter" } } };
     render(<EmployerAuthControls />);
-    expect(screen.getByRole("status")).toHaveTextContent("Sesión iniciada.");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Sesión iniciada."));
     expect(screen.queryByRole("button", { name: /ingresar/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Contraseña")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
     expect(screen.queryByText(/permisos confirmados|empresa verificada/i)).not.toBeInTheDocument();
   });
 
-  it("ignores a stale callback error once signed in and links to the company panel", () => {
+  it("ignores a stale callback error once signed in and links to the company panel", async () => {
     auth.session = { status: "authenticated", data: { user: { name: "Recruiter" } } };
     auth.query = new URLSearchParams("error=OAuthCallback");
     render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard");
   });
 
   it("clears the local session via NextAuth before its redirect to the same-origin logout endpoint", async () => {
     auth.session = { status: "authenticated", data: { user: {} } };
     render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledWith({ callbackUrl: "/api/auth/cognito/logout" }));
     expect(auth.signIn).not.toHaveBeenCalled();
@@ -165,9 +169,84 @@ describe("employer session and logout", () => {
     auth.session = { status: "authenticated", data: { user: {} } };
     auth.signOut.mockRejectedValue(new Error("private-refresh-token"));
     render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cerrar la sesión. Inténtalo de nuevo."));
     expect(screen.queryByText(/private-refresh-token/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+  });
+});
+
+describe("employer login with a session of another role", () => {
+  beforeEach(() => { auth.session = { status: "authenticated", data: { user: {} } }; });
+
+  it("tells a candidate session to sign out first instead of offering the company panel", async () => {
+    role.load.mockResolvedValue("candidate");
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Tu sesión es de candidato" })).toBeInTheDocument());
+    expect(screen.getByText("Para entrar con una cuenta de empresa, primero cierra sesión.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como empresa" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Ir a mi panel de candidato" })).toHaveAttribute("href", "/candidato/dashboard");
+    expect(screen.queryByRole("link", { name: "Ir a mi panel" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Sesión iniciada.")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Contraseña")).not.toBeInTheDocument();
+  });
+
+  it("signs the candidate out through the same logout, which lands back on the employer login", async () => {
+    role.load.mockResolvedValue("candidate");
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como empresa" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión y entrar como empresa" }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: "/api/auth/cognito/logout" }));
+  });
+
+  it("reports a failed candidate logout without its detail and lets the person retry", async () => {
+    role.load.mockResolvedValue("candidate");
+    auth.signOut.mockRejectedValue(new Error("private-refresh-token"));
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como empresa" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión y entrar como empresa" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cerrar la sesión. Inténtalo de nuevo."));
+    expect(screen.queryByText(/private-refresh-token/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como empresa" })).toBeEnabled();
+  });
+
+  it("keeps a recruiter session on the company panel", async () => {
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard"));
+    expect(screen.getByRole("status")).toHaveTextContent("Sesión iniciada.");
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: /Tu sesión es de/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["no role", () => role.load.mockResolvedValue(null)],
+    ["a failed lookup", () => role.load.mockRejectedValue(new Error("private"))],
+  ])("falls back to the neutral signed-in state with %s", async (_case, arrange) => {
+    arrange();
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard"));
+    expect(screen.getByRole("status")).toHaveTextContent("Sesión iniciada.");
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: /Tu sesión es de/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/private/)).not.toBeInTheDocument();
+  });
+
+  it("shows a neutral status while the role loads, never «Ir a mi panel»", async () => {
+    role.load.mockReturnValue(new Promise(() => {}));
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Comprobando tu sesión…"));
+    expect(screen.queryByRole("link", { name: /Ir a mi panel/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Tu sesión es de/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Contraseña")).not.toBeInTheDocument();
+  });
+
+  it("never looks up the role without a valid session", async () => {
+    auth.session = { status: "unauthenticated", data: null };
+    const view = render(<EmployerAuthControls />);
+    auth.session = { status: "authenticated", data: { error: "RefreshAccessTokenError" } };
+    view.rerender(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByLabelText("Contraseña")).toBeInTheDocument());
+    expect(role.load).not.toHaveBeenCalled();
   });
 });

@@ -1,12 +1,14 @@
 import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({ fetch: vi.fn(), navigate: vi.fn(), notify: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), session: { status: "unauthenticated", data: null } as { status: string; data: { error?: string } | null }, query: new URLSearchParams() }));
 vi.mock("next-auth/react", () => ({ SessionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>, useSession: () => auth.session, signIn: auth.signIn, signOut: auth.signOut, getSession: vi.fn() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => auth.query }));
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: auth.notify }));
 vi.mock("./sign-in/navigate", () => ({ navigateTo: auth.navigate }));
+const role = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("@/features/identity/session-role", () => ({ loadSessionRoleAction: role.load }));
 import { CandidateAuthControls } from "./CandidateAuthControls";
 const PASSWORD = "Fixture#Pass2026";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -15,6 +17,7 @@ beforeEach(() => {
   auth.session = { status: "unauthenticated", data: null }; auth.query = new URLSearchParams();
   auth.signIn.mockResolvedValue({ ok: true, error: null, status: 200, url: "http://localhost:3000/candidato/ingresar" });
   vi.stubGlobal("fetch", auth.fetch);
+  role.load.mockResolvedValue("candidate");
 });
 function signInWithPassword() {
   fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "ximena@correo.com" } });
@@ -36,11 +39,11 @@ it("social sign-in carries the same candidate callback", () => {
   fireEvent.click(screen.getByRole("button", { name: "Continuar con LinkedIn" }));
   expect(auth.signIn).toHaveBeenCalledWith("cognito", { callbackUrl: "/candidato/ingresar?next=%2Fvacantes%2Fjob-123" }, { identity_provider: "LinkedIn" });
 });
-it("signed-in account link preserves next without bypassing role checks", () => {
+it("signed-in account link preserves next without bypassing role checks", async () => {
   auth.session = { status: "authenticated", data: {} };
   auth.query.set("next", "/vacantes/job-123");
   render(<CandidateAuthControls />);
-  expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toHaveAttribute("href", "/candidato/ingresar?next=%2Fvacantes%2Fjob-123");
+  await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toHaveAttribute("href", "/candidato/ingresar?next=%2Fvacantes%2Fjob-123"));
 });
 it.each([
   ["absolute", "https://evil.test/vacantes"], ["scheme", "javascript:alert(1)"],
@@ -86,7 +89,7 @@ it("uses generic callback and expired messages", () => {
 });
 it("keeps a signed-in route exit and candidate logout", async () => {
   auth.session = { status: "authenticated", data: {} }; render(<CandidateAuthControls />);
-  expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toHaveAttribute("href", "/candidato/ingresar");
+  await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toHaveAttribute("href", "/candidato/ingresar"));
   expect(screen.queryByLabelText("Contraseña")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
   await waitFor(() => expect(auth.signOut).toHaveBeenCalledWith({ callbackUrl: "/api/auth/cognito/logout?to=candidato" }));
@@ -95,6 +98,7 @@ it("reports a logout failure without disclosing its detail", async () => {
   auth.session = { status: "authenticated", data: {} };
   auth.signOut.mockRejectedValueOnce(new Error("secret"));
   render(<CandidateAuthControls />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No pudimos cerrar la sesión. Inténtalo de nuevo."));
   expect(auth.notify).toHaveBeenCalledWith(expect.objectContaining({ type: "error", title: "No pudimos cerrar la sesión", reference: expect.any(Object) }));
@@ -111,10 +115,79 @@ it("offers no «Cerrar sesión» without any session", () => {
   render(<CandidateAuthControls />);
   expect(screen.queryByRole("button", { name: "Cerrar sesión" })).toBeNull();
 });
-it("ignores a stale callback error once signed in", () => {
+it("ignores a stale callback error once signed in", async () => {
   auth.session = { status: "authenticated", data: {} };
   auth.query = new URLSearchParams("error=OAuthCallback");
   render(<CandidateAuthControls />);
+  await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toBeInTheDocument());
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toBeInTheDocument();
+});
+describe("candidate login with a session of another role", () => {
+  beforeEach(() => { auth.session = { status: "authenticated", data: {} }; });
+
+  it("tells a recruiter session to sign out first instead of offering the candidate account", async () => {
+    role.load.mockResolvedValue("recruiter");
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeInTheDocument());
+    expect(screen.getByText("Para entrar con una cuenta de candidato, primero cierra sesión.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como candidato" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Ir a mi panel de empresa" })).toHaveAttribute("href", "/empresa/dashboard");
+    expect(screen.queryByRole("link", { name: "Ir a mi cuenta" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Ir a mi panel" })).toBeNull();
+    expect(screen.queryByLabelText("Contraseña")).toBeNull();
+  });
+
+  it("signs the recruiter out through the candidate logout, which lands back on the candidate login", async () => {
+    role.load.mockResolvedValue("recruiter");
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como candidato" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión y entrar como candidato" }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: "/api/auth/cognito/logout?to=candidato" }));
+  });
+
+  it("reports a failed recruiter logout without its detail", async () => {
+    role.load.mockResolvedValue("recruiter");
+    auth.signOut.mockRejectedValueOnce(new Error("secret"));
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como candidato" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión y entrar como candidato" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No pudimos cerrar la sesión. Inténtalo de nuevo."));
+    expect(screen.queryByText("secret")).toBeNull();
+    expect(screen.getByRole("button", { name: "Cerrar sesión y entrar como candidato" })).toBeEnabled();
+  });
+
+  it("keeps a candidate session on its account", async () => {
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toHaveAttribute("href", "/candidato/ingresar"));
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: /Tu sesión es de/ })).toBeNull();
+  });
+
+  it.each([
+    ["no role", () => role.load.mockResolvedValue(null)],
+    ["a failed lookup", () => role.load.mockRejectedValue(new Error("private"))],
+  ])("falls back to today's signed-in state with %s", async (_case, arrange) => {
+    arrange();
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi cuenta" })).toHaveAttribute("href", "/candidato/ingresar"));
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: /Tu sesión es de/ })).toBeNull();
+    expect(screen.queryByText(/private/)).toBeNull();
+  });
+
+  it("shows a neutral status while the role loads, never the wrong buttons", async () => {
+    role.load.mockReturnValue(new Promise(() => {}));
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Comprobando tu sesión…"));
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Tu sesión es de/ })).toBeNull();
+    expect(screen.queryByLabelText("Contraseña")).toBeNull();
+  });
+
+  it("never looks up the role without a valid session", async () => {
+    auth.session = { status: "authenticated", data: { error: "RefreshAccessTokenError" } };
+    render(<CandidateAuthControls />);
+    await waitFor(() => expect(screen.getByLabelText("Contraseña")).toBeInTheDocument());
+    expect(role.load).not.toHaveBeenCalled();
+  });
 });
