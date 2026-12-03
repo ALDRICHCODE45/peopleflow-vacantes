@@ -133,7 +133,10 @@ lambda-custommessage:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -buildvcs=false \
 		-ldflags="-s -w -buildid=" -o $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap ./cmd/custommessage
 	TZ=UTC touch -t 198001010000 $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
-	TZ=UTC zip -X -j -FS $(LAMBDA_CUSTOMMESSAGE_ZIP) $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
+	# Recreate the zip: with the fixed file time, `zip -FS` would keep a stale
+	# entry whenever the new binary happens to have the same size.
+	rm -f $(LAMBDA_CUSTOMMESSAGE_ZIP)
+	TZ=UTC zip -X -j $(LAMBDA_CUSTOMMESSAGE_ZIP) $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
 
 # WS7A GREEN — every gate target runs the real check via scripts/closure/gate,
 # which captures output, scans test counts and emitted skips, and writes one

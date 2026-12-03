@@ -61,9 +61,9 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 | T3 | S1, S4, S7, S9 | worker: Lambda handler (cmd + adapter) + tests + build target | done | 2c1dec43, 90c278ad |
 | T4 | S6, S7 | worker: Terraform function (code from the Makefile zip), permission, trigger switch + CI build of the zip | done | d368986c |
 | T5 | S7 | merged into T4 (Terraform owns the code; CI builds and tests the zip) | — | — |
-| T6 | S1, S6 | user: plan/apply, test each email in staging | in progress (forgot password OK with design) | — |
-| T7 | S5, S10 | worker: logo image in the shared header + PNG asset + goldens | done (awaiting user OK on screenshots) | 4a17652e |
-| T8 | S11 | user: postal address value in staging.tfvars, plan/apply, API redeploy | pending | — |
+| T6 | S1, S6 | user: plan/apply, test each email in staging | done for forgot password (logo + design); sign-up, resend, email change still to try | — |
+| T7 | S5, S10 | worker: logo image in the shared header + PNG asset + goldens | done (PR #21) | 4a17652e |
+| T8 | S11 | user: postal address value in staging.tfvars, plan/apply, API redeploy | done | 45075a99 (zip fix) |
 
 ## Log
 
@@ -111,3 +111,6 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
   Thunderbird), Outlook desktop light only, Gmail light only. 10 HTML goldens regenerated, each diff only
   the header line + 2 dark-mode style lines (script-checked); account HTML ~13.2k chars; notifications
   tests and gate-arch pass.
+- **L11** (2026-12-03) First plan after PR #21 showed no `source_code_hash` change: `zip -FS` kept the old
+  bootstrap (fixed 1980 mtime + identical 8,323,198 B size). Fix 45075a99 recreates the zip. User applied
+  (API task def + Lambda code/env), redeployed the API: «listo hermano, ahora si me llega con el logo.»
