@@ -19,13 +19,34 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 - **S6** Infra: Lambda function, permission for Cognito, `lambda_config` custom message trigger on the
   staging pool behind a switch; the pool must update in-place, never be replaced.
 - **S7** Build and deploy the Lambda through the existing CI/CD (arm64), with tests per template.
+- **S8** Proposed copy (agent draft, pending the user's approval on the S3 example). Code placeholder
+  `{####}` (and `{username}` for the invitation) must appear literally in the HTML; Cognito replaces them.
+  - Sign-up (`CustomMessage_SignUp`): subject «Confirma tu cuenta de PeopleFlow»; heading «Confirma tu
+    correo»; line «Escribe este código en PeopleFlow para activar tu cuenta.»; note «El código vence en 24
+    horas. Si no creaste una cuenta, ignora este correo.»
+  - Resend (`CustomMessage_ResendCode`): subject «Tu nuevo código de PeopleFlow»; heading «Tu nuevo
+    código»; line «Escribe este código en PeopleFlow para confirmar tu correo.»; note «El código vence en
+    24 horas. Los códigos anteriores ya no funcionan.»
+  - Password reset (`CustomMessage_ForgotPassword`): subject «Restablece tu contraseña de PeopleFlow»;
+    heading «Restablece tu contraseña»; line «Escribe este código en PeopleFlow para crear una contraseña
+    nueva.»; note «El código vence en 1 hora. Si no lo pediste, ignora este correo: tu contraseña no
+    cambia.»
+  - Email change (`CustomMessage_UpdateUserAttribute`, `CustomMessage_VerifyUserAttribute`): subject
+    «Confirma tu nuevo correo de PeopleFlow»; heading «Confirma tu nuevo correo»; line «Escribe este
+    código en PeopleFlow para confirmar el cambio de correo de tu cuenta.»; note «Si no pediste este
+    cambio, ignora este correo y cambia tu contraseña.»
+  - Invitation (`CustomMessage_AdminCreateUser`): subject «Te invitaron a PeopleFlow»; heading «Tu cuenta
+    está lista»; line «Tu usuario es {username}. Entra con esta contraseña temporal; te pediremos
+    cambiarla.»; note «La contraseña temporal vence en 7 días.»
+  - All: eyebrow «Tu cuenta»; no button, no «Mis preferencias», no unsubscribe link; footer line «Recibes
+    este correo porque alguien usó esta dirección en PeopleFlow.»
 
 ## Tasks
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S2, S5 | explore renderer + Lambda patterns | in progress | — |
-| T2 | S1–S5 | templates + renderer seam + example for the user | pending | — |
+| T1 | S2, S5 | explore renderer + Lambda patterns | done (explore mx6v8f89) | — |
+| T2 | S1–S5, S8 | worker: `email/account.go` seam + goldens + preview for the user | in progress | — |
 | T3 | S1, S4, S7 | Lambda handler (cmd) + tests | pending | — |
 | T4 | S6 | Terraform: function, permission, trigger switch | pending | — |
 | T5 | S7 | CI/CD build + deploy | pending | — |
@@ -38,3 +59,10 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
   (cambio de contrasena, registros, etc.. ) son correos que le llegaran a los usuarios recurrentemente y
   deben tener nuestro diseno, deben verse profesional.. me sigues??». Chose plan «Etapas 1 y 2
   (recomendado)» and design «Reusar el de notificaciones (recomendado)».
+- **L2** (2026-12-02) Explore: reuse via `RenderAccount` in `notifications/email/account.go` running the
+  same layout with `{{if}}` blocks (button, preferences, code); goldens `testdata/*.html` guard S5
+  (pass without `-update`). Lambda code may live in `cmd/` or under `features/notifications/...`
+  (archguard forbids other features importing notifications; no literal `"code"` in feature files;
+  no `deploy`/`worker`/`outbox` path segments). No Lambda build/infra precedent (postconfirmation
+  unprovisioned). Notification HTML ~14k chars vs Cognito ~20k message limit (unverified): add a size
+  test. Copy for 5 of 6 events did not exist → S8 drafted.
