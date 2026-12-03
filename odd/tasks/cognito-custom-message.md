@@ -52,7 +52,7 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 | T1 | S2, S5 | explore renderer + Lambda patterns | done (explore mx6v8f89) | — |
 | T2 | S1–S5, S8 | worker: `email/account.go` seam + goldens + preview for the user | done (approved L4) | d88e20b9 |
 | T3 | S1, S4, S7, S9 | worker: Lambda handler (cmd + adapter) + tests + build target | done | 2c1dec43, 90c278ad |
-| T4 | S6, S7 | worker: Terraform function (code from the Makefile zip), permission, trigger switch + CI build of the zip | in progress | — |
+| T4 | S6, S7 | worker: Terraform function (code from the Makefile zip), permission, trigger switch + CI build of the zip | done | d368986c |
 | T5 | S7 | merged into T4 (Terraform owns the code; CI builds and tests the zip) | — | — |
 | T6 | S1, S6 | user: plan/apply, test each email in staging | pending | — |
 
@@ -81,3 +81,7 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 - **L6** (2026-12-02) Decision (parent): Terraform owns the Lambda code (zip built by `make
   lambda-custommessage` before plan, `source_code_hash`), no CD deploy: copy changes are rare and this
   avoids widening the GitHub deploy role (bootstrap IAM). CI builds the zip and runs the tests.
+- **L7** (2026-12-02) T4: `infra/modules/lambda_function` + `envs/staging/custom_message.tf` behind
+  `cognito_custom_message_enabled` (default false); role logs-only on its own group; permission scoped to
+  the pool ARN + account; pool gets a dynamic `lambda_config` (must plan in-place); CI builds the zip;
+  README §9e. fmt/validate pass (also with the zip missing); tflint runs in CI.
