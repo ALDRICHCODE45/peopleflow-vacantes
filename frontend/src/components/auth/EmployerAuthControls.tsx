@@ -10,6 +10,7 @@ import type { SocialProvider } from "@/lib/auth/social";
 import { Button } from "../ui/button";
 import { signInNotice } from "./sign-in/notice";
 import { SignInForm } from "./sign-in/SignInForm";
+import { useSessionRole } from "./use-session-role";
 
 /**
  * Where to land after signing in: only a same-site employer page the area guard
@@ -29,6 +30,7 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
   const [logoutError, setLogoutError] = React.useState<string | null>(null);
   const expired = Boolean((session as { error?: string } | null)?.error);
   const authenticated = status === "authenticated" && !expired;
+  const role = useSessionRole(authenticated);
 
   async function logout() {
     if (pending) return;
@@ -73,10 +75,41 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
     );
   }
 
-  // A stale callback error in the URL is ignored once signed in.
+  const logoutAlert = logoutError && <p role="alert" className="text-sm text-destructive">{logoutError}</p>;
+
+  // Neutral while the role loads: no panel link that may belong to the other audience.
+  if (role === "loading") {
+    return (
+      <div className="mt-8 flex flex-col gap-5">
+        <p role="status" className="text-sm text-muted-foreground">Comprobando tu sesión…</p>
+      </div>
+    );
+  }
+
+  // A candidate session cannot use the company panel: sign out first, landing back here.
+  if (role === "candidate") {
+    return (
+      <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
+        {logoutAlert}
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-semibold text-foreground">Tu sesión es de candidato</h2>
+          <p className="text-sm text-muted-foreground">Para entrar con una cuenta de empresa, primero cierra sesión.</p>
+        </div>
+        <Button type="button" onClick={logout} disabled={pending} className="h-12 w-full text-[15px] font-semibold">
+          Cerrar sesión y entrar como empresa
+        </Button>
+        <Button nativeButton={false} role="link" variant="outline" render={<Link href="/candidato/dashboard" />}
+          className="h-12 w-full text-[15px]">
+          Ir a mi panel de candidato
+        </Button>
+      </div>
+    );
+  }
+
+  // Recruiter, no role or a failed lookup. A stale callback error in the URL is ignored once signed in.
   return (
     <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
-      {logoutError && <p role="alert" className="text-sm text-destructive">{logoutError}</p>}
+      {logoutAlert}
       <p role="status" className="text-sm text-muted-foreground">Sesión iniciada.</p>
       <Button nativeButton={false} role="link" render={<Link href="/empresa/dashboard" />}
         className="h-12 w-full text-[15px] font-semibold">

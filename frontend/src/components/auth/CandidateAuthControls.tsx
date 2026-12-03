@@ -13,6 +13,7 @@ import { ActionStatus, ActionStatusSlot } from "@/components/feedback/action-sta
 import { notifyActionResult } from "@/components/feedback/notify";
 import { signInNotice } from "./sign-in/notice";
 import { SignInForm } from "./sign-in/SignInForm";
+import { useSessionRole } from "./use-session-role";
 
 /**
  * Candidate «Ingresar»: every sign-in (password or social) lands on
@@ -30,6 +31,7 @@ function CandidateSignIn({ socialProviders }: { socialProviders: readonly Social
   const [logoutError, setLogoutError] = React.useState<string | null>(null);
   const expired = Boolean(session?.error);
   const authenticated = status === "authenticated" && !expired;
+  const role = useSessionRole(authenticated);
 
   async function logout() {
     if (lock.current) return;
@@ -43,9 +45,10 @@ function CandidateSignIn({ socialProviders }: { socialProviders: readonly Social
     } finally { lock.current = false; setPending(false); }
   }
 
+  const logoutStatus = <ActionStatusSlot>{logoutError && <ActionStatus id={statusId} tone="error" text={logoutError} />}</ActionStatusSlot>;
   const logoutControls = <>
     <Button type="button" variant="outline" className="h-12 w-full text-[15px]" aria-describedby={logoutError ? statusId : undefined} disabled={pending} onClick={() => void logout()}>{pending && <Spinner aria-hidden="true" />}Cerrar sesión</Button>
-    <ActionStatusSlot>{logoutError && <ActionStatus id={statusId} tone="error" text={logoutError} />}</ActionStatusSlot>
+    {logoutStatus}
   </>;
   if (!authenticated) {
     return <>
@@ -54,6 +57,24 @@ function CandidateSignIn({ socialProviders }: { socialProviders: readonly Social
       {expired && <div className="mt-3 flex flex-col gap-3" aria-busy={pending}>{logoutControls}</div>}
     </>;
   }
+  // Neutral while the role loads: no account link that may belong to the other audience.
+  if (role === "loading") {
+    return <div className="mt-8 flex flex-col gap-5"><p role="status" className="text-sm text-muted-foreground">Comprobando tu sesión…</p></div>;
+  }
+  // A recruiter session cannot use the candidate account: sign out first, landing back here.
+  if (role === "recruiter") {
+    return <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold text-foreground">Tu sesión es de empresa</h2>
+        <p className="text-sm text-muted-foreground">Para entrar con una cuenta de candidato, primero cierra sesión.</p>
+      </div>
+      <Button type="button" className="h-12 w-full text-[15px] font-semibold" aria-describedby={logoutError ? statusId : undefined} disabled={pending} onClick={() => void logout()}>{pending && <Spinner aria-hidden="true" />}Cerrar sesión y entrar como candidato</Button>
+      <Button nativeButton={false} role="link" variant="outline" render={<Link href="/empresa/dashboard" />} className="h-12 w-full text-[15px]">Ir a mi panel de empresa</Button>
+      {/* The status slot reserves its height: keep it last so it never splits the two actions. */}
+      {logoutStatus}
+    </div>;
+  }
+  // Candidate, no role or a failed lookup keep today's signed-in exit.
   return <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
     <Button nativeButton={false} role="link" render={<Link href={callbackUrl} />} className="h-12 w-full text-[15px] font-semibold">Ir a mi cuenta</Button>
     {logoutControls}
