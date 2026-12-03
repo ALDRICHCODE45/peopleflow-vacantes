@@ -155,6 +155,12 @@ variable "enable_ses_sending" {
   default     = false
 }
 
+variable "cognito_email_via_ses" {
+  description = "Send Cognito verification and password-reset emails through the SES identity (our domain, account quota) instead of Cognito's built-in sender (~50/day). Requires SES production access. infra/README.md §9e."
+  type        = bool
+  default     = false
+}
+
 variable "notifications_email_max_per_second" {
   description = "Emails per second each API task may send (NOTIFICATIONS_EMAIL_MAX_PER_SECOND). Keep api_desired_count x this under the account's SES maximum send rate (14/s after production access)."
   type        = number

@@ -158,6 +158,11 @@ module "cognito" {
   name          = local.name
   domain_prefix = var.cognito_domain_prefix
   app_url       = local.app_url
+
+  # Verification and password-reset emails through SES (cognito_email_via_ses).
+  ses_identity_arn      = var.cognito_email_via_ses ? module.ses.identity_arn : ""
+  email_from            = "PeopleFlow <no-reply@${var.domain_name}>"
+  ses_configuration_set = module.ses.configuration_set_name
 }
 
 # --- Load balancer -----------------------------------------------------------

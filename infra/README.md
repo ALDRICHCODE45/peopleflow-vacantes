@@ -385,11 +385,12 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
 - **Bounce/complaint ingestion**: `terraform output ses_events_topic_arn` has no subscriber yet. A later
   task adds the consumer that inserts into `email_suppressions` (contract D18). Meanwhile the
   configuration set keeps bounced/complaining addresses on the SES account suppression list.
-- **Cognito verification email in Spanish** (`odd/tasks/backend-handoff-pre-aws.md`, Pending 2): the
-  staging user pool still uses Cognito's default sender and English template. Follow-up: set the pool's
-  `email_configuration` to `DEVELOPER` with this SES identity and `no-reply@staging.peopleflow.tech`, and
-  the verification message subject «Tu código de verificación de PeopleFlow», body «Tu código de
-  verificación es {####}.» (`modules/cognito`).
+- **Cognito emails through SES**: `cognito_email_via_ses = true` in `staging.tfvars` switches the pool to
+  `DEVELOPER` (sender `PeopleFlow <no-reply@staging.peopleflow.tech>`, SES quota and configuration set) with the
+  Spanish code template «Tu código de verificación es {####}.». The plan must show the user pool **updated
+  in-place**, never replaced (a replacement deletes every user). Cognito uses one code template for sign-up,
+  resend, password reset and email change; per-event copy and the brand design need the custom message
+  Lambda trigger (follow-up).
 
 ## Open TODOs
 
@@ -401,8 +402,8 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
   `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
 - **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
   version floor is Terraform >= 1.11.
-- **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`; Cognito
-  verification email in Spanish through SES (below).
+- **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`; per-event
+  Cognito emails with the brand design (custom message trigger).
 - App work from design §12: Cognito post-confirmation Lambda
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
