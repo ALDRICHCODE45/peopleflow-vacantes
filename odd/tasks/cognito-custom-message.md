@@ -85,3 +85,10 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
   `cognito_custom_message_enabled` (default false); role logs-only on its own group; permission scoped to
   the pool ARN + account; pool gets a dynamic `lambda_config` (must plan in-place); CI builds the zip;
   README §9e. fmt/validate pass (also with the zip missing); tflint runs in CI.
+- **L8** (2026-12-02) Checks: backend `make test` full suite pass; independent verify (mx6wrgx3) S1–S9
+  pass (plan and staging delivery unverified, T6). Native review lineage review-5fe2cdb43d51a6d3
+  approved (risk, resilience, reliability) with 7 advisory findings. Parent fix 3309ac15 for three of
+  them: trigger attached through the permission (permission source_arn `userpool/*` in account+region,
+  no transient AccessDenied on enable/disable), reproducible zip (no VCS stamp/build id, fixed mtime;
+  two builds → same sha), corrected `main` exit comment. Open advisory follow-ups: size-guard test,
+  fallback outcomes at WARN + metric alarm.
