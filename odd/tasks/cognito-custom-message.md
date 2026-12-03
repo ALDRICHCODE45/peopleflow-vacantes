@@ -19,7 +19,11 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 - **S6** Infra: Lambda function, permission for Cognito, `lambda_config` custom message trigger on the
   staging pool behind a switch; the pool must update in-place, never be replaced.
 - **S7** Build and deploy the Lambda through the existing CI/CD (arm64), with tests per template.
-- **S8** Proposed copy (agent draft, pending the user's approval on the S3 example). Code placeholder
+- **S9** The trigger never blocks a user: unknown trigger sources (e.g. MFA/authentication) and any
+  render failure return the event unchanged, so Cognito falls back to the stage-1 Spanish template.
+  The code and username come from the event's `codeParameter` / `usernameParameter`. No event data
+  (emails, names, codes) in logs or errors.
+- **S8** Copy (approved by the user on the S3 example, L4). Code placeholder
   `{####}` (and `{username}` for the invitation) must appear literally in the HTML; Cognito replaces them.
   - Sign-up (`CustomMessage_SignUp`): subject «Confirma tu cuenta de PeopleFlow»; heading «Confirma tu
     correo»; line «Escribe este código en PeopleFlow para activar tu cuenta.»; note «El código vence en 24
@@ -46,8 +50,8 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S2, S5 | explore renderer + Lambda patterns | done (explore mx6v8f89) | — |
-| T2 | S1–S5, S8 | worker: `email/account.go` seam + goldens + preview for the user | done; awaiting user approval of preview | d88e20b9 |
-| T3 | S1, S4, S7 | Lambda handler (cmd) + tests | pending | — |
+| T2 | S1–S5, S8 | worker: `email/account.go` seam + goldens + preview for the user | done (approved L4) | d88e20b9 |
+| T3 | S1, S4, S7, S9 | worker: Lambda handler (cmd + adapter) + tests + build target | in progress | — |
 | T4 | S6 | Terraform: function, permission, trigger switch | pending | — |
 | T5 | S7 | CI/CD build + deploy | pending | — |
 | T6 | S1, S6 | user: plan/apply, test each email in staging | pending | — |
@@ -70,3 +74,4 @@ Lambda trigger (Go) that renders each Cognito account email with the notificatio
   code/note/button/preferences blocks in the shared layout; notification goldens untouched (verified),
   `make gate-arch` pass; HTML 12.7–12.8k chars. Tone brand purple, seal «@» («+» invitation).
   Previews /tmp/pf-account-emails/*.html (placeholder postal address; the Lambda gets the real one).
+- **L4** (2026-12-02) User approved the previews (copy, «@»/«+» seal, design): «Ok.»
