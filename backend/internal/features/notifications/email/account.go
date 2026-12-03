@@ -100,7 +100,7 @@ func accountEmail(glyph, subject, heading, line, note string) AccountView {
 
 // AccountSettings configure RenderAccount.
 type AccountSettings struct {
-	// AppBaseURL is the frontend origin, the wordmark link.
+	// AppBaseURL is the frontend origin: the logo link and the logo images.
 	AppBaseURL string
 	// PostalAddress is the legal line's address; empty → DefaultPostalAddress.
 	PostalAddress string
@@ -127,17 +127,19 @@ func RenderAccount(s AccountSettings, v AccountView) (AccountMessage, error) {
 		return AccountMessage{}, err
 	}
 	data := layoutData{
-		Subject:    clean(v.Subject),
-		Heading:    clean(v.Heading),
-		Line:       clean(v.Line),
-		FooterLine: clean(v.FooterLine),
-		Code:       clean(v.Code),
-		Note:       clean(v.Note),
-		Eyebrow:    clean(v.Eyebrow),
-		Glyph:      clean(v.Glyph),
-		HomeURL:    base,
-		Tone:       accountTone,
-		Legal:      legal,
+		Subject:     clean(v.Subject),
+		Heading:     clean(v.Heading),
+		Line:        clean(v.Line),
+		FooterLine:  clean(v.FooterLine),
+		Code:        clean(v.Code),
+		Note:        clean(v.Note),
+		Eyebrow:     clean(v.Eyebrow),
+		Glyph:       clean(v.Glyph),
+		HomeURL:     base,
+		LogoURL:     base + PathEmailLogo,
+		LogoDarkURL: base + PathEmailLogoDark,
+		Tone:        accountTone,
+		Legal:       legal,
 	}
 	if data.Subject == "" || data.Heading == "" || data.Line == "" || data.FooterLine == "" {
 		return AccountMessage{}, errors.New("email: account subject, heading, line and footer line required")

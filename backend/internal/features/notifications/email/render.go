@@ -148,6 +148,7 @@ type layoutData struct {
 	Body                  htmltemplate.HTML
 	VMLButton             htmltemplate.HTML
 	HomeURL               string
+	LogoURL, LogoDarkURL  string
 	Tone                  tone
 	Glyph                 string
 	GlyphSize             int
@@ -239,6 +240,7 @@ func (r *Renderer) Render(v View) (Message, error) {
 	data.Mandatory = domain.Locked(v.Type)
 	data.MandatoryLabel = labelMandatory
 	data.HomeURL = r.base
+	data.LogoURL, data.LogoDarkURL = r.base+PathEmailLogo, r.base+PathEmailLogoDark
 	data.Legal = r.legal
 
 	data.AppURL = r.base + path
