@@ -30,3 +30,26 @@ variable "deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "ses_identity_arn" {
+  description = "Verified SES identity ARN Cognito sends from (DEVELOPER mode). Empty = Cognito's built-in sender."
+  type        = string
+  default     = ""
+}
+
+variable "email_from" {
+  description = "From address of Cognito emails when sending through SES; must belong to ses_identity_arn."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.ses_identity_arn == "" || var.email_from != ""
+    error_message = "email_from is required when ses_identity_arn is set."
+  }
+}
+
+variable "ses_configuration_set" {
+  description = "Optional SES configuration set for Cognito emails (bounce/complaint events)."
+  type        = string
+  default     = ""
+}
