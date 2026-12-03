@@ -1,0 +1,10 @@
+Tu cuenta está lista
+
+Tu usuario es {username}. Entra con esta contraseña temporal; te pediremos cambiarla.
+
+{####}
+
+La contraseña temporal vence en 7 días.
+
+--
+Recibes este correo porque alguien usó esta dirección en PeopleFlow.

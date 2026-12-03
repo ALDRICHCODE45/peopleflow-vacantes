@@ -105,15 +105,25 @@ func NewRenderer(s Settings, signer TokenSigner) (*Renderer, error) {
 	if err != nil {
 		return nil, errors.New("email: invalid unsubscribe URL")
 	}
-	postal := strings.TrimSpace(s.PostalAddress)
+	legal, err := legalLine(s.PostalAddress)
+	if err != nil {
+		return nil, err
+	}
+	return &Renderer{from: s.From, domain: addr.Address[at+1:], base: base, unsubscribe: unsubscribe,
+		legal: legal, signer: signer}, nil
+}
+
+// legalLine is the footer's «PeopleFlow · address» line; an empty address
+// falls back to DefaultPostalAddress.
+func legalLine(postalAddress string) (string, error) {
+	postal := strings.TrimSpace(postalAddress)
 	if postal == "" {
 		postal = DefaultPostalAddress
 	}
 	if strings.IndexFunc(postal, unicode.IsControl) >= 0 || utf8.RuneCountInString(postal) > maxPostalAddressRunes {
-		return nil, errors.New("email: invalid postal address")
+		return "", errors.New("email: invalid postal address")
 	}
-	return &Renderer{from: s.From, domain: addr.Address[at+1:], base: base, unsubscribe: unsubscribe,
-		legal: "PeopleFlow · " + postal, signer: signer}, nil
+	return "PeopleFlow · " + postal, nil
 }
 
 func absoluteHTTP(v string) (string, error) {
@@ -144,6 +154,10 @@ type layoutData struct {
 	Eyebrow, Urgency      string
 	Mandatory             bool
 	MandatoryLabel, Legal string
+
+	// Code (one-time code block) and Note (muted line under it) are used
+	// only by account emails (account.go); empty → the blocks are omitted.
+	Code, Note string
 }
 
 // Render builds the Message of a delivery: template by type and group form,
