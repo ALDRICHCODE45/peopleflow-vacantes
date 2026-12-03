@@ -17,6 +17,7 @@ import (
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/infrastructure/lambdacustommessage"
+	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
 )
 
@@ -87,10 +88,14 @@ func parseOrigin(v string, production bool) (string, bool) {
 type lambdaStarter func(handler any)
 
 // run validates the configuration and hands the adapter's Handle to the
-// starter. Validation strictly precedes the runtime start.
+// starter. An invalid configuration must not block sign-up or password reset
+// (S9): it logs one static record and starts passThrough instead, so Cognito
+// sends the pool's own template; the error is still returned.
 func run(_ context.Context, getenv func(string) string, start lambdaStarter) error {
 	cfg, err := loadConfig(getenv)
 	if err != nil {
+		slog.Error("custom message executable failed; passing events through unchanged", "error", err)
+		start(passThrough)
 		return err
 	}
 	adapter := lambdacustommessage.NewAdapter(cfg.settings, slog.Default())
@@ -98,10 +103,15 @@ func run(_ context.Context, getenv func(string) string, start lambdaStarter) err
 	return nil
 }
 
-// main is the process boundary: one safe failure record and a non-zero exit.
+// passThrough returns the event unchanged: Cognito keeps its default message.
+func passThrough(_ context.Context, ev events.CognitoEventUserPoolsCustomMessage) (events.CognitoEventUserPoolsCustomMessage, error) {
+	return ev, nil
+}
+
+// main is the process boundary. lambda.Start only returns outside the Lambda
+// runtime; a returned configuration error then exits non-zero.
 func main() {
 	if err := run(context.Background(), os.Getenv, lambda.Start); err != nil {
-		slog.Error("custom message executable failed", "error", err)
 		os.Exit(1)
 	}
 }

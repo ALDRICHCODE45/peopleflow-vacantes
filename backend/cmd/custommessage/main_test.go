@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -130,13 +131,31 @@ func (s *recordingStarter) start(handler any) {
 }
 
 func TestRun(t *testing.T) {
-	t.Run("invalid config refuses to start", func(t *testing.T) {
+	// S9: a bad configuration must never block sign-up or password reset, so
+	// the runtime still starts with a pass-through handler (Cognito then sends
+	// the pool's own Spanish template) and run reports the error.
+	t.Run("invalid config starts a pass-through handler", func(t *testing.T) {
 		var starter recordingStarter
 		if err := run(context.Background(), getenvOverlay(without("APP_BASE_URL")), starter.start); err == nil {
-			t.Fatal("run succeeded, want error")
+			t.Fatal("run succeeded, want the configuration error")
 		}
-		if starter.calls != 0 {
-			t.Errorf("lambda started %d times; config must validate before runtime start", starter.calls)
+		if starter.calls != 1 {
+			t.Fatalf("lambda started %d times, want 1", starter.calls)
+		}
+		handle, ok := starter.handler.(func(context.Context, events.CognitoEventUserPoolsCustomMessage) (events.CognitoEventUserPoolsCustomMessage, error))
+		if !ok {
+			t.Fatalf("handler type = %T, want a Cognito custom message handler", starter.handler)
+		}
+		var in events.CognitoEventUserPoolsCustomMessage
+		in.TriggerSource = "CustomMessage_ForgotPassword"
+		in.Request.CodeParameter = "{####}"
+		in.Response.SMSMessage = "sms"
+		out, err := handle(context.Background(), in)
+		if err != nil {
+			t.Fatalf("pass-through handler error = %v, want nil", err)
+		}
+		if !reflect.DeepEqual(out, in) {
+			t.Errorf("pass-through handler changed the event: %+v", out.Response)
 		}
 	})
 

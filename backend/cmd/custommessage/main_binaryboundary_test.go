@@ -3,9 +3,10 @@
 //  1. Dependency boundary: the Lambda renders emails only — no database
 //     driver, no sqlc/db layer, no SES adapter and no AWS SDK client may be
 //     linked into the binary.
-//  2. Safe failure: an invalid APP_BASE_URL makes the real executable exit 1
-//     with the stable failure record and the static validation message,
-//     without echoing the environment value. Raw process output is never put
+//  2. Safe failure: an invalid APP_BASE_URL logs the stable failure record
+//     and the static validation message, without echoing the environment
+//     value. Inside Lambda the runtime then serves a pass-through handler
+//     (S9); outside it lambda.Start returns and the executable exits 1. Raw process output is never put
 //     in a failure message; it is the artifact under leakage test.
 package main
 
