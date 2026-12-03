@@ -380,17 +380,35 @@ email to your own account. Each task sends at most `notifications_email_max_per_
 finalized by the log mailer (logged, not emailed). To keep them pending instead, the API needs
 `NOTIFICATIONS_MAILER=off` (no sender; kill switch).
 
-### 9e. Follow-ups (not implemented)
+### 9e. Cognito emails and follow-ups
 
-- **Bounce/complaint ingestion**: `terraform output ses_events_topic_arn` has no subscriber yet. A later
+- **Bounce/complaint ingestion** (not implemented): `terraform output ses_events_topic_arn` has no subscriber yet. A later
   task adds the consumer that inserts into `email_suppressions` (contract D18). Meanwhile the
   configuration set keeps bounced/complaining addresses on the SES account suppression list.
 - **Cognito emails through SES**: `cognito_email_via_ses = true` in `staging.tfvars` switches the pool to
   `DEVELOPER` (sender `PeopleFlow <no-reply@staging.peopleflow.tech>`, SES quota and configuration set) with the
   Spanish code template «Tu código de verificación es {####}.». The plan must show the user pool **updated
   in-place**, never replaced (a replacement deletes every user). Cognito uses one code template for sign-up,
-  resend, password reset and email change; per-event copy and the brand design need the custom message
-  Lambda trigger (follow-up).
+  resend, password reset and email change; per-event copy and the brand design come from the custom message
+  trigger below.
+- **Cognito emails with the brand design** (custom message Lambda, `backend/cmd/custommessage`): one email per
+  event (sign-up, resend, password reset, email change, invitation) with the notification design. Terraform
+  owns the code (`infra/envs/staging/custom_message.tf`); there is no CD deploy. To enable:
+  1. From `backend/`: `make lambda-custommessage` (writes `backend/bin/lambda/custommessage.zip`, linux/arm64).
+     The zip must exist on the machine that runs plan/apply.
+  2. In `staging.tfvars`: `cognito_custom_message_enabled = true`.
+  3. `terraform plan -var-file=staging.tfvars`. Expect to **create** `module.custom_message[0]`
+     (`aws_lambda_function`, `aws_iam_role`, `aws_iam_role_policy` "logs", `aws_cloudwatch_log_group`
+     `/aws/lambda/peopleflow-staging-cognito-custom-message`) and `aws_lambda_permission.cognito_custom_message[0]`,
+     and the user pool `~ update in-place` adding only `lambda_config { custom_message = ... }`. Stop if the pool
+     shows `-/+` (must be replaced) or any other attribute change.
+  4. `terraform apply`, then test each email in staging: sign-up, resend code, forgot password, email change.
+     Errors and unknown triggers return the event unchanged, so Cognito sends the Spanish template instead;
+     check `/aws/lambda/peopleflow-staging-cognito-custom-message` if an email arrives without the design.
+
+  To change the copy later: edit the backend, rebuild the zip (`make lambda-custommessage`) and plan/apply
+  (`source_code_hash` changes: function code update only). Rollback: `cognito_custom_message_enabled = false`
+  + apply (removes `lambda_config` in place, deletes the function; the pool falls back to the Spanish template).
 
 ## Open TODOs
 
@@ -402,8 +420,7 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
   `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
 - **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
   version floor is Terraform >= 1.11.
-- **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`; per-event
-  Cognito emails with the brand design (custom message trigger).
+- **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`.
 - App work from design §12: Cognito post-confirmation Lambda
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.

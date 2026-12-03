@@ -161,6 +161,12 @@ variable "cognito_email_via_ses" {
   default     = false
 }
 
+variable "cognito_custom_message_enabled" {
+  description = "Cognito custom message Lambda trigger (backend/cmd/custommessage): per-event Spanish emails with the brand design. Build the zip first (backend: make lambda-custommessage); false = Cognito's single code template. infra/README.md §9e."
+  type        = bool
+  default     = false
+}
+
 variable "notifications_email_max_per_second" {
   description = "Emails per second each API task may send (NOTIFICATIONS_EMAIL_MAX_PER_SECOND). Keep api_desired_count x this under the account's SES maximum send rate (14/s after production access)."
   type        = number

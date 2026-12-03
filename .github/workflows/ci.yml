@@ -36,6 +36,9 @@ jobs:
       - run: make gate-vet
       - run: make gate-build
       - run: make test
+      # Cognito custom message Lambda zip (linux/arm64); Terraform deploys it
+      # from the user's machine (infra/README.md §9e), CI only proves it builds.
+      - run: make lambda-custommessage
       - run: make gate-sqlc
       - run: make gate-arch
 

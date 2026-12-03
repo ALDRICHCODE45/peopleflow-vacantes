@@ -163,6 +163,9 @@ module "cognito" {
   ses_identity_arn      = var.cognito_email_via_ses ? module.ses.identity_arn : ""
   email_from            = "PeopleFlow <no-reply@${var.domain_name}>"
   ses_configuration_set = module.ses.configuration_set_name
+
+  # Per-event branded emails (cognito_custom_message_enabled, custom_message.tf).
+  custom_message_lambda_arn = var.cognito_custom_message_enabled ? module.custom_message[0].function_arn : ""
 }
 
 # --- Load balancer -----------------------------------------------------------
