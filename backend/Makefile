@@ -121,15 +121,19 @@ vet:
 
 # Cognito Custom Message trigger (provided.al2023 runtime, arm64): a static
 # `bootstrap` binary at the zip root. lambda.norpc drops the legacy RPC mode.
+# Reproducible: no VCS stamp or build id in the binary and a fixed file time in
+# the zip, so the same code gives the same zip hash on any machine and
+# Terraform's source_code_hash changes only when the code does.
 LAMBDA_CUSTOMMESSAGE_DIR := bin/lambda/custommessage
 LAMBDA_CUSTOMMESSAGE_ZIP := bin/lambda/custommessage.zip
 
 .PHONY: lambda-custommessage
 lambda-custommessage:
 	mkdir -p $(LAMBDA_CUSTOMMESSAGE_DIR)
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags="-s -w" \
-		-o $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap ./cmd/custommessage
-	zip -X -j -FS $(LAMBDA_CUSTOMMESSAGE_ZIP) $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -buildvcs=false \
+		-ldflags="-s -w -buildid=" -o $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap ./cmd/custommessage
+	TZ=UTC touch -t 198001010000 $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
+	TZ=UTC zip -X -j -FS $(LAMBDA_CUSTOMMESSAGE_ZIP) $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
 
 # WS7A GREEN — every gate target runs the real check via scripts/closure/gate,
 # which captures output, scans test counts and emitted skips, and writes one

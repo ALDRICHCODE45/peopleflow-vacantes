@@ -108,8 +108,10 @@ func passThrough(_ context.Context, ev events.CognitoEventUserPoolsCustomMessage
 	return ev, nil
 }
 
-// main is the process boundary. lambda.Start only returns outside the Lambda
-// runtime; a returned configuration error then exits non-zero.
+// main is the process boundary. Inside Lambda, lambda.Start serves events and
+// never returns; outside it, aws-lambda-go exits the process itself (status 1)
+// because the runtime API is missing. The os.Exit below only covers a starter
+// that returns after a configuration error.
 func main() {
 	if err := run(context.Background(), os.Getenv, lambda.Start); err != nil {
 		os.Exit(1)

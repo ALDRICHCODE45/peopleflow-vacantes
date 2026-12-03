@@ -406,6 +406,11 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
      Errors and unknown triggers return the event unchanged, so Cognito sends the Spanish template instead;
      check `/aws/lambda/peopleflow-staging-cognito-custom-message` if an email arrives without the design.
 
+  The zip is reproducible (no VCS stamp, fixed file time): rebuilding the same code on any machine gives the same
+  `source_code_hash`, so a code update in plan means the code really changed. The invoke permission allows any
+  Cognito pool of this account and region (`userpool/*`), and the pool reads the function ARN through it, so the
+  trigger is attached only after the permission exists (and removed before it is deleted).
+
   To change the copy later: edit the backend, rebuild the zip (`make lambda-custommessage`) and plan/apply
   (`source_code_hash` changes: function code update only). Rollback: `cognito_custom_message_enabled = false`
   + apply (removes `lambda_config` in place, deletes the function; the pool falls back to the Spanish template).

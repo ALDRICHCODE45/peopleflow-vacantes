@@ -35,14 +35,20 @@ module "custom_message" {
   )
 }
 
-# Only this account's staging pool may invoke the function.
+# Only Cognito user pools of this account and region may invoke the function.
+# source_arn is a pattern, not module.cognito.user_pool_arn, on purpose: the
+# pool's lambda_config reads the function ARN through this resource (main.tf),
+# so Terraform creates the permission before attaching the trigger and removes
+# the trigger before deleting the permission. Referencing the pool ARN here
+# would invert that order and let Cognito invoke the function without
+# permission during apply, failing sign-up and password reset (S9).
 resource "aws_lambda_permission" "cognito_custom_message" {
   count = var.cognito_custom_message_enabled ? 1 : 0
 
   statement_id   = "AllowCognitoCustomMessage"
   action         = "lambda:InvokeFunction"
-  function_name  = module.custom_message[0].function_name
+  function_name  = module.custom_message[0].function_arn
   principal      = "cognito-idp.amazonaws.com"
-  source_arn     = module.cognito.user_pool_arn
+  source_arn     = "arn:aws:cognito-idp:${var.aws_region}:${local.account_id}:userpool/*"
   source_account = local.account_id
 }
