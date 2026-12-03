@@ -163,6 +163,11 @@ module "cognito" {
   ses_identity_arn      = var.cognito_email_via_ses ? module.ses.identity_arn : ""
   email_from            = "PeopleFlow <no-reply@${var.domain_name}>"
   ses_configuration_set = module.ses.configuration_set_name
+
+  # Per-event branded emails (cognito_custom_message_enabled, custom_message.tf).
+  # Through the permission (not the module) so the trigger is attached only
+  # after Cognito may invoke the function (custom_message.tf).
+  custom_message_lambda_arn = var.cognito_custom_message_enabled ? aws_lambda_permission.cognito_custom_message[0].function_name : ""
 }
 
 # --- Load balancer -----------------------------------------------------------

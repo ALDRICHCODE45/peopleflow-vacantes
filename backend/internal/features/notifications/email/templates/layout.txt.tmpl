@@ -2,10 +2,14 @@
 
 {{.Line}}
 
-{{.Button}}: {{.AppURL}}
+{{if .Code}}{{.Code}}
 
---
+{{end}}{{if .Note}}{{.Note}}
+
+{{end}}{{if .Button}}{{.Button}}: {{.AppURL}}
+
+{{end}}--
 {{.FooterLine}}
-{{.PreferencesLabel}}: {{.PreferencesURL}}
-{{if .UnsubscribeURL}}{{.UnsubscribeLabel}}: {{.UnsubscribeURL}}
+{{if .PreferencesURL}}{{.PreferencesLabel}}: {{.PreferencesURL}}
+{{end}}{{if .UnsubscribeURL}}{{.UnsubscribeLabel}}: {{.UnsubscribeURL}}
 {{end}}

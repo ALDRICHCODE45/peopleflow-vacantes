@@ -53,3 +53,9 @@ variable "ses_configuration_set" {
   type        = string
   default     = ""
 }
+
+variable "custom_message_lambda_arn" {
+  description = "Custom message trigger Lambda ARN (per-event email copy and design). Empty = no lambda_config; Cognito uses verification_message_template. The caller grants cognito-idp.amazonaws.com invoke permission."
+  type        = string
+  default     = ""
+}

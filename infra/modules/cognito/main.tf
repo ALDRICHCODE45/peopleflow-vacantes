@@ -50,9 +50,21 @@ resource "aws_cognito_user_pool" "this" {
     configuration_set     = local.email_via_ses && var.ses_configuration_set != "" ? var.ses_configuration_set : null
   }
 
+  # Custom message trigger (stage 2): per-event copy with the brand design.
+  # lambda_config updates the pool in place. The Lambda returns the event
+  # unchanged on unknown triggers or errors, so Cognito falls back to the
+  # template below.
+  dynamic "lambda_config" {
+    for_each = var.custom_message_lambda_arn != "" ? [var.custom_message_lambda_arn] : []
+
+    content {
+      custom_message = lambda_config.value
+    }
+  }
+
   # One code template for sign-up, resend, password reset and email change
-  # (Cognito limitation); per-event copy and design need the custom message
-  # trigger (stage 2).
+  # (Cognito limitation); per-event copy and design come from the custom
+  # message trigger when custom_message_lambda_arn is set.
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
     email_subject        = "Tu código de verificación de PeopleFlow"
