@@ -38,6 +38,10 @@ const (
 	PathCandidatePreferences = "/candidato/configuracion/notificaciones"
 	// PathUnsubscribeLanding takes ?token= (the footer link).
 	PathUnsubscribeLanding = "/notificaciones/baja"
+	// PathEmailLogo and PathEmailLogoDark are the header logo PNGs (light
+	// and dark backgrounds), served by the frontend from public/brand.
+	PathEmailLogo     = "/brand/peopleflow-email.png"
+	PathEmailLogoDark = "/brand/peopleflow-email-dark.png"
 )
 
 var errLinkIDs = errors.New("email: link without its ids")

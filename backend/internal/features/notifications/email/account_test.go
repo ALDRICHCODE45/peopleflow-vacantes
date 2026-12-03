@@ -128,7 +128,10 @@ func TestRenderAccountHTML(t *testing.T) {
 		if n := len([]rune(h)); n >= cognitoHTMLLimit {
 			t.Errorf("%s: HTML has %d characters, Cognito allows %d", k, n, cognitoHTMLLimit)
 		}
-		for _, want := range []string{`<html lang="es-MX"`, "{####}", "Tu cuenta", accountTestLegal, accountTestFooter, `href="` + accountTestBase + `"`} {
+		for _, want := range []string{`<html lang="es-MX"`, "{####}", "Tu cuenta", accountTestLegal, accountTestFooter, `href="` + accountTestBase + `"`,
+			// S10: logo images from the configured base URL, sized, with alt text
+			`<img class="pf-logo-l" src="` + accountTestBase + `/brand/peopleflow-email.png" width="168" height="42" alt="peopleflow"`,
+			`<img class="pf-logo-d" src="` + accountTestBase + `/brand/peopleflow-email-dark.png" width="168" height="42" alt="peopleflow"`} {
 			if !strings.Contains(h, want) {
 				t.Errorf("%s: HTML lacks %q", k, want)
 			}
@@ -141,9 +144,9 @@ func TestRenderAccountHTML(t *testing.T) {
 				t.Errorf("%s: contains %q", k, bad)
 			}
 		}
-		// The only link is the wordmark to the app home.
+		// The only link is the logo to the app home.
 		if n := strings.Count(h, "<a "); n != 1 {
-			t.Errorf("%s: %d links, want 1 (wordmark)", k, n)
+			t.Errorf("%s: %d links, want 1 (logo)", k, n)
 		}
 		visible := visibleText(h)
 		for _, want := range []string{s8Copy[k][1], s8Copy[k][2], s8Copy[k][3], "{####}"} {
