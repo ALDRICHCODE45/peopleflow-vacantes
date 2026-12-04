@@ -176,8 +176,8 @@ what time. Needed whatever the option:
   Initech LLC) come from `backend/db/migrations/00008_jobs_seed.sql`, described as dev-only but shipped as a goose
   migration, so it would also run in production. Backend to confirm; retiring legacy rows from the public catalog is
   their call. **Update (2026-12-03 cleanup)**: confirmed dev-only; idempotent soft-delete script
-  `infra/ops/remove-dev-seed.sql` + runbook infra/README §10 (PR #12, `0b8c9676`). The staging run itself is not
-  recorded in the repo; production still pending (after its first migrate).
+  `infra/ops/remove-dev-seed.sql` + runbook infra/README §10 (PR #12, `0b8c9676`). Run in staging on
+  2026-12-01 (aws-phase-design L17); production still pending (after its first migrate).
 
 ## Waiting on the user
 

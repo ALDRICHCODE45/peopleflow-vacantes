@@ -230,7 +230,7 @@ back automatically (see §8).
 | T6 | S3, S4, S6 | `deploy-staging.yml` CD + `infra/README.md` runbook; fork/tag hardening | inline | 2bdc0c53, eb3ca894 |
 | T7 | S1 | S3 adapter for CV storage (`CV_STORAGE=s3`), on in staging | worker | f19a018f |
 | T10 | S6 | Safe startup failure classification in API logs; purge failure stages | worker | c99853c1 |
-| T8 | S1 | SES mailer adapter (after domain). **Done** (L16): adapter + SES identity/configuration set (PR #8, 504b4efc), API send rate + postal address config (PR #17, 32ca7c74), Cognito through SES (PR #18, 60748bff). Not recorded in the repo: whether staging runs `enable_ses_sending = true` (infra/README §9d). Bounce/complaint ingestion stays open (infra/README §9e) | worker | 1157ef9d, 00ae1154, 100202d8 |
+| T8 | S1 | SES mailer adapter (after domain). **Done** (L16): adapter + SES identity/configuration set (PR #8, 504b4efc), API send rate + postal address config (PR #17, 32ca7c74), Cognito through SES (PR #18, 60748bff). Staging sends through SES since 2026-12-02 (L17). Bounce/complaint ingestion stays open (infra/README §9e) | worker | 1157ef9d, 00ae1154, 100202d8 |
 | T9 | S3 | User applies bootstrap → staging (guided, user runs commands). **Done**: bootstrap applied (L9), first deploy on main succeeded (L15, run 46384665213) | user | 9b7bb0b5 (PR #1) |
 | T12 | S4, S6 | Speed up the CI frontend unit job (~25 min today: 729 files / ~12.6k tests run serially with `--no-file-parallelism` on a 4-core runner): shard with `vitest --shard=i/5` across a 5-job matrix (files stay serial inside each shard); target 5–7 min | inline | (this commit) |
 | T13 | S6 | Make `TestPublicGeoSearchIndexCapability` (cmd/api, from d47b1772) deterministic: on a near-empty disposable DB the planner may pick `vacancy_public_company_idx` instead of the asserted state/municipality index (seen in CI run 46375624274, passed in run 46355931464 and locally), so the plan-shape assertion is flaky | inline | (this commit) |
@@ -286,7 +286,7 @@ back automatically (see §8).
   designed. User: «Si hermano, adelante» → T14.
 - **L16** (2026-12-03, agent, backlog cleanup): shipped on main since L15 (merge commits from `git log origin/main`):
   PR #12 (5335d085, 0b8c9676) idempotent `infra/ops/remove-dev-seed.sql` + infra/README §10 to soft-delete the dev-only
-  `00008_jobs_seed.sql` catalog in deployed environments (the staging run itself is not recorded in the repo; production
+  `00008_jobs_seed.sql` catalog in deployed environments (run in staging 2026-12-01, see L17; production
   still pending); PR #16 (5fbc7dcd, c2c40d52) raised the Node heap for the Amplify `next build` (OOM on the Standard build
   host); PR #17 (32ca7c74, 00ae1154) postal address and SES send rate for the API (`notifications_mailer_environment`,
   infra/envs/staging/main.tf:93); PR #18 (60748bff, 100202d8) Cognito verification emails through SES in Spanish
