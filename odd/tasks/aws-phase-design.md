@@ -293,3 +293,9 @@ back automatically (see §8).
   (`cognito_email_via_ses`, infra/modules/cognito/main.tf:46-72); PRs #20–#22 (5621721f, 623643b2, fb16ba26) Cognito custom
   message Lambda with the notification email design, the PeopleFlow logo in every email header and the stale-zip fix
   (`odd/tasks/cognito-custom-message.md`; forgot-password email verified in staging there, L9/L11). T8 and T9 closed.
+- **L17** (2026-12-03, parent, live evidence from the staging session): the dev seed was soft-deleted in staging
+  with `infra/ops/remove-dev-seed.sql` through the db-admin task (exit 0; user confirmed `/vacantes` empty,
+  2026-12-01). The API sends through SES in staging: `enable_ses_sending = true` applied 2026-12-02 and both API
+  tasks logged `"msg":"notifications email","mailer":"ses","deliveries":true`. Cognito sends through SES with the
+  custom message Lambda (`cognito_custom_message_enabled = true`, applied 2026-12-02/03). Local worktrees
+  ses/geo/race2/landing-mobile and 20 merged local branches removed.
