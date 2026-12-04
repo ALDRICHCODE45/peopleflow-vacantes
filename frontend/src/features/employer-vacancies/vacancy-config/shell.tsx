@@ -31,9 +31,9 @@ export const VACANCY_CONFIG_MODULES = [
 ] as const;
 
 /** Owns the Configuración tab of the vacancy frame (S9) and gates sub-modules on an authorized draft read. */
-export function VacancyConfigShell({ draftId, children, teamPrototypeEnabled = false, teamApiEnabled = false }: { draftId: string; children: ReactNode; teamPrototypeEnabled?: boolean; teamApiEnabled?: boolean }) {
+export function VacancyConfigShell({ draftId, children, teamEnabled = false }: { draftId: string; children: ReactNode; teamEnabled?: boolean }) {
   const pathname = usePathname();
-  const modules = teamPrototypeEnabled ? [...VACANCY_CONFIG_MODULES, { slug: "equipo", title: "Equipo", description: "Personas, funciones y movimientos de la vacante.", icon: Users }] : VACANCY_CONFIG_MODULES;
+  const modules = teamEnabled ? [...VACANCY_CONFIG_MODULES, { slug: "equipo", title: "Equipo", description: "Personas, funciones y movimientos de la vacante.", icon: Users }] : VACANCY_CONFIG_MODULES;
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ id: string; result: DraftEditResult; publication: DraftPublication | null; coverage?: CloseCoverage; accessEnded?: boolean } | null>(null);
   const result = loaded?.id === draftId ? loaded.result : null;
@@ -44,7 +44,7 @@ export function VacancyConfigShell({ draftId, children, teamPrototypeEnabled = f
       loadDraftPublicationAction(draftId).catch(() => null),
     ]).then(async ([result, publication]) => {
       let accessEnded = false;
-      if (teamApiEnabled && !result.ok && result.reason === "not_found") {
+      if (teamEnabled && !result.ok && result.reason === "not_found") {
         try {
           const { loadTeamAction } = await import("@/features/vacancy-team/actions");
           const team = await loadTeamAction(draftId);
@@ -55,7 +55,7 @@ export function VacancyConfigShell({ draftId, children, teamPrototypeEnabled = f
       if (current) setLoaded({ id: draftId, result, publication: publication?.ok ? publication.publication : null, ...(coverage ? { coverage } : {}), accessEnded });
     });
     return () => { current = false; };
-  }, [draftId, attempt, teamApiEnabled]);
+  }, [draftId, attempt, teamEnabled]);
   const retry = () => { setLoaded(null); setAttempt(value => value + 1); };
   const publication = loaded?.id === draftId ? loaded.publication : null;
   const unavailable = (loaded?.id === draftId && !!loaded.accessEnded) || (!!result && !result.ok);
@@ -73,7 +73,7 @@ export function VacancyConfigShell({ draftId, children, teamPrototypeEnabled = f
             <section aria-label="Configuración de la vacante" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
               <span role="status" className="sr-only">Cargando configuración</span>
               <div aria-hidden="true" className="min-w-0 lg:self-start"><ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-1">{modules.map(module => <li key={module.slug} className="flex min-h-10 min-w-0 items-start gap-2 rounded-2xl px-3 py-3"><Skeleton className="mt-0.5 size-4 shrink-0" /><span className="flex min-w-0 flex-1 flex-col gap-1"><Skeleton className="h-5 w-32 max-w-full" /><Skeleton className="h-8 w-full" /></span></li>)}</ul></div>
-              <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">{teamPrototypeEnabled && pathname?.endsWith("/equipo") ? <TeamSkeleton /> : pathname?.endsWith("/psicometria") ? <ProfileSkeleton /> : pathname?.endsWith("/checklist") ? <ChecklistSkeleton /> : pathname?.endsWith("/entrega") ? <DeliverySkeleton /> : pathname?.endsWith("/solicitud") ? <ManagementSkeleton /> : <PipelineEditorSkeleton />}</div>
+              <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">{teamEnabled && pathname?.endsWith("/equipo") ? <TeamSkeleton /> : pathname?.endsWith("/psicometria") ? <ProfileSkeleton /> : pathname?.endsWith("/checklist") ? <ChecklistSkeleton /> : pathname?.endsWith("/entrega") ? <DeliverySkeleton /> : pathname?.endsWith("/solicitud") ? <ManagementSkeleton /> : <PipelineEditorSkeleton />}</div>
             </section>
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">

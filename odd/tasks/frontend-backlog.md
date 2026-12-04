@@ -128,8 +128,9 @@ what time. Needed whatever the option:
   is untouched). Make it lighter like the 2026-10-28 flaky fixes (no raised timeouts).
 - **Run frontend checks with Node 22** (2026-11-03): the shell defaults to Node 25, whose global `localStorage` breaks
   jsdom suites. Use `.nvmrc` (22) before vitest/build.
-- **Vacancy team ships behind `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE`** (`odd/tasks/vacancy-team.md` L37): production
-  shows nothing new until the flag handling is removed and the backend branch is deployed together.
+- **Vacancy team enabled in production on branch `feat/vacancy-team-production`, pending the user's decision**
+  (`odd/tasks/vacancy-team.md` L37, L43): the flag now only opts into fixtures in development; not merged until the
+  user decides, and it ships together with the backend vacancy-team-v1.
 
 - **Next 16 upgrade** — blocked by hosting: Amplify Hosting supports Next 12–15 only (design D1). Next 16 also fixes
   the lost `/vacantes` navigations at the router level (`next-16-upgrade.md`); revisit when Amplify supports it. Known

@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { History } from "lucide-react"
 import { useIdentity } from "@/features/identity/identity-session"
-import { prototypeEnabled } from "@/features/vacancy-team/model"
 import { Spinner } from "@/components/ui/spinner"
 
 import {
@@ -34,9 +33,9 @@ export type NavUserMenuItem = Readonly<{
   icon?: React.ReactNode
 }>
 
-/** Same opt-in gate as the route; use the authenticated account role, not its display label. */
+/** Recruiters' own history; use the authenticated account role, not its display label. */
 export function assignmentHistoryMenuItem(role: string | null): NavUserMenuItem | null {
-  return role === "recruiter" && prototypeEnabled(process.env.NODE_ENV, process.env.NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE)
+  return role === "recruiter"
     ? { title: "Mi historial de vacantes", href: "/empresa/mi-historial", icon: <History aria-hidden="true" /> }
     : null
 }

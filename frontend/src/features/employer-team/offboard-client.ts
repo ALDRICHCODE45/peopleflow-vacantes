@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fixtureEnabled, teamDataSource } from "@/features/vacancy-team/model";
 import { companyMemberSchema, type CompanyMember } from "./members-model";
 
 export const vacancySchema = z.object({
@@ -15,14 +16,14 @@ export const offboardResultSchema = z.object({ user_id: z.string().uuid(), hande
 export type OffboardResult = z.infer<typeof offboardResultSchema>;
 export const offboardEnvelopeSchema = z.object({ code: z.string(), error: z.string().optional(), data: z.object({ vacancies: z.array(vacancySchema) }).strict().optional() });
 export function offboardApiEnabled() {
-  return process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE === "api";
+  return teamDataSource(process.env.NODE_ENV, process.env.NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE) === "api";
 }
 export type OffboardScenario = "none" | "responsible" | "collaborator";
 export class OffboardError extends Error {
   constructor(public status: number, public code: string, public vacancies: OffboardPreview["vacancies"] = []) { super(code); }
 }
 export function offboardPrototypeEnabled() {
-  return process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE === "1";
+  return fixtureEnabled(process.env.NODE_ENV, process.env.NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE);
 }
 
 /** Development-only recruiters so the owner always has someone to offboard locally. Never used when the flag is off. */

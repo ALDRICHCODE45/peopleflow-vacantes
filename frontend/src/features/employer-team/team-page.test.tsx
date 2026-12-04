@@ -15,19 +15,24 @@ vi.mock("@/components/feedback/confirm-action-dialog", () => ({ ConfirmActionDia
 import { TeamPage } from "./team-page";
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 const bMembers = members.map(member => ({ ...member, company_id: "company-b", user: { ...member.user, full_name: `B ${member.user.full_name}` } }));
-beforeEach(() => { vi.resetAllMocks(); mocks.companyId = members[0].company_id; });
+beforeEach(() => {
+  vi.resetAllMocks(); mocks.companyId = members[0].company_id;
+  // Real offboarding is the default: a member without vacancies previews as empty and is removed with the plain DELETE.
+  mocks.preview.mockResolvedValue({ ok: true, data: { user: { id: members[1].user.id, full_name: "José Real" }, vacancies: [], other_tramos: 0 } });
+});
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
-it.each(["1", "api", ""])("selects the %s data source without shipping the feature", async flag => {
-  vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
+it.each([["development", "1"], ["development", "api"], ["development", ""], ["production", ""], ["production", "1"]])("selects the data source in %s with flag %s", async (environment, flag) => {
+  vi.stubEnv("NODE_ENV", environment); vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
+  const fixtures = environment === "development" && flag === "1";
   mocks.list.mockResolvedValue({ ok: true, members });
   mocks.preview.mockResolvedValue({ ok: true, data: { user: { id: members[1].user.id, full_name: "José Real" }, vacancies: [], other_tramos: 3 } });
   render(<TeamPage />);
   await screen.findByText("José Real");
-  expect(screen.queryByText("Ana López") !== null).toBe(flag === "1");
+  expect(screen.queryByText("Ana López") !== null).toBe(fixtures);
   fireEvent.click(screen.getByText("José Real"));
   await screen.findByRole("dialog");
-  expect(mocks.preview).toHaveBeenCalledTimes(flag === "api" ? 1 : 0);
-  if (flag !== "1") {
+  expect(mocks.preview).toHaveBeenCalledTimes(fixtures ? 0 : 1);
+  if (!fixtures) {
     mocks.remove.mockResolvedValue({ ok: true });
     fireEvent.click(screen.getByText("Confirm"));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(members[1].id));
@@ -53,7 +58,7 @@ it("clears selection and pending writes on company switch and ignores late write
   mocks.remove.mockReturnValueOnce(write.promise);
   const { rerender } = render(<TeamPage />);
   fireEvent.click(await screen.findByText("José Real"));
-  fireEvent.click(screen.getByText("Confirm"));
+  fireEvent.click(await screen.findByText("Confirm"));
   expect(screen.getByText("Pending")).toBeTruthy();
   mocks.companyId = "company-b";
   rerender(<TeamPage />);

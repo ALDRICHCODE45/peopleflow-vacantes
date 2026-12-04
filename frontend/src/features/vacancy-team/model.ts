@@ -1,7 +1,12 @@
 import { z } from "zod";
 
-export const teamDataSource = (environment: string | undefined, flag: string | undefined) => environment !== "development" ? null : flag === "1" ? "fixture" : flag === "api" ? "api" : null;
-export const prototypeEnabled = (environment: string | undefined, flag: string | undefined) => teamDataSource(environment, flag) !== null;
+export type TeamDataSource = "api" | "fixture";
+/**
+ * The team module reads the real backend (vacancy-team-v1) everywhere. The only opt-out is local development with
+ * `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1`, which swaps in isolated in-memory fixtures; `=api` is kept as an alias of the default.
+ */
+export const teamDataSource = (environment: string | undefined, flag: string | undefined): TeamDataSource => environment === "development" && flag === "1" ? "fixture" : "api";
+export const fixtureEnabled = (environment: string | undefined, flag: string | undefined) => teamDataSource(environment, flag) === "fixture";
 export const fixtureNames = ["owner", "collaborator", "shared", "long-history", "empty-history"] as const;
 export type FixtureName = typeof fixtureNames[number];
 export const teamFunctionSchema = z.enum(["responsible", "collaborator", "member"]);

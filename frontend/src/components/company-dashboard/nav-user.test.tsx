@@ -202,25 +202,16 @@ describe("company dashboard account menu labels", () => {
 });
 
 describe("own assignment history account entry", () => {
-  it.each([undefined, "0", "other"])("has no item with flag %s", flag => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
-    expect(assignmentHistoryMenuItem("recruiter")).toBeNull();
-  });
-  it.each(["1", "api"])("adds one employer-only destination with flag %s", flag => {
-    vi.stubEnv("NODE_ENV", "development");
+  it.each([["production", undefined], ["production", "1"], ["development", undefined], ["development", "0"], ["development", "api"], ["development", "1"]])("adds one employer-only destination in %s with flag %s", (environment, flag) => {
+    vi.stubEnv("NODE_ENV", environment);
     vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
     expect(assignmentHistoryMenuItem("recruiter")).toMatchObject({ title: "Mi historial de vacantes", href: "/empresa/mi-historial" });
     expect(assignmentHistoryMenuItem("candidate")).toBeNull();
+    expect(assignmentHistoryMenuItem("owner")).toBeNull();
     expect(assignmentHistoryMenuItem(null)).toBeNull();
     expect(source).toContain("{historyItem &&");
     expect(source).toContain("whitespace-nowrap");
     expect(source).toContain("<History aria-hidden");
-  });
-  it.each(["1", "api"])("never appears in production for %s", flag => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
-    expect(assignmentHistoryMenuItem("recruiter")).toBeNull();
   });
 });
 
