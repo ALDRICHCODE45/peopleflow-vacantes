@@ -59,7 +59,7 @@ the responsible manages collaborators, and placement credit follows the team mod
 | T7 | S7 | Offboard flow in Equipo (preview + reassign + remove) | done (L18, L33): 56116c7a, 671659c7 |
 | T8 | S8 | Own tramo history view and `team_access_ended` handling | done (L23, L36, L41): 3a35d064, c0aba187, 5243a990 |
 | T9 | all | Integration against the real backend, verification | done (L37): 9da2b1fe, aa3ab138; merged d58fd03a (backend e8ba66ed). Production rollout NOT done: still behind `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE` (frontend-backlog) |
-| T10 | all | Production rollout: rebase `feat/vacancy-team-production` (bdcc5340) on main, resolve test conflicts, keep fixture data dev-only, update gating tests/READMEs, smoke-test in staging | in progress (L43) |
+| T10 | all | Production rollout: rebase `feat/vacancy-team-production` (bdcc5340) on main, resolve test conflicts, keep fixture data dev-only, update gating tests/READMEs, smoke-test in staging | merged (PR #23, d7f99a4d; 9c8c7570); staging smoke test pending (L44) |
 
 ## Log
 
@@ -347,3 +347,6 @@ the responsible manages collaborators, and placement credit follows the team mod
   merge-tree against main reports conflicts in `company-metrics/metrics-workspace.test.tsx` and
   `employer-team/team-workspace.test.tsx`. Backend endpoints exist on main (`backend/cmd/api/router.go` team,
   placement credit, members/offboard routes). Opened T10.
+- **L44** (2026-12-04): 9c8c7570 = bdcc5340 cherry-picked onto main fb16ba26, test conflicts resolved
+  (metrics-workspace, team-workspace); fixture mode only with NODE_ENV=development and flag=1 (model.ts:8);
+  related tests, lint, typecheck and the full frontend suite (13,742 tests) pass. User merged PR #23 (d7f99a4d).
