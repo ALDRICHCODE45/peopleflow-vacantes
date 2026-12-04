@@ -26,11 +26,11 @@ Backend half of the vacancy checklist. Contract: `docs/contracts/vacancy-checkli
 
 | ID | Specs | Route | Commit |
 |----|-------|-------|--------|
-| T1 | all | inline — contract review, adjustments sent to frontend | — |
+| T1 | all | inline — contract review, adjustments sent to frontend | done (L2; no commit) |
 | T2 | S1, S2 | inline — pure package `jobs/application/checklist` (decode, validate, ETag, marks) + unit tests | f84da991 |
 | T3 | S1, S2, S4 | worker — migration, draftstore checklist GET/PUT, handler, routes, integration tests | 6e6ab52e |
 | T4 | S3, S4 | worker — marks storage, endpoints, integration tests | 8273cade |
-| T5 | all | inline — docs, live run for frontend QA, review, merge | — |
+| T5 | all | inline — docs, live run for frontend QA, review, merge | done (L3–L4): merged c522d2aa (frontend b0ec26af) |
 
 ## Log
 

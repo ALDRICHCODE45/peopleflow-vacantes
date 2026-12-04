@@ -29,13 +29,13 @@ Visual review after the psychometric tests merge (local main ef73f9ff, not pushe
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| R1 | S1 | worker — design directions: psychometrics tab summary + full report (page vs large dialog vs expandable sheet) | |
+| R1 | S1 | worker — design directions: psychometrics tab summary + full report (page vs large dialog vs expandable sheet) | done (L4): 222defc3 |
 | R2 | S1 | worker — implement design/psychometric-report/03-ficha-expandible.html (chosen): compact tab summary + expandable two-column sheet, preparation panel, uniform report sections | d0a4c42f |
-| R3 | S2 | design directions: candidate comparison | |
+| R3 | S2 | design directions: candidate comparison | done (L8): a46262e6 |
 | R4 | S2 | worker — implement design/candidate-comparison/01-resumen-y-matriz.html (chosen) in features/vacancy-checklist/compare | 53a0967a |
-| R5 | S3 | design directions: candidate applications | |
+| R5 | S3 | design directions: candidate applications | done (L13, L17): 00ac859b, 4bf695b7 |
 | R6 | S3 | worker — implement design/candidate-applications/04-bandeja-compacta.html (chosen) with the real API statuses | b5b94f73 |
-| R7 | S4 | design directions: psychometric profile configuration without a long flat form | |
+| R7 | S4 | design directions: psychometric profile configuration without a long flat form | done (L14): 632deeae |
 | R8 | S4 | worker — implement design/psychometric-profile-config/03-lista-maestra-detalle.html (chosen) | 38e8c7f7 |
 | R9 | S5 | design + implement checklist configuration | 6ac9a4fb |
 | R10 | S6 | worker — sort control with visible state, explanation and unchanged-order feedback | e434a6fc |

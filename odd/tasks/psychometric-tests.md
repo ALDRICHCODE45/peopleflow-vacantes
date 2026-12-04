@@ -90,9 +90,9 @@ infra de aws».
 |----|-------|-------|--------|
 | T1 | — | inline — discovery record + feature document | 2d56f109 |
 | T2 | S3, S5 | research — instrument content: IPIP-NEO-120 Mexican items, scoring keys, norms, license text; facet → competency mapping | 50fcf5f3 |
-| T3 | S2–S6, S8 | worker — content spec: corrected 116-item bank, keys, bands, competency catalog, interpretation library, question bank, signal rules | |
-| T4 | S2, S7, S9–S12 | design — artboards: vacancy profile module, candidate test flow + consent, card status, sheet result | |
-| T5 | all | inline — contract `docs/contracts/psychometric-tests-v1.md`, backend review | |
+| T3 | S2–S6, S8 | worker — content spec: corrected 116-item bank, keys, bands, competency catalog, interpretation library, question bank, signal rules | done (L14, L17; scope later 60 items): 38069c92, fc9f00ce |
+| T4 | S2, S7, S9–S12 | design — artboards: vacancy profile module, candidate test flow + consent, card status, sheet result | done (L13, L15–L17): 550f3309, 4d71e761 |
+| T5 | all | inline — contract `docs/contracts/psychometric-tests-v1.md`, backend review | done (L11, L18 agreed @fc9f00ce): cde6f026, e56529f0, d9b6cac4 |
 | T6 | S2–S12 | worker — `features/psychometrics/` model, codec, client, server actions, guarded transport inventory, agreed-contract test (mocks of the contract) | e6c9c5e5 |
 | T7 | S1, S2, S10 | worker — vacancy configuration module «Psicometría» `/configuracion/psicometria` (artboard flows/01) | a5c657c6 |
 fe4cfc6 |

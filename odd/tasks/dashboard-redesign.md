@@ -44,19 +44,19 @@ detail): compare with the user's references, research modern dashboard patterns,
 | T7 | S6, S8 | Update `design/system.md` dashboard rules: status palette, professional titles, drill-down rule, help only in popovers (done, L7) | — |
 | T8 | S5, S7, S9 | Data needs for contract v2 (`docs/product/stakeholder-metrics-v2-needs.md`), sent to the backend session; system.md dashboard rules binding (done, L8) | `ef2a4a9b` |
 | T9 | S5–S9 | Review the backend's contract v2 proposal (done, L10) | — |
-| T10a | S6–S10 | (branch `feat/metrics-redesign`) Métricas board from 07 against v2a: v2 client/model, sections summary, closures, compliance, delays, origin, recruiters, lazy loading, delivery palette, drill-down hrefs | — |
-| T10b | S7, S9, S10 | Detail page `/empresa/metricas/detalle` from 08 against v2b (lists, facets, applied_filters, export) | — |
-| T10c | S6, S7 | Pipeline section and candidates drill-down against v2c | — |
-| T12 | S3, S5 | Dashboard 09 data needs (`docs/product/company-dashboard-v2-needs.md`) sent to the backend; review its proposal | — |
-| T13 | S3, S7–S10 | Implement `/empresa/dashboard` from 09 | — |
+| T10a | S6–S10 | (branch `feat/metrics-redesign`) Métricas board from 07 against v2a: v2 client/model, sections summary, closures, compliance, delays, origin, recruiters, lazy loading, delivery palette, drill-down hrefs | done (L18–L20): 5db857e7, 8376705d, 3306680d, 8a637c7d, 35776158 |
+| T10b | S7, S9, S10 | Detail page `/empresa/metricas/detalle` from 08 against v2b (lists, facets, applied_filters, export) | done (L25): 759391ee, 94323ab9 |
+| T10c | S6, S7 | Pipeline section and candidates drill-down against v2c | done (L29–L30): 9ac01837 |
+| T12 | S3, S5 | Dashboard 09 data needs (`docs/product/company-dashboard-v2-needs.md`) sent to the backend; review its proposal | done (L27 proposal reviewed and approved): 053acf94 |
+| T13 | S3, S7–S10 | Implement `/empresa/dashboard` from 09 | done (L35–L36): f5d40fdb |
 | T11 | S3 | Company dashboard artboard with the same rules (`09-dashboard-empresa.html`) (done, L12) | `ae0707a8` |
-| T15 | S6–S10 | S10 review fixes (L43): blank «A tiempo por mes», old «Detalle del periodo» table removed (L44), 390 px overflow (attention tabs, period control, «Cómo se calcula»), «días hábiles» on overdue badges, organic applications table, attention card empty space, applications y-axis, low findings | — |
-| T16 | S7 | «Posiciones» drill-down summary from the list's positions aggregate (L44, needs backend field) | — |
-| T17 | S3, S7, S8 | Artboard `10-detalle-reclutador.html` (recruiter detail under Métricas with the dashboard rules), open on canvas (L48) | — |
-| T18 | S3, S6–S10 | Implement `/empresa/metricas/reclutadores/[id]` from artboard 10 (L48) | — |
-| T19 | S10 | Rule 14 at 390 px: tables become list rows (recruiters, detail tables, attention rows); attention tabs and period control wrap instead of clipping (L48) | — |
-| T20 | S6–S10 | Re-review fixes (L47): Volver keeps the board state, dark-mode violet contrast, y-axis tick labels, sparse «A tiempo por mes», recruiters heading wrap, figure-named summaries, organic CSV columns, tab Home/End and duplicate tab stops, KPI unit wrap | — |
-| T21 | S7, S10 | Third-review fixes (L53): recruiter-detail «Posiciones» cell as plain coverage state (L54), 390 px attention row titles, low findings | — |
+| T15 | S6–S10 | S10 review fixes (L43): blank «A tiempo por mes», old «Detalle del periodo» table removed (L44), 390 px overflow (attention tabs, period control, «Cómo se calcula»), «días hábiles» on overdue badges, organic applications table, attention card empty space, applications y-axis, low findings | done (L46–L47): 1362a36c, 3566fa80 |
+| T16 | S7 | «Posiciones» drill-down summary from the list's positions aggregate (L44, needs backend field) | done (L45–L46): 3566fa80 |
+| T17 | S3, S7, S8 | Artboard `10-detalle-reclutador.html` (recruiter detail under Métricas with the dashboard rules), open on canvas (L48) | done (L49, approved): df47b57c |
+| T18 | S3, S6–S10 | Implement `/empresa/metricas/reclutadores/[id]` from artboard 10 (L48) | done (L52): 19b049d9 |
+| T19 | S10 | Rule 14 at 390 px: tables become list rows (recruiters, detail tables, attention rows); attention tabs and period control wrap instead of clipping (L48) | done (L50): df47b57c |
+| T20 | S6–S10 | Re-review fixes (L47): Volver keeps the board state, dark-mode violet contrast, y-axis tick labels, sparse «A tiempo por mes», recruiters heading wrap, figure-named summaries, organic CSV columns, tab Home/End and duplicate tab stops, KPI unit wrap | done (L50–L51): df47b57c |
+| T21 | S7, S10 | Third-review fixes (L53): recruiter-detail «Posiciones» cell as plain coverage state (L54), 390 px attention row titles, low findings | done (L56, L58 all PASS): 8992f9ef, 83b66cb1; all merged aa019385 (L60) |
 
 ## Log
 
