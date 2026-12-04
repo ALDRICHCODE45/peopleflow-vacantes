@@ -59,6 +59,7 @@ the responsible manages collaborators, and placement credit follows the team mod
 | T7 | S7 | Offboard flow in Equipo (preview + reassign + remove) | done (L18, L33): 56116c7a, 671659c7 |
 | T8 | S8 | Own tramo history view and `team_access_ended` handling | done (L23, L36, L41): 3a35d064, c0aba187, 5243a990 |
 | T9 | all | Integration against the real backend, verification | done (L37): 9da2b1fe, aa3ab138; merged d58fd03a (backend e8ba66ed). Production rollout NOT done: still behind `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE` (frontend-backlog) |
+| T10 | all | Production rollout: rebase `feat/vacancy-team-production` (bdcc5340) on main, resolve test conflicts, keep fixture data dev-only, update gating tests/READMEs, smoke-test in staging | in progress (L43) |
 
 ## Log
 
@@ -341,3 +342,8 @@ the responsible manages collaborators, and placement credit follows the team mod
   sobre esto, commit, merge y yo hago push.» Pagination stays «Cargar más» (same pattern as the Base de talento);
   the «Mostrando X de Y» total (option A) goes to the backlog. Merge order: backend `feat/vacancy-team-backend` then
   frontend `feat/vacancy-team`, both --no-ff into local main; the user pushes.
+- **L43** (user, 2026-12-03): asked «¿La función «Equipo de vacante» (rama feat/vacancy-team-production) sale a
+  staging/producción?» → «Sí, prepararla para salir». Branch state: 1 commit (bdcc5340, frontend only, 25 files);
+  merge-tree against main reports conflicts in `company-metrics/metrics-workspace.test.tsx` and
+  `employer-team/team-workspace.test.tsx`. Backend endpoints exist on main (`backend/cmd/api/router.go` team,
+  placement credit, members/offboard routes). Opened T10.
