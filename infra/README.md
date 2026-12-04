@@ -426,6 +426,8 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
 - **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
   version floor is Terraform >= 1.11.
 - **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`.
+  Done (§9e): Cognito email through SES (PR #18, 100202d8) and the branded custom message Lambda (PRs #20–#22).
+- **Dev seed in production**: run §10 after the first production migrate.
 - App work from design §12: Cognito post-confirmation Lambda
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.

@@ -15,9 +15,12 @@ pushed 2026-11-02 (`saved-vacancies.md`, `vacancy-detail-explore.md`): saved vac
 `?postulacion=` deep link, and the region below the vacancy detail with the careers-site link (`site_slug`).
 Shipped 2026-11-19 in local main (`post-demo-polish.md`, `remove-birthdate-cover-letter.md`): post-demo Métricas and
 candidate polish; the two partial 2 Oct agreements «Quitar fecha de nacimiento y edad» and «Quitar la carta de
-presentación» (frontend `d348896b`, backend migration 00062 drops both columns). Still open from the 2 Oct agreements:
-placement and vacancy documents (not started), replacement processes linked to the original vacancy (not started),
-prefill from CV/LinkedIn/OCC (postponed: feasibility and terms), login and cloud on AWS (postponed to the end).
+presentación» (frontend `d348896b`, backend migration 00062 drops both columns). From the 2 Oct agreements, shipped
+since (2026-12-03 cleanup): placement and vacancy documents (`vacancy-documents.md`, frontend merge `af244292`, backend
+merge `b8964e32`), replacement processes linked to the original vacancy (`replacement-processes.md`, frontend merge
+`629c08d8`, backend merge `df426cbc`), login on Cognito with our own screens (`embedded-auth.md`, merge `3adeeec4`) and the
+AWS staging environment (`aws-phase-design.md`). Still open: prefill from CV/LinkedIn/OCC (postponed: feasibility and
+terms), production on AWS.
 
 ## Pending after the pre-AWS sessions (left noted on 2026-11-29 — do not forget)
 
@@ -26,11 +29,18 @@ State at close: local main 4729ca4b (user pushes). Next sessions: AWS.
 AWS phase (user does console steps; agents never touch AWS):
 - [ ] Social IdPs (Google / Microsoft / LinkedIn) on Cognito and the PreSignUp account-linking Lambda.
 - [ ] SES for transactional email (production sender, domain, DKIM); postal address for the email footer.
-- [ ] Shared rate-limit store and trusted-proxy config for the auth BFF (in-memory today).
+      Staging done (2026-12-03 cleanup): SES identity `staging.peopleflow.tech` with DKIM + `ses` mailer (PR #8,
+      1157ef9d), postal address and send rate for the API (PR #17, 00ae1154; value set, `cognito-custom-message.md` T8),
+      Cognito emails through SES in Spanish (PR #18, 100202d8) with the branded custom message Lambda (PRs #20–#22).
+      Open: production sender/domain; bounce/complaint ingestion (infra/README §9e).
+- [ ] Shared rate-limit store and trusted-proxy config for the auth BFF (in-memory today). The API side has
+      `TRUSTED_PROXY_CIDRS` = VPC CIDR in staging (`infra/envs/staging/main.tf:263`); the BFF config and the shared store
+      stay open.
 - [ ] PreventUserExistenceErrors is already on — keep it.
 
 Decisions waiting on the user:
-- [ ] 4 leftover test industries in dev (sort_order 0, shown first in the combobox) — recommend active=false (backend).
+- [x] 4 leftover test industries in dev (sort_order 0, shown first in the combobox) — recommend active=false (backend).
+      Resolved: user chose active=false, done in the dev DB (`aws-phase-design.md` L2).
 - [ ] Company verification (docs/propuestas/verificacion-de-empresas.md) — partners deciding.
 
 Frontend follow-ups:
@@ -66,10 +76,13 @@ what time. Needed whatever the option:
 - [ ] Owner emails: «recibimos tu solicitud», «tu empresa fue aprobada», «necesitamos un dato más» (03 Centrada design).
 - [ ] Suspension rule on reports that unpublishes the company's vacancies.
 - [ ] Define who at PeopleFlow reviews and the promised turnaround.
-- [ ] Own sign-in, sign-up, email code, forgot password (and later MFA) screens on the Cognito API.
+- [x] Own sign-in, sign-up, email code, forgot password (and later MFA) screens on the Cognito API. Shipped in
+      `embedded-auth.md` A4.1–A4.7 (merge `3adeeec4`); MFA still later.
 - [ ] «Continuar con Google / Microsoft / LinkedIn» straight to the provider, no Cognito hosted page.
-- [ ] Candidate self sign-up with email verification and profile completion.
-- [ ] Email footer postal address for `NOTIFICATIONS_EMAIL_POSTAL_ADDRESS` (none yet).
+- [x] Candidate self sign-up with email verification and profile completion. Shipped in `embedded-auth.md` A4.4
+      (`fe5f4832`, `cac98023`; merge `3adeeec4`).
+- [ ] Email footer postal address for `NOTIFICATIONS_EMAIL_POSTAL_ADDRESS` (none yet). Staging set (PR #17, 00ae1154;
+      value «Ciudad de México, México», `cognito-custom-message.md` S11/T8); production still needs it.
 - [ ] Real legal text for /terminos and /aviso-de-privacidad (provisional drafts ship with embedded auth, L23).
 - [ ] Pre-existing bug: `vacancy-checklist/compare/ui.tsx:57` links `/empresa/login?next=…`, which the login ignores.
 
@@ -91,7 +104,10 @@ what time. Needed whatever the option:
   participation charts still count carried participations (backend); carry rows do not show the discard reason; the
   dialog header has no icon tile or company name; the finished original has no «Acciones» button; the 390 breadcrumb
   ellipsis for long titles comes from the sidebar top bar; the publish dialog plural «1 candidato» is checked only by a
-  unit test.
+  unit test. **Shipped (2026-12-03 cleanup)** in `replacement-followups.md` (merged `aa93c739`): discard reason
+  `a3d147fb`, dialog header `ed84ad60`, «Acciones» `c0a0cc1a`, 390 breadcrumb `2afa860c`, «Retomado» `42d3f674`;
+  backend charts exclude carried rows (`replacement-followups-backend.md` T2, `61a9bbb1`). Still open: «1 candidato»
+  plural not verified in the browser (`replacement-followups.md` L6).
 
 - **«Ver todas sus vacantes» without a careers site** (`vacancy-detail-explore.md` L7): when a company has no published
   careers site, the «Sobre {Empresa}» block shows up to 3 other vacancies and no «see all» link, because `/vacantes` has
@@ -159,7 +175,9 @@ what time. Needed whatever the option:
 - **Legacy seed in production?** The six published legacy jobs and their companies (Acme SA, Globex Holdings,
   Initech LLC) come from `backend/db/migrations/00008_jobs_seed.sql`, described as dev-only but shipped as a goose
   migration, so it would also run in production. Backend to confirm; retiring legacy rows from the public catalog is
-  their call.
+  their call. **Update (2026-12-03 cleanup)**: confirmed dev-only; idempotent soft-delete script
+  `infra/ops/remove-dev-seed.sql` + runbook infra/README §10 (PR #12, `0b8c9676`). The staging run itself is not
+  recorded in the repo; production still pending (after its first migrate).
 
 ## Waiting on the user
 

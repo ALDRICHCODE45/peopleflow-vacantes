@@ -38,9 +38,13 @@ Migrations on main go up to **00070**. The dev DB is at **70**.
    `bootstrap-test-industry` («B», 6 companies), `companies-write-ws2db-industry` («WS2DB», 0), `company-members-test-industry`
    («T9», 2), `integration-test-industry` («Test», 30). They come from integration tests that once ran against the dev DB.
    Recommendation: `UPDATE industries SET active = false` for those 4 ids (dev data only; never delete — 38 test companies use
-   them). **Waiting for the user's decision.**
+   them). ~~Waiting for the user's decision.~~ **Resolved (2026-12-03 cleanup)**: user chose «Marcar active=false», done
+   in the dev DB (`odd/tasks/aws-phase-design.md` L2).
 2. **Verification email of Cognito still in English** — translate with SES in the AWS phase: subject «Tu código de
-   verificación de PeopleFlow», body «Tu código de verificación es {####}.».
+   verificación de PeopleFlow», body «Tu código de verificación es {####}.». **Resolved (2026-12-03 cleanup)**: PR #18
+   (100202d8) sends Cognito email through SES with exactly that subject/body (`infra/modules/cognito/main.tf:68-72`,
+   `cognito_email_via_ses`); PR #20 (5621721f) adds the branded per-event custom message Lambda; delivery seen in staging
+   (`odd/tasks/cognito-custom-message.md` L1, L9).
 3. **AWS phase (next sessions), design first**: IaC tool and structure; staging equal to production with its own test data;
    CI/CD (unit, integration with a disposable Postgres, e2e, lint, archguard, what blocks a merge); deployment strategy
    (blue/green or rolling) and rollback; backward-compatible migrations; secrets; observability (logs, metrics, alerts);
@@ -48,9 +52,15 @@ Migrations on main go up to **00070**. The dev DB is at **70**.
    ingestion into `email_suppressions`); social login (Google, Microsoft, LinkedIn) + PreSignUp linking Lambda as IaC; retire
    the PostConfirmation Lambda; remove ALLOW_USER_SRP_AUTH; schedule `cmd/notifications-purge` (and the audit purge) in
    deploy; `docs/decision-email-provider.md` already notes the DB-backed in-process sender (no queue yet).
+   **Status (2026-12-03 cleanup)** — resolved: design (`odd/tasks/aws-phase-design.md`, f7e4aac7); SES domain identity +
+   `ses` mailer adapter (1157ef9d, PR #8); Spanish Cognito templates (item 2); purges scheduled daily by EventBridge
+   Scheduler (`infra/envs/staging/jobs.tf:32`, 154d4854). Still open: bounce/complaint ingestion into `email_suppressions`
+   (infra/README §9e); social login + PreSignUp linking Lambda; retire the PostConfirmation Lambda (decision; not
+   provisioned, infra/README Open TODOs); remove ALLOW_USER_SRP_AUTH (still listed at `infra/modules/cognito/main.tf:120`).
 4. **Integration tests that read DATABASE_URL** (`make test-integration` sources `backend/.env`, which exports the dev
    DATABASE_URL): several legacy packages can write to the dev DB (this is how the junk industries appeared). Fix in the CI
-   design: every integration test on a disposable DB only.
+   design: every integration test on a disposable DB only. **Resolved (2026-12-03 cleanup)**: `make test-integration-ci`,
+   disposable DBs only (`odd/tasks/aws-phase-design.md` T3, 2b283643; T3b ab314405).
 5. Known follow-ups (non-blocking), with detail in each feature log:
    - notifications: lock failure paths of the scheduler untested; deleted-company / manual-participation cases only unit-tested;
      optional index on `notifications(source_event_id)`; operator doc for `cmd/notifications-purge`.

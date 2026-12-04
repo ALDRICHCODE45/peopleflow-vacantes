@@ -230,8 +230,8 @@ back automatically (see §8).
 | T6 | S3, S4, S6 | `deploy-staging.yml` CD + `infra/README.md` runbook; fork/tag hardening | inline | 2bdc0c53, eb3ca894 |
 | T7 | S1 | S3 adapter for CV storage (`CV_STORAGE=s3`), on in staging | worker | f19a018f |
 | T10 | S6 | Safe startup failure classification in API logs; purge failure stages | worker | c99853c1 |
-| T8 | S1 | SES mailer adapter (after domain) | later | — |
-| T9 | S3 | User applies bootstrap → staging (guided, user runs commands) | user | — |
+| T8 | S1 | SES mailer adapter (after domain). **Done** (L16): adapter + SES identity/configuration set (PR #8, 504b4efc), API send rate + postal address config (PR #17, 32ca7c74), Cognito through SES (PR #18, 60748bff). Not recorded in the repo: whether staging runs `enable_ses_sending = true` (infra/README §9d). Bounce/complaint ingestion stays open (infra/README §9e) | worker | 1157ef9d, 00ae1154, 100202d8 |
+| T9 | S3 | User applies bootstrap → staging (guided, user runs commands). **Done**: bootstrap applied (L9), first deploy on main succeeded (L15, run 46384665213) | user | 9b7bb0b5 (PR #1) |
 | T12 | S4, S6 | Speed up the CI frontend unit job (~25 min today: 729 files / ~12.6k tests run serially with `--no-file-parallelism` on a 4-core runner): shard with `vitest --shard=i/5` across a 5-job matrix (files stay serial inside each shard); target 5–7 min | inline | (this commit) |
 | T13 | S6 | Make `TestPublicGeoSearchIndexCapability` (cmd/api, from d47b1772) deterministic: on a near-empty disposable DB the planner may pick `vacancy_public_company_idx` instead of the asserted state/municipality index (seen in CI run 46375624274, passed in run 46355931464 and locally), so the plan-shape assertion is flaky | inline | (this commit) |
 | T14 | S4, S6 | Move Playwright e2e from ci.yml to its own e2e.yml so deploy-staging (workflow_run on ci) never waits for it | inline | (this commit) |
@@ -284,3 +284,12 @@ back automatically (see §8).
   cancelled after every required job had passed and deploy-staging was dispatched on main: run 46384665213 succeeded (OIDC,
   build/push, task def, migrate, rolling deploy, smoke 200); the workflow_run deploy from the cancelled ci was skipped as
   designed. User: «Si hermano, adelante» → T14.
+- **L16** (2026-12-03, agent, backlog cleanup): shipped on main since L15 (merge commits from `git log origin/main`):
+  PR #12 (5335d085, 0b8c9676) idempotent `infra/ops/remove-dev-seed.sql` + infra/README §10 to soft-delete the dev-only
+  `00008_jobs_seed.sql` catalog in deployed environments (the staging run itself is not recorded in the repo; production
+  still pending); PR #16 (5fbc7dcd, c2c40d52) raised the Node heap for the Amplify `next build` (OOM on the Standard build
+  host); PR #17 (32ca7c74, 00ae1154) postal address and SES send rate for the API (`notifications_mailer_environment`,
+  infra/envs/staging/main.tf:93); PR #18 (60748bff, 100202d8) Cognito verification emails through SES in Spanish
+  (`cognito_email_via_ses`, infra/modules/cognito/main.tf:46-72); PRs #20–#22 (5621721f, 623643b2, fb16ba26) Cognito custom
+  message Lambda with the notification email design, the PeopleFlow logo in every email header and the stale-zip fix
+  (`odd/tasks/cognito-custom-message.md`; forgot-password email verified in staging there, L9/L11). T8 and T9 closed.
