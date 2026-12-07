@@ -24,6 +24,8 @@
 #   make vet           # go vet ./...
 #   make lambda-custommessage # Cognito Custom Message Lambda: linux/arm64 bootstrap zipped
 #                      # to bin/lambda/custommessage.zip (gitignored via /backend/bin/)
+#   make lambda-presignup # Cognito PreSignUp (account linking) Lambda, same build, to
+#                      # bin/lambda/presignup.zip
 #   make gate-build    # WS7A GREEN: real gate, JSON receipt under quality/receipts/
 #   make gate-arch     # WS7B: archguard repository guards (task 7.2 REFACTOR)
 #   make closure-gate  # WS7A GREEN: all required gates in sequence; gate-integration and
@@ -137,6 +139,22 @@ lambda-custommessage:
 	# entry whenever the new binary happens to have the same size.
 	rm -f $(LAMBDA_CUSTOMMESSAGE_ZIP)
 	TZ=UTC zip -X -j $(LAMBDA_CUSTOMMESSAGE_ZIP) $(LAMBDA_CUSTOMMESSAGE_DIR)/bootstrap
+
+# Cognito PreSignUp trigger (account linking, odd/tasks/social-idps.md T3):
+# same reproducible arm64 build as lambda-custommessage.
+LAMBDA_PRESIGNUP_DIR := bin/lambda/presignup
+LAMBDA_PRESIGNUP_ZIP := bin/lambda/presignup.zip
+
+.PHONY: lambda-presignup
+lambda-presignup:
+	mkdir -p $(LAMBDA_PRESIGNUP_DIR)
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -buildvcs=false \
+		-ldflags="-s -w -buildid=" -o $(LAMBDA_PRESIGNUP_DIR)/bootstrap ./cmd/presignup
+	TZ=UTC touch -t 198001010000 $(LAMBDA_PRESIGNUP_DIR)/bootstrap
+	# Recreate the zip: with the fixed file time, `zip -FS` would keep a stale
+	# entry whenever the new binary happens to have the same size.
+	rm -f $(LAMBDA_PRESIGNUP_ZIP)
+	TZ=UTC zip -X -j $(LAMBDA_PRESIGNUP_ZIP) $(LAMBDA_PRESIGNUP_DIR)/bootstrap
 
 # WS7A GREEN — every gate target runs the real check via scripts/closure/gate,
 # which captures output, scans test counts and emitted skips, and writes one

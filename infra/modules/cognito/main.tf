@@ -50,15 +50,19 @@ resource "aws_cognito_user_pool" "this" {
     configuration_set     = local.email_via_ses && var.ses_configuration_set != "" ? var.ses_configuration_set : null
   }
 
-  # Custom message trigger (stage 2): per-event copy with the brand design.
-  # lambda_config updates the pool in place. The Lambda returns the event
-  # unchanged on unknown triggers or errors, so Cognito falls back to the
-  # template below.
+  # Lambda triggers; lambda_config updates the pool in place and exists only
+  # when at least one trigger is set.
+  # - custom_message (stage 2): per-event copy with the brand design. The
+  #   Lambda returns the event unchanged on unknown triggers or errors, so
+  #   Cognito falls back to the template below.
+  # - pre_sign_up: links a federated sign-up to the existing verified native
+  #   account (odd/tasks/social-idps.md S1-S3, infra/README.md §9g).
   dynamic "lambda_config" {
-    for_each = var.custom_message_lambda_arn != "" ? [var.custom_message_lambda_arn] : []
+    for_each = var.custom_message_lambda_arn != "" || var.pre_sign_up_lambda_arn != "" ? [1] : []
 
     content {
-      custom_message = lambda_config.value
+      custom_message = var.custom_message_lambda_arn != "" ? var.custom_message_lambda_arn : null
+      pre_sign_up    = var.pre_sign_up_lambda_arn != "" ? var.pre_sign_up_lambda_arn : null
     }
   }
 

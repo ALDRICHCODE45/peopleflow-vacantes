@@ -173,6 +173,18 @@ variable "cognito_custom_message_enabled" {
   default     = false
 }
 
+variable "cognito_pre_sign_up_enabled" {
+  description = "Cognito PreSignUp Lambda trigger (backend/cmd/presignup): links a social sign-up to the existing native account when both emails are verified. Build the zip first (backend: make lambda-presignup); false = no trigger, the pool is unchanged. infra/README.md §9g."
+  type        = bool
+  default     = false
+}
+
+variable "cognito_link_providers" {
+  description = "Identity provider names (as configured in the pool, canonical case) whose sign-ups the PreSignUp trigger may link (PRESIGNUP_LINK_PROVIDERS). Unique, no underscores, not Cognito."
+  type        = list(string)
+  default     = ["Google"]
+}
+
 variable "notifications_email_max_per_second" {
   description = "Emails per second each API task may send (NOTIFICATIONS_EMAIL_MAX_PER_SECOND). Keep api_desired_count x this under the account's SES maximum send rate (14/s after production access)."
   type        = number

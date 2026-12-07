@@ -72,7 +72,13 @@ variable "ses_configuration_set" {
 }
 
 variable "custom_message_lambda_arn" {
-  description = "Custom message trigger Lambda ARN (per-event email copy and design). Empty = no lambda_config; Cognito uses verification_message_template. The caller grants cognito-idp.amazonaws.com invoke permission."
+  description = "Custom message trigger Lambda ARN (per-event email copy and design). Empty = no custom_message trigger; Cognito uses verification_message_template. The caller grants cognito-idp.amazonaws.com invoke permission."
+  type        = string
+  default     = ""
+}
+
+variable "pre_sign_up_lambda_arn" {
+  description = "PreSignUp trigger Lambda ARN (links a federated sign-up to the existing verified native account). Empty = no pre_sign_up trigger. The caller grants cognito-idp.amazonaws.com invoke permission and the function's cognito-idp:ListUsers/AdminLinkProviderForUser."
   type        = string
   default     = ""
 }

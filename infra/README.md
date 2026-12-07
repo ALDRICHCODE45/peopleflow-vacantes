@@ -431,6 +431,44 @@ instead of the `amazoncognito.com` prefix.
   change reaches the app. Password sign-in is not affected (it uses the Cognito API, not the domain).
 - Rollback: `false` + apply (deletes the domain and both records; `COGNITO_DOMAIN` back to the prefix).
 
+### 9g. Account linking (PreSignUp Lambda)
+
+Without it, a social sign-in with the email of an existing password account creates a second, separate Cognito user.
+The PreSignUp trigger (`backend/cmd/presignup`, `infra/envs/staging/pre_sign_up.tf`) links the social identity to
+the existing account instead (`odd/tasks/social-idps.md` S1-S3):
+
+- It acts only on `PreSignUp_ExternalProvider`; password sign-ups and admin-created users pass through unchanged.
+- It links only when the provider asserts `email_verified=true` **and** exactly one native user with that email is
+  `CONFIRMED` with `email_verified=true` (no account takeover). Otherwise the sign-up continues as before.
+- After a link Cognito stops that sign-up with `PreSignUp failed with error account_linked.`; the user signs in
+  again with the provider and lands in the existing account (the frontend shows a retry notice). A Cognito API
+  failure stops it with `account_link_unavailable` (a federated user created then could never be linked later).
+- Only provider names in `cognito_link_providers` (default `["Google"]`, the pool's IdP names) are linked. Logs
+  carry trigger source, provider and outcome only, never emails or user names.
+
+To enable (after the provider's IdP exists in the pool):
+
+1. From `backend/`: `make lambda-presignup` (writes `backend/bin/lambda/presignup.zip`, linux/arm64, reproducible).
+   The zip must exist on the machine that runs plan/apply.
+2. In `staging.tfvars`: `cognito_pre_sign_up_enabled = true` (and `cognito_link_providers` when adding LinkedIn or
+   Microsoft).
+3. `terraform plan -var-file=staging.tfvars`. Expect to **create** `module.pre_sign_up[0]` (`aws_lambda_function`,
+   `aws_iam_role`, `aws_iam_role_policy` "logs" and "extra", `aws_cloudwatch_log_group`
+   `/aws/lambda/peopleflow-staging-cognito-pre-sign-up`) and `aws_lambda_permission.cognito_pre_sign_up[0]`, and the
+   user pool `~ update in-place` changing only `lambda_config` (adding `pre_sign_up`; `custom_message` unchanged if
+   enabled). Stop if the pool shows `-/+` (must be replaced) or any other attribute change.
+4. `terraform apply`. Test in staging: a password sign-up still works; a social sign-in with the email of a
+   confirmed account shows the retry notice once, then signs in to that account; check
+   `/aws/lambda/peopleflow-staging-cognito-pre-sign-up` for the outcome.
+
+IAM: the function may call `cognito-idp:ListUsers` and `cognito-idp:AdminLinkProviderForUser` on
+`arn:aws:cognito-idp:<region>:<account>:userpool/*`, not on the pool ARN: the pool's `lambda_config` depends on the
+function, so a policy on the pool ARN would be a dependency cycle (staging has one pool in the account/region). The
+invoke permission uses the same pattern and, as in §9e, the trigger is attached only after it exists.
+
+Rollback: `cognito_pre_sign_up_enabled = false` + apply (removes `pre_sign_up` from `lambda_config` in place and
+deletes the function). Links already made stay; unlinking is `aws cognito-idp admin-disable-provider-for-user`.
+
 ## Open TODOs
 
 - **DSN**: the composed-DSN secret is a manual step (§4). Alternative: the API builds the DSN from parts

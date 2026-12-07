@@ -30,9 +30,9 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
 
 | ID | Specs | Route | Commit |
 |----|-------|-------|--------|
-| T1 Custom domain `auth.staging.peopleflow.tech` (ACM us-east-1, pool domain, Route 53 alias, `COGNITO_DOMAIN`) | S5, S8 | inline; user applies | |
+| T1 Custom domain `auth.staging.peopleflow.tech` (ACM us-east-1, pool domain, Route 53 alias, `COGNITO_DOMAIN`) | S5, S8 | inline; user applies | `8d8b6ec3` (apply pending) |
 | T2 Google IdP (Terraform IdP + attribute mapping, client supported IdPs, switch, `AUTH_SOCIAL_GOOGLE`); user creates the Google OAuth client | S6, S7, S8 | inline; user applies | |
-| T3 PreSignUp linker Lambda (Go, TDD) + Makefile target + Terraform wiring/IAM — Risk: item 2 | S1–S3, S8 | inline + independent verify | |
+| T3 PreSignUp linker Lambda (Go, TDD) + Makefile target + Terraform wiring/IAM — Risk: item 2 | S1–S3, S8 | worker + independent verify (PASS) | see Log L6 |
 | T4 Frontend: retry notice after link on the callback; confirm social sign-up lands on onboarding | S4, S7 | inline | |
 | T5 LinkedIn IdP (OIDC, `email_verified` mapping) | S2, S6, S7 | inline; user applies | |
 | T6 Microsoft: research multi-tenant issuer with Cognito, then IdP | S6 | research, then inline | |
@@ -48,3 +48,30 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
   extra-policy input; PreSignUp IAM on the pool ARN would cycle (use `userpool/*` or a separate policy); backend keyed
   by `cognito_sub` + unique email; aws-emulator does not run Cognito triggers (L7 of embedded-auth).
 - **L3** User decisions S1, S5, S6 (2026-12-06).
+- **L4** T1 plan reviewed by the user: 3 to add (parent A, pool custom domain, alias), Amplify `COGNITO_DOMAIN` in
+  place, pool and client untouched. Apply + Amplify rebuild after the domain answers.
+- **L5** T3 design (parent): RED tests written in
+  `backend/internal/features/identity/application/accountlink/linker_test.go` (they are the contract).
+  - Pure `accountlink.Linker` over a `Directory` port (`FindByEmail(ctx, poolID, email) ([]NativeUser, error)`,
+    `Link(ctx, poolID, nativeUsername, provider, subject) error`); `NewLinker(dir, providers)` with the allow-listed
+    IdP names (env `PRESIGNUP_LINK_PROVIDERS`, e.g. `Google,LinkedIn`), canonical case, matched case-insensitively
+    on the `UserName` prefix before the first `_`; the subject is the rest.
+  - Pass-through (nil error, Cognito continues): non-`PreSignUp_ExternalProvider`, provider email missing/unverified
+    or containing `"`/`\`, unknown provider, no single CONFIRMED native user with `email_verified=true`.
+  - Link → return `ErrLinked` (`account_linked`) so this sign-up stops and no duplicate user is created; the user
+    retries and signs in as the native user (S4). Lookup/link failure → `ErrUnavailable`
+    (`account_link_unavailable`), never pass-through (an orphan federated user could never be linked later).
+    These two strings are the contract with the frontend notice (T4).
+  - Cognito adapter on `github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider` **v1.53.0** (requires the core
+    v1.36.3 already in go.mod; newer versions bump the core). ListUsers filter `email = "<email>"`; link with
+    destination `Cognito`/native username and source provider/`Cognito_Subject`/subject.
+  - Logs: trigger source, provider and outcome only; never email, username or subject.
+  - Infra: `aws_lambda_permission` + pool `pre_sign_up` like `custom_message.tf`; IAM `cognito-idp:ListUsers`,
+    `cognito-idp:AdminLinkProviderForUser` on `userpool/*` of the account/region (the pool ARN would cycle).
+- **L6** T3 implemented by gentle-ai-worker (identity tests 680 pass, cmd/presignup 19, vet, build, reproducible
+  zip, terraform validate, archguard pass). Independent gentle-ai-verify: S1 PASS, S2 PASS, S3 PASS, S8 PASS, no
+  blockers. Extra beyond L5: degraded mode on bad env/AWS config (native pass, external `account_link_unavailable`,
+  cannot link); ListUsers capped at 3 pages, fails closed. Follow-ups: T2/T5 must map `email_verified` (without it
+  the trigger always passes through, no link); ListUsers matches email case-sensitively, so a provider email with
+  different case than the stored native email passes through (safe, no link) — check during T4. Not verified until
+  staging: real event username casing, `AdminLinkProviderForUser` with the native username, the callback error format.

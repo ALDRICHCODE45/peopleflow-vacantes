@@ -192,6 +192,10 @@ module "cognito" {
   # Through the permission (not the module) so the trigger is attached only
   # after Cognito may invoke the function (custom_message.tf).
   custom_message_lambda_arn = var.cognito_custom_message_enabled ? aws_lambda_permission.cognito_custom_message[0].function_name : ""
+
+  # Social account linking (cognito_pre_sign_up_enabled, pre_sign_up.tf), also
+  # through the permission so the trigger is attached only once invocable.
+  pre_sign_up_lambda_arn = var.cognito_pre_sign_up_enabled ? aws_lambda_permission.cognito_pre_sign_up[0].function_name : ""
 }
 
 # Cognito validates that the parent domain of a custom domain has an A record
