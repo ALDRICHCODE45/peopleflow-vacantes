@@ -180,9 +180,32 @@ variable "cognito_pre_sign_up_enabled" {
 }
 
 variable "cognito_link_providers" {
-  description = "Identity provider names (as configured in the pool, canonical case) whose sign-ups the PreSignUp trigger may link (PRESIGNUP_LINK_PROVIDERS). Unique, no underscores, not Cognito."
+  description = "Identity provider names (as configured in the pool, canonical case) whose sign-ups the PreSignUp trigger may link (PRESIGNUP_LINK_PROVIDERS). Non-empty list; names non-empty, trimmed, unique case-insensitively, without underscores or commas, not Cognito (the binary's rules; an invalid list would start the function degraded). WARNING: allow-list a provider only when its mapped email_verified proves the user owns the email; multi-tenant Microsoft Entra email claims do not, so linking them would allow account takeover. infra/README.md §9g."
   type        = list(string)
   default     = ["Google"]
+
+  validation {
+    condition     = length(var.cognito_link_providers) > 0
+    error_message = "cognito_link_providers must list at least one provider name."
+  }
+
+  # Mirrors accountlink.NewLinker (backend). Commas are rejected too: the
+  # list is joined with "," into PRESIGNUP_LINK_PROVIDERS. try() turns a null
+  # entry into a validation failure.
+  validation {
+    condition = alltrue([
+      for p in var.cognito_link_providers : try(
+        p != "" && p == trimspace(p) && length(regexall("[_,]", p)) == 0 && lower(p) != "cognito",
+        false,
+      )
+    ])
+    error_message = "cognito_link_providers names must be non-empty, without surrounding spaces, underscores or commas, and not Cognito."
+  }
+
+  validation {
+    condition     = try(length(distinct([for p in var.cognito_link_providers : lower(p)])) == length(var.cognito_link_providers), false)
+    error_message = "cognito_link_providers names must be unique (case-insensitively)."
+  }
 }
 
 variable "notifications_email_max_per_second" {

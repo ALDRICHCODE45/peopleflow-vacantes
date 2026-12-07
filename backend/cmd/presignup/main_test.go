@@ -4,8 +4,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -153,6 +155,58 @@ func TestRun(t *testing.T) {
 			t.Fatalf("err = %v, want a static error", err)
 		}
 		assertDegraded(t, starter)
+	})
+
+	t.Run("degraded handler logs one safe line per invocation", func(t *testing.T) {
+		var buf bytes.Buffer
+		prev := slog.Default()
+		slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+		t.Cleanup(func() { slog.SetDefault(prev) })
+
+		for _, tc := range []struct {
+			name     string
+			env      map[string]string
+			loader   awsLoader
+			provider string
+		}{
+			{"invalid config", without("PRESIGNUP_LINK_PROVIDERS"), okLoader, `"provider":"other"`},
+			{"aws config failure", validOverlay(), failingLoader, `"provider":"Google"`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var starter recordingStarter
+				_ = run(context.Background(), getenvOverlay(tc.env), tc.loader, starter.start)
+				handle := starter.handler.(handlerFunc)
+
+				for _, source := range []string{accountlink.TriggerExternalProvider, "PreSignUp_SignUp"} {
+					buf.Reset()
+					var ev events.CognitoEventUserPoolsPreSignup
+					ev.TriggerSource = source
+					ev.UserPoolID = "us-east-1_poolmarker"
+					ev.UserName = "Google_subjectmarker"
+					ev.Request.UserAttributes = map[string]string{"email": "emailmarker@example.com", "email_verified": "true"}
+					_, _ = handle(context.Background(), ev)
+
+					got := buf.String()
+					if strings.Count(got, "\n") != 1 {
+						t.Fatalf("%s: want exactly one log line, got %q", source, got)
+					}
+					want := []string{`"outcome":"degraded"`, `"trigger_source":"` + source + `"`, `"provider":"none"`}
+					if source == accountlink.TriggerExternalProvider {
+						want[2] = tc.provider
+					}
+					for _, w := range want {
+						if !strings.Contains(got, w) {
+							t.Errorf("%s: log lacks %s: %s", source, w, got)
+						}
+					}
+					for _, leak := range []string{"marker"} {
+						if strings.Contains(got, leak) {
+							t.Errorf("%s: log leaks event data: %s", source, got)
+						}
+					}
+				}
+			})
+		}
 	})
 
 	t.Run("valid config starts the adapter handler once", func(t *testing.T) {

@@ -44,7 +44,9 @@ module "pre_sign_up" {
   log_retention_days = var.log_retention_days
   policy_json        = data.aws_iam_policy_document.pre_sign_up[0].json
 
-  # Names match backend/cmd/presignup. Provider names are the pool's IdP names.
+  # Names match backend/cmd/presignup. Provider names are the pool's IdP names,
+  # validated in variables.tf; list only providers whose email_verified proves
+  # email ownership (not multi-tenant Microsoft Entra; README §9g).
   environment = {
     APP_ENV                  = "production"
     PRESIGNUP_LINK_PROVIDERS = join(",", var.cognito_link_providers)

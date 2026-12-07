@@ -16,7 +16,6 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/application/accountlink"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/cognitodirectory"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/lambdapresignup"
-	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -29,8 +28,12 @@ const (
 	envLinkProviders = "PRESIGNUP_LINK_PROVIDERS"
 )
 
-// Cognito gives the PreSignUp trigger 5 s; one attempt plus one retry, each
-// bounded, keeps lookup + link inside it.
+// SDK limits per request. They do not by themselves fit lookup + link in the
+// 5 s Cognito allows the trigger (2 attempts x 2 s per call). The time budget
+// is enforced by accountlink.Linker, which bounds every Cognito call to the
+// invocation deadline minus accountlink.SafetyMargin, so the handler returns
+// its static error before Cognito's timeout. AdminLinkProviderForUser is sent
+// once regardless (cognitodirectory.Directory.Link); ListUsers may retry.
 const (
 	maxAttempts = 2
 	httpTimeout = 2 * time.Second
@@ -67,7 +70,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 	return config{providers: providers}, nil
 }
 
-// noDirectory only satisfies NewLinker during validation; it is never called.
+// noDirectory only satisfies NewLinker during validation and for the
+// degraded handler's provider names; it is never called.
 type noDirectory struct{}
 
 func (noDirectory) FindByEmail(context.Context, string, string) ([]accountlink.NativeUser, error) {
@@ -101,8 +105,12 @@ func loadAWS(ctx context.Context) (aws.Config, error) {
 // record and starts degraded instead: native events pass through, external
 // ones stop with accountlink.ErrUnavailable. The error is still returned.
 func run(ctx context.Context, getenv func(string) string, loadCfg awsLoader, start lambdaStarter) error {
+	// Allow-listed provider names for the degraded handler's log, when the
+	// configuration is valid; nil logs every provider as "other".
+	var names *accountlink.Linker
 	cfg, err := loadConfig(getenv)
 	if err == nil {
+		names, _ = accountlink.NewLinker(noDirectory{}, cfg.providers)
 		var awsCfg aws.Config
 		if awsCfg, err = loadCfg(ctx); err != nil {
 			err = errors.New("aws configuration unavailable")
@@ -116,16 +124,8 @@ func run(ctx context.Context, getenv func(string) string, loadCfg awsLoader, sta
 		}
 	}
 	slog.Error("pre sign-up executable failed; federated sign-ups stop, native sign-ups pass through", "error", err)
-	start(degraded)
+	start(lambdapresignup.NewDegradedAdapter(names, slog.Default()).Handle)
 	return err
-}
-
-// degraded is the handler of a misconfigured function.
-func degraded(_ context.Context, ev events.CognitoEventUserPoolsPreSignup) (events.CognitoEventUserPoolsPreSignup, error) {
-	if ev.TriggerSource == accountlink.TriggerExternalProvider {
-		return ev, accountlink.ErrUnavailable
-	}
-	return ev, nil
 }
 
 // main is the process boundary. Inside Lambda, lambda.Start serves events and

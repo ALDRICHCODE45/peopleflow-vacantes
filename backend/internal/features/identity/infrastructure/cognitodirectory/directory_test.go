@@ -18,11 +18,14 @@ type fakeAPI struct {
 	linkErr  error
 	listIn   []cip.ListUsersInput
 	linkIn   []cip.AdminLinkProviderForUserInput
+	linkOpts [][]func(*cip.Options)
+	listOpts [][]func(*cip.Options)
 	pageNext int
 }
 
-func (f *fakeAPI) ListUsers(_ context.Context, in *cip.ListUsersInput, _ ...func(*cip.Options)) (*cip.ListUsersOutput, error) {
+func (f *fakeAPI) ListUsers(_ context.Context, in *cip.ListUsersInput, optFns ...func(*cip.Options)) (*cip.ListUsersOutput, error) {
 	f.listIn = append(f.listIn, *in)
+	f.listOpts = append(f.listOpts, optFns)
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
@@ -34,8 +37,9 @@ func (f *fakeAPI) ListUsers(_ context.Context, in *cip.ListUsersInput, _ ...func
 	return out, nil
 }
 
-func (f *fakeAPI) AdminLinkProviderForUser(_ context.Context, in *cip.AdminLinkProviderForUserInput, _ ...func(*cip.Options)) (*cip.AdminLinkProviderForUserOutput, error) {
+func (f *fakeAPI) AdminLinkProviderForUser(_ context.Context, in *cip.AdminLinkProviderForUserInput, optFns ...func(*cip.Options)) (*cip.AdminLinkProviderForUserOutput, error) {
 	f.linkIn = append(f.linkIn, *in)
+	f.linkOpts = append(f.linkOpts, optFns)
 	return &cip.AdminLinkProviderForUserOutput{}, f.linkErr
 }
 

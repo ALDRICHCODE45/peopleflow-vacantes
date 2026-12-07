@@ -29,8 +29,9 @@ var knownSources = map[string]bool{
 
 // Adapter runs the linker for each PreSignUp event.
 type Adapter struct {
-	linker *accountlink.Linker
-	logger *slog.Logger
+	linker   *accountlink.Linker
+	logger   *slog.Logger
+	degraded bool
 }
 
 // NewAdapter builds the adapter; a nil logger uses slog.Default.
@@ -41,10 +42,30 @@ func NewAdapter(linker *accountlink.Linker, logger *slog.Logger) *Adapter {
 	return &Adapter{linker: linker, logger: logger}
 }
 
+// NewDegradedAdapter builds the handler of a misconfigured function: it
+// never calls the linker's directory, stops federated sign-ups with
+// accountlink.ErrUnavailable (no unlinkable duplicate) and passes every other
+// event through unchanged (S3), logging the same fixed line with outcome
+// "degraded". linker only resolves allow-listed provider names for the log
+// and may be nil when the configuration has none (every provider is then
+// "other"). A nil logger uses slog.Default.
+func NewDegradedAdapter(linker *accountlink.Linker, logger *slog.Logger) *Adapter {
+	a := NewAdapter(linker, logger)
+	a.degraded = true
+	return a
+}
+
 // Handle maps the event to an accountlink.Request and returns the event
 // unchanged when the linker lets the sign-up continue, or the linker's
 // static error when it stops it.
 func (a *Adapter) Handle(ctx context.Context, event events.CognitoEventUserPoolsPreSignup) (events.CognitoEventUserPoolsPreSignup, error) {
+	if a.degraded {
+		a.log(ctx, event, accountlink.OutcomeDegraded)
+		if event.TriggerSource == accountlink.TriggerExternalProvider {
+			return event, accountlink.ErrUnavailable
+		}
+		return event, nil
+	}
 	attrs := event.Request.UserAttributes
 	req := accountlink.Request{
 		TriggerSource: event.TriggerSource,
@@ -71,7 +92,9 @@ func (a *Adapter) log(ctx context.Context, event events.CognitoEventUserPoolsPre
 	}
 	provider := "none"
 	if source == accountlink.TriggerExternalProvider {
-		if p, ok := a.linker.Provider(event.UserName); ok {
+		if a.linker == nil {
+			provider = "other"
+		} else if p, ok := a.linker.Provider(event.UserName); ok {
 			provider = p
 		} else {
 			provider = "other"

@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider/types"
+	"github.com/aws/smithy-go"
 )
 
 // Cognito provider names and attributes used by the link call.
@@ -99,6 +100,11 @@ func toNativeUser(u types.UserType) accountlink.NativeUser {
 }
 
 // Link attaches the federated identity (provider, subject) to the native user.
+//
+// The call is sent once (no SDK retry): a retry after a link that succeeded
+// server-side but whose answer was lost would fail and turn a link into
+// account_link_unavailable. Cognito's "already linked" answer (see
+// isAlreadyLinked) counts as linked for the same reason.
 func (d *Directory) Link(ctx context.Context, poolID, nativeUsername, provider, subject string) error {
 	_, err := d.api.AdminLinkProviderForUser(ctx, &cip.AdminLinkProviderForUserInput{
 		UserPoolId: aws.String(poolID),
@@ -111,9 +117,29 @@ func (d *Directory) Link(ctx context.Context, poolID, nativeUsername, provider, 
 			ProviderAttributeName:  aws.String(subjectAttributeName),
 			ProviderAttributeValue: aws.String(subject),
 		},
-	})
-	if err != nil {
+	}, noRetry)
+	if err != nil && !isAlreadyLinked(err) {
 		return fmt.Errorf("cognitodirectory: link provider: %w", err)
 	}
 	return nil
+}
+
+// noRetry limits one operation to a single attempt.
+func noRetry(o *cip.Options) { o.RetryMaxAttempts = 1 }
+
+// isAlreadyLinked reports Cognito's answer that the source identity is
+// already linked: an InvalidParameterException whose message says "already
+// linked". The match is deliberately narrow (one error code, one phrase) and
+// excludes a message naming another or a different user, which is not the
+// link this call asked for. The exact wording is not part of the API
+// contract; an unmatched answer stays a failure (account_link_unavailable,
+// the safe side).
+func isAlreadyLinked(err error) bool {
+	var apiErr smithy.APIError
+	if !errors.As(err, &apiErr) || apiErr.ErrorCode() != "InvalidParameterException" {
+		return false
+	}
+	msg := strings.ToLower(apiErr.ErrorMessage())
+	return strings.Contains(msg, "already linked") &&
+		!strings.Contains(msg, "another user") && !strings.Contains(msg, "different user")
 }

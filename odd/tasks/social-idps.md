@@ -33,6 +33,7 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
 | T1 Custom domain `auth.staging.peopleflow.tech` (ACM us-east-1, pool domain, Route 53 alias, `COGNITO_DOMAIN`) | S5, S8 | inline; user applies | `8d8b6ec3` (apply pending) |
 | T2 Google IdP (Terraform IdP + attribute mapping, client supported IdPs, switch, `AUTH_SOCIAL_GOOGLE`); user creates the Google OAuth client | S6, S7, S8 | inline; user applies | |
 | T3 PreSignUp linker Lambda (Go, TDD) + Makefile target + Terraform wiring/IAM — Risk: item 2 | S1–S3, S8 | worker + independent verify (PASS) | see Log L6 |
+| T3b Review follow-ups before enabling T3 (Log L7) | S1–S4, S8 | worker | see Log L8 |
 | T4 Frontend: retry notice after link on the callback; confirm social sign-up lands on onboarding | S4, S7 | inline | |
 | T5 LinkedIn IdP (OIDC, `email_verified` mapping) | S2, S6, S7 | inline; user applies | |
 | T6 Microsoft: research multi-tenant issuer with Cognito, then IdP | S6 | research, then inline | |
@@ -75,3 +76,19 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
   the trigger always passes through, no link); ListUsers matches email case-sensitively, so a provider email with
   different case than the stored native email passes through (safe, no link) — check during T4. Not verified until
   staging: real event username casing, `AdminLinkProviderForUser` with the native username, the callback error format.
+- **L7** T3 committed `4384170f` (+ `4d743ac3` ignore bare `tfplan`). Native review (lineage review-4a2084894c41e660,
+  lenses risk/resilience/reliability) APPROVED and acknowledged; 9 advisory findings, none blocking. T3b takes:
+  (a) R3/R4-timeout-budget: per-call deadlines from the remaining Lambda budget so the handler always returns its
+  static token before Cognito's 5 s limit; (b) R4-link-retry-not-idempotent: no SDK retry on
+  AdminLinkProviderForUser, and an "already linked to this native user" response counts as linked; (c)
+  R4-degraded-silent: one log line per invocation with outcome `degraded`; (d) R4-providers-unvalidated-in-tf:
+  Terraform validation of `cognito_link_providers` mirroring the binary rules, plus R1-002 warning that a provider
+  may be allow-listed only when its mapped `email_verified` proves ownership (multi-tenant Entra does not); (e)
+  R3-adapter-link-failure-coverage: adapter test for the link-failure path. Deferred: R1-001 pin pool id (single
+  pool today); R3-email-case-orphan handled in T4 (check frontend/native email normalization).
+- **L8** T3b done by gentle-ai-worker, L7 (a)–(e): per-call deadlines (invocation deadline − 500 ms → ErrUnavailable),
+  AdminLinkProviderForUser sent once with "already linked" (InvalidParameterException, narrow match) counted as linked,
+  degraded handler logs outcome `degraded` per invocation, Terraform validation of `cognito_link_providers` (also no
+  commas: the list is joined with ","), email_verified warning in variables.tf and README §9g, adapter link-failure
+  test. RED observed for (a)–(c); (e) passed first run (behavior already correct). identity 702 pass, cmd/presignup 22,
+  vet, build, archguard, terraform validate pass; go.mod unchanged. Confirm the real "already linked" wording in staging.

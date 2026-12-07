@@ -444,7 +444,16 @@ the existing account instead (`odd/tasks/social-idps.md` S1-S3):
   again with the provider and lands in the existing account (the frontend shows a retry notice). A Cognito API
   failure stops it with `account_link_unavailable` (a federated user created then could never be linked later).
 - Only provider names in `cognito_link_providers` (default `["Google"]`, the pool's IdP names) are linked. Logs
-  carry trigger source, provider and outcome only, never emails or user names.
+  carry trigger source, provider and outcome only, never emails or user names. Terraform validates the list with the
+  binary's rules (non-empty; names non-empty, trimmed, unique case-insensitively, no `_` or `,`, not `Cognito`).
+- **Allow-list a provider only when its mapped `email_verified` proves the user owns the email.** The link trusts that
+  claim; a provider whose verified flag does not prove ownership lets anyone with an account there take over the
+  native account with that email. Multi-tenant Microsoft Entra email claims do not prove ownership (any tenant can set
+  any email), so Microsoft stays out of the list unless its mapping is restricted to a verified claim (T6).
+- Every Cognito call is bounded by the invocation deadline minus 500 ms, so the function always answers before
+  Cognito's 5 s limit (`account_link_unavailable` when out of time). The link call is sent once (no SDK retry), and
+  Cognito's "already linked" answer counts as linked. A misconfigured function (bad env or AWS config) starts
+  degraded and logs outcome `degraded` per invocation.
 
 To enable (after the provider's IdP exists in the pool):
 

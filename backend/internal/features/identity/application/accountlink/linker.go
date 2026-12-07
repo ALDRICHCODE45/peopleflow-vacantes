@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 )
 
 // StatusConfirmed is Cognito's UserStatus of a confirmed native user.
@@ -26,6 +27,13 @@ const StatusConfirmed = "CONFIRMED"
 
 // TriggerExternalProvider is the PreSignUp trigger source of a federated sign-up.
 const TriggerExternalProvider = "PreSignUp_ExternalProvider"
+
+// SafetyMargin is kept free before the invocation deadline. Each directory
+// call must end SafetyMargin before the deadline of the context Decide gets
+// (in Lambda, the invocation deadline; Cognito allows the trigger 5 s), so
+// Decide has time to return its static error and the adapter to log before
+// the platform times the invocation out.
+const SafetyMargin = 500 * time.Millisecond
 
 // cognitoProvider is the reserved provider name of native users.
 const cognitoProvider = "Cognito"
@@ -50,6 +58,9 @@ const (
 	OutcomeAmbiguous        Outcome = "pass_ambiguous"
 	OutcomeLookupFailed     Outcome = "lookup_failed"
 	OutcomeLinkFailed       Outcome = "link_failed"
+	// OutcomeDegraded is logged by a misconfigured function, which decides
+	// nothing: federated sign-ups stop with ErrUnavailable, others pass.
+	OutcomeDegraded Outcome = "degraded"
 )
 
 // NativeUser is a user pool user found by email.
@@ -132,8 +143,46 @@ func (l *Linker) split(userName string) (provider, subject string, ok bool) {
 	return provider, subject, true
 }
 
+// callContext bounds one directory call to the deadline of ctx minus
+// SafetyMargin. A context without a deadline is returned unbounded. ok is
+// false when no budget is left; the call must then not be made.
+func callContext(ctx context.Context) (callCtx context.Context, cancel context.CancelFunc, ok bool) {
+	deadline, has := ctx.Deadline()
+	if !has {
+		return ctx, func() {}, ctx.Err() == nil
+	}
+	callCtx, cancel = context.WithDeadline(ctx, deadline.Add(-SafetyMargin))
+	if callCtx.Err() != nil {
+		cancel()
+		return nil, nil, false
+	}
+	return callCtx, cancel, true
+}
+
+// find and link run one bounded directory call each (callContext).
+func (l *Linker) find(ctx context.Context, poolID, email string) ([]NativeUser, error) {
+	callCtx, cancel, ok := callContext(ctx)
+	if !ok {
+		return nil, context.DeadlineExceeded
+	}
+	defer cancel()
+	return l.dir.FindByEmail(callCtx, poolID, email)
+}
+
+func (l *Linker) link(ctx context.Context, poolID, nativeUsername, provider, subject string) error {
+	callCtx, cancel, ok := callContext(ctx)
+	if !ok {
+		return context.DeadlineExceeded
+	}
+	defer cancel()
+	return l.dir.Link(callCtx, poolID, nativeUsername, provider, subject)
+}
+
 // Decide applies the rules to one PreSignUp request. A nil error means
-// Cognito continues the sign-up; ErrLinked and ErrUnavailable stop it.
+// Cognito continues the sign-up; ErrLinked and ErrUnavailable stop it. Each
+// directory call is bounded by the deadline of ctx minus SafetyMargin; one
+// that runs out of budget (or would start without any) is a failure, so
+// ErrUnavailable is returned before the deadline.
 func (l *Linker) Decide(ctx context.Context, req Request) (Outcome, error) {
 	if req.TriggerSource != TriggerExternalProvider {
 		return OutcomeNotExternal, nil
@@ -148,7 +197,7 @@ func (l *Linker) Decide(ctx context.Context, req Request) (Outcome, error) {
 		return OutcomeUnknownProvider, nil
 	}
 
-	users, err := l.dir.FindByEmail(ctx, req.UserPoolID, req.Email)
+	users, err := l.find(ctx, req.UserPoolID, req.Email)
 	if err != nil {
 		return OutcomeLookupFailed, ErrUnavailable
 	}
@@ -166,7 +215,7 @@ func (l *Linker) Decide(ctx context.Context, req Request) (Outcome, error) {
 		return OutcomeAmbiguous, nil
 	}
 
-	if err := l.dir.Link(ctx, req.UserPoolID, match[0].Username, provider, subject); err != nil {
+	if err := l.link(ctx, req.UserPoolID, match[0].Username, provider, subject); err != nil {
 		return OutcomeLinkFailed, ErrUnavailable
 	}
 	return OutcomeLinked, ErrLinked
