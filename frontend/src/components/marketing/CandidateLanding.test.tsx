@@ -58,15 +58,15 @@ describe("candidate marketing landing", () => {
     expect(container.textContent).not.toMatch(/empleo garantizado|contratación garantizada|miles de empresas|matching con IA/i);
   });
 
-  it("keeps footer links real and future actions enabled, inert and clearly labelled", () => {
+  it("keeps every footer link real and renders no inert placeholder action", () => {
     const { container } = render(<CandidateFooter />);
     expect(screen.getByRole("link", { name: "Para empresas" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Ingresar a mi perfil" })).toHaveAttribute("href", "/candidato/login");
     expect(screen.getByRole("link", { name: "PeopleFlow" })).toHaveAttribute("href", "/candidatos");
-    for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^(\/vacantes|\/candidato\/login|\/candidatos|\/|#soluciones|#producto|#empezar)$/);
-    for (const button of screen.getAllByRole("button")) {
-      expect(button).toBeEnabled();
-      expect(button).toHaveAccessibleName(/próximamente/);
-    }
+    expect(screen.getByRole("link", { name: "Aviso de privacidad" })).toHaveAttribute("href", "/aviso-de-privacidad");
+    expect(screen.getByRole("link", { name: "Términos" })).toHaveAttribute("href", "/terminos");
+    for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^(\/vacantes|\/candidato\/login|\/candidatos|\/|\/aviso-de-privacidad|\/terminos|#soluciones|#producto|#empezar)$/);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByText("Cookies")).toBeNull();
   });
 });
