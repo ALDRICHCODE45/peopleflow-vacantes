@@ -109,6 +109,19 @@ resource "aws_cognito_user_pool_domain" "this" {
   user_pool_id = aws_cognito_user_pool.this.id
 }
 
+# Optional custom OAuth domain (e.g. auth.<domain>), next to the prefix domain:
+# a user pool holds one of each, so the prefix keeps working while the frontend
+# switches over. Identity providers redirect to <custom_domain>/oauth2/idpresponse.
+# Cognito requires an ACM certificate in us-east-1 and an A record on the parent
+# domain at creation time (the caller provides both).
+resource "aws_cognito_user_pool_domain" "custom" {
+  count = var.custom_domain != "" ? 1 : 0
+
+  domain          = var.custom_domain
+  certificate_arn = var.custom_domain_certificate_arn
+  user_pool_id    = aws_cognito_user_pool.this.id
+}
+
 resource "aws_cognito_user_pool_client" "web" {
   name         = "${var.name}-web"
   user_pool_id = aws_cognito_user_pool.this.id

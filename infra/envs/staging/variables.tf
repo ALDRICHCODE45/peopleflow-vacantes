@@ -147,6 +147,12 @@ variable "cognito_domain_prefix" {
   default     = "peopleflow-staging"
 }
 
+variable "cognito_custom_domain_enabled" {
+  description = "Custom OAuth domain auth.<domain_name> on the user pool (social providers redirect to https://auth.<domain_name>/oauth2/idpresponse). Also creates the placeholder A record on domain_name that Cognito requires. COGNITO_DOMAIN switches to it; redeploy the frontend. infra/README.md §9f."
+  type        = bool
+  default     = false
+}
+
 # --- Email (SES) ---------------------------------------------------------------
 
 variable "enable_ses_sending" {

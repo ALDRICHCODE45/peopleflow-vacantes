@@ -415,6 +415,22 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
   (`source_code_hash` changes: function code update only). Rollback: `cognito_custom_message_enabled = false`
   + apply (removes `lambda_config` in place, deletes the function; the pool falls back to the Spanish template).
 
+### 9f. Custom OAuth domain (`auth.staging.peopleflow.tech`)
+
+Social sign-in (`odd/tasks/social-idps.md`) sends users from the provider back to Cognito at
+`https://<oauth domain>/oauth2/idpresponse`; that URL is registered in every provider console, so it uses our domain
+instead of the `amazoncognito.com` prefix.
+
+- `cognito_custom_domain_enabled = true` creates `auth.<domain_name>` on the user pool with the existing wildcard
+  certificate (Cognito only accepts ACM certificates in us-east-1, staging's region), a Route 53 alias to the
+  CloudFront distribution Cognito manages, and a placeholder A record (`198.51.100.1`, TEST-NET) on `domain_name`:
+  Cognito refuses a custom domain whose parent has no A record. The prefix domain stays (a pool holds one of each).
+- The plan adds resources only: the user pool and the web client are untouched. The domain takes up to ~15 minutes
+  (CloudFront) before `https://auth.staging.peopleflow.tech/oauth2/authorize` answers.
+- `COGNITO_DOMAIN` of the frontend switches to the custom domain: start a new Amplify build so the environment
+  change reaches the app. Password sign-in is not affected (it uses the Cognito API, not the domain).
+- Rollback: `false` + apply (deletes the domain and both records; `COGNITO_DOMAIN` back to the prefix).
+
 ## Open TODOs
 
 - **DSN**: the composed-DSN secret is a manual step (§4). Alternative: the API builds the DSN from parts

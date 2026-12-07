@@ -8,6 +8,23 @@ variable "domain_prefix" {
   type        = string
 }
 
+variable "custom_domain" {
+  description = "Custom OAuth domain, e.g. auth.staging.example.com. Empty = prefix domain only. Needs custom_domain_certificate_arn and an A record on the parent domain."
+  type        = string
+  default     = ""
+}
+
+variable "custom_domain_certificate_arn" {
+  description = "ACM certificate ARN in us-east-1 covering custom_domain (required when custom_domain is set)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.custom_domain_certificate_arn == "" || startswith(var.custom_domain_certificate_arn, "arn:aws:acm:us-east-1:")
+    error_message = "Cognito custom domains only accept ACM certificates in us-east-1."
+  }
+}
+
 variable "app_url" {
   description = "Frontend origin, e.g. https://app.<domain>; callback/logout URLs derive from it."
   type        = string

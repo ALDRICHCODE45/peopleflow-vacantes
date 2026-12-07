@@ -20,6 +20,7 @@ api_desired_count = 0
 api_image_tag     = "bootstrap"
 
 cognito_domain_prefix = "peopleflow-staging"
+# cognito_custom_domain_enabled = true   # OAuth domain auth.staging.peopleflow.tech (social sign-in redirect URI)
 
 # true once you export TF_VAR_amplify_github_access_token for the creating apply.
 enable_amplify = false
