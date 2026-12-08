@@ -30,7 +30,7 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
 
 | ID | Specs | Route | Commit |
 |----|-------|-------|--------|
-| T1 Custom domain `auth.staging.peopleflow.tech` (ACM us-east-1, pool domain, Route 53 alias, `COGNITO_DOMAIN`) | S5, S8 | inline; user applies | `8d8b6ec3` (apply pending) |
+| T1 Custom domain `auth.staging.peopleflow.tech` (ACM us-east-1, pool domain, Route 53 alias, `COGNITO_DOMAIN`) | S5, S8 | inline; user applies | `8d8b6ec3` (applied, verified L9) |
 | T2 Google IdP (Terraform IdP + attribute mapping, client supported IdPs, switch, `AUTH_SOCIAL_GOOGLE`); user creates the Google OAuth client | S6, S7, S8 | inline; user applies | |
 | T3 PreSignUp linker Lambda (Go, TDD) + Makefile target + Terraform wiring/IAM — Risk: item 2 | S1–S3, S8 | worker + independent verify (PASS) | see Log L6 |
 | T3b Review follow-ups before enabling T3 (Log L7) | S1–S4, S8 | worker | see Log L8 |
@@ -92,3 +92,9 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
   commas: the list is joined with ","), email_verified warning in variables.tf and README §9g, adapter link-failure
   test. RED observed for (a)–(c); (e) passed first run (behavior already correct). identity 702 pass, cmd/presignup 22,
   vet, build, archguard, terraform validate pass; go.mod unchanged. Confirm the real "already linked" wording in staging.
+- **L9** T1 verified live (2026-12-06): user applied, Amplify redeployed (d7f99a4d), employer created with a real
+  inbox (RFC EKU9003173C9), password login/logout OK, `https://auth.staging.peopleflow.tech/oauth2/authorize` serves
+  the Cognito login for the web client. T2 starts: user creates the Google OAuth client.
+- **L10** (user, 2026-12-08): «No, no tenemos, esto lo dejamos pausado mientras tanto..» — no Google Workspace; T2 paused
+  until there is a company-owned Google account for the Cloud project (recommended: Workspace admin account or a
+  dedicated PeopleFlow Gmail with 2FA, plus a second project Owner). T4 (frontend notice) can proceed without it.
