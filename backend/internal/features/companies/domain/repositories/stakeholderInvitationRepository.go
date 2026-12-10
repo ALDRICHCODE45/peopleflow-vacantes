@@ -19,7 +19,8 @@ type StakeholderInvitationRepository interface {
 	// Revoke revokes a pending invitation of the company; anything else is a
 	// no-op without error (idempotent).
 	Revoke(ctx context.Context, companyID, actor, id uuid.UUID, now time.Time) error
-	// Accept turns the invitation into a stakeholder membership of userID, or
+	// Accept turns the invitation into a membership of userID with the
+	// invitation's role (stakeholder or recruiter), or
 	// recognizes the replay of an accept by the same user.
 	Accept(ctx context.Context, userID uuid.UUID, tokenHash []byte, now time.Time) (entities.StakeholderAcceptance, error)
 }
