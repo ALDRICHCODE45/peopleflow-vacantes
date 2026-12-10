@@ -183,7 +183,7 @@ test.describe("minimal public root", () => {
     }
 
     // The marketing header owns exactly one Ingresar menu trigger and one
-    // persisted theme toggle; the primary CTA stays a non-operational link.
+    // persisted theme toggle; the primary CTA opens the employer sign-up.
     const nav = page.locator("#nav");
     await expect(
       nav.getByRole("button", { name: "Ingresar", exact: true }),
@@ -193,7 +193,7 @@ test.describe("minimal public root", () => {
     await expect(themeButtons).toHaveAttribute("data-pf-theme-toggle", "");
     await expect(
       nav.getByRole("link", { name: "Empezar gratis", exact: true }),
-    ).toHaveAttribute("href", "#empezar");
+    ).toHaveAttribute("href", "/empresa/registro");
   });
 });
 
@@ -211,7 +211,6 @@ const NAV_LINK_DESTINATIONS = [
 const NAV_HASH_DESTINATIONS = [
   ["Producto", "producto"],
   ["Soluciones", "soluciones"],
-  ["Empezar gratis", "empezar"],
 ] as const;
 
 test.describe("floating marketing navbar", () => {
@@ -279,7 +278,7 @@ test.describe("floating marketing navbar", () => {
     const nav = page.locator("#nav");
     await expect(
       nav.getByRole("link", { name: "Empezar gratis", exact: true }),
-    ).toHaveAttribute("href", "#empezar");
+    ).toHaveAttribute("href", "/empresa/registro");
 
     for (const [label, id] of NAV_HASH_DESTINATIONS) {
       await page.evaluate(() => window.scrollTo(0, 0));

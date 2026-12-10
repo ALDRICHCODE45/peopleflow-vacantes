@@ -246,13 +246,13 @@ describe("PeopleFlowNavbar marketing mode", () => {
     });
   });
 
-  it("points the Empezar gratis primary CTA at the closing section", () => {
+  it("points the Empezar gratis primary CTA at the employer sign-up", () => {
     stubMatchMedia();
     renderMarketingNavbar();
     const header = document.querySelector("header")!;
     const cta = findHeaderLink(header, "Empezar gratis");
     expect(cta).toBeDefined();
-    expect(cta).toHaveAttribute("href", "#empezar");
+    expect(cta).toHaveAttribute("href", "/empresa/registro");
   });
 
   it("orders the header actions Ingresar menu, theme toggle, then Empezar gratis", () => {
@@ -411,7 +411,7 @@ describe("PeopleFlowNavbar marketing mobile menu", () => {
       expect(scoped.getByRole("link", { name: /vacantes/i })).toHaveAttribute("href", "/vacantes");
       expect(scoped.getByRole("link", { name: /producto/i })).toHaveAttribute("href", "#producto");
       expect(scoped.getByRole("link", { name: /soluciones/i })).toHaveAttribute("href", "#soluciones");
-      expect(scoped.getByRole("link", { name: /empezar gratis/i })).toHaveAttribute("href", "#empezar");
+      expect(scoped.getByRole("link", { name: /empezar gratis/i })).toHaveAttribute("href", "/empresa/registro");
       expect(scoped.getByRole("button", { name: /cambiar tema/i })).toHaveAttribute("data-pf-theme-toggle");
     });
   });
