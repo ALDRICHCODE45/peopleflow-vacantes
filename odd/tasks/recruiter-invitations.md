@@ -23,8 +23,8 @@ partners demo on 2026-12-11 (staging).
 
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 Backend: migration 00071 `role`, queries/sqlc, entity, service, repository, handler, audit; tests first — Risk: item 2 | S1–S5 | inline + independent verify | |
-| T2 Backend docs: contract `stakeholder-metrics-v1.md` §1.3, `backend/docs/stakeholder-invitations.md` | S1–S3 | inline | |
+| T1 Backend: migration 00071 `role`, queries/sqlc, entity, service, repository, handler, audit; tests first — Risk: item 2 | S1–S5 | inline + independent verify | `f10b136b` (one slice: 839 lines incl. tests, docs, sqlc output) |
+| T2 Backend docs: contract `stakeholder-metrics-v1.md` §1.3, `backend/docs/stakeholder-invitations.md` | S1–S3 | inline | `f10b136b` |
 | T3 Frontend (other session) | S6 | frontend session | |
 
 ## Log
