@@ -22,8 +22,9 @@ function SignOut({ area }: { area: "candidate" | "employer" }) {
 function NoSession({ token }: { token: string }) {
   // The token rides only in the login callback; the employer login accepts this same-site path (§1.3).
   const login = `/empresa/login?callbackUrl=${encodeURIComponent(`${INVITATION_PATH}/${token}`)}`;
-  return <StateCard icon={LogIn} tone="info" title="Te invitaron a PeopleFlow como stakeholder"
-    description="Verás Métricas y los documentos de las vacantes (solo lectura). Inicia sesión o crea una cuenta de empresa para aceptar. Al terminar volverás aquí y la invitación se confirmará sola."
+  // The role is unknown until the API accepts the token (S6c), so this copy names none.
+  return <StateCard icon={LogIn} tone="info" title="Te invitaron a unirte a una empresa en PeopleFlow"
+    description="Inicia sesión o crea una cuenta de empresa para aceptar. Al terminar volverás aquí y la invitación se confirmará sola."
     primaryAction={{ label: "Iniciar sesión", href: login }} />;
 }
 
@@ -95,7 +96,7 @@ export function AcceptOutcomePage({ outcome }: { outcome: AcceptOutcome | null }
     return () => clearTimeout(timer);
   }, [pending, membership?.reload]);
   if (outcome === "unido") {
-    // The query string proves nothing: the welcome shows only when the membership really is a stakeholder.
+    // The query string proves nothing: the welcome shows only when the membership really is a stakeholder or a recruiter.
     if (pending && slow) return <StateCard icon={CircleAlert} tone="error" title="No pudimos confirmar tu acceso"
       description="Si ya aceptaste la invitación, reintentar no repite nada."
       primaryAction={{ label: "Reintentar", onClick: () => { setSlow(false); void membership?.reload(); } }} />;
@@ -103,6 +104,10 @@ export function AcceptOutcomePage({ outcome }: { outcome: AcceptOutcome | null }
     if (state?.kind === "exists" && state.role === "stakeholder") return <StateCard icon={CircleCheck} tone="info" title={`Te uniste a ${state.company.name}`}
       description="Ves Métricas y los documentos de las vacantes (solo lectura). Puedes ver nombres de candidatos en el detalle; cada consulta queda registrada."
       primaryAction={{ label: "Ver métricas", href: STAKEHOLDER_HOME }} />;
+    // S6d: a recruiter starts with no assigned vacancies, so the dashboard explains the rest.
+    if (state?.kind === "exists" && state.role === "recruiter") return <StateCard icon={CircleCheck} tone="info" title={`Te uniste a ${state.company.name}`}
+      description="Tu acceso está listo; verás las vacantes cuando te asignen a una."
+      primaryAction={{ label: "Ir al dashboard", href: "/empresa/dashboard" }} />;
   }
   if (outcome === "invalida") return <StateCard icon={Hourglass} tone="empty" title="Este enlace ya no es válido"
     description="Puede haber vencido, haberse revocado o ya se usó. Pide a quien te invitó un enlace nuevo."
@@ -121,6 +126,6 @@ export function AcceptOutcomePage({ outcome }: { outcome: AcceptOutcome | null }
     <SignOut area="employer" />
   </StateCard>;
   return <StateCard icon={Link2} tone="empty" title="Abre tu enlace de invitación"
-    description="Para unirte como stakeholder necesitas el enlace que te envió la persona dueña de la cuenta."
+    description="Para unirte a una empresa necesitas el enlace que te envió la persona dueña de la cuenta."
     primaryAction={{ label: "Ir al inicio", href: "/" }} />;
 }

@@ -21,10 +21,11 @@ const mount = (ui: React.ReactNode, identity = signedIn) => render(<IdentityCont
 beforeEach(() => { vi.resetAllMocks(); mocks.loadCompany.mockReturnValue(new Promise(() => {})); });
 afterEach(cleanup);
 
-it("asks a visitor to sign in as an employer, keeping the token only in the login callback", () => {
+it("S6c: asks a visitor to sign in as an employer with role-neutral copy, keeping the token only in the login callback", () => {
   mount(<AcceptInvitationPage token={urlToken} />, visitor);
-  expect(screen.getByRole("heading", { name: "Te invitaron a PeopleFlow como stakeholder" })).toBeInTheDocument();
-  expect(screen.getByText("Verás Métricas y los documentos de las vacantes (solo lectura). Inicia sesión o crea una cuenta de empresa para aceptar. Al terminar volverás aquí y la invitación se confirmará sola.")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Te invitaron a unirte a una empresa en PeopleFlow" })).toBeInTheDocument();
+  expect(screen.getByText("Inicia sesión o crea una cuenta de empresa para aceptar. Al terminar volverás aquí y la invitación se confirmará sola.")).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/stakeholder|reclutador/i);
   expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", `/empresa/login?callbackUrl=${encodeURIComponent(`/empresa/invitacion/${urlToken}`)}`);
   expect(mocks.accept).not.toHaveBeenCalled();
   expect(mocks.replace).not.toHaveBeenCalled();
@@ -37,7 +38,7 @@ it("confirms on the server once, then leaves the token URL for the joined outcom
   mount(<AcceptInvitationPage token={urlToken} />);
   expect(screen.getByRole("heading", { name: "Confirmando tu invitación…" })).toBeInTheDocument();
   expect(screen.getByText("Esto tarda unos segundos.")).toBeInTheDocument();
-  await act(async () => resolve({ ok: true, companyId, memberId }));
+  await act(async () => resolve({ ok: true, companyId, memberId, role: "stakeholder" }));
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith("/empresa/invitacion?estado=unido"));
   expect(mocks.accept).toHaveBeenCalledExactlyOnceWith(urlToken);
   expect(mocks.loadCompany).toHaveBeenCalledTimes(2);
@@ -46,7 +47,7 @@ it("confirms on the server once, then leaves the token URL for the joined outcom
 it("re-reads the membership before leaving for the joined outcome, so the welcome needs no page reload", async () => {
   let reread!: (value: unknown) => void;
   mocks.loadCompany.mockResolvedValueOnce({ kind: "none", industries: [] }).mockReturnValueOnce(new Promise(done => { reread = done; }));
-  mocks.accept.mockResolvedValue({ ok: true, companyId, memberId });
+  mocks.accept.mockResolvedValue({ ok: true, companyId, memberId, role: "stakeholder" });
   let navigate!: (path: string) => void;
   function Frame() {
     const [path, setPath] = React.useState<string | null>(null);
@@ -68,7 +69,7 @@ it("re-reads the membership before leaving for the joined outcome, so the welcom
 it("leaves for the joined outcome even when the membership re-read never answers", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    mocks.accept.mockResolvedValue({ ok: true, companyId, memberId });
+    mocks.accept.mockResolvedValue({ ok: true, companyId, memberId, role: "stakeholder" });
     mount(<AcceptInvitationPage token={urlToken} />);
     await waitFor(() => expect(mocks.loadCompany).toHaveBeenCalledTimes(2));
     await act(async () => { vi.advanceTimersByTime(MEMBERSHIP_WAIT_MS); });
@@ -105,7 +106,7 @@ it.each([
 
 it("keeps the token for a safe retry when the confirmation gets no answer", async () => {
   mocks.loadCompany.mockResolvedValue({ kind: "none", industries: [] });
-  mocks.accept.mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} }).mockResolvedValueOnce({ ok: true, companyId, memberId });
+  mocks.accept.mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} }).mockResolvedValueOnce({ ok: true, companyId, memberId, role: "stakeholder" });
   const user = userEvent.setup();
   mount(<AcceptInvitationPage token={urlToken} />);
   expect(await screen.findByRole("heading", { name: "No pudimos confirmar tu invitación" })).toBeInTheDocument();
@@ -163,7 +164,7 @@ it.each([
   ["invalida", "Este enlace ya no es válido", "Puede haber vencido, haberse revocado o ya se usó. Pide a quien te invitó un enlace nuevo.", ["Ir al inicio"]],
   ["cuenta-candidato", "Este enlace es para cuentas de empresa", "Entraste con una cuenta de candidato. Cierra sesión, entra con una cuenta de empresa (o crea una) y vuelve a abrir el enlace que te enviaron.", ["Cerrar sesión"]],
   ["ya-miembro", "Ya perteneces a una empresa", "Tu cuenta ya es parte de otra empresa y solo puede pertenecer a una. Para aceptar esta invitación, usa otra cuenta de empresa.", ["Ir a mi empresa", "Cerrar sesión"]],
-  [null, "Abre tu enlace de invitación", "Para unirte como stakeholder necesitas el enlace que te envió la persona dueña de la cuenta.", ["Ir al inicio"]],
+  [null, "Abre tu enlace de invitación", "Para unirte a una empresa necesitas el enlace que te envió la persona dueña de la cuenta.", ["Ir al inicio"]],
 ] as const)("explains the %s outcome with its way out", (outcome, title, description, actions) => {
   mount(<AcceptOutcomePage outcome={outcome} />);
   expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
@@ -176,4 +177,20 @@ it("lines «Cerrar sesión» up under the primary action at full width on phones
   const bar = screen.getByRole("button", { name: "Cerrar sesión" }).closest("[data-pf-action-bar-actions]")!;
   expect(bar.parentElement?.parentElement).toHaveClass("[&>[data-pf-action-bar]]:w-full");
   expect(bar.parentElement?.parentElement).toHaveClass("flex", "w-full", "justify-center", "[&_[data-pf-action-bar-actions]]:w-full");
+});
+
+it("S6d: welcomes a recruiter to its company with the way to the dashboard", async () => {
+  mocks.loadCompany.mockResolvedValue({ kind: "exists", company, role: "recruiter", industryLabel: "Tec", canViewTalentBase: false, canViewMetrics: false });
+  mount(<AcceptOutcomePage outcome="unido" />);
+  expect(await screen.findByRole("heading", { name: "Te uniste a Talentia Consultores" })).toBeInTheDocument();
+  expect(screen.getByText("Tu acceso está listo; verás las vacantes cuando te asignen a una.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Ir al dashboard" })).toHaveAttribute("href", "/empresa/dashboard");
+  expect(screen.queryByRole("link", { name: "Ver métricas" })).toBeNull();
+});
+
+it("S6d: a recruiter who accepts leaves the token URL for the joined outcome too", async () => {
+  mocks.loadCompany.mockResolvedValue({ kind: "none", industries: [] });
+  mocks.accept.mockResolvedValue({ ok: true, companyId, memberId, role: "recruiter" });
+  mount(<AcceptInvitationPage token={urlToken} />);
+  await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith("/empresa/invitacion?estado=unido"));
 });

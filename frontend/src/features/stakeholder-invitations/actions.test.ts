@@ -91,7 +91,7 @@ it("answers unauthenticated without a request when there is no session", async (
 
 it("accepts by posting the token in the body, never in the URL", async () => {
   fetchMock.mockResolvedValue(Response.json(acceptBody));
-  expect(await acceptStakeholderInvitationAction(urlToken)).toEqual({ ok: true, companyId, memberId });
+  expect(await acceptStakeholderInvitationAction(urlToken)).toEqual({ ok: true, companyId, memberId, role: "stakeholder" });
   const { url, init } = call();
   expect(url).toBe("https://api.example.test/v2/me/stakeholder-invitations/accept");
   expect(url).not.toContain(urlToken);
@@ -122,8 +122,15 @@ it.each([
   expect(JSON.stringify(result)).not.toContain("private backend message");
 });
 
-it("rejects an accept body with another role", async () => {
-  fetchMock.mockResolvedValue(Response.json({ ...acceptBody, role: "recruiter" }));
+it("S6b: returns the accepted role, recruiter as sent and stakeholder when the old backend omits it", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ...acceptBody, role: "recruiter" }));
+  expect(await acceptStakeholderInvitationAction(urlToken)).toEqual({ ok: true, companyId, memberId, role: "recruiter" });
+  fetchMock.mockResolvedValueOnce(Response.json({ company_id: companyId, member_id: memberId }));
+  expect(await acceptStakeholderInvitationAction(urlToken)).toEqual({ ok: true, companyId, memberId, role: "stakeholder" });
+});
+
+it("rejects an accept body with a role outside the invitation roles", async () => {
+  fetchMock.mockResolvedValue(Response.json({ ...acceptBody, role: "owner" }));
   expect(await acceptStakeholderInvitationAction(urlToken)).toMatchObject({ ok: false, reason: "unrecognized_response" });
 });
 
@@ -167,4 +174,29 @@ it("D11: maps the backend 400 validation_error on the note field to «invalid_no
   expect(JSON.stringify(result)).not.toContain("private backend message");
   fetchMock.mockResolvedValueOnce(Response.json({ error: "m", code: "validation_error", fields: [{ field: "other", code: "invalid" }] }, { status: 400 }));
   expect(await createStakeholderInvitationAction({ note: "x" })).toMatchObject({ ok: false, reason: "unrecognized_response" });
+});
+
+it("S6a: sends {role:\"recruiter\"} (and {note, role} with a note) and returns the role from the 201", async () => {
+  fetchMock.mockImplementation(async () => Response.json(createdInvitation({ role: "recruiter" }), { status: 201 }));
+  expect(await createStakeholderInvitationAction({ role: "recruiter" })).toEqual({ ok: true, invitation: createdInvitation({ role: "recruiter" }) });
+  expect(call(0).init).toMatchObject({ method: "POST", body: JSON.stringify({ role: "recruiter" }) });
+  await createStakeholderInvitationAction({ note: "  Para Ana ", role: "recruiter" });
+  expect(call(1).init.body).toBe(JSON.stringify({ note: "Para Ana", role: "recruiter" }));
+});
+it("S6a: the stakeholder role sends exactly what it sends today (no body, or {note}) so the old backend keeps working", async () => {
+  fetchMock.mockImplementation(async () => Response.json(createdInvitation({ role: "stakeholder" }), { status: 201 }));
+  expect(await createStakeholderInvitationAction({ role: "stakeholder" })).toMatchObject({ ok: true, invitation: { role: "stakeholder" } });
+  expect(call(0).init.body).toBeUndefined();
+  await createStakeholderInvitationAction({ role: "stakeholder", note: "Para Luis" });
+  expect(call(1).init.body).toBe(JSON.stringify({ note: "Para Luis" }));
+});
+it.each(["owner", "", "Recruiter"])("S6a: refuses the unknown role %j before any request", async role => {
+  expect(await createStakeholderInvitationAction({ role } as never)).toEqual({ ok: false, reason: "invalid_request", reference: {} });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+it("S6b: decodes list items with role recruiter, absent or null", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [pendingInvitation({ role: "recruiter" }), pendingInvitation(), { ...pendingInvitation(), role: null }] }));
+  expect(await listStakeholderInvitationsAction()).toEqual({ ok: true, items: [pendingInvitation({ role: "recruiter" }), pendingInvitation(), pendingInvitation({ role: null })] });
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [{ ...pendingInvitation(), role: "owner" }] }));
+  expect(await listStakeholderInvitationsAction()).toMatchObject({ ok: false, reason: "unrecognized_response" });
 });

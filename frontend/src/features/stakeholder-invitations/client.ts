@@ -1,7 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { requestJson, type RequestJsonError } from "@/lib/api/server";
-import { acceptedSchema, createdInvitationSchema, errorEnvelopeSchema, pendingListSchema, type Accepted, type CreatedInvitation, type PendingInvitation } from "./model";
+import { acceptedSchema, createdInvitationSchema, errorEnvelopeSchema, pendingListSchema, type Accepted, type CreatedInvitation, type InvitationRole, type PendingInvitation } from "./model";
 
 const OWNER_PATH = "/v2/me/company/stakeholder-invitations";
 const ACCEPT_PATH = "/v2/me/stakeholder-invitations/accept";
@@ -25,9 +25,14 @@ async function call<T>(token: string, path: string, schema: z.ZodType<T, z.ZodTy
 const noteRejected = (envelope: Record<string, unknown>) => envelope.code === "validation_error" && Array.isArray(envelope.fields)
   && envelope.fields.some(field => typeof field === "object" && field !== null && (field as { field?: unknown }).field === "note");
 
-/** No `note` sends no body at all, as before; with one, `{ note }` (already validated by the action). */
-export const createInvitation = (token: string, note?: string): Promise<InvitationClientResult<CreatedInvitation>> =>
-  call(token, OWNER_PATH, createdInvitationSchema, "POST", 201, note === undefined ? undefined : { note });
+/**
+ * No `note` sends no body at all, as before; with one, `{ note }` (already validated by the action). `role` rides only
+ * for a recruiter: a stakeholder sends exactly what it sent before, so the previous backend keeps working (S6a).
+ */
+export function createInvitation(token: string, note?: string, role: InvitationRole = "stakeholder"): Promise<InvitationClientResult<CreatedInvitation>> {
+  const body = { ...(note === undefined ? {} : { note }), ...(role === "recruiter" ? { role } : {}) };
+  return call(token, OWNER_PATH, createdInvitationSchema, "POST", 201, Object.keys(body).length === 0 ? undefined : body);
+}
 export const listInvitations = async (token: string): Promise<InvitationClientResult<PendingInvitation[]>> => {
   const result = await call(token, OWNER_PATH, pendingListSchema, "GET", 200);
   return result.ok ? { ok: true, data: result.data.items } : result;

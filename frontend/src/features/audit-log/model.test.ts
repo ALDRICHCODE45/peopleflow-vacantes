@@ -70,6 +70,13 @@ describe("labels (contract Annex)", () => {
     expect(eventLabel("StakeholderInvitationCreated")).toBe("Invitó a un stakeholder");
     expect(eventLabel("StakeholderInvitationRevoked")).toBe("Revocó una invitación de stakeholder");
     expect(eventLabel("StakeholderInvitationAccepted")).toBe("Aceptó una invitación de stakeholder");
+    // S6e: the invitation role rides in metadata.role; absent or anything else keeps the stakeholder label.
+    expect(eventLabel("StakeholderInvitationCreated", { role: "recruiter" })).toBe("Invitó a un reclutador");
+    expect(eventLabel("StakeholderInvitationAccepted", { role: "recruiter" })).toBe("Aceptó una invitación de reclutador");
+    expect(eventLabel("StakeholderInvitationCreated", { role: "stakeholder" })).toBe("Invitó a un stakeholder");
+    expect(eventLabel("StakeholderInvitationAccepted", {})).toBe("Aceptó una invitación de stakeholder");
+    expect(eventLabel("StakeholderInvitationCreated", { role: null })).toBe("Invitó a un stakeholder");
+    expect(eventLabel("SessionStarted", { role: "recruiter" })).toBe("Inició sesión");
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "StakeholderInvitationAccepted", category: "members" });
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "MetricsDetailExported", category: "sensitive_read" });
     // Embedded auth v1 D4 (backend 248d8846): self-service employer onboarding, members, after the stakeholder events.

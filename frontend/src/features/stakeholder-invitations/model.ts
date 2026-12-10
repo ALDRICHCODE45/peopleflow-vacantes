@@ -11,13 +11,23 @@ const instant = z.string().datetime({ offset: true });
 const TOKEN = /^[A-Za-z0-9_-]+$/;
 const MAX_TOKEN_LENGTH = 256;
 
+/** Who the link makes the invitee (S6a): a missing or null role is a stakeholder, the only role the previous backend knew. */
+export const INVITATION_ROLES = ["stakeholder", "recruiter"] as const;
+export type InvitationRole = (typeof INVITATION_ROLES)[number];
+export const isInvitationRole = (value: unknown): value is InvitationRole => (INVITATION_ROLES as readonly unknown[]).includes(value);
+export const invitationRole = (invitation: { role?: InvitationRole | null }): InvitationRole => invitation.role ?? "stakeholder";
+const ROLE_LABELS: Record<InvitationRole, string> = { stakeholder: "Stakeholder", recruiter: "Reclutador" };
+export const roleLabel = (role: InvitationRole): string => ROLE_LABELS[role];
+
 /** Optional «Para quién es» label (D11): `string | null` from the new backend, absent from the previous one. */
 const note = z.string().nullable().optional();
-export const createdInvitationSchema = z.object({ id: uuid, url_token: z.string().min(16).max(MAX_TOKEN_LENGTH).regex(TOKEN), expires_at: instant, created_at: instant, note }).strict();
+/** No default: absent stays absent, so today's shapes decode unchanged (S6b); read it through `invitationRole`. */
+const role = z.enum(INVITATION_ROLES).nullable().optional();
+export const createdInvitationSchema = z.object({ id: uuid, url_token: z.string().min(16).max(MAX_TOKEN_LENGTH).regex(TOKEN), expires_at: instant, created_at: instant, note, role }).strict();
 // `created_by` is the owner's user id (backend 280d75bf); the name comes from the members list.
-export const pendingInvitationSchema = z.object({ id: uuid, created_at: instant, created_by: uuid, expires_at: instant, note }).strict();
+export const pendingInvitationSchema = z.object({ id: uuid, created_at: instant, created_by: uuid, expires_at: instant, note, role }).strict();
 export const pendingListSchema = z.object({ items: z.array(pendingInvitationSchema) }).strict();
-export const acceptedSchema = z.object({ company_id: uuid, member_id: uuid, role: z.literal("stakeholder") }).strict();
+export const acceptedSchema = z.object({ company_id: uuid, member_id: uuid, role: z.enum(INVITATION_ROLES).optional().default("stakeholder") }).strict();
 export const errorEnvelopeSchema = z.object({ error: z.string(), code: z.string() }).passthrough();
 
 export type CreatedInvitation = z.infer<typeof createdInvitationSchema>;
@@ -35,7 +45,7 @@ export type ListInvitationsResult = { ok: true; items: PendingInvitation[] } | I
 export type RevokeInvitationResult = { ok: true } | InvitationFailure;
 /** One code for unknown, expired, revoked or used-by-someone-else tokens: the page never tells them apart. */
 export type AcceptFailureReason = "invitation_invalid" | "candidate_account" | "already_company_member" | "unauthenticated" | "server_error" | "no_response" | "unrecognized_response";
-export type AcceptInvitationResult = { ok: true; companyId: string; memberId: string } | { ok: false; reason: AcceptFailureReason; reference: Reference };
+export type AcceptInvitationResult = { ok: true; companyId: string; memberId: string; role: InvitationRole } | { ok: false; reason: AcceptFailureReason; reference: Reference };
 
 /** Token-free outcomes the accept page redirects to (`/empresa/invitacion?estado=…`). */
 export const ACCEPT_OUTCOMES = ["unido", "invalida", "cuenta-candidato", "ya-miembro", "cuenta-no-lista"] as const;
