@@ -100,3 +100,9 @@ Branch `feat/recruiter-invitations-ui` from `main` (dcbc610f). Partners demo on 
   title «Crea tu cuenta» (generateMetadata), password reset (`/empresa/recuperar`) carries the callback and gets the same
   no-referrer/no-store headers. Gap kept: no e2e (fixture has no invitation endpoint). Slice boundary: T1 073b055c
   (~420 lines), T2 its own commit (auth, item 2).
+- **L8** Independent verify of T2 (8aab3263): S6 signup part PASS, S6f PASS; related 508/508, typecheck 0, eslint 0.
+  Low follow-ups: (1) if the account is created but accept then fails, the client identity stays «no account» until a
+  reload; (2) account 409 `email_in_use` shows a retry that cannot help; (3) «Ir a mi panel» label when the callback is
+  an invitation; (4) a 401 from the account API shows the sign-in card (pre-existing behavior). Not run: e2e, Node 22.
+- **L9** Full suite on 8aab3263: 730 files passed, 1 skipped; 13852 tests passed, 2 skipped; `pnpm lint` exit 0 (13
+  pre-existing warnings, none in changed files: eslint on the branch's changed files is clean). Ready for PR.
