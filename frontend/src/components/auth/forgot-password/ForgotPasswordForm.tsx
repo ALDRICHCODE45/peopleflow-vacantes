@@ -19,6 +19,7 @@ import styles from "../login-screen.module.css";
 import { FIELD_COPY } from "../sign-in/copy";
 import { navigateTo } from "../sign-in/navigate";
 import { forgetRecoveryEmail, readRecoveryEmail, rememberPasswordResetEmail, rememberRecoveryEmail } from "../sign-in/pending-email";
+import { withCallback } from "../sign-in/return-path";
 import { AUTH_PATHS, type SignInAudience } from "../sign-in/routes";
 import { PasswordRequirements } from "../sign-up/PasswordRequirements";
 import { CodeInput, emptyCode, type CodeInputHandle } from "../verify/CodeInput";
@@ -63,8 +64,10 @@ function ErrorText({ id, children }: { id: string; children: React.ReactNode }) 
  * does not sign in (ConfirmForgotPassword returns no tokens): «Ingresar» opens
  * with «Tu contraseña se actualizó.» and the email filled in.
  */
-export function ForgotPasswordForm({ audience }: { audience: SignInAudience }) {
+export function ForgotPasswordForm({ audience, callbackUrl }: { audience: SignInAudience; callbackUrl?: string }) {
   const paths = AUTH_PATHS[audience];
+  // An employer return path (an invitation link, S6f) rides on every way back to «Ingresar».
+  const loginHref = withCallback(paths.login, callbackUrl);
   const idBase = `${audience}-recover`;
   const ids = {
     alert: `${idBase}-alert`, email: `${idBase}-email`, emailError: `${idBase}-email-error`,
@@ -239,7 +242,7 @@ export function ForgotPasswordForm({ audience }: { audience: SignInAudience }) {
       // Committed before the browser leaves, so no password is held past here.
       flushSync(() => setPassword(""));
       // Stay locked while the browser leaves.
-      return navigateTo(paths.login);
+      return navigateTo(loginHref);
     }
     lock.current = false;
     setPending(null);
@@ -276,7 +279,7 @@ export function ForgotPasswordForm({ audience }: { audience: SignInAudience }) {
   const coolingDown = cooldown.remaining > 0;
   const backLink = (
     <p className="mt-8 text-center text-[13px] text-muted-foreground">
-      <Link href={paths.login} className={`inline-flex min-h-11 items-center gap-1.5 px-1 font-medium text-foreground underline-offset-4 hover:underline ${AUTH_FOCUS_RING}`}>
+      <Link href={loginHref} className={`inline-flex min-h-11 items-center gap-1.5 px-1 font-medium text-foreground underline-offset-4 hover:underline ${AUTH_FOCUS_RING}`}>
         <ArrowLeftIcon aria-hidden="true" className="size-3.5" />{BACK_TO_SIGN_IN}
       </Link>
     </p>
@@ -286,7 +289,7 @@ export function ForgotPasswordForm({ audience }: { audience: SignInAudience }) {
       {alertAboutCode && confirmMaybeApplied && (
         <p className="mt-0.5 text-[13px] leading-[18px]">
           {LOST_RESPONSE_ADVISORY.text}{" "}
-          <Link href={paths.login} className={`${styles.accentText} font-semibold underline underline-offset-4 ${AUTH_FOCUS_RING}`}>{LOST_RESPONSE_ADVISORY.link}</Link>
+          <Link href={loginHref} className={`${styles.accentText} font-semibold underline underline-offset-4 ${AUTH_FOCUS_RING}`}>{LOST_RESPONSE_ADVISORY.link}</Link>
         </p>
       )}
     </AuthAlert>

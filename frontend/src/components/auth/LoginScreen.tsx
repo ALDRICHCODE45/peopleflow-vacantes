@@ -6,6 +6,7 @@ import { ThemeToggle } from "../theme/theme-toggle";
 import { AuthHeading } from "./auth-heading";
 import { FloatingLines } from "./FloatingLines";
 import styles from "./login-screen.module.css";
+import { isInvitationReturn, withCallback } from "./sign-in/return-path";
 import { AUTH_PATHS } from "./sign-in/routes";
 
 // LOGIN-01 / A4.3 / A4.4 / A4.6: shared shell for the login, sign-up,
@@ -76,9 +77,26 @@ const FOCUS_OUTLINE = "focus-visible:outline-2 focus-visible:outline-offset-2 fo
 const FOCUS_RING = `rounded-md ${FOCUS_OUTLINE}`;
 const accentClass = { employer: styles.accentEmployer, candidate: styles.accentCandidate } as const;
 
-export function LoginScreen({ variant, authControls, screen = "signIn" }: { variant: LoginVariant; authControls: React.ReactNode; screen?: AuthScreen }) {
+/**
+ * S6f: someone who opened an invitation link signs up for an account only (no company), so the sign-up heading drops
+ * the company steps and the sign-in footer says «Crea tu cuenta».
+ */
+const INVITEE_SIGN_UP = { eyebrow: "Acceso empresas", heading: "Crea tu cuenta", subheading: "Después volverás a tu invitación." } as const;
+const INVITEE_SIGN_UP_ACTION = "Crea tu cuenta";
+
+/** The shell copy for this screen; an employer return path (already validated) rides on the login ↔ sign-up link. */
+function shellCopy(screen: AuthScreen, variant: LoginVariant, callbackUrl: string | undefined): ShellCopy | null {
+  if (screen !== "signIn" && screen !== "signUp") return null;
+  const base = COPY[screen][variant];
+  if (variant !== "employer" || !callbackUrl) return base;
+  const copy = { ...base, primaryHref: withCallback(base.primaryHref, callbackUrl) };
+  if (!isInvitationReturn(callbackUrl)) return copy;
+  return screen === "signUp" ? { ...copy, ...INVITEE_SIGN_UP } : { ...copy, primaryAction: INVITEE_SIGN_UP_ACTION };
+}
+
+export function LoginScreen({ variant, authControls, screen = "signIn", callbackUrl }: { variant: LoginVariant; authControls: React.ReactNode; screen?: AuthScreen; callbackUrl?: string }) {
   // «verify», «company» and «recover» render their own heading and footer.
-  const copy = screen === "signIn" || screen === "signUp" ? COPY[screen][variant] : null;
+  const copy = shellCopy(screen, variant, callbackUrl);
 
   // <main> gives the route its one main landmark (axe landmark-one-main).
   return (

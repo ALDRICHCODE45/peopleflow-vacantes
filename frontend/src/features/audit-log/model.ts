@@ -142,7 +142,13 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
 const EVENT_LABELS = new Map(ANNEX.map(([type, , label]) => [type, label]));
 export const KNOWN_EVENT_TYPES: AuditType[] = ANNEX.map(([event_type, category]) => ({ event_type, category }));
 export const UNKNOWN_EVENT_LABEL = "Otra acción";
-export const eventLabel = (type: string): string => EVENT_LABELS.get(type) ?? UNKNOWN_EVENT_LABEL;
+/** S6e: invitation events carry the invited role in `metadata.role`; absent (older events) or anything else is a stakeholder. */
+const RECRUITER_LABELS = new Map([
+  ["StakeholderInvitationCreated", "Invitó a un reclutador"],
+  ["StakeholderInvitationAccepted", "Aceptó una invitación de reclutador"],
+]);
+export const eventLabel = (type: string, metadata?: Record<string, unknown>): string =>
+  (metadata?.role === "recruiter" ? RECRUITER_LABELS.get(type) : undefined) ?? EVENT_LABELS.get(type) ?? UNKNOWN_EVENT_LABEL;
 export const isKnownEventType = (type: string): boolean => EVENT_LABELS.has(type);
 
 const CATEGORY_LABELS = new Map([

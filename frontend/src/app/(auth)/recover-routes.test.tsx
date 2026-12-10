@@ -27,8 +27,9 @@ describe.each([
     expect(AUTH_PATHS[audience].forgot).toBe(path);
   });
 
-  it("frames the form in the audience shell with FloatingLines kept; the form owns heading and footer; not indexed", () => {
-    const { container } = render(<Page />);
+  it("frames the form in the audience shell with FloatingLines kept; the form owns heading and footer; not indexed", async () => {
+    // The employer page is async (it reads searchParams for the invitation callback); awaiting a sync page is harmless.
+    const { container } = render(await Page({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("forgot-password-form")).toHaveAttribute("data-audience", audience);
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Volver al inicio" })).not.toBeInTheDocument();

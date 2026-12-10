@@ -390,11 +390,11 @@ it.each(["api", "1", ""])("removes a stakeholder with the plain DELETE, never th
   expect(fixture).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByText("Jorge Treviño")).not.toBeInTheDocument());
 });
-it("places the owner-only «Stakeholders» invitations card under the members list", async () => {
+it("places the owner-only «Invitar por enlace» invitations card under the members list", async () => {
   vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [] });
   mount();
-  expect(await screen.findByRole("heading", { name: "Stakeholders" })).toBeInTheDocument();
-  expect(await screen.findByRole("heading", { name: "Aún no hay stakeholders" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Invitar por enlace" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Aún no invitas a nadie" })).toBeInTheDocument();
   const list = document.querySelector("[data-pf-team-workspace]")!;
   expect(list.compareDocumentPosition(document.querySelector("[data-pf-stakeholder-invitations]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -415,7 +415,7 @@ it("counts current stakeholders so the card skips the first-time empty state", a
 it("never shows the invitations card nor reads invitations for a recruiter", async () => {
   vi.mocked(useCompanyMembership).mockReturnValue({ ...membership, role: "recruiter" } as ReturnType<typeof useCompanyMembership>);
   mount(); await screen.findByText("José Real");
-  expect(screen.queryByRole("heading", { name: "Stakeholders" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Invitar por enlace" })).toBeNull();
   expect(listStakeholderInvitationsAction).not.toHaveBeenCalled();
 });
 

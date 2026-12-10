@@ -26,10 +26,10 @@ function EventCard({ event, onOpen }: { event: AuditEvent; onOpen?: (event: Audi
   const about = isTheVacancy(event) ? null : event.entity.label;
   return <li className="border-t border-border/60 first:border-t-0">
     <button type="button" aria-haspopup="dialog" onClick={() => onOpen?.(event)}
-      aria-label={`Ver el detalle: ${eventLabel(event.event_type)}, ${who.name}, ${valid ? dayFormat.format(date) : "sin fecha"}`}
+      aria-label={`Ver el detalle: ${eventLabel(event.event_type, event.metadata)}, ${who.name}, ${valid ? dayFormat.format(date) : "sin fecha"}`}
       className="grid min-h-[76px] w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5 px-(--card-spacing) py-3.5 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-text">
       <span className="flex min-w-0 flex-col gap-1.5">
-        <Clamp text={eventLabel(event.event_type)} className="text-[15px] leading-snug font-semibold text-foreground" />
+        <Clamp text={eventLabel(event.event_type, event.metadata)} className="text-[15px] leading-snug font-semibold text-foreground" />
         {!isKnownEventType(event.event_type) && <Clamp text={event.event_type} className="font-mono text-xs text-muted-foreground" />}
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
           <span className={cn("min-w-0 [overflow-wrap:anywhere]", who.name === "Usuario eliminado" && "text-muted-foreground")}>{who.name}</span>

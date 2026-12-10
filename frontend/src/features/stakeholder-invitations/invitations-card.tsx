@@ -16,7 +16,7 @@ import { createStakeholderInvitationAction, listStakeholderInvitationsAction, re
 import { CreateInvitationDialog } from "./create-invitation-dialog";
 import { formatDay, formatInstant, formatRemaining } from "./format";
 import { InviteLinkDialog } from "./invite-link-dialog";
-import { MAX_PENDING_INVITATIONS, creatorName, invitationUrl, type CreatedInvitation, type InvitationFailure, type ListInvitationsResult, type PendingInvitation } from "./model";
+import { MAX_PENDING_INVITATIONS, creatorName, invitationRole, invitationUrl, roleLabel, type CreatedInvitation, type InvitationRole, type InvitationFailure, type ListInvitationsResult, type PendingInvitation } from "./model";
 
 type Member = { user: { id: string; full_name: string } | null };
 type Props = { members: readonly Member[]; stakeholderCount: number };
@@ -33,10 +33,13 @@ const revokeFailure = (failure: InvitationFailure) => failure.reason === "forbid
   : failure.reason === "unauthenticated" ? "Tu sesión expiró. Inicia sesión para revocar la invitación."
     : "No pudimos confirmar la revocación. Revisa la lista: si la invitación sigue ahí, vuelve a revocarla.";
 
+/** «de reclutador» / «de stakeholder»: names the role in the revoke label and confirmation. */
+const roleNoun = (role: InvitationRole) => roleLabel(role).toLowerCase();
+
 /**
- * Owner-only «Stakeholders» card under Equipo (artboard 04): create a copyable single-use link, list pending
- * invitations by creation date (the API never returns a token again) and revoke them. Removing a stakeholder stays in
- * the members list «Acciones».
+ * Owner-only «Invitar por enlace» card under Equipo (artboard 04): create a copyable single-use link for a recruiter
+ * or a stakeholder (S6), list pending invitations by creation date (the API never returns a token again) and revoke
+ * them. Removing a member stays in the members list «Acciones».
  */
 export function StakeholderInvitationsCard({ members, stakeholderCount }: Props) {
   const [list, setList] = React.useState<ListInvitationsResult | null>(null);
@@ -66,10 +69,10 @@ export function StakeholderInvitationsCard({ members, stakeholderCount }: Props)
     return () => { active.current = false; reads.current++; };
   }, [refresh]);
 
-  async function create(note?: string) {
+  async function create({ role, note }: { role: InvitationRole; note: string | undefined }) {
     if (lock.current) return;
     lock.current = true; setPending("create"); setStatus(null);
-    const result = await createStakeholderInvitationAction(note === undefined ? {} : { note }).catch((): InvitationFailure => ({ ok: false, reason: "no_response", reference: {} }));
+    const result = await createStakeholderInvitationAction(note === undefined ? { role } : { role, note }).catch((): InvitationFailure => ({ ok: false, reason: "no_response", reference: {} }));
     if (!active.current) return;
     if (!result.ok && result.reason === "invalid_note") {
       // The owner can fix the note in the open dialog: nothing was created, so there is nothing to re-read.
@@ -122,8 +125,8 @@ export function StakeholderInvitationsCard({ members, stakeholderCount }: Props)
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Eye className="size-5" /></span>
         <div className="flex min-w-0 flex-col gap-1">
-          <CardTitle><h2>Stakeholders</h2></CardTitle>
-          <CardDescription>Ven Métricas y los documentos de las vacantes (solo lectura), incluidos nombres de candidatos en el detalle auditado. No trabajan vacantes ni reciben créditos.</CardDescription>
+          <CardTitle><h2>Invitar por enlace</h2></CardTitle>
+          <CardDescription>Invita a reclutadores, que trabajan las vacantes que les asignes, o a stakeholders, que ven Métricas y los documentos de las vacantes en solo lectura.</CardDescription>
         </div>
       </div>
       {/* On phones the action stacks under the title at full width instead of squeezing the description. */}
@@ -136,8 +139,8 @@ export function StakeholderInvitationsCard({ members, stakeholderCount }: Props)
           <ActionStatus id={`${statusId}-read`} tone="error" text="No pudimos cargar las invitaciones. Es seguro reintentar." />
           <Button type="button" variant="outline" className="min-h-10" onClick={() => { setList(null); void refresh(); }}>Reintentar</Button>
         </div>
-          : empty ? <SectionEmpty icon={Eye} tone="info" title="Aún no hay stakeholders"
-            description="Un stakeholder ve las métricas y los documentos de las vacantes en solo lectura, por ejemplo un director. Crea un enlace y envíaselo." />
+          : empty ? <SectionEmpty icon={Eye} tone="info" title="Aún no invitas a nadie"
+            description="Crea un enlace para un reclutador o un stakeholder y envíaselo." />
             : <>
               {atLimit && <p id={limitId} className="flex gap-2 text-sm"><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-review" /><span>Tienes 20 invitaciones pendientes, el máximo. Revoca alguna que ya no uses para crear otra.</span></p>}
               {items.length === 0 ? <SectionEmpty icon={MailX} tone="empty" title="No hay invitaciones pendientes"
@@ -146,16 +149,17 @@ export function StakeholderInvitationsCard({ members, stakeholderCount }: Props)
                   <TableCaption className="mt-0 mb-2 text-left text-foreground caption-top">
                     <span id={`${statusId}-title`} className="font-semibold">Invitaciones pendientes</span> <span className="text-muted-foreground tabular-nums">{items.length} de {MAX_PENDING_INVITATIONS}</span>
                   </TableCaption>
-                  <TableHeader><TableRow><TableHead>Invitación</TableHead><TableHead>Creada por</TableHead><TableHead>Vence</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Invitación</TableHead><TableHead>Rol</TableHead><TableHead>Creada por</TableHead><TableHead>Vence</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
                   <TableBody className="tabular-nums">{items.map(item => <TableRow key={item.id}>
                     <TableCell>
                       <span className="flex flex-wrap items-center gap-2">{item.note ? <span className="font-medium break-words">{item.note}</span> : formatInstant(item.created_at)}{item.id === fresh && <Badge variant="accent">Nueva</Badge>}</span>
                       {item.note && <span className="block text-xs text-muted-foreground">{formatInstant(item.created_at)}</span>}
                     </TableCell>
+                    <TableCell><Badge variant={invitationRole(item) === "recruiter" ? "info" : "neutral"}>{roleLabel(invitationRole(item))}</Badge></TableCell>
                     <TableCell>{creatorName(item.created_by, members)}</TableCell>
                     <TableCell><span className="block">{formatDay(item.expires_at)}</span><span className="block text-xs text-muted-foreground">{formatRemaining(item.expires_at)}</span></TableCell>
                     <TableCell className="text-right"><Button type="button" variant="ghost" className="min-h-10" disabled={pending !== null}
-                      aria-label={`Revocar invitación del ${formatInstant(item.created_at)}`} onClick={() => setRevoking(item)}><Ban data-icon="inline-start" aria-hidden="true" />Revocar</Button></TableCell>
+                      aria-label={`Revocar invitación de ${roleNoun(invitationRole(item))} del ${formatInstant(item.created_at)}`} onClick={() => setRevoking(item)}><Ban data-icon="inline-start" aria-hidden="true" />Revocar</Button></TableCell>
                   </TableRow>)}</TableBody>
                 </Table>}
             </>}
@@ -163,12 +167,12 @@ export function StakeholderInvitationsCard({ members, stakeholderCount }: Props)
       <ActionStatusSlot>{status && <ActionStatus id={statusId} tone={status.tone} text={status.text} />}</ActionStatusSlot>
     </CardContent>
     {list?.ok && !empty && <CardFooter className="border-t">
-      <p className="text-xs text-muted-foreground">Por seguridad el enlace no se vuelve a mostrar. Si se perdió, revoca la invitación y crea otra. Quitar a un stakeholder se hace desde «Acciones» en la lista de miembros; para cambiarle el rol hay que quitarlo e invitarlo de nuevo.</p>
+      <p className="text-xs text-muted-foreground">Por seguridad el enlace no se vuelve a mostrar. Si se perdió, revoca la invitación y crea otra. Quitar a alguien se hace desde «Acciones» en la lista de miembros.</p>
     </CardFooter>}
-    {creating && <CreateInvitationDialog pending={pending === "create"} noteRejections={noteRejected} onSubmit={note => void create(note)} onClose={() => setCreating(false)} />}
-    {created && <InviteLinkDialog url={invitationUrl(window.location.origin, created.url_token)} expiresAt={created.expires_at} onClose={() => setCreated(null)} />}
+    {creating && <CreateInvitationDialog pending={pending === "create"} noteRejections={noteRejected} onSubmit={input => void create(input)} onClose={() => setCreating(false)} />}
+    {created && <InviteLinkDialog url={invitationUrl(window.location.origin, created.url_token)} expiresAt={created.expires_at} role={invitationRole(created)} onClose={() => setCreated(null)} />}
     <ConfirmActionDialog open={revoking !== null} onOpenChange={open => { if (!open && pending !== "revoke") setRevoking(null); }} onConfirm={() => void revoke()}
-      icon={Ban} tone="destructive" title={revoking ? `¿Revocar la invitación del ${formatInstant(revoking.created_at)}?` : "¿Revocar la invitación?"}
+      icon={Ban} tone="destructive" title={revoking ? `¿Revocar la invitación de ${roleNoun(invitationRole(revoking))} del ${formatInstant(revoking.created_at)}?` : "¿Revocar la invitación?"}
       description="El enlace deja de funcionar de inmediato. Si la persona todavía no se une, tendrás que enviarle uno nuevo."
       confirmLabel="Revocar invitación" pendingLabel="Revocando…" pending={pending === "revoke"} />
   </Card>;
