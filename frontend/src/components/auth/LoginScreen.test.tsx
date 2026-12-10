@@ -216,8 +216,8 @@ describe("login routes", () => {
     expect(candidateMetadata.robots).toEqual({ index: false, follow: false });
   });
 
-  it("renders the exact variant from each route with its real sign-in controls", () => {
-    const employer = render(<EmployerLoginPage />);
+  it("renders the exact variant from each route with its real sign-in controls", async () => {
+    const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ingresa a tu cuenta");
     expect(screen.getByTestId("employer-controls")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cognito/ })).not.toBeInTheDocument();
@@ -227,25 +227,34 @@ describe("login routes", () => {
     expect(screen.getByTestId("candidate-controls")).toBeInTheDocument();
   });
 
-  it("hands the server-enabled social providers to each route's controls", () => {
+  it("hands the server-enabled social providers to each route's controls", async () => {
     vi.stubEnv("AUTH_SOCIAL_GOOGLE", "on");
     vi.stubEnv("AUTH_SOCIAL_LINKEDIN", "on");
     vi.stubEnv("AUTH_SOCIAL_MICROSOFT", "off");
-    const employer = render(<EmployerLoginPage />);
+    const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("employer-controls")).toHaveAttribute("data-providers", "google,linkedin");
     employer.unmount();
     render(<CandidateLoginPage />);
     expect(screen.getByTestId("candidate-controls")).toHaveAttribute("data-providers", "google,linkedin");
   });
 
-  it("still renders both routes, without social buttons, when a social flag is invalid", () => {
+  it("still renders both routes, without social buttons, when a social flag is invalid", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubEnv("AUTH_SOCIAL_GOOGLE", "yes");
-    const employer = render(<EmployerLoginPage />);
+    const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("employer-controls")).toHaveAttribute("data-providers", "");
     employer.unmount();
     render(<CandidateLoginPage />);
     expect(screen.getByTestId("candidate-controls")).toHaveAttribute("data-providers", "");
+  });
+
+  it("S6f: carries a safe invitation callback into «Registra tu empresa» and drops an unsafe one", async () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    const view = render(await EmployerLoginPage({ searchParams: Promise.resolve({ callbackUrl: invitation }) }));
+    expect(screen.getByRole("link", { name: "Crea tu cuenta" })).toHaveAttribute("href", `/empresa/registro?callbackUrl=${encodeURIComponent(invitation)}`);
+    view.unmount();
+    render(await EmployerLoginPage({ searchParams: Promise.resolve({ callbackUrl: "https://evil.example/empresa" }) }));
+    expect(screen.getByRole("link", { name: "Registra tu empresa" })).toHaveAttribute("href", "/empresa/registro");
   });
 
   it("renders per request so social flags are read at runtime, not frozen at build", () => {

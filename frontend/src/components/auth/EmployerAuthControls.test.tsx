@@ -125,6 +125,22 @@ describe("employer session and logout", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("S6f: «Ir a mi panel» returns to the invitation when the login carries one", async () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    auth.session = { status: "authenticated", data: { user: { name: "Nueva" } } };
+    role.load.mockResolvedValue(null);
+    auth.query = new URLSearchParams({ callbackUrl: invitation });
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", invitation));
+  });
+
+  it("S6f: «Ir a mi panel» ignores an unsafe callback", async () => {
+    auth.session = { status: "authenticated", data: { user: { name: "Recruiter" } } };
+    auth.query = new URLSearchParams({ callbackUrl: "https://evil.example/empresa" });
+    render(<EmployerAuthControls />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard"));
+  });
+
   it("clears the local session via NextAuth before its redirect to the same-origin logout endpoint", async () => {
     auth.session = { status: "authenticated", data: { user: {} } };
     render(<EmployerAuthControls />);

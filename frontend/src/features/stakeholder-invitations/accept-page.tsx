@@ -2,14 +2,18 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CircleAlert, CircleCheck, Hourglass, Link2, LogIn, ShieldLock, UserRoundX } from "lucide-react";
+import { Building2, CircleAlert, CircleCheck, Hourglass, Link2, LogIn, ShieldLock, UserRound, UserRoundX } from "lucide-react";
 import { StateCard } from "@/components/feedback/state-card";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useCompanyMembershipState } from "@/features/employer-company/company-membership-context";
 import { useIdentity } from "@/features/identity/identity-session";
 import { LogoutButton } from "@/features/identity/identity-states";
+import { normalizedName, validName } from "@/features/identity/model";
 import { STAKEHOLDER_HOME } from "@/features/identity/stakeholder-routes";
-import { acceptStakeholderInvitationAction } from "./actions";
+import { acceptInvitationAsNewEmployerAction, acceptStakeholderInvitationAction } from "./actions";
 import { INVITATION_PATH, outcomeFor, type AcceptInvitationResult, type AcceptOutcome } from "./model";
 
 /** «Cerrar sesión» sits under the primary action at the same width on phones and centred beside it from `sm`. */
@@ -41,6 +45,41 @@ function Confirming() {
   </StateCard>;
 }
 
+const FULL_NAME_ERROR = "Escribe un nombre de 2 a 120 caracteres.";
+/** The name rule of the employer account, or `null` when the value breaks it. */
+const usableName = (value: string | null | undefined): string | null => {
+  const name = normalizedName(value ?? "");
+  return validName(name) ? name : null;
+};
+
+/** S6f: the employer account the invitation creates needs a full name, and the session has none that fits the rule. */
+function NameStep({ onSubmit }: { onSubmit: (name: string) => void }) {
+  const id = React.useId();
+  const [value, setValue] = React.useState("");
+  const [invalid, setInvalid] = React.useState(false);
+  const field = React.useRef<HTMLInputElement>(null);
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = usableName(value);
+    if (!name) { setInvalid(true); field.current?.focus(); return; }
+    onSubmit(name);
+  }
+  return <StateCard icon={UserRound} tone="info" title="Antes de unirte, escribe tu nombre"
+    description="Así te verán las personas de la empresa que te invitó.">
+    <form noValidate onSubmit={submit} className="flex w-full flex-col gap-4 text-left">
+      <Field data-invalid={invalid}>
+        <FieldLabel htmlFor={id}>Nombre completo</FieldLabel>
+        {/* HTML counts UTF-16 units; the shared rule enforces 2–120 code points. */}
+        <Input ref={field} id={id} name="name" autoComplete="name" maxLength={240} value={value}
+          onChange={event => { setValue(event.target.value); setInvalid(false); }}
+          aria-required="true" aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} />
+        {invalid && <FieldError id={`${id}-error`}>{FULL_NAME_ERROR}</FieldError>}
+      </Field>
+      <Button type="submit" className="h-auto min-h-10 w-full sm:w-auto sm:self-center">Aceptar invitación</Button>
+    </form>
+  </StateCard>;
+}
+
 /**
  * `/empresa/invitacion/[token]`: accepts on the server (a Server Action posts the token in the body), then replaces the
  * URL with a token-free outcome. Only a retryable failure keeps the token, so «Reintentar» can resend it; the API makes
@@ -55,12 +94,24 @@ export function AcceptInvitationPage({ token }: { token: string }) {
   const signedIn = identity.status === "ready";
   // The router and the membership reload are read through a ref: the accept runs once per attempt, never again
   // because one of them changed identity (a reload re-renders this page).
-  const latest = React.useRef({ router, membership });
-  React.useEffect(() => { latest.current = { router, membership }; });
+  // The identity is read through it too: refreshing it after the account is created must not accept again.
+  const latest = React.useRef({ router, membership, identity });
+  React.useEffect(() => { latest.current = { router, membership, identity }; });
+  /** The name typed in the name step (S6f), sent with the next attempt. */
+  const typedName = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!signedIn) return;
     let active = true;
-    void acceptStakeholderInvitationAction(token)
+    const current = latest.current.identity;
+    // S6f: no account yet (back from signing up through this link): create the employer account, then accept. Never
+    // through the company step.
+    const newcomer = current.result?.ok === true && current.result.data.role === null;
+    const name = newcomer ? typedName.current ?? usableName(current.name) : null;
+    if (newcomer && !name) {
+      setResult({ attempt, value: { ok: false, reason: "invalid_name", reference: {} } });
+      return;
+    }
+    void (name ? acceptInvitationAsNewEmployerAction(token, name) : acceptStakeholderInvitationAction(token))
       .catch((): AcceptInvitationResult => ({ ok: false, reason: "no_response", reference: {} }))
       .then(async value => {
         if (!active) return;
@@ -70,12 +121,15 @@ export function AcceptInvitationPage({ token }: { token: string }) {
         // The new membership is read before leaving: a Server Action still in flight when the router navigates was
         // never answered in the browser, which left the joined outcome waiting forever (bounded here all the same).
         if (value.ok) await waitAtMost(latest.current.membership?.reload());
-        if (active) latest.current.router.replace(`${INVITATION_PATH}?estado=${outcome}`);
+        if (!active) return;
+        if (value.ok && value.account) latest.current.identity.update(value.account);
+        latest.current.router.replace(`${INVITATION_PATH}?estado=${outcome}`);
       });
     return () => { active = false; };
   }, [signedIn, token, attempt]);
   const current = result?.attempt === attempt ? result.value : null;
   if (identity.status === "unauthenticated" || (current && !current.ok && current.reason === "unauthenticated" && !outcomeFor(current))) return <NoSession token={token} />;
+  if (current && !current.ok && current.reason === "invalid_name") return <NameStep onSubmit={name => { typedName.current = name; setAttempt(value => value + 1); }} />;
   if (!current || outcomeFor(current)) return <Confirming />;
   return <StateCard icon={CircleAlert} tone="error" title="No pudimos confirmar tu invitación"
     description="No se completó nada todavía. Puedes reintentar sin riesgo."

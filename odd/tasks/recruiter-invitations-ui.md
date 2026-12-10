@@ -30,7 +30,7 @@ Branch `feat/recruiter-invitations-ui` from `main` (dcbc610f). Partners demo on 
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 Role in invitations: schemas, client, actions, dialog picker, list, link warning, accept recruiter branch, audit labels — Risk: none | S6, S6a–S6e | worker (context backstop), test-first; related 410/410, typecheck, eslint green | (this commit) |
-| T2 Signup from invitation link: callbackUrl through registro/verificar/login, create employer account then accept — Risk: item 2 (auth flow) | S6, S6f | inline, test-first + independent verify | |
+| T2 Signup from invitation link: callbackUrl through registro/verificar/login/recuperar, create employer account then accept — Risk: item 2 (auth flow) | S6, S6f | worker (context backstop), test-first + independent verify; related 508/508, typecheck, eslint green | (this commit) |
 
 ## Log
 
@@ -94,3 +94,9 @@ Branch `feat/recruiter-invitations-ui` from `main` (dcbc610f). Partners demo on 
     deps (a refresh must not re-run accept); refresh identity/membership after success.
   - Tests: Vitest for return-path, pages/forms carrying callbackUrl, middleware headers, the new action and accept page
     branches. No e2e (the Playwright fixture has no invitation endpoint) — note as a gap.
+- **L6** (user, via backend 2026-12-10 17:57): the partners meeting is no longer tomorrow; same scope, no rush and no
+  shortcuts (full tests, review, then merge). Backend independent verify PASS S1–S5.
+- **L7** T2 also closes invitee gaps (user: «sin prisa y sin atajos»): verify eyebrow «Acceso empresas», registro tab
+  title «Crea tu cuenta» (generateMetadata), password reset (`/empresa/recuperar`) carries the callback and gets the same
+  no-referrer/no-store headers. Gap kept: no e2e (fixture has no invitation endpoint). Slice boundary: T1 073b055c
+  (~420 lines), T2 its own commit (auth, item 2).

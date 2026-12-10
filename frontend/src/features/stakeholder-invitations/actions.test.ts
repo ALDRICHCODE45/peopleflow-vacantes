@@ -1,12 +1,13 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api/server", async () => await import("@/lib/api/requestJson"));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "https://api.example.test", apiTimeoutMs: 100 } }));
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import {
-  acceptStakeholderInvitationAction, createStakeholderInvitationAction, listStakeholderInvitationsAction, revokeStakeholderInvitationAction,
+  acceptInvitationAsNewEmployerAction, acceptStakeholderInvitationAction, createStakeholderInvitationAction, listStakeholderInvitationsAction, revokeStakeholderInvitationAction,
 } from "./actions";
+import { outcomeFor } from "./model";
 import { acceptBody, companyId, createdInvitation, invitationId, memberId, pendingInvitation, urlToken } from "./test-fixtures";
 
 const fetchMock = vi.fn();
@@ -199,4 +200,86 @@ it("S6b: decodes list items with role recruiter, absent or null", async () => {
   expect(await listStakeholderInvitationsAction()).toEqual({ ok: true, items: [pendingInvitation({ role: "recruiter" }), pendingInvitation(), pendingInvitation({ role: null })] });
   fetchMock.mockResolvedValueOnce(Response.json({ items: [{ ...pendingInvitation(), role: "owner" }] }));
   expect(await listStakeholderInvitationsAction()).toMatchObject({ ok: false, reason: "unrecognized_response" });
+});
+
+describe("S6f: acceptInvitationAsNewEmployerAction", () => {
+  const ACCOUNT_URL = "https://api.example.test/v2/me/employer-account";
+  const ACCEPT_URL = "https://api.example.test/v2/me/stakeholder-invitations/accept";
+  const account = { role: "recruiter", user: { id: "10000000-0000-4000-8000-000000000042", email: "nueva@example.test", full_name: "Ana Nueva" } };
+  const routes = (accountResponse: () => Response | Promise<Response>, acceptResponse: () => Response | Promise<Response> = () => Response.json(acceptBody)) =>
+    fetchMock.mockImplementation(async (url: string) => String(url) === ACCOUNT_URL ? accountResponse() : acceptResponse());
+
+  it.each(["", " ", "A", "x".repeat(121), "Ana\u0000Nueva", 42])("refuses the name %j without calling the API", async name => {
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, name as string)).toEqual({ ok: false, reason: "invalid_name", reference: {} });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([201, 200])("creates the employer account (%s), then accepts with the same session", async status => {
+    routes(() => Response.json(account, { status }));
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, "  Ana   Nueva ")).toEqual({ ok: true, companyId, memberId, role: "stakeholder", account });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const first = call(0);
+    expect(first.url).toBe(ACCOUNT_URL);
+    expect(first.init).toMatchObject({ method: "POST", redirect: "error" });
+    expect(JSON.parse(String(first.init.body))).toEqual({ full_name: "Ana Nueva" });
+    const second = call(1);
+    expect(second.url).toBe(ACCEPT_URL);
+    expect(JSON.parse(String(second.init.body))).toEqual({ token: urlToken });
+    expect(new Headers(second.init.headers).get("authorization")).toBe("Bearer private-token");
+  });
+
+  it("returns a recruiter role from the accept", async () => {
+    routes(() => Response.json(account, { status: 201 }), () => Response.json({ ...acceptBody, role: "recruiter" }));
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva")).toMatchObject({ ok: true, role: "recruiter" });
+  });
+
+  it("maps 409 account_exists (a candidate account) to candidate_account without accepting", async () => {
+    routes(() => envelope(409, "account_exists"));
+    const result = await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva");
+    expect(result).toEqual({ ok: false, reason: "candidate_account", reference: { status: 409, code: "account_exists" } });
+    expect(outcomeFor(result)).toBe("cuenta-candidato");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps 422 email_not_verified to the «cuenta-no-lista» outcome without accepting", async () => {
+    routes(() => envelope(422, "email_not_verified"));
+    const result = await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva");
+    expect(result).toMatchObject({ ok: false, reference: { status: 422, code: "email_not_verified" } });
+    expect(outcomeFor(result)).toBe("cuenta-no-lista");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps 503 identity_unavailable to a retryable no_response", async () => {
+    routes(() => envelope(503, "identity_unavailable"));
+    const result = await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva");
+    expect(result).toMatchObject({ ok: false, reason: "no_response" });
+    expect(outcomeFor(result)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps a network failure on the account to a retryable no_response", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva")).toEqual({ ok: false, reason: "no_response", reference: {} });
+  });
+
+  it("maps a 400 validation_error on the name back to the name form", async () => {
+    routes(() => envelope(400, "validation_error"));
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva")).toMatchObject({ ok: false, reason: "invalid_name" });
+  });
+
+  it("returns to sign-in without a session token, calling nothing", async () => {
+    vi.mocked(getActionAccessToken).mockResolvedValue(null);
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva")).toEqual({ ok: false, reason: "unauthenticated", reference: {} });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [404, "invitation_invalid", "invitation_invalid"],
+    [409, "already_company_member", "already_company_member"],
+    [403, "candidate_account", "candidate_account"],
+    [500, "internal_error", "server_error"],
+  ] as const)("account ok, then an accept %s %s maps like today (%s)", async (status, code, reason) => {
+    routes(() => Response.json(account, { status: 201 }), () => envelope(status, code));
+    expect(await acceptInvitationAsNewEmployerAction(urlToken, "Ana Nueva")).toEqual({ ok: false, reason, reference: { status, code } });
+  });
 });

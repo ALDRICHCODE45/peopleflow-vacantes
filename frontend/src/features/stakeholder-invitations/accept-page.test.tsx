@@ -1,12 +1,12 @@
 import * as React from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), accept: vi.fn(), loadCompany: vi.fn() }));
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), accept: vi.fn(), acceptAsNew: vi.fn(), loadCompany: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
-vi.mock("./actions", () => ({ acceptStakeholderInvitationAction: mocks.accept }));
+vi.mock("./actions", () => ({ acceptStakeholderInvitationAction: mocks.accept, acceptInvitationAsNewEmployerAction: mocks.acceptAsNew }));
 vi.mock("@/features/employer-company/actions", () => ({ loadCompanyStateAction: mocks.loadCompany }));
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: vi.fn() }));
 import { IdentityContext, type IdentityState } from "@/features/identity/identity-session";
@@ -193,4 +193,93 @@ it("S6d: a recruiter who accepts leaves the token URL for the joined outcome too
   mocks.accept.mockResolvedValue({ ok: true, companyId, memberId, role: "recruiter" });
   mount(<AcceptInvitationPage token={urlToken} />);
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith("/empresa/invitacion?estado=unido"));
+});
+
+describe("S6f: a signed-in person without an account yet (back from registro)", () => {
+  const account = { role: "recruiter" as const, user: { id: "u9", full_name: "Ana Nueva", email: "ana@example.test" } };
+  const newcomer = (name: string | null): IdentityState => ({ status: "ready", email: "ana@example.test", name, retry() {}, update: vi.fn(), result: { ok: true, data: { role: null, user: null } } });
+
+  it("creates the employer account with the session name and accepts once, never through the company step", async () => {
+    mocks.loadCompany.mockResolvedValue({ kind: "none", industries: [] });
+    mocks.acceptAsNew.mockResolvedValue({ ok: true, companyId, memberId, role: "recruiter", account });
+    const identity = newcomer("Ana Nueva");
+    mount(<AcceptInvitationPage token={urlToken} />, identity);
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith("/empresa/invitacion?estado=unido"));
+    expect(mocks.acceptAsNew).toHaveBeenCalledExactlyOnceWith(urlToken, "Ana Nueva");
+    expect(mocks.accept).not.toHaveBeenCalled();
+    expect(identity.update).toHaveBeenCalledWith(account);
+    expect(mocks.replace.mock.calls.flat().join()).not.toContain("/empresa/registro/empresa");
+  });
+
+  it("does not accept again when the refreshed identity re-renders the page", async () => {
+    mocks.loadCompany.mockResolvedValue({ kind: "none", industries: [] });
+    mocks.acceptAsNew.mockResolvedValue({ ok: true, companyId, memberId, role: "stakeholder", account });
+    function Live() {
+      const [identity, setIdentity] = React.useState<IdentityState>(() => ({ ...newcomer("Ana Nueva"), update: next => setIdentity(value => ({ ...value, result: { ok: true, data: next } })) }));
+      return <IdentityContext.Provider value={identity}><CompanyMembershipProvider><AcceptInvitationPage token={urlToken} /></CompanyMembershipProvider></IdentityContext.Provider>;
+    }
+    render(<Live />);
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(mocks.acceptAsNew).toHaveBeenCalledTimes(1);
+    expect(mocks.accept).not.toHaveBeenCalled();
+  });
+
+  it("asks for «Nombre completo» first when the session has no usable name, then accepts with it", async () => {
+    mocks.loadCompany.mockResolvedValue({ kind: "none", industries: [] });
+    mocks.acceptAsNew.mockResolvedValue({ ok: true, companyId, memberId, role: "stakeholder", account });
+    const user = userEvent.setup();
+    mount(<AcceptInvitationPage token={urlToken} />, newcomer(null));
+    const field = await screen.findByLabelText("Nombre completo");
+    expect(mocks.acceptAsNew).not.toHaveBeenCalled();
+    expect(mocks.accept).not.toHaveBeenCalled();
+    await user.type(field, "A");
+    await user.click(screen.getByRole("button", { name: "Aceptar invitación" }));
+    expect(await screen.findByText("Escribe un nombre de 2 a 120 caracteres.")).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(mocks.acceptAsNew).not.toHaveBeenCalled();
+    await user.clear(field);
+    await user.type(field, "  Ana   Nueva ");
+    await user.click(screen.getByRole("button", { name: "Aceptar invitación" }));
+    await waitFor(() => expect(mocks.acceptAsNew).toHaveBeenCalledExactlyOnceWith(urlToken, "Ana Nueva"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith("/empresa/invitacion?estado=unido"));
+    expect(mocks.accept).not.toHaveBeenCalled();
+  });
+
+  it("asks for the name when the session name breaks the rule", async () => {
+    mount(<AcceptInvitationPage token={urlToken} />, newcomer("X"));
+    expect(await screen.findByLabelText("Nombre completo")).toBeInTheDocument();
+    expect(mocks.acceptAsNew).not.toHaveBeenCalled();
+  });
+
+  it("shows the name form when the API rejects the name", async () => {
+    mocks.acceptAsNew.mockResolvedValue({ ok: false, reason: "invalid_name", reference: { status: 400, code: "validation_error" } });
+    mount(<AcceptInvitationPage token={urlToken} />, newcomer("Ana Nueva"));
+    expect(await screen.findByLabelText("Nombre completo")).toBeInTheDocument();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("sends an unverified email to «cuenta-no-lista»", async () => {
+    mocks.acceptAsNew.mockResolvedValue({ ok: false, reason: "account_not_ready", reference: { status: 422, code: "email_not_verified" } });
+    mount(<AcceptInvitationPage token={urlToken} />, newcomer("Ana Nueva"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith("/empresa/invitacion?estado=cuenta-no-lista"));
+  });
+
+  it("retries the account and the accept together after no answer", async () => {
+    mocks.loadCompany.mockResolvedValue({ kind: "none", industries: [] });
+    mocks.acceptAsNew.mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} }).mockResolvedValueOnce({ ok: true, companyId, memberId, role: "stakeholder", account });
+    const user = userEvent.setup();
+    mount(<AcceptInvitationPage token={urlToken} />, newcomer("Ana Nueva"));
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/empresa/invitacion?estado=unido"));
+    expect(mocks.acceptAsNew).toHaveBeenNthCalledWith(2, urlToken, "Ana Nueva");
+    expect(mocks.accept).not.toHaveBeenCalled();
+  });
+
+  it("keeps the existing-account path for a recruiter", async () => {
+    mocks.accept.mockResolvedValue({ ok: true, companyId, memberId, role: "stakeholder" });
+    mount(<AcceptInvitationPage token={urlToken} />, { ...signedIn, name: "Jorge Treviño" });
+    await waitFor(() => expect(mocks.accept).toHaveBeenCalledExactlyOnceWith(urlToken));
+    expect(mocks.acceptAsNew).not.toHaveBeenCalled();
+  });
 });

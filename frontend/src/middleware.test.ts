@@ -70,6 +70,24 @@ describe("stakeholder invitation pages never leak the token (stakeholder-metrics
   });
 });
 
+describe("S6f: auth screens that may carry an invitation callback never leak it", () => {
+  const callback = encodeURIComponent("/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo");
+  it.each(["/empresa/login", "/empresa/registro", "/empresa/verificar", "/empresa/recuperar", `/empresa/login?callbackUrl=${callback}`, `/empresa/registro?callbackUrl=${callback}`, `/empresa/verificar?callbackUrl=${callback}`, `/empresa/recuperar?callbackUrl=${callback}`])("sends no referrer and stores nothing for %s", (path) => {
+    const response = middleware(request(path));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it.each(["/empresa/login", "/empresa/registro", "/empresa/verificar", "/empresa/recuperar"])("matches %s", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(true);
+  });
+
+  it.each(["/empresa/registro/empresa", "/candidato/recuperar", "/candidato/login", "/candidato/registro", "/empresa/dashboard"])("leaves %s untouched", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(false);
+  });
+});
+
 describe("email unsubscribe landing never leaks the token (notifications-v2 Q4)", () => {
   const token = "v1.AbC-123_xyz.Sig_nature-9";
   it.each([`/notificaciones/baja?token=${token}`, "/notificaciones/baja"])("sends no referrer and stores nothing for %s", (path) => {

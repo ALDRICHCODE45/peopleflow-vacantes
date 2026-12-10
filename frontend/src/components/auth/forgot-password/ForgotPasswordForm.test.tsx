@@ -22,8 +22,8 @@ const sendCode = () => fireEvent.click(screen.getByRole("button", { name: "Envia
 const change = () => fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña" }));
 const resendButton = () => screen.getByRole("button", { name: /Reenviar código/ });
 
-async function mount(audience: "employer" | "candidate" = "employer", { strict = false } = {}) {
-  const ui = <ForgotPasswordForm audience={audience} />;
+async function mount(audience: "employer" | "candidate" = "employer", { strict = false, callbackUrl }: { strict?: boolean; callbackUrl?: string } = {}) {
+  const ui = <ForgotPasswordForm audience={audience} callbackUrl={callbackUrl} />;
   render(strict ? <React.StrictMode>{ui}</React.StrictMode> : ui);
   await act(async () => {});
 }
@@ -337,5 +337,46 @@ describe("step 2 · code and new password", () => {
     expect(deps.forgot).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(resendButton()).toHaveAccessibleName("Reenviar código");
+  });
+});
+
+describe("S6f: from an invitation link", () => {
+  const INVITATION = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+  const WITH = (path: string) => `${path}?callbackUrl=${encodeURIComponent(INVITATION)}`;
+
+  it("«Volver a ingresar» keeps the invitation on both steps", async () => {
+    await mount("employer", { callbackUrl: INVITATION });
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", WITH("/empresa/login"));
+    await requestCode();
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", WITH("/empresa/login"));
+  });
+
+  it("a changed password returns to «Ingresar» with the invitation kept", async () => {
+    await mount("employer", { callbackUrl: INVITATION });
+    await requestCode();
+    fillReset();
+    change();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith(WITH("/empresa/login")));
+  });
+
+  it("the lost-response «Ingresar» link keeps the invitation", async () => {
+    deps.confirm.mockResolvedValueOnce({ ok: false, reason: "unavailable" }).mockResolvedValueOnce({ ok: false, reason: "code_mismatch" });
+    await mount("employer", { callbackUrl: INVITATION });
+    await requestCode();
+    fillReset();
+    change();
+    await screen.findByRole("alert");
+    change();
+    const box = (await screen.findByText("El código no es correcto o ya venció.")).closest('[role="alert"]') as HTMLElement;
+    expect(within(box).getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", WITH("/empresa/login"));
+  });
+
+  it("never carries an unsafe callback", async () => {
+    await mount("employer", { callbackUrl: "https://evil.example/empresa" });
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", "/empresa/login");
+    await requestCode();
+    fillReset();
+    change();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith("/empresa/login"));
   });
 });
