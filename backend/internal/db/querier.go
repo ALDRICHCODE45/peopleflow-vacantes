@@ -144,7 +144,8 @@ type Querier interface {
 	// tsvector to interface{} and a generated column rejects explicit
 	// writes (D3).
 	CreateJob(ctx context.Context, arg CreateJobParams) (CreateJobRow, error)
-	// note is NULL or already trimmed and NFC (1..80 code points, migration 00065).
+	// note is NULL or already trimmed and NFC (1..80 code points, migration 00065);
+	// role is stakeholder or recruiter (migration 00071).
 	CreateStakeholderInvitation(ctx context.Context, arg CreateStakeholderInvitationParams) error
 	// Idempotent upsert keyed on the partial unique index `users_cognito_sub_unique`.
 	// The `WHERE deleted_at IS NULL` predicate is required: a bare `ON CONFLICT (cognito_sub)`
@@ -655,7 +656,8 @@ type Querier interface {
 	// ALWAYS returns exactly one row, so pgx.ErrNoRows is unreachable via the
 	// designed flow (mapSoftDeleteError keeps it as defense-in-depth).
 	SoftDeleteJob(ctx context.Context, arg SoftDeleteJobParams) (SoftDeleteJobRow, error)
-	// The replay check: the membership the invitation created still exists.
+	// The replay check: the membership the invitation created still exists with
+	// the role the invitation granted.
 	StakeholderMembershipExists(ctx context.Context, arg StakeholderMembershipExistsParams) (bool, error)
 	// Recruiter transition with the same-company invariant + the lost-race
 	// status guard (no CAS — design D3). The WHERE narrows to (id, job_id,

@@ -734,6 +734,7 @@ type StakeholderInvitation struct {
 	UsedBy      pgtype.UUID        `json:"used_by"`
 	MemberID    pgtype.UUID        `json:"member_id"`
 	Note        pgtype.Text        `json:"note"`
+	Role        string             `json:"role"`
 }
 
 type User struct {
