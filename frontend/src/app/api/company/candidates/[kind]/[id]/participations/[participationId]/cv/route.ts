@@ -4,6 +4,7 @@ import { etagSchema } from "@/features/pipeline-movement/model";
 import { saveOrgCandidateCvAction } from "@/features/org-candidates/cv/cv-actions";
 import { cvLimits, CV_ENVELOPE_CAP } from "@/features/org-candidates/cv/cv-model";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { loadMe } from "@/features/identity/me-client";
 import { cvFailure } from "@/features/candidate-cvs/failure";
 import { routeError, routeFailure } from "@/features/candidate-cvs/route-response";
@@ -15,8 +16,7 @@ const uploadError = (status: number, code: string) => Response.json({ error: cod
 /** Binary goes through this bounded boundary, not the Server Action request body. */
 export async function POST(request: Request, context: { params: Promise<{ kind: string; id: string; participationId: string }> }): Promise<Response> {
  try {
-  const origin = request.headers.get("origin");
-  if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return routeError(403, "forbidden");
+  if (!isSameOriginRequest(request)) return routeError(403, "forbidden");
   if (!(await getActionAccessToken())?.trim()) return routeError(401, "unauthenticated");
   const { kind, id, participationId } = await context.params;
   const candidate = orgCandidateIdentitySchema.safeParse({ kind, id });

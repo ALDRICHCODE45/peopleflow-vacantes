@@ -1,4 +1,5 @@
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { BodyTooLarge, readBoundedBody } from "@/features/candidate-cvs/bounded-body";
 import { uploadMediaFile, uploadMediaStream } from "@/features/company-site/api/file-client";
 import { HERO_VIDEO_KIND, HERO_VIDEO_MAX_BYTES, HERO_VIDEO_TYPE, LOGO_MEDIA_TYPES, MEDIA_MAX_BYTES, MEDIA_TYPES, mediaKindSchema, mediaKindSchemaV2 } from "@/features/company-site/media";
@@ -49,8 +50,7 @@ async function postVideo(request: Request, token: string, length: string | null)
 }
 export async function POST(request: Request): Promise<Response> {
   try {
-    const origin = request.headers.get("origin");
-    if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return error(403, "forbidden");
+    if (!isSameOriginRequest(request)) return error(403, "forbidden");
     const token = await getActionAccessToken();
     if (!token?.trim()) return error(401, "unauthenticated");
     const length = request.headers.get("content-length");

@@ -6,6 +6,7 @@ vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import { cv, library } from "@/features/candidate-cvs/test-fixtures";
 import { POST } from "./route";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 import { GET } from "./[id]/file/route";
 const fetchMock = vi.fn();
 const request = (data: FormData) => new Request("https://app.example.test/api/candidate/cvs", { method: "POST", body: data });
@@ -19,7 +20,7 @@ beforeEach(() => {
     return Promise.resolve(new Response("%PDF-content", { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="cv.pdf"', "set-cookie": "secret-bearer" } }));
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("CV route authentication", () => {
   it("returns safe 401 no-store without consuming the upload", async () => {
     vi.mocked(getActionAccessToken).mockResolvedValue(null);
@@ -139,6 +140,11 @@ describe("bounded multipart upload", () => {
   it("rejects unknown success bodies instead of leaking extra fields", async () => {
     fetchMock.mockImplementation((url, init) => init?.method === "POST" ? Promise.resolve(Response.json({ ...cv, token: "secret-bearer" }, { status: 201 })) : Promise.resolve(Response.json(library)));
     const response = await POST(request(form())); expect(response.status).toBe(502); expect(await response.text()).not.toContain("secret-bearer");
+  });
+  it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+    stubPublicOrigin();
+    const req = new Request(`${INTERNAL_URL}/api/candidate/cvs`, { method: "POST", body: form(), headers: { origin: PUBLIC_ORIGIN } });
+    expect((await POST(req)).status).not.toBe(403); expect(fetchMock).toHaveBeenCalled();
   });
   it("rejects cross-origin POSTs before forwarding", async () => {
     const req = request(form()); req.headers.set("origin", "https://evil.example.test");

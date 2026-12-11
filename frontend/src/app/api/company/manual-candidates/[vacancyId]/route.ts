@@ -1,4 +1,5 @@
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { BodyTooLarge, boundedJson, readBoundedBody } from "@/features/candidate-cvs/bounded-body";
 import { acceptedCvFile, HARD_MAX_BYTES } from "@/features/candidate-cvs/model";
 import { uuidSchema } from "@/features/pipeline-movement/model";
@@ -11,8 +12,7 @@ const CAP = HARD_MAX_BYTES + 65_536;
 const error = (status: number, code: string) => Response.json({ error: code, code }, { status, headers: { "cache-control": "no-store" } });
 export async function POST(request: Request, context: { params: Promise<{ vacancyId: string }> }): Promise<Response> {
  try {
-  const origin = request.headers.get("origin");
-  if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return error(403, "forbidden");
+  if (!isSameOriginRequest(request)) return error(403, "forbidden");
   const token = await getActionAccessToken(); if (!token) return error(401, "unauthenticated");
   const { vacancyId } = await context.params;
   const key = request.headers.get("idempotency-key");

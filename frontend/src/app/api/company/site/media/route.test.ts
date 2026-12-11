@@ -4,11 +4,12 @@ vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn().mock
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080", apiTimeoutMs: 20 } }));
 import { POST } from "@/app/api/company/site/media/route";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 const data = { id: "12345678-1234-4123-8123-123456789abc", kind: "cover", url: "/v2/company-sites/media/12345678-1234-4123-8123-123456789abc", width: 800, height: 600, content_type: "image/png" };
 const form = () => { const f = new FormData(); f.append("kind", "cover"); f.append("file", new File(["image"], "photo.png", { type: "image/png" })); return f; };
 const request = (body = form(), headers: Record<string, string> = {}) => new Request("http://localhost/api/company/site/media", { method: "POST", body, headers });
 beforeEach(() => { vi.mocked(getActionAccessToken).mockResolvedValue("server-token"); vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data, { status: 201 }))); });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it.each(["extra", "missing-kind", "missing-file", "duplicate-file", "duplicate-kind", "bad-kind", "kind-file", "string-file"])("rejects %s before backend", async rule => {
  const f = form();
  if (rule === "extra") f.append("extra", "x");
@@ -36,6 +37,19 @@ it("network failure is uncertain without retry", async () => { vi.mocked(fetch).
 it("timeout is uncertain without retry", async () => { vi.mocked(fetch).mockImplementation(input => new Promise((_, reject) => (input as Request).signal.addEventListener("abort", () => reject(new Error("timeout"))))); const r = await POST(request()); expect(await r.json()).toMatchObject({ code: "no_response" }); expect(fetch).toHaveBeenCalledOnce(); });
 it("rejects malformed backend success", async () => { vi.mocked(fetch).mockResolvedValue(Response.json({}, { status: 201 })); expect((await POST(request())).status).toBe(502); });
 it("rejects status/code mismatch", async () => { vi.mocked(fetch).mockResolvedValue(Response.json({ error: "bad", code: "image_too_small" }, { status: 400 })); expect((await POST(request())).status).toBe(502); });
+it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+  stubPublicOrigin();
+  const req = new Request(`${INTERNAL_URL}/api/company/site/media`, { method: "POST", body: form(), headers: { origin: PUBLIC_ORIGIN, "sec-fetch-site": "same-origin" } });
+  expect((await POST(req)).status).toBe(201); expect(fetch).toHaveBeenCalledOnce();
+});
+it("rejects the internal host as Origin and a cross-site request with the public Origin", async () => {
+  stubPublicOrigin();
+  for (const headers of [{ origin: INTERNAL_URL }, { origin: PUBLIC_ORIGIN, "sec-fetch-site": "cross-site" }] as Record<string, string>[]) {
+    const r = await POST(new Request(`${INTERNAL_URL}/api/company/site/media`, { method: "POST", body: form(), headers }));
+    expect(r.status).toBe(403); expect(await r.json()).toEqual({ error: "forbidden", code: "forbidden" });
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
 it("rejects cross-origin requests", async () => { expect((await POST(request(form(), { origin: "https://other.test" }))).status).toBe(403); expect(fetch).not.toHaveBeenCalled(); });
 it("requires session", async () => { vi.mocked(getActionAccessToken).mockResolvedValue(null); expect((await POST(request())).status).toBe(401); expect(fetch).not.toHaveBeenCalled(); });
 it("hero_video (slice B) is unknown while sections v2 is off", async () => {

@@ -1,4 +1,5 @@
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { loadCvs } from "@/features/candidate-cvs/client";
 import { uploadFile } from "@/features/candidate-cvs/file-client";
 import { cvFailure } from "@/features/candidate-cvs/failure";
@@ -12,8 +13,7 @@ export const dynamic = "force-dynamic";
 const MULTIPART_OVERHEAD = 16_384;
 export async function POST(request: Request): Promise<Response> {
   try {
-    const origin = request.headers.get("origin");
-    if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return routeError(403, "forbidden");
+    if (!isSameOriginRequest(request)) return routeError(403, "forbidden");
     const token = await getActionAccessToken();
     if (!token) return routeError(401, "unauthenticated");
     // This candidate-only resource is also the authority for current upload limits.
