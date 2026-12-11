@@ -4,7 +4,7 @@ Site images and hero videos use this selection. Candidate CV storage (`CV_STORAG
 [candidate-cvs.md](candidate-cvs.md)) is selected separately; `CV_STORAGE=s3` requires
 `SITE_MEDIA_STORAGE=s3` because disk site media lives in `CV_STORAGE_ROOT`. The frontend always reads media through the API-relative capability URL
 `/v2/company-sites/media/{id}`, never an S3 URL or a presigned URL. The only presigned URL is the
-write-only PUT of a direct hero video upload (see «Direct uploads»).
+write-only PUT of a direct upload (see «Direct uploads»).
 
 ## Kinds and image rules
 
@@ -54,11 +54,11 @@ the row; any later failure deletes the object. Migration 00067
 20 MiB byte size for videos (5 MiB for images). Its Down refuses while any
 `hero_video` row exists and restores the 00066 schema under the same names.
 
-## Direct uploads (hero video, S3 only)
+## Direct uploads (every kind, S3 only)
 
 Amplify's web compute caps request bodies at a few MB, so the browser sends a hero
-video (up to 20 MiB) straight to the bucket and the API only issues and completes
-the upload. Both routes sit behind the same gate as `POST /v2/me/company/site/media`
+video (up to 20 MiB) or an image (up to 5 MiB) straight to the bucket and the API
+only issues and completes the upload. Both routes sit behind the same gate as `POST /v2/me/company/site/media`
 (authenticated recruiter or owner of an active company; `no-store`). In disk mode
 (no presigning) both answer **503 `cv_storage_unavailable`**; the multipart route
 keeps working there.
@@ -68,17 +68,24 @@ missing or `null` fields, a non-integer `size` or a trailing value are rejected)
 
 ```json
 {"kind":"hero_video","content_type":"video/mp4","size":14766410}
+{"kind":"cover","content_type":"image/webp","size":3145728}
 ```
+
+| `kind` | accepted `content_type` (exact, no parameters) | `size` |
+| --- | --- | --- |
+| `cover`, `gallery`, `portrait`, `story` | `image/jpeg`, `image/png`, `image/webp` | 1..5,242,880 (`MaxMediaBytes`) |
+| `logo` | `image/png`, `image/webp` | 1..5,242,880 |
+| `hero_video` | `video/mp4` | 1..20,971,520 (`MaxVideoBytes`) |
 
 | Case | Answer |
 | --- | --- |
 | malformed body | 400 `invalid_request` |
-| `kind` other than `hero_video` | 400 `validation_error`, `fields:[{"field":"kind","code":"invalid"}]` |
-| `content_type` other than exactly `video/mp4` | 415 `unsupported_media_type` |
-| `size` > 20,971,520 | 413 `payload_too_large` |
+| `kind` not in the table | 400 `validation_error`, `fields:[{"field":"kind","code":"invalid"}]` |
+| `content_type` not accepted for the kind (e.g. `logo` + `image/jpeg`, `cover` + `video/mp4`) | 415 `unsupported_media_type` |
+| `size` above the kind's limit | 413 `payload_too_large` |
 | `size` < 1 | 400 `validation_error`, `fields:[{"field":"size","code":"invalid"}]` |
 | body > 4 KiB | 413 `payload_too_large` |
-| OK | **201** `{"upload_id","method":"PUT","url","headers":{"Content-Type":"video/mp4"},"expires_at"}` |
+| OK | **201** `{"upload_id","method":"PUT","url","headers":{"Content-Type":<content_type>},"expires_at"}` |
 
 Checks run in that order and a rejection writes nothing. `url` is a SigV4 presigned
 PUT (15 minutes, `expires_at`, RFC 3339 UTC) for a fresh random key
@@ -86,8 +93,9 @@ PUT (15 minutes, `expires_at`, RFC 3339 UTC) for a fresh random key
 lifecycle rule covers it). `Content-Type` and `Content-Length = size` are signed
 headers: S3 refuses any other type or length (403). No checksum or ACL is signed.
 The client PUTs the file body with exactly the returned headers (the browser adds
-`Content-Length`). The upload row (`company_site_media_uploads`, migration 00072:
-company, creator, key, size, type, `expires_at`) is persisted; the same request
+`Content-Length`). The upload row (`company_site_media_uploads`, migration 00072,
+widened to the image kinds by 00073 with the same kind/type/size rules: company,
+creator, kind, key, size, type, `expires_at`) is persisted; the same request
 purges the company's rows whose `expires_at` is more than a day old.
 
 **Complete** — `POST /v2/me/company/site/media/uploads/{id}/complete`, no body:
@@ -95,23 +103,29 @@ purges the company's rows whose `expires_at` is more than a day old.
 | Case | Answer |
 | --- | --- |
 | unknown or malformed id, another company's upload, not completed and past `expires_at` + 1 h, or no object at the key | 404 `not_found` |
-| stored size ≠ declared size (HeadObject, then the streamed bytes) | 422 `video_invalid` |
-| `InspectVideo` rejection | same as the multipart route: 415 `unsupported_media_type`, 422 `video_too_long` (`data {max_ms, duration_ms}`), 422 `video_invalid` |
+| stored size ≠ declared size (HeadObject, then the streamed bytes) | hero video: 422 `video_invalid`; image: 415 `unsupported_media_type` |
+| hero video: `InspectVideo` rejection | same as the multipart route: 415 `unsupported_media_type`, 422 `video_too_long` (`data {max_ms, duration_ms}`), 422 `video_invalid` |
+| image: `PrepareMediaKind` rejection | same as the multipart route (no `data`): 415 `unsupported_media_type` (not JPEG/PNG/WebP, JPEG as logo, undecodable), 422 `image_too_small` (< 200 px a side, < 64 px for `logo`), 422 `image_too_large` (> 6,000 px a side); `payload_too_large` is unreachable here (issue caps the size and a mismatched object is 415) |
+| image: detected type ≠ declared `content_type` | 415 `unsupported_media_type` |
 | 300-media quota | 422 `media_limit_reached` |
 | storage/database failure | 500 `internal_error` (the pending object is kept; the call can be retried) |
 | OK | **201** with exactly the media JSON of `POST .../site/media` (`id, kind, url, width, height, duration_ms, content_type`) |
 | already completed (replay) | **200** with the same media JSON, nothing written |
 
 Completion spools the object to a temporary file (`InspectVideo` needs random
-access; same spool rules as the multipart route), validates it, checks that the upload
+access; same spool rules as the multipart route) and validates it: hero videos with
+`InspectVideo`; images with the same `PrepareMediaKind(kind, bytes)` as the multipart
+route (magic bytes, metadata stripped without re-encoding, per-kind format and
+dimension rules), whose detected type must equal the declared one. It then checks that the upload
 is not already completed (a completed one replays, even at the quota boundary), checks
-the quota, uploads **the validated spool itself** (`Storage.PutStream`) to a new key in
+the quota, uploads **the validated bytes** (the video spool itself, or the
+prepared, stripped image: never the original upload) with `Storage.PutStream` to a new key in
 the served layout (`<prefix>/<64 hex>`), then writes the media row and marks the upload
 completed in one transaction under the company lock (the stored object is deleted if
 it does not commit), and finally deletes the pending object. The pending object is
 never copied: the presigned PUT stays valid for up to 15 minutes, so its bytes could be
-replaced after validation; only bytes that passed `InspectVideo` are ever stored or
-served. Every validation failure (size, inspection, quota) deletes the pending object
+replaced after validation; only bytes that passed `InspectVideo` or `PrepareMediaKind`
+are ever stored or served. Every validation failure (size, inspection, quota) deletes the pending object
 and inserts nothing. Two concurrent completions serialize on the company lock: the
 loser's stored object is deleted and it replays the winner (or answers 404 if the
 pending object is already gone). The

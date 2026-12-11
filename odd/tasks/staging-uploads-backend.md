@@ -53,9 +53,9 @@ Branch `fix/staging-uploads-backend` from `86b785b9`.
 
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 Backend issue/complete endpoints, upload persistence, storage presign/copy/delete, tests first — Risk: item 2 (upload contract, security) | S1–S5, S7 | worker + independent verify | |
-| T2 Terraform: CORS, lifecycle, IAM; README runbook — Risk: item 5 (infra) | S6 | worker (same) | |
-| T3 Image kinds on the direct-upload routes — Risk: item 2 | S8 | worker + independent verify | |
+| T1 Backend issue/complete endpoints, upload persistence, storage presign/copy/delete, tests first — Risk: item 2 (upload contract, security) | S1–S5, S7 | worker + independent verify | `a3af50b8` (with T2; slice 2134 lines incl. tests/docs/sqlc — over the ~400 guide, delivery shape decided at PR time) |
+| T2 Terraform: CORS, lifecycle, IAM; README runbook — Risk: item 5 (infra) | S6 | worker (same) | `a3af50b8` |
+| T3 Image kinds on the direct-upload routes — Risk: item 2 | S8 | worker + independent verify | see next commit |
 
 ## Log
 
@@ -89,3 +89,17 @@ Branch `fix/staging-uploads-backend` from `86b785b9`.
 - **L5** Full suite after the race fix (disposable DB + local MinIO): `make test` 140 packages ok; `make
   test-integration` 142 ok, 1 FAIL `TestRun_StartsOnlyWithValidExplicitMode` (the known pre-existing environment
   leak, see recruiter-invitations L7). Video slice committed (T1, T2).
+- **L6** T3 worker (2026-12-10, uncommitted). Image kinds on the direct-upload routes (S8). Issue per kind
+  (`application.UploadAccepts`/`UploadMaxBytes`): cover/gallery/portrait/story `image/jpeg|png|webp`, logo
+  `image/png|webp`, size 1..`MaxMediaBytes`; hero_video unchanged. Order: unknown kind 400 `validation_error` (kind) →
+  type not accepted for the kind 415 → size above limit 413 → size < 1 400 (size). Behaviour change: a known image kind
+  with `video/mp4` was 400 kind and is now 415. Complete for images: spool, `PrepareMediaKind` (same codes as POST
+  /media, no `data`: 415, 422 `image_too_small`, 422 `image_too_large`), detected ≠ declared 415, size mismatch 415 (video
+  keeps 422 `video_invalid`), quota 422; stores the prepared (stripped) bytes with PutStream; 201 = POST /media JSON,
+  replay 200. Migration 00073 widens the 00072 CHECKs (same names) + `company_site_media_uploads_format_check`; Down
+  refuses while image rows exist. RED: http unit `TestIssueUploadImageKinds`, `TestCompleteUploadImage`,
+  `TestCompleteUploadImageRejections`, `TestCompleteUploadImageStoresValidatedBytes` all FAIL before the change.
+- **L7** T3 (S8) independent verify: PASS, no regressions in S3/S4/S7; the 400→415 change for an image kind sent with
+  video/mp4 kept (routes unreleased). Docs: 413 marked unreachable on the image complete path. Full suite: `make test`
+  139 ok + `scripts/closure` gate failed only because the parent edited a doc mid-run (rerun alone: ok); `make
+  test-integration` 142 ok + the known `TestRun_StartsOnlyWithValidExplicitMode` environment failure.

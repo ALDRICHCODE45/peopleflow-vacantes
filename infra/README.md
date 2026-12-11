@@ -456,9 +456,9 @@ aws logs tail /peopleflow/staging/jobs --log-stream-name-prefix db-admin --since
 
 The log shows the before/after counts (jobs 6 → 0 live, companies 3 → 0). Dev and the integration tests keep the seed.
 
-## 11. Site media direct uploads (hero video): CORS and `pending/` lifecycle
+## 11. Site media direct uploads (hero video and images): CORS and `pending/` lifecycle
 
-The careers-site hero video (≤ 20 MiB) goes from the browser straight to the site-media bucket with a
+The careers-site hero video (≤ 20 MiB) and images (≤ 5 MiB) go from the browser straight to the site-media bucket with a
 presigned PUT, because Amplify caps request bodies at a few MB (`backend/docs/site-media.md` «Direct
 uploads»). `module.bucket_site_media` adds a CORS rule (`PUT` from `https://app.<domain_name>`, header
 `content-type`, exposes `ETag`, max age 3000 s) and lifecycle rules expiring `pending/` after 1 day

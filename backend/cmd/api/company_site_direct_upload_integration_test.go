@@ -191,7 +191,8 @@ func TestCompanySiteDirectUploadFlow(t *testing.T) {
 	}{
 		{"too large", `{"kind":"hero_video","content_type":"video/mp4","size":20971521}`, 413, "payload_too_large"},
 		{"quicktime", `{"kind":"hero_video","content_type":"video/quicktime","size":10}`, 415, "unsupported_media_type"},
-		{"cover kind", `{"kind":"cover","content_type":"video/mp4","size":10}`, 400, "validation_error"},
+		{"unknown kind", `{"kind":"banner","content_type":"video/mp4","size":10}`, 400, "validation_error"},
+		{"cover as video", `{"kind":"cover","content_type":"video/mp4","size":10}`, 415, "unsupported_media_type"},
 		{"zero size", `{"kind":"hero_video","content_type":"video/mp4","size":0}`, 400, "validation_error"},
 		{"unknown field", `{"kind":"hero_video","content_type":"video/mp4","size":10,"x":1}`, 400, "invalid_request"},
 		{"malformed", `{`, 400, "invalid_request"},

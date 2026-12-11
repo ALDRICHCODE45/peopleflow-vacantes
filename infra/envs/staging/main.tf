@@ -120,7 +120,7 @@ module "bucket_site_media" {
 
   name = "${local.name}-site-media-${local.account_id}"
 
-  # Hero videos go browser → S3 with a presigned PUT (Amplify caps request
+  # Hero videos and images go browser → S3 with a presigned PUT (Amplify caps request
   # bodies; backend/docs/site-media.md «Direct uploads»). Only the app origin
   # may PUT; the signature still fixes key, Content-Type and Content-Length.
   cors_rules = [{

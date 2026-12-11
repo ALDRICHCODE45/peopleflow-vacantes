@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,6 +26,32 @@ const (
 )
 
 var ErrUploadNotFound = errors.New("site media upload not found")
+
+// uploadTypes are the declared content types direct uploads accept per kind
+// (the formats PrepareMediaKind / InspectVideo accept for that kind).
+var uploadTypes = map[string][]string{
+	"cover":       {"image/jpeg", "image/png", "image/webp"},
+	"gallery":     {"image/jpeg", "image/png", "image/webp"},
+	"portrait":    {"image/jpeg", "image/png", "image/webp"},
+	"story":       {"image/jpeg", "image/png", "image/webp"},
+	"logo":        {"image/png", "image/webp"},
+	HeroVideoKind: {VideoContentType},
+}
+
+// UploadAccepts reports whether a direct upload of kind may declare contentType
+// (exact match, no parameters: it is a signed header). kind must be a media kind.
+func UploadAccepts(kind, contentType string) bool {
+	return slices.Contains(uploadTypes[kind], contentType)
+}
+
+// UploadMaxBytes is the declared size limit of a direct upload of kind: the
+// same limit as the multipart route.
+func UploadMaxBytes(kind string) int64 {
+	if kind == HeroVideoKind {
+		return MaxVideoBytes
+	}
+	return MaxMediaBytes
+}
 
 // UploadCompleted is returned by CompleteUpload when another request already
 // completed the upload; MediaID is the media it produced.

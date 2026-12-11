@@ -11,6 +11,7 @@ import (
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companysites/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/domain/security"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -57,8 +58,9 @@ type issueResponse struct {
 }
 
 // IssueUpload (POST /v2/me/company/site/media/uploads) validates the strict
-// body {"kind":"hero_video","content_type":"video/mp4","size":N}, presigns one
-// PUT under pending/ and persists the upload.
+// body {"kind":K,"content_type":T,"size":N} against the kind's accepted types
+// and size limit (app.UploadAccepts, app.UploadMaxBytes), presigns one PUT
+// under pending/ and persists the upload.
 func (h *Handler) IssueUpload(w http.ResponseWriter, r *http.Request) {
 	direct, ok := h.direct(w)
 	if !ok {
@@ -89,14 +91,15 @@ func (h *Handler) IssueUpload(w http.ResponseWriter, r *http.Request) {
 		mediaError(w, httpjson.CodeInvalidRequest)
 		return
 	}
+	kind, contentType := *in.Kind, *in.ContentType
 	switch {
-	case *in.Kind != app.HeroVideoKind:
+	case !app.IsMediaKind(kind):
 		validation(w, []app.Field{{Field: "kind", Code: "invalid"}})
 		return
-	case *in.ContentType != app.VideoContentType:
+	case !app.UploadAccepts(kind, contentType):
 		mediaError(w, httpjson.CodeUnsupportedMediaType)
 		return
-	case size > app.MaxVideoBytes:
+	case size > app.UploadMaxBytes(kind):
 		mediaError(w, httpjson.CodePayloadTooLarge)
 		return
 	case size < 1:
@@ -104,12 +107,12 @@ func (h *Handler) IssueUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := h.now().UTC().Truncate(time.Second)
-	signed, err := direct.PresignPut(r.Context(), size, app.VideoContentType, app.UploadTTL)
+	signed, err := direct.PresignPut(r.Context(), size, contentType, app.UploadTTL)
 	if err != nil {
 		mediaError(w, httpjson.CodeInternalError)
 		return
 	}
-	u := app.Upload{ID: uuid.New(), CompanyID: cc.CompanyID, CreatedBy: cc.UserID, Kind: app.HeroVideoKind, ObjectKey: signed.Key, Size: size, ContentType: app.VideoContentType, CreatedAt: now, ExpiresAt: now.Add(app.UploadTTL)}
+	u := app.Upload{ID: uuid.New(), CompanyID: cc.CompanyID, CreatedBy: cc.UserID, Kind: kind, ObjectKey: signed.Key, Size: size, ContentType: contentType, CreatedAt: now, ExpiresAt: now.Add(app.UploadTTL)}
 	if err := h.uploads.CreateUpload(r.Context(), u); err != nil {
 		mediaError(w, httpjson.CodeInternalError)
 		return
@@ -118,9 +121,11 @@ func (h *Handler) IssueUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 // CompleteUpload (POST /v2/me/company/site/media/uploads/{id}/complete)
-// validates the uploaded object exactly like the multipart hero video route,
-// then stores the validated spool (Storage.PutStream) and writes the media row (201, the media JSON
-// of POST .../site/media). A replay of a completed upload answers 200 with the
+// validates the uploaded object exactly like the multipart route (InspectVideo
+// for hero videos, PrepareMediaKind for images, whose detected type must equal
+// the declared one), then stores the validated bytes (the spool, or the
+// stripped image) with Storage.PutStream and writes the media row (201, the
+// media JSON of POST .../site/media). A replay of a completed upload answers 200 with the
 // same media. Validation failures delete the pending object; storage failures
 // keep it so the client can retry.
 func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +153,7 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	case u.CompletedAt != nil && u.MediaID != nil:
 		h.replayUpload(w, r, *u.MediaID)
 		return
-	case !u.Completable(h.now()) || u.Kind != app.HeroVideoKind:
+	case !u.Completable(h.now()) || !app.IsMediaKind(u.Kind):
 		mediaError(w, httpjson.CodeNotFound)
 		return
 	}
@@ -156,13 +161,18 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 		h.deletePending(r.Context(), u.ObjectKey)
 		mediaError(w, code)
 	}
+	// A length other than the declared one is the kind's invalid-content code.
+	mismatch := httpjson.CodeUnsupportedMediaType
+	if u.Kind == app.HeroVideoKind {
+		mismatch = httpjson.CodeVideoInvalid
+	}
 	size, err := direct.PendingSize(r.Context(), u.ObjectKey)
 	if err != nil {
 		openError(w, err)
 		return
 	}
 	if size != u.Size {
-		reject(httpjson.CodeVideoInvalid)
+		reject(mismatch)
 		return
 	}
 	// Lift the write deadline: reading 20 MiB back from the bucket may be slow.
@@ -173,10 +183,14 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, errSizeMismatch):
-		reject(httpjson.CodeVideoInvalid)
+		reject(mismatch)
 		return
 	case err != nil:
 		openError(w, err)
+		return
+	}
+	if u.Kind != app.HeroVideoKind {
+		h.completeImage(w, r, cc, u, spool, reject)
 		return
 	}
 	info, code := app.InspectVideo(spool, size)
@@ -192,15 +206,46 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	duration := info.DurationMS
 	m := app.StoredMedia{Media: app.Media{Kind: app.HeroVideoKind, Width: info.Width, Height: info.Height, DurationMS: &duration}, ContentType: app.VideoContentType}
-	// Store exactly the validated spool, never the pending key's current bytes:
-	// the presigned PUT stays valid and could have replaced them meanwhile.
+	h.storeUpload(w, r, cc, u, m, spool, size, reject)
+}
+
+// completeImage applies the multipart image rules (PrepareMediaKind: magic
+// bytes, metadata strip, per-kind formats and dimensions) to the spooled
+// image; the detected type must be the declared (signed) one.
+func (h *Handler) completeImage(w http.ResponseWriter, r *http.Request, cc security.CompanyContext, u app.Upload, spool *os.File, reject func(httpjson.Code)) {
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		mediaError(w, httpjson.CodeInternalError)
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(spool, app.MaxMediaBytes+1))
+	if err != nil {
+		mediaError(w, httpjson.CodeInternalError)
+		return
+	}
+	cleaned, typ, width, height, code := app.PrepareMediaKind(u.Kind, data)
+	switch {
+	case code != "":
+		reject(httpjson.Code(code))
+		return
+	case typ != u.ContentType:
+		reject(httpjson.CodeUnsupportedMediaType)
+		return
+	}
+	m := app.StoredMedia{Media: app.Media{Kind: u.Kind, Width: app.Size(width), Height: app.Size(height)}, ContentType: typ}
+	h.storeUpload(w, r, cc, u, m, bytes.NewReader(cleaned), int64(len(cleaned)), reject)
+}
+
+// storeUpload stores exactly the validated bytes (body), never the pending
+// key's current bytes: the presigned PUT stays valid and could have replaced
+// them meanwhile. Then the row is written and the upload marked completed.
+func (h *Handler) storeUpload(w http.ResponseWriter, r *http.Request, cc security.CompanyContext, u app.Upload, m app.StoredMedia, body io.ReadSeeker, size int64, reject func(httpjson.Code)) {
 	put := func(ctx context.Context) (string, error) {
-		if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		if _, err := body.Seek(0, io.SeekStart); err != nil {
 			return "", err
 		}
-		return h.storage.PutStream(ctx, spool, size)
+		return h.storage.PutStream(ctx, body, size)
 	}
-	m, err = h.uploads.CompleteUpload(r.Context(), cc.CompanyID, cc.UserID, u.ID, m, size, put, h.storage)
+	m, err := h.uploads.CompleteUpload(r.Context(), cc.CompanyID, cc.UserID, u.ID, m, size, put, h.storage)
 	var done *app.UploadCompleted
 	switch {
 	case errors.As(err, &done):
@@ -241,7 +286,7 @@ func (h *Handler) deletePending(ctx context.Context, key string) {
 var errSizeMismatch = errors.New("pending object size mismatch")
 
 // spoolPending copies the pending object to a temporary file (InspectVideo
-// needs random access) of exactly size bytes; a different length is
+// needs random access; size is at most the kind's limit, checked at issue) of exactly size bytes; a different length is
 // errSizeMismatch, a broken read or spool the storage/internal error.
 func spoolPending(ctx context.Context, direct app.DirectUploads, key string, size int64) (*os.File, error) {
 	body, err := direct.OpenPending(ctx, key)
@@ -249,7 +294,7 @@ func spoolPending(ctx context.Context, direct app.DirectUploads, key string, siz
 		return nil, err
 	}
 	defer body.Close()
-	f, err := os.CreateTemp("", "site-media-*.mp4")
+	f, err := os.CreateTemp("", "site-media-upload-*")
 	if err != nil {
 		return nil, err
 	}
