@@ -254,6 +254,9 @@ func newRouter(d routerDeps) chi.Router {
 		r.Get("/v2/me/company/site", d.siteHandler.Get)
 		r.Put("/v2/me/company/site/draft", d.siteHandler.Put)
 		r.Post("/v2/me/company/site/media", d.siteHandler.UploadMedia)
+		// Direct hero video upload (browser → S3 presigned PUT): issue, then complete.
+		r.Post("/v2/me/company/site/media/uploads", d.siteHandler.IssueUpload)
+		r.Post("/v2/me/company/site/media/uploads/{id}/complete", d.siteHandler.CompleteUpload)
 		r.Get("/v2/me/company/site/slug-availability", d.siteHandler.SlugAvailability)
 	})
 

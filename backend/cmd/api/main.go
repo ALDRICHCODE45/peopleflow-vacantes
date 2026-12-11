@@ -107,7 +107,7 @@ func newCompanySiteHandler(pool *pgxpool.Pool, events auditrepositories.AuditEve
 	validator := companySiteValidator()
 	store := sitespostgres.New(pool, draftjson.Decode, validator, geopostgres.NewReader(db.New(pool)), events)
 	companies := usecases.NewCompanyService(postgres.NewCompanyRepository(pool, events), geopostgres.NewReader(db.New(pool)))
-	return siteshttp.New(store, draftjson.Decode, validator).WithMedia(store, storage).WithPublic(store, companySitePublicCompany(companies))
+	return siteshttp.New(store, draftjson.Decode, validator).WithMedia(store, storage).WithUploads(store).WithPublic(store, companySitePublicCompany(companies))
 }
 
 // Adapt the existing company read path here; feature slices do not import

@@ -243,6 +243,20 @@ type CompanySite struct {
 	UpdatedBy        uuid.UUID          `json:"updated_by"`
 }
 
+type CompanySiteMediaUpload struct {
+	ID          uuid.UUID          `json:"id"`
+	CompanyID   uuid.UUID          `json:"company_id"`
+	CreatedBy   uuid.UUID          `json:"created_by"`
+	Kind        string             `json:"kind"`
+	ObjectKey   string             `json:"object_key"`
+	Size        int64              `json:"size"`
+	ContentType string             `json:"content_type"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	MediaID     pgtype.UUID        `json:"media_id"`
+}
+
 type CompanySiteMedium struct {
 	ID          uuid.UUID          `json:"id"`
 	CompanyID   uuid.UUID          `json:"company_id"`

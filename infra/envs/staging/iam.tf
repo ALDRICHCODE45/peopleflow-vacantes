@@ -68,6 +68,10 @@ data "aws_iam_policy_document" "task_api" {
     ]
   }
 
+  # Site media direct uploads use the same actions: the presigned PUT is signed
+  # by this role (s3:PutObject), completion is HeadObject/GetObject on pending/
+  # (s3:GetObject), a PutObject of the validated bytes to the final media key
+  # and DeleteObject of the pending key (no CopyObject).
   statement {
     sid     = "ObjectReadWrite"
     actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]

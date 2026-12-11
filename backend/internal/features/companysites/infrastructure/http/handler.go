@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companysites/application"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/domain/security"
@@ -23,13 +24,15 @@ type Handler struct {
 	publicCompany app.ReadPublicCompany
 	mediaStore    app.MediaStore
 	storage       app.Storage
+	uploads       app.UploadStore
+	now           func() time.Time
 	store         app.Store
 	decode        app.Decode
 	validator     *app.Validator
 }
 
 func New(store app.Store, decode app.Decode, validator *app.Validator) *Handler {
-	return &Handler{store: store, decode: decode, validator: validator}
+	return &Handler{store: store, decode: decode, validator: validator, now: time.Now}
 }
 func company(w http.ResponseWriter, r *http.Request) (security.CompanyContext, bool) {
 	cc, ok := security.CompanyContextFromContext(r.Context())
