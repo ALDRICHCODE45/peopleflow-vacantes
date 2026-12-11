@@ -2,6 +2,7 @@ import { BodyTooLarge, readBoundedBody } from "@/features/candidate-cvs/bounded-
 import { exportAuditCsv, type AuditClientFailure } from "@/features/audit-log/client";
 import { parseExportBody } from "@/features/audit-log/model";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,8 +32,7 @@ function failure({ error, envelope }: AuditClientFailure): Response {
  */
 export async function POST(request: Request): Promise<Response> {
   try {
-    const origin = request.headers.get("origin");
-    if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return problem(403, "forbidden");
+    if (!isSameOriginRequest(request)) return problem(403, "forbidden");
     const token = await getActionAccessToken();
     if (!token?.trim()) return problem(401, "unauthenticated");
     const length = request.headers.get("content-length");
