@@ -455,3 +455,43 @@ aws logs tail /peopleflow/staging/jobs --log-stream-name-prefix db-admin --since
 ```
 
 The log shows the before/after counts (jobs 6 → 0 live, companies 3 → 0). Dev and the integration tests keep the seed.
+
+## 11. Site media direct uploads (hero video and images): CORS and `pending/` lifecycle
+
+The careers-site hero video (≤ 20 MiB) and images (≤ 5 MiB) go from the browser straight to the site-media bucket with a
+presigned PUT, because Amplify caps request bodies at a few MB (`backend/docs/site-media.md` «Direct
+uploads»). `module.bucket_site_media` adds a CORS rule (`PUT` from `https://app.<domain_name>`, header
+`content-type`, exposes `ETag`, max age 3000 s) and lifecycle rules expiring `pending/` after 1 day
+(current and noncurrent versions, incomplete multipart uploads, leftover delete markers). The API task
+role already holds `s3:PutObject`/`GetObject`/`DeleteObject` on the bucket objects, which covers the
+presigned PUT, HeadObject/GetObject on `pending/`, the PutObject of the validated bytes to the final key
+and the DeleteObject of the pending key (no CopyObject); no IAM change. Other buckets are
+unchanged (both module inputs default to off).
+
+Apply **before** deploying the API revision that serves the new routes (migration 00072 runs with that
+deploy). From `infra/envs/staging`:
+
+```sh
+terraform plan -var-file=staging.tfvars -out=staging.tfplan
+# expect only: aws_s3_bucket_cors_configuration.this[0] (create) and
+# aws_s3_bucket_lifecycle_configuration.this (update in place, 2 new rules) in module.bucket_site_media
+terraform apply staging.tfplan
+```
+
+Manual smoke check (after the API deploy). Read-only bucket checks:
+
+```sh
+B=$(terraform state show -no-color 'module.bucket_site_media.aws_s3_bucket.this' | awk -F'"' '/^ *bucket *=/{print $2; exit}')
+aws s3api get-bucket-cors --bucket "$B"                  # AllowedOrigins [https://app.<domain>], AllowedMethods [PUT]
+aws s3api get-bucket-lifecycle-configuration --bucket "$B" \
+  --query 'Rules[].{id:ID,prefix:Filter.Prefix}'         # expire-pending and expire-pending-delete-markers on pending/
+curl -si -X OPTIONS "https://$B.s3.<aws_region>.amazonaws.com/pending/x" -H 'Origin: https://app.<domain_name>' \
+  -H 'Access-Control-Request-Method: PUT' -H 'Access-Control-Request-Headers: content-type' \
+  | grep -i '^access-control-allow'                       # allow-origin = the app origin, allow-methods PUT
+```
+
+Then, signed in to `https://app.<domain_name>` as a recruiter, upload a hero video of 5–20 MB (e.g. MP4
+1080p, 12 s, ~15 MB) in the careers-site editor: the browser's network tab shows `POST
+…/site/media/uploads` 201, a `PUT` to the bucket 200 with progress, then `POST …/uploads/{id}/complete`
+201; the video plays in the preview from `/v2/company-sites/media/{id}`, and `aws s3 ls "s3://$B/pending/"`
+no longer lists that key.

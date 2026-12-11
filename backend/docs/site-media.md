@@ -2,8 +2,9 @@
 
 Site images and hero videos use this selection. Candidate CV storage (`CV_STORAGE`,
 [candidate-cvs.md](candidate-cvs.md)) is selected separately; `CV_STORAGE=s3` requires
-`SITE_MEDIA_STORAGE=s3` because disk site media lives in `CV_STORAGE_ROOT`. The frontend always uses the API-relative capability URL
-`/v2/company-sites/media/{id}`, never an S3 URL or a presigned URL.
+`SITE_MEDIA_STORAGE=s3` because disk site media lives in `CV_STORAGE_ROOT`. The frontend always reads media through the API-relative capability URL
+`/v2/company-sites/media/{id}`, never an S3 URL or a presigned URL. The only presigned URL is the
+write-only PUT of a direct upload (see «Direct uploads»).
 
 ## Kinds and image rules
 
@@ -52,6 +53,90 @@ the row; any later failure deletes the object. Migration 00067
 `video/mp4` only with `hero_video` (`company_site_media_video_format_check`) and a
 20 MiB byte size for videos (5 MiB for images). Its Down refuses while any
 `hero_video` row exists and restores the 00066 schema under the same names.
+
+## Direct uploads (every kind, S3 only)
+
+Amplify's web compute caps request bodies at a few MB, so the browser sends a hero
+video (up to 20 MiB) or an image (up to 5 MiB) straight to the bucket and the API
+only issues and completes the upload. Both routes sit behind the same gate as `POST /v2/me/company/site/media`
+(authenticated recruiter or owner of an active company; `no-store`). In disk mode
+(no presigning) both answer **503 `cv_storage_unavailable`**; the multipart route
+keeps working there.
+
+**Issue** — `POST /v2/me/company/site/media/uploads`, strict JSON body (unknown,
+missing or `null` fields, a non-integer `size` or a trailing value are rejected):
+
+```json
+{"kind":"hero_video","content_type":"video/mp4","size":14766410}
+{"kind":"cover","content_type":"image/webp","size":3145728}
+```
+
+| `kind` | accepted `content_type` (exact, no parameters) | `size` |
+| --- | --- | --- |
+| `cover`, `gallery`, `portrait`, `story` | `image/jpeg`, `image/png`, `image/webp` | 1..5,242,880 (`MaxMediaBytes`) |
+| `logo` | `image/png`, `image/webp` | 1..5,242,880 |
+| `hero_video` | `video/mp4` | 1..20,971,520 (`MaxVideoBytes`) |
+
+| Case | Answer |
+| --- | --- |
+| malformed body | 400 `invalid_request` |
+| `kind` not in the table | 400 `validation_error`, `fields:[{"field":"kind","code":"invalid"}]` |
+| `content_type` not accepted for the kind (e.g. `logo` + `image/jpeg`, `cover` + `video/mp4`) | 415 `unsupported_media_type` |
+| `size` above the kind's limit | 413 `payload_too_large` |
+| `size` < 1 | 400 `validation_error`, `fields:[{"field":"size","code":"invalid"}]` |
+| body > 4 KiB | 413 `payload_too_large` |
+| OK | **201** `{"upload_id","method":"PUT","url","headers":{"Content-Type":<content_type>},"expires_at"}` |
+
+Checks run in that order and a rejection writes nothing. `url` is a SigV4 presigned
+PUT (15 minutes, `expires_at`, RFC 3339 UTC) for a fresh random key
+`pending/<64 hex>` at the **bucket root** (outside `SITE_MEDIA_S3_PREFIX`, so one
+lifecycle rule covers it). `Content-Type` and `Content-Length = size` are signed
+headers: S3 refuses any other type or length (403). No checksum or ACL is signed.
+The client PUTs the file body with exactly the returned headers (the browser adds
+`Content-Length`). The upload row (`company_site_media_uploads`, migration 00072,
+widened to the image kinds by 00073 with the same kind/type/size rules: company,
+creator, kind, key, size, type, `expires_at`) is persisted; the same request
+purges the company's rows whose `expires_at` is more than a day old.
+
+**Complete** — `POST /v2/me/company/site/media/uploads/{id}/complete`, no body:
+
+| Case | Answer |
+| --- | --- |
+| unknown or malformed id, another company's upload, not completed and past `expires_at` + 1 h, or no object at the key | 404 `not_found` |
+| stored size ≠ declared size (HeadObject, then the streamed bytes) | hero video: 422 `video_invalid`; image: 415 `unsupported_media_type` |
+| hero video: `InspectVideo` rejection | same as the multipart route: 415 `unsupported_media_type`, 422 `video_too_long` (`data {max_ms, duration_ms}`), 422 `video_invalid` |
+| image: `PrepareMediaKind` rejection | same as the multipart route (no `data`): 415 `unsupported_media_type` (not JPEG/PNG/WebP, JPEG as logo, undecodable), 422 `image_too_small` (< 200 px a side, < 64 px for `logo`), 422 `image_too_large` (> 6,000 px a side); `payload_too_large` is unreachable here (issue caps the size and a mismatched object is 415) |
+| image: detected type ≠ declared `content_type` | 415 `unsupported_media_type` |
+| 300-media quota | 422 `media_limit_reached` |
+| storage/database failure | 500 `internal_error` (the pending object is kept; the call can be retried) |
+| OK | **201** with exactly the media JSON of `POST .../site/media` (`id, kind, url, width, height, duration_ms, content_type`) |
+| already completed (replay) | **200** with the same media JSON, nothing written |
+
+Completion spools the object to a temporary file (`InspectVideo` needs random
+access; same spool rules as the multipart route) and validates it: hero videos with
+`InspectVideo`; images with the same `PrepareMediaKind(kind, bytes)` as the multipart
+route (magic bytes, metadata stripped without re-encoding, per-kind format and
+dimension rules), whose detected type must equal the declared one. It then checks that the upload
+is not already completed (a completed one replays, even at the quota boundary), checks
+the quota, uploads **the validated bytes** (the video spool itself, or the
+prepared, stripped image: never the original upload) with `Storage.PutStream` to a new key in
+the served layout (`<prefix>/<64 hex>`), then writes the media row and marks the upload
+completed in one transaction under the company lock (the stored object is deleted if
+it does not commit), and finally deletes the pending object. The pending object is
+never copied: the presigned PUT stays valid for up to 15 minutes, so its bytes could be
+replaced after validation; only bytes that passed `InspectVideo` or `PrepareMediaKind`
+are ever stored or served. Every validation failure (size, inspection, quota) deletes the pending object
+and inserts nothing. Two concurrent completions serialize on the company lock: the
+loser's stored object is deleted and it replays the winner (or answers 404 if the
+pending object is already gone). The
+1-hour grace lets a PUT started just before `expires_at` finish and be completed.
+
+Abandoned objects under `pending/` expire through the bucket lifecycle rule (1 day,
+including noncurrent versions and incomplete multipart uploads); abandoned rows
+are ignored once expired and purged after a day. The bucket needs a CORS rule
+allowing `PUT` from the app origin with header `content-type` (exposing `ETag`);
+Terraform provisions both for staging (`infra/envs/staging/main.tf`,
+`bucket_site_media`). Served media still never use presigned URLs.
 
 ## Serving and Range
 
@@ -107,9 +192,13 @@ ignored; **only `SITE_MEDIA_S3_ENDPOINT`** can override the S3 endpoint.
 
 Provision a **private** production bucket separately. Grant the API role only:
 
-- `s3:PutObject`
-- `s3:GetObject` (also authorizes HeadObject)
+- `s3:PutObject` (also what a direct-upload presigned PUT, signed by the role, needs)
+- `s3:GetObject` (also authorizes HeadObject, used on `pending/` by direct uploads)
 - `s3:DeleteObject`
+
+Direct uploads write under `pending/` at the bucket root, so scope the object
+actions to that prefix too, add the CORS rule and the `pending/` lifecycle rule
+(«Direct uploads»).
 
 Scope these object actions to
 `arn:aws:s3:::peopleflow-site-images/company-sites/v1/*` (or the chosen prefix).
@@ -134,7 +223,7 @@ mask deployment problems. 404/NoSuchKey/NotFound maps to 404/no-store.
 No public policy, ACL or CreateBucket permission is needed by the API. Enable S3
 Block Public Access. The application never sends an ACL or creates a bucket at
 startup. Encryption/retention/backups are operator responsibilities; do not
-configure lifecycle deletion of referenced images.
+configure lifecycle deletion of referenced images (only `pending/` expires).
 
 Images remain limited to 5,242,880 bytes. S3 image reads buffer at most that limit
 plus one sentinel byte before public headers are written; broken/oversized reads
@@ -221,3 +310,9 @@ errors, and real-router multipart upload/public GET with exact bytes and headers
 `TestCompanySiteS3HeroVideoRange` uploads a > 5 MiB MP4 (built box by box by
 `testsupport/mp4fixture`, no ffmpeg) through the router and checks 200/206/416.
 Unit tests separately exercise fake S3 failures, read bounds and config guards.
+`TestMinIODirectUpload` checks that the presigned PUT refuses another type or
+length, then sizes, reads and deletes the pending object. Without MinIO, direct uploads are
+covered by `TestPresignPut`/`TestPendingObjects` (signed headers, expiry, pending-key
+guard, Head/Get against a fake S3), the handler unit tests (`upload_test.go`, including
+a re-PUT of other bytes after validation that must never be stored)
+and `TestCompanySiteDirectUploadFlow` (router + Postgres + in-memory bucket).
