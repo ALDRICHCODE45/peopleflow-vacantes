@@ -177,6 +177,11 @@ describe("uploadHeroVideo — direct upload to storage (S4)", () => {
     expect(await uploadHeroVideo(mp4(), {})).toEqual(uncertain);
     expect(FakeXhr.all).toHaveLength(0);
   });
+  it("a create answer signed for another Content-Type is uncertain and never PUT", async () => {
+    answer(CREATE, json({ ...presigned, headers: { "Content-Type": "image/png" } }, 201));
+    expect(await uploadHeroVideo(mp4(), {})).toEqual(uncertain);
+    expect(FakeXhr.all).toHaveLength(0);
+  });
   it("storage that refuses the PUT (S3 403) is uncertain and never falls back", async () => {
     FakeXhr.respond = xhr => { xhr.status = 403; xhr.responseText = "<Error><Code>SignatureDoesNotMatch</Code></Error>"; xhr.onload?.(); };
     expect(await uploadHeroVideo(mp4(), {})).toEqual(uncertain);
@@ -274,6 +279,22 @@ describe("uploadHeroVideo — legacy multipart fallback", () => {
     expect(FakeXhr.all[1].url).toBe("/api/company/site/media?kind=hero_video");
     expect(FakeXhr.all[1].body).toBe(file);
     expect(calls()).toEqual([CREATE]);
+  });
+  it.each([
+    ["503 direct_upload_unavailable (backend without the uploads route)", () => json({ error: "direct_upload_unavailable", code: "direct_upload_unavailable" }, 503)],
+    ["a network error", () => new TypeError("Failed to fetch")],
+    ["a non-JSON answer", () => new Response("<html>", { status: 502 })],
+  ])("falls back on a create %s", async (_label, failure) => {
+    answer(CREATE, failure());
+    const file = mp4();
+    expect(await uploadHeroVideo(file, {})).toEqual({ ok: true, data: created });
+    expect(FakeXhr.all.map(xhr => [xhr.method, xhr.url])).toEqual([["POST", "/api/company/site/media?kind=hero_video"]]);
+    expect(calls()).toEqual([CREATE]);
+  });
+  it("a create 415 for the video still shows the type message, without falling back", async () => {
+    answer(CREATE, json({ error: "unsupported_media_type", code: "unsupported_media_type" }, 415));
+    expect(await uploadHeroVideo(mp4(), {})).toEqual({ ok: false, message: "Sube un video MP4." });
+    expect(FakeXhr.all).toHaveLength(0);
   });
   it("gives the legacy upload at least 180 s (the backend's own read/write deadline is 2 min)", async () => {
     legacyOnly();

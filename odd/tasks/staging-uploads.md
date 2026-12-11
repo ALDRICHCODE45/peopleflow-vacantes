@@ -28,7 +28,7 @@ same-origin check compares against `request.url` (Amplify reports `localhost:300
 | T1 Shared same-origin helper against the public origin, used by all route handlers — Risk: item 2 (request guard) | S2, S3 | worker (context backstop), test-first + independent verify; related 286/286, typecheck, eslint green | (this commit) |
 | T2 Hero video presigned upload: frontend client + route relay, after the backend contract — Risk: item 2/3 (upload contract) | S1, S4 | worker, test-first; related 461/461, typecheck, eslint green | (this commit) |
 | T3 Backend presigned upload endpoints + bucket CORS (backend session) | S4 | backend session | |
-| T4 Large images (> ~4 MB) via the same direct upload, after the backend extends /uploads to image kinds | S2, L6 | after backend contract | |
+| T4 Images via the same direct upload (L15), after the backend extends /uploads to image kinds — Risk: item 2/3 (upload contract) | S2, L6, L14 | worker, test-first + independent verify; related 556/556, typecheck, eslint green | (this commit) |
 
 ## Log
 
@@ -95,3 +95,31 @@ same-origin check compares against `request.url` (Amplify reports `localhost:300
   `[id]/complete/route.ts`, server client `features/company-site/api/upload-client.ts`, client create → PUT → complete
   with multipart fallback on create 503 `cv_storage_unavailable` or PUT status 0; complete-only retry kept per File in
   memory. New copy «La subida venció. Vuelve a subir el video.» (complete 404). Not exercised against real S3/CORS.
+- **L12** (backend) video slice committed a3af50b8 on fix/staging-uploads-backend; contract unchanged from L5. For images
+  `headers` will be `{"Content-Type": <declared content_type>}` (jpeg/png/webp); T4 must compare
+  `headers["Content-Type"]` with the declared content_type instead of the `video/mp4` literal.
+- **L13** Independent verify of T2 (3c30aea4): S4 PASS (code), S1 PASS conditional on the bucket CORS apply (until then
+  the PUT falls back to multipart, which Amplify still cuts). Related 461/461, typecheck 0, eslint 0; no backend
+  mismatch changing behavior. Lows: 401/403 on complete drops the stored id (fresh create+PUT on retry); create 500 →
+  502; validation order differs from backend; http URLs allowed (local MinIO); cancel during complete can still create
+  the media. Open: Amplify compute request duration vs complete (up to 150 s); a 504 there is treated as retryable and a
+  complete replay answers 200.
+- **L14** (backend) images committed 8d8d768e on fix/staging-uploads-backend (verify PASS). Final contract, source
+  backend/docs/site-media.md «Direct uploads (every kind)»: issue accepts `cover|gallery|portrait|story` →
+  `image/jpeg|image/png|image/webp` size 1..5,242,880; `logo` → `image/png|image/webp` 1..5,242,880; `hero_video` →
+  `video/mp4` 1..20,971,520 (exact match). Issue errors in order: malformed → 400 `invalid_request`; unknown/empty kind
+  → 400 `validation_error` (field kind); content_type not accepted for the kind → 415 `unsupported_media_type`
+  (previously 400); size over the kind limit → 413 `payload_too_large`; size < 1 → 400 `validation_error` (field size).
+  201 headers `{"Content-Type": <declared>}`. Image complete: 404 `not_found`; 415 `unsupported_media_type` (size
+  mismatch, not JPEG/PNG/WebP or undecodable, logo JPEG, detected ≠ declared); 422 `image_too_small` (no data); 422
+  `image_too_large`; 422 `media_limit_reached`; 500 `internal_error` (retry complete); 201 / replay 200; no 413 on
+  complete. Deploy order: user applies Terraform (CORS + lifecycle) → merge backend → merge frontend.
+- **L15** T4 design (parent): every image kind uses the same direct flow as the video (create → PUT → complete), always
+  (no size threshold: the Amplify cap is not documented and multipart adds overhead), with the same multipart fallback
+  on create 503 `cv_storage_unavailable` or PUT status 0. The relay and `directUploadSchema` accept the table above and
+  require `headers["Content-Type"]` to equal the declared content_type. Image copy and logo-specific messages unchanged.
+- **L16** T4 done: shared browser client `features/company-site/direct-upload.ts`; every image kind direct-first. Parent
+  review added old-backend tolerance: create 404/405/501 → relay 503 `direct_upload_unavailable`; for image kinds a
+  create 415 or 400 `validation_error` on `kind` (video-only backend a3af50b8) also falls back; create with no usable
+  answer falls back to multipart. Hero video 415 still shows «Sube un video MP4.». Complete unchanged. Merge order no
+  longer matters for images.
