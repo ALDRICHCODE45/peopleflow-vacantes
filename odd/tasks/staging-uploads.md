@@ -123,3 +123,11 @@ same-origin check compares against `request.url` (Amplify reports `localhost:300
   create 415 or 400 `validation_error` on `kind` (video-only backend a3af50b8) also falls back; create with no usable
   answer falls back to multipart. Hero video 415 still shows «Sube un video MP4.». Complete unchanged. Merge order no
   longer matters for images.
+- **L17** Independent verify of T4 (b5af6ba5): S2, L6, L14, L15, L16 PASS (code); related 556/556, typecheck 0, eslint 0.
+  Main's backend answers the missing route with chi's 404 text/plain → fallback works. Lows: video create with no
+  usable answer now falls back (documented); relay codes `invalid_request` vs backend `validation_error` (same status);
+  image complete browser timeout 60 s vs relay 150 s (retry gets the 200 replay); image complete 404 shows the generic
+  uncertain copy. Not verified: real S3/CORS, Amplify request duration, staging NEXTAUTH_URL.
+- **L18** Full suite on b5af6ba5: 732 files passed, 1 failed, 1 skipped; 14060 tests passed, 2 failed, 2 skipped. Both
+  failures in `features/jobs/requestPath.test.ts` (the fetch-caller and route-handler allowlists did not list the new
+  direct-upload files); fixed by registering them; that file now 45/45. `pnpm lint` exit 0 (13 pre-existing warnings).
