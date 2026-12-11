@@ -35,6 +35,8 @@ export const HERO_VIDEO_MESSAGES = Object.freeze({
   duration: "El video dura más de 30 segundos.",
   // Also a fragmented MP4 (no faststart moov, zero mvhd duration) → backend 422 video_invalid.
   unreadable: 'No pudimos leer el video. Expórtalo como MP4 normal con "inicio rápido" (faststart).',
+  // Direct upload: the pending upload is gone (expired, unknown) → the whole upload starts again.
+  expired: "La subida venció. Vuelve a subir el video.",
 });
 /** Backend codes for hero_video failures (415 / 413 reuse the image codes; 422 `video_too_long`
  * also carries {max_ms, duration_ms}, `video_invalid` = no moov/mvhd, zero duration, malformed). */
@@ -54,6 +56,34 @@ export function heroVideoMessage(status: number, value: unknown): string {
 
 export const uploadedMediaSchema = mediaSchema.extend({ content_type: z.enum([...MEDIA_TYPES, HERO_VIDEO_TYPE]) });
 export type UploadedMedia = z.infer<typeof uploadedMediaSchema>;
+
+// ---------------------------------------------------------------------------
+// Direct hero video upload (backend T3, backend/docs/site-media.md «Direct uploads»): create a
+// presigned PUT, the browser PUTs the raw MP4 to storage, then complete. Behind Amplify a request
+// body above ~4–6 MB never reaches Next, so the 20 MB video can't cross the BFF.
+// ---------------------------------------------------------------------------
+/** Same-origin relays (create; `${path}/${id}/complete`). */
+export const HERO_VIDEO_UPLOADS_PATH = "/api/company/site/media/uploads";
+export const heroVideoCompletePath = (uploadId: string) => `${HERO_VIDEO_UPLOADS_PATH}/${uploadId}/complete`;
+/** Upload ids are UUIDs; anything else is never forwarded. */
+export const UPLOAD_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Storage in disk mode (local dev): no presigned PUT, use the multipart route instead. */
+export const DIRECT_UPLOAD_UNAVAILABLE = "cv_storage_unavailable";
+export const heroVideoUploadRequestSchema = z.object({
+  kind: z.literal(HERO_VIDEO_KIND), content_type: z.string(), size: z.number().int().positive(),
+}).strict();
+const absoluteHttpUrl = z.string().max(8192).refine(value => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+  } catch { return false; }
+});
+/** Create answer: only the PUT to storage, with exactly the signed Content-Type header. */
+export const directUploadSchema = z.object({
+  upload_id: z.string().regex(UPLOAD_ID_PATTERN), method: z.literal("PUT"), url: absoluteHttpUrl,
+  headers: z.object({ "Content-Type": z.literal(HERO_VIDEO_TYPE) }).strict(), expires_at: z.string().min(1),
+});
+export type DirectUpload = z.infer<typeof directUploadSchema>;
 export const mediaErrorStatuses: Record<string, number> = {
   invalid_request: 400, unauthenticated: 401, forbidden: 403, company_inactive: 403,
   payload_too_large: 413, unsupported_media_type: 415, image_too_small: 422,

@@ -26,7 +26,7 @@ same-origin check compares against `request.url` (Amplify reports `localhost:300
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 Shared same-origin helper against the public origin, used by all route handlers — Risk: item 2 (request guard) | S2, S3 | worker (context backstop), test-first + independent verify; related 286/286, typecheck, eslint green | (this commit) |
-| T2 Hero video presigned upload: frontend client + route relay, after the backend contract — Risk: item 2/3 (upload contract) | S1, S4 | after backend contract | |
+| T2 Hero video presigned upload: frontend client + route relay, after the backend contract — Risk: item 2/3 (upload contract) | S1, S4 | worker, test-first; related 461/461, typecheck, eslint green | (this commit) |
 | T3 Backend presigned upload endpoints + bucket CORS (backend session) | S4 | backend session | |
 | T4 Large images (> ~4 MB) via the same direct upload, after the backend extends /uploads to image kinds | S2, L6 | after backend contract | |
 
@@ -82,3 +82,16 @@ same-origin check compares against `request.url` (Amplify reports `localhost:300
   multipart POST when create answers 503 `cv_storage_unavailable` or the PUT fails at the network level (status 0:
   CORS before the Terraform apply). Complete 201 or 200 replay = success; 500 → retryable uncertain message (retry calls
   complete again, no new PUT); 404 → start over. Existing limits, copy and cancel behavior unchanged.
+- **L9** (backend proposal for images, their S8, pending commit): same routes/flow; `cover|gallery|portrait|story` →
+  `image/jpeg|image/png|image/webp`; `logo` → `image/png|image/webp`; size 1..5 MiB (else 413 `payload_too_large`;
+  other content_type → 415). Complete runs today's PrepareMediaKind (byte sniffing, decode, metadata strip, min 200 px
+  per side, 64 for logo, max 6000): detected ≠ declared → 415; errors 413, 415, 422 `image_too_small`, 422
+  `image_too_large`, 422 `media_limit_reached` (exact statuses as POST /media, confirmed with the commit); 201 like POST
+  /media, replay 200. PUT signs Content-Type and Content-Length like video.
+- **L10** Independent verify of T1 (e38be7b7): S3 PASS, S2 PASS (code side); related 286/286, typecheck 0, eslint 0.
+  Low: an Origin matching request.url but not NEXTAUTH_URL (127.0.0.1 vs localhost in dev, the *.amplifyapp.com
+  domain) is now 403 — intended by S3. Not verified on staging: NEXTAUTH_URL equals https://app.staging.peopleflow.tech.
+- **L11** T2 done against L5 (backend not committed yet): relays `app/api/company/site/media/uploads/route.ts` and
+  `[id]/complete/route.ts`, server client `features/company-site/api/upload-client.ts`, client create → PUT → complete
+  with multipart fallback on create 503 `cv_storage_unavailable` or PUT status 0; complete-only retry kept per File in
+  memory. New copy «La subida venció. Vuelve a subir el video.» (complete 404). Not exercised against real S3/CORS.
