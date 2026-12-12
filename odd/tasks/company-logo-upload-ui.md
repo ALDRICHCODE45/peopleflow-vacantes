@@ -52,3 +52,11 @@ Branch `feat/company-logo-upload-ui` from `main` (c8e4d1e1).
   DELETE GET /me/company is re-read (tests prove the next location save uses the new token); checklist link
   `/empresa/configuracion#logo`; `logo` accepted with sections v2 off in both the direct-upload create relay and (parent)
   the multipart fallback route. Gaps: the non-owner note in settings does not mention the logo.
+- **L6** (backend) committed 65e5a386 on feat/company-logo-upload (verify PASS S2–S7). Precedence: invalid body 400
+  `invalid_request` → > 4 KiB 413 → non-UUID media_id 400 `validation_error` (before the base URL) → no APP_BASE_URL 503
+  → foreign / non-logo media 400 `validation_error` → 200. UUID accepted in any case, stored lowercase. Deploy: backend
+  first (migration 00074), then the frontend PR.
+- **L7** Independent verify of 17df0fe1: S1–S5 PASS; related 1672/1672, requestPath 46/46, typecheck 0, eslint 0. Lows:
+  413/503 show the generic «No pudimos confirmar el cambio…» copy; a non-owner landing on `#logo` gets no explanation.
+- **L8** Full suite on 17df0fe1: 735 files passed, 1 skipped; 14139 tests passed, 2 skipped; `pnpm lint` 0 errors (13
+  pre-existing warnings). Ready for PR after the backend PR (migration 00074).
