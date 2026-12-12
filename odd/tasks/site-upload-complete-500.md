@@ -90,3 +90,8 @@ Direct uploads (PR #28/#29) reach S3 on staging, but `POST /v2/me/company/site/m
   parent test-first: S3 AccessDenied text can carry `arn:aws:s3:::bucket/key` and the caller's role/account ARN, so
   `redactURLs` now also cuts every ARN to partition and service (RED `TestRedactURLs` → GREEN); cause.go comment
   corrected. Unit suite 140/140 before F1; after F1 companysites/... and cmd/api `^TestTask63` ok, vet ok.
+- **L7** (user, 2026-12-12) After PR #30 deployed: «cuando subo el video, me aparece como si ya estuviera subido y no se
+  ve ni en la vista previa ni en el editor en donde subo el video..» — upload completes (S3 met: the /tmp VOLUME fix
+  worked). New, separate defect: `GET /media/sitios/{id}` (Next proxy on Amplify) → 413 with `x-amplify-status: true`,
+  `content-length: 0` — Amplify's response-size cap on a `bytes=0-` 206 of ~14.9 MB. Handed to the frontend session
+  (clamp ranges to 2 MiB chunks in `app/media/sitios/[id]/route.ts`); API range serving unchanged.
