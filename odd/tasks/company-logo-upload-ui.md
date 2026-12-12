@@ -1,0 +1,44 @@
+# Company logo upload — frontend
+
+Frontend half of `odd/tasks/company-logo-upload.md` (backend session, branch `feat/company-logo-upload`). Owners upload
+the company logo in Configuración de la empresa; publishing the careers site requires it (`company_logo_missing`).
+Branch `feat/company-logo-upload-ui` from `main` (c8e4d1e1).
+
+## Specs
+
+- **S1** (user, verbatim, via backend) «en que parte de la ui subo mi logo par poder publicar mi sitio web?»; decision
+  «Construir la subida del logo (back + front)».
+- **S2** Contract (backend, verbatim summary): upload with the existing direct upload `kind:"logo"` (uploads + complete)
+  → `media_id`. `PUT /v2/me/company/logo` owner only, `no-store`, strict body `{"media_id":"<uuid>"}`; 200
+  `{"logo_url":"https://app.staging.peopleflow.tech/media/sitios/<id>","logo_media_id":"<uuid>","updated_at":"<RFC3339>"}`,
+  idempotent for the same media; media not of the company or not kind logo → 400 `validation_error`
+  `fields:[{field:"media_id",code:"invalid"}]`; malformed → 400 `invalid_request`; non-owner → 403; no `APP_BASE_URL`
+  → 503. `DELETE /v2/me/company/logo` owner only, 204, idempotent. `logo_url` stored absolute (APP_BASE_URL +
+  `/media/sitios/<id>`); public responses gain no fields. Media is public by id even if the site is unpublished. No
+  If-Unmodified-Since.
+- **S3** Uploader in Configuración de la empresa (`/empresa/configuracion`), owner only, where the company initials are
+  shown today (`features/employer-company/company-section.tsx:92`), reusing `editor/media/ImageField` with `kind="logo"`
+  (PNG/WebP, min 64 px, 5 MB, crop). Shows the current logo, lets the owner replace and remove it; non-owners see it
+  read-only.
+- **S4** The editor's publication checklist link for `company_logo_missing` (`editor/publication.tsx:190`) lands on the
+  uploader (anchor/highlight).
+- **S5** The logo upload must not depend on `SECTIONS_V2_ENABLED` (create relay accepts `logo` only with v2 on today,
+  `app/api/company/site/media/uploads/route.ts:31`).
+
+## Tasks
+
+| Task | Specs | Route | Commit |
+| --- | --- | --- | --- |
+| T1 Company logo client/actions (PUT/DELETE), settings uploader, checklist anchor, logo kind without v2 — Risk: item 3 (shared upload relay gate) | S1–S5 | worker, test-first | |
+
+## Log
+
+- **L1** (user via backend, 2026-12-12) S1. Backend contract S2 (their S4–S7).
+- **L2** Exploration: logo rendered as plain `<img>` (Avatar) everywhere, no next/image config or CSP;
+  `features/jobs/schemas.ts:70-79` requires absolute https inside a `.strict()` company; employer-company schemas
+  (`features/employer-company/api/company-client.ts:6,11-15`) are non-strict and have no `logo_url`; pattern to copy:
+  `company-location-dialog.tsx` + `updateCompanyLocationAction` (without the 409 handling).
+- **L3** (backend) Current logo comes from `GET /me/company` (no `/v2`; `GetMyMembership`) as `logo_url` inside the
+  company view, `omitempty`: absent when there is no logo (never null). No `logo_media_id` there. After PUT use its
+  `logo_url`/`updated_at`; after DELETE treat `logo_url` as absent. Backend `/uploads` accepts `kind:"logo"` with no
+  flag: decoupling the frontend relay gate is enough.
