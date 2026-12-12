@@ -382,6 +382,18 @@ Body: full site document. `If-Match: "<draft_version>"` required (428 `precondit
 200 `{ "slug": "nexo-labs", "available": false, "reason": "taken" | "reserved" | "invalid" | null }`. The company's own
 current slug is available to itself.
 
+### 3.6 Company logo — amendment 2026-12-12 (backend branch `feat/company-logo-upload`)
+The `company_logo_missing` publish issue is cleared by the owner choosing an uploaded `logo` media
+(odd/tasks/company-logo-upload.md S2–S7; details in `backend/docs/company-profile.md` «Company logo»).
+- Upload: the existing direct upload with `kind:"logo"` (`POST /v2/me/company/site/media/uploads` + `/complete`).
+- `PUT /v2/me/company/logo` (owner only, `no-store`), body exactly `{"media_id":"<uuid>"}` → 200
+  `{"logo_url":"<APP_BASE_URL>/media/sitios/<media_id>","logo_media_id":"<uuid>","updated_at":"<RFC3339>"}`; idempotent.
+  Media not a `logo` of the caller's company → 400 `validation_error` `fields:[{"field":"media_id","code":"invalid"}]`;
+  malformed body → 400 `invalid_request`; `APP_BASE_URL` unset/invalid → 503 `service_unavailable`.
+- `DELETE /v2/me/company/logo` (owner only) → 204, idempotent; clears `logo_url` and `logo_media_id`.
+- Public shapes are unchanged: §4.1 `company.logo_url`, `GET /companies/{id}` and the public jobs `company.logo_url`
+  read the stored absolute URL; no field is added.
+
 ## 4. Public endpoints (anonymous, outside auth groups)
 
 ### 4.1 `GET /v2/company-sites/{slug}`

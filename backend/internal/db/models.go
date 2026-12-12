@@ -134,6 +134,7 @@ type Company struct {
 	StateCode        pgtype.Text        `json:"state_code"`
 	MunicipalityCode pgtype.Text        `json:"municipality_code"`
 	PostalCode       pgtype.Text        `json:"postal_code"`
+	LogoMediaID      pgtype.UUID        `json:"logo_media_id"`
 }
 
 type CompanyCandidate struct {

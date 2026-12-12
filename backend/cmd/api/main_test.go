@@ -1548,6 +1548,8 @@ func TestRouteTopology_ExactRegistrations(t *testing.T) {
 		"Post /v2/me/company/site/unpublish",
 		"Get /v2/me/company/talent-base-visibility",
 		"Put /v2/me/company/talent-base-visibility",
+		"Put /v2/me/company/logo",
+		"Delete /v2/me/company/logo",
 		"Get /v2/me/company/audit-events",
 		"Get /v2/me/company/audit-events/types",
 		"Get /v2/me/company/notifications",

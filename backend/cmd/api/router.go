@@ -270,6 +270,13 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(identityhttp.NoStore, d.requireAuth, d.requireOwner)
 		r.Put("/v2/me/company/talent-base-visibility", d.talentBaseHandler.Put)
 	})
+	// Company logo (odd/tasks/company-logo-upload.md S5-S6): owner only, NoStore
+	// before the gates so their rejections are uncacheable too.
+	r.Group(func(r chi.Router) {
+		r.Use(identityhttp.NoStore, d.requireAuth, d.requireOwner)
+		r.Put("/v2/me/company/logo", companyHandlers.PutLogo)
+		r.Delete("/v2/me/company/logo", companyHandlers.DeleteLogo)
+	})
 
 	// Audit screen (audit-log-v1 §8): owner only, every response uncacheable,
 	// the export streams a CSV and is itself audited.

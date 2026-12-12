@@ -300,7 +300,15 @@ func run() error {
 	companyRepo := postgres.NewCompanyRepository(pool, auditRepo)
 	companyBootstrapRepo := postgres.NewCompanyBootstrapRepository(pool)
 	geography := geopostgres.NewReader(queries)
-	companyService := usecases.NewCompanyServiceWithBootstrap(companyRepo, identityUserRepo, companyBootstrapRepo, geography)
+	// Company logo (odd/tasks/company-logo-upload.md S5): APP_BASE_URL builds the
+	// absolute logo URL. Optional at startup — unset or invalid only makes
+	// PUT /v2/me/company/logo answer 503 (fail closed).
+	logoBaseURL, err := runtimeconfig.LoadAppBaseURL(os.Getenv)
+	if err != nil {
+		// Static message, never the raw value.
+		slog.Warn("company logo base URL unavailable", "reason", err.Error())
+	}
+	companyService := usecases.NewCompanyServiceWithBootstrap(companyRepo, identityUserRepo, companyBootstrapRepo, geography).WithLogo(companyRepo, logoBaseURL)
 	companyHandler := companieshttp.NewCompanyHandler(companyService)
 
 	// Feature wiring: company_members (adapter -> use case -> handler).

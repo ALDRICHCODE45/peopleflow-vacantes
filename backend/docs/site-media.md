@@ -25,6 +25,20 @@ database mirrors the rules: migration 00066 (`company_site_logo_media`) widened
 Its Down refuses while any `logo` row exists. A saved document references media by
 company **and** kind, so a logo can never be used as a cover and vice versa.
 
+## Company logo
+
+The company logo (`companies.logo_url`, required by the publish check
+`company_logo_missing`) is a site media of kind `logo`: the owner uploads it with
+the usual direct upload (`kind:"logo"`, PNG/WebP, 64–6,000 px, ≤ 5 MiB, metadata
+stripped) and then calls `PUT /v2/me/company/logo` with the media id. Migration
+00074 (`companies_logo_media`) adds `companies.logo_media_id uuid NULL REFERENCES
+company_site_media(id) ON DELETE SET NULL`; its Down refuses while any company
+references a media. `logo_url` is stored as the absolute
+`APP_BASE_URL + /media/sitios/<media id>` (the frontend route that serves
+`/v2/company-sites/media/{id}`), so every reader keeps reading `logo_url` unchanged.
+Media stay public by id whether or not the site is published. Endpoint contract:
+[company-profile.md](company-profile.md#company-logo).
+
 ## Hero videos (slice B)
 
 `kind=hero_video` goes through the same multipart endpoint. The handler streams the

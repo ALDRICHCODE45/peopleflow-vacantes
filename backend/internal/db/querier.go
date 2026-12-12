@@ -340,6 +340,9 @@ type Querier interface {
 	// semantics used by every other read in this file. A missing row
 	// surfaces as pgx.ErrNoRows at the adapter boundary.
 	IsCompanyLive(ctx context.Context, id uuid.UUID) (bool, error)
+	// True only for a site media of kind `logo` owned by the company. Unknown,
+	// foreign and other-kind ids are indistinguishable (400 media_id invalid).
+	IsCompanyLogoMedia(ctx context.Context, arg IsCompanyLogoMediaParams) (bool, error)
 	// Relation assignee: the user still holds an active assignment on the job and
 	// is a non-stakeholder member of the company, company not deleted.
 	IsNotificationActiveAssignee(ctx context.Context, arg IsNotificationActiveAssigneeParams) (bool, error)
@@ -498,6 +501,11 @@ type Querier interface {
 	// execute this in the same READ COMMITTED transaction as the target lookup,
 	// owner count, and mutation; subsequent statements see the previous commit.
 	LockCompanyForMemberMutation(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Company logo (odd/tasks/company-logo-upload.md S5-S6): locks the live company
+	// row for PUT/DELETE /v2/me/company/logo and reads the current logo pair, so an
+	// unchanged request writes nothing (idempotent) and concurrent writers queue.
+	// 0 rows (tombstoned or unknown) → ErrCompanyNotFound.
+	LockCompanyLogo(ctx context.Context, id uuid.UUID) (LockCompanyLogoRow, error)
 	// A soft-deleted company accepts no new member.
 	LockLiveCompanyForShare(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// POST B/read-all (D16): stamps one statement timestamp on every unread,
@@ -589,6 +597,9 @@ type Querier interface {
 	// sides of the keyset comparison so cursor round-trips lose no precision.
 	SearchPublicJobs(ctx context.Context, arg SearchPublicJobsParams) ([]SearchPublicJobsRow, error)
 	SetCandidateSeniority(ctx context.Context, arg SetCandidateSeniorityParams) error
+	// Writes logo_media_id and logo_url in one UPDATE (both NULL clears the logo)
+	// and returns the new updated_at, the editor's next CAS token.
+	SetCompanyLogo(ctx context.Context, arg SetCompanyLogoParams) (pgtype.Timestamptz, error)
 	// Atomic soft-delete + CAS for DELETE /me/company (companies-write
 	// slice, design D4). Minimal SET list: ONLY deleted_at = now() and
 	// updated_at = clock_timestamp(). rfc / industry_id / status /
