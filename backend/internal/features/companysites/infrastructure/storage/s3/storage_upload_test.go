@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -107,7 +108,7 @@ func TestPendingObjects(t *testing.T) {
 	if _, err := s.PendingSize(ctx, "pending/missing"); err != app.ErrMediaNotFound {
 		t.Fatal(err)
 	}
-	if _, err := s.PendingSize(ctx, "pending/broken"); err != app.ErrStorageUnavailable {
+	if _, err := s.PendingSize(ctx, "pending/broken"); !errors.Is(err, app.ErrStorageUnavailable) || err == app.ErrStorageUnavailable {
 		t.Fatal(err)
 	}
 	body, err := s.OpenPending(ctx, pending)

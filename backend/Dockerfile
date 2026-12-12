@@ -48,6 +48,16 @@ COPY --from=build /out/ /app/
 # Reduced geo catalog snapshot (~500 KB) read by /app/geoimport; data only, root-owned, read-only.
 COPY --from=build /src/db/geo/*.csv /src/db/geo/sources.json /app/db/geo/
 
+# /tmp is the only writable path under ECS readonlyRootFilesystem: the task
+# mounts a bind volume at /tmp (infra/modules/ecs-service, containerPath
+# "/tmp") for the site-media upload spool (os.CreateTemp). A Fargate bind
+# volume is created root-owned (not writable by uid 65532) unless the image
+# declares VOLUME at the same path: then the image's /tmp, with its mode, is
+# copied into the volume. The distroless base ships /tmp as root 1777
+# (drwxrwxrwt), so declaring it is enough. Keep this path equal to the task's
+# containerPath. (odd/tasks/site-upload-complete-500.md L3, T1b)
+VOLUME ["/tmp"]
+
 ENV PORT=8080
 EXPOSE 8080
 USER nonroot:nonroot

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -53,22 +54,23 @@ func (s *Storage) PresignPut(ctx context.Context, size int64, contentType string
 	})
 	req, err := presigner.PresignPutObject(ctx, &sdk.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key), ContentType: aws.String(contentType), ContentLength: aws.Int64(size)})
 	if err != nil {
-		return app.PresignedUpload{}, app.ErrStorageUnavailable
+		return app.PresignedUpload{}, unavailable("PresignPutObject", err)
 	}
 	return app.PresignedUpload{Key: key, URL: req.URL, Headers: map[string]string{"Content-Type": contentType}}, nil
 }
 
-// PendingSize is the size reported by HeadObject.
+// PendingSize is the size reported by HeadObject. Provider failures (here and
+// in PresignPut, OpenPending) keep their cause: see providerError.
 func (s *Storage) PendingSize(ctx context.Context, key string) (int64, error) {
 	if !pendingKey(key) {
 		return 0, app.ErrStorageUnavailable
 	}
 	out, err := s.client.HeadObject(ctx, &sdk.HeadObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	if err != nil {
-		return 0, storageError(err)
+		return 0, pendingError("HeadObject", err)
 	}
 	if out.ContentLength == nil {
-		return 0, app.ErrStorageUnavailable
+		return 0, fmt.Errorf("%w: HeadObject: no Content-Length", app.ErrStorageUnavailable)
 	}
 	return *out.ContentLength, nil
 }
@@ -81,7 +83,7 @@ func (s *Storage) OpenPending(ctx context.Context, key string) (io.ReadCloser, e
 	}
 	out, err := s.client.GetObject(ctx, &sdk.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}, s.streaming)
 	if err != nil {
-		return nil, storageError(err)
+		return nil, pendingError("GetObject", err)
 	}
 	return out.Body, nil
 }

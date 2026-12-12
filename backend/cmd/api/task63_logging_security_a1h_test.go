@@ -28,8 +28,8 @@ func TestTask63A1h_RuntimeHandlerSlogCallCensus(t *testing.T) {
 		t.Fatalf("lifecycle must add zero handler log calls: %+v", calls)
 	}
 	calls := t63A1hProductCensus(t)
-	if len(calls) != 19 {
-		t.Fatalf("slog terminal calls = %d, want 19", len(calls))
+	if len(calls) != 21 {
+		t.Fatalf("slog terminal calls = %d, want 21", len(calls))
 	}
 	manifest := map[string]int{}
 	direct, uninspected := 0, 0
@@ -44,8 +44,8 @@ func TestTask63A1h_RuntimeHandlerSlogCallCensus(t *testing.T) {
 			uninspected++
 		}
 	}
-	if direct != 10 || uninspected != 9 {
-		t.Fatalf("direct/uninspected = %d/%d, want 10/9", direct, uninspected)
+	if direct != 12 || uninspected != 9 {
+		t.Fatalf("direct/uninspected = %d/%d, want 12/9", direct, uninspected)
 	}
 	want := map[string]int{
 		"backend/internal/features/applications/infrastructure/http/pool/handler.go|Error|" + t63A1hDirect:              1,
@@ -62,6 +62,9 @@ func TestTask63A1h_RuntimeHandlerSlogCallCensus(t *testing.T) {
 		"backend/internal/features/identity/infrastructure/http/requireCompanyRole.go|Error|" + t63A1hDirect:            2,
 		"backend/internal/features/industries/infrastructure/http/handler.go|Error|" + t63A1hUninspected:                1,
 		"backend/internal/features/jobs/infrastructure/http/jobHandler.go|Error|" + t63A1hUninspected:                   1,
+		// Direct-upload failure/cleanup records (odd/tasks/site-upload-complete-500.md L4).
+		"backend/internal/features/companysites/infrastructure/http/upload_log.go|ErrorContext|" + t63A1hDirect: 1,
+		"backend/internal/features/companysites/infrastructure/http/upload_log.go|WarnContext|" + t63A1hDirect:  1,
 	}
 	if !reflect.DeepEqual(manifest, want) {
 		t.Errorf("manifest = %#v, want %#v", manifest, want)
@@ -193,7 +196,7 @@ func t63A1hScanAST(file *ast.File, label string) []t63A1hCall {
 					result.Forbidden = nil
 					break
 				}
-				if t63A1fForbiddenLiteralKey(key) {
+				if t63A1fForbiddenLiteralKeyIn(label, key) {
 					result.Forbidden = append(result.Forbidden, t63A1fNormalizeLiteralKey(key))
 				}
 			}

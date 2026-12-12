@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"time"
@@ -66,7 +68,7 @@ func (h *Handler) IssueUpload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cc, ok := company(w, r)
+	cc, ok := uploadCompany(w, r)
 	if !ok {
 		return
 	}
@@ -109,12 +111,12 @@ func (h *Handler) IssueUpload(w http.ResponseWriter, r *http.Request) {
 	now := h.now().UTC().Truncate(time.Second)
 	signed, err := direct.PresignPut(r.Context(), size, contentType, app.UploadTTL)
 	if err != nil {
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepIssuePresign, cc, uuid.Nil, err)
 		return
 	}
 	u := app.Upload{ID: uuid.New(), CompanyID: cc.CompanyID, CreatedBy: cc.UserID, Kind: kind, ObjectKey: signed.Key, Size: size, ContentType: contentType, CreatedAt: now, ExpiresAt: now.Add(app.UploadTTL)}
 	if err := h.uploads.CreateUpload(r.Context(), u); err != nil {
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepIssueStore, cc, u.ID, err)
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusCreated, issueResponse{UploadID: u.ID, Method: http.MethodPut, URL: signed.URL, Headers: signed.Headers, ExpiresAt: u.ExpiresAt})
@@ -133,7 +135,7 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cc, ok := company(w, r)
+	cc, ok := uploadCompany(w, r)
 	if !ok {
 		return
 	}
@@ -148,17 +150,17 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 		mediaError(w, httpjson.CodeNotFound)
 		return
 	case err != nil:
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepFindUpload, cc, id, err)
 		return
 	case u.CompletedAt != nil && u.MediaID != nil:
-		h.replayUpload(w, r, *u.MediaID)
+		h.replayUpload(w, r, cc, id, *u.MediaID)
 		return
 	case !u.Completable(h.now()) || !app.IsMediaKind(u.Kind):
 		mediaError(w, httpjson.CodeNotFound)
 		return
 	}
 	reject := func(code httpjson.Code) {
-		h.deletePending(r.Context(), u.ObjectKey)
+		h.deletePending(r, cc, u)
 		mediaError(w, code)
 	}
 	// A length other than the declared one is the kind's invalid-content code.
@@ -168,7 +170,7 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	size, err := direct.PendingSize(r.Context(), u.ObjectKey)
 	if err != nil {
-		openError(w, err)
+		uploadOpenError(w, r, stepPendingSize, cc, u.ID, err)
 		return
 	}
 	if size != u.Size {
@@ -177,7 +179,7 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	// Lift the write deadline: reading 20 MiB back from the bucket may be slow.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(transferTimeout))
-	spool, err := spoolPending(r.Context(), direct, u.ObjectKey, size)
+	spool, step, err := spoolPending(r.Context(), direct, u.ObjectKey, size)
 	if spool != nil {
 		defer func() { _ = spool.Close(); _ = os.Remove(spool.Name()) }()
 	}
@@ -186,7 +188,7 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 		reject(mismatch)
 		return
 	case err != nil:
-		openError(w, err)
+		uploadOpenError(w, r, step, cc, u.ID, err)
 		return
 	}
 	if u.Kind != app.HeroVideoKind {
@@ -197,7 +199,7 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	switch code {
 	case "":
 	case "video_too_long":
-		h.deletePending(r.Context(), u.ObjectKey)
+		h.deletePending(r, cc, u)
 		httpjson.WriteSiteVideoTooLong(w, app.MaxVideoDurationMS, info.DurationMS)
 		return
 	default:
@@ -214,12 +216,12 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 // image; the detected type must be the declared (signed) one.
 func (h *Handler) completeImage(w http.ResponseWriter, r *http.Request, cc security.CompanyContext, u app.Upload, spool *os.File, reject func(httpjson.Code)) {
 	if _, err := spool.Seek(0, io.SeekStart); err != nil {
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepImageRead, cc, u.ID, err)
 		return
 	}
 	data, err := io.ReadAll(io.LimitReader(spool, app.MaxMediaBytes+1))
 	if err != nil {
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepImageRead, cc, u.ID, err)
 		return
 	}
 	cleaned, typ, width, height, code := app.PrepareMediaKind(u.Kind, data)
@@ -238,37 +240,45 @@ func (h *Handler) completeImage(w http.ResponseWriter, r *http.Request, cc secur
 // storeUpload stores exactly the validated bytes (body), never the pending
 // key's current bytes: the presigned PUT stays valid and could have replaced
 // them meanwhile. Then the row is written and the upload marked completed.
+// A failure is logged as put_stream when the bytes could not be stored, else
+// as complete_tx (the store's checks, row and completion mark).
 func (h *Handler) storeUpload(w http.ResponseWriter, r *http.Request, cc security.CompanyContext, u app.Upload, m app.StoredMedia, body io.ReadSeeker, size int64, reject func(httpjson.Code)) {
+	var putErr error
 	put := func(ctx context.Context) (string, error) {
 		if _, err := body.Seek(0, io.SeekStart); err != nil {
+			putErr = err
 			return "", err
 		}
-		return h.storage.PutStream(ctx, body, size)
+		key, err := h.storage.PutStream(ctx, body, size)
+		putErr = err
+		return key, err
 	}
 	m, err := h.uploads.CompleteUpload(r.Context(), cc.CompanyID, cc.UserID, u.ID, m, size, put, h.storage)
 	var done *app.UploadCompleted
 	switch {
 	case errors.As(err, &done):
-		h.replayUpload(w, r, done.MediaID)
+		h.replayUpload(w, r, cc, u.ID, done.MediaID)
 	case errors.Is(err, app.ErrMediaLimit):
 		reject(httpjson.CodeMediaLimitReached)
 	case errors.Is(err, app.ErrUploadNotFound):
 		mediaError(w, httpjson.CodeNotFound)
+	case err != nil && putErr != nil:
+		uploadFailed(w, r, stepPutStream, cc, u.ID, err)
 	case err != nil:
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepCompleteTx, cc, u.ID, err)
 	default:
-		h.deletePending(r.Context(), u.ObjectKey)
+		h.deletePending(r, cc, u)
 		httpjson.WriteJSON(w, http.StatusCreated, m)
 	}
 }
 
-func (h *Handler) replayUpload(w http.ResponseWriter, r *http.Request, mediaID uuid.UUID) {
+func (h *Handler) replayUpload(w http.ResponseWriter, r *http.Request, cc security.CompanyContext, upload, mediaID uuid.UUID) {
 	m, err := h.mediaStore.FindMedia(r.Context(), mediaID)
 	switch {
 	case errors.Is(err, app.ErrMediaNotFound):
 		mediaError(w, httpjson.CodeNotFound)
 	case err != nil:
-		mediaError(w, httpjson.CodeInternalError)
+		uploadFailed(w, r, stepReplayFind, cc, upload, err)
 	default:
 		m.URL = "/v2/company-sites/media/" + m.ID.String()
 		httpjson.WriteJSON(w, http.StatusOK, m)
@@ -276,37 +286,61 @@ func (h *Handler) replayUpload(w http.ResponseWriter, r *http.Request, mediaID u
 }
 
 // deletePending removes a pending object even if the client went away; a
-// failure is left to the bucket's pending/ lifecycle rule.
-func (h *Handler) deletePending(ctx context.Context, key string) {
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+// failure is logged at WARN and left to the bucket's pending/ lifecycle rule.
+func (h *Handler) deletePending(r *http.Request, cc security.CompanyContext, u app.Upload) {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), cleanupTimeout)
 	defer cancel()
-	_ = h.storage.Delete(cleanup, key)
+	if err := h.storage.Delete(cleanup, u.ObjectKey); err != nil && !errors.Is(err, app.ErrMediaNotFound) {
+		logUploadCleanup(r, stepDeletePending, cc, u.ID, err)
+	}
+}
+
+var errNoCompanyContext = errors.New("no company context")
+
+// uploadCompany is company() for the upload routes: its 500 is logged.
+func uploadCompany(w http.ResponseWriter, r *http.Request) (security.CompanyContext, bool) {
+	cc, ok := company(w, r)
+	if !ok {
+		logUploadFailure(r, stepCompanyContext, cc, uuid.Nil, errNoCompanyContext)
+	}
+	return cc, ok
+}
+
+// uploadOpenError is openError for the upload routes: a missing object stays
+// 404, any other failure is logged before the 500.
+func uploadOpenError(w http.ResponseWriter, r *http.Request, step string, cc security.CompanyContext, upload uuid.UUID, err error) {
+	if errors.Is(err, app.ErrMediaNotFound) || errors.Is(err, fs.ErrNotExist) {
+		openError(w, err)
+		return
+	}
+	uploadFailed(w, r, step, cc, upload, err)
 }
 
 var errSizeMismatch = errors.New("pending object size mismatch")
 
 // spoolPending copies the pending object to a temporary file (InspectVideo
 // needs random access; size is at most the kind's limit, checked at issue) of exactly size bytes; a different length is
-// errSizeMismatch, a broken read or spool the storage/internal error.
-func spoolPending(ctx context.Context, direct app.DirectUploads, key string, size int64) (*os.File, error) {
+// errSizeMismatch, a broken read or spool the storage/internal error. The
+// returned step names the failing part for the log.
+func spoolPending(ctx context.Context, direct app.DirectUploads, key string, size int64) (*os.File, string, error) {
 	body, err := direct.OpenPending(ctx, key)
 	if err != nil {
-		return nil, err
+		return nil, stepOpenPending, err
 	}
 	defer body.Close()
 	f, err := os.CreateTemp("", "site-media-upload-*")
 	if err != nil {
-		return nil, err
+		return nil, stepSpool, err
 	}
 	tracked := &trackedWriter{w: f}
 	n, err := io.Copy(tracked, io.LimitReader(body, size+1))
 	switch {
 	case tracked.err != nil:
-		return f, tracked.err
+		return f, stepSpool, tracked.err
 	case err != nil:
-		return f, app.ErrStorageUnavailable
+		return f, stepReadPending, fmt.Errorf("%w: read pending object: %w", app.ErrStorageUnavailable, err)
 	case n != size:
-		return f, errSizeMismatch
+		return f, "", errSizeMismatch
 	}
-	return f, nil
+	return f, "", nil
 }

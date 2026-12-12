@@ -31,7 +31,14 @@ company **and** kind, so a logo can never be used as a cover and vice versa.
 file part to a temporary spool (`os.CreateTemp` in `$TMPDIR`, mode 0600, at most
 20,971,520 + 1 bytes, removed on every path); a file part sent before the `kind`
 field is kept in memory up to 5 MiB and continues into the spool past that. The
-request envelope is 20 MiB + 64 KiB; the read/write deadlines of one video upload
+request envelope is 20 MiB + 64 KiB. The spool (here and in direct-upload completion)
+needs a writable `$TMPDIR` (default `/tmp`) for uid 65532: with ECS
+`readonlyRootFilesystem` the task mounts a bind volume at `/tmp`, and on Fargate that
+volume is root-owned and not writable by a non-root user **unless the image declares
+`VOLUME` at the same path**, so the image's `/tmp` (root, 1777) is copied into it.
+`backend/Dockerfile` declares `VOLUME ["/tmp"]`; keep it equal to the task's
+`containerPath` (`infra/modules/ecs-service`). Without it completion answers 500 at
+step `spool`. The read/write deadlines of one video upload
 or download are extended to 2 minutes. Validation (`application.InspectVideo`) is
 structural and dependency-free: `ftyp` first with an accepted brand (`isom`, `iso2`,
 `mp41`, `mp42`, `avc1`), top-level boxes tiling the file, `moov` before or after
@@ -131,6 +138,27 @@ loser's stored object is deleted and it replays the winner (or answers 404 if th
 pending object is already gone). The
 1-hour grace lets a PUT started just before `expires_at` finish and be completed.
 
+**Failure logs.** Every 500 `internal_error` of the issue and complete routes logs
+exactly one JSON record at ERROR, `msg` `site upload failed`, with `code_class`
+`internal_error`, `step` (`company_context`, `issue_presign`, `issue_store`,
+`find_upload`, `replay_find`, `pending_size`, `open_pending`, `read_pending`, `spool`,
+`image_read`, `put_stream`, `complete_tx`), `company_id`, `upload_id`, the chi
+`request_id` (as in the request completion record), `error` (URLs cut to
+`scheme://host`), `aws_code`, `http_status`, `aws_request_id` (S3) and `sql_state`
+(PostgreSQL). The keys are fixed literals, always present (empty string or 0 when
+unknown), so the task-63 logging-security census inspects the call; `error` is its one
+explicit exception, scoped to `upload_log.go` (`task63_logging_security_a1f_test.go`,
+decision L4 of `odd/tasks/site-upload-complete-500.md`). A pending object that cannot
+be deleted after a rejection or a completion logs `site upload cleanup failed` at
+WARN (same keys without `code_class`, `step` `delete_pending`); the answer is
+unchanged. Response bodies and statuses never carry
+these details; presigned URLs, query strings, credentials and object bytes are never
+logged. Example:
+
+```json
+{"level":"ERROR","msg":"site upload failed","code_class":"internal_error","step":"put_stream","company_id":"…","upload_id":"…","request_id":"…","error":"site media storage unavailable: PutObject: operation error S3: PutObject, https response error StatusCode: 403, RequestID: …, HostID: …, api error AccessDenied: Access Denied","aws_code":"AccessDenied","http_status":403,"aws_request_id":"…","sql_state":""}
+```
+
 Abandoned objects under `pending/` expire through the bucket lifecycle rule (1 day,
 including noncurrent versions and incomplete multipart uploads); abandoned rows
 are ignored once expired and purged after a day. The bucket needs a CORS rule
@@ -180,8 +208,14 @@ Credentials are **only** resolved by the AWS SDK default credential chain:
 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (and optional `AWS_SESSION_TOKEN`),
 shared AWS configuration, or workload/IAM roles. Use an IAM role in deployment.
 No credential is stored in application config. The startup log allowlists only
-mode/bucket/region/prefix; SDK request logging is disabled. Provider errors are
-replaced by domain sentinels without wrapping URLs, keys, request IDs or secrets.
+mode/bucket/region/prefix; SDK request logging is disabled. Provider errors of the
+image/video serving and multipart paths (`Put`, `Open`, `OpenRange`) are replaced by
+domain sentinels without wrapping URLs, keys, request IDs or secrets. The
+direct-upload operations (`PresignPut`, `PendingSize`, `OpenPending`, `PutStream`,
+`Delete`) instead return `ErrStorageUnavailable` **wrapping** the SDK error
+(`errors.Is` still matches the sentinel; `errors.As` reaches `smithy.APIError` and
+`awshttp.ResponseError`), whose message has every URL cut to `scheme://host`; the
+upload routes log it server-side only (see «Failure logs»).
 
 Endpoint policy is separate from credential discovery: production rejects
 `SITE_MEDIA_S3_ENDPOINT`, `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, and loaded
