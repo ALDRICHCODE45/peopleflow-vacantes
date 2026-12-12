@@ -29,7 +29,7 @@ Branch `feat/company-logo-upload-ui` from `main` (c8e4d1e1).
 
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 Company logo client/actions (PUT/DELETE), settings uploader, checklist anchor, logo kind without v2 — Risk: item 3 (shared upload relay gate) | S1–S5 | worker, test-first | |
+| T1 Company logo client/actions (PUT/DELETE), settings uploader, checklist anchor, logo kind without v2 — Risk: item 3 (shared upload relay gate) | S1–S5 | worker + parent (multipart fallback gate), test-first; related 1569 + 57, requestPath 46/46, typecheck, eslint green | (this commit) |
 
 ## Log
 
@@ -42,3 +42,13 @@ Branch `feat/company-logo-upload-ui` from `main` (c8e4d1e1).
   company view, `omitempty`: absent when there is no logo (never null). No `logo_media_id` there. After PUT use its
   `logo_url`/`updated_at`; after DELETE treat `logo_url` as absent. Backend `/uploads` accepts `kind:"logo"` with no
   flag: decoupling the frontend relay gate is enough.
+- **L4** (backend final) PUT body exactly `{"media_id":"<36-char uuid>"}`; other shapes → 400 `invalid_request`; > 4 KiB
+  → 413 `payload_too_large`; no APP_BASE_URL → 503 `service_unavailable`; not a company logo → 400 `validation_error`
+  (media_id); 200 `{logo_url, logo_media_id, updated_at}` (RFC3339Nano UTC), idempotent; DELETE 204 idempotent;
+  recruiter/stakeholder 403, no session 401; all no-store. A logo PUT/DELETE advances `companies.updated_at`: the
+  location dialog (PATCH with If-Unmodified-Since) must use the refreshed value or it gets 409.
+- **L5** T1 done: `features/employer-company/api/logo-client.ts`, `logo-actions.ts`, `company-logo-section.tsx` (`#logo`,
+  owner only, ImageField kind logo), company strip shows the logo; after PUT the returned `updated_at` is adopted, after
+  DELETE GET /me/company is re-read (tests prove the next location save uses the new token); checklist link
+  `/empresa/configuracion#logo`; `logo` accepted with sections v2 off in both the direct-upload create relay and (parent)
+  the multipart fallback route. Gaps: the non-owner note in settings does not mention the logo.

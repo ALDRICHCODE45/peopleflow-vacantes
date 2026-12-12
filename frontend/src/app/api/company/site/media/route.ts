@@ -68,8 +68,8 @@ export async function POST(request: Request): Promise<Response> {
       form = await new Response(bytes, { headers: { "content-type": type } }).formData();
     } catch (cause) { return error(cause instanceof BodyTooLarge ? 413 : 400, cause instanceof BodyTooLarge ? "payload_too_large" : "invalid_request"); }
     if ([...form.keys()].some(key => key !== "kind" && key !== "file") || form.getAll("kind").length !== 1 || form.getAll("file").length !== 1) return error(400, "invalid_request");
-    // `logo` exists only with sections v2 (backend slice A); until then it is an unknown kind.
-    const kind = (SECTIONS_V2_ENABLED ? mediaKindSchemaV2 : mediaKindSchema).safeParse(form.get("kind"));
+    // The v2 kinds exist only with sections v2, except `logo`: the company logo is needed to publish any site.
+    const kind = (SECTIONS_V2_ENABLED ? mediaKindSchemaV2 : mediaKindSchemaV2.refine(value => value === "logo" || mediaKindSchema.safeParse(value).success)).safeParse(form.get("kind"));
     const file = form.get("file");
     if (!kind.success || file === null || typeof file === "string" || !file.size) return error(400, "invalid_request");
     if (file.size > MEDIA_MAX_BYTES) return error(413, "payload_too_large");

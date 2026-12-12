@@ -110,7 +110,8 @@ it("handles server blocked issues, block navigation and company-settings links",
   vi.mocked(publishSiteAction).mockResolvedValue({ kind: "error", code: "publish_blocked", issues: [{ code: "hero_title_missing", field: "blocks[0]" }, { code: "company_logo_missing", field: null }] });
   await prepare(); await confirm();
   const dialog = screen.getByRole("dialog", { name: "Antes de publicar" });
-  expect(within(dialog).getByRole("link", { name: /Configuración de la empresa/ })).toHaveAttribute("href", "/empresa/configuracion");
+  // The logo item lands on the uploader in Configuración de la empresa (S4).
+  expect(within(dialog).getByRole("link", { name: /Configuración de la empresa/ })).toHaveAttribute("href", "/empresa/configuracion#logo");
   fireEvent.click(within(dialog).getByRole("button", { name: /Ir a la sección/ }));
   expect(onNavigate).toHaveBeenCalledWith({ tab: "sections", blockId });
 });

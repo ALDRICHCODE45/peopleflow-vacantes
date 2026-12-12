@@ -23,6 +23,8 @@ import type { CompanyFieldErrors } from "./validation";
 import { locationReadToValue, locationValueToWrite } from "@/features/geo/model";
 import { OptionalLocationField } from "@/features/geo/optional-location-field";
 import { CompanyLocationDialog } from "./company-location-dialog";
+import { CompanyLogoMark, CompanyLogoSection } from "./company-logo-section";
+import type { CompanyLogo } from "./api/logo-client";
 import type { Company, CompanyEditor, Membership } from "./api/company-client";
 import { cn } from "@/lib/utils";
 
@@ -67,8 +69,6 @@ function notifyCompanyFailure(failure: CompanyFailure, loading: boolean, at: str
 }
 
 const ROLE_LABEL = { owner: "Dueño", stakeholder: "Stakeholder", recruiter: "Reclutador" } as const;
-/** First letter of the first two words: «Grupo Altavista» → «GA». */
-const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join("").toLocaleUpperCase("es-MX");
 
 function Fact({ icon: Icon, label, className, children }: { icon: LucideIcon; label: string; className?: string; children: ReactNode }) {
   return (
@@ -80,7 +80,7 @@ function Fact({ icon: Icon, label, className, children }: { icon: LucideIcon; la
 }
 
 /**
- * The slim identity strip that replaces the old «Datos de tu empresa» card (artboard `settings-redesign/02`): initials, name and
+ * The slim identity strip that replaces the old «Datos de tu empresa» card (artboard `settings-redesign/02`): logo (or initials), name and
  * state, then RFC, role, industry and location. Only the owner gets «Editar ubicación», which opens the same dialog as before.
  */
 function CompanyStrip({ company, role, industryLabel, onAdopt }: { company: Company; role: Membership["role"]; industryLabel: string; onAdopt: (company: CompanyEditor) => void }) {
@@ -89,7 +89,7 @@ function CompanyStrip({ company, role, industryLabel, onAdopt }: { company: Comp
     <section aria-label="Tu empresa">
       <Card className="grid grid-cols-2 items-start gap-x-6 gap-y-4 py-4 max-md:px-4 md:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
         <div className="col-span-2 flex min-w-0 items-center gap-3 md:contents">
-          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-background text-[15px] font-semibold tracking-wide ring-1 ring-border md:self-center">{initials(company.name)}</span>
+          <CompanyLogoMark name={company.name} logoUrl={company.logo_url} alt={`Logo de ${company.name}`} className="size-12 rounded-xl text-[15px] md:self-center" />
           <div className="flex min-w-0 flex-col items-start gap-1 md:self-center">
             <h2 className="font-heading text-lg leading-6 font-semibold [overflow-wrap:anywhere]">{company.name}</h2>
             <Badge variant={status.variant} dot>{status.label}</Badge>
@@ -221,6 +221,21 @@ export function CompanySection({ children }: { children?: (membership: { role: M
   const failedResult = result && result.kind !== "created" ? result : null;
 
   const adopt = (company: CompanyEditor) => setState(current => current.kind === "exists" ? { ...current, company: { ...current.company, ...company } } : current);
+  // The PUT answers the new logo and the company's new updated_at (the location CAS token).
+  const adoptLogo = (logo: CompanyLogo) => setState(current => current.kind === "exists" ? { ...current, company: { ...current.company, logo_url: logo.logo_url, updated_at: logo.updated_at } } : current);
+  // The DELETE answers 204: drop the logo now, then quietly re-read the company for its new updated_at (a failed read keeps it).
+  const removeLogo = () => {
+    const id = state.kind === "exists" ? state.company.id : undefined;
+    setState(current => {
+      if (current.kind !== "exists") return current;
+      const company = { ...current.company };
+      delete company.logo_url;
+      return { ...current, company };
+    });
+    void loadCompanyStateAction().then(next => {
+      if (next.kind === "exists" && next.company.id === id) setState(current => current.kind === "exists" && current.company.id === id ? { ...current, company: next.company } : current);
+    }).catch(() => {});
+  };
 
   if (state.kind === "loading") return <SettingsSkeleton />;
   if ("reference" in state) {
@@ -237,6 +252,7 @@ export function CompanySection({ children }: { children?: (membership: { role: M
       <div className="flex flex-col gap-6">
         {result?.kind === "created" && <div className="sr-only"><ActionStatus id="company-action-status" tone="success" text="Empresa creada" /></div>}
         <CompanyStrip company={state.company} role={state.role} industryLabel={state.industryLabel} onAdopt={adopt} />
+        {state.role === "owner" && <CompanyLogoSection company={state.company} onSaved={adoptLogo} onRemoved={removeLogo} />}
         {children?.({ role: state.role, company: state.company })}
       </div>
     );

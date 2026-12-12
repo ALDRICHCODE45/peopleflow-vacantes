@@ -105,3 +105,17 @@ it("decodes a stakeholder membership with both capabilities (contract stakeholde
   fetchMock.mockResolvedValueOnce(Response.json({ company_id: "c", role: "stakeholder", company, can: { view_talent_base: false, view_metrics: "yes" } }));
   expect(await getMyCompany({ token: "secret" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
 });
+it("decodes the optional absolute logo_url of GET /me/company and keeps it absent when there is none", async () => {
+  const logo_url = "https://app.staging.peopleflow.tech/media/sitios/12345678-1234-4123-8123-123456789abc";
+  fetchMock.mockResolvedValueOnce(Response.json({ company_id: "c", role: "owner", company: { ...company, logo_url } }));
+  expect(await getMyCompany({ token: "secret" })).toEqual({ ok: true, data: { company_id: "c", role: "owner", company: { ...company, logo_url } } });
+  fetchMock.mockResolvedValueOnce(Response.json({ company_id: "c", role: "owner", company }));
+  const without = await getMyCompany({ token: "secret" });
+  expect(without.ok && "logo_url" in without.data.company && without.data.company.logo_url !== undefined).toBe(false);
+});
+it.each(["/media/sitios/x", "javascript:alert(1)", "ftp://example.test/logo.png", null, 1])("drops an unusable logo_url %j without failing the membership", async logo_url => {
+  fetchMock.mockResolvedValueOnce(Response.json({ company_id: "c", role: "owner", company: { ...company, logo_url } }));
+  const result = await getMyCompany({ token: "secret" });
+  expect(result).toMatchObject({ ok: true, data: { role: "owner", company: { id: "c" } } });
+  expect(result.ok && result.data.company.logo_url).toBeFalsy();
+});

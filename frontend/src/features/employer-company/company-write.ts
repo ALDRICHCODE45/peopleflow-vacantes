@@ -9,13 +9,15 @@ import { companyGeographyErrors, validateCompany, type CompanyInput } from "./va
  * action, and createCompanyWithToken takes a token argument.
  */
 
-export function status(result: CompanyFailure): number | undefined {
+/** Any company client failure: the logo client shares the error shape, with its own envelope. */
+type Failure = Pick<CompanyFailure, "error"> & { envelope?: { code: string } };
+export function status(result: Failure): number | undefined {
   return "status" in result.error ? result.error.status : undefined;
 }
-export function reference(result: CompanyFailure): Reference {
+export function reference(result: Failure): Reference {
   return { ...(status(result) === undefined ? {} : { status: status(result) }), ...(result.envelope ? { code: result.envelope.code } : {}) };
 }
-export function unavailable(result?: CompanyFailure): CompanyUnavailable {
+export function unavailable(result?: Failure): CompanyUnavailable {
   const http = result && status(result);
   const kind = http !== undefined && http >= 500 && http < 600 ? "server_error"
     : !result || result.error.kind === "network" || result.error.kind === "timeout" ? "no_response" : "unrecognized_response";
