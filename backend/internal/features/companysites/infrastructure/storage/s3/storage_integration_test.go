@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,10 +109,14 @@ func TestMinIORoundTrip(t *testing.T) {
 	_, put := broken.Put(ctx, []byte("image"))
 	_, get := broken.Open(ctx, "private-key")
 	del := broken.Delete(ctx, "private-key")
-	for _, err := range []error{put, get, del} {
+	for _, err := range []error{put, get} {
 		if err != app.ErrStorageUnavailable || errors.Unwrap(err) != nil {
 			t.Fatalf("provider error escaped: %v", err)
 		}
+	}
+	// Delete (direct-upload cleanup) keeps the cause for the server log, URL-free.
+	if !errors.Is(del, app.ErrStorageUnavailable) || strings.Contains(del.Error(), "?") {
+		t.Fatalf("delete: %v", del)
 	}
 }
 func stringSize(n int) string {
