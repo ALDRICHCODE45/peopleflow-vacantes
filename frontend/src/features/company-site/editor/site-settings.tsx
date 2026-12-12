@@ -26,6 +26,8 @@ import { slugFromName, validateSlug } from "../slug";
 import styles from "./site-settings.module.css";
 
 export const COMPANY_SETTINGS_HREF = "/empresa/configuracion";
+/** The logo uploader in Configuración de la empresa (anchor `#logo`): the checklist's «Agrega el logo» lands there. */
+export const COMPANY_LOGO_SETTINGS_HREF = `${COMPANY_SETTINGS_HREF}#logo`;
 function ColorChip({ color, palette = false }: { color: string; palette?: boolean }) {
   return <span aria-hidden="true" data-palette-swatch={palette ? "" : undefined} className={cn("block shrink-0 rounded-md ring-1 ring-border", palette ? "size-4" : "size-6", styles.chip)} style={{ "--sample-brand": color } as CSSProperties} />;
 }

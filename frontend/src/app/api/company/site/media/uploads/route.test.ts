@@ -182,16 +182,18 @@ describe("POST /api/company/site/media/uploads — image kinds (L14)", () => {
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "unrecognized_response", code: "unrecognized_response" });
   });
-  it("with sections v2 off, only the pre-v2 photo kinds are accepted", async () => {
+  it("with sections v2 off, the photo kinds and the company logo are accepted, the hero video is not (S5)", async () => {
     flags.v2 = false;
-    vi.mocked(fetch).mockResolvedValue(Response.json(presignedFor("image/png"), { status: 201 }));
-    expect((await POST(create(image("cover", "image/png")))).status).toBe(201);
-    vi.mocked(fetch).mockClear();
-    for (const payload of [image("logo", "image/png"), body]) {
-      const response = await POST(create(payload));
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({ error: "invalid_request", code: "invalid_request" });
+    for (const payload of [image("cover", "image/png"), image("logo", "image/png")]) {
+      vi.mocked(fetch).mockResolvedValue(Response.json(presignedFor("image/png"), { status: 201 }));
+      expect((await POST(create(payload))).status).toBe(201);
     }
+    expect(JSON.parse(await backendCall().text())).toMatchObject({ kind: "cover" });
+    expect(JSON.parse(await new Request(vi.mocked(fetch).mock.calls[1][0] as RequestInfo, vi.mocked(fetch).mock.calls[1][1]).text())).toMatchObject({ kind: "logo" });
+    vi.mocked(fetch).mockClear();
+    const response = await POST(create(body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_request", code: "invalid_request" });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

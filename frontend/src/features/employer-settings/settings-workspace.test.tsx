@@ -92,8 +92,8 @@ describe("identity strip (S1, S5)", () => {
     expect(screen.queryByRole("region", { name: "Base de talento visible para" })).toBeNull();
     expect(screen.queryByText("Así está registrada tu empresa en PeopleFlow.")).toBeNull();
     expect(document.querySelector("#empresa-base-talento, #empresa-identidad")).toBeNull();
-    // The only section headings are the three row groups; the company name is the strip's own title.
-    expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Grupo Altavista", "Organización", "Preferencias", "Próximamente"]);
+    // The only section headings are the owner's logo uploader and the three row groups; the company name is the strip's own title.
+    expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Grupo Altavista", "Logo de la empresa", "Organización", "Preferencias", "Próximamente"]);
     expect(screen.queryByRole("navigation", { name: "Secciones de configuración de empresa" })).toBeNull();
   });
 
@@ -114,7 +114,8 @@ describe("identity strip (S1, S5)", () => {
 describe("rows (S5)", () => {
   it("groups Organización, Preferencias and Próximamente as rows inside three cards", async () => {
     const { container } = await renderOwner();
-    expect(container.querySelectorAll("[data-slot='card']")).toHaveLength(4);
+    // Strip, the owner's logo card and the three row groups.
+    expect(container.querySelectorAll("[data-slot='card']")).toHaveLength(5);
     expect(within(group("Organización")).getAllByRole("listitem")).toHaveLength(3);
     expect(within(group("Preferencias")).getAllByRole("listitem")).toHaveLength(2);
     expect(within(group("Próximamente")).getAllByRole("listitem")).toHaveLength(2);
@@ -208,8 +209,9 @@ describe("Próximamente card (S5)", () => {
     expect(persist).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     // The Base de talento section announces its own load ("Cargando visibilidad…")
-    // until its action resolves; once settled, nothing on the page reports status.
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    // until its action resolves; once settled, nothing on the page reports status (the logo uploader keeps
+    // its shared polite live region mounted, empty until an upload).
+    await waitFor(() => expect(screen.queryAllByRole("status").filter(status => status.textContent?.trim())).toEqual([]));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

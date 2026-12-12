@@ -17,7 +17,7 @@ it.each(["extra", "missing-kind", "missing-file", "duplicate-file", "duplicate-k
  if (rule === "missing-file") f.delete("file");
  if (rule === "duplicate-file") f.append("file", new File(["x"], "x.png"));
  if (rule === "duplicate-kind") f.append("kind", "cover");
- if (rule === "bad-kind") f.set("kind", "logo");
+ if (rule === "bad-kind") f.set("kind", "hero_video");
  if (rule === "kind-file") f.set("kind", new File(["x"], "x"));
  if (rule === "string-file") f.set("file", "x");
  const result = await POST(request(f)); expect(result.status).toBe(400); expect(await result.json()).toMatchObject({ code: "invalid_request" }); expect(fetch).not.toHaveBeenCalled();
@@ -55,6 +55,14 @@ it("requires session", async () => { vi.mocked(getActionAccessToken).mockResolve
 it("hero_video (slice B) is unknown while sections v2 is off", async () => {
  const req = new Request("http://localhost/api/company/site/media?kind=hero_video", { method: "POST", body: new Uint8Array([1, 2, 3]), headers: { "content-type": "video/mp4" } });
  expect((await POST(req)).status).toBe(400); expect(fetch).not.toHaveBeenCalled();
+});
+it("accepts a PNG company logo while sections v2 is off (the logo is needed to publish)", async () => {
+ const f = new FormData(); f.append("kind", "logo"); f.append("file", new File(["image"], "logo.png", { type: "image/png" }));
+ vi.mocked(fetch).mockResolvedValue(Response.json({ ...data, kind: "logo" }, { status: 201 }));
+ const result = await POST(request(f));
+ expect(result.status).toBe(201);
+ const sent = (vi.mocked(fetch).mock.calls[0][0] as Request);
+ expect((await sent.formData()).get("kind")).toBe("logo");
 });
 it("rejects unknown query parameters before the backend", async () => {
  const req = new Request("http://localhost/api/company/site/media?kind=cover", { method: "POST", body: form() });

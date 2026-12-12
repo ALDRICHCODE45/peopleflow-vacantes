@@ -22,6 +22,17 @@ vi.mock("@/components/ui/select", async () => {
   return { Select, SelectTrigger, SelectValue: Empty, SelectContent: Empty, SelectGroup: Empty, SelectItem: Empty };
 });
 vi.mock("./actions", () => ({ loadCompanyStateAction: vi.fn(), createCompanyAction: vi.fn(), updateCompanyLocationAction: vi.fn() }));
+vi.mock("./logo-actions", () => ({ setCompanyLogoAction: vi.fn(), removeCompanyLogoAction: vi.fn() }));
+// The real field (crop, direct upload) is covered in company-site; here it only hands back a media id.
+const uploadedLogo = vi.hoisted(() => ({ id: "12345678-1234-4123-8123-123456789abc" }));
+vi.mock("@/features/company-site/editor/media", () => ({
+  ImageField: ({ kind, label, description, value, onChange, disabled }: { kind: string; label: string; description?: string; value: unknown; onChange: (value: { media_id: string } | null) => void; disabled?: boolean }) => (
+    <div data-testid="image-field" data-kind={kind} data-value={JSON.stringify(value)}>
+      <span>{description}</span>
+      <button type="button" disabled={disabled} onClick={() => onChange({ media_id: uploadedLogo.id })}>{label}</button>
+    </div>
+  ),
+}));
 vi.mock("@/features/geo/use-geo-catalog", () => ({
   useGeoCatalog: () => ({ countries: { status: "ready", data: { items: [{ id: "MX", name: "México" }] }, retry: vi.fn() }, states: { status: "ready", data: { items: [{ id: "09", name: "Ciudad de México" }] }, retry: vi.fn() }, municipalities: { status: "ready", data: { items: [{ id: "09014", name: "Benito Juárez" }] }, retry: vi.fn() } }),
   useGeoPostalCode: () => ({ status: "idle" }),
@@ -31,6 +42,7 @@ import { sileo } from "sileo";
 import { createCompanyAction, loadCompanyStateAction, updateCompanyLocationAction } from "./actions";
 import type { CompanyState, CreateCompanyState } from "./actions";
 import { CompanySection } from "./company-section";
+import { removeCompanyLogoAction, setCompanyLogoAction } from "./logo-actions";
 
 // Exercise the feature boundary while keeping upstream transport mocked.
 const company = { id: "c", name: "Empresa confirmada", rfc: "ABC123456789", industry_id: "i", status: "pending_verification" as const, location: null, updated_at: "2026-10-20T12:00:00.123456789Z" };
@@ -285,4 +297,132 @@ it("reserves the result line below the create button instead of pushing it", asy
   await user.click(button);
   expect(await screen.findByText("No se creó · ver aviso")).toBeInTheDocument();
   expect(screen.getByText("No se creó · ver aviso").closest("[data-pf-action-status-slot]")).toBe(slot);
+});
+
+const logoUrl = "https://app.staging.peopleflow.tech/media/sitios/aaaaaaaa-1234-4123-8123-123456789abc";
+const newLogo = { logo_url: `https://app.staging.peopleflow.tech/media/sitios/${uploadedLogo.id}`, logo_media_id: uploadedLogo.id, updated_at: "2026-12-12T10:00:00.123456Z" };
+const owned = (extra: Partial<typeof company & { logo_url: string }> = {}, role: "owner" | "recruiter" | "stakeholder" = "owner"): CompanyState => ({ kind: "exists", company: { ...company, ...extra }, role, industryLabel: "Tecnología", canViewTalentBase: true });
+it("shows the current logo instead of the initials in the identity strip, with the initials as fallback", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: logoUrl }, "recruiter"));
+  const view = render(<CompanySection />);
+  const strip = await screen.findByRole("region", { name: "Tu empresa" });
+  const image = within(strip).getByRole("img", { name: "Logo de Empresa confirmada" });
+  expect(image).toHaveAttribute("src", logoUrl);
+  fireEvent.error(image);
+  expect(within(strip).queryByRole("img", { name: "Logo de Empresa confirmada" })).not.toBeInTheDocument();
+  expect(within(strip).getByText("EC")).toBeInTheDocument();
+  view.unmount();
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({}, "recruiter"));
+  render(<CompanySection />);
+  expect(await screen.findByText("EC")).toBeInTheDocument();
+});
+it.each(["recruiter", "stakeholder"] as const)("shows a %s the logo read-only, without the uploader", async role => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: logoUrl }, role));
+  render(<CompanySection />);
+  expect(await screen.findByRole("img", { name: "Logo de Empresa confirmada" })).toHaveAttribute("src", logoUrl);
+  expect(screen.queryByTestId("image-field")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Quitar logo" })).not.toBeInTheDocument();
+  expect(document.getElementById("logo")).toBeNull();
+});
+it("gives the owner a logo section (#logo) with a logo uploader and no remove button while there is no logo", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned());
+  render(<CompanySection />);
+  const section = await screen.findByRole("region", { name: "Logo de la empresa" });
+  expect(section).toHaveAttribute("id", "logo");
+  expect(within(section).getByTestId("image-field")).toHaveAttribute("data-kind", "logo");
+  expect(within(section).getByTestId("image-field")).toHaveAttribute("data-value", "null");
+  expect(within(section).getByText("Sin logo")).toBeInTheDocument();
+  expect(within(section).queryByRole("button", { name: "Quitar logo" })).not.toBeInTheDocument();
+});
+it("saves the uploaded media as the company logo and shows the returned logo_url", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: logoUrl }));
+  const pending = deferred<Awaited<ReturnType<typeof setCompanyLogoAction>>>();
+  vi.mocked(setCompanyLogoAction).mockReturnValue(pending.promise);
+  render(<CompanySection />);
+  const section = await screen.findByRole("region", { name: "Logo de la empresa" });
+  const upload = within(section).getByRole("button", { name: "Nuevo logo" });
+  await userEvent.click(upload);
+  expect(setCompanyLogoAction).toHaveBeenCalledExactlyOnceWith(uploadedLogo.id);
+  expect(upload).toBeDisabled();
+  expect(within(section).getByRole("button", { name: "Quitar logo" })).toBeDisabled();
+  await act(async () => pending.resolve({ kind: "updated", logo: newLogo }));
+  expect(screen.getByRole("img", { name: "Logo de Empresa confirmada" })).toHaveAttribute("src", newLogo.logo_url);
+  expect(within(section).getByRole("img", { name: "Logo actual" })).toHaveAttribute("src", newLogo.logo_url);
+  expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado." }));
+  expect(within(section).getByRole("button", { name: "Nuevo logo" })).toBeEnabled();
+});
+it("adopts the logo's updated_at so a later location save uses the current token", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned());
+  vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "updated", logo: newLogo });
+  vi.mocked(updateCompanyLocationAction).mockResolvedValue({ kind: "updated", company: { id: company.id, name: company.name, location: null, updated_at: newLogo.updated_at } });
+  render(<CompanySection />);
+  await userEvent.click(await screen.findByRole("button", { name: "Nuevo logo" }));
+  await screen.findByRole("button", { name: "Quitar logo" });
+  await userEvent.click(screen.getByRole("button", { name: "Editar ubicación" }));
+  await userEvent.click(screen.getByRole("button", { name: "Guardar ubicación" }));
+  expect(updateCompanyLocationAction).toHaveBeenCalledWith({ location: null, updatedAt: newLogo.updated_at });
+});
+it.each([
+  ["invalid_media", "Sube el logo de nuevo. La imagen no es un logo válido de tu empresa."],
+  ["invalid", "Sube el logo de nuevo. No pudimos procesar la solicitud."],
+  ["unauthenticated", "Inicia sesión en otra pestaña y vuelve a intentarlo."],
+  ["forbidden", "Solo el dueño puede cambiar el logo de la empresa."],
+  ["server_error", "No pudimos confirmar el cambio. Recarga la página para ver el logo actual."],
+  ["no_response", "No pudimos confirmar el cambio. Recarga la página para ver el logo actual."],
+  ["unrecognized_response", "No pudimos confirmar el cambio. Recarga la página para ver el logo actual."],
+] as const)("keeps the current logo and explains a %s save failure without backend text", async (kind, message) => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: logoUrl }));
+  vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind, reference: { status: 400, code: "validation_error" } });
+  render(<CompanySection />);
+  await userEvent.click(await screen.findByRole("button", { name: "Nuevo logo" }));
+  await waitFor(() => expect(sileo.error).toHaveBeenCalled());
+  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
+  const { container } = render(<>{vi.mocked(sileo.error).mock.calls.at(-1)![0].description}</>);
+  expect(container).toHaveTextContent(message);
+  expect(screen.getByRole("img", { name: "Logo de Empresa confirmada" })).toHaveAttribute("src", logoUrl);
+  expect(screen.getByText("No se guardó · ver aviso")).toBeInTheDocument();
+});
+it("removes the logo with «Quitar logo», falls back to the initials and refreshes the company token", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValueOnce(owned({ logo_url: logoUrl })).mockResolvedValueOnce(owned({ updated_at: "2026-12-12T11:00:00Z" }));
+  vi.mocked(removeCompanyLogoAction).mockResolvedValue({ kind: "removed" });
+  render(<CompanySection />);
+  await userEvent.click(await screen.findByRole("button", { name: "Quitar logo" }));
+  expect(removeCompanyLogoAction).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByRole("img", { name: "Logo de Empresa confirmada" })).not.toBeInTheDocument());
+  expect(screen.queryByRole("button", { name: "Quitar logo" })).not.toBeInTheDocument();
+  expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo quitado." }));
+  await waitFor(() => expect(loadCompanyStateAction).toHaveBeenCalledTimes(2));
+  vi.mocked(updateCompanyLocationAction).mockResolvedValue({ kind: "updated", company: { id: company.id, name: company.name, location: null, updated_at: "2026-12-12T11:00:00Z" } });
+  await userEvent.click(screen.getByRole("button", { name: "Editar ubicación" }));
+  await userEvent.click(screen.getByRole("button", { name: "Guardar ubicación" }));
+  expect(updateCompanyLocationAction).toHaveBeenCalledWith({ location: null, updatedAt: "2026-12-12T11:00:00Z" });
+});
+it("keeps the logo when removing it fails", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: logoUrl }));
+  vi.mocked(removeCompanyLogoAction).mockResolvedValue({ kind: "forbidden", reference: { status: 403, code: "forbidden" } });
+  render(<CompanySection />);
+  await userEvent.click(await screen.findByRole("button", { name: "Quitar logo" }));
+  await waitFor(() => expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se quitó el logo" })));
+  expect(screen.getByRole("img", { name: "Logo de Empresa confirmada" })).toHaveAttribute("src", logoUrl);
+  expect(screen.getByRole("button", { name: "Quitar logo" })).toBeEnabled();
+});
+it("lands on the logo section from #logo: scrolled into view and focused", async () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  window.history.replaceState(null, "", "/empresa/configuracion#logo");
+  try {
+    vi.mocked(loadCompanyStateAction).mockResolvedValue(owned());
+    render(<CompanySection />);
+    const section = await screen.findByRole("region", { name: "Logo de la empresa" });
+    await waitFor(() => expect(section).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(section).toHaveAttribute("data-highlighted", "true");
+  } finally { window.history.replaceState(null, "", "/"); }
+});
+it("does not move focus to the logo section without the #logo anchor", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(owned());
+  render(<CompanySection />);
+  const section = await screen.findByRole("region", { name: "Logo de la empresa" });
+  expect(section).not.toHaveFocus();
+  expect(section).not.toHaveAttribute("data-highlighted");
 });

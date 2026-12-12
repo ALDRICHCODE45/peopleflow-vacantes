@@ -9,11 +9,14 @@ export const dynamic = "force-dynamic";
 /** Same cap as the backend's create body (4 KiB). */
 const CAP = 4096;
 const error = (status: number, code: string) => Response.json({ error: code, code }, { status, headers: { "cache-control": "no-store" } });
+/** Kinds accepted while SECTIONS_V2 is off: the pre-v2 photos plus the company logo (S5). */
+const KINDS_WITHOUT_V2: readonly string[] = [...mediaKindSchema.options, "logo"];
 /**
  * Direct upload, step 1 (every kind: images and the hero video): the browser declares kind, content
  * type and size and gets a presigned PUT to storage (the file itself never crosses Next/Amplify). The
  * backend body is rebuilt here from the validated fields; the backend still re-checks everything and
- * signs Content-Type and Content-Length. Without sections v2 only the pre-v2 photo kinds exist.
+ * signs Content-Type and Content-Length. Without sections v2 only the pre-v2 photo kinds and the company
+ * logo exist: the logo (Configuración de la empresa, required to publish) never depends on the flag.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -29,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
       const bytes = await readBoundedBody(request.body, CAP, AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]));
       value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch (cause) { return cause instanceof BodyTooLarge ? error(413, "payload_too_large") : error(400, "invalid_request"); }
-    const checked = checkDirectUploadRequest(value, SECTIONS_V2_ENABLED ? uploadKindSchemaV2.options : mediaKindSchema.options);
+    const checked = checkDirectUploadRequest(value, SECTIONS_V2_ENABLED ? uploadKindSchemaV2.options : KINDS_WITHOUT_V2);
     if (!checked.ok) return error(checked.status, checked.code);
     const result = await createDirectUpload(token, checked.data);
     return result.ok ? Response.json(result.data, { status: 201, headers: { "cache-control": "no-store" } }) : error(result.status, result.code);
