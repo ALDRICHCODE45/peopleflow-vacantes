@@ -87,6 +87,8 @@ func TestStakeholderGate_RejectsRecruiterAndOwnerRoutes(t *testing.T) {
 		{"PUT", "/v2/me/company/talent-base-visibility", `{"mode":"all_recruiters","user_ids":[]}`},
 		{"GET", "/v2/me/company/site", ""},
 		{"POST", "/v2/me/company/site/publish", ""},
+		{"PUT", "/v2/me/company/logo", fmt.Sprintf(`{"media_id":%q}`, uuid.New())},
+		{"DELETE", "/v2/me/company/logo", ""},
 		{"GET", "/v2/me/company/audit-events", ""},
 		{"GET", "/v2/me/company/stakeholder-invitations", ""},
 		{"POST", "/v2/me/company/stakeholder-invitations", ""},
