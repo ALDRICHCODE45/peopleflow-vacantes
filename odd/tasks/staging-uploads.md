@@ -131,3 +131,10 @@ same-origin check compares against `request.url` (Amplify reports `localhost:300
 - **L18** Full suite on b5af6ba5: 732 files passed, 1 failed, 1 skipped; 14060 tests passed, 2 failed, 2 skipped. Both
   failures in `features/jobs/requestPath.test.ts` (the fetch-caller and route-handler allowlists did not list the new
   direct-upload files); fixed by registering them; that file now 45/45. `pnpm lint` exit 0 (13 pre-existing warnings).
+- **L19** (user via backend, 2026-12-12) «cuando subo el video, me aparece como si ya estuviera subido y no se ve ni en la
+  vista previa ni en el editor en donde subo el video..». Evidence: `GET /media/sitios/<id>` → 413, `content-length: 0`,
+  `x-amplify-status: true`, `x-cache: Error from cloudfront` — Amplify's response size cap. Fix on branch
+  `fix/site-video-range` (from main c871b47e): `app/media/sitios/[id]/route.ts` clamps the forwarded Range to 2 MiB
+  (`N-` and wide `N-M` → `N-(N+2MiB-1)`, `-K` > 2 MiB → `-2MiB`) and turns a whole-video 200 into a re-request of
+  `bytes=0-2097151` (502 if the upstream still answers whole). Images keep their 200. Tests 44/44 + requestPath 45/45,
+  typecheck 0, eslint 0. Staging check: `curl -H 'Range: bytes=0-' …/media/sitios/<id>` → 206 and 2097152 bytes.
