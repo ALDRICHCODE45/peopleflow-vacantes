@@ -174,3 +174,15 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   existing collection rules: non-list items → blocks[i]; unknown item key → blocks[i]; photo media_id → items[k].photo;
   zod aborts list-level errors when an item fails), S2 PASS, S3 PASS, shared-code regressions PASS (logos collection
   crop minimum is now 64 px, matching the backend). Related 2601 pass, requestPath 46/46, typecheck 0, eslint 0.
+- **L19** Logo row recheck (2026-12-13, frontend d26d2ca0 = 91b9a3b0 + docs; same throwaway backend combination,
+  clean merge, aborted and removed; disposable Postgres 16 :55440 tmpfs; :4599/:8090/:3100; screenshots
+  /tmp/pf-walk4/shots/L-row-*-v4). Phone 390, light and dark, for no logo, the 800 × 200 logo, the square logo, the
+  wide logo after reload, and no logo with «Logo quitado»: the tile is stacked above the text (bottom 200 ≤ title
+  top 212; wide 32–224, square/initials 32–96). Badge «Listo para publicar» 181–319 and «Necesario para publicar»
+  181–352 sit inside the content box 32–358, as does the inline status (32–358), with 0 px overflow. Desktop 1440
+  (same 5 states): one line (tile, title column, button vertically centred), badge and status inside the content box
+  382–1334, title at 590 with the wide logo and 462 with square/initials. All PASS. Nit: on the phone the status's
+  check icon sits on its own line above the wrapped text.
+- **L20** Parent review of L19 screenshots: the inline status icon sat alone above wrapped text on phones. Fixed in the
+  shared `components/feedback/action-status.tsx` (icon and text wrap together; RED→GREEN test); `pnpm test:related`
+  on it: 200 files, 3236 tests pass; typecheck 0, eslint 0.
