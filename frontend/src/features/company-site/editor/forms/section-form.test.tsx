@@ -1,4 +1,4 @@
-import React, { useReducer } from "react";
+import React, { useReducer, useRef } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,8 +10,9 @@ import { blockSchema, blockSchemaV2, type BlockType, type SiteBlockV2 as SiteBlo
 import type { ImageFieldProps } from "../media/contract";
 import { SectionForm } from "@/features/company-site/editor/forms/section-form";
 import { v2Draft } from "../site-state.test-support";
-import { notifyActionResult } from "@/components/feedback/notify";
-vi.mock("@/components/feedback/notify", async original => ({ ...await original<typeof import("@/components/feedback/notify")>(), notifyActionResult: vi.fn() }));
+import { dismissActionResult, notifyActionResult } from "@/components/feedback/notify";
+import { AreaEditorContext } from "./areas-form";
+vi.mock("@/components/feedback/notify", async original => ({ ...await original<typeof import("@/components/feedback/notify")>(), notifyActionResult: vi.fn(), dismissActionResult: vi.fn() }));
 vi.mock("../media", () => ({ ImageField: ({ kind, label, value, onChange, error }: ImageFieldProps) => <div data-kind={kind}><button onClick={() => onChange({ media_id: "11111111-1111-4111-8111-111111111111" })}>{label}</button><span>{value?.media_id}</span>{error}</div> }));
 // jsdom has no popup geometry. Keep the real menu controls and keyboard
 // handlers, replacing only the portal/positioner as in the shell tests.
@@ -50,7 +51,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-function mount(block: SiteBlock, errors: MappedFieldError[] = []) {
+function mount(block: SiteBlock, errors: MappedFieldError[] = [], { provider = false } = {}) {
   const draft = v2Draft(defaultSiteDraft());
   draft.blocks = block.type === "hero" || block.type === "jobs" ? draft.blocks.map(b => b.type === block.type ? block : b) : [...draft.blocks, block];
   const initial = createEditorState({ draft, draft_version: 1, published: null, has_unpublished_changes: false, media: [], updated_at: "2026-01-01T00:00:00Z" }, '"1"');
@@ -58,7 +59,10 @@ function mount(block: SiteBlock, errors: MappedFieldError[] = []) {
   function Harness() {
     const [state, dispatch] = useReducer(editorReducer, initial);
     const current = state.draft.blocks.find(b => b.id === block.id)!;
-    return <><SectionForm block={current} dispatch={dispatch} fieldErrors={state.fieldErrors} /><output data-testid="content">{JSON.stringify(current.content)}</output></>;
+    // The editor's provider: the draft's latest block, read when «Deshacer» runs (after the form may have unmounted).
+    const latest = useRef(state); latest.current = state;
+    const form = <><SectionForm block={current} dispatch={dispatch} fieldErrors={state.fieldErrors} /><output data-testid="content">{JSON.stringify(current.content)}</output></>;
+    return provider ? <AreaEditorContext value={{ jobs: [], current: id => latest.current.draft.blocks.find(b => b.id === id) }}>{form}</AreaEditorContext> : form;
   }
   render(<Harness />);
 }
@@ -462,6 +466,37 @@ it("areas: «Quitar área» removes without asking, offers «Deshacer» (with it
   expect(toast).toMatchObject({ title: "Área quitada", description: "Producto ya no está en tu lista.", action: { title: "Deshacer" } });
   act(() => toast.action!.onClick());
   expect(areasContent().items).toEqual([areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")]);
+});
+it.each([false, true])("areas: switching to the vacancies invalidates «Deshacer» of a removed area; it never brings the manual list back (provider: %s)", async provider => {
+  vi.mocked(notifyActionResult).mockClear(); vi.mocked(dismissActionResult).mockClear();
+  mount(areasBlock({ source: "manual", items: [areaItem("product"), areaItem("legal")] }), [], { provider });
+  const first = document.querySelector<HTMLElement>('[data-item-index="0"]')!;
+  fireEvent.click(within(first).getByRole("button", { name: "Más acciones de Producto" }));
+  fireEvent.click(within(first).getByRole("menuitem", { name: "Quitar área" }));
+  const toast = vi.mocked(notifyActionResult).mock.calls.at(-1)![0];
+  expect(dismissActionResult).not.toHaveBeenCalledWith("company-site-area-removed");
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Tomar de las vacantes" }));
+  // The toast goes away with the source change…
+  expect(dismissActionResult).toHaveBeenCalledWith(toast.key);
+  const after = areasContent();
+  expect(after).toMatchObject({ source: "vacancies" });
+  // …and a click that still reaches it (already on screen, animating out) changes nothing.
+  act(() => toast.action!.onClick());
+  expect(areasContent()).toEqual(after);
+  expect(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" })).toBeChecked();
+});
+it("areas: «Deshacer» restores into the latest content, never an older copy of the section", async () => {
+  vi.mocked(notifyActionResult).mockClear();
+  mount(areasBlock({ source: "manual", items: [areaItem("product"), areaItem("legal")] }));
+  const first = document.querySelector<HTMLElement>('[data-item-index="0"]')!;
+  fireEvent.click(within(first).getByRole("button", { name: "Más acciones de Producto" }));
+  fireEvent.click(within(first).getByRole("menuitem", { name: "Quitar área" }));
+  const toast = vi.mocked(notifyActionResult).mock.calls.at(-1)![0];
+  fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Nuestras áreas" } });
+  act(() => toast.action!.onClick());
+  expect(areasContent()).toMatchObject({ title: "Nuestras áreas", source: "manual" });
+  expect(savedKeys()).toEqual(["product", "legal"]);
 });
 it("areas: removing the last area moves focus to «Agregar área»", async () => {
   mount(areasBlock({ source: "manual", items: [areaItem("legal")] }));

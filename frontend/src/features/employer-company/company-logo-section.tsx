@@ -231,7 +231,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     const current = run.current;
     busy.current = true;
     try {
-      const blob = await cropImage(draft.image, area, draft.file.type);
+      const blob = await cropImage(draft.image, area, draft.file.type, "logo");
       if (!alive.current || run.current !== current) return;
       const file = new File([blob], draft.file.name, { type: blob.type });
       busy.current = false;
@@ -389,7 +389,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
         <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-4">
           {dragging
             ? <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-2xl bg-selection text-selection-foreground [&_svg]:size-6"><Upload /></span>
-            : <CompanyLogoTile name={name} logoUrl={logo} size="row" alt={`Logo actual de ${name}`} />}
+            : <CompanyLogoTile name={name} logoUrl={logo} size="row" shape="auto" alt={`Logo actual de ${name}`} />}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm font-medium">
               Logo de la empresa

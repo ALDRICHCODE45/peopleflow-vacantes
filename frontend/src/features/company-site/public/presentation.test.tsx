@@ -164,6 +164,8 @@ it("shows the company logo whole in the shared square tile, on a light plate als
     const header = document.querySelector("header")!;
     const tile = header.querySelector("[data-company-logo-tile]")!;
     expect(tile).toHaveAttribute("data-size", "header");
+    // The careers header shows the brand at its natural aspect (a wide wordmark is unreadable in a 40 px square).
+    expect(tile).toHaveAttribute("data-shape", "auto");
     expect(tile.className).not.toMatch(/rounded-full/);
     const image = within(header as HTMLElement).getByRole("img", { name: "Logo de Nexo" });
     expect(image).toHaveAttribute("src", data.company.logo_url);

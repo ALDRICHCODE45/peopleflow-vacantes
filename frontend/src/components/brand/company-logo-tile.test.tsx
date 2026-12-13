@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CompanyLogoTile, companyLogoInitials } from "./company-logo-tile";
 
 // Base UI preloads the image with `new Image()`; jsdom never loads it, so each test drives load/error by hand.
@@ -65,6 +65,68 @@ it("passes loading hints to the image and its preload", () => {
   const image = container.querySelector("img")!;
   expect(image).toHaveAttribute("loading", "lazy");
   expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
+});
+
+describe("shape=\"auto\" (wordmark): the logo at its natural aspect, fixed height, up to 3:1", () => {
+  // jsdom never decodes images: the rendered <img> reports the natural size the test sets.
+  function natural(width: number, height: number) {
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(width);
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(height);
+  }
+  afterEach(() => { vi.restoreAllMocks(); });
+  const tileOf = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-company-logo-tile]")!;
+
+  it.each([
+    ["wide 800 × 200 (4:1) is capped at 3:1", 800, 200, "3"],
+    ["2:1 keeps its aspect", 600, 300, "2"],
+    ["square stays square", 256, 256, "1"],
+    ["tall is never narrower than square", 200, 400, "1"],
+  ])("%s", (_label, width, height, ratio) => {
+    natural(width, height);
+    const { container } = render(<CompanyLogoTile name="Andamios del Norte" logoUrl={LOGO} size="header" shape="auto" />);
+    act(() => { fireEvent.load(images[0]); });
+    const tile = tileOf(container);
+    expect(tile).toHaveAttribute("data-shape", "auto");
+    // Height fixed by the size, width from the aspect ratio (never a fixed square side).
+    expect(tile).toHaveClass("h-10", "min-w-10");
+    expect(tile).not.toHaveClass("size-10");
+    expect(tile.style.aspectRatio).toBe(ratio);
+    const image = screen.getByRole("img", { name: "Logo de Andamios del Norte" });
+    // Contained on the light plate, never cropped.
+    expect(image).toHaveClass("object-contain", "bg-white");
+    expect(image).not.toHaveClass("object-cover");
+  });
+
+  it("is a square with the initials until the logo loads, and when it fails", () => {
+    natural(800, 200);
+    const { container } = render(<CompanyLogoTile name="Andamios del Norte" logoUrl={LOGO} size="row" shape="auto" />);
+    expect(tileOf(container).style.aspectRatio).toBe("1");
+    expect(container.querySelector('[data-slot="avatar-fallback"]')).toHaveTextContent("AD");
+    act(() => { fireEvent.error(images[0]); });
+    expect(tileOf(container).style.aspectRatio).toBe("1");
+    expect(tileOf(container)).toHaveClass("h-16", "min-w-16");
+  });
+
+  it("measures again when the logo changes", () => {
+    natural(800, 200);
+    const { container, rerender } = render(<CompanyLogoTile name="Acme" logoUrl={LOGO} size="list" shape="auto" />);
+    act(() => { fireEvent.load(images[0]); });
+    expect(tileOf(container).style.aspectRatio).toBe("3");
+    natural(300, 300);
+    rerender(<CompanyLogoTile name="Acme" logoUrl={`${LOGO}?v=2`} size="list" shape="auto" />);
+    expect(tileOf(container).style.aspectRatio).toBe("1");
+    act(() => { fireEvent.load(images.at(-1)!); });
+    expect(tileOf(container).style.aspectRatio).toBe("1");
+  });
+
+  it("the default shape stays the square tile for avatars (vacancy cards and lists)", () => {
+    natural(800, 200);
+    const { container } = render(<CompanyLogoTile name="Acme" logoUrl={LOGO} size="card" />);
+    act(() => { fireEvent.load(images[0]); });
+    expect(tileOf(container)).toHaveAttribute("data-shape", "square");
+    expect(tileOf(container)).toHaveClass("size-12");
+    expect(tileOf(container).style.aspectRatio).toBe("");
+  });
 });
 
 it("derives one or two initials from the first two words", () => {

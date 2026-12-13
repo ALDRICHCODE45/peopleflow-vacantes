@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, useRef, useState } from "react";
-import { notifyActionResult } from "@/components/feedback/notify";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { dismissActionResult, notifyActionResult } from "@/components/feedback/notify";
 import { LayoutGrid, ListRestart } from "lucide-react";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
@@ -32,17 +32,20 @@ const LIST_MESSAGES: Partial<Record<string, string>> = {
 };
 
 /** «Tus áreas»: the manual list, in the existing accordion (area, icon or photo, description). */
-function ManualAreas({ block, fieldErrors, reveal, onChange }: { block: Areas; fieldErrors: MappedFieldError[]; reveal?: { item: number; nonce: number } | null; onChange: (items: Item[]) => void }) {
+function ManualAreas({ block, fieldErrors, reveal, onChange, onRestore, latest }: { block: Areas; fieldErrors: MappedFieldError[]; reveal?: { item: number; nonce: number } | null; onChange: (items: Item[]) => void; onRestore: (content: Content) => void; latest: () => Content }) {
   const { current } = useContext(AreaEditorContext);
   const items = block.content.items ?? [];
-  const latest = useRef(items); latest.current = items;
-  // «Quitar área» asks nothing: «Deshacer» brings it back, description included, at its place.
+  // «Quitar área» asks nothing: «Deshacer» brings it back, description included, at its place. It
+  // restores into the section as it is now (never an older copy) and only while it still has its
+  // manual list: after a source change (which also dismisses the toast) or when the area is back
+  // or the list is full, it does nothing; it never changes the source.
   function removed(item: Item, index: number) {
     notifyActionResult({ key: UNDO_TOAST, type: "success", title: "Área quitada", description: `${areaLabel(item.key)} ya no está en tu lista.`, action: { title: "Deshacer", onClick: () => {
-      const now = current?.(block.id);
-      const list = now?.type === "areas" ? now.content.items ?? [] : latest.current;
-      if (list.some(entry => entry.key === item.key)) return;
-      onChange([...list.slice(0, index), item, ...list.slice(index)]);
+      const now = current ? current(block.id) : { ...block, content: latest() };
+      if (now?.type !== "areas" || areaSource(now.content) !== "manual") return;
+      const list = now.content.items ?? [];
+      if (list.length >= AREA_ITEMS_MAX || list.some(entry => entry.key === item.key)) return;
+      onRestore({ ...now.content, items: [...list.slice(0, index), item, ...list.slice(index)] });
     } } });
   }
   const listError = fieldErrors.find(error => error.blockId === block.id && error.field === "content.items");
@@ -81,6 +84,14 @@ export function AreasSourceFields({ block, fieldErrors, reveal, onContent }: { b
   const [carried, setCarried] = useState<number | null>(null);
   const content = block.content;
   const source = areaSource(content);
+  const latest = useRef(content); latest.current = content;
+  // A «Deshacer» from the manual list belongs to that list: any source change (here or through the
+  // editor's history) dismisses it.
+  const shownSource = useRef(source);
+  useEffect(() => {
+    if (shownSource.current !== source) dismissActionResult(UNDO_TOAST);
+    shownSource.current = source;
+  }, [source]);
   const derived = deriveSiteAreas(jobs);
   const items = content.items ?? [];
   const sourceError = fieldMessage(fieldErrors, block.id, "content.source") ? "Elige de dónde salen las áreas." : undefined;
@@ -108,7 +119,7 @@ export function AreasSourceFields({ block, fieldErrors, reveal, onContent }: { b
     {mixedError && <FieldError>{mixedError}</FieldError>}
     {source === "manual" && carried !== null && carried > 0 && <p role="status" className="text-sm text-muted-foreground">{carried === 1 ? "Pasamos tu área personalizada a la lista. Agrégale una descripción si quieres." : `Pasamos tus ${carried} áreas personalizadas a la lista. Agrégales una descripción si quieres.`}</p>}
     {source === "manual"
-      ? <ManualAreas block={block} fieldErrors={fieldErrors} reveal={reveal} onChange={next => onContent({ ...content, items: next })} />
+      ? <ManualAreas block={block} fieldErrors={fieldErrors} reveal={reveal} onChange={next => onContent({ ...content, items: next })} onRestore={onContent} latest={() => latest.current} />
       : <>
         {derived.length === 0 && <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted p-4">
           <FieldDescription>Hoy esta sección se ve vacía. No tienes vacantes publicadas con un área profesional. Las áreas aparecerán solas cuando publiques una.</FieldDescription>

@@ -83,7 +83,7 @@ function PreviewColumn({ theme, name, logoUrl }: { theme: "light" | "dark"; name
       <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Icon aria-hidden="true" className="size-3" />{theme === "light" ? "Fondo claro" : "Fondo oscuro"}</span>
       <div role="img" aria-label={`Encabezado de tu sitio de empleo con tu logo y el nombre ${name}, en fondo ${theme === "light" ? "claro" : "oscuro"}`}
         className="flex min-w-0 items-center gap-2 rounded-xl bg-card p-2 text-[13px] leading-[18px] font-semibold ring-1 ring-border">
-        <CompanyLogoTile name={name} logoUrl={logoUrl} size="mini" decorative />
+        <CompanyLogoTile name={name} logoUrl={logoUrl} size="mini" shape="auto" decorative />
         <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
       </div>
       <div role="img" aria-label={`Tarjeta de vacante con tu logo, en fondo ${theme === "light" ? "claro" : "oscuro"}`}

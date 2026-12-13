@@ -79,6 +79,8 @@ describe("the compact row", () => {
     const image = within(region()).getByRole("img", { name: "Logo actual de Aldrich Company" });
     expect(image).toHaveAttribute("src", LOGO);
     expect(image).toHaveClass("object-contain");
+    // The settings row shows the logo at its natural aspect (fixed height, up to 3:1), not squeezed into a square.
+    expect(image.closest("[data-company-logo-tile]")).toHaveAttribute("data-shape", "auto");
     expect(within(region()).getByText("Listo para publicar")).toBeInTheDocument();
     expect(within(region()).getByRole("button", { name: "Cambiar logo" })).toBeInTheDocument();
   });
@@ -90,7 +92,12 @@ describe("the compact row", () => {
     expect(within(region()).getByText(/Solo la persona dueña de la cuenta puede cambiarlo/)).toBeInTheDocument();
     expect(within(region()).queryByRole("button", { name: /Subir logo|Cambiar logo/ })).toBeNull();
     await user.click(within(region()).getByRole("button", { name: "Ver vista previa" }));
-    expect(within(sheet()).getByRole("region", { name: "Así lo ven los candidatos" })).toBeInTheDocument();
+    const previews = within(sheet()).getByRole("region", { name: "Así lo ven los candidatos" });
+    // Header previews follow the careers header (natural aspect); vacancy cards keep the square avatar.
+    for (const theme of ["claro", "oscuro"]) {
+      expect(within(previews).getByRole("img", { name: new RegExp(`^Encabezado de tu sitio.*fondo ${theme}$`) }).querySelector("[data-company-logo-tile]")).toHaveAttribute("data-shape", "auto");
+      expect(within(previews).getByRole("img", { name: `Tarjeta de vacante con tu logo, en fondo ${theme}` }).querySelector("[data-company-logo-tile]")).toHaveAttribute("data-shape", "square");
+    }
     expect(within(sheet()).getByText(/pídeselo a la persona dueña de la cuenta/)).toBeInTheDocument();
     expect(within(sheet()).queryByRole("button", { name: /Guardar logo|Quitar|Elegir/ })).toBeNull();
     expect(fileInput()).toBeNull();
@@ -203,7 +210,9 @@ describe("step 2 · upload, review and save", () => {
     await act(async () => pending.resolve({ kind: "updated", logo: saved }));
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado." }));
+    // Exactly one toast (the standard notify one: title, description and «Cerrar» in Sileo's single pill + body) next to the inline status.
+    expect(sileo.success).toHaveBeenCalledTimes(1);
+    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado.", description: "El logo de tu empresa quedó guardado.", button: expect.objectContaining({ title: "Cerrar" }) }));
     expect(within(region()).getByRole("status")).toHaveTextContent("Logo guardado. Ya puedes publicar tu sitio de empleo.");
     expect(within(region()).getByRole("link", { name: "Ir al sitio de empleo" })).toHaveAttribute("href", "/empresa/sitio");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:logo-preview");
@@ -258,6 +267,8 @@ describe("step 2 · upload, review and save", () => {
     await user.click(within(sheet()).getByRole("button", { name: "Encuadre de prueba" }));
     await user.click(within(sheet()).getByRole("button", { name: "Guardar recorte" }));
     await waitFor(() => expect(uploads).toHaveLength(2));
+    // A logo crop uses the 64 px logo minimum, not the 200 px gallery one (an 800 × 200 logo must be croppable).
+    expect(vi.mocked(cropImage).mock.lastCall![3]).toBe("logo");
     expect(uploads[1].file.name).toBe("aldrich-logo.png");
     expect(uploads[1].file).not.toBe(uploads[0].file);
     expect(setCompanyLogoAction).not.toHaveBeenCalled();

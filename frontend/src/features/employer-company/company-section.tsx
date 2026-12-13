@@ -90,7 +90,7 @@ function CompanyStrip({ company, role, industryLabel, onAdopt }: { company: Comp
     <section aria-label="Tu empresa">
       <Card className="grid grid-cols-2 items-start gap-x-6 gap-y-4 py-4 max-md:px-4 md:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
         <div className="col-span-2 flex min-w-0 items-center gap-3 md:contents">
-          <CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="list" className="text-[15px] md:self-center" />
+          <CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="list" shape="auto" className="text-[15px] md:self-center" />
           <div className="flex min-w-0 flex-col items-start gap-1 md:self-center">
             <h2 className="font-heading text-lg leading-6 font-semibold [overflow-wrap:anywhere]">{company.name}</h2>
             <Badge variant={status.variant} dot>{status.label}</Badge>

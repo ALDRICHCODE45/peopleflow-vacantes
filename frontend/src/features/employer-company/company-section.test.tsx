@@ -323,8 +323,9 @@ it("shows the current logo instead of the initials in the identity strip, with t
   const strip = await screen.findByRole("region", { name: "Tu empresa" });
   const image = within(strip).getByRole("img", { name: "Logo de Empresa confirmada" });
   expect(image).toHaveAttribute("src", logoUrl);
-  // The shared square tile: the whole logo, never cropped.
+  // The shared tile: the whole logo, never cropped, at its natural aspect in the strip (a wordmark stays readable).
   expect(image).toHaveClass("object-contain");
+  expect(image.closest("[data-company-logo-tile]")).toHaveAttribute("data-shape", "auto");
   view.unmount();
   vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: brokenLogoUrl }, "recruiter"));
   const failed = render(<CompanySection />);

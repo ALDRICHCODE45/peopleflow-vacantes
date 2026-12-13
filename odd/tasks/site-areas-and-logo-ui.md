@@ -29,7 +29,9 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
 | T4 Remove «Nuevo» badges | S2 | worker, test-first; related 1745 pass, typecheck, eslint green | (T4 commit) |
 | T5 Areas: manual or from published vacancies — implements `careers-areas-source/01` | S1, L6, L7, L11 | worker, test-first; related 1838 pass, typecheck, eslint green | c7e1979a, f6bbd0dc |
 | T6 Implement the chosen logo design — `company-logo-settings/02` + square logo tile | S3, L11 | worker, test-first; related 881 + 582 pass, typecheck, eslint green | 3a550821 (+ gaps follow-up) |
-| T7 Playwright walkthrough with user actions and edge cases (desktop + mobile, light/dark) | S4 | verify | |
+| T7 Playwright walkthrough with user actions and edge cases (desktop + mobile, light/dark) | S4 | worker (real API, disposable DB) | partial: 4 bugs (L14) |
+| T7b Re-run the walkthrough on the fixed cases (logo reload, wide crop, photo cards, undo, wide logos) against a throwaway backend that merges feat/site-areas-manual + fix/me-company-logo-url | S4 | worker | |
+| T8 Fix T7 findings (parent review of screenshots added: wide logos are unreadable in 40 px square tiles; saving a logo fires two toasts plus the inline status): logo crop min, photo-card layout, undo after source switch, wide logos in the header/row tiles, duplicate toasts, published-site checklist copy | S1, S3, S4 | worker, test-first; related 1652+2 pass, typecheck, eslint green; toast was one Sileo toast (guard test) | (T8 commit) |
 
 ## Log
 
@@ -118,3 +120,25 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   candidate footer «Tu perfil» column, the candidate dashboard visitor card (secondary link like «¿Eres empresa?
   Publica vacantes») and optionally the /candidatos navbar, URL from `NEXT_PUBLIC_TALENT_URL` (staging
   https://talento.staging.peopleflow.tech; prod undefined), hidden when unset. Separate task after this feature.
+- **L14** T7 walkthrough (2026-12-13, frontend 8a8f6d67 + backend feat/site-areas-manual 6daf71a3, disposable Postgres
+  16 `pf-e2e-walk` :55440 tmpfs, mock Cognito :4599, API :8090 disk storage, `next dev` :3100, Chromium 151, 1440/390,
+  light/dark; screenshots in /tmp/pf-walk/shots). Pass: logo row/sheet, JPG/SVG/GIF/32 px/9.3 MB rejections, PNG and
+  WebP review (503 → multipart), paste, square crop, discard prompts (Escape/✕), save, «Quitar» copy (unpublished and
+  published), keyboard (opener → sheet → Escape returns focus), mobile bottom sheet, `#logo` opens step 1 (owner, not
+  recruiter); areas empty state, «Ingresar áreas manualmente», catalog without duplicates, 160 limit, reorder (menu and
+  keyboard), remove + «Deshacer», source switch confirm and carry-back, 16 limit, checklist, publish, public cards,
+  square tile, initials after removing the logo with the site published; no «Nuevo/Nueva/Nuevas» in the library or
+  any of 16 sections' variants. Bugs: (1) `GET /me/company` (backend `companySummaryResponse`, memberHandler.go) never
+  returns `logo_url`, so after any reload Configuración shows «Necesario para publicar»/«Subir logo» (owner) or «Tu
+  empresa aún no tiene logo» (recruiter) while `companies.logo_url` is set; the owner cannot reach «Cambiar logo» or
+  «Quitar» without uploading again (contradicts company-logo-upload-ui L3). (2) Logo crop reuses `cropImage`'s 200 px
+  minimum (`editor/media/crop-image.ts:8`): an 800 × 200 logo cannot be cropped at any zoom (logo minimum is 64 px).
+  (3) «Tarjetas con foto» area cards (aspect-4/3) clip long descriptions mid-line and squash the icon tile (48 × 41 at
+  1440 public, 48 × 29 in the editor preview). (4) «Deshacer» of a removed area after confirming «Tomar de las vacantes»
+  restores stale content: the source flips back to manual with only that area. Minor: fast Tab (< ~50 ms) briefly
+  leaves the sheet (Base UI guards); checklist says «aún no es público» on a published site; Portada row chip
+  «Incompleta» clipped at 1440 (pre-existing).
+- **L15** (backend) bug 1 fixed on `fix/me-company-logo-url` (from origin/main, separate from areas, not pushed):
+  `GET /me/company` now always returns `company.logo_url` (null or absolute URL); exact-keys test RED→GREEN,
+  `TestCompanyLogoFlow` checks GET after PUT and DELETE, 42 related integration tests pass. Deploy order with the
+  frontend PR does not matter (schema accepts absent, null or string).

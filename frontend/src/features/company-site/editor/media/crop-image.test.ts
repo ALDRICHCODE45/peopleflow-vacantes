@@ -27,6 +27,19 @@ describe("cropImage", () => {
   it("rejects a crop smaller than the upload minimum", async () => {
     await expect(cropImage({} as HTMLImageElement, { x: 0, y: 0, width: 199, height: 300 }, "image/png")).rejects.toThrow("200 px");
   });
+  it("keeps the 200 px minimum for gallery and cover crops", async () => {
+    for (const kind of ["gallery", "cover"] as const) {
+      await expect(cropImage({} as HTMLImageElement, { x: 0, y: 0, width: 800, height: 199 }, "image/png", kind)).rejects.toThrow("200 px");
+    }
+  });
+  it("lets a wide logo be cropped down to the 64 px logo minimum", async () => {
+    await cropImage({} as HTMLImageElement, { x: 0, y: 0, width: 800, height: 200 }, "image/png", "logo");
+    expect([canvas.width, canvas.height]).toEqual([800, 200]);
+    await cropImage({} as HTMLImageElement, { x: 0, y: 0, width: 256, height: 64 }, "image/png", "logo");
+    expect([canvas.width, canvas.height]).toEqual([256, 64]);
+    await expect(cropImage({} as HTMLImageElement, { x: 0, y: 0, width: 400, height: 63 }, "image/png", "logo"))
+      .rejects.toThrow("El recorte debe medir al menos 64 px por lado. Reduce el zoom.");
+  });
   it("reports an encoding failure", async () => {
     toBlob.mockImplementation((callback: BlobCallback) => callback(null));
     await expect(cropImage({} as HTMLImageElement, { x: 0, y: 0, width: 400, height: 400 }, "image/png")).rejects.toThrow();

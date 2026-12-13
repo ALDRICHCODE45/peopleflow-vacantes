@@ -157,7 +157,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
   return <SitePortalContext value={previewContainer === undefined ? portalRoot : previewRoot}><SiteEditingContext value={Boolean(onSelectBlock)}><SiteAreaFilterContext value={areaFilter}><div ref={setPortalRoot} {...themeProps}>
     <Link href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:rounded-xl focus:bg-background focus:px-4 focus:py-3 focus:text-foreground focus:outline-2 focus:outline-ring">Saltar al contenido</Link>
     <header className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-6 sm:px-10 lg:px-16">
-      <div className="flex min-w-0 shrink-0 items-center gap-3"><CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="header" /><p className="max-w-[16ch] text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{company.name}</p></div>
+      <div className="flex min-w-0 shrink-0 items-center gap-3"><CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="header" shape="auto" className="max-sm:max-w-24" /><p className="max-w-[16ch] text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{company.name}</p></div>
       <div className="flex min-w-0 items-center justify-end gap-2">
         <SiteNavigation blocks={blocks} companyName={company.name} />
         {/* Only the live page is shareable: the editor preview has no public URL. */}

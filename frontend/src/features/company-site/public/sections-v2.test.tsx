@@ -426,11 +426,22 @@ describe("new section types", () => {
       expect(plain.querySelector("[data-area-icon]")).not.toBeNull();
       expect(plain.querySelector("[data-photo-placeholder] svg.lucide-users")).toBeNull();
       expect(plain.querySelector("[data-area-description]")).toHaveClass("text-muted-foreground");
-      expect(plain).toHaveClass("min-h-fit");
       expect(photo).toHaveAttribute("data-site-surface", "scrim");
       expect(photo.querySelector("[data-area-icon]")).toBeNull();
       expect(photo.querySelector("[data-area-description]")).not.toHaveClass("text-muted-foreground");
-      expect(photo).toHaveClass("min-h-fit");
+      // A fixed 4/3 box squashed the icon (48 × 41) and cut the description mid-line (walkthrough L14 bug 3). 4/3 is now only a
+      // floor (a ratio spacer in the same grid cell), the card stretches with its row and its content never shrinks: the icon stays
+      // 48 × 48 and the description ends on a whole line, clamped with an ellipsis.
+      for (const card of [plain, photo]) {
+        expect(card).not.toHaveClass("aspect-4/3");
+        expect(card).toHaveClass("grid", "h-full");
+        const ratio = card.querySelector("[data-area-ratio]")!;
+        expect(ratio).toHaveClass("aspect-4/3", "col-start-1", "row-start-1");
+        const content = card.querySelector("[data-area-content]")!;
+        expect(content).toHaveClass("col-start-1", "row-start-1", "*:shrink-0");
+        expect(content.querySelector("[data-area-description]")).toHaveClass("line-clamp-4");
+      }
+      expect(plain.querySelector("[data-area-icon]")).toHaveClass("size-12", "shrink-0");
       if (editor) expect(plain.querySelector("[data-photo-placeholder]")).toHaveTextContent("Agrega una foto");
       cleanup();
     }

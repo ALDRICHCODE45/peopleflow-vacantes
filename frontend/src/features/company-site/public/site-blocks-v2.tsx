@@ -391,15 +391,20 @@ export function Areas({ block, jobs }: { block: Of<"areas">; jobs: PublicJobItem
       const description = area.description && <span data-area-description="" className={cn("line-clamp-4 text-sm leading-relaxed", photos && !area.photo && "text-muted-foreground")}>{area.description}</span>;
       return <li key={area.key} className="min-w-0">
         {photos ? <button type="button" aria-pressed={pressed} onClick={() => filter?.showArea(area.key)} {...(area.photo ? { "data-site-surface": "scrim" } : {})}
-          className={cn("relative isolate flex aspect-4/3 min-h-fit w-full flex-col items-start justify-end gap-1 overflow-hidden rounded-3xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-(--site-brand-text) focus-visible:ring-offset-2 aria-pressed:ring-3 aria-pressed:ring-(--site-brand-text) aria-pressed:ring-offset-2", !area.photo && "text-foreground ring-1 ring-foreground/10")}>
+          className={cn("relative isolate grid h-full w-full overflow-hidden rounded-3xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-(--site-brand-text) focus-visible:ring-offset-2 aria-pressed:ring-3 aria-pressed:ring-(--site-brand-text) aria-pressed:ring-offset-2", !area.photo && "text-foreground ring-1 ring-foreground/10")}>
           {/* Without its photo the card is a light brand tint, not a dark scrim. Its icon sits in the
               flow at the top (the editor's «Agrega una foto» chip in the opposite corner), so a
-              description never runs over it; `min-h-fit` lets a long one grow the card. */}
+              description never runs over it. 4/3 is only a floor: a ratio spacer shares the grid
+              cell with the content, so a long description grows the card (clamped on a whole line)
+              instead of squashing the icon or cutting a line in half. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10">
             {area.photo ? <><SiteMedia image={area.photo} alt="" className="size-full rounded-none" /><span className="absolute inset-0" style={{ backgroundImage: AREA_PHOTO_SCRIM }} /></> : <PhotoPlaceholder className="items-end justify-start p-3" />}
           </span>
-          {!area.photo && <span data-area-icon="" aria-hidden="true" className="mb-auto inline-flex size-12 items-center justify-center rounded-2xl bg-(--card) text-(--site-brand-text) shadow-sm"><Icon className="size-6" /></span>}
-          {label}{description}{count}
+          <span data-area-ratio="" aria-hidden="true" className="col-start-1 row-start-1 aspect-4/3 w-full" />
+          <span data-area-content="" className="col-start-1 row-start-1 flex min-w-0 flex-col items-start justify-end gap-1 *:shrink-0">
+            {!area.photo && <span data-area-icon="" aria-hidden="true" className="mb-auto inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-(--card) text-(--site-brand-text) shadow-sm"><Icon className="size-6" /></span>}
+            {label}{description}{count}
+          </span>
         </button> : <button type="button" aria-pressed={pressed} onClick={() => filter?.showArea(area.key)}
           className="flex h-full w-full flex-col items-start gap-3 rounded-3xl bg-card p-5 text-left text-card-foreground shadow-sm ring-1 ring-foreground/10 outline-none hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary/5 aria-pressed:ring-2 aria-pressed:ring-(--site-brand-text)">
           <span aria-hidden="true" className="mb-1 inline-flex size-12 items-center justify-center rounded-2xl bg-(--site-band) text-(--site-brand-text)"><Icon className="size-6" /></span>

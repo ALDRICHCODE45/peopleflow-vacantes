@@ -61,6 +61,16 @@ it("lets the server validate unknown company identity and displays its blocked i
   expect(publishSiteAction).toHaveBeenCalledExactlyOnceWith('"7"');
   expect(screen.getByRole("dialog", { name: "Antes de publicar" })).toHaveTextContent("Agrega el logo de la empresa");
 });
+it.each([
+  [false, "Completa estos requisitos. Tu borrador está guardado y aún no es público."],
+  [true, "Completa estos requisitos para publicar tus cambios. Tu borrador está guardado; tu sitio sigue en línea con la versión publicada."],
+])("the checklist copy follows the publication state (published: %s)", async (published, copy) => {
+  mount({ published, incomplete: true });
+  await prepare();
+  const dialog = screen.getByRole("dialog", { name: "Antes de publicar" });
+  expect(dialog).toHaveAccessibleDescription(copy);
+  if (published) expect(dialog).not.toHaveTextContent("aún no es público");
+});
 it("concurrent confirmation clicks issue exactly one publish request", async () => {
   const { data } = mount(); let resolve!: (value: Awaited<ReturnType<typeof publishSiteAction>>) => void;
   vi.mocked(publishSiteAction).mockReturnValue(new Promise(done => { resolve = done; }));
