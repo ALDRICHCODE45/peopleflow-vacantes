@@ -381,3 +381,78 @@ it("explains automatic jobs and fixed CTA destinations", () => {
   expect(screen.getByRole("link", { name: "Administrar vacantes" })).toHaveAttribute("href", "/empresa/vacantes");
   expect(screen.getByText("Se muestran automáticamente las vacantes publicadas de tu empresa.")).toBeVisible();
 });
+
+// «Áreas de trabajo»: where the areas come from (design/careers-areas-source/01).
+const areasBlock = (content: Record<string, unknown> = {}) => ({ ...defaultBlock("areas"), content: { ...defaultBlock("areas").content, title: "Encuentra tu lugar", ...content } }) as SiteBlock;
+const areasContent = () => JSON.parse(screen.getByTestId("content").textContent!) as Record<string, unknown>;
+const areaItem = (key: string, patch: Record<string, unknown> = {}) => ({ key, description: null, icon: "gem", photo: null, ...patch });
+const savedKeys = () => (areasContent().items as { key: string }[]).map(entry => entry.key);
+it("areas: the source starts on the published vacancies and an untouched block never gains source or items", () => {
+  mount(areasBlock());
+  expect(screen.getByRole("radiogroup", { name: "¿De dónde salen las áreas?" })).toBeVisible();
+  expect(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" })).toHaveAccessibleDescription(/Hoy no tienes ninguna publicada con área/);
+  expect(screen.getByText(/Hoy esta sección se ve vacía/)).toBeVisible();
+  expect(areasContent()).not.toHaveProperty("source");
+  expect(areasContent()).not.toHaveProperty("items");
+});
+it("areas: switching to manual carries the customized areas, with their look, and says so", () => {
+  mount(areasBlock({ overrides: [{ key: "product", icon: "gem", photo: null }, { key: "legal", icon: null, photo: { media_id: "11111111-1111-4111-8111-111111111111" } }] }));
+  fireEvent.click(screen.getByRole("radio", { name: "Ingresarlas manualmente" }));
+  expect(areasContent()).toMatchObject({ source: "manual", overrides: [], items: [
+    { key: "product", description: null, icon: "gem", photo: null },
+    { key: "legal", description: null, icon: null, photo: { media_id: "11111111-1111-4111-8111-111111111111" } },
+  ] });
+  expect(screen.getByText("Pasamos tus 2 áreas personalizadas a la lista. Agrégales una descripción si quieres.")).toHaveAttribute("role", "status");
+  expect(screen.getByText("Tus áreas")).toBeVisible();
+  expect(screen.getByText("2/16")).toBeVisible();
+});
+it("areas: manual areas edit the catalog area and a description of up to 160 characters", () => {
+  mount(areasBlock({ source: "manual", items: [] }));
+  expect(screen.getByRole("heading", { name: "Todavía no agregas áreas" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Agregar área" }));
+  expect(areasContent()).toMatchObject({ items: [{ key: "technology_systems", description: null, icon: "code", photo: null }] });
+  fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Desarrollamos la plataforma." } });
+  expect(areasContent()).toMatchObject({ items: [{ key: "technology_systems", description: "Desarrollamos la plataforma." }] });
+  fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "x".repeat(161) } });
+  expect(screen.getByText("Usa hasta 160 caracteres.")).toBeVisible();
+  expect(screen.getByText("161/160")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Agregar área" }));
+  expect(savedKeys()).toEqual(["technology_systems", "engineering"]);
+});
+it("areas: going back to the vacancies asks first, then drops the items and keeps each look", async () => {
+  mount(areasBlock({ source: "manual", items: [areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")] }));
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "¿Tomar las áreas de tus vacantes publicadas?" });
+  expect(dialog).toHaveTextContent("Se quitarán tus 2 áreas manuales y su descripción. El ícono o la foto de cada una se conserva para cuando esa área tenga vacantes.");
+  expect(dialog).toHaveTextContent("Hoy no tienes vacantes publicadas con un área, así que la sección quedará vacía y no se mostrará en tu sitio.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Seguir con mis áreas" }));
+  expect(areasContent()).toMatchObject({ source: "manual" });
+  expect(screen.getByRole("radio", { name: "Ingresarlas manualmente" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Tomar de las vacantes" }));
+  expect(areasContent()).toEqual({ title: "Encuentra tu lugar", intro: null, source: "vacancies", overrides: [{ key: "product", icon: "gem", photo: null }, { key: "legal", icon: "gem", photo: null }] });
+});
+it("areas: an empty manual list goes back to the vacancies without asking", () => {
+  mount(areasBlock({ source: "manual", items: [] }));
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(areasContent()).toMatchObject({ source: "vacancies", overrides: [] });
+  expect(areasContent()).not.toHaveProperty("items");
+});
+it("areas: backend errors land on their control (item field, list, source, overrides)", () => {
+  const block = areasBlock({ source: "manual", items: [areaItem("human_resources"), areaItem("legal")] });
+  mount(block, [
+    { blockId: block.id, field: "content.items[0].key", code: "duplicate" },
+    { blockId: block.id, field: "content.items[1].description", code: "too_long" },
+    { blockId: block.id, field: "content.items", code: "too_long" },
+    { blockId: block.id, field: "content.source", code: "invalid" },
+    { blockId: block.id, field: "content.overrides", code: "not_allowed" },
+  ]);
+  expect(screen.getByText("Recursos humanos ya está en tu lista. Elige otra área.")).toBeVisible();
+  expect(screen.getByText("Puedes tener hasta 16 áreas.")).toBeVisible();
+  expect(screen.getByText("Elige de dónde salen las áreas.")).toBeVisible();
+  expect(screen.getByText("Las personalizaciones de áreas no se guardan con áreas manuales.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Legal" }));
+  expect(screen.getByText("Acorta este texto.")).toBeVisible();
+});

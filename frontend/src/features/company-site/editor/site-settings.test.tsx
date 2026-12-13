@@ -154,3 +154,9 @@ it("shows profile identity and links to the real company settings route", () => 
   expect(within(summary).getByRole("link", { name: /Editar en Configuración de la empresa/ })).toHaveAttribute("href", "/empresa/configuracion");
   expect(screen.getByText(/la dirección anterior redirige/i)).toBeVisible();
 });
+it("company data falls back to the initial when the logo was removed (logo_url: null)", () => {
+  render(<SiteSettings draft={defaultSiteDraft()} company={{ ...publishedFixture().company, logo_url: null }} onSlug={vi.fn()} onSeo={vi.fn()} />);
+  const region = screen.getByRole("region", { name: "Datos de la empresa" });
+  expect(region.querySelector("img")).toBeNull();
+  expect(within(region).getByText("N")).toBeVisible();
+});

@@ -17,4 +17,7 @@ export type CompanySitePresentationProps = CompanySitePreviewData & {
   /** Editor only: «Completar sección» in the preview (select the section and lead to what's missing).
    * Without it the button just selects the section. */
   onCompleteBlock?: (id: string) => void;
+  /** Editor only: «Ingresar áreas manualmente» in an empty «Áreas de trabajo» that takes its
+   * areas from the vacancies. Without it the empty state only informs. */
+  onUseManualAreas?: (id: string) => void;
 };

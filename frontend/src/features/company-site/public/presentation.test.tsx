@@ -155,3 +155,10 @@ it("loads preview jobs with honest availability instead of treating a failed cat
   expect(screen.getByText("No pudimos cargar las vacantes")).toBeVisible();
   expect(screen.queryByText("Por ahora no hay vacantes abiertas")).toBeNull();
 });
+it("a published site whose logo was removed (logo_url: null) shows the company initial instead of an image", () => {
+  const data = publishedFixture();
+  render(<CompanySitePresentation site={data.site} company={{ ...data.company, logo_url: null }} jobs={[]} officeLabels={new Map()} />);
+  const header = document.querySelector("header")!;
+  expect(header.querySelector("img")).toBeNull();
+  expect(header).toHaveTextContent(/^N\s*Nexo/);
+});

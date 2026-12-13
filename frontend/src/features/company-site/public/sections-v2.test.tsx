@@ -397,6 +397,30 @@ describe("new section types", () => {
     expect(within(jobsSection).getByText("3 vacantes")).toBeVisible();
     expect(within(element).getByRole("button", { name: /Logística y transporte/ })).toHaveAttribute("aria-pressed", "false");
   });
+  it.each(["icon_cards", "photo_cards"])("manual areas %s render in order with description and «Sin vacantes por ahora», and still filter by key", variant => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const items = [
+      { key: "product", description: "Definimos qué construimos", icon: "gem", photo: null },
+      { key: "logistics_transport", description: null, icon: null, photo: image },
+    ];
+    const container = draw(site(block("areas", { variant, content: { title: "Encuentra tu lugar", source: "manual", items } })), [job(1, { professional_area: "logistics_transport" }), job(2, { professional_area: "healthcare" })]);
+    const element = section(container);
+    const cards = within(element).getAllByRole("button");
+    expect(cards.map(card => card.textContent)).toEqual([expect.stringContaining("Producto"), expect.stringContaining("Logística y transporte")]);
+    expect(cards[0]).toHaveTextContent("Definimos qué construimos");
+    expect(cards[0]).toHaveTextContent("Sin vacantes por ahora");
+    expect(cards[1]).toHaveTextContent("1 vacante");
+    const jobsSection = container.querySelector<HTMLElement>('section[data-block-type="jobs"]')!;
+    fireEvent.click(cards[1]);
+    expect(cards[1]).toHaveAttribute("aria-pressed", "true");
+    expect(within(jobsSection).getByRole("button", { name: "Quitar filtro Área: Logística y transporte" })).toBeVisible();
+    expect(within(jobsSection).queryByText("Vacante 2")).toBeNull();
+  });
+  it("manual areas show on the public page even without any published vacancy; an empty manual list is omitted", () => {
+    const manual = (items: unknown[]) => block("areas", { content: { title: "Encuentra tu lugar", source: "manual", items } });
+    expect(section(draw(site(manual([{ key: "legal", description: null, icon: "scale", photo: null }])), []))).toHaveTextContent("Sin vacantes por ahora");
+    expect(section(draw(site(manual([])), []))).toBeNull();
+  });
   it("without an areas section the vacancy list shows no area chip (legacy pages unchanged)", () => {
     const container = draw(site(), [job(1, { professional_area: "logistics_transport" })]);
     expect(container.querySelector("[data-area-chips]")).toBeNull();

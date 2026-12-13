@@ -8,7 +8,7 @@ import { bentoLayout } from "./bento";
 import { fixedSectionAlign, SCRIM_ALPHA, SITE_SCRIM } from "./section-style";
 import { defaultBlockV2 } from "../defaults";
 import type { BlockTypeV2, SiteBlockV2 } from "../model";
-import { DEFAULT_AREA_ICONS, deriveSiteAreas } from "./site-areas";
+import { DEFAULT_AREA_ICONS, deriveSiteAreas, siteAreaCards, toManualAreas, toVacancyAreas } from "./site-areas";
 import { parseCountValue } from "./count-up";
 import { newestJobs } from "./site-blocks-v2";
 
@@ -125,5 +125,44 @@ describe("alignment each layout can honour (S3: the selected value matches what 
 describe("layouts designed centred", () => {
   it.each([["stats", "brand_band"], ["benefits", "big_icons"], ["values", "big_icons"]] as const)("%s «%s» always renders centred", (type, variant) => {
     expect(fixedSectionAlign({ ...defaultBlockV2(type), variant } as SiteBlockV2)).toBe("center");
+  });
+});
+
+describe("areas source helpers (manual or the published vacancies)", () => {
+  const photo = { media_id: "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d95" };
+  const areaJob = (index: number, area: PublicJobItem["professional_area"]) => ({ ...listItem(vacancyDetail), id: `0198f5a2-7c1b-7ddd-9c2e-${String(700 + index).padStart(12, "0")}`, professional_area: area }) as PublicJobItem;
+  type Content = Extract<SiteBlockV2, { type: "areas" }>["content"];
+  const content = (patch: Partial<Content>): Content => ({ title: "Áreas", intro: null, overrides: [], ...patch });
+  it("manual cards keep the person's order, description and look, with the real vacancy count (0 included)", () => {
+    const cards = siteAreaCards(content({ source: "manual", items: [
+      { key: "product", description: "Definimos qué construimos", icon: "gem", photo: null },
+      { key: "logistics_transport", description: null, icon: null, photo },
+    ] }), [areaJob(1, "logistics_transport"), areaJob(2, "logistics_transport"), areaJob(3, "healthcare")]);
+    expect(cards).toEqual([
+      { key: "product", label: "Producto", count: 0, description: "Definimos qué construimos", icon: "gem", photo: null },
+      { key: "logistics_transport", label: "Logística y transporte", count: 2, description: null, icon: DEFAULT_AREA_ICONS.logistics_transport, photo },
+    ]);
+  });
+  it("vacancy cards are unchanged: derived from the jobs, restyled by the overrides, never from items", () => {
+    const jobs = [areaJob(1, "human_resources"), areaJob(2, "logistics_transport"), areaJob(3, "logistics_transport")];
+    expect(siteAreaCards(content({ overrides: [{ key: "human_resources", icon: null, photo }] }), jobs)).toEqual([
+      { key: "logistics_transport", label: "Logística y transporte", count: 2, description: null, icon: DEFAULT_AREA_ICONS.logistics_transport, photo: null },
+      { key: "human_resources", label: "Recursos humanos", count: 1, description: null, icon: DEFAULT_AREA_ICONS.human_resources, photo },
+    ]);
+    expect(siteAreaCards(content({ source: null, overrides: [{ key: "product", icon: "gem", photo: null }] }), [])).toEqual([]);
+  });
+  it("switching to manual carries the areas shown today, then the other customized ones, without losing a look", () => {
+    const next = toManualAreas(content({ overrides: [{ key: "product", icon: "gem", photo: null }, { key: "human_resources", icon: null, photo }] }), [areaJob(1, "human_resources"), areaJob(2, "legal"), areaJob(3, "legal")]);
+    expect(next).toEqual(content({ source: "manual", overrides: [], items: [
+      { key: "legal", description: null, icon: DEFAULT_AREA_ICONS.legal, photo: null },
+      { key: "human_resources", description: null, icon: null, photo },
+      { key: "product", description: null, icon: "gem", photo: null },
+    ] }));
+    expect(toManualAreas(content({}), [])).toEqual(content({ source: "manual", items: [] }));
+  });
+  it("switching back to the vacancies drops the items (the backend refuses them) and keeps each look as an override", () => {
+    const next = toVacancyAreas(content({ source: "manual", items: [{ key: "product", description: "Hola", icon: "gem", photo: null }, { key: "legal", description: null, icon: null, photo }] }));
+    expect(next).toEqual(content({ source: "vacancies", overrides: [{ key: "product", icon: "gem", photo: null }, { key: "legal", icon: null, photo }] }));
+    expect(next).not.toHaveProperty("items");
   });
 });

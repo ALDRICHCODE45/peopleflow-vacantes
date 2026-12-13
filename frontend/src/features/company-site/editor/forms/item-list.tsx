@@ -54,7 +54,7 @@ function ItemOverlay({ title }: { title: string }) {
 }
 /** Wire items have no ids. Local identities travel with the item on moves and
  * removals so disclosure, focus, and buffered fields don't attach to another item. */
-export function ItemList<T>({ items, onChange, create, summary, children, min, max, error, empty, countHint, reveal }: { reveal?: { item: number; nonce: number } | null; countHint?: string; empty?: { title: string; description: string; action: string; icon: ComponentType<SVGProps<SVGSVGElement>> };  items: T[]; onChange: (items: T[]) => void; create: () => T; summary: (item: T, index: number) => string; children: (item: T, index: number) => ReactNode; min: number; max: number; error?: string }) {
+export function ItemList<T>({ items, onChange, create, summary, children, min, max, error, empty, countHint, reveal, addLabel = "Agregar", limitHint, countLabel }: { reveal?: { item: number; nonce: number } | null; countHint?: string; addLabel?: string; limitHint?: string; countLabel?: string; empty?: { title: string; description: string; action: string; icon: ComponentType<SVGProps<SVGSVGElement>> };  items: T[]; onChange: (items: T[]) => void; create: () => T; summary: (item: T, index: number) => string; children: (item: T, index: number) => ReactNode; min: number; max: number; error?: string }) {
   const prefix = useId(); const serial = useRef(items.length);
   const [keys, setKeys] = useState(() => items.map((_, i) => `${prefix}-${i}`));
   const [open, setOpen] = useState<string[]>(() => keys.slice(0, 1));
@@ -87,13 +87,13 @@ export function ItemList<T>({ items, onChange, create, summary, children, min, m
     setKeys([...ids, key]); setOpen([key]); onChange([...items, create()]);
   }
   return <div className="flex min-w-0 flex-col gap-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted-foreground">{countHint ?? `Para publicar: de ${min} a ${max} elementos.`}</p><Badge variant="secondary">{items.length}/{max}</Badge></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted-foreground">{countHint ?? `Para publicar: de ${min} a ${max} elementos.`}</p><Badge variant="secondary" aria-label={countLabel}>{items.length}/{max}</Badge></div>
     {error && <FieldError>{error}</FieldError>}
     {items.length === 0 && empty ? <CompleteTarget name="items-add"><SectionEmpty icon={empty.icon} tone="info" title={empty.title} description={empty.description} primaryAction={{ label: empty.action, onClick: add, disabled: items.length >= max, "aria-describedby": `${prefix}-limit` }} /></CompleteTarget> :
       <SortableList drag={drag} overlay={session => <ItemOverlay title={titleOf(session.id)} />}>
         <Accordion value={open} onValueChange={setOpen}>{items.map((item, index) => <Row key={ids[index]} id={ids[index]} title={summary(item, index)} index={index} count={items.length} min={min} move={move} remove={remove} drag={drag}>{children(item, index)}</Row>)}</Accordion>
       </SortableList>}
-    {(items.length > 0 || !empty) && <Button type="button" data-complete-target="items-add" variant="outline" className="min-h-10" disabled={items.length >= max} aria-describedby={`${prefix}-limit`} onClick={add}><Plus aria-hidden="true" data-icon="inline-start" />Agregar</Button>}
-    <p id={`${prefix}-limit`} className="text-xs text-muted-foreground">{items.length >= max ? `Llegaste al límite de ${max} elementos.` : items.length <= min && items.length > 0 ? `Conserva al menos ${min} ${min === 1 ? "elemento" : "elementos"} para publicar.` : "Puedes cambiar el orden con la manija o desde el menú de cada elemento."}</p>
+    {(items.length > 0 || !empty) && <Button type="button" data-complete-target="items-add" variant="outline" className="min-h-10" disabled={items.length >= max} aria-describedby={`${prefix}-limit`} onClick={add}><Plus aria-hidden="true" data-icon="inline-start" />{addLabel}</Button>}
+    <p id={`${prefix}-limit`} className="text-xs text-muted-foreground">{items.length >= max ? limitHint ?? `Llegaste al límite de ${max} elementos.` : items.length <= min && items.length > 0 ? `Conserva al menos ${min} ${min === 1 ? "elemento" : "elementos"} para publicar.` : "Puedes cambiar el orden con la manija o desde el menú de cada elemento."}</p>
   </div>;
 }

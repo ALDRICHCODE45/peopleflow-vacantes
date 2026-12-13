@@ -3,7 +3,7 @@ import { createContext, useContext, type ComponentType, type ReactNode, type SVG
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { deriveDraftDescriptionPlain } from "@/features/jobs/drafts/rich/plain";
-import type { SiteBlockV2 } from "../model";
+import { areaSource, type SiteBlockV2 } from "../model";
 
 /**
  * Editor preview only. The public page never provides this context, so every slot
@@ -11,7 +11,7 @@ import type { SiteBlockV2 } from "../model";
  * In the editor each section provides it; a slot whose required part is still
  * empty (items, story text, video, a required title) shows where that part goes.
  */
-export type EditorPlaceholder = { block: SiteBlockV2; icon: ComponentType<SVGProps<SVGSVGElement>>; onComplete?: () => void };
+export type EditorPlaceholder = { block: SiteBlockV2; icon: ComponentType<SVGProps<SVGSVGElement>>; onComplete?: () => void; onUseManualAreas?: () => void };
 export const EditorPlaceholderContext = createContext<EditorPlaceholder | null>(null);
 export const useEditorPlaceholder = () => useContext(EditorPlaceholderContext);
 
@@ -27,7 +27,7 @@ export function hasDraftContent(block: SiteBlockV2): boolean {
     case "closing": return filled(block.content.title) || filled(block.content.text);
     case "team": return filled(block.content.title) || filled(block.content.intro) || block.content.items.length > 0;
     case "logos": return filled(block.content.title) || block.content.items.length > 0;
-    case "areas": return filled(block.content.title) || filled(block.content.intro);
+    case "areas": return filled(block.content.title) || filled(block.content.intro) || (block.content.items?.length ?? 0) > 0;
     case "talent_cta": return filled(block.content.title) || filled(block.content.text);
     default: return block.content.items.length > 0;
   }
@@ -46,14 +46,17 @@ const ITEMS_COPY: Partial<Record<SiteBlockV2["type"], readonly [string, string]>
   team: ["Agrega personas para mostrarlas aquí.", "Escribe el nombre y confirma el permiso de cada persona para mostrarla aquí."],
   logos: ["Agrega logos para mostrarlos aquí.", "Escribe el nombre y sube el logo para mostrarlo aquí."],
 };
-const AREAS_COPY = "Las áreas aparecen aquí cuando tengas vacantes publicadas con un área profesional.";
+/** «Áreas de trabajo» with nothing to show: [title, why + what to do, action], per source. */
+const AREAS_COPY = {
+  vacancies: ["Todavía no tienes vacantes publicadas con un área", "Esta sección toma las áreas de tus vacantes publicadas. Publica una vacante con área profesional o ingresa tus áreas manualmente.", "Ingresar áreas manualmente"],
+  manual: ["Agrega las áreas de tu empresa", "Elige áreas del catálogo, como Producto o Recursos humanos, y cuenta qué hace cada una. Necesitas al menos una para publicar.", "Agregar área"],
+} as const;
 function slotCopy(block: SiteBlockV2, kind: "items" | "title"): string {
   if (kind === "title") return block.type === "hero" ? "Escribe el título principal de tu portada." : "Escribe un título para mostrar esta sección.";
   if (block.type === "story") return "Escribe tu historia para mostrarla aquí.";
   if (block.type === "video") return "Pega el enlace de YouTube o Vimeo para mostrar el video aquí.";
-  if (block.type === "areas") return AREAS_COPY;
   const copy = ITEMS_COPY[block.type];
-  const items = "items" in block.content ? block.content.items.length : 0;
+  const items = "items" in block.content ? block.content.items?.length ?? 0 : 0;
   return copy ? copy[items > 0 ? 1 : 0] : "Completa esta sección para mostrarla aquí.";
 }
 
@@ -61,12 +64,24 @@ function slotCopy(block: SiteBlockV2, kind: "items" | "title"): string {
 function Slot({ kind, titleId, className }: { kind: "items" | "title"; titleId?: string; className?: string }) {
   const context = useEditorPlaceholder()!;
   const Icon = context.icon;
-  // Areas come from published vacancies: there is nothing to fill in the editor.
-  const action = context.onComplete && !(kind === "items" && context.block.type === "areas");
+  if (kind === "items" && context.block.type === "areas") return <AreasSlot context={context} className={className} />;
   return <div data-editor-placeholder={kind} className={cn("flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[color-mix(in_srgb,var(--editor-primary)_45%,transparent)] bg-(--card) px-6 py-8 text-center font-sans text-(--card-foreground)", className)}>
     <span aria-hidden="true" className="inline-flex size-10 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--editor-primary)_12%,transparent)] text-(--editor-primary)"><Icon className="size-5" /></span>
     <p id={titleId} className="max-w-prose text-sm font-medium text-pretty">{slotCopy(context.block, kind)}</p>
-    {action && <Button type="button" data-editor-complete="" className="min-h-10 bg-(--editor-primary) text-(--editor-primary-foreground) hover:bg-[color-mix(in_srgb,var(--editor-primary)_88%,black)]" onClick={context.onComplete}>Completar sección</Button>}
+    {context.onComplete && <Button type="button" data-editor-complete="" className="min-h-10 bg-(--editor-primary) text-(--editor-primary-foreground) hover:bg-[color-mix(in_srgb,var(--editor-primary)_88%,black)]" onClick={context.onComplete}>Completar sección</Button>}
+  </div>;
+}
+/** Empty «Áreas de trabajo»: names the cause and offers the way out. From the vacancies it
+ * suggests the manual source; manual leads to «Agregar área» (the properties, via onComplete). */
+function AreasSlot({ context, className }: { context: EditorPlaceholder; className?: string }) {
+  const Icon = context.icon;
+  const source = context.block.type === "areas" ? areaSource(context.block.content) : "vacancies";
+  const [title, description, label] = AREAS_COPY[source];
+  const run = source === "manual" ? context.onComplete : context.onUseManualAreas;
+  return <div data-editor-placeholder="items" className={cn("flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[color-mix(in_srgb,var(--editor-primary)_45%,transparent)] bg-(--card) px-6 py-8 text-center font-sans text-(--card-foreground)", className)}>
+    <span aria-hidden="true" className="inline-flex size-10 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--editor-primary)_12%,transparent)] text-(--editor-primary)"><Icon className="size-5" /></span>
+    <div className="flex max-w-prose flex-col gap-1"><p className="text-sm font-medium text-pretty">{title}</p><p className="text-sm text-pretty text-muted-foreground">{description}</p></div>
+    {run && <Button type="button" data-editor-complete="" className="min-h-10 bg-(--editor-primary) text-(--editor-primary-foreground) hover:bg-[color-mix(in_srgb,var(--editor-primary)_88%,black)]" onClick={run}>{label}</Button>}
   </div>;
 }
 /** Where the section's items (or its story text / video) go. */

@@ -37,7 +37,7 @@ const PARTIAL: { type: BlockTypeV2; content: Record<string, unknown>; typed: str
   { type: "closing", content: { text: "Te esperamos" }, typed: ["Te esperamos"], placeholder: /Escribe un título para mostrar esta sección/ },
   { type: "team", content: { title: "Este titulo de la seccion.", intro: "Esta es la intruduccion de la seccion." }, typed: ["Este titulo de la seccion.", "Esta es la intruduccion de la seccion."], placeholder: /Agrega personas para mostrarlas aquí/ },
   { type: "logos", content: { title: "Reconocimientos" }, typed: ["Reconocimientos"], placeholder: /Agrega logos para mostrarlos aquí/ },
-  { type: "areas", content: { title: "Encuentra tu lugar", intro: "Explora por área" }, typed: ["Encuentra tu lugar", "Explora por área"], placeholder: /Las áreas aparecen aquí cuando tengas vacantes publicadas/ },
+  { type: "areas", content: { title: "Encuentra tu lugar", intro: "Explora por área" }, typed: ["Encuentra tu lugar", "Explora por área"], placeholder: /Todavía no tienes vacantes publicadas con un área/ },
   { type: "talent_cta", content: { text: "Déjanos tu CV" }, typed: ["Déjanos tu CV"], placeholder: /Escribe un título para mostrar esta sección/ },
 ];
 
@@ -110,6 +110,28 @@ describe("«Completar sección» (L11)", () => {
     unmount();
     const areas = block("areas", "icon_cards", { title: "Encuentra tu lugar" });
     expect(within(draw(areas).section!).queryByRole("button", { name: "Completar sección" })).toBeNull();
+  });
+  it("areas empty states: from the vacancies it suggests the manual source; manual asks for the first area", () => {
+    const manual = vi.fn(); const complete = vi.fn();
+    const data = publishedFixture();
+    const drawAreas = (target: SiteBlockV2) => {
+      const site = { ...data.site, blocks: [...data.site.blocks.slice(0, 1), target, ...data.site.blocks.slice(1)] } as typeof data.site;
+      const view = render(<CompanySitePresentation site={site} company={data.company} jobs={[]} officeLabels={new Map()} selectedBlockId={target.id} onSelectBlock={vi.fn()} onCompleteBlock={complete} onUseManualAreas={manual} />);
+      return { ...view, section: view.container.querySelector<HTMLElement>(`#bloque-${target.id}`)! };
+    };
+    const fromJobs = block("areas", "icon_cards", { title: "Encuentra tu lugar" });
+    let view = drawAreas(fromJobs);
+    expect(view.section).toHaveTextContent("Esta sección toma las áreas de tus vacantes publicadas. Publica una vacante con área profesional o ingresa tus áreas manualmente.");
+    fireEvent.click(within(view.section).getByRole("button", { name: "Ingresar áreas manualmente" }));
+    expect(manual).toHaveBeenCalledExactlyOnceWith(fromJobs.id);
+    view.unmount();
+    const empty = block("areas", "icon_cards", { title: "Encuentra tu lugar", source: "manual", items: [] });
+    view = drawAreas(empty);
+    expect(view.section).toHaveTextContent("Agrega las áreas de tu empresa");
+    expect(view.section).toHaveTextContent("Necesitas al menos una para publicar.");
+    fireEvent.click(within(view.section).getByRole("button", { name: "Agregar área" }));
+    expect(complete).toHaveBeenCalledExactlyOnceWith(empty.id);
+    expect(within(view.section).queryByRole("button", { name: "Ingresar áreas manualmente" })).toBeNull();
   });
   it("without onCompleteBlock the button still selects the section (exactly once)", () => {
     const select = vi.fn(); const target = defaultBlockV2("team");

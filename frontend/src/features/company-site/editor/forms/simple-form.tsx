@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { parseVideoUrl, type SiteVideo } from "../../video";
 import type { SiteBlockV2 } from "../../model";
 import { SECTIONS_V2_ENABLED } from "../../sections-v2";
-import { AreaOverrides, CollageField } from "./v2-fields";
+import { CollageField } from "./v2-fields";
+import { AreasSourceFields } from "./areas-form";
 import { mediaUrl } from "../../public/media";
 import { ImageField } from "../media";
 // Direct import: tests that stub `../media` (ImageField) keep the real video slot.
@@ -83,8 +84,7 @@ export function SimpleForm({ block, dispatch, fieldErrors }: FormProps) {
     case "areas": return <>
       <CompleteTarget name="title"><TextField label="Título" value={block.content.title} onChange={title => change({ title })} max={80} description="Por ejemplo, «Encuentra tu lugar». Es necesario para publicar." error={error("title")} /></CompleteTarget>
       <TextField label="Introducción" value={block.content.intro} onChange={intro => change({ intro })} max={200} description="Invita a explorar las vacantes por área. Es opcional." error={error("intro")} multiline />
-      <FieldDescription>Se arma sola con las áreas de tus vacantes publicadas. Al tocar un área, la lista de vacantes se filtra.</FieldDescription>
-      <AreaOverrides block={block} fieldErrors={fieldErrors} onChange={overrides => change({ overrides })} />
+      <AreasSourceFields block={block} fieldErrors={fieldErrors} onContent={content => dispatch({ type: "content", id: block.id, content })} />
     </>;
     case "talent_cta": return <>
       <CompleteTarget name="title"><TextField label="Título" value={block.content.title} onChange={title => change({ title })} max={80} description="Invita a dejar su CV aunque no haya una vacante para su perfil. Es necesario para publicar." error={error("title")} /></CompleteTarget>

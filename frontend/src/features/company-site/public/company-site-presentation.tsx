@@ -21,7 +21,7 @@ import { SiteBlockContent, SocialLinks } from "./site-blocks";
 import type { CompanySitePresentationProps } from "./presentation-types";
 import { SitePortalContext } from "./site-portal";
 import { SiteAreaFilterContext, type SiteAreaFilter } from "./site-area-filter";
-import { deriveSiteAreas } from "./site-areas";
+import { siteAreaCards } from "./site-areas";
 import { scrimColor, sectionAlign, sectionInnerClass, sectionSurface } from "./section-style";
 import { SectionAlignContext, SiteEditingContext } from "./site-heading";
 import { mediaUrl } from "./media";
@@ -34,7 +34,7 @@ const anchor = (block: SiteBlock | SiteBlockV2) => `bloque-${block.id}`;
 const blockIcons = { hero: LayoutTemplate, story: BookOpen, values: Compass, benefits: Gift, stats: ChartNoAxesColumn, process: SlidersHorizontal, gallery: Images, testimonials: MessageSquareQuote, video: Video, offices: MapPin, jobs: Briefcase, faq: HelpCircle, closing: LayoutTemplate, team: Users, logos: Award, areas: LayoutGrid, talent_cta: FileUser };
 const blankDescriptions: Partial<Record<SiteBlockV2["type"], string>> = {
   story: "Cuenta cómo empezó tu empresa y qué la mueve.",
-  areas: "Las áreas salen de tus vacantes publicadas que tienen un área profesional.",
+  areas: "Las áreas salen de tus vacantes publicadas que tienen un área profesional, o las ingresas tú.",
 };
 /** Only for a section with nothing typed yet (anything typed renders as on the page, see
  * ItemsSlot). Named by the section type, never by what the person wrote. */
@@ -62,7 +62,8 @@ export function toSiteBlockV2(block: SiteBlock | SiteBlockV2): SiteBlockV2 {
   return { ...block, style: { ...DEFAULT_SECTION_STYLE } } as SiteBlockV2;
 }
 /** Draft preview and public read share honest omission; no invented content. Areas
- * derive from the published vacancies, so they need `jobs`. */
+ * from the vacancies derive from the published jobs, so they need `jobs`; manual ones show
+ * as soon as there is one. */
 export function hasSiteBlockContent(input: SiteBlock | SiteBlockV2, jobs: readonly PublicJobItem[] = []): boolean {
   const block = toSiteBlockV2(input);
   switch (block.type) {
@@ -77,7 +78,7 @@ export function hasSiteBlockContent(input: SiteBlock | SiteBlockV2, jobs: readon
     case "faq": return block.content.items.some(item => item.question && item.answer);
     case "team": return block.content.items.some(item => item.consent && item.name);
     case "logos": return block.content.items.some(item => item.name && item.image);
-    case "areas": return deriveSiteAreas(jobs).length > 0;
+    case "areas": return siteAreaCards(block.content, jobs).length > 0;
     case "talent_cta": return Boolean(block.content.title);
     default: return block.content.items.some(item => item.title);
   }
@@ -121,7 +122,7 @@ export function heroSecondaryHref(hero: Extract<SiteBlockV2, { type: "hero" }>, 
 
 /** No reads, server imports or alternate rendering tree: the editor uses this exact page.
  * Editor affordances are opt-in; without onSelectBlock public markup is unchanged. */
-export function CompanySitePresentation({ site, company, jobs, jobsAvailable = true, officeLabels, selectedBlockId, onSelectBlock, onCompleteBlock, dragPreview = null }: CompanySitePresentationProps & { dragPreview?: DragPreview }) {
+export function CompanySitePresentation({ site, company, jobs, jobsAvailable = true, officeLabels, selectedBlockId, onSelectBlock, onCompleteBlock, onUseManualAreas, dragPreview = null }: CompanySitePresentationProps & { dragPreview?: DragPreview }) {
   const previewContainer = useContext(SitePortalContext);
   const [portalRoot, setPortalRoot] = useState<HTMLDivElement | null>(null);
   const [previewRoot, setPreviewRoot] = useState<HTMLDivElement | null>(null);
@@ -181,7 +182,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
         <div data-scrim="" className="absolute inset-0" style={{ backgroundColor: scrimColor(block.style.overlay) }} />
       </div>}
       {onSelectBlock && selectedBlockId === block.id && <Badge data-editor-label="" className={editorStyles.label}>{BLOCK_LIBRARY_V2[block.type].label}</Badge>}
-      <SectionAlignContext value={sectionAlign(block)}><EditorPlaceholderContext value={onSelectBlock ? { block, icon: blockIcons[block.type], onComplete: () => (onCompleteBlock ?? onSelectBlock)(block.id) } : null}><div className={sectionInnerClass(block.style.spacing)}>{!hasSiteBlockContent(block, jobs) && !(onSelectBlock && hasDraftContent(block)) ? <BlankSection block={block} onComplete={onSelectBlock ? () => (onCompleteBlock ?? onSelectBlock)(block.id) : undefined} /> : block.type === "jobs" && !jobsAvailable ? <StateCard icon={Briefcase} tone="error" title={<span id={`${anchor(block)}-title`}>No pudimos cargar las vacantes</span>} description="La vista previa de las vacantes no está disponible. El contenido del sitio no cambió." /> : <SiteBlockContent block={block} company={company} jobs={jobs} offices={officeLabels} jobsHref={jobsHref} secondaryHref={block.type === "hero" ? heroSecondaryHref(block, blocks) : undefined} />}</div></EditorPlaceholderContext></SectionAlignContext>
+      <SectionAlignContext value={sectionAlign(block)}><EditorPlaceholderContext value={onSelectBlock ? { block, icon: blockIcons[block.type], onComplete: () => (onCompleteBlock ?? onSelectBlock)(block.id), ...(onUseManualAreas && block.type === "areas" ? { onUseManualAreas: () => onUseManualAreas(block.id) } : {}) } : null}><div className={sectionInnerClass(block.style.spacing)}>{!hasSiteBlockContent(block, jobs) && !(onSelectBlock && hasDraftContent(block)) ? <BlankSection block={block} onComplete={onSelectBlock ? () => (onCompleteBlock ?? onSelectBlock)(block.id) : undefined} /> : block.type === "jobs" && !jobsAvailable ? <StateCard icon={Briefcase} tone="error" title={<span id={`${anchor(block)}-title`}>No pudimos cargar las vacantes</span>} description="La vista previa de las vacantes no está disponible. El contenido del sitio no cambió." /> : <SiteBlockContent block={block} company={company} jobs={jobs} offices={officeLabels} jobsHref={jobsHref} secondaryHref={block.type === "hero" ? heroSecondaryHref(block, blocks) : undefined} />}</div></EditorPlaceholderContext></SectionAlignContext>
     </section></Fragment>;
     })}
     {drop === "" && <DropLine id={dragPreview!.activeId} />}

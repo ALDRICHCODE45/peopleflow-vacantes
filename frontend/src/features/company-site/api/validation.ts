@@ -19,7 +19,9 @@ function fieldPath(issue: ZodIssue): string {
   if (path[2] !== "content" || typeof path[3] !== "string") return wirePath(block);
   // Item collections (items, area overrides) map to one item field.
   if (path[3] === "items" || path[3] === "overrides") {
-    if (typeof path[4] !== "number" || typeof path[5] !== "string") return path[3] === "items" ? wirePath(block) : wirePath(path.slice(0, 4));
+    // A rule on the whole list (manual areas: `not_allowed`, `too_long`) keeps the list path.
+    const listRule = issue.code === "custom" && path.length === 4 && Boolean(issue.params?.wireCode);
+    if (typeof path[4] !== "number" || typeof path[5] !== "string") return path[3] === "items" && !listRule ? wirePath(block) : wirePath(path.slice(0, 4));
     return wirePath(path.slice(0, 6));
   }
   // Hero collage: one media slot per image.
