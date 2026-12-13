@@ -1,0 +1,79 @@
+# Careers site areas, «Nuevo» badges and the company logo UI
+
+Three improvements asked together on staging: areas in the careers-site editor without depending on published
+vacancies, no «Nuevo» badges on section variants, and a redesigned company-logo UI in Configuración, done with the full
+quality process (design system, UX research, design directions, implementation, Playwright checks with edge cases).
+Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
+
+## Specs
+
+- **S1** (user, verbatim) «con el editor de creacion del sitio web, no me deja ingresar Areas de la empresa, me dice que
+  tengo que tener vacantes publicadas, eso no me gusta y no tendria que ser asi, deberia existir la opcion de "tomar de
+  las vacantes publicadas" o simplemente ingresar las areas que tienes en tu empresa». Editor message today: «Las áreas
+  aparecen aquí cuando tengas vacantes publicadas con un área profesional.»
+- **S2** (user, verbatim) «en algunas cosas o variantes de diseno de las secciones, hay una leyenda de "nuevo" eso no es
+  necesario, quitalo por favor.»
+- **S3** (user, verbatim) «la ui para subir el logo se ve horrible sin ofender hermano, hay que mejorarla demasiado»
+  (screen: `/empresa/configuracion`, «Logo de la empresa» card).
+- **S4** (user, verbatim, process) «revisas que todo siga tu sytem design, lo actualizas, investigas las mejores
+  practicas de ux/ui para este caso, realizas opciones, implementamos y lo revisas todo con playwrite para asegurate de
+  que todo se vea bien, haces cosas que un usuario podria hacer, edge cases, etc..»
+
+## Tasks
+
+| Task | Specs | Route | Commit |
+| --- | --- | --- | --- |
+| T1 Explore areas rendering (frontend vs backend), «Nuevo» badges, local Playwright setup | S1, S2, S4 | explorers | |
+| T2 Sync `design/system.md` + `design/system.html` with the current sources | S4 | worker | (T2 commit) |
+| T3 Design directions: logo card (and areas source choice) with UX research; user picks | S1, S3, S4 | parent design + canvas | |
+| T4 Remove «Nuevo» badges | S2 | worker, test-first; related 1745 pass, typecheck, eslint green | (T4 commit) |
+| T5 Areas: manual or from published vacancies | S1 | after T1/T3 (backend if needed) | |
+| T6 Implement the chosen logo design | S3 | after T3 | |
+| T7 Playwright walkthrough with user actions and edge cases (desktop + mobile, light/dark) | S4 | verify | |
+
+## Log
+
+- **L1** (user, 2026-12-13) S1–S4 with two screenshots: the editor «Áreas de trabajo» section showing the empty state
+  while the right panel lists Producto, Recursos humanos, Tecnología y sistemas, Administración y finanzas; and the
+  Configuración «Logo de la empresa» card (initials tile, «Sin logo», «Nuevo logo», plain dropzone).
+- **L2** UX research (logo upload, 2026-12-13): never auto-crop a logo — show it whole (contain) and let the owner decide
+  any crop (propellant.masschallenge.org/guidelines/images); say what asset the product needs and its constraints before
+  the pick (saasframe.io appearance customization); anatomy = picker/dropzone + preview + validation guidance + progress
+  + replace/remove (uxpatterns.dev image-upload); the filled state stays focusable with explicit Replace/Remove buttons,
+  Enter/Space on the empty dropzone opens the picker, paste supported (image-drop-input a11y); a visible button is the
+  dependable baseline next to the dropzone, label with the purpose «Sube el logo de tu empresa» (macmyths); show the
+  final result before/while uploading with honest progress (filestack). Workspace-logo references: Linear, Vercel-style
+  card (saltbo/zpan#335). Implication for PeopleFlow: preview the logo where candidates see it (careers-site header,
+  vacancy card avatar) and on light and dark backgrounds, since transparent PNG/WebP is recommended.
+- **L3** Exploration (areas, badges): areas render only from `deriveSiteAreas(jobs)` over PUBLISHED jobs
+  (`frontend/src/features/company-site/public/site-areas.ts:21-28`, `site-blocks-v2.tsx:379-410`); editor items are
+  only `overrides` `{key: PROFESSIONAL_AREAS enum, icon|photo}` (`model.ts:257-269`) that restyle areas already derived,
+  so 4 overrides with no published vacancy render nothing. Filtering is frontend only; the backend stores/validates
+  overrides and never filters (`backend/internal/features/companysites/application/sections.go:231-272`,
+  `document.go:63,481`). No `source` field exists: two sources need a contract change (docs/contracts/
+  company-careers-site-v1.md:202-257, backend document.go/sections.go + tests, frontend model/defaults/forms/public
+  render/placeholder/validation). Area cards filter vacancies by catalog key (`site-area-filter.tsx`), so free-text
+  areas could not filter. «Nuevo»: `editor/variant-picker.tsx:62` badge; «Nueva» `editor/section-library.tsx:101`;
+  the library chip «Nuevas · N» (`section-library.tsx:21,26,65-66,81`); keep unrelated «Nueva» badges (invitations,
+  vacancy header). `sections-v2-editor.test.tsx:147` clicks «Nuevas · 3».
+- **L4** (user, 2026-12-13) decisions: manual areas → «Del catálogo + descripción (recomendado)» (catalog area with icon
+  or photo and an optional description; clicking a card still filters vacancies); «Nuevas · 3» library chip → «Sí,
+  quitalo también». So S2 covers the variant «Nuevo» badge, the library «Nueva» badge and the «Nuevas · N» chip.
+- **L5** Local Playwright recipe (exploration): fixtures cannot cover the logo (no `/v2/me/company/logo`, fixture
+  multipart refuses `logo`), so the walkthrough runs against the real Go API: `cd backend && make db-up && make
+  db-migrate`; mock Cognito `COGNITO_MOCK_PORT=4599 node frontend/tests/fixtures/cognito-mock.mjs`; API with
+  `APP_ENV=test IDENTITY_JWT_MODE=pem IDENTITY_JWT_ISSUER=https://e2e.peopleflow.test/identity
+  IDENTITY_JWT_AUDIENCE=peopleflow-e2e IDENTITY_JWT_PUBLIC_KEY_PEM=<GET :4599/__cognito/public-key>
+  IDENTITY_PROVIDER=cognito_getuser IDENTITY_COGNITO_REGION=us-east-1 IDENTITY_COGNITO_ENDPOINT=http://127.0.0.1:4599
+  APP_BASE_URL=http://127.0.0.1:3100 CV_STORAGE_ROOT=<tmp>` (`make run`, disk storage → multipart fallback); frontend
+  `next dev` on 127.0.0.1:3100 with the env of `playwright.config.ts:36-53` pointing at :8080; specs with
+  `PLAYWRIGHT_APP_ORIGIN=http://127.0.0.1:3100`, seeding users via `POST :4599/__cognito/users`. Never `docker compose
+  down -v` (user's real local data); prefer a disposable database. Port 3000 is the user's.
+- **L6** (backend contract, their odd/tasks/site-areas-manual.md S2–S6, branch feat/site-areas-manual): `content.source`
+  `"vacancies"|"manual"`, absent/null = vacancies, never added on save; other values → `content.source` `invalid`.
+  Manual: `content.items[]` `{key (ProfessionalAreas, unique), description? (≤ 160 chars, same text rules), icon (enum)
+  | photo (media kind gallery) — exactly one}`, max 16, absent/null → `[]`; errors at `content.items[i].<field>` with
+  `required|invalid|duplicate|too_long|not_allowed`; non-empty `overrides` in manual → `content.overrides`
+  `not_allowed`. Vacancies: `overrides` as today; non-empty `items` → `content.items` `not_allowed`. Publish: manual =
+  title + ≥ 1 item; vacancies = title (unchanged), same incomplete-block issue code. Public read serves content as is
+  (with source/items): the frontend public areas schema must accept them before any document has them.

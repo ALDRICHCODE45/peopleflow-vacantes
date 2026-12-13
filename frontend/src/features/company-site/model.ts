@@ -276,7 +276,6 @@ const [storyV2, processV2, videoV2, officesV2, jobsV2, faqV2, closingV2] = [
   storyBlockSchema.extend(styled), processBlockSchema.extend(styled), videoBlockSchema.extend(styled), officesBlockSchema.extend(styled),
   jobsBlockSchema.extend(styled), faqBlockSchema.extend(styled), closingBlockSchema.extend(styled),
 ] as const;
-export const NEW_BLOCK_TYPES = ["team", "logos", "areas", "talent_cta"] as const;
 export const blockSchemaV2 = z.discriminatedUnion("type", [heroBlockSchemaV2, storyV2, valuesBlockSchemaV2, benefitsBlockSchemaV2, statsBlockSchemaV2, processV2, galleryBlockSchemaV2, testimonialsBlockSchemaV2, videoV2, officesV2, jobsV2, faqV2, closingV2, teamBlockSchema, logosBlockSchema, areasBlockSchema, talentCtaBlockSchema]);
 export type SiteBlockV2 = z.infer<typeof blockSchemaV2>;
 export type BlockTypeV2 = SiteBlockV2["type"];

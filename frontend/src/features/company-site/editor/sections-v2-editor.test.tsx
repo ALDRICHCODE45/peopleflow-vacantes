@@ -144,13 +144,22 @@ describe("visual section library", () => {
     expect(within(library).getByRole("button", { name: "Vacantes abiertas" })).toHaveAccessibleDescription("Ya está en tu sitio; solo puede haber una.");
     const ids = Array.from(library.querySelectorAll("[id]"), node => node.id);
     expect(new Set(ids).size).toBe(ids.length);
-    fireEvent.click(within(library).getByRole("button", { name: "Nuevas · 3" }));
-    expect(types()).toEqual(["team", "logos", "areas"]);
+    fireEvent.click(within(library).getByRole("button", { name: "Cultura" }));
+    expect(types()).toEqual(["benefits", "gallery", "testimonials", "team", "logos"]);
     fireEvent.click(within(library).getByRole("button", { name: "Todas" }));
     fireEvent.change(within(library).getByPlaceholderText("Buscar una sección"), { target: { value: "pregunta" } });
     expect(types()).toEqual(["faq"]);
     fireEvent.change(within(library).getByPlaceholderText("Buscar una sección"), { target: { value: "zzz" } });
     expect(within(library).getByText("No encontramos secciones con ese nombre.")).toHaveAttribute("role", "status");
+  });
+  it("shows no «new» legend: no «Nueva» badge on sections and no «Nuevas» filter (S2)", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar sección" }));
+    const library = screen.getByRole("region", { name: "Agregar sección" });
+    expect(within(library).getByRole("button", { name: "Cultura" })).toBeInTheDocument();
+    expect(within(library).queryByText(/Nuev[oa]s?\b/)).toBeNull();
+    fireEvent.click(within(library).getByRole("button", { name: "Áreas de trabajo" }));
+    expect(within(library).queryByText(/Nuev[oa]s?\b/)).toBeNull();
   });
   it("shows the chosen section and layout where it will land, then inserts it after the chosen section", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -277,6 +286,12 @@ describe("properties panel", () => {
     expect(within(properties()).getByText("Foto 1 del collage")).toBeInTheDocument();
     expect(within(properties()).queryByText("Imagen de portada")).toBeNull();
     expect(frameDocument().querySelector('[data-block-type="hero"]')).toHaveAttribute("data-variant", "collage");
+  });
+  it("shows no «Nuevo» legend on any section layout (S2)", async () => {
+    await mount();
+    const layouts = within(properties()).getByRole("group", { name: "Diseño de sección" });
+    expect(within(layouts).getByRole("button", { name: "Diseño Fondo en movimiento" })).toBeInTheDocument();
+    expect(within(layouts).queryByText(/Nuev[oa]s?\b/)).toBeNull();
   });
   it("«Fondo en movimiento» swaps the cover for the video slot plus the cover as its poster", async () => {
     await mount();
