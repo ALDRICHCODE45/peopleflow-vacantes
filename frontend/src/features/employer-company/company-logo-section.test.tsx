@@ -219,6 +219,12 @@ describe("step 2 · upload, review and save", () => {
     expect(column).not.toBeNull();
     expect(column).toHaveTextContent(/^Logo de la empresa/);
     expect(region().querySelector('[class*="pl-20"]')).toBeNull();
+    // Below md the tile sits above the text, which then gets the card's full width (a 192 px wordmark beside it left 122 px
+    // on a 390 px phone and pushed «Listo para publicar» past the card edge; L17). From md up it stays one row.
+    const line = column!.parentElement!;
+    expect(line).toHaveClass("max-md:flex-col", "max-md:items-start", "md:flex-row", "md:items-center", "md:flex-nowrap");
+    expect(column).toHaveClass("max-md:w-full", "md:flex-1");
+    expect(column).not.toHaveClass("flex-1");
     expect(within(region()).getByRole("link", { name: "Ir al sitio de empleo" })).toHaveAttribute("href", "/empresa/sitio");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:logo-preview");
   });

@@ -394,12 +394,13 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
       <h2 id={`${id}-heading`} className="px-2 pb-2 font-heading text-xs font-semibold tracking-wide text-muted-foreground">Logo de la empresa</h2>
       <Card data-logo-row="" data-dragging={dragging || undefined} {...rowDrop}
         className="gap-1 px-4 py-4 transition-colors duration-150 motion-reduce:transition-none md:px-5 data-dragging:bg-primary/9 data-dragging:ring-2 data-dragging:ring-selection">
-        <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-4">
+        {/* Phones stack the tile above the text, so a wide wordmark never squeezes the title, badge and status; one row from md. */}
+        <div className="flex gap-3 max-md:flex-col max-md:items-start md:flex-row md:flex-nowrap md:items-center md:gap-4">
           {dragging
             ? <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-2xl bg-selection text-selection-foreground [&_svg]:size-6"><Upload /></span>
             : <CompanyLogoTile name={name} logoUrl={logo} size="row" shape="auto" alt={`Logo actual de ${name}`} />}
           {/* The text column also holds the inline result, so it lines up with the title whatever the tile width. */}
-          <div data-logo-text="" className="flex min-w-0 flex-1 flex-col gap-1">
+          <div data-logo-text="" className="flex min-w-0 flex-col gap-1 max-md:w-full md:flex-1">
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm font-medium">
               Logo de la empresa
               {readOnly ? <Badge variant="neutral"><Lock aria-hidden="true" />Solo lectura</Badge>

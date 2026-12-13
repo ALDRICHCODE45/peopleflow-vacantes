@@ -159,3 +159,14 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   192 px tile while the title starts at 590 px. Changing only the hash on the same page (`/empresa/configuracion` →
   `#logo`) neither highlights the row nor opens the sheet (from another page both work). Not exercised: vacancy-card or
   list tiles with a real published vacancy.
+- **L17** Final check of L16 (2026-12-13, frontend 524851f0; same throwaway backend combination, clean merge, aborted
+  and removed; disposable Postgres 16 :55440 tmpfs; :4599/:8090/:3100; screenshots *-v3 in /tmp/pf-walk3/shots).
+  Company name «Andamios y Estructuras Metálicas del Norte de México», 800 × 200 logo. Pass: «Tarjetas con foto» text
+  column = card content width (200/200 editor preview at 232 px cards, 244/244 public 1440, 310/310 public 390; light
+  and dark), no horizontal cut, 4 whole lines, icon tiles 48 × 48. Public header at 390: tile 96 × 40, name 132–254
+  clamped to 2 lines with an ellipsis and `title` = full name, ☰ at 278, 0 px overflow (light and dark). Desktop
+  settings row: the status icon starts at 590 = title, with the wide logo loaded. Same-page `location.hash = '#logo'`:
+  opens the sheet without a logo; with a logo it highlights and focuses the row, no sheet. Smoke: logo save (one
+  toast) + reload, manual areas + photo + publish, public site 200. Open (phone 390, wide logo): the row keeps the
+  192 px tile beside the text, so the text column is 122 px. «Listo para publicar» ends at 374, 16 px past the card
+  content edge (358), and the inline status wraps to 4–5 lines.
