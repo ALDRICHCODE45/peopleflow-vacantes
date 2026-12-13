@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "01-origen-en-propiedades.html",
+  "handoffs": {
+    "01-origen-en-propiedades.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-13T17:01:20.812Z",
+      "startedAt": "2026-12-13T17:01:30.295Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/site-areas-and-logo-ui.md"
+    }
+  }
+}

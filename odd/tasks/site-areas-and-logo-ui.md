@@ -27,8 +27,8 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
 | T2 Sync `design/system.md` + `design/system.html` with the current sources | S4 | worker | (T2 commit) |
 | T3 Design directions: logo card (and areas source choice) with UX research; user picks | S1, S3, S4 | parent design + canvas | |
 | T4 Remove «Nuevo» badges | S2 | worker, test-first; related 1745 pass, typecheck, eslint green | (T4 commit) |
-| T5 Areas: manual or from published vacancies | S1 | after T1/T3 (backend if needed) | |
-| T6 Implement the chosen logo design | S3 | after T3 | |
+| T5 Areas: manual or from published vacancies — implements `careers-areas-source/01` | S1, L6, L7, L11 | worker, test-first | |
+| T6 Implement the chosen logo design — `company-logo-settings/02` + square logo tile | S3, L11 | worker, test-first | |
 | T7 Playwright walkthrough with user actions and edge cases (desktop + mobile, light/dark) | S4 | verify | |
 
 ## Log
@@ -77,3 +77,35 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   `not_allowed`. Vacancies: `overrides` as today; non-empty `items` → `content.items` `not_allowed`. Publish: manual =
   title + ≥ 1 item; vacancies = title (unchanged), same incomplete-block issue code. Public read serves content as is
   (with source/items): the frontend public areas schema must accept them before any document has them.
+- **L7** (backend final details, docs/contracts/company-careers-site-v1.md on feat/site-areas-manual): `source` strict
+  `"vacancies"|"manual"|null` (`""`, `" manual"`, `"Manual"` → invalid); null kept, absent not added. Manual
+  normalization: items/overrides absent|null → `[]`; each item → `{key, description, icon, photo}` with null for
+  missing; description trimmed, empty → null. Vacancies: absent items stay absent, `items: null` → `[]`. Errors
+  (p = blocks[i]): `p.content.source` invalid; `p.content.items` not_allowed (vacancies) | invalid (not a list) |
+  too_long (> 16); `p.content.overrides` not_allowed (manual); item k null → required; unknown item field →
+  unknown_key; item key field required|invalid|duplicate; item description too_long (> 160) | invalid; item photo
+  not_allowed (icon and photo together); item icon required (neither) | invalid; item photo media_id invalid; item
+  photo invalid (foreign or not kind `gallery`). Publish: `block_incomplete` at blocks[i] when manual lacks title or
+  items. Description does not reject control characters (like other block texts).
+- **L8** Design `design/careers-areas-source/`: 01-origen-en-propiedades.html (source list at the top of Propiedades +
+  today's accordion; carries customized areas into manual, confirms going back), 02-catalogo-y-detalle.html (multi-pick
+  from the catalog, compact list, per-area detail, immediate switch with «Deshacer»), 03-comparar-antes-de-cambiar.html
+  (source cards with thumbnail and today's count, «Ahora»/«Después» comparison before switching, all fields visible).
+  Rendered headless at 1440 (no page errors) and reviewed by the parent.
+- **L9** (backend) manual areas committed on feat/site-areas-manual (full suite green except the known environment
+  failure); contract = L6/L7 unchanged. Deploy order: backend → frontend.
+- **L10** Design `design/company-logo-settings/`: 01-panel-con-vista-previa-en-vivo.html (controls left, «Así lo ven
+  los candidatos» preview right, light/dark), 02-fila-compacta-y-hoja-para-revisar.html (one settings row + a sheet to
+  pick, preview and «Guardar logo»), 03-escenario-del-sitio-como-zona-de-carga.html (the card is a careers-header mock;
+  drop into the logo spot; light/dark/transparent background). Self-check: 74 runs, 0 a11y violations, 0 console
+  errors; parent re-rendered all three headless (no errors) and reviewed them.
+- **L11** (user, 2026-12-13) picks: logo → «02 · Fila compacta + hoja» (chosen artboard
+  `design/company-logo-settings/02-fila-compacta-y-hoja-para-revisar.html`; 01 and 03 are alternatives); areas → «01 ·
+  Origen arriba + acordeón» (chosen `design/careers-areas-source/01-origen-en-propiedades.html`; 02 and 03 are
+  alternatives); logo shape → «Sí, cuadro con logo completo (recomendado)»: the company logo is shown whole in a
+  square tile with a light background also in dark mode, everywhere candidates see it (careers header, vacancy cards,
+  /vacantes list/detail, saved, editor) instead of the cropping round avatar. Handoffs sent for both artboards.
+  Parent defaults for the logo designer's open questions: keep «Mínimo 64 px; se ve mejor desde 256 px»; read-only
+  copy points to «la persona dueña de la cuenta» (existing wording); paste (Ctrl+V) and dropping on the sheet are in;
+  crop stays optional (free crop as today, no presets); removing the logo asks for confirmation and, when the site is
+  published, says the site stays online but cannot be published again until a logo is set (to confirm with backend).

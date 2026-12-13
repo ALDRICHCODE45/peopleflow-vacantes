@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "02-fila-compacta-y-hoja-para-revisar.html",
+  "handoffs": {
+    "02-fila-compacta-y-hoja-para-revisar.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-13T17:01:20.813Z",
+      "startedAt": "2026-12-13T17:01:30.295Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/site-areas-and-logo-ui.md"
+    }
+  }
+}
