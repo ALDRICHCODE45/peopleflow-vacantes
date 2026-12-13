@@ -66,3 +66,8 @@ the peopleflow-vacantes-frontend session.
   tombstone integration test (shared gate + `deleted_at` lock cover it); `logo_url` keeps the old URL if a media row is
   ever deleted (only metricsdemo deletes media). Full suite: `make test` 140 ok; `make test-integration` 142 ok + the
   known `TestRun_StartsOnlyWithValidExplicitMode` environment failure.
+- **L5** (frontend session, Playwright against a disposable API, 2026-12-13) Bug: `GET /me/company` did not return
+  `logo_url` (`companySummaryResponse`, `memberHandler.go`), so after a reload settings showed «Subir logo» although the
+  logo was stored. The parent had pointed the frontend at the wrong DTO (`companyEditorViewDto`). Fix test-first: the
+  key-set test `TestMembershipCompanyLocationAndTokenAllMembers` now requires `logo_url` (null or the URL), RED → GREEN.
+  `TestCompanyLogoFlow` also checks `GET /me/company` after PUT and DELETE. 42 related integration tests pass.

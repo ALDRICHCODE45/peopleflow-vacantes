@@ -144,6 +144,11 @@ func TestCompanyLogoFlow(t *testing.T) {
 	if profile.status != 200 || draftFlowObject(t, profile.body)["logo_url"] != wantURL {
 		t.Fatalf("public company: %d %s", profile.status, profile.body)
 	}
+	// The settings page reloads the company from GET /me/company: the logo must be there.
+	mine := h.do(t, "GET", "/me/company", "", owner.token, nil)
+	if mine.status != 200 || draftFlowObject(t, mine.body)["company"].(map[string]any)["logo_url"] != wantURL {
+		t.Fatalf("GET /me/company after PUT: %d %s", mine.status, mine.body)
+	}
 	marker := "companylogo" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	publicFlowLegacy(t, h, company.companyID, marker, "Logo job", "", time.Now().UTC(), nil)
 	items := publicFlowGet(t, h, "/v2/jobs?q="+marker, 200)["items"].([]any)
@@ -160,6 +165,9 @@ func TestCompanyLogoFlow(t *testing.T) {
 	var clearedURL *string
 	if err := h.pool.QueryRow(ctx, `SELECT logo_url, logo_media_id FROM companies WHERE id=$1`, company.companyID).Scan(&clearedURL, &rowMedia); err != nil || clearedURL != nil || rowMedia != nil {
 		t.Fatalf("after DELETE: %v %v %v", clearedURL, rowMedia, err)
+	}
+	if mine := h.do(t, "GET", "/me/company", "", owner.token, nil); mine.status != 200 || draftFlowObject(t, mine.body)["company"].(map[string]any)["logo_url"] != nil {
+		t.Fatalf("GET /me/company after DELETE: %d %s", mine.status, mine.body)
 	}
 	if again := del(owner.token); again.status != http.StatusNoContent {
 		t.Fatalf("repeat DELETE: %d %s", again.status, again.body)
