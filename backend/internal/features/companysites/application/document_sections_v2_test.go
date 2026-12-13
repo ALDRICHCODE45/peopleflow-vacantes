@@ -457,7 +457,8 @@ func TestSectionsV2TeamLogosTalentFormats(t *testing.T) {
 		{"logos unknown", "logos", "grid", map[string]any{"intro": "x"}, "blocks[2].content.intro", "unknown_key"},
 		{"logos bad ref", "logos", "grid", map[string]any{"items": []any{map[string]any{"image": map[string]any{"media_id": 1}}}}, "blocks[2].content.items[0].image.media_id", "invalid"},
 		{"talent items", "talent_cta", "split", map[string]any{"items": []any{}}, "blocks[2].content.items", "unknown_key"},
-		{"areas items", "areas", "photo_cards", map[string]any{"items": []any{}}, "blocks[2].content.items", "unknown_key"},
+		// `items` is allowed only in manual mode (document_areas_manual_test.go).
+		{"areas items", "areas", "photo_cards", map[string]any{"items": []any{map[string]any{"key": "legal", "icon": "scale"}}}, "blocks[2].content.items", "not_allowed"},
 		{"areas cover", "areas", "photo_cards", map[string]any{"cover": ref()}, "blocks[2].content.cover", "unknown_key"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

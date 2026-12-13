@@ -11,7 +11,7 @@ write-only PUT of a direct upload (see «Direct uploads»).
 | kind | formats | px per side | used by (contract §2.1, §2.3) |
 | --- | --- | --- | --- |
 | `cover` | JPEG, PNG, WebP | 200–6,000 | `hero.cover`, `style.image` |
-| `gallery` | JPEG, PNG, WebP | 200–6,000 | gallery items, `hero.images`, `areas.overrides[].photo` |
+| `gallery` | JPEG, PNG, WebP | 200–6,000 | gallery items, `hero.images`, `areas.overrides[].photo`, `areas.items[].photo` (manual mode) |
 | `portrait` | JPEG, PNG, WebP | 200–6,000 | testimonial and team photos |
 | `story` | JPEG, PNG, WebP | 200–6,000 | `story.image` |
 | `logo` | PNG, WebP (alpha kept) | 64–6,000 | `logos.items[].image` (sections v2) |
