@@ -186,3 +186,7 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
 - **L20** Parent review of L19 screenshots: the inline status icon sat alone above wrapped text on phones. Fixed in the
   shared `components/feedback/action-status.tsx` (icon and text wrap together; RED→GREEN test); `pnpm test:related`
   on it: 200 files, 3236 tests pass; typecheck 0, eslint 0.
+- **L21** Full suite (run started while the L20 RED test was in place): 738 files passed, 1 skipped, 1 failed — the only
+  failure is that RED test, which passes after the fix (8/8; its 200 related files 3236/3236). Tests 14245 passed, 2
+  skipped. `pnpm lint` 0 errors (13 pre-existing warnings). Design handoffs marked implemented. Deploy order: backend
+  `fix/me-company-logo-url` and `feat/site-areas-manual` (bucket CORS already applied for uploads), then this branch.

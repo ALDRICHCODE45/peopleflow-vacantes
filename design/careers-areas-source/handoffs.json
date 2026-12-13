@@ -3,12 +3,13 @@
   "chosen": "01-origen-en-propiedades.html",
   "handoffs": {
     "01-origen-en-propiedades.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-12-13T17:01:20.812Z",
       "startedAt": "2026-12-13T17:01:30.295Z",
-      "implementedAt": null,
-      "feature": "odd/tasks/site-areas-and-logo-ui.md"
+      "implementedAt": "2026-12-13T19:27:03.953Z",
+      "feature": "odd/tasks/site-areas-and-logo-ui.md",
+      "note": "Implemented on feat/site-areas-and-logo-ui (c7e1979a, f6bbd0dc, a11c76c0, 524851f0); verified in real Chromium (L14–L17)."
     }
   }
 }
