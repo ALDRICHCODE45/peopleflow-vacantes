@@ -39,7 +39,7 @@ function VideoField({ value, onChange, error }: { value: SiteVideo | null; onCha
     {message && <FieldError id={`${id}-error`}>{message}</FieldError>}
   </Field>;
 }
-export function SimpleForm({ block, dispatch, fieldErrors }: FormProps) {
+export function SimpleForm({ block, dispatch, fieldErrors, reveal }: FormProps) {
   const error = (path: string) => fieldMessage(fieldErrors, block.id, `content.${path}`);
   const change = (patch: Partial<typeof block.content>) => dispatch({ type: "content", id: block.id, content: { ...block.content, ...patch } as SiteBlockV2["content"] });
   const titleHelp = "Dale un título breve a esta sección. Es opcional.";
@@ -84,7 +84,7 @@ export function SimpleForm({ block, dispatch, fieldErrors }: FormProps) {
     case "areas": return <>
       <CompleteTarget name="title"><TextField label="Título" value={block.content.title} onChange={title => change({ title })} max={80} description="Por ejemplo, «Encuentra tu lugar». Es necesario para publicar." error={error("title")} /></CompleteTarget>
       <TextField label="Introducción" value={block.content.intro} onChange={intro => change({ intro })} max={200} description="Invita a explorar las vacantes por área. Es opcional." error={error("intro")} multiline />
-      <AreasSourceFields block={block} fieldErrors={fieldErrors} onContent={content => dispatch({ type: "content", id: block.id, content })} />
+      <AreasSourceFields block={block} fieldErrors={fieldErrors} reveal={reveal} onContent={content => dispatch({ type: "content", id: block.id, content })} />
     </>;
     case "talent_cta": return <>
       <CompleteTarget name="title"><TextField label="Título" value={block.content.title} onChange={title => change({ title })} max={80} description="Invita a dejar su CV aunque no haya una vacante para su perfil. Es necesario para publicar." error={error("title")} /></CompleteTarget>

@@ -10,6 +10,8 @@ import { blockSchema, blockSchemaV2, type BlockType, type SiteBlockV2 as SiteBlo
 import type { ImageFieldProps } from "../media/contract";
 import { SectionForm } from "@/features/company-site/editor/forms/section-form";
 import { v2Draft } from "../site-state.test-support";
+import { notifyActionResult } from "@/components/feedback/notify";
+vi.mock("@/components/feedback/notify", async original => ({ ...await original<typeof import("@/components/feedback/notify")>(), notifyActionResult: vi.fn() }));
 vi.mock("../media", () => ({ ImageField: ({ kind, label, value, onChange, error }: ImageFieldProps) => <div data-kind={kind}><button onClick={() => onChange({ media_id: "11111111-1111-4111-8111-111111111111" })}>{label}</button><span>{value?.media_id}</span>{error}</div> }));
 // jsdom has no popup geometry. Keep the real menu controls and keyboard
 // handlers, replacing only the portal/positioner as in the shell tests.
@@ -440,6 +442,47 @@ it("areas: an empty manual list goes back to the vacancies without asking", () =
   expect(areasContent()).toMatchObject({ source: "vacancies", overrides: [] });
   expect(areasContent()).not.toHaveProperty("items");
 });
+it("areas: closed rows show the start of the description or «Sin descripción»", () => {
+  mount(areasBlock({ source: "manual", items: [areaItem("product", { description: "Definimos qué construimos y por qué." }), areaItem("legal")] }));
+  const rows = document.querySelectorAll<HTMLElement>("[data-item-index]");
+  expect(rows[0].querySelector("[data-item-detail]")).toHaveTextContent("Definimos qué construimos y por qué.");
+  expect(rows[1].querySelector("[data-item-detail]")).toHaveTextContent("Sin descripción");
+  expect(within(rows[1]).getByRole("button", { name: "Editar Legal" })).toBeInTheDocument();
+  expect(within(rows[1]).getByRole("button", { name: "Más acciones de Legal" })).toBeInTheDocument();
+});
+it("areas: «Quitar área» removes without asking, offers «Deshacer» (with its description) and moves focus to the next area", async () => {
+  vi.mocked(notifyActionResult).mockClear();
+  mount(areasBlock({ source: "manual", items: [areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")] }));
+  const first = document.querySelector<HTMLElement>('[data-item-index="0"]')!;
+  fireEvent.click(within(first).getByRole("button", { name: "Más acciones de Producto" }));
+  fireEvent.click(within(first).getByRole("menuitem", { name: "Quitar área" }));
+  expect(savedKeys()).toEqual(["legal"]);
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Editar Legal" })));
+  const toast = vi.mocked(notifyActionResult).mock.calls.at(-1)![0];
+  expect(toast).toMatchObject({ title: "Área quitada", description: "Producto ya no está en tu lista.", action: { title: "Deshacer" } });
+  act(() => toast.action!.onClick());
+  expect(areasContent().items).toEqual([areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")]);
+});
+it("areas: removing the last area moves focus to «Agregar área»", async () => {
+  mount(areasBlock({ source: "manual", items: [areaItem("legal")] }));
+  fireEvent.click(screen.getByRole("button", { name: "Más acciones de Legal" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Quitar área" }));
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar área" })));
+});
+it("areas: «Completar» reveal opens the new area and marks its area select for focus", () => {
+  const block = areasBlock({ source: "manual", items: [areaItem("legal"), areaItem("product")] });
+  const draft = v2Draft(defaultSiteDraft());
+  draft.blocks = [...draft.blocks, block];
+  const initial = createEditorState({ draft, draft_version: 1, published: null, has_unpublished_changes: false, media: [], updated_at: "2026-01-01T00:00:00Z" }, '"1"');
+  function Harness() {
+    const [state, dispatch] = useReducer(editorReducer, initial);
+    return <SectionForm block={state.draft.blocks.find(b => b.id === block.id)!} dispatch={dispatch} fieldErrors={[]} reveal={{ item: 1, nonce: 1 }} />;
+  }
+  render(<Harness />);
+  const row = document.querySelector<HTMLElement>('[data-item-index="1"]')!;
+  expect(within(row).getByRole("button", { name: "Editar Producto" })).toHaveAttribute("aria-expanded", "true");
+  expect(row.querySelector('[data-complete-target="item:key"] button')).toBeInTheDocument();
+});
 it("areas: backend errors land on their control (item field, list, source, overrides)", () => {
   const block = areasBlock({ source: "manual", items: [areaItem("human_resources"), areaItem("legal")] });
   mount(block, [
@@ -453,6 +496,6 @@ it("areas: backend errors land on their control (item field, list, source, overr
   expect(screen.getByText("Puedes tener hasta 16 áreas.")).toBeVisible();
   expect(screen.getByText("Elige de dónde salen las áreas.")).toBeVisible();
   expect(screen.getByText("Las personalizaciones de áreas no se guardan con áreas manuales.")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Legal" }));
+  fireEvent.click(screen.getByRole("button", { name: "Editar Legal" }));
   expect(screen.getByText("Acorta este texto.")).toBeVisible();
 });

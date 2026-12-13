@@ -20,4 +20,7 @@ export type CompanySitePresentationProps = CompanySitePreviewData & {
   /** Editor only: «Ingresar áreas manualmente» in an empty «Áreas de trabajo» that takes its
    * areas from the vacancies. Without it the empty state only informs. */
   onUseManualAreas?: (id: string) => void;
+  /** Editor only: «Agregar área» in an empty manual «Áreas de trabajo» (add an area and open it).
+   * Without it the button leads to the section like «Completar sección». */
+  onAddArea?: (id: string) => void;
 };

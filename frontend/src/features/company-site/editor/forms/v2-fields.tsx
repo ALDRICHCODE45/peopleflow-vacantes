@@ -92,7 +92,7 @@ export function AreaLookFields<T extends AreaLook>({ item, index, list, error, o
   const fallback = catalogIcons ? DEFAULT_AREA_ICONS[item.key] : "briefcase";
   const changeKey = (key: Override["key"]) => update(catalogIcons && item.icon === DEFAULT_AREA_ICONS[item.key] ? { key, icon: DEFAULT_AREA_ICONS[key] } : { key });
   return <>
-    <Field data-invalid={!!keyError}>
+    <CompleteTarget name="item:key"><Field data-invalid={!!keyError}>
       <FieldLabel htmlFor={`${id}-key`}>Área</FieldLabel>
       <Select items={items} value={item.key} onValueChange={key => { if (key) changeKey(key as Override["key"]); }}>
         <SelectTrigger id={`${id}-key`} className="min-h-10 w-full min-w-0" aria-invalid={!!keyError} aria-describedby={keyHelp ? `${id}-key-help` : undefined}><SelectValue /></SelectTrigger>
@@ -100,7 +100,7 @@ export function AreaLookFields<T extends AreaLook>({ item, index, list, error, o
       </Select>
       {keyHelp && <FieldDescription id={`${id}-key-help`}>{keyHelp}</FieldDescription>}
       {keyError && <FieldError>{keyError}</FieldError>}
-    </Field>
+    </Field></CompleteTarget>
     <Field>
       <FieldLabel id={`${id}-look`}>Mostrar con</FieldLabel>
       <ToggleGroup aria-labelledby={`${id}-look`} variant="outline" className="grid w-full grid-cols-2" value={[look]}

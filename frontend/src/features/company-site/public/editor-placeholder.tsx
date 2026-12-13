@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, type ComponentType, type ReactNode, type SVGProps } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { deriveDraftDescriptionPlain } from "@/features/jobs/drafts/rich/plain";
 import { areaSource, type SiteBlockV2 } from "../model";
@@ -11,7 +11,7 @@ import { areaSource, type SiteBlockV2 } from "../model";
  * In the editor each section provides it; a slot whose required part is still
  * empty (items, story text, video, a required title) shows where that part goes.
  */
-export type EditorPlaceholder = { block: SiteBlockV2; icon: ComponentType<SVGProps<SVGSVGElement>>; onComplete?: () => void; onUseManualAreas?: () => void };
+export type EditorPlaceholder = { block: SiteBlockV2; icon: ComponentType<SVGProps<SVGSVGElement>>; onComplete?: () => void; onUseManualAreas?: () => void; onAddArea?: () => void };
 export const EditorPlaceholderContext = createContext<EditorPlaceholder | null>(null);
 export const useEditorPlaceholder = () => useContext(EditorPlaceholderContext);
 
@@ -77,11 +77,15 @@ function AreasSlot({ context, className }: { context: EditorPlaceholder; classNa
   const Icon = context.icon;
   const source = context.block.type === "areas" ? areaSource(context.block.content) : "vacancies";
   const [title, description, label] = AREAS_COPY[source];
-  const run = source === "manual" ? context.onComplete : context.onUseManualAreas;
+  const run = source === "manual" ? context.onAddArea ?? context.onComplete : context.onUseManualAreas;
   return <div data-editor-placeholder="items" className={cn("flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[color-mix(in_srgb,var(--editor-primary)_45%,transparent)] bg-(--card) px-6 py-8 text-center font-sans text-(--card-foreground)", className)}>
     <span aria-hidden="true" className="inline-flex size-10 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--editor-primary)_12%,transparent)] text-(--editor-primary)"><Icon className="size-5" /></span>
     <div className="flex max-w-prose flex-col gap-1"><p className="text-sm font-medium text-pretty">{title}</p><p className="text-sm text-pretty text-muted-foreground">{description}</p></div>
-    {run && <Button type="button" data-editor-complete="" className="min-h-10 bg-(--editor-primary) text-(--editor-primary-foreground) hover:bg-[color-mix(in_srgb,var(--editor-primary)_88%,black)]" onClick={run}>{label}</Button>}
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      {run && <Button type="button" data-editor-complete="" className="min-h-10 bg-(--editor-primary) text-(--editor-primary-foreground) hover:bg-[color-mix(in_srgb,var(--editor-primary)_88%,black)]" onClick={run}>{label}</Button>}
+      {/* The preview is an iframe: `_top` leaves the editor like «Administrar vacantes» in Vacantes. */}
+      {source === "vacancies" && <a href="/empresa/vacantes" target="_top" className={cn(buttonVariants({ variant: "outline" }), "min-h-10 border-(--editor-primary) text-(--editor-primary)")}>Ir a mis vacantes</a>}
+    </div>
   </div>;
 }
 /** Where the section's items (or its story text / video) go. */

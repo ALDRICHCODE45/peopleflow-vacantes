@@ -8,7 +8,7 @@ import { bentoLayout } from "./bento";
 import { fixedSectionAlign, SCRIM_ALPHA, SITE_SCRIM } from "./section-style";
 import { defaultBlockV2 } from "../defaults";
 import type { BlockTypeV2, SiteBlockV2 } from "../model";
-import { DEFAULT_AREA_ICONS, deriveSiteAreas, siteAreaCards, toManualAreas, toVacancyAreas } from "./site-areas";
+import { addAreaItem, areaSummary, DEFAULT_AREA_ICONS, deriveSiteAreas, siteAreaCards, toManualAreas, toVacancyAreas } from "./site-areas";
 import { parseCountValue } from "./count-up";
 import { newestJobs } from "./site-blocks-v2";
 
@@ -164,5 +164,22 @@ describe("areas source helpers (manual or the published vacancies)", () => {
     const next = toVacancyAreas(content({ source: "manual", items: [{ key: "product", description: "Hola", icon: "gem", photo: null }, { key: "legal", description: null, icon: null, photo }] }));
     expect(next).toEqual(content({ source: "vacancies", overrides: [{ key: "product", icon: "gem", photo: null }, { key: "legal", icon: null, photo }] }));
     expect(next).not.toHaveProperty("items");
+  });
+});
+
+describe("manual area list helpers", () => {
+  it("a new area takes the first catalog area not in the list, with its catalog icon", () => {
+    expect(addAreaItem([])).toEqual({ key: "technology_systems", description: null, icon: "code", photo: null });
+    expect(addAreaItem([{ key: "technology_systems", description: null, icon: "gem", photo: null }])).toMatchObject({ key: "engineering", icon: DEFAULT_AREA_ICONS.engineering });
+  });
+  it("section row summary: the source and its state", () => {
+    const content = (patch: Record<string, unknown>) => ({ title: "Áreas", intro: null, overrides: [], ...patch }) as Extract<SiteBlockV2, { type: "areas" }>["content"];
+    const item = { key: "product", description: null, icon: "gem", photo: null } as const;
+    expect(areaSummary(content({ source: "manual", items: [item, { ...item, key: "legal" }] }), [])).toBe("Manual · 2 áreas");
+    expect(areaSummary(content({ source: "manual", items: [item] }), [])).toBe("Manual · 1 área");
+    expect(areaSummary(content({ source: "manual", items: [] }), [])).toBe("Manual · sin áreas");
+    expect(areaSummary(content({}), [])).toBe("De tus vacantes · vacía");
+    const job = { ...listItem(vacancyDetail), professional_area: "legal" } as PublicJobItem;
+    expect(areaSummary(content({ source: "vacancies" }), [job])).toBe("De tus vacantes");
   });
 });

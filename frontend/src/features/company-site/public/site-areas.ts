@@ -69,3 +69,16 @@ export function toVacancyAreas(content: AreasContent): AreasContent {
   const { items, ...rest } = content;
   return { ...rest, source: "vacancies", overrides: (items ?? []).map(({ key, icon, photo }) => ({ key, icon, photo })) };
 }
+/** The next area «Agregar área» adds: the first catalog area not in the list, with its catalog icon. */
+export function addAreaItem(items: readonly AreaItem[]): AreaItem {
+  const key = (PROFESSIONAL_AREA_OPTIONS.find(option => !items.some(item => item.key === option.value)) ?? PROFESSIONAL_AREA_OPTIONS[0]).value as ProfessionalArea;
+  return { key, description: null, icon: DEFAULT_AREA_ICONS[key], photo: null };
+}
+/** The section list row: where the areas come from and what that gives today. */
+export function areaSummary(content: AreasContent, jobs: readonly PublicJobItem[]): string {
+  if (areaSource(content) === "manual") {
+    const count = content.items?.length ?? 0;
+    return `Manual · ${count === 0 ? "sin áreas" : count === 1 ? "1 área" : `${count} áreas`}`;
+  }
+  return siteAreaCards(content, jobs).length === 0 ? "De tus vacantes · vacía" : "De tus vacantes";
+}

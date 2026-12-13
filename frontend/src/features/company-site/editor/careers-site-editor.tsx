@@ -26,8 +26,8 @@ import type { SiteState } from "../api/model";
 import { createAutosave, type AutosaveController, type HistoryTarget } from "../autosave";
 import { useAutosave } from "../use-autosave";
 import { BLOCK_LIBRARY_V2, defaultBlockV2 } from "../defaults";
-import { areaSource, type SiteBlockV2 } from "../model";
-import { toManualAreas } from "../public/site-areas";
+import { AREA_ITEMS_MAX, areaSource, type SiteBlockV2 } from "../model";
+import { addAreaItem, toManualAreas } from "../public/site-areas";
 import { SECTIONS_V2_ENABLED } from "../sections-v2";
 import { cn } from "@/lib/utils";
 import { canPublish, RECRUITER_PUBLISH_REASON } from "../permissions";
@@ -39,7 +39,7 @@ import { PreviewFrame } from "./preview-frame";
 import { SectionLibrary, SectionList } from "./section-list";
 import { VariantPicker } from "./variant-picker";
 import { SectionForm } from "./forms/section-form";
-import { AreaJobsContext } from "./forms/areas-form";
+import { AreaEditorContext, type AreaEditor } from "./forms/areas-form";
 import { SectionStyleControls } from "./forms/section-style";
 import { HeroButtons } from "./forms/v2-fields";
 import { CompleteTarget } from "./forms/fields";
@@ -224,7 +224,7 @@ function EditorSurface({ desktop, mode, sections, properties, focused, library, 
 /** The live preview follows a section drag from the list: an insertion line at
  * the landing gap (scrolled into view) and the dragged section dimmed. Kept
  * apart so each drag step re-renders only the preview, not the whole editor. */
-function LivePreview({ editor, preview, viewportWidth, onSelect, onComplete, onUseManualAreas, onScaleChange, insertion = null }: { editor: EditorState; preview: CompanySitePreviewData; viewportWidth: number; onSelect: (id: string) => void; onComplete: (id: string) => void; onUseManualAreas: (id: string) => void; onScaleChange: (scale: number) => void; insertion?: { block: SiteBlockV2; index: number } | null }) {
+function LivePreview({ editor, preview, viewportWidth, onSelect, onComplete, onUseManualAreas, onAddArea, onScaleChange, insertion = null }: { editor: EditorState; preview: CompanySitePreviewData; viewportWidth: number; onSelect: (id: string) => void; onComplete: (id: string) => void; onUseManualAreas: (id: string) => void; onAddArea: (id: string) => void; onScaleChange: (scale: number) => void; insertion?: { block: SiteBlockV2; index: number } | null }) {
   const drag = useSectionDragPreview();
   // Library insertion (S4): the new section drawn at its landing index, selected and
   // framed with the drag mark. It never enters the draft until «Agregar».
@@ -233,7 +233,7 @@ function LivePreview({ editor, preview, viewportWidth, onSelect, onComplete, onU
   const selected = insertion ? insertion.block.id : editor.selectedId;
   const dragPreview = insertion ? { activeId: insertion.block.id, toIndex: insertion.index, allowed: true } : drag;
   return <PreviewFrame title="Vista previa del sitio" viewportWidth={viewportWidth} selectedBlockId={selected} revealKey={drag?.allowed ? `${drag.activeId}:${drag.toIndex}` : null} onScaleChange={onScaleChange}>
-    <CompanySitePresentation site={site} {...preview} selectedBlockId={selected} onSelectBlock={id => { if (id !== insertion?.block.id) onSelect(id); }} onCompleteBlock={id => { if (id !== insertion?.block.id) onComplete(id); }} onUseManualAreas={id => { if (id !== insertion?.block.id) onUseManualAreas(id); }} dragPreview={dragPreview} />
+    <CompanySitePresentation site={site} {...preview} selectedBlockId={selected} onSelectBlock={id => { if (id !== insertion?.block.id) onSelect(id); }} onCompleteBlock={id => { if (id !== insertion?.block.id) onComplete(id); }} onUseManualAreas={id => { if (id !== insertion?.block.id) onUseManualAreas(id); }} onAddArea={id => { if (id !== insertion?.block.id) onAddArea(id); }} dragPreview={dragPreview} />
   </PreviewFrame>;
 }
 function EditorSession({ controller, role, preview, notice, onLoadSite }: Omit<CareersSiteEditorProps, "initialSite"> & { controller: AutosaveController; onLoadSite: (site: SiteState) => void }) {
@@ -317,14 +317,24 @@ function EditorSession({ controller, role, preview, notice, onLoadSite }: Omit<C
   // «Completar sección» (preview) and «Ir a lo que falta» (properties): select the section, show
   // its properties (docked panel or Sheet), open the group that holds what's missing and focus it.
   const [completion, setCompletion] = useState<{ blockId: string; missing: MissingContent | null; nonce: number } | null>(null);
-  const complete = useCallback((id: string) => {
+  const complete = useCallback((id: string, target?: MissingContent) => {
     const blocks = controller.getSnapshot().editor.draft.blocks;
     const block = blocks.find(item => item.id === id);
     if (!block) return;
     select(id); setPreviewFocused(false); setLibrary(false); setLibraryPreview(null);
     setSectionsOpen(false); if (!desktop) setPropertiesOpen(true);
-    setCompletion(current => ({ blockId: id, missing: missingContent(block, blocks), nonce: (current?.nonce ?? 0) + 1 }));
+    setCompletion(current => ({ blockId: id, missing: target ?? missingContent(block, blocks), nonce: (current?.nonce ?? 0) + 1 }));
   }, [controller, select, desktop]);
+  // «Agregar área» in an empty manual preview: add the next catalog area, open it and focus its «Área».
+  const addArea = useCallback((id: string) => {
+    const block = controller.getSnapshot().editor.draft.blocks.find(item => item.id === id);
+    if (block?.type !== "areas" || areaSource(block.content) !== "manual") return complete(id);
+    const items = block.content.items ?? [];
+    if (items.length >= AREA_ITEMS_MAX) return complete(id);
+    controller.dispatch({ type: "content", id, content: { ...block.content, items: [...items, addAreaItem(items)] } });
+    complete(id, { group: "content", target: "item:key", item: items.length, hint: "" });
+  }, [controller, complete]);
+  const areaEditor = useMemo<AreaEditor>(() => ({ jobs: preview.jobs, current: id => controller.getSnapshot().editor.draft.blocks.find(item => item.id === id) }), [controller, preview.jobs]);
   // «Ingresar áreas manualmente» in the preview: switch the source (nothing is lost) and lead to the list.
   const switchToManualAreas = useCallback((id: string) => {
     const block = controller.getSnapshot().editor.draft.blocks.find(item => item.id === id);
@@ -350,7 +360,7 @@ function EditorSession({ controller, role, preview, notice, onLoadSite }: Omit<C
   const deviceWidth = device === "desktop" ? 1280 : device === "tablet" ? 768 : 390;
   const url = editor.draft.slug ? `/empresas/${editor.draft.slug}` : "Elige la dirección de tu sitio";
   const visibility = selected && <Field orientation="horizontal" data-disabled={selected.type === "hero" || selected.type === "jobs"}><FieldContent><FieldLabel htmlFor={`visible-${selected.id}`}>Visible en el sitio</FieldLabel>{(selected.type === "hero" || selected.type === "jobs") && <FieldDescription>Esta sección siempre está visible.</FieldDescription>}</FieldContent><Switch id={`visible-${selected.id}`} checked={!selected.hidden} disabled={selected.type === "hero" || selected.type === "jobs"} onCheckedChange={checked => controller.dispatch({ type: "hidden", id: selected.id, hidden: !checked })} /></Field>;
-  const properties = <AreaJobsContext value={preview.jobs}><div data-properties-root="" className="flex min-w-0 flex-col gap-6">{selected ? <>
+  const properties = <div data-properties-root="" className="flex min-w-0 flex-col gap-6">{selected ? <>
     {desktop && <div className="flex flex-col gap-2"><h2 className="text-base font-semibold">Propiedades de {BLOCK_LIBRARY_V2[selected.type].label}</h2><p className="text-sm text-muted-foreground">Cambia la composición sin perder contenido.</p></div>}
     {SECTIONS_V2_ENABLED && selectedMissing && <div role="note" aria-label="Para publicar esta sección" className="flex min-w-0 items-start gap-3 rounded-2xl border border-status-review/40 bg-status-review/10 p-3 text-sm">
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-status-review" aria-hidden="true" />
@@ -368,14 +378,14 @@ function EditorSession({ controller, role, preview, notice, onLoadSite }: Omit<C
       <Separator /><SectionForm block={selected} dispatch={controller.dispatch} fieldErrors={editor.fieldErrors} reveal={reveal?.missing?.item !== undefined ? { item: reveal.missing.item, nonce: reveal.nonce } : null} />
     </>}
     {editor.fieldErrors.some(error => error.blockId === selected.id) && <p role="status" className="text-sm text-muted-foreground">Esta sección tiene campos que revisar.</p>}
-  </> : <SectionEmpty title="Selecciona una sección para verla aquí" description="Elige una sección de la lista o de la vista previa para cambiar su contenido y diseño." icon={LayoutTemplate} tone="info" />}</div></AreaJobsContext>;
+  </> : <SectionEmpty title="Selecciona una sección para verla aquí" description="Elige una sección de la lista o de la vista previa para cambiar su contenido y diseño." icon={LayoutTemplate} tone="info" />}</div>;
   const sections = <Tabs value={tab} onValueChange={value => setTab(String(value))} className="flex min-w-0 flex-col gap-5">
     <TabsList variant="line" aria-label="Editor del sitio" className="w-full"><TabsTrigger value="sections" className="flex-1 px-1">Secciones</TabsTrigger><TabsTrigger value="brand" className="flex-1 px-1">Marca</TabsTrigger><TabsTrigger value="settings" className="flex-1 px-1">Ajustes</TabsTrigger></TabsList>
     <TabsContent value="sections"><SectionList editor={editor} controller={controller} onSelect={id => { select(id); setSectionsOpen(false); if (!desktop) setPropertiesOpen(true); }} onDelete={removeBlock} onReorder={reorder} onAdd={() => { addTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setSectionsOpen(false); setLibrary(true); }} /></TabsContent>
     <TabsContent value="brand"><BrandSettings theme={editor.draft.theme} onChange={theme => controller.dispatch({ type: "theme", theme })} /></TabsContent>
     <TabsContent value="settings" className="px-1 py-1 pr-3"><SiteSettings draft={editor.draft} savedSlug={editor.lastSaved.slug} slugError={editor.fieldErrors.find(error => error.field === "slug" && !error.blockId)} company={preview.company} onSlug={slug => controller.dispatch({ type: "slug", slug })} onSeo={seo => controller.dispatch({ type: "seo", seo })} /></TabsContent>
   </Tabs>;
-  return <TooltipProvider><SectionDragPreviewProvider><div ref={workspace.ref} data-editor-workspace="" onBlur={() => controller.checkpoint()} style={{ height: workspace.height }} className="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-hidden">
+  return <AreaEditorContext value={areaEditor}><TooltipProvider><SectionDragPreviewProvider><div ref={workspace.ref} data-editor-workspace="" onBlur={() => controller.checkpoint()} style={{ height: workspace.height }} className="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-hidden">
     <header data-editor-region="toolbar" className="flex shrink-0 flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-2"><div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-semibold">{preview.company.name}</h2><Badge variant={published ? unpublishedChanges ? "review" : "success" : "neutral"} dot>{published ? unpublishedChanges ? "Cambios sin publicar" : "Publicado" : "Sin publicar"}</Badge>{published && <a href={`/empresas/${encodeURIComponent(published.slug)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-sm underline underline-offset-4">Ver sitio</a>}</div>{editor.draft.slug ? <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground underline underline-offset-4">{url}</a> : <p className="text-sm text-muted-foreground">{url}</p>}</div>
       <div className="flex flex-wrap items-center gap-3"><HistoryControls canUndo={history.canUndo} canRedo={history.canRedo} onUndo={undo} onRedo={redo} /><SaveStatus status={status} dirty={editor.dirty} onLoadLatest={() => setReload(true)} onRetry={() => { void controller.retry(); }} />{status.kind === "conflict" && <Button variant="link" className="min-h-10" onClick={() => setKeepMine(true)}>Conservar mis cambios</Button>}<Button variant="outline" className="min-h-10" ref={visitorTrigger} onClick={() => setVisitor(true)}><Eye aria-hidden="true" data-icon="inline-start" />Ver como visitante</Button>
@@ -404,7 +414,7 @@ function EditorSession({ controller, role, preview, notice, onLoadSite }: Omit<C
         <PreviewScroll desktop={desktop}>
           <Card className="mx-auto w-full overflow-hidden [--card-spacing:--spacing(2)]" style={{ maxWidth: deviceWidth }} data-device={device}>
             <CardHeader className="border-b"><CardTitle className="flex items-center gap-2"><Lock className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate text-xs text-muted-foreground">{url}</span></CardTitle><CardDescription className="sr-only">Vista privada del borrador</CardDescription></CardHeader>
-            <CardContent className="-mx-(--card-spacing) -mb-(--card-spacing)"><LivePreview editor={editor} preview={preview} viewportWidth={deviceWidth} onSelect={select} onComplete={complete} onUseManualAreas={switchToManualAreas} onScaleChange={setZoom} insertion={insertion} /></CardContent>
+            <CardContent className="-mx-(--card-spacing) -mb-(--card-spacing)"><LivePreview editor={editor} preview={preview} viewportWidth={deviceWidth} onSelect={select} onComplete={complete} onUseManualAreas={switchToManualAreas} onAddArea={addArea} onScaleChange={setZoom} insertion={insertion} /></CardContent>
           </Card>
           <p className="mt-4 text-center text-xs text-muted-foreground">Haz clic en una sección para seleccionarla.</p>
         </PreviewScroll>
@@ -427,5 +437,5 @@ function EditorSession({ controller, role, preview, notice, onLoadSite }: Omit<C
       setPublishConflict(null); setPublication(undefined); setReload(false);
     }} />
     <Dialog open={visitor} onOpenChange={setVisitor}><DialogContent finalFocus={visitorTrigger} className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-6xl"><DialogHeader><DialogTitle>Vista previa pública</DialogTitle><DialogDescription>{!published ? "Solo tu equipo puede ver este borrador. Aún no está publicado." : unpublishedChanges ? "Solo tu equipo puede ver este borrador. Tu sitio publicado todavía no incluye estos cambios." : "Así se ve tu sitio publicado."}</DialogDescription></DialogHeader><div className="min-h-0 overflow-y-auto"><PreviewFrame title="Vista del visitante"><CompanySitePresentation site={editor.draft} {...preview} /></PreviewFrame></div><DialogFooter><DialogClose render={<Button variant="outline" className="min-h-10" />}>Volver al editor</DialogClose></DialogFooter></DialogContent></Dialog>
-  </div></SectionDragPreviewProvider></TooltipProvider>;
+  </div></SectionDragPreviewProvider></TooltipProvider></AreaEditorContext>;
 }

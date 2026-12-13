@@ -19,9 +19,11 @@ function fieldPath(issue: ZodIssue): string {
   if (path[2] !== "content" || typeof path[3] !== "string") return wirePath(block);
   // Item collections (items, area overrides) map to one item field.
   if (path[3] === "items" || path[3] === "overrides") {
-    // A rule on the whole list (manual areas: `not_allowed`, `too_long`) keeps the list path.
-    const listRule = issue.code === "custom" && path.length === 4 && Boolean(issue.params?.wireCode);
-    if (typeof path[4] !== "number" || typeof path[5] !== "string") return path[3] === "items" && !listRule ? wirePath(block) : wirePath(path.slice(0, 4));
+    // A rule on the whole list (manual areas: `not_allowed`, `too_long`) keeps the list path;
+    // one on a whole entry (a null manual area: `required`) keeps the entry path.
+    const wireRule = issue.code === "custom" && Boolean(issue.params?.wireCode);
+    if (wireRule && path.length === 5 && typeof path[4] === "number") return wirePath(path);
+    if (typeof path[4] !== "number" || typeof path[5] !== "string") return path[3] === "items" && !(wireRule && path.length === 4) ? wirePath(block) : wirePath(path.slice(0, 4));
     return wirePath(path.slice(0, 6));
   }
   // Hero collage: one media slot per image.

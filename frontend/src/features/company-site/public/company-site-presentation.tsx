@@ -44,9 +44,10 @@ function BlankSection({ block, onComplete }: { block: SiteBlockV2; onComplete?: 
   return <div data-editor-placeholder="blank"><SectionEmpty icon={blockIcons[block.type]} tone="info" title={<span id={`${anchor(block)}-title`}>{title} todavía no tiene contenido</span>} description={`${description} Completa esta sección para verla en tu sitio.`} primaryAction={onComplete ? { label: "Completar sección", onClick: onComplete } : undefined} /></div>;
 }
 /** Preview clicks select their section. Buttons (carousel arrows, FAQ, pause, area cards) keep
- * working and select it too; the editor's own «Completar sección» acts alone. Links never
- * navigate (the preview frame holds them). */
+ * working and select it too; the editor's own «Completar sección» acts alone. Company links never
+ * navigate (the preview frame holds them); the editor's own links (`target="_top"`) leave the editor. */
 function selectOnClick(event: React.MouseEvent, select: () => void) {
+  if ((event.target as Element | null)?.closest?.("[data-editor-placeholder] a[target='_top']")) return;
   const control = (event.target as Element | null)?.closest?.("button");
   if (control && event.currentTarget.contains(control)) {
     if (!control.closest("[data-editor-placeholder]")) select();
@@ -122,7 +123,7 @@ export function heroSecondaryHref(hero: Extract<SiteBlockV2, { type: "hero" }>, 
 
 /** No reads, server imports or alternate rendering tree: the editor uses this exact page.
  * Editor affordances are opt-in; without onSelectBlock public markup is unchanged. */
-export function CompanySitePresentation({ site, company, jobs, jobsAvailable = true, officeLabels, selectedBlockId, onSelectBlock, onCompleteBlock, onUseManualAreas, dragPreview = null }: CompanySitePresentationProps & { dragPreview?: DragPreview }) {
+export function CompanySitePresentation({ site, company, jobs, jobsAvailable = true, officeLabels, selectedBlockId, onSelectBlock, onCompleteBlock, onUseManualAreas, onAddArea, dragPreview = null }: CompanySitePresentationProps & { dragPreview?: DragPreview }) {
   const previewContainer = useContext(SitePortalContext);
   const [portalRoot, setPortalRoot] = useState<HTMLDivElement | null>(null);
   const [previewRoot, setPreviewRoot] = useState<HTMLDivElement | null>(null);
@@ -182,7 +183,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
         <div data-scrim="" className="absolute inset-0" style={{ backgroundColor: scrimColor(block.style.overlay) }} />
       </div>}
       {onSelectBlock && selectedBlockId === block.id && <Badge data-editor-label="" className={editorStyles.label}>{BLOCK_LIBRARY_V2[block.type].label}</Badge>}
-      <SectionAlignContext value={sectionAlign(block)}><EditorPlaceholderContext value={onSelectBlock ? { block, icon: blockIcons[block.type], onComplete: () => (onCompleteBlock ?? onSelectBlock)(block.id), ...(onUseManualAreas && block.type === "areas" ? { onUseManualAreas: () => onUseManualAreas(block.id) } : {}) } : null}><div className={sectionInnerClass(block.style.spacing)}>{!hasSiteBlockContent(block, jobs) && !(onSelectBlock && hasDraftContent(block)) ? <BlankSection block={block} onComplete={onSelectBlock ? () => (onCompleteBlock ?? onSelectBlock)(block.id) : undefined} /> : block.type === "jobs" && !jobsAvailable ? <StateCard icon={Briefcase} tone="error" title={<span id={`${anchor(block)}-title`}>No pudimos cargar las vacantes</span>} description="La vista previa de las vacantes no está disponible. El contenido del sitio no cambió." /> : <SiteBlockContent block={block} company={company} jobs={jobs} offices={officeLabels} jobsHref={jobsHref} secondaryHref={block.type === "hero" ? heroSecondaryHref(block, blocks) : undefined} />}</div></EditorPlaceholderContext></SectionAlignContext>
+      <SectionAlignContext value={sectionAlign(block)}><EditorPlaceholderContext value={onSelectBlock ? { block, icon: blockIcons[block.type], onComplete: () => (onCompleteBlock ?? onSelectBlock)(block.id), ...(onUseManualAreas && block.type === "areas" ? { onUseManualAreas: () => onUseManualAreas(block.id) } : {}), ...(onAddArea && block.type === "areas" ? { onAddArea: () => onAddArea(block.id) } : {}) } : null}><div className={sectionInnerClass(block.style.spacing)}>{!hasSiteBlockContent(block, jobs) && !(onSelectBlock && hasDraftContent(block)) ? <BlankSection block={block} onComplete={onSelectBlock ? () => (onCompleteBlock ?? onSelectBlock)(block.id) : undefined} /> : block.type === "jobs" && !jobsAvailable ? <StateCard icon={Briefcase} tone="error" title={<span id={`${anchor(block)}-title`}>No pudimos cargar las vacantes</span>} description="La vista previa de las vacantes no está disponible. El contenido del sitio no cambió." /> : <SiteBlockContent block={block} company={company} jobs={jobs} offices={officeLabels} jobsHref={jobsHref} secondaryHref={block.type === "hero" ? heroSecondaryHref(block, blocks) : undefined} />}</div></EditorPlaceholderContext></SectionAlignContext>
     </section></Fragment>;
     })}
     {drop === "" && <DropLine id={dragPreview!.activeId} />}

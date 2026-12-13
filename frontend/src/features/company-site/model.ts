@@ -262,6 +262,8 @@ const oneLook = (area: { icon: unknown; photo: unknown }, ctx: z.RefinementCtx) 
 const uniqueKeys = (areas: { key: string }[], ctx: z.RefinementCtx) => {
   const seen = new Set<string>();
   areas.forEach((area, index) => {
+    // Refinements also run on dirty lists: a null entry is already reported as `required`.
+    if (area === null || typeof area !== "object") return;
     if (seen.has(area.key)) wireIssue(ctx, [index, "key"], "duplicate");
     seen.add(area.key);
   });
@@ -274,13 +276,15 @@ export const AREA_ITEMS_MAX = PROFESSIONAL_AREAS.length;
 export const AREA_DESCRIPTION_MAX = 160;
 /** A manual area: a catalog key (so its card still filters the vacancies), an optional description and exactly one of icon / photo (media kind `gallery`). */
 export const areaItemSchema = z.object({ key: z.enum(PROFESSIONAL_AREAS), description: str(AREA_DESCRIPTION_MAX), icon: iconSchema.nullable().default(null), photo: ref }).strict().superRefine(oneLook);
+/** L7: a null item is `required` at `content.items[k]` (a dirty first stage stops the pipe). */
+const areaItemEntry = z.unknown().superRefine((value, ctx) => { if (value === null) wireIssue(ctx, [], "required"); }).pipe(areaItemSchema);
 export const areasBlockSchema = z.object({ ...common, type: z.literal("areas"), variant: z.enum(["icon_cards", "photo_cards"]), content: z.object({
   title: str(80), intro: str(200),
   // Strict: "", " manual" or "Manual" are invalid; null is kept and an absent source is never added.
   source: z.enum(AREA_SOURCES).nullable().optional(),
   overrides: list(z.array(areaOverrideSchema).max(PROFESSIONAL_AREAS.length)).superRefine(uniqueKeys),
   // Absent stays absent (untouched documents keep their exact shape); null reads as [].
-  items: z.preprocess(value => value === null ? [] : value, z.array(areaItemSchema).superRefine((items, ctx) => {
+  items: z.preprocess(value => value === null ? [] : value, z.array(areaItemEntry).superRefine((items, ctx) => {
     if (items.length > AREA_ITEMS_MAX) wireIssue(ctx, [], "too_long");
     uniqueKeys(items, ctx);
   })).optional(),

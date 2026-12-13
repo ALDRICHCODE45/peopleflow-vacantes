@@ -1,16 +1,16 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
+import { notifyActionResult } from "@/components/feedback/notify";
 import { LayoutGrid, ListRestart } from "lucide-react";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { FieldDescription, FieldError } from "@/components/ui/field";
 import { ChoiceList } from "@/components/ui/choice-list";
-import { PROFESSIONAL_AREA_OPTIONS } from "@/features/jobs/drafts/ui/draft-labels";
 import type { PublicJobItem } from "@/features/jobs/types";
 import type { MappedFieldError } from "../../editor-state";
 import { AREA_DESCRIPTION_MAX, AREA_ITEMS_MAX, areaSource, type AreaSource, type SiteBlockV2 } from "../../model";
-import { DEFAULT_AREA_ICONS, deriveSiteAreas, toManualAreas, toVacancyAreas } from "../../public/site-areas";
+import { addAreaItem, deriveSiteAreas, toManualAreas, toVacancyAreas } from "../../public/site-areas";
 import { fieldMessage, TextField } from "./fields";
 import { ItemList } from "./item-list";
 import { AreaLookFields, areaLabel, AreaOverrides } from "./v2-fields";
@@ -19,11 +19,12 @@ type Areas = Extract<SiteBlockV2, { type: "areas" }>;
 type Content = Areas["content"];
 type Item = NonNullable<Content["items"]>[number];
 
-/** The company's published vacancies, as the preview shows them. The editor provides it;
- * without a provider the form behaves as with no published vacancy. */
-export const AreaJobsContext = createContext<readonly PublicJobItem[]>([]);
-
-const CATALOG_KEYS = PROFESSIONAL_AREA_OPTIONS.map(option => option.value as Item["key"]);
+/** What the areas controls need from the editor: the published vacancies (as the preview
+ * shows them) and the draft's current block, so «Deshacer» restores into the latest content
+ * even after the form unmounted. Without a provider: no published vacancy, local content. */
+export type AreaEditor = { jobs: readonly PublicJobItem[]; current?: (id: string) => SiteBlockV2 | undefined };
+export const AreaEditorContext = createContext<AreaEditor>({ jobs: [] });
+const UNDO_TOAST = "company-site-area-removed";
 const many = (count: number, one: string, other: string) => `${count} ${count === 1 ? one : other}`;
 const LIST_MESSAGES: Partial<Record<string, string>> = {
   too_long: `Puedes tener hasta ${AREA_ITEMS_MAX} áreas.`,
@@ -31,8 +32,19 @@ const LIST_MESSAGES: Partial<Record<string, string>> = {
 };
 
 /** «Tus áreas»: the manual list, in the existing accordion (area, icon or photo, description). */
-function ManualAreas({ block, fieldErrors, onChange }: { block: Areas; fieldErrors: MappedFieldError[]; onChange: (items: Item[]) => void }) {
+function ManualAreas({ block, fieldErrors, reveal, onChange }: { block: Areas; fieldErrors: MappedFieldError[]; reveal?: { item: number; nonce: number } | null; onChange: (items: Item[]) => void }) {
+  const { current } = useContext(AreaEditorContext);
   const items = block.content.items ?? [];
+  const latest = useRef(items); latest.current = items;
+  // «Quitar área» asks nothing: «Deshacer» brings it back, description included, at its place.
+  function removed(item: Item, index: number) {
+    notifyActionResult({ key: UNDO_TOAST, type: "success", title: "Área quitada", description: `${areaLabel(item.key)} ya no está en tu lista.`, action: { title: "Deshacer", onClick: () => {
+      const now = current?.(block.id);
+      const list = now?.type === "areas" ? now.content.items ?? [] : latest.current;
+      if (list.some(entry => entry.key === item.key)) return;
+      onChange([...list.slice(0, index), item, ...list.slice(index)]);
+    } } });
+  }
   const listError = fieldErrors.find(error => error.blockId === block.id && error.field === "content.items");
   const error = (path: string) => {
     const field = `content.items${path}`;
@@ -42,7 +54,6 @@ function ManualAreas({ block, fieldErrors, onChange }: { block: Areas; fieldErro
     }
     return fieldMessage(fieldErrors, block.id, field);
   };
-  const unused = () => CATALOG_KEYS.find(key => !items.some(item => item.key === key));
   return <div className="flex min-w-0 flex-col gap-3">
     <div className="flex flex-col gap-1"><h3 className="text-sm font-medium">Tus áreas</h3><p className="text-sm text-muted-foreground">Al tocar un área en tu sitio, se filtran sus vacantes. Arrastra con la manija o usa ⋯ para ordenarlas.</p></div>
     <ItemList items={items} min={0} max={AREA_ITEMS_MAX} onChange={onChange}
@@ -50,8 +61,9 @@ function ManualAreas({ block, fieldErrors, onChange }: { block: Areas; fieldErro
       limitHint="Ya agregaste todas las áreas del catálogo. Quita una para elegir otra."
       error={listError ? LIST_MESSAGES[listError.code] ?? fieldMessage(fieldErrors, block.id, "content.items") : undefined}
       empty={{ title: "Todavía no agregas áreas", description: "Agrega al menos una para publicar esta sección.", action: "Agregar área", icon: LayoutGrid }}
-      create={(): Item => { const key = unused() ?? CATALOG_KEYS[0]; return { key, description: null, icon: DEFAULT_AREA_ICONS[key], photo: null }; }}
-      summary={item => areaLabel(item.key)}>
+      create={() => addAreaItem(items)} reveal={reveal} onRemoved={removed}
+      names={{ trigger: title => `Editar ${title}`, menu: title => `Más acciones de ${title}`, remove: "Quitar área" }}
+      summary={item => areaLabel(item.key)} detail={item => item.description ?? "Sin descripción"}>
       {(item, index) => <>
         <AreaLookFields item={item} index={index} list={items} error={error} onChange={onChange} catalogIcons keyHelp="Las áreas que ya están en tu lista no aparecen para elegir." />
         <TextField label="Descripción" value={item.description} max={AREA_DESCRIPTION_MAX} multiline description="Opcional. Aparece debajo del nombre del área." error={error(`[${index}].description`)}
@@ -63,8 +75,8 @@ function ManualAreas({ block, fieldErrors, onChange }: { block: Areas; fieldErro
 /** «Áreas de trabajo» areas (design/careers-areas-source/01): where they come from, then the
  * manual list or the optional per-area look. Going to manual loses nothing (overrides become
  * items); going back confirms first, because the backend refuses items in that mode. */
-export function AreasSourceFields({ block, fieldErrors, onContent }: { block: Areas; fieldErrors: MappedFieldError[]; onContent: (content: Content) => void }) {
-  const jobs = useContext(AreaJobsContext);
+export function AreasSourceFields({ block, fieldErrors, reveal, onContent }: { block: Areas; fieldErrors: MappedFieldError[]; reveal?: { item: number; nonce: number } | null; onContent: (content: Content) => void }) {
+  const { jobs } = useContext(AreaEditorContext);
   const [confirming, setConfirming] = useState(false);
   const [carried, setCarried] = useState<number | null>(null);
   const content = block.content;
@@ -96,7 +108,7 @@ export function AreasSourceFields({ block, fieldErrors, onContent }: { block: Ar
     {mixedError && <FieldError>{mixedError}</FieldError>}
     {source === "manual" && carried !== null && carried > 0 && <p role="status" className="text-sm text-muted-foreground">{carried === 1 ? "Pasamos tu área personalizada a la lista. Agrégale una descripción si quieres." : `Pasamos tus ${carried} áreas personalizadas a la lista. Agrégales una descripción si quieres.`}</p>}
     {source === "manual"
-      ? <ManualAreas block={block} fieldErrors={fieldErrors} onChange={next => onContent({ ...content, items: next })} />
+      ? <ManualAreas block={block} fieldErrors={fieldErrors} reveal={reveal} onChange={next => onContent({ ...content, items: next })} />
       : <>
         {derived.length === 0 && <div className="flex flex-col items-start gap-3 rounded-2xl bg-muted p-4">
           <FieldDescription>Hoy esta sección se ve vacía. No tienes vacantes publicadas con un área profesional. Las áreas aparecerán solas cuando publiques una.</FieldDescription>

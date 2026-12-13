@@ -63,3 +63,8 @@ it("maps manual areas to the item field, the list, the source and the overrides 
   expect(issuesOf(v2Draft({}, [areas({ source: "Manual" })]), true))
     .toEqual([{ field: "blocks[2].content.source", code: "invalid" }]);
 });
+it("a null manual area maps to required on its item, like the backend", () => {
+  const id = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d12";
+  const areas = { id, type: "areas", variant: "icon_cards", hidden: false, content: { title: null, intro: null, overrides: [], source: "manual", items: [{ key: "product", description: null, icon: "heart", photo: null }, null] } };
+  expect(issuesOf(v2Draft({}, [areas]), true)).toEqual([{ field: "blocks[2].content.items[1]", code: "required" }]);
+});

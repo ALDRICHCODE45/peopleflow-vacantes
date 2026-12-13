@@ -416,6 +416,25 @@ describe("new section types", () => {
     expect(within(jobsSection).getByRole("button", { name: "Quitar filtro Área: Logística y transporte" })).toBeVisible();
     expect(within(jobsSection).queryByText("Vacante 2")).toBeNull();
   });
+  it("photo cards never stack text over the icon: without a photo the icon sits in the flow, and cards grow with their description", () => {
+    const description = "Cuidamos la experiencia de cada persona, desde su primera entrevista hasta su crecimiento, con programas todo el año.";
+    const items = [{ key: "human_resources", description, icon: "users", photo: null }, { key: "legal", description, icon: null, photo: image }];
+    for (const editor of [false, true]) {
+      const element = section(draw(site(block("areas", { variant: "photo_cards", content: { title: "Áreas", source: "manual", items } })), [], editor));
+      const [plain, photo] = within(element).getAllByRole("button", { name: /Recursos humanos|Legal/ });
+      // Same in light and dark palettes: the copy uses the site's foreground tokens, never a fixed colour.
+      expect(plain.querySelector("[data-area-icon]")).not.toBeNull();
+      expect(plain.querySelector("[data-photo-placeholder] svg.lucide-users")).toBeNull();
+      expect(plain.querySelector("[data-area-description]")).toHaveClass("text-muted-foreground");
+      expect(plain).toHaveClass("min-h-fit");
+      expect(photo).toHaveAttribute("data-site-surface", "scrim");
+      expect(photo.querySelector("[data-area-icon]")).toBeNull();
+      expect(photo.querySelector("[data-area-description]")).not.toHaveClass("text-muted-foreground");
+      expect(photo).toHaveClass("min-h-fit");
+      if (editor) expect(plain.querySelector("[data-photo-placeholder]")).toHaveTextContent("Agrega una foto");
+      cleanup();
+    }
+  });
   it("manual areas show on the public page even without any published vacancy; an empty manual list is omitted", () => {
     const manual = (items: unknown[]) => block("areas", { content: { title: "Encuentra tu lugar", source: "manual", items } });
     expect(section(draw(site(manual([{ key: "legal", description: null, icon: "scale", photo: null }])), []))).toHaveTextContent("Sin vacantes por ahora");

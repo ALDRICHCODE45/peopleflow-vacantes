@@ -112,11 +112,11 @@ describe("«Completar sección» (L11)", () => {
     expect(within(draw(areas).section!).queryByRole("button", { name: "Completar sección" })).toBeNull();
   });
   it("areas empty states: from the vacancies it suggests the manual source; manual asks for the first area", () => {
-    const manual = vi.fn(); const complete = vi.fn();
+    const manual = vi.fn(); const complete = vi.fn(); const addArea = vi.fn();
     const data = publishedFixture();
     const drawAreas = (target: SiteBlockV2) => {
       const site = { ...data.site, blocks: [...data.site.blocks.slice(0, 1), target, ...data.site.blocks.slice(1)] } as typeof data.site;
-      const view = render(<CompanySitePresentation site={site} company={data.company} jobs={[]} officeLabels={new Map()} selectedBlockId={target.id} onSelectBlock={vi.fn()} onCompleteBlock={complete} onUseManualAreas={manual} />);
+      const view = render(<CompanySitePresentation site={site} company={data.company} jobs={[]} officeLabels={new Map()} selectedBlockId={target.id} onSelectBlock={vi.fn()} onCompleteBlock={complete} onUseManualAreas={manual} onAddArea={addArea} />);
       return { ...view, section: view.container.querySelector<HTMLElement>(`#bloque-${target.id}`)! };
     };
     const fromJobs = block("areas", "icon_cards", { title: "Encuentra tu lugar" });
@@ -124,13 +124,20 @@ describe("«Completar sección» (L11)", () => {
     expect(view.section).toHaveTextContent("Esta sección toma las áreas de tus vacantes publicadas. Publica una vacante con área profesional o ingresa tus áreas manualmente.");
     fireEvent.click(within(view.section).getByRole("button", { name: "Ingresar áreas manualmente" }));
     expect(manual).toHaveBeenCalledExactlyOnceWith(fromJobs.id);
+    // A real link out of the preview iframe (to the top window), never swallowed by the preview's click guard.
+    const vacancies = within(view.section).getByRole("link", { name: "Ir a mis vacantes" });
+    expect(vacancies).toHaveAttribute("href", "/empresa/vacantes");
+    expect(vacancies).toHaveAttribute("target", "_top");
+    expect(fireEvent.click(vacancies)).toBe(true);
     view.unmount();
     const empty = block("areas", "icon_cards", { title: "Encuentra tu lugar", source: "manual", items: [] });
     view = drawAreas(empty);
     expect(view.section).toHaveTextContent("Agrega las áreas de tu empresa");
     expect(view.section).toHaveTextContent("Necesitas al menos una para publicar.");
     fireEvent.click(within(view.section).getByRole("button", { name: "Agregar área" }));
-    expect(complete).toHaveBeenCalledExactlyOnceWith(empty.id);
+    expect(addArea).toHaveBeenCalledExactlyOnceWith(empty.id);
+    expect(complete).not.toHaveBeenCalled();
+    expect(within(view.section).queryByRole("link", { name: "Ir a mis vacantes" })).toBeNull();
     expect(within(view.section).queryByRole("button", { name: "Ingresar áreas manualmente" })).toBeNull();
   });
   it("without onCompleteBlock the button still selects the section (exactly once)", () => {

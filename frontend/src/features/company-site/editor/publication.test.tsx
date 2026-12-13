@@ -2,7 +2,7 @@ import "./browser-platform.test-support";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { SitePublication } from "@/features/company-site/editor/publication";
+import { checklistCopy, SitePublication } from "@/features/company-site/editor/publication";
 import { createAutosave, type AutosaveController } from "../autosave";
 import { defaultBlockV2 as defaultBlock, defaultSiteDraft } from "../defaults";
 import type { SiteResult, SiteState } from "../api/model";
@@ -169,4 +169,12 @@ it("unpublishes only after its own confirmation", async () => {
   await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Despublicar sitio" })));
   expect(unpublishSiteAction).toHaveBeenCalledOnce(); expect(onState).toHaveBeenCalledWith(expect.objectContaining({ published: null }));
   expect(screen.getByRole("status")).toHaveTextContent("Sitio despublicado");
+});
+it("an incomplete manual «Áreas de trabajo» says what to do (D6); other sections keep «Completa …»", () => {
+  const areas = defaultBlock("areas");
+  const manual = { ...areas, content: { ...areas.content, title: "Áreas", source: "manual", items: [] } } as typeof areas;
+  expect(checklistCopy({ code: "block_incomplete", field: "blocks[2]" }, manual)).toEqual({ label: "Áreas de trabajo", description: "Agrega al menos un área o toma las áreas de tus vacantes." });
+  expect(checklistCopy({ code: "block_incomplete", field: "blocks[2]" }, { ...manual, content: { ...manual.content, title: null } } as typeof areas)).toEqual({ label: "Completa Áreas de trabajo" });
+  expect(checklistCopy({ code: "block_incomplete", field: "blocks[2]" }, areas)).toEqual({ label: "Completa Áreas de trabajo" });
+  expect(checklistCopy({ code: "slug_missing", field: "slug" }, undefined)).toEqual({ label: "Elige la dirección pública" });
 });
