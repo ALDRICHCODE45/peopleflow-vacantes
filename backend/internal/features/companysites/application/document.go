@@ -60,7 +60,7 @@ var rules = map[string]blockRule{
 	// Sections v2 (contract §2.3).
 	"team":       {variants: []string{"grid", "portraits"}, strings: map[string]int{"title": 80, "intro": 200}, itemStrings: map[string]int{"name": 80, "role": 80}, itemSpecial: []string{"photo", "consent"}, maximum: 12, minimum: 1, required: []string{"name", "consent"}},
 	"logos":      {variants: []string{"strip", "grid"}, strings: map[string]int{"title": 80}, itemStrings: map[string]int{"name": 80, "caption": 80}, itemSpecial: []string{"image"}, maximum: 12, minimum: 1, required: []string{"name", "image"}},
-	"areas":      {variants: []string{"icon_cards", "photo_cards"}, strings: map[string]int{"title": 80, "intro": 200}, special: []string{"overrides"}},
+	"areas":      {variants: []string{"icon_cards", "photo_cards"}, strings: map[string]int{"title": 80, "intro": 200}, special: []string{"source", "overrides", "items"}},
 	"talent_cta": {variants: []string{"banner", "split"}, strings: map[string]int{"title": 80, "text": 240, "button_label": 24}},
 }
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
@@ -224,7 +224,10 @@ func (v *validator) content(m map[string]any, p, kind string, limits map[string]
 		case "video_url":
 			v.videoURL(m, k, p)
 		case "overrides":
-			v.areaOverrides(m, p)
+			// Areas: `source` picks `overrides` (vacancies) or `items` (manual).
+			v.areaContent(m, p)
+		case "source", "items":
+			// Validated together with `overrides` by areaContent.
 		case "icon":
 			v.enum(m, k, p, icons, true)
 		case "emoji":
@@ -478,9 +481,13 @@ func PublishIssues(doc *Document, companyLogo, companyName bool) []Issue {
 			complete = strings.TrimSpace(doc.StoryPlain[p+".content"]) != ""
 		case "video":
 			complete = c["video"] != nil
-		case "closing", "areas", "talent_cta":
-			// Areas are derived from published vacancies; overrides never block.
+		case "closing", "talent_cta":
 			complete = text(c, "title") != ""
+		case "areas":
+			// Vacancies mode derives the areas from published vacancies and
+			// overrides never block; manual mode needs at least one item.
+			items, _ := c["items"].([]any)
+			complete = text(c, "title") != "" && (text(c, "source") != AreasSourceManual || len(items) > 0)
 		default:
 			items, _ := c["items"].([]any)
 			complete = len(items) >= rule.minimum && len(items) <= rule.maximum

@@ -199,7 +199,7 @@ YouTube id `^[A-Za-z0-9_-]{11}$`, Vimeo id `^\d{1,12}$`. Anything else → `inva
 | --- | --- | --- |
 | `team` («Equipo / Líderes») | `grid`, `portraits` | `title` ≤ 80, `intro` ≤ 200, `items` 0–12 × {`name` ≤ 80, `role` ≤ 80, `photo` media ref (kind `portrait`) nullable, `consent` boolean} |
 | `logos` («Logos / Reconocimientos») | `strip`, `grid` | `title` ≤ 80, `items` 0–12 × {`name` ≤ 80, `image` media ref (kind `logo`) nullable, `caption` ≤ 80} |
-| `areas` («Áreas de trabajo») | `icon_cards`, `photo_cards` | `title` ≤ 80, `intro` ≤ 200, `overrides` 0–16 × {`key`, `icon`, `photo` media ref (kind `gallery`)} |
+| `areas` («Áreas de trabajo») | `icon_cards`, `photo_cards` | `title` ≤ 80, `intro` ≤ 200, `source` (`"vacancies"` \| `"manual"`, optional), `overrides` 0–16 × {`key`, `icon`, `photo` media ref (kind `gallery`)} (vacancies mode), `items` 0–16 × {`key`, `description` ≤ 160, `icon`, `photo` media ref (kind `gallery`)} (manual mode) |
 | `talent_cta` («Llamado a talento») | `banner`, `split` | `title` ≤ 80, `text` ≤ 240, `button_label` ≤ 24 (blank → `null`; presentation falls back to «Dejar mi CV») |
 
 ```json
@@ -213,6 +213,10 @@ YouTube id `^[A-Za-z0-9_-]{11}$`, Vimeo id `^\d{1,12}$`. Anything else → `inva
   "content": { "title": "Áreas", "intro": null,
     "overrides": [ { "key": "logistics_transport", "icon": null, "photo": { "media_id": "uuid" } },
                    { "key": "legal", "icon": "scale", "photo": null } ] } }
+{ "id": "uuid", "type": "areas", "variant": "icon_cards", "hidden": false,
+  "content": { "title": "Áreas", "intro": null, "source": "manual", "overrides": [],
+    "items": [ { "key": "engineering", "description": "Construimos el producto", "icon": null, "photo": { "media_id": "uuid" } },
+               { "key": "legal", "description": null, "icon": "scale", "photo": null } ] } }
 { "id": "uuid", "type": "talent_cta", "variant": "banner", "hidden": false,
   "content": { "title": "¿No hay vacante para ti?", "text": "Déjanos tu CV", "button_label": "Dejar mi CV" } }
 ```
@@ -225,6 +229,18 @@ YouTube id `^[A-Za-z0-9_-]{11}$`, Vimeo id `^\d{1,12}$`. Anything else → `inva
   `education_training`, `legal`, `construction_maintenance`, `tourism_hospitality_gastronomy`); `icon` is the §2.1
   icon enum; exactly one of `icon` / `photo` is non-null. Unlike `values`/`benefits` decorations this is enforced on
   every PUT (no legacy data exists).
+- `areas.source` picks the mode. Absent or `null` means `"vacancies"` (the behavior above); a missing `source` is never
+  added on save or read, so stored documents and old clients are unchanged, and `null` is kept as sent. Any other value
+  (including `""`, other casing or a non-string) → `invalid`.
+  - **Vacancies mode** keeps the `overrides` rules exactly. `items` must be empty: absent stays absent, `null` reads as
+    `[]`, a non-empty list → `p.content.items` `not_allowed`.
+  - **Manual mode** (`"manual"`): the company lists its areas itself in `items`, independent of published vacancies.
+    Each item is exactly {`key`, `description`, `icon`, `photo`}: `key` as in overrides (catalog literal, unique within
+    the block), `description` optional text ≤ 160 under the same rules as the block's other strings (trimmed, blank →
+    `null`), exactly one of `icon` (§2.1 enum) / `photo` (kind `gallery`). Absent or `null` `items` reads as `[]`;
+    missing item keys read as `null`. `overrides` must be empty: absent or `null` reads as `[]`, a non-empty list →
+    `p.content.overrides` `not_allowed`.
+  - Public read serves the stored `content` (with `source` and `items`) as is.
 - `talent_cta` is accepted and publishable; its form ships with slice C (until then the editor does not offer it).
 
 **Validation errors** (400 `validation_error`, nothing written; `p = blocks[i]`):
@@ -241,11 +257,19 @@ YouTube id `^[A-Za-z0-9_-]{11}$`, Vimeo id `^\d{1,12}$`. Anything else → `inva
 | `secondary_target` malformed, unknown or the hero itself | `p.content.secondary_target` | `invalid` |
 | `images` not a list / over 3 / null item / not this company's `gallery` media | `p.content.images` / `p.content.images` / `p.content.images[k]` / `p.content.images[k]` | `invalid` / `too_long` / `required` / `invalid` |
 | `video_url` not a supported URL / over 500 | `p.content.items[j].video_url` | `invalid` / `too_long` |
-| team/logos list over 12, overrides over 16 | `p.content.items` / `p.content.overrides` | `too_long` |
+| team/logos list over 12, overrides over 16, areas items over 16 | `p.content.items` / `p.content.overrides` | `too_long` |
 | team photo not `portrait`, logo image not `logo`, override photo not `gallery` (or foreign) | the ref's field | `invalid` |
 | override `key` missing / outside the catalog / repeated | `p.content.overrides[k].key` | `required` / `invalid` / `duplicate` |
 | override with both `icon` and `photo` / neither | `p.content.overrides[k].photo` / `p.content.overrides[k].icon` | `not_allowed` / `required` |
 | unknown icon in an override | `p.content.overrides[k].icon` | `invalid` |
+| areas `source` other than `"vacancies"` / `"manual"` / `null` | `p.content.source` | `invalid` |
+| areas `items` / `overrides` not a list | `p.content.items` / `p.content.overrides` | `invalid` |
+| non-empty `items` in vacancies mode (absent/`null` source too) / non-empty `overrides` in manual mode | `p.content.items` / `p.content.overrides` | `not_allowed` |
+| manual item null / unknown key in it | `p.content.items[k]` / `p.content.items[k].<key>` | `required` / `unknown_key` |
+| manual item `key` missing / outside the catalog / repeated | `p.content.items[k].key` | `required` / `invalid` / `duplicate` |
+| manual item `description` over 160 / not a string | `p.content.items[k].description` | `too_long` / `invalid` |
+| manual item with both `icon` and `photo` / neither | `p.content.items[k].photo` / `p.content.items[k].icon` | `not_allowed` / `required` |
+| manual item unknown icon / photo malformed, foreign or not `gallery` | `p.content.items[k].icon` / `p.content.items[k].photo` (`.media_id` if malformed) | `invalid` |
 | string limits above | the string's field | `too_long` |
 
 **Publish requirements and issues** (422 `publish_blocked`, visible blocks only):
@@ -254,7 +278,8 @@ YouTube id `^[A-Za-z0-9_-]{11}$`, Vimeo id `^\d{1,12}$`. Anything else → `inva
 | --- | --- | --- |
 | `team` | `block_incomplete` unless 1–12 items, each `name` and `consent: true` (photo optional) | `blocks[i]` |
 | `logos` | `block_incomplete` unless 1–12 items, each `name` and `image` | `blocks[i]` |
-| `areas` | `block_incomplete` unless `title` (overrides never block) | `blocks[i]` |
+| `areas` (vacancies mode: `source` absent, `null` or `"vacancies"`) | `block_incomplete` unless `title` (overrides never block) | `blocks[i]` |
+| `areas` (manual mode) | `block_incomplete` unless `title` and at least one item | `blocks[i]` |
 | `talent_cta` | `block_incomplete` unless `title` | `blocks[i]` |
 | hero `background_loop` without `background_video` or `cover` (§2.4; before slice B: always) | `hero_video_missing` | `blocks[i]` |
 | hero `collage` with fewer than 2 `images` (absent = `[]`) | `hero_collage_images_missing` | `blocks[i]` |

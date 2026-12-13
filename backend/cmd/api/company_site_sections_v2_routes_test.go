@@ -250,6 +250,13 @@ func TestCompanySiteSectionsV2ValidationErrors(t *testing.T) {
 	override := func(doc map[string]any, j int) map[string]any {
 		return contentAt(doc, 9)["overrides"].([]any)[j].(map[string]any)
 	}
+	// manual switches the areas block to manual mode with two valid items.
+	manual := func(doc map[string]any, s *siteV2Store) []any {
+		c := contentAt(doc, 9)
+		items := []any{map[string]any{"key": "engineering", "photo": siteV2Media(s, "gallery"), "description": "Construimos el producto"}, map[string]any{"key": "legal", "icon": "scale"}}
+		c["source"], c["items"], c["overrides"] = "manual", items, []any{}
+		return items
+	}
 	for _, tt := range []struct {
 		name        string
 		change      mutate
@@ -306,6 +313,26 @@ func TestCompanySiteSectionsV2ValidationErrors(t *testing.T) {
 		{"area neither", func(d map[string]any, _ *siteV2Store) { delete(override(d, 0), "photo") }, "blocks[9].content.overrides[0].icon", "required"},
 		{"area bad icon", func(d map[string]any, _ *siteV2Store) { override(d, 1)["icon"] = "rocket-ship" }, "blocks[9].content.overrides[1].icon", "invalid"},
 		{"area photo kind", func(d map[string]any, s *siteV2Store) { override(d, 0)["photo"] = siteV2Media(s, "portrait") }, "blocks[9].content.overrides[0].photo", "invalid"},
+		{"area source", func(d map[string]any, _ *siteV2Store) { contentAt(d, 9)["source"] = "catalog" }, "blocks[9].content.source", "invalid"},
+		{"area items in vacancies mode", func(d map[string]any, _ *siteV2Store) {
+			contentAt(d, 9)["items"] = []any{map[string]any{"key": "legal", "icon": "scale"}}
+		}, "blocks[9].content.items", "not_allowed"},
+		{"area manual overrides", func(d map[string]any, s *siteV2Store) {
+			manual(d, s)
+			contentAt(d, 9)["overrides"] = []any{map[string]any{"key": "legal", "icon": "scale"}}
+		}, "blocks[9].content.overrides", "not_allowed"},
+		{"area manual description", func(d map[string]any, s *siteV2Store) {
+			manual(d, s)[0].(map[string]any)["description"] = strings.Repeat("a", 161)
+		}, "blocks[9].content.items[0].description", "too_long"},
+		{"area manual missing key", func(d map[string]any, s *siteV2Store) { delete(manual(d, s)[1].(map[string]any), "key") }, "blocks[9].content.items[1].key", "required"},
+		{"area manual unknown key", func(d map[string]any, s *siteV2Store) { manual(d, s)[1].(map[string]any)["key"] = "space" }, "blocks[9].content.items[1].key", "invalid"},
+		{"area manual duplicate", func(d map[string]any, s *siteV2Store) { manual(d, s)[1].(map[string]any)["key"] = "engineering" }, "blocks[9].content.items[1].key", "duplicate"},
+		{"area manual both", func(d map[string]any, s *siteV2Store) { manual(d, s)[0].(map[string]any)["icon"] = "heart" }, "blocks[9].content.items[0].photo", "not_allowed"},
+		{"area manual neither", func(d map[string]any, s *siteV2Store) { delete(manual(d, s)[1].(map[string]any), "icon") }, "blocks[9].content.items[1].icon", "required"},
+		{"area manual photo kind", func(d map[string]any, s *siteV2Store) {
+			manual(d, s)[0].(map[string]any)["photo"] = siteV2Media(s, "portrait")
+		}, "blocks[9].content.items[0].photo", "invalid"},
+		{"area manual unknown field", func(d map[string]any, s *siteV2Store) { manual(d, s)[1].(map[string]any)["title"] = "x" }, "blocks[9].content.items[1].title", "unknown_key"},
 		{"talent button", func(d map[string]any, _ *siteV2Store) { contentAt(d, 10)["button_label"] = strings.Repeat("a", 25) }, "blocks[10].content.button_label", "too_long"},
 		{"talent unknown", func(d map[string]any, _ *siteV2Store) { contentAt(d, 10)["form"] = true }, "blocks[10].content.form", "unknown_key"},
 	} {
@@ -358,6 +385,18 @@ func TestCompanySiteSectionsV2PublishIssues(t *testing.T) {
 		{"areas without title", func(d map[string]any) {
 			d["blocks"].([]any)[9].(map[string]any)["content"].(map[string]any)["title"] = nil
 		}, `[{"code":"block_incomplete","field":"blocks[9]"}]`},
+		{"areas manual without items", func(d map[string]any) {
+			c := d["blocks"].([]any)[9].(map[string]any)["content"].(map[string]any)
+			c["source"], c["overrides"] = "manual", nil
+		}, `[{"code":"block_incomplete","field":"blocks[9]"}]`},
+		{"areas manual with an item", func(d map[string]any) {
+			c := d["blocks"].([]any)[9].(map[string]any)["content"].(map[string]any)
+			c["source"], c["overrides"], c["items"] = "manual", nil, []any{map[string]any{"key": "legal", "icon": "scale"}}
+		}, ``},
+		{"areas vacancies without overrides", func(d map[string]any) {
+			c := d["blocks"].([]any)[9].(map[string]any)["content"].(map[string]any)
+			c["source"], c["overrides"] = "vacancies", nil
+		}, ``},
 		{"talent without title", func(d map[string]any) {
 			d["blocks"].([]any)[10].(map[string]any)["content"].(map[string]any)["title"] = " "
 		}, `[{"code":"block_incomplete","field":"blocks[10]"}]`},
@@ -416,6 +455,55 @@ func TestCompanySiteSectionsV2StoredV1Document(t *testing.T) {
 	}
 	if w := do("POST", "/v2/me/company/site/publish", "", `"4"`); w.Code != 200 || string(store.published) != stored {
 		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+// Areas manual mode (odd/tasks/site-areas-manual.md): `source` and `items`
+// round-trip as sent, echo back as a no-op and publish; absent stays absent.
+func TestCompanySiteAreasManualSaveReadPublish(t *testing.T) {
+	store := &siteV2Store{t: t, draft: app.DefaultDocument(), version: 1, media: map[string]string{}}
+	do := newSiteV2Router(t, store)
+	doc := siteV2Complete(store)
+	photo := siteV2Media(store, "gallery")
+	areas := doc["blocks"].([]any)[9].(map[string]any)
+	areas["content"] = map[string]any{"title": "Áreas", "source": "manual", "items": []any{
+		map[string]any{"key": "engineering", "photo": photo, "description": " Construimos el producto "},
+		map[string]any{"key": "legal", "icon": "scale"},
+	}}
+	saved := siteV2Draft(t, do("PUT", "/v2/me/company/site/draft", siteV2Body(t, doc), `"1"`))
+	want := map[string]any{"title": "Áreas", "intro": nil, "source": "manual", "overrides": []any{}, "items": []any{
+		map[string]any{"key": "engineering", "photo": photo, "icon": nil, "description": "Construimos el producto"},
+		map[string]any{"key": "legal", "photo": nil, "icon": "scale", "description": nil},
+	}}
+	if got := saved["blocks"].([]any)[9].(map[string]any)["content"]; !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	if read := siteV2Draft(t, do("GET", "/v2/me/company/site", "", "")); !reflect.DeepEqual(read, saved) {
+		t.Fatal("read differs from save")
+	}
+	if w := do("PUT", "/v2/me/company/site/draft", siteV2Body(t, saved), `"2"`); w.Code != 200 || w.Header().Get("ETag") != `"2"` || store.saves != 1 {
+		t.Fatalf("%d %s saves=%d", w.Code, w.Header(), store.saves)
+	}
+	if w := do("POST", "/v2/me/company/site/publish", "", `"2"`); w.Code != 200 || store.published == nil {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var published map[string]any
+	if err := json.Unmarshal(store.published, &published); err != nil {
+		t.Fatal(err)
+	}
+	if got := published["blocks"].([]any)[9].(map[string]any)["content"]; !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	// The complete document (no `source`) never gains one.
+	store = &siteV2Store{t: t, draft: app.DefaultDocument(), version: 1, media: map[string]string{}}
+	do = newSiteV2Router(t, store)
+	saved = siteV2Draft(t, do("PUT", "/v2/me/company/site/draft", siteV2Body(t, siteV2Complete(store)), `"1"`))
+	c := saved["blocks"].([]any)[9].(map[string]any)["content"].(map[string]any)
+	if _, exists := c["source"]; exists {
+		t.Fatal(c)
+	}
+	if _, exists := c["items"]; exists {
+		t.Fatal(c)
 	}
 }
 
