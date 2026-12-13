@@ -27,8 +27,8 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
 | T2 Sync `design/system.md` + `design/system.html` with the current sources | S4 | worker | (T2 commit) |
 | T3 Design directions: logo card (and areas source choice) with UX research; user picks | S1, S3, S4 | parent design + canvas | |
 | T4 Remove «Nuevo» badges | S2 | worker, test-first; related 1745 pass, typecheck, eslint green | (T4 commit) |
-| T5 Areas: manual or from published vacancies — implements `careers-areas-source/01` | S1, L6, L7, L11 | worker, test-first | |
-| T6 Implement the chosen logo design — `company-logo-settings/02` + square logo tile | S3, L11 | worker, test-first | |
+| T5 Areas: manual or from published vacancies — implements `careers-areas-source/01` | S1, L6, L7, L11 | worker, test-first; related 1838 pass, typecheck, eslint green | c7e1979a, f6bbd0dc |
+| T6 Implement the chosen logo design — `company-logo-settings/02` + square logo tile | S3, L11 | worker, test-first; related 881 + 582 pass, typecheck, eslint green | 3a550821 (+ gaps follow-up) |
 | T7 Playwright walkthrough with user actions and edge cases (desktop + mobile, light/dark) | S4 | verify | |
 
 ## Log
@@ -109,3 +109,12 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   copy points to «la persona dueña de la cuenta» (existing wording); paste (Ctrl+V) and dropping on the sheet are in;
   crop stays optional (free crop as today, no presets); removing the logo asks for confirmation and, when the site is
   published, says the site stays online but cannot be published again until a logo is set (to confirm with backend).
+- **L12** (backend) removing the logo keeps the site published; the public read builds `company` live and returns
+  `"logo_url": null`; only republishing is blocked (`company_logo_missing`). Confirmation copy: «Tu sitio seguirá
+  publicado sin logo, pero no podrás volver a publicar cambios hasta que subas uno nuevo.» Bug found: the public site
+  schema `frontend/src/features/company-site/public/schema.ts:17` (and `api/company-profile.ts`) rejects null, so a
+  published site would fail to render after removing the logo — fixed inside T5 (nullable + initials fallback).
+- **L13** (talento session, owner's decision relayed) add a same-tab link «Deja tu CV en la base de talento» in the
+  candidate footer «Tu perfil» column, the candidate dashboard visitor card (secondary link like «¿Eres empresa?
+  Publica vacantes») and optionally the /candidatos navbar, URL from `NEXT_PUBLIC_TALENT_URL` (staging
+  https://talento.staging.peopleflow.tech; prod undefined), hidden when unset. Separate task after this feature.

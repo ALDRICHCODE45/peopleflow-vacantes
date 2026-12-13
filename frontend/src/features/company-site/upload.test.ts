@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { uploadMedia } from "@/features/company-site/upload";
+import { mediaFailureMessage, uploadMedia, uploadMediaMultipart } from "@/features/company-site/upload";
 import { FakeXhr, stubDirectUpload } from "@/features/company-site/direct-upload.fixture";
 afterEach(() => vi.unstubAllGlobals());
 const file = () => new File(["image"], "photo.png", { type: "image/png" });
@@ -170,5 +170,23 @@ describe("multipart fallback (local disk storage or the bucket CORS not applied 
     stub.answer(CREATE, answer());
     stub.answer(LEGACY, json({ code: "image_too_small" }, 422));
     expect(await uploadMedia("cover", file())).toEqual({ ok: false, message: "La imagen es demasiado pequeña. Usa al menos 200 px por lado." });
+  });
+});
+
+describe("multipart only (callers that already tried the direct upload)", () => {
+  it("posts once to the multipart route, never the direct-upload create or a PUT", async () => {
+    stub.answer(LEGACY, json(data, 201));
+    expect(await uploadMediaMultipart("cover", file())).toEqual({ ok: true, data });
+    expect(stub.calls()).toEqual([LEGACY]);
+    expect(FakeXhr.all).toHaveLength(0);
+  });
+  it("prevalidates and maps failures like uploadMedia, with the logo copy for logos", async () => {
+    expect(await uploadMediaMultipart("logo", new File(["x"], "a.jpg", { type: "image/jpeg" }))).toEqual({ ok: false, message: "Usa un logo PNG o WebP. Así conserva su fondo transparente." });
+    expect(fetch).not.toHaveBeenCalled();
+    stub.answer(LEGACY, json({ code: "image_too_small" }, 422));
+    expect(await uploadMediaMultipart("logo", file())).toEqual({ ok: false, message: "El logo es demasiado pequeño. Usa al menos 64 px por lado." });
+    stub.answer(LEGACY, new Error("offline"));
+    expect(await uploadMediaMultipart("logo", file())).toEqual({ ok: false, message: UNCERTAIN });
+    expect(mediaFailureMessage("cover", 422, { code: "video_too_long" })).toBe(UNCERTAIN);
   });
 });

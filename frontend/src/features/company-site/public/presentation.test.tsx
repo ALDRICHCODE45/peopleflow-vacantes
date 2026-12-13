@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import "@testing-library/jest-dom/vitest";
 import { CompanySitePage } from "./company-site-page";
@@ -155,10 +155,26 @@ it("loads preview jobs with honest availability instead of treating a failed cat
   expect(screen.getByText("No pudimos cargar las vacantes")).toBeVisible();
   expect(screen.queryByText("Por ahora no hay vacantes abiertas")).toBeNull();
 });
+it("shows the company logo whole in the shared square tile, on a light plate also in dark mode (L11)", () => {
+  // Base UI preloads the logo with `new Image()`: decoded at once here.
+  vi.stubGlobal("Image", class { complete = true; naturalWidth = 1; });
+  try {
+    const data = publishedFixture();
+    render(<CompanySitePresentation site={data.site} company={data.company} jobs={[]} officeLabels={new Map()} />);
+    const header = document.querySelector("header")!;
+    const tile = header.querySelector("[data-company-logo-tile]")!;
+    expect(tile).toHaveAttribute("data-size", "header");
+    expect(tile.className).not.toMatch(/rounded-full/);
+    const image = within(header as HTMLElement).getByRole("img", { name: "Logo de Nexo" });
+    expect(image).toHaveAttribute("src", data.company.logo_url);
+    expect(image).toHaveClass("object-contain", "bg-white");
+  } finally { vi.unstubAllGlobals(); }
+});
 it("a published site whose logo was removed (logo_url: null) shows the company initial instead of an image", () => {
   const data = publishedFixture();
   render(<CompanySitePresentation site={data.site} company={{ ...data.company, logo_url: null }} jobs={[]} officeLabels={new Map()} />);
   const header = document.querySelector("header")!;
   expect(header.querySelector("img")).toBeNull();
   expect(header).toHaveTextContent(/^N\s*Nexo/);
+  expect(header.querySelector("[data-company-logo-tile]")).not.toBeNull();
 });

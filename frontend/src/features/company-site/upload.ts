@@ -12,8 +12,8 @@ const LOGO_MESSAGES: Record<string, string> = {
 const VIDEO_CODES: readonly (string | undefined)[] = [HERO_VIDEO_ERROR_CODES.duration, HERO_VIDEO_ERROR_CODES.unreadable];
 /** Same budget as the multipart image upload, for each step of the direct upload. */
 const IMAGE_TIMEOUT_MS = 60_000;
-/** Logos answer with their own limits (PNG/WebP, 64 px); every other code keeps the shared copy. */
-function messageFor(kind: MediaKindV2, status: number, value: unknown): string {
+/** Logos answer with their own limits (PNG/WebP, 64 px); every other code keeps the shared copy. Never backend text. */
+export function mediaFailureMessage(kind: MediaKindV2, status: number, value: unknown): string {
   if (VIDEO_CODES.includes(codeOf(value))) return MEDIA_UNCERTAIN;
   const message = mediaMessage(status, value);
   if (kind !== "logo" || message === MEDIA_UNCERTAIN) return message;
@@ -28,15 +28,27 @@ function messageFor(kind: MediaKindV2, status: number, value: unknown): string {
  * unavailable (local disk storage, or the PUT fails at the network level: bucket CORS not applied).
  */
 export async function uploadMedia(kind: MediaKindV2, file: File): Promise<MediaUploadResult> {
-  if (file.size > MEDIA_MAX_BYTES) return { ok: false, message: mediaMessage(413, { code: "payload_too_large" }) };
-  if (!mediaTypesFor(kind).includes(file.type)) return { ok: false, message: messageFor(kind, 415, { code: "unsupported_media_type" }) };
+  const invalid = prevalidate(kind, file);
+  if (invalid) return invalid;
   const outcome = await directUpload(kind, file.type, file, { timeoutMs: IMAGE_TIMEOUT_MS });
   switch (outcome.type) {
     case "done": return { ok: true, data: outcome.data };
-    case "failed": return { ok: false, message: messageFor(kind, outcome.status, outcome.value) };
+    case "failed": return { ok: false, message: mediaFailureMessage(kind, outcome.status, outcome.value) };
     case "fallback": return uploadMultipart(kind, file);
     default: return { ok: false, message: MEDIA_UNCERTAIN };
   }
+}
+function prevalidate(kind: MediaKindV2, file: File): MediaUploadResult | null {
+  if (file.size > MEDIA_MAX_BYTES) return { ok: false, message: mediaMessage(413, { code: "payload_too_large" }) };
+  if (!mediaTypesFor(kind).includes(file.type)) return { ok: false, message: mediaFailureMessage(kind, 415, { code: "unsupported_media_type" }) };
+  return null;
+}
+/**
+ * Multipart only, for a caller that already ran its own direct upload (with progress) and got `fallback`: one POST to the
+ * multipart route, never a second create or PUT. Same prevalidation and copy as `uploadMedia`.
+ */
+export async function uploadMediaMultipart(kind: MediaKindV2, file: File): Promise<MediaUploadResult> {
+  return prevalidate(kind, file) ?? uploadMultipart(kind, file);
 }
 /** Multipart fallback, mirrors CV uploads: fixed same-origin fetch, no automatic replay or invented progress events. */
 async function uploadMultipart(kind: MediaKindV2, file: File): Promise<MediaUploadResult> {
@@ -44,7 +56,7 @@ async function uploadMultipart(kind: MediaKindV2, file: File): Promise<MediaUplo
   try {
     const response = await fetch("/api/company/site/media", { method: "POST", body, cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(60_000) });
     const value: unknown = await response.json();
-    if (response.status !== 201) return { ok: false, message: messageFor(kind, response.status, value) };
+    if (response.status !== 201) return { ok: false, message: mediaFailureMessage(kind, response.status, value) };
     const parsed = uploadedMediaSchema.safeParse(value);
     return parsed.success && parsed.data.kind === kind ? { ok: true, data: parsed.data } : { ok: false, message: MEDIA_UNCERTAIN };
   } catch { return { ok: false, message: MEDIA_UNCERTAIN }; }

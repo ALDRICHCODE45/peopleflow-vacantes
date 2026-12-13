@@ -71,6 +71,8 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
   const [saveFailed, setSaveFailed] = useState(false);
   const [result, setResult] = useState<"saved" | "removed" | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** Asking before a close would throw away an uploaded, unsaved logo. */
+  const [discarding, setDiscarding] = useState(false);
   const [published, setPublished] = useState<boolean | null>(null);
   const [highlighted, setHighlighted] = useState(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -97,13 +99,16 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     alive.current = true;
     return () => { alive.current = false; upload.current?.abort(); release(); };
   }, [release]);
-  // Arriving from the publication checklist: bring the row into view, move focus to it and highlight it.
+  // Arriving from the publication checklist: bring the row into view and highlight it. An owner without a logo came to upload one,
+  // so the sheet opens on step 1 (closing it returns focus to «Subir logo»); otherwise focus moves to the row.
+  const arrival = useRef({ uploadNow: !readOnly && !logo });
   useEffect(() => {
     if (window.location.hash !== `#${COMPANY_LOGO_ANCHOR}`) return;
     const node = section.current;
     node?.scrollIntoView?.({ block: "start" });
-    node?.focus({ preventScroll: true });
     setHighlighted(true);
+    if (arrival.current.uploadNow) setStep({ kind: "pick" });
+    else node?.focus({ preventScroll: true });
     const timer = setTimeout(() => setHighlighted(false), 2400);
     return () => clearTimeout(timer);
   }, []);
@@ -122,7 +127,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     run.current += 1;
     upload.current?.abort(); upload.current = null;
     release();
-    setStep({ kind: "closed" }); setConfirming(false);
+    setStep({ kind: "closed" }); setConfirming(false); setDiscarding(false);
   }
   function openFromRow() {
     if (readOnly) open({ kind: "preview" });
@@ -361,7 +366,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
       </>}
       {step.kind === "review" && <>
         {saveFailed && <span className="min-w-0 flex-1 max-md:basis-full"><ActionStatus id={`${id}-save-status`} tone="error" text="No se guardó · ver aviso" /></span>}
-        <DialogClose render={<Button type="button" variant="outline" className={footerButton} disabled={pending !== null} />}>Descartar</DialogClose>
+        <Button type="button" variant="outline" className={footerButton} disabled={pending !== null} onClick={close}>Descartar</Button>
         <Button type="button" className={footerButton} disabled={pending !== null} aria-busy={pending === "save"} aria-describedby={saveFailed ? `${id}-save-status` : undefined} onClick={() => void save(step.media)}>
           {pending === "save" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}{pending === "save" ? "Guardando…" : "Guardar logo"}
         </Button>
@@ -418,6 +423,8 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
         if (busy.current) { details.cancel(); return; }
         // Escape steps back from the optional crop instead of discarding the upload.
         if (step.kind === "crop" && details.reason === "escape-key") { details.cancel(); leaveCrop(); return; }
+        // Escape, ✕ and the backdrop never throw away an uploaded, unsaved logo without asking («Descartar» is explicit).
+        if (step.kind === "review" || step.kind === "crop") { details.cancel(); setDiscarding(true); return; }
         close();
       }}>
         <SheetContent side={isMobile ? "bottom" : "right"} showCloseButton={false} finalFocus={opener} onPaste={onPaste}
@@ -442,6 +449,18 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
                 <Button type="button" variant="destructive" className="min-h-10" disabled={pending === "remove"} aria-busy={pending === "remove"} onClick={() => void remove()}>
                   {pending === "remove" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Trash2 data-icon="inline-start" aria-hidden="true" />}{pending === "remove" ? "Quitando…" : "Quitar logo"}
                 </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>¿Descartar el logo sin guardar?</AlertDialogTitle>
+                <AlertDialogDescription>{`El logo que subiste no se guardará. ${logo ? "Tu logo actual no cambia." : "Tu empresa seguirá sin logo."}`}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="min-h-10">Seguir revisando</AlertDialogCancel>
+                <Button type="button" variant="destructive" className="min-h-10" onClick={close}><Trash2 data-icon="inline-start" aria-hidden="true" />Descartar logo</Button>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

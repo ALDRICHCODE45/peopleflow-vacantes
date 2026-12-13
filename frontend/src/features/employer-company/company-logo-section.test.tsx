@@ -264,6 +264,68 @@ describe("step 2 · upload, review and save", () => {
   });
 });
 
+describe("leaving with an unsaved upload", () => {
+  it.each(["Escape", "✕ Cerrar"])("%s asks «¿Descartar el logo sin guardar?» instead of discarding silently", async how => {
+    const { onSaved } = mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    const close = () => how === "Escape" ? user.keyboard("{Escape}") : user.click(within(sheet()).getByRole("button", { name: "Cerrar" }));
+    await close();
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Descartar el logo sin guardar?" });
+    expect(confirm).toHaveTextContent("El logo que subiste no se guardará.");
+    await user.click(within(confirm).getByRole("button", { name: "Seguir revisando" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(within(sheet()).getByText("Subido · falta guardar")).toBeInTheDocument();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    await close();
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Descartar logo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(setCompanyLogoAction).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:logo-preview");
+  });
+
+  it("✕ during the optional crop asks too (Escape there only steps back)", async () => {
+    mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    await user.click(within(sheet()).getByRole("button", { name: "Recortar" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Cerrar" }));
+    expect(await screen.findByRole("alertdialog", { name: "¿Descartar el logo sin guardar?" })).toBeInTheDocument();
+  });
+
+  it("closes without asking when nothing was uploaded", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Subir logo" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+describe("arriving from the publication checklist (#logo)", () => {
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); window.history.replaceState(null, "", "/empresa/configuracion#logo"); });
+
+  it("opens the sheet on step 1 for an owner without a logo; closing returns focus to «Subir logo»", async () => {
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByRole("dialog", { name: "Logo de la empresa" })).toBeInTheDocument();
+    expect(within(sheet()).getByRole("listitem", { current: "step" })).toHaveTextContent("Elegir archivo");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Subir logo" })).toHaveFocus());
+  });
+
+  it.each([["an owner with a logo", { logo: LOGO }], ["a non-owner", { readOnly: true }]] as const)("only focuses and highlights the row for %s", async (_who, props) => {
+    const { region } = mount(props);
+    await waitFor(() => expect(region()).toHaveFocus());
+    expect(region()).toHaveAttribute("data-highlighted", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("change and remove", () => {
   it("removes after a confirmation that says the published site stays online but cannot be republished", async () => {
     vi.mocked(loadSitePublishedAction).mockResolvedValue(true);

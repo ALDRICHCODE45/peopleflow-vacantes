@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/features/company-site/direct-upload", () => ({ directUpload: vi.fn() }));
-vi.mock("@/features/company-site/upload", () => ({ uploadMedia: vi.fn() }));
+vi.mock("@/features/company-site/direct-upload", async importOriginal => ({ ...await importOriginal<typeof import("@/features/company-site/direct-upload")>(), directUpload: vi.fn() }));
+vi.mock("@/features/company-site/upload", async importOriginal => ({ ...await importOriginal<typeof import("@/features/company-site/upload")>(), uploadMedia: vi.fn(), uploadMediaMultipart: vi.fn() }));
 import { directUpload } from "@/features/company-site/direct-upload";
-import { uploadMedia } from "@/features/company-site/upload";
+import { uploadMedia, uploadMediaMultipart } from "@/features/company-site/upload";
 import { checkLogoDimensions, checkLogoFile, logoIssueText, uploadLogo } from "./logo-upload";
 
 const media = { id: "12345678-1234-4123-8123-123456789abc", kind: "logo", url: "/api/company/site/media/x", width: 512, height: 212, content_type: "image/png" } as const;
@@ -42,13 +42,15 @@ it("uploads directly with real progress and returns the media", async () => {
   expect(onProgress.mock.calls.map(call => call[0])).toEqual([0.5, 1]);
 });
 
-it("falls back to the multipart upload without inventing progress", async () => {
+it("falls back to the multipart-only upload (never the direct upload again) without inventing progress", async () => {
   vi.mocked(directUpload).mockResolvedValue({ type: "fallback" });
-  vi.mocked(uploadMedia).mockResolvedValue({ ok: true, data: media });
+  vi.mocked(uploadMediaMultipart).mockResolvedValue({ ok: true, data: media });
   const onProgress = vi.fn();
   await expect(uploadLogo(file("logo.png", "image/png"), { onProgress })).resolves.toEqual({ kind: "done", media });
   expect(onProgress).toHaveBeenLastCalledWith(null);
-  vi.mocked(uploadMedia).mockResolvedValue({ ok: false, message: "Sin conexión." });
+  expect(directUpload).toHaveBeenCalledTimes(1);
+  expect(uploadMedia).not.toHaveBeenCalled();
+  vi.mocked(uploadMediaMultipart).mockResolvedValue({ ok: false, message: "Sin conexión." });
   await expect(uploadLogo(file("logo.png", "image/png"), { onProgress })).resolves.toEqual({ kind: "failed", message: "Sin conexión." });
 });
 
@@ -56,9 +58,9 @@ it("reports cancelled, failed and uncertain uploads without backend text", async
   vi.mocked(directUpload).mockResolvedValueOnce({ type: "cancelled" });
   await expect(uploadLogo(file("logo.png", "image/png"), {})).resolves.toEqual({ kind: "cancelled" });
   vi.mocked(directUpload).mockResolvedValueOnce({ type: "failed", step: "complete", status: 422, value: { code: "image_too_small", error: "backend text" } });
-  await expect(uploadLogo(file("logo.png", "image/png"), {})).resolves.toEqual({ kind: "failed", message: "La imagen mide menos de 64 px por lado. Sube una más grande." });
+  await expect(uploadLogo(file("logo.png", "image/png"), {})).resolves.toEqual({ kind: "failed", message: "El logo es demasiado pequeño. Usa al menos 64 px por lado." });
   vi.mocked(directUpload).mockResolvedValueOnce({ type: "failed", step: "create", status: 415, value: { code: "unsupported_media_type" } });
-  await expect(uploadLogo(file("logo.png", "image/png"), {})).resolves.toEqual({ kind: "failed", message: "Sube tu logo en PNG o WebP para conservar el fondo transparente." });
+  await expect(uploadLogo(file("logo.png", "image/png"), {})).resolves.toEqual({ kind: "failed", message: "Usa un logo PNG o WebP. Así conserva su fondo transparente." });
   vi.mocked(directUpload).mockResolvedValueOnce({ type: "uncertain" });
   const uncertain = await uploadLogo(file("logo.png", "image/png"), {});
   expect(uncertain.kind).toBe("failed");

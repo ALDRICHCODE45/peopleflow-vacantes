@@ -1,8 +1,8 @@
 "use client";
 
 import { directUpload } from "@/features/company-site/direct-upload";
-import { HERO_VIDEO_ERROR_CODES, LOGO_MEDIA_TYPES, LOGO_MIN_PX, MEDIA_MAX_BYTES, MEDIA_UNCERTAIN, mediaMessage, type UploadedMedia } from "@/features/company-site/media";
-import { uploadMedia } from "@/features/company-site/upload";
+import { LOGO_MEDIA_TYPES, LOGO_MIN_PX, MEDIA_MAX_BYTES, MEDIA_UNCERTAIN, type UploadedMedia } from "@/features/company-site/media";
+import { mediaFailureMessage, uploadMediaMultipart } from "@/features/company-site/upload";
 
 /** The logo requirements said before the pick (L2) and checked before any upload. */
 export const LOGO_BEST_PX = 256;
@@ -63,22 +63,9 @@ export type LogoUploadResult = { kind: "done"; media: UploadedMedia } | { kind: 
 /** `null` = the transport gives no progress events (multipart fallback): the bar turns indeterminate instead of inventing figures. */
 export type LogoUploadOptions = { onProgress?: (fraction: number | null) => void; signal?: AbortSignal };
 
-const VIDEO_CODES: readonly (string | undefined)[] = [HERO_VIDEO_ERROR_CODES.duration, HERO_VIDEO_ERROR_CODES.unreadable];
-const LOGO_CODES: Record<string, string> = {
-  unsupported_media_type: TYPE_DETAIL,
-  image_too_small: `La imagen mide menos de ${LOGO_MIN_PX} px por lado. Sube una más grande.`,
-};
-const codeOf = (value: unknown) => typeof value === "object" && value !== null && "code" in value && typeof value.code === "string" ? value.code : undefined;
-function failureMessage(status: number, value: unknown): string {
-  const code = codeOf(value);
-  if (VIDEO_CODES.includes(code)) return MEDIA_UNCERTAIN;
-  const message = mediaMessage(status, value);
-  return message !== MEDIA_UNCERTAIN && code && LOGO_CODES[code] ? LOGO_CODES[code] : message;
-}
-
 /**
  * Uploads the logo as `kind:"logo"` media without touching the company: the direct upload reports the real PUT progress; when it is
- * unavailable the shared multipart route answers (no progress events). Saving it as the logo is a separate, explicit step.
+ * unavailable the shared multipart route answers once (no progress events, no second direct attempt). Saving it as the logo is a separate, explicit step.
  */
 export async function uploadLogo(file: File, { onProgress, signal }: LogoUploadOptions): Promise<LogoUploadResult> {
   try {
@@ -86,11 +73,12 @@ export async function uploadLogo(file: File, { onProgress, signal }: LogoUploadO
     switch (outcome.type) {
       case "done": return { kind: "done", media: outcome.data };
       case "cancelled": return { kind: "cancelled" };
-      case "failed": return { kind: "failed", message: failureMessage(outcome.status, outcome.value) };
+      case "failed": return { kind: "failed", message: mediaFailureMessage("logo", outcome.status, outcome.value) };
       case "uncertain": return { kind: "failed", message: MEDIA_UNCERTAIN };
       case "fallback": {
         onProgress?.(null);
-        const result = await uploadMedia("logo", file);
+        // Multipart only: the direct upload already ran once here and must not run (create, PUT) again.
+        const result = await uploadMediaMultipart("logo", file);
         if (signal?.aborted) return { kind: "cancelled" };
         return result.ok ? { kind: "done", media: result.data } : { kind: "failed", message: result.message };
       }

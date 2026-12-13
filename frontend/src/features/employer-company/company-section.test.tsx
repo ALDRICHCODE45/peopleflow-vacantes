@@ -430,17 +430,28 @@ it("keeps the logo when removing it fails", async () => {
   expect(within(screen.getByRole("region", { name: "Tu empresa", hidden: true })).getByRole("img", { name: "Logo de Empresa confirmada", hidden: true })).toHaveAttribute("src", logoUrl);
   await waitFor(() => expect(within(logoSheet()).getByRole("button", { name: "Quitar" })).toBeEnabled());
 });
-it("lands on the logo section from #logo: scrolled into view and focused", async () => {
+it("lands on the logo section from #logo with a logo: scrolled into view and focused, no sheet", async () => {
   const scrollIntoView = vi.fn();
   Element.prototype.scrollIntoView = scrollIntoView;
   window.history.replaceState(null, "", "/empresa/configuracion#logo");
   try {
-    vi.mocked(loadCompanyStateAction).mockResolvedValue(owned());
+    vi.mocked(loadCompanyStateAction).mockResolvedValue(owned({ logo_url: logoUrl }));
     render(<CompanySection />);
     const section = await screen.findByRole("region", { name: "Logo de la empresa" });
     await waitFor(() => expect(section).toHaveFocus());
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(scrollIntoView).toHaveBeenCalled();
     expect(section).toHaveAttribute("data-highlighted", "true");
+  } finally { window.history.replaceState(null, "", "/"); }
+});
+it("opens the logo sheet on step 1 from #logo when the owner has no logo yet", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  window.history.replaceState(null, "", "/empresa/configuracion#logo");
+  try {
+    vi.mocked(loadCompanyStateAction).mockResolvedValue(owned());
+    render(<CompanySection />);
+    const sheet = await screen.findByRole("dialog", { name: "Logo de la empresa" });
+    expect(within(sheet).getByRole("listitem", { current: "step" })).toHaveTextContent("Elegir archivo");
   } finally { window.history.replaceState(null, "", "/"); }
 });
 it("does not move focus to the logo section without the #logo anchor", async () => {
