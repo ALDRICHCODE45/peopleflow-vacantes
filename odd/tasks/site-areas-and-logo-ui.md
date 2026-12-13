@@ -170,3 +170,7 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   toast) + reload, manual areas + photo + publish, public site 200. Open (phone 390, wide logo): the row keeps the
   192 px tile beside the text, so the text column is 122 px. «Listo para publicar» ends at 374, 16 px past the card
   content edge (358), and the inline status wraps to 4–5 lines.
+- **L18** Independent verify of the branch (frontend diff, 56 files): S1 PASS (low path-mapping differences that follow
+  existing collection rules: non-list items → blocks[i]; unknown item key → blocks[i]; photo media_id → items[k].photo;
+  zod aborts list-level errors when an item fails), S2 PASS, S3 PASS, shared-code regressions PASS (logos collection
+  crop minimum is now 64 px, matching the backend). Related 2601 pass, requestPath 46/46, typecheck 0, eslint 0.
