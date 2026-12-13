@@ -172,6 +172,24 @@ it("shows the company logo whole in the shared square tile, on a light plate als
     expect(image).toHaveClass("object-contain", "bg-white");
   } finally { vi.unstubAllGlobals(); }
 });
+it("on phones a wide logo and a long name never run under the menu: the name wraps (2 lines), the menu never shrinks (L16)", () => {
+  const data = publishedFixture();
+  const name = "Andamios y Estructuras Metálicas del Norte de México";
+  render(<CompanySitePresentation site={data.site} company={{ ...data.company, name }} jobs={[]} officeLabels={new Map()} />);
+  const header = document.querySelector("header")!;
+  const [brand, actions] = Array.from(header.children) as HTMLElement[];
+  // The brand group may shrink below the phone width (it kept its full width before and pushed the name under ☰)…
+  expect(brand).toHaveClass("min-w-0", "xl:shrink-0");
+  expect(brand).not.toHaveClass("shrink-0");
+  // …the actions (☰ and share) keep theirs while the section links are hidden.
+  expect(actions).toHaveClass("max-xl:shrink-0");
+  const title = within(brand).getByText(name);
+  expect(title).toHaveClass("min-w-0", "line-clamp-2");
+  // Clamped only visually: the full name stays in the text (and in the tooltip).
+  expect(title).toHaveTextContent(name);
+  expect(title).toHaveAttribute("title", name);
+  expect(brand.querySelector("[data-company-logo-tile]")).toHaveClass("max-sm:max-w-24");
+});
 it("a published site whose logo was removed (logo_url: null) shows the company initial instead of an image", () => {
   const data = publishedFixture();
   render(<CompanySitePresentation site={data.site} company={{ ...data.company, logo_url: null }} jobs={[]} officeLabels={new Map()} />);

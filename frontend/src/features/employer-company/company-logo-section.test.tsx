@@ -214,6 +214,11 @@ describe("step 2 · upload, review and save", () => {
     expect(sileo.success).toHaveBeenCalledTimes(1);
     expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado.", description: "El logo de tu empresa quedó guardado.", button: expect.objectContaining({ title: "Cerrar" }) }));
     expect(within(region()).getByRole("status")).toHaveTextContent("Logo guardado. Ya puedes publicar tu sitio de empleo.");
+    // In the row's text column, under the title, whatever the tile width (a fixed indent missed a wide logo by 104 px; L16).
+    const column = within(region()).getByRole("status").closest("[data-logo-text]");
+    expect(column).not.toBeNull();
+    expect(column).toHaveTextContent(/^Logo de la empresa/);
+    expect(region().querySelector('[class*="pl-20"]')).toBeNull();
     expect(within(region()).getByRole("link", { name: "Ir al sitio de empleo" })).toHaveAttribute("href", "/empresa/sitio");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:logo-preview");
   });
@@ -333,6 +338,37 @@ describe("arriving from the publication checklist (#logo)", () => {
     const { region } = mount(props);
     await waitFor(() => expect(region()).toHaveFocus());
     expect(region()).toHaveAttribute("data-highlighted", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("changing only the hash to #logo while already on the page (L16)", () => {
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); window.history.replaceState(null, "", "/empresa/configuracion"); });
+  const goToLogo = () => act(() => {
+    window.history.replaceState(null, "", "/empresa/configuracion#logo");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+
+  it("opens step 1 for an owner without a logo", async () => {
+    mount();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    goToLogo();
+    expect(await screen.findByRole("dialog", { name: "Logo de la empresa" })).toBeInTheDocument();
+    expect(within(sheet()).getByRole("listitem", { current: "step" })).toHaveTextContent("Elegir archivo");
+  });
+
+  it("focuses and highlights the row when there is a logo, and ignores other hashes", async () => {
+    const { region } = mount({ logo: LOGO });
+    act(() => {
+      window.history.replaceState(null, "", "/empresa/configuracion#equipo");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(region()).not.toHaveAttribute("data-highlighted");
+    goToLogo();
+    await waitFor(() => expect(region()).toHaveFocus());
+    expect(region()).toHaveAttribute("data-highlighted", "true");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

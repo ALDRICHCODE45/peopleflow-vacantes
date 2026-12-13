@@ -100,17 +100,25 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     return () => { alive.current = false; upload.current?.abort(); release(); };
   }, [release]);
   // Arriving from the publication checklist: bring the row into view and highlight it. An owner without a logo came to upload one,
-  // so the sheet opens on step 1 (closing it returns focus to «Subir logo»); otherwise focus moves to the row.
-  const arrival = useRef({ uploadNow: !readOnly && !logo });
+  // so the sheet opens on step 1 (closing it returns focus to «Subir logo»); otherwise focus moves to the row. Both on load and when
+  // only the hash changes to #logo while the page is already open.
+  const uploadNow = useRef(!readOnly && !logo);
+  useEffect(() => { uploadNow.current = !readOnly && !logo; }, [readOnly, logo]);
   useEffect(() => {
-    if (window.location.hash !== `#${COMPANY_LOGO_ANCHOR}`) return;
-    const node = section.current;
-    node?.scrollIntoView?.({ block: "start" });
-    setHighlighted(true);
-    if (arrival.current.uploadNow) setStep({ kind: "pick" });
-    else node?.focus({ preventScroll: true });
-    const timer = setTimeout(() => setHighlighted(false), 2400);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function arrive() {
+      if (window.location.hash !== `#${COMPANY_LOGO_ANCHOR}`) return;
+      const node = section.current;
+      node?.scrollIntoView?.({ block: "start" });
+      setHighlighted(true);
+      if (uploadNow.current) setStep(current => current.kind === "closed" ? { kind: "pick" } : current);
+      else node?.focus({ preventScroll: true });
+      clearTimeout(timer);
+      timer = setTimeout(() => setHighlighted(false), 2400);
+    }
+    arrive();
+    window.addEventListener("hashchange", arrive);
+    return () => { window.removeEventListener("hashchange", arrive); clearTimeout(timer); };
   }, []);
 
   function open(next: Step) {
@@ -390,7 +398,8 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
           {dragging
             ? <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-2xl bg-selection text-selection-foreground [&_svg]:size-6"><Upload /></span>
             : <CompanyLogoTile name={name} logoUrl={logo} size="row" shape="auto" alt={`Logo actual de ${name}`} />}
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {/* The text column also holds the inline result, so it lines up with the title whatever the tile width. */}
+          <div data-logo-text="" className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm font-medium">
               Logo de la empresa
               {readOnly ? <Badge variant="neutral"><Lock aria-hidden="true" />Solo lectura</Badge>
@@ -402,6 +411,12 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
                   : logo ? "Aparece en tu sitio de empleo y en tus vacantes."
                     : "Aparece en el encabezado de tu sitio de empleo y en tus vacantes. Lo necesitas para publicar el sitio."}
             </p>
+            {result && (
+              <div className="pt-1">
+                <ActionStatus id={`${id}-status`} tone="success" text={result === "saved" ? "Logo guardado. Ya puedes publicar tu sitio de empleo." : "Logo quitado. Sube otro antes de volver a publicar tu sitio."}
+                  action={result === "saved" ? <Link href="/empresa/sitio" className="inline-flex min-h-10 items-center font-medium text-primary-text underline-offset-4 hover:underline">Ir al sitio de empleo</Link> : undefined} />
+              </div>
+            )}
           </div>
           {(!readOnly || logo) && (
             <Button ref={opener} type="button" variant={!readOnly && !logo ? "default" : "outline"} className="min-h-10 max-md:min-h-11 max-md:w-full" aria-describedby={`${id}-meta`} onClick={openFromRow}>
@@ -409,12 +424,6 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
             </Button>
           )}
         </div>
-        {result && (
-          <div className="pt-2 md:pl-20">
-            <ActionStatus id={`${id}-status`} tone="success" text={result === "saved" ? "Logo guardado. Ya puedes publicar tu sitio de empleo." : "Logo quitado. Sube otro antes de volver a publicar tu sitio."}
-              action={result === "saved" ? <Link href="/empresa/sitio" className="inline-flex min-h-10 items-center font-medium text-primary-text underline-offset-4 hover:underline">Ir al sitio de empleo</Link> : undefined} />
-          </div>
-        )}
       </Card>
 
       {/* One Base UI dialog, two presentations: a floating side sheet from the tablet up, a bottom sheet on phones. */}

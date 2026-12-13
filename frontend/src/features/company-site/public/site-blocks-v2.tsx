@@ -391,7 +391,7 @@ export function Areas({ block, jobs }: { block: Of<"areas">; jobs: PublicJobItem
       const description = area.description && <span data-area-description="" className={cn("line-clamp-4 text-sm leading-relaxed", photos && !area.photo && "text-muted-foreground")}>{area.description}</span>;
       return <li key={area.key} className="min-w-0">
         {photos ? <button type="button" aria-pressed={pressed} onClick={() => filter?.showArea(area.key)} {...(area.photo ? { "data-site-surface": "scrim" } : {})}
-          className={cn("relative isolate grid h-full w-full overflow-hidden rounded-3xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-(--site-brand-text) focus-visible:ring-offset-2 aria-pressed:ring-3 aria-pressed:ring-(--site-brand-text) aria-pressed:ring-offset-2", !area.photo && "text-foreground ring-1 ring-foreground/10")}>
+          className={cn("relative isolate grid h-full w-full grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-(--site-brand-text) focus-visible:ring-offset-2 aria-pressed:ring-3 aria-pressed:ring-(--site-brand-text) aria-pressed:ring-offset-2", !area.photo && "text-foreground ring-1 ring-foreground/10")}>
           {/* Without its photo the card is a light brand tint, not a dark scrim. Its icon sits in the
               flow at the top (the editor's «Agrega una foto» chip in the opposite corner), so a
               description never runs over it. 4/3 is only a floor: a ratio spacer shares the grid

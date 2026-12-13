@@ -15,7 +15,8 @@ vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "editorial" })
  * role=list to each item's border (axe aria-required-children) — hero/photo (full page), jobs/list
  * and jobs/by_area. Headings are untouched: the v2 display weight applies to v2 layouts only.
  * Re-pinned (2026-12-13, site-areas-and-logo-ui T8): the careers header logo tile shows the logo at its natural aspect
- * (`data-shape="auto"`, an aspect-ratio style) — hero/photo (full page) only. */
+ * (`data-shape="auto"`, an aspect-ratio style) — hero/photo (full page) only. Again (T8b, L16): the header brand group may
+ * shrink on phones and the name wraps to two lines (classes and `title`) — hero/photo (full page) only. */
 const image = { media_id: mediaId };
 const content: Record<BlockType, unknown> = {
   hero: { title: "Nuestro siguiente capítulo", subtitle: "Creamos juntos", cover: image },

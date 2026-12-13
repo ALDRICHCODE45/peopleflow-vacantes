@@ -142,3 +142,20 @@ Branch `feat/site-areas-and-logo-ui` from `main` (1456ea67).
   `GET /me/company` now always returns `company.logo_url` (null or absolute URL); exact-keys test RED→GREEN,
   `TestCompanyLogoFlow` checks GET after PUT and DELETE, 42 related integration tests pass. Deploy order with the
   frontend PR does not matter (schema accepts absent, null or string).
+- **L16** T7b re-run (2026-12-13, frontend a11c76c0 + throwaway detached worktree feat/site-areas-manual 6daf71a3 with
+  fix/me-company-logo-url e19368cb merged, no conflicts, `--no-commit`, then aborted and removed; disposable Postgres 16
+  :55440 tmpfs, mock Cognito :4599, API :8090, `next dev` :3100, Chromium 151; screenshots *-v2 in /tmp/pf-walk2/shots).
+  Pass: bug 1 (reload keeps the logo for the owner: row 192 × 64, strip 144 × 48; the recruiter sees «Solo lectura» + «Ver
+  vista previa», a preview without owner actions; `#logo` with a logo highlights and focuses the row, no sheet), bug 2 (an
+  800 × 200 crop saves as 616 × 154), bug 4 (the toast is gone after switching to vacancies; DB `source=vacancies`,
+  0 items), a single Sileo toast on save, the published-site checklist copy «tu sitio sigue en línea con la versión
+  publicada», a square WebP stays square (28/40/48/64 px), and smoke tests A1–A3, C3–C5 (no «Nuevo»), C20 public, recruiter.
+  Bug 3 is partly fixed: the icon tiles are 48 × 48 and descriptions clamp to 4 whole lines, but the text column of
+  «Tarjetas con foto» is wider than the card's content box, so descriptions are cut horizontally at the right edge.
+  The overrun is 61 px in the editor preview (232 px cards: «nuest…», «del pa…») and 17 px on the public site at 1440
+  (276 px cards; the text runs into the right padding). Mobile is fine. New: on the public mobile header (390), the
+  wide-logo tile (96 × 40) pushes «Andamios del Norte» (right edge 300) under the menu button (left edge 278).
+  Minor: with a wide logo, the row's inline status keeps the fixed `md:pl-20`, so it starts at 486 px under the
+  192 px tile while the title starts at 590 px. Changing only the hash on the same page (`/empresa/configuracion` →
+  `#logo`) neither highlights the row nor opens the sheet (from another page both work). Not exercised: vacancy-card or
+  list tiles with a real published vacancy.

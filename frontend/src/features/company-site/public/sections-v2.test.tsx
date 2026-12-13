@@ -435,6 +435,9 @@ describe("new section types", () => {
       for (const card of [plain, photo]) {
         expect(card).not.toHaveClass("aspect-4/3");
         expect(card).toHaveClass("grid", "h-full");
+        // One column that may shrink below its content's min-content: without it the text column ran past the right padding
+        // (61 px in the 232 px editor preview, 17 px at 1440; L16) and descriptions were cut sideways.
+        expect(card).toHaveClass("grid-cols-[minmax(0,1fr)]");
         const ratio = card.querySelector("[data-area-ratio]")!;
         expect(ratio).toHaveClass("aspect-4/3", "col-start-1", "row-start-1");
         const content = card.querySelector("[data-area-content]")!;
