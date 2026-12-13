@@ -2,9 +2,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 vi.mock("./api/logo-client", () => ({ setCompanyLogo: vi.fn(), removeCompanyLogo: vi.fn() }));
+vi.mock("@/features/company-site/api/client", () => ({ getSite: vi.fn() }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { getSite } from "@/features/company-site/api/client";
 import { removeCompanyLogo, setCompanyLogo } from "./api/logo-client";
-import { removeCompanyLogoAction, setCompanyLogoAction } from "./logo-actions";
+import { loadSitePublishedAction, removeCompanyLogoAction, setCompanyLogoAction } from "./logo-actions";
 
 const mediaId = "12345678-1234-4123-8123-123456789abc";
 const logo = { logo_url: `https://app.staging.peopleflow.tech/media/sitios/${mediaId}`, logo_media_id: mediaId, updated_at: "2026-12-12T10:00:00.123456Z" };
@@ -64,4 +66,18 @@ it("sanitizes thrown errors from both writes", async () => {
   vi.mocked(removeCompanyLogo).mockRejectedValue(new Error("secret"));
   expect(await setCompanyLogoAction(mediaId)).toEqual({ kind: "no_response", reference: {} });
   expect(await removeCompanyLogoAction()).toEqual({ kind: "no_response", reference: {} });
+});
+it("tells whether the careers site is published, and nothing else; unknown on any failure", async () => {
+  const state = (published: unknown) => ({ kind: "success" as const, etag: "\"1\"", data: { published, draft: { secret: true } } as never });
+  vi.mocked(getSite).mockResolvedValueOnce(state({ version: 2, slug: "acme", published_at: "2026-12-12T10:00:00Z" }));
+  expect(await loadSitePublishedAction()).toBe(true);
+  expect(getSite).toHaveBeenCalledWith("secret");
+  vi.mocked(getSite).mockResolvedValueOnce(state(null));
+  expect(await loadSitePublishedAction()).toBe(false);
+  vi.mocked(getSite).mockResolvedValueOnce({ kind: "uncertain" });
+  expect(await loadSitePublishedAction()).toBeNull();
+  vi.mocked(getSite).mockRejectedValueOnce(new Error("secret"));
+  expect(await loadSitePublishedAction()).toBeNull();
+  vi.mocked(getActionAccessToken).mockResolvedValue(null);
+  expect(await loadSitePublishedAction()).toBeNull();
 });

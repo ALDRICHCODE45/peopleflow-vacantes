@@ -1,0 +1,325 @@
+import "@testing-library/jest-dom/vitest";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./logo-actions", () => ({ setCompanyLogoAction: vi.fn(), removeCompanyLogoAction: vi.fn(), loadSitePublishedAction: vi.fn() }));
+// The transport is covered in logo-upload.test; here it only reports progress and a media id.
+vi.mock("./logo-upload", async importOriginal => ({ ...await importOriginal<typeof import("./logo-upload")>(), uploadLogo: vi.fn(), readLogoImage: vi.fn() }));
+vi.mock("@/features/company-site/editor/media/crop-image", () => ({ cropImage: vi.fn() }));
+// jsdom has no layout: the cropper only reports a crop area.
+vi.mock("react-easy-crop", () => ({
+  default: ({ onCropComplete }: { onCropComplete: (area: unknown, pixels: unknown) => void }) => (
+    <button type="button" onClick={() => onCropComplete({}, { x: 0, y: 0, width: 300, height: 300 })}>Encuadre de prueba</button>
+  ),
+}));
+vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "s"), error: vi.fn(() => "e"), dismiss: vi.fn() } }));
+import { sileo } from "sileo";
+import { cropImage } from "@/features/company-site/editor/media/crop-image";
+import type { UploadedMedia } from "@/features/company-site/media";
+import { loadSitePublishedAction, removeCompanyLogoAction, setCompanyLogoAction } from "./logo-actions";
+import { readLogoImage, uploadLogo, type LogoUploadOptions, type LogoUploadResult } from "./logo-upload";
+import { CompanyLogoSection } from "./company-logo-section";
+
+const company = { id: "c", name: "Aldrich Company", rfc: "ABC123456789", industry_id: "i", status: "active" as const, location: null, updated_at: "2026-10-20T12:00:00Z" };
+const LOGO = "https://app.staging.peopleflow.tech/media/sitios/aaaaaaaa-1234-4123-8123-123456789abc";
+const media: UploadedMedia = { id: "12345678-1234-4123-8123-123456789abc", kind: "logo", url: "/api/company/site/media/x", width: 512, height: 212, content_type: "image/png" };
+const saved = { logo_url: `https://app.staging.peopleflow.tech/media/sitios/${media.id}`, logo_media_id: media.id, updated_at: "2026-12-12T10:00:00.123Z" };
+const png = (name = "aldrich-logo.png", bytes = 38 * 1024, type = "image/png") => new File([new Uint8Array(bytes)], name, { type });
+function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
+
+let uploads: { file: File; options: LogoUploadOptions; done: (value: LogoUploadResult) => void }[] = [];
+beforeEach(() => {
+  vi.resetAllMocks();
+  uploads = [];
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("PointerEvent", MouseEvent);
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  // Base UI's avatar preloads with `new Image()`; a decoded image loads at once.
+  vi.stubGlobal("Image", class { complete = true; naturalWidth = 1; });
+  URL.createObjectURL = vi.fn(() => "blob:logo-preview");
+  URL.revokeObjectURL = vi.fn();
+  vi.mocked(readLogoImage).mockResolvedValue({ naturalWidth: 512, naturalHeight: 212 } as HTMLImageElement);
+  vi.mocked(uploadLogo).mockImplementation((file, options) => new Promise(done => { uploads.push({ file, options, done }); }));
+  vi.mocked(loadSitePublishedAction).mockResolvedValue(false);
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function mount(props: { logo?: string; readOnly?: boolean } = {}) {
+  const onSaved = vi.fn();
+  const onRemoved = vi.fn();
+  const view = render(<CompanyLogoSection company={{ ...company, ...(props.logo ? { logo_url: props.logo } : {}) }} readOnly={props.readOnly ?? false} onSaved={onSaved} onRemoved={onRemoved} />);
+  return { ...view, onSaved, onRemoved, region: () => screen.getByRole("region", { name: "Logo de la empresa" }) };
+}
+const sheet = () => screen.getByRole("dialog", { name: "Logo de la empresa" });
+const fileInput = () => sheet().querySelector<HTMLInputElement>('input[type="file"]')!;
+async function pick(file: File) {
+  await act(async () => { fireEvent.change(fileInput(), { target: { files: [file] } }); });
+}
+async function openAndUpload(user = userEvent.setup()) {
+  await user.click(screen.getByRole("button", { name: "Subir logo" }));
+  await pick(png());
+  await waitFor(() => expect(uploads).toHaveLength(1));
+  return user;
+}
+
+describe("the compact row", () => {
+  it("shows the initials, why the logo is needed and «Subir logo» while there is none", () => {
+    const { region } = mount();
+    expect(region()).toHaveAttribute("id", "logo");
+    expect(within(region()).getByText("Necesario para publicar")).toBeInTheDocument();
+    expect(within(region()).getByText("AC")).toBeInTheDocument();
+    expect(within(region()).getByText(/Lo necesitas para publicar el sitio/)).toBeInTheDocument();
+    expect(within(region()).getByRole("button", { name: "Subir logo" })).toBeEnabled();
+    expect(within(region()).queryByRole("button", { name: "Cambiar logo" })).toBeNull();
+  });
+
+  it("shows the whole saved logo in the square tile and «Cambiar logo»", () => {
+    const { region } = mount({ logo: LOGO });
+    const image = within(region()).getByRole("img", { name: "Logo actual de Aldrich Company" });
+    expect(image).toHaveAttribute("src", LOGO);
+    expect(image).toHaveClass("object-contain");
+    expect(within(region()).getByText("Listo para publicar")).toBeInTheDocument();
+    expect(within(region()).getByRole("button", { name: "Cambiar logo" })).toBeInTheDocument();
+  });
+
+  it("is read-only for everyone but the owner, pointing to the account owner", async () => {
+    const user = userEvent.setup();
+    const { region } = mount({ logo: LOGO, readOnly: true });
+    expect(within(region()).getByText("Solo lectura")).toBeInTheDocument();
+    expect(within(region()).getByText(/Solo la persona dueña de la cuenta puede cambiarlo/)).toBeInTheDocument();
+    expect(within(region()).queryByRole("button", { name: /Subir logo|Cambiar logo/ })).toBeNull();
+    await user.click(within(region()).getByRole("button", { name: "Ver vista previa" }));
+    expect(within(sheet()).getByRole("region", { name: "Así lo ven los candidatos" })).toBeInTheDocument();
+    expect(within(sheet()).getByText(/pídeselo a la persona dueña de la cuenta/)).toBeInTheDocument();
+    expect(within(sheet()).queryByRole("button", { name: /Guardar logo|Quitar|Elegir/ })).toBeNull();
+    expect(fileInput()).toBeNull();
+  });
+
+  it("read-only without a logo: no actions at all, and a dropped file does nothing", () => {
+    const { region } = mount({ readOnly: true });
+    expect(within(region()).queryByRole("button")).toBeNull();
+    fireEvent.drop(region().querySelector("[data-logo-row]")!, { dataTransfer: { files: [png()], types: ["Files"] } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(uploadLogo).not.toHaveBeenCalled();
+  });
+});
+
+describe("step 1 · pick", () => {
+  it("opens the sheet with the requirements, closes with Escape and returns focus to the opener", async () => {
+    const user = userEvent.setup();
+    mount();
+    const opener = screen.getByRole("button", { name: "Subir logo" });
+    await user.click(opener);
+    expect(within(sheet()).getByRole("listitem", { current: "step" })).toHaveTextContent("Elegir archivo");
+    const requirements = within(sheet()).getByRole("list", { name: "Requisitos del logo" });
+    expect(requirements).toHaveTextContent("PNG o WebP");
+    expect(requirements).toHaveTextContent("Hasta 5 MB");
+    expect(requirements).toHaveTextContent("Mínimo 64 px por lado; se ve mejor desde 256 px");
+    expect(requirements).toHaveTextContent("Fondo transparente, recomendado");
+    expect(fileInput()).toHaveAttribute("accept", "image/png,image/webp");
+    expect(within(sheet()).getByRole("button", { name: "Elegir archivo" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it.each([
+    ["type", png("logo-aldrich.jpg", 1024, "image/jpeg"), "«logo-aldrich.jpg» es JPG."],
+    ["big", png("logo.png", 7.8 * 1024 * 1024), "La imagen pesa 7.8 MB."],
+    ["small", png("logo.png"), "La imagen mide 48 × 48 px."],
+  ] as const)("refuses a %s file before uploading, says why and marks the requirement", async (key, file, title) => {
+    if (key === "small") vi.mocked(readLogoImage).mockResolvedValue({ naturalWidth: 48, naturalHeight: 48 } as HTMLImageElement);
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Subir logo" }));
+    await pick(file);
+    expect(await within(sheet()).findByRole("alert")).toHaveTextContent(title);
+    expect(sheet().querySelector(`[data-requirement="${key}"]`)).toHaveAttribute("data-invalid", "true");
+    expect(within(sheet()).getByRole("button", { name: "Elegir otro archivo" })).toBeInTheDocument();
+    expect(uploadLogo).not.toHaveBeenCalled();
+  });
+
+  it("takes a pasted image (Ctrl + V) and a file dropped on the sheet", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "Subir logo" }));
+    const pasted = png("pegado.png");
+    const paste = createEvent.paste(sheet(), {});
+    Object.defineProperty(paste, "clipboardData", { value: { files: [pasted], items: [] } });
+    await act(async () => { fireEvent(sheet(), paste); });
+    await waitFor(() => expect(uploads.map(upload => upload.file.name)).toEqual(["pegado.png"]));
+    await act(async () => uploads[0].done({ kind: "cancelled" }));
+  });
+
+  it("opens straight into the upload when a file is dropped on the row", async () => {
+    const { region } = mount();
+    const row = region().querySelector("[data-logo-row]")!;
+    fireEvent.dragOver(row, { dataTransfer: { types: ["Files"] } });
+    expect(row).toHaveAttribute("data-dragging", "true");
+    expect(within(region()).getByText(/Suelta el archivo/)).toBeInTheDocument();
+    await act(async () => { fireEvent.drop(row, { dataTransfer: { files: [png("soltado.png")], types: ["Files"] } }); });
+    await waitFor(() => expect(uploads.map(upload => upload.file.name)).toEqual(["soltado.png"]));
+    expect(within(sheet()).getByRole("listitem", { current: "step" })).toHaveTextContent("Revisar y guardar");
+  });
+});
+
+describe("step 2 · upload, review and save", () => {
+  it("shows honest progress, keeps «Guardar logo» disabled meanwhile and can cancel the upload", async () => {
+    mount();
+    const user = await openAndUpload();
+    expect(within(sheet()).getByText("Vista previa · aún no se guarda")).toBeInTheDocument();
+    act(() => uploads[0].options.onProgress?.(0.62));
+    expect(within(sheet()).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "62");
+    expect(within(sheet()).getByText("62 %")).toBeInTheDocument();
+    expect(within(sheet()).getByRole("button", { name: "Guardar logo" })).toBeDisabled();
+    // No transport progress (multipart fallback): indeterminate, not a made-up figure.
+    act(() => uploads[0].options.onProgress?.(null));
+    expect(within(sheet()).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+    await user.click(within(sheet()).getByRole("button", { name: "Cancelar subida" }));
+    expect(uploads[0].options.signal?.aborted).toBe(true);
+    expect(within(sheet()).getByRole("button", { name: "Elegir archivo" })).toBeInTheDocument();
+  });
+
+  it("changes nothing until «Guardar logo», then saves once, closes and confirms in the row", async () => {
+    const { onSaved, region } = mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    expect(within(sheet()).getByText("Subido · falta guardar")).toBeInTheDocument();
+    const previews = within(sheet()).getByRole("region", { name: "Así lo ven los candidatos" });
+    expect(previews.querySelector('[data-preview-theme="light"]')).toHaveTextContent("Fondo claro");
+    expect(previews.querySelector('[data-preview-theme="dark"]')).toHaveTextContent("Fondo oscuro");
+    expect(within(previews).getAllByRole("img", { name: /Encabezado de tu sitio de empleo/ })).toHaveLength(2);
+    expect(within(previews).getAllByRole("img", { name: /Tarjeta de vacante/ })).toHaveLength(2);
+    expect(within(sheet()).getByText(/aldrich-logo\.png/)).toBeInTheDocument();
+    expect(within(sheet()).getByText("PNG · 38 KB · 512 × 212 px")).toBeInTheDocument();
+    expect(setCompanyLogoAction).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    const pending = deferred<Awaited<ReturnType<typeof setCompanyLogoAction>>>();
+    vi.mocked(setCompanyLogoAction).mockReturnValue(pending.promise);
+    await user.click(within(sheet()).getByRole("button", { name: "Guardar logo" }));
+    expect(setCompanyLogoAction).toHaveBeenCalledExactlyOnceWith(media.id);
+    expect(within(sheet()).getByRole("button", { name: "Guardando…" })).toBeDisabled();
+    await act(async () => pending.resolve({ kind: "updated", logo: saved }));
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado." }));
+    expect(within(region()).getByRole("status")).toHaveTextContent("Logo guardado. Ya puedes publicar tu sitio de empleo.");
+    expect(within(region()).getByRole("link", { name: "Ir al sitio de empleo" })).toHaveAttribute("href", "/empresa/sitio");
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:logo-preview");
+  });
+
+  it("«Descartar» closes without saving anything", async () => {
+    const { onSaved } = mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    await user.click(within(sheet()).getByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(setCompanyLogoAction).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("keeps the sheet open and explains a failed save without backend text", async () => {
+    const { onSaved } = mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "invalid_media", reference: { status: 400, code: "validation_error" } });
+    await user.click(within(sheet()).getByRole("button", { name: "Guardar logo" }));
+    expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
+    render(<>{vi.mocked(sileo.error).mock.lastCall![0].description}</>);
+    expect(screen.getByText("Sube el logo de nuevo. La imagen no es un logo válido de tu empresa.")).toBeInTheDocument();
+    expect(within(sheet()).getByRole("status")).toHaveTextContent("No se guardó · ver aviso");
+    expect(within(sheet()).getByRole("button", { name: "Guardar logo" })).toBeEnabled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("says a failed upload saved nothing and retries the same file", async () => {
+    mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "failed", message: "No pudimos confirmar la subida. Revisa tu conexión e inténtalo de nuevo." }));
+    const alert = within(sheet()).getByRole("alert");
+    expect(alert).toHaveTextContent("No se subió «aldrich-logo.png».");
+    expect(alert).toHaveTextContent("No se guardó ningún cambio. Puedes reintentar sin riesgo.");
+    await user.click(within(sheet()).getByRole("button", { name: "Reintentar" }));
+    expect(uploads).toHaveLength(2);
+    expect(uploads[1].file).toBe(uploads[0].file);
+  });
+
+  it("crops only when asked: «Recortar» → «Guardar recorte» uploads the cropped file for review; Escape steps back", async () => {
+    mount();
+    const user = await openAndUpload();
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    await user.click(within(sheet()).getByRole("button", { name: "Recortar" }));
+    expect(within(sheet()).getByText(/Opcional\. Tu logo se muestra completo/)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(within(sheet()).getByText("Subido · falta guardar")).toBeInTheDocument();
+    await user.click(within(sheet()).getByRole("button", { name: "Recortar" }));
+    vi.mocked(cropImage).mockResolvedValue(new Blob([new Uint8Array(10)], { type: "image/png" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Encuadre de prueba" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Guardar recorte" }));
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    expect(uploads[1].file.name).toBe("aldrich-logo.png");
+    expect(uploads[1].file).not.toBe(uploads[0].file);
+    expect(setCompanyLogoAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("change and remove", () => {
+  it("removes after a confirmation that says the published site stays online but cannot be republished", async () => {
+    vi.mocked(loadSitePublishedAction).mockResolvedValue(true);
+    vi.mocked(removeCompanyLogoAction).mockResolvedValue({ kind: "removed" });
+    const user = userEvent.setup();
+    const { onRemoved, region } = mount({ logo: LOGO });
+    await user.click(screen.getByRole("button", { name: "Cambiar logo" }));
+    expect(within(sheet()).getByRole("img", { name: /Tu logo completo/ })).toHaveAttribute("src", LOGO);
+    await waitFor(() => expect(loadSitePublishedAction).toHaveBeenCalledTimes(1));
+    await user.click(within(sheet()).getByRole("button", { name: "Quitar" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Quitar el logo?" });
+    expect(confirm).toHaveTextContent("Los candidatos verán las iniciales «AC» en tu sitio de empleo y en tus vacantes.");
+    expect(confirm).toHaveTextContent("Tu sitio seguirá publicado sin logo, pero no podrás volver a publicar cambios hasta que subas uno nuevo.");
+    expect(removeCompanyLogoAction).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole("button", { name: "Quitar logo" }));
+    expect(removeCompanyLogoAction).toHaveBeenCalledTimes(1);
+    expect(onRemoved).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo quitado." }));
+    expect(within(region()).getByRole("status")).toHaveTextContent("Logo quitado.");
+  });
+
+  it("an unpublished site only hears it cannot be published; «Conservar logo» keeps it", async () => {
+    const user = userEvent.setup();
+    mount({ logo: LOGO });
+    await user.click(screen.getByRole("button", { name: "Cambiar logo" }));
+    await waitFor(() => expect(loadSitePublishedAction).toHaveBeenCalled());
+    await user.click(within(sheet()).getByRole("button", { name: "Quitar" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Quitar el logo?" });
+    expect(confirm).toHaveTextContent("Sin logo no podrás publicar tu sitio.");
+    expect(confirm).not.toHaveTextContent("seguirá publicado");
+    await user.click(within(confirm).getByRole("button", { name: "Conservar logo" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(removeCompanyLogoAction).not.toHaveBeenCalled();
+    expect(sheet()).toBeInTheDocument();
+  });
+
+  it("keeps the logo and explains a failed removal", async () => {
+    vi.mocked(removeCompanyLogoAction).mockResolvedValue({ kind: "forbidden", reference: { status: 403, code: "forbidden" } });
+    const user = userEvent.setup();
+    const { onRemoved } = mount({ logo: LOGO });
+    await user.click(screen.getByRole("button", { name: "Cambiar logo" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Quitar" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitar logo" }));
+    await waitFor(() => expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se quitó el logo" })));
+    render(<>{vi.mocked(sileo.error).mock.lastCall![0].description}</>);
+    expect(screen.getByText("Solo la persona dueña de la cuenta puede cambiar el logo.")).toBeInTheDocument();
+    expect(onRemoved).not.toHaveBeenCalled();
+  });
+
+  it("replaces the logo from «Cambiar logo» › «Elegir otro»", async () => {
+    const user = userEvent.setup();
+    mount({ logo: LOGO });
+    await user.click(screen.getByRole("button", { name: "Cambiar logo" }));
+    expect(within(sheet()).getByRole("button", { name: "Elegir otro" })).toBeInTheDocument();
+    await pick(png("nuevo.png"));
+    await waitFor(() => expect(uploads.map(upload => upload.file.name)).toEqual(["nuevo.png"]));
+  });
+});
