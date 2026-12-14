@@ -1,12 +1,22 @@
 ---
 /**
- * Aurora glow, static CSS fallback (two blurred gradient layers per audience palette, artboard 02 stand-in).
+ * Aurora glow.
  *
- * `hero` renders the T6c mount point: `<div class="hero-aurora" data-aurora="employer|candidate|talent">`. The WebGL
- * aurora (L18–L19) attaches to that element and fades in over these layers; until then, without WebGL or under
- * reduced motion, the CSS layers are the final look. Section instances (closing CTA, bento) stay CSS-only.
+ * `hero` (T6c, L18–L19): `<div class="hero-aurora" data-aurora="employer|candidate|talent">` shows a still WebP of
+ * the aurora shader (one per palette × theme, rendered offline from scripts/aurora) as its background, so the hero
+ * looks final at first paint, without JavaScript and under reduced motion. The script below mounts the WebGL canvas
+ * over the still after load + idle and fades it in (scripts/aurora/mount.ts); on any WebGL failure the still stays.
+ * The still and the canvas are opaque frames blended with the page by `mix-blend-mode` (screen dark / multiply light).
+ *
+ * Section instances (`aurora-still`: closing CTA, bento) stay the two blurred CSS gradient layers.
  */
 import type { Audience } from '../lib/stage';
+import candidateDark from '../assets/aurora/candidate-dark.webp';
+import candidateLight from '../assets/aurora/candidate-light.webp';
+import employerDark from '../assets/aurora/employer-dark.webp';
+import employerLight from '../assets/aurora/employer-light.webp';
+import talentDark from '../assets/aurora/talent-dark.webp';
+import talentLight from '../assets/aurora/talent-light.webp';
 
 interface Props {
   audience: Audience;
@@ -15,12 +25,31 @@ interface Props {
 }
 
 const { audience, hero = false, class: className } = Astro.props;
+
+const STILLS = {
+  employer: [employerDark, employerLight],
+  candidate: [candidateDark, candidateLight],
+  talent: [talentDark, talentLight],
+} as const;
+const [dark, light] = STILLS[audience];
+const style = hero ? `--aurora-still-dark:url(${dark.src});--aurora-still-light:url(${light.src})` : undefined;
 ---
 
 <div
   class:list={['aurora-layers', hero ? 'hero-aurora' : 'aurora-still', className]}
   data-aurora={audience}
   aria-hidden="true"
+  style={style}
 >
-  <i></i><i></i>
+  {!hero && <><i></i><i></i></>}
 </div>
+
+{
+  hero && (
+    <script>
+      import { initHeroAurora } from '../scripts/aurora/mount';
+
+      initHeroAurora();
+    </script>
+  )
+}

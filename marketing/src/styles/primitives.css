@@ -206,6 +206,46 @@
   filter: blur(36px) saturate(1.1);
 }
 
+/*
+ * Hero aurora (T6c, L18): an opaque still frame of the shader (Aurora.astro sets the per-palette URLs), the WebGL
+ * canvas over it, both blended through the host's mix-blend-mode. The canvas renders at ~0.35× and is upscaled here;
+ * it fades in once its first frame is drawn. No CSS filter (contrast/saturate are baked into the shader).
+ */
+.hero-aurora {
+  background: var(--aurora-still-dark) 0 0 / 100% 100% no-repeat;
+}
+
+/*
+ * The hero isolates its stacking context (PageHero), so the blend's backdrop is whatever the hero paints: paint the
+ * page colour there, or the opaque frame's black (screen) / white (multiply) areas would tint the page.
+ */
+.hero:has(> .hero-aurora) {
+  background-color: rgb(var(--pf-base));
+}
+
+[data-theme='light'] .hero-aurora {
+  background-image: var(--aurora-still-light);
+}
+
+.hero-aurora > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.hero-aurora > canvas.is-live {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-aurora > canvas {
+    transition: opacity 0.8s ease;
+  }
+}
+
 /* ===== Pipeline nodes (EmployerLanding.tsx PipelineStage) ===== */
 .node {
   position: relative;
