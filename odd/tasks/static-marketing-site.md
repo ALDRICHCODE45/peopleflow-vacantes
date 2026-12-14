@@ -1,0 +1,142 @@
+# Unified static marketing site (Astro + S3 + CloudFront)
+
+One fast, static PeopleFlow marketing site on the root domain (staging: the staging root), with the apps on their
+subdomains: peopleflow-vacantes (Next, SSR) and the peopleflow-repository talent panel. Replaces the two separate
+landings. Coordinated with the backend session (architecture/infra) and the peopleflow-repository (talento) session.
+
+## Specs
+
+- **S1** (user, verbatim, problem) «hoy en dia tenemos dos landing pages distintas […] de cara al usuario […] lo que veo
+  son dos sitios completamente distintos, con ui distinta, paleta de colores distinta, tipografia distinta, logo
+  distinto (el logo que usa la landing page de peopleflow-repository no es un log, es texto) y aparte, la landing page
+  de peopleflow-repository carga demasiado rapido, mientras que la landing page de peopleflow-vacantes realmente es
+  lenta, entonces, eso me causa desconfianza y no es una experiencia buena».
+- **S2** (user, verbatim, direction) «creo que deben ser super ligeras, super rapidas, en un s3 o algo asi que responda
+  rapido con un claudfront o algo, al final es contenido estatico, tenerlas en la misma landing page, separadas con
+  rutas nada mas, unificar todo, y lo unico que se sirve distinto son las dos aplicaciones, tanto el panel de
+  peopleflow-repository como todo lo que sea a demanda o ssr (o lo que sea) dentro de peopleflow-vacantes».
+- **S3** (user, verbatim, decisions) «1. Si, quiero eso [dominio raíz para marketing, apps en subdominios], pero recuerda
+  que estamos en staging, todo en estaging con el subdominio staging» · «3. No, primero velocidad, lo unico lento ahora
+  es la landing page de peopleflow-vacantes.» · «4. Si, me parece bien [medir primero]» · stack: «de hecho astro».
+- **S4** (user, verbatim) «algo importante es que le comuniques lo que estamos haciendo al agente de peopleflowDatabase
+  por favor, debe estar enterado».
+
+## Tasks
+
+| Task | Specs | Route | Commit |
+| --- | --- | --- | --- |
+| T1 Measure both staging landings (TTFB, LCP, transferred bytes, JS) — read-only | S1, S3 | parent | |
+| T2 Architecture facts from the backend session (domains, DNS, certs, CloudFront/Amplify, talento hosting) | S3 | intercom | |
+| T3 Inform the talento session | S4 | intercom | |
+| T4 Decide the route boundary (static vs apps) and the staging domain map with the user | S2, S3 | ask | |
+| T5 Design the unified landing (shared system, directions, user picks) | S1 | design | |
+| T6 Astro project + S3/CloudFront infra (Terraform) + redirects | S2, S3 | after T4/T5 | |
+
+## Log
+
+- **L1** (user, 2026-12-14) S1–S4. The talent-link task (`odd/tasks/talent-link.md`) is paused: the cross-link becomes
+  part of the shared navigation; only the candidate dashboard visitor-card link stays app-specific.
+- **L2** (backend session, infra facts) Route 53 zone `peopleflow.tech` (`infra/bootstrap/dns.tf:11-19`), subzone
+  `staging.peopleflow.tech` in `infra/envs/staging`. Records: `app.staging` → Amplify CloudFront; `api.staging` → ALB;
+  `auth.staging` → Cognito; `talento.staging` → talento's own CloudFront (their own Terraform root, state
+  `talento/staging/terraform.tfstate`, same account, origin our ALB via host rule `talento-origin.staging`). Apex
+  `staging.peopleflow.tech` has A 198.51.100.1, a placeholder Cognito needs for `auth.staging`, created by unmerged
+  branch `feat/social-idps` (`aws_route53_record.cognito_parent_a`): a full plan from main wants to delete it and the
+  Cognito domain (user applied with `-target`); bring that infra to main before adding the static site, then replace
+  the placeholder with an alias to the site's CloudFront in the same state. ACM us-east-1 cert for
+  `staging.peopleflow.tech` + `*.staging.peopleflow.tech` (`infra/modules/dns-cert/main.tf:14-17`) works for
+  CloudFront. No CloudFront of ours in Terraform; reusable `infra/modules/s3-bucket` (private, SSE, versioned, TLS-only)
+  for an OAC origin. Remote state in S3 with lockfile; the user applies by hand; CI only fmt/validate/tflint; deploy of
+  the site needs `aws s3 sync` + invalidation with an OIDC role (new or extend `gha-deploy-staging`). Amplify has no
+  custom rules; Next routes the landing. Prod domains undefined. NextAuth cookies are host-only on `app.staging`: keep
+  the static site cookie-free, never `Domain=.staging…`. No CSP. The API has no CORS (default deny): featured vacancies
+  via build-time fetch + scheduled/triggered rebuild (recommended), or CORS for GET /v2/jobs, or a CloudFront `/api/jobs*`
+  behavior. Staging has 0 public vacancies today.
+- **L3** (talento session) Their landing `/` contains the full CV upload flow (`#carga`: PDF upload, extraction worker,
+  long review form, consent, save) calling their same-origin `/api/*` behind CloudFront; panel `/panel/`, legal
+  `/privacidad/`, `/terminos/`; hosted as static Astro on S3 + CloudFront with `/api/*` to the shared ALB. Proposal: the
+  unified site takes only marketing (home, «Cómo funciona», «Vacantes abiertas», CTAs); candidate CTAs («Sube tu CV»)
+  go to the upload flow kept on `talento.staging` under its own route (no origin, cookie or CORS change). They will send
+  their section/copy inventory and the exact marketing vs app route list.
+- **L4** T1 measurement (2026-12-14, Playwright Chromium, 3 cold contexts per case, median; mobile = 390 px, 150 ms
+  latency, 1.6 Mbps, CPU ×4):
+  | Page | TTFB | FCP | LCP | load | transferred | JS | fonts | requests |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | app.staging `/` desktop | 89 ms (first run 7 326 ms) | 304 ms | 304 ms | 580 ms | 1 492 KB | 851 KB | 92 KB | 33 |
+  | app.staging `/` mobile | 33 ms | 2 580 ms | 2 580 ms | 2 961 ms | 1 431 KB | 851 KB | 92 KB | 31 |
+  | app.staging `/candidatos` mobile | 33 ms | 2 584 ms | 2 584 ms | 2 954 ms | 1 431 KB | 851 KB | 92 KB | 31 |
+  | talento.staging `/` desktop | 157 ms | 372 ms | 1 296 ms | 386 ms | 904 KB | 345 KB | 458 KB | 20 |
+  | talento.staging `/` mobile | 172 ms | 904 ms | 916 ms | 3 529 ms | 904 KB | 345 KB | 458 KB | 20 |
+  Reading: vacantes is slow for two reasons — a cold Amplify SSR start (7.3 s TTFB on the first request) and 851 KB of
+  JavaScript that delays first paint on phones to ~2.6 s (vs 0.9 s on talento). Talento's weight is fonts (458 KB).
+- **L5** (user, 2026-12-14) domain: «coordinate con el agente de la sesion de peopleflowDatabase creo que su
+  recomendacion y tu propuesta es la misma, coordinense, platiquenlo y me dicen las propouestas finales ordenadas de mas
+  recomendadas a menos recomendas»; repo: «En este monorepo, carpeta marketing/ (recomendado)»; featured vacancies: «Al
+  construir + reconstrucción periódica (recomendado)»; infra first: «que tiene esa rama y por que es "para no romper
+  coginito"??» (asked to the backend session).
+- **L6** (talento) preference A > B > C (A = marketing at the staging apex, each app on its subdomain). Adjustments:
+  `talento.staging/` 301 → `staging.peopleflow.tech/candidatos` (or `/`) via their CloudFront Function, excluding
+  `/api/*`, `/panel/*`, the upload route and `/_astro/*`; «Vacantes abiertas» moves to the marketing site (build-time);
+  CTAs as env vars: «Sube tu CV» → `https://talento.staging.peopleflow.tech/sube-tu-cv/`, «Acceso a la base de talento» →
+  `https://talento.staging.peopleflow.tech/panel/`; they need our tokens, logo and header/footer markup (ideally a file
+  in `marketing/` they sync from). Upload flow moves to `/sube-tu-cv/` (their work). Legal: theirs differ (CV data,
+  commercial-search consent, retention, ARCO) and are drafts with placeholders; proposal: one unified privacy notice with
+  a talent-base section approved by a lawyer; until then theirs stay. A breaks nothing for them (staging, 301s).
+- **L7** (backend) `feat/social-idps` = social login foundation (Google first; LinkedIn/Microsoft later): commits
+  8d8b6ec3 (Cognito custom OAuth domain), 4384170f + 76e44e66 (PreSignUp Lambda linking a social login to the verified
+  native account of the same email), 4d743ac3, 2f55f991; ~2,200 lines (mostly tests), backend + infra, flags
+  `cognito_custom_domain_enabled` / `cognito_pre_sign_up_enabled` default false; it also carries 6 docs commits of PR #24
+  (conflicting). Applied in staging (with -target): `auth.staging` Cognito custom domain, its Route 53 alias, the apex
+  placeholder A 198.51.100.1 (Cognito requires the parent domain to resolve), and `COGNITO_DOMAIN` in Amplify; the
+  Lambda is not applied. Risk: a full plan/apply from main destroys those three resources and changes `COGNITO_DOMAIN`
+  to the prefix domain — embedded password login keeps working (inferred), hosted UI / Cognito logout / future social
+  login break until rebuilt, and every apply needs -target. Recommendation: new PR from main cherry-picking only the 5
+  feature commits (flags stay false), user runs a full `terraform plan` expecting «No changes»; ~30–60 min. Apex: an
+  alias A to CloudFront satisfies Cognito; change `cognito_parent_a` from records to alias in the same root/state, in one
+  apply. Order: 1) social-idps infra to main, 2) bucket + CloudFront, 3) switch the apex record.
+- **L8** (owner's approval relayed by talento, 2026-12-14) option A as proposed: marketing at `staging.peopleflow.tech`,
+  vacantes at `app.staging…`, talento `/sube-tu-cv/` and `/panel/` at `talento.staging…`, each app's `/` redirects to the
+  marketing. Legal pages pending the lawyers; talento keeps its `/terminos` and `/privacidad` meanwhile. Talento plan: now
+  move the upload flow to `/sube-tu-cv/`; when our marketing is live, 301 their `/` and adopt our header, footer and
+  tokens. Env URLs staging: `https://talento.staging.peopleflow.tech/sube-tu-cv/`, `…/panel/`.
+- **L9** (talento) landing inventory received and stored verbatim-structured in
+  `odd/tasks/static-marketing-site.talento-inventory.md` (sections, copy, CTAs, palette, Geist typography, brand
+  messages). Brand conflict to settle in design: vacantes uses Inter + oklch violet tokens and the real PeopleFlow logo;
+  talento uses Geist + #9336ea/#b266ff and a text wordmark; user's S1 names the text wordmark as the problem.
+- **L10** (user, 2026-12-14) social login: «Si, esta bien, adelatne con la recomendacion, login con google casi seguro
+  que si, pero pausada por el momento, la opcion 1 esta bien.» → backend opens a PR from main cherry-picking only the 5
+  social-idps feature commits (flags stay false, feature paused); the user's full `terraform plan` must show «No
+  changes». Prerequisite for the apex alias (T6).
+- **L11** Vacantes marketing inventory stored in `odd/tasks/static-marketing-site.vacantes-inventory.md` (routes `/`
+  employer, `/candidatos`, legal drafts at `/terminos` and `/aviso-de-privacidad`; sections, copy, nav, brand assets,
+  fonts, and the weight sources: ogl WebGL hero, client navbar/theme toggle, next-auth session lookup per visit).
+- **L12** (user, 2026-12-14, verbatim) root: «vacantes principalmente, pero ojo, estas diciendo /candidatos y no es asi,
+  prefiero manejarlo como /talento porque hoy ya tenemos una vista para candidatos sobre que ofrece el sistema de
+  publicacion de vacantes a los candidatos que quieran buscar y postularse a dichas vacantes.. el tema es que a nivel de
+  marketing, no se muy bien como "conectar" estas dos cosas o como comunicar esa conxion sin que haya confucion en la
+  gente porque facilmente se puede confundir /candidatos con /talento y viseversa, el punto es "no quieres registrarte?,
+  deja tus datos para que te tomemos en cuenta en vacantes existentes actuales o futuras, sin registro, peroo quiero que
+  este lo mas claro posible, y claro, que venda. me sigues?»; candidate message: «Depende de la pagina en la uqe este».
+  Parent reading (IA for the designs): `/` = PeopleFlow vacantes, employers first (today's root); `/candidatos` = search
+  and apply to vacancies (with an account), today's candidate page; `/talento` = leave your CV without registering to be
+  considered for current or future vacancies (talento's message, CTA to `talento…/sube-tu-cv/`). Each page leads with its
+  own promise and offers the other as a clearly labelled alternative; the designs must make the difference between
+  /candidatos and /talento obvious and sell it.
+- **L13** (backend) `feat/social-idps-foundation` from fa55189e: the 5 cherry-picks applied cleanly + a docs commit;
+  make build/vet, make test (144 packages), terraform fmt/validate pass. Not pushed; the user gets the PR and runs the
+  full plan; bucket + CloudFront + apex alias start after a clean plan.
+- **L14** (user, 2026-12-14, on the work-in-progress artboards) «veo en el canvas algo que dice: "para personas" no me
+  gusta pero nadaa eso, para personas?? y las empresas no van a entrar personas? eso me confunde hasta a mi.» → audience
+  labels must name what people do (empresas/reclutadores vs buscar empleo vs dejar tu CV), never «para personas».
+- **L15** Design `design/peopleflow-marketing-site/`: 01-tres-puertas.html (three equal nav destinations «Para empresas ·
+  Buscar empleo · Deja tu CV [Sin registro]», shared comparison table on both job pages, Inter only, ~70 KB),
+  02-tu-buscas-te-encuentran.html (paths named «Tú buscas» / «Te encuentran», «Busco empleo ▾» menu, «Otra forma» cards,
+  Clash Display + JetBrains Mono + Inter, dark-first, ~115 KB), 03-modo-empleo.html («Para empresas / Busca empleo» switch,
+  a fixed mode bar «Buscar vacantes · Con tu cuenta» / «Dejar mi CV · Sin registro», search-form hero, ~100 KB). «Para
+  personas» removed (L14). Parent rendered all three headless (no errors) and reviewed them.
+- **L16** (talento, owner decisions) who searches the talent base: today only the PeopleFlow recruiting team (`/panel/`);
+  candidate message chosen by the owner: «reclutadores de PeopleFlow y de empresas que trabajan con nosotros» — never
+  «cualquier empresa del sistema de vacantes»; no automatic matching: say «cuando aparezca una vacante para tu perfil,
+  podrán contactarte». Accounts: two separate worlds (no shared identity, no dedup); never imply a single profile.
+  Product name for candidates: «Talento PeopleFlow» (avoids the employer-panel «Base de talento»); «la base de talento de
+  PeopleFlow» only where context is clear. «Mereces ser encontrado» stays (partners' approved line).

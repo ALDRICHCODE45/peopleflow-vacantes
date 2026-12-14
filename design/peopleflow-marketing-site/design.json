@@ -1,0 +1,28 @@
+{
+  "title": "PeopleFlow sitio de marketing unificado",
+  "brief": "One fast static PeopleFlow marketing site (Astro, S3 + CloudFront) replacing the vacantes and talento landings: / for companies, /candidatos to search and apply with an account, /talento to leave your CV without registering; shared header and footer, build-time «Vacantes abiertas», light and dark, no WebGL, light CSS motion only. Key problem: make /candidatos and /talento impossible to confuse while both sell.",
+  "feature": "odd/tasks/static-marketing-site.md",
+  "artboards": [
+    {
+      "file": "01-tres-puertas.html",
+      "title": "01 · Tres puertas",
+      "tradeoff": "The clearest and lightest option (Inter only, about 70 KB on first load): three destinations at the same level («Para empresas», «Buscar empleo», «Deja tu CV · Sin registro») and the same comparison table on both job pages. It explains things well but is the least emotional; the table adds length to /talento, and the nav has no room for a direct «Vacantes» link.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-tu-buscas-te-encuentran.html",
+      "title": "02 · Tú buscas · Te encuentran",
+      "tradeoff": "The strongest brand voice and selling power: it keeps the landing's Clash Display and JetBrains Mono and the talento message «Mereces ser encontrado». The two paths are named by who takes the step, and each hero offers the other in an «Otra forma» card. Costs: about 115 KB on first load (3 font families), the two job paths are one click away inside the «Busco empleo» menu on desktop, and dark-first art direction needs care in light mode.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-modo-empleo.html",
+      "title": "03 · Modo empleo",
+      "tradeoff": "Built for the task and for comparing the two paths: a «Para empresas / Busca empleo» switch, plus a persistent mode bar («Buscar vacantes · con cuenta» / «Dejar mi CV · sin registro») above both job pages. The /candidatos hero is a search form that GETs the app catalog. About 100 KB on first load. Costs: /talento reads as a mode of the job area rather than its own promise, the search couples the marketing site to /vacantes query parameters, and there is less storytelling.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
