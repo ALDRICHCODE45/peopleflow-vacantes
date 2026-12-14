@@ -182,3 +182,13 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   empleo ▾» with a two-option panel, a band on `/` that splits into two node lanes; closing built around each page's
   node sequence ending in the primary button). Both self-checked with Playwright; the parent re-rendered them (no errors)
   and reviewed the top of each.
+- **L22** (user, canvas comment g00dfbs1 on 02-busca-empleo-se-divide.html, verbatim) «Me convence mas este tipo de
+  diseno, el navbar esta muy bien, pero las opciones que aparecen al presionar "Busca empleo" no me gustan, tienen
+  badges, ocupan mucho espacio, tienen enlaces, tienen un diagrama, eso parece un espectaculo de querer llamar la
+  atencion" lo puedes ver? lo haria mucho mas simple, tal vez solo con el titulo y una breve descripcion. Y tambien algo
+  importante, no me gusta que en la pagina /para empresas o la pagina raiz que es para empresas, hagas referencia a
+  encontrar empleo para candidatos, no los juntes, no juntes las explicaciones, lo cual, dejaria a la ruta para empresas
+  un poco muy pobre de contenido, como esta ahora en el diseno real me gusta (el contenido, el diseno que propones aqui
+  me gusta), me sigues?» → direction 02 chosen; the «Busca empleo ▾» panel = two options with title + short
+  description only; `/` (para empresas) has no job-seeker content and carries today's full employer content (hero, two
+  systems, bento, showcase, closing) in the v2 visual design.
