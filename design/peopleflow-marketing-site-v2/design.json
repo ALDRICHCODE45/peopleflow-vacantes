@@ -1,0 +1,9 @@
+{
+  "title": "Sitio de marketing unificado · estructura de tres puertas con el estilo de PeopleFlow",
+  "brief": "Un solo sitio estático (Astro, S3 + CloudFront) para PeopleFlow: / para empresas, /candidatos para buscar empleo con tu cuenta y /talento (Talento PeopleFlow) para dejar tu CV sin registro, con la estructura de 01-tres-puertas y el estilo visual actual de la landing de PeopleFlow (oscuro, aurora, Geist), y un cierre (CTA) más rico.",
+  "feature": "odd/tasks/static-marketing-site.md",
+  "artboards": [
+    { "file": "01-tres-puertas-estilo-peopleflow.html", "title": "01 · Tres puertas, estilo PeopleFlow", "tradeoff": "Los dos caminos de empleo se distinguen en el menú, las puertas, las tarjetas cruzadas y el pie («con tu cuenta» / «Sin registro»); a cambio, la cápsula del menú queda más cargada y en / quien busca empleo baja a una línea y una franja.", "width": 1440, "height": 9000 },
+    { "file": "02-busca-empleo-se-divide.html", "title": "02 · Busca empleo se divide", "tradeoff": "La portada queda limpia para empresas y quien busca empleo tiene una sola entrada («Busca empleo ▾» y la franja que se divide en dos carriles), donde se explica la diferencia; a cambio, en / los dos caminos quedan después de la historia de empresas, a un scroll o un clic.", "width": 1440, "height": 9000 }
+  ]
+}

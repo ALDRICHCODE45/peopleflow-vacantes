@@ -175,3 +175,10 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
 - **L20** (user, 2026-12-14, screenshot of today's closing section «Empieza a ver todo tu proceso») «aprovechamos para
   mejrorar el cta, no me gusta, muy muy simple.» → the v2 directions redesign the closing CTA of `/`, `/candidatos` and
   `/talento` (rich, persuasive, PeopleFlow style, no new claims).
+- **L21** Design `design/peopleflow-marketing-site-v2/` (structure of 01, today's PeopleFlow look, Geist, richer CTA):
+  01-tres-puertas-estilo-peopleflow.html (three doors in the capsule nav with «con tu cuenta» / «Sin registro»,
+  per-page heroes and cross-link cards; closing = glass section with still aurora, 2×2 proof points, primary + secondary
+  action, the other path, and a per-page product preview) and 02-busca-empleo-se-divide.html («Para empresas · Busca
+  empleo ▾» with a two-option panel, a band on `/` that splits into two node lanes; closing built around each page's
+  node sequence ending in the primary button). Both self-checked with Playwright; the parent re-rendered them (no errors)
+  and reviewed the top of each.
