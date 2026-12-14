@@ -29,7 +29,7 @@ SELECT
     $7, $8, $9, $10, $11, $12, $13,
     $14, $15, $16, $17, $18
 FROM active_industry
-RETURNING id, name, rfc, industry_id, website, logo_url, status, created_at, updated_at, deleted_at, description, size, founded_year, linkedin_url, instagram_url, facebook_url, twitter_url, cover_image_url, country_code, state_code, municipality_code, postal_code
+RETURNING id, name, rfc, industry_id, website, logo_url, status, created_at, updated_at, deleted_at, description, size, founded_year, linkedin_url, instagram_url, facebook_url, twitter_url, cover_image_url, country_code, state_code, municipality_code, postal_code, logo_media_id
 `
 
 type CreateCompanyParams struct {
@@ -100,12 +100,13 @@ func (q *Queries) CreateCompany(ctx context.Context, arg CreateCompanyParams) (C
 		&i.StateCode,
 		&i.MunicipalityCode,
 		&i.PostalCode,
+		&i.LogoMediaID,
 	)
 	return i, err
 }
 
 const getCompanyByID = `-- name: GetCompanyByID :one
-SELECT id, name, rfc, industry_id, website, logo_url, status, created_at, updated_at, deleted_at, description, size, founded_year, linkedin_url, instagram_url, facebook_url, twitter_url, cover_image_url, country_code, state_code, municipality_code, postal_code FROM companies
+SELECT id, name, rfc, industry_id, website, logo_url, status, created_at, updated_at, deleted_at, description, size, founded_year, linkedin_url, instagram_url, facebook_url, twitter_url, cover_image_url, country_code, state_code, municipality_code, postal_code, logo_media_id FROM companies
 WHERE id = $1 AND deleted_at IS NULL
 `
 
@@ -135,6 +136,7 @@ func (q *Queries) GetCompanyByID(ctx context.Context, id uuid.UUID) (Company, er
 		&i.StateCode,
 		&i.MunicipalityCode,
 		&i.PostalCode,
+		&i.LogoMediaID,
 	)
 	return i, err
 }
@@ -184,6 +186,76 @@ func (q *Queries) IsCompanyLive(ctx context.Context, id uuid.UUID) (bool, error)
 	var is_live bool
 	err := row.Scan(&is_live)
 	return is_live, err
+}
+
+const isCompanyLogoMedia = `-- name: IsCompanyLogoMedia :one
+SELECT EXISTS (
+    SELECT 1 FROM company_site_media
+    WHERE id = $1::uuid
+      AND company_id = $2::uuid
+      AND kind = 'logo'
+) AS is_logo
+`
+
+type IsCompanyLogoMediaParams struct {
+	MediaID   uuid.UUID `json:"media_id"`
+	CompanyID uuid.UUID `json:"company_id"`
+}
+
+// True only for a site media of kind `logo` owned by the company. Unknown,
+// foreign and other-kind ids are indistinguishable (400 media_id invalid).
+func (q *Queries) IsCompanyLogoMedia(ctx context.Context, arg IsCompanyLogoMediaParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isCompanyLogoMedia, arg.MediaID, arg.CompanyID)
+	var is_logo bool
+	err := row.Scan(&is_logo)
+	return is_logo, err
+}
+
+const lockCompanyLogo = `-- name: LockCompanyLogo :one
+SELECT logo_media_id, logo_url, updated_at FROM companies
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockCompanyLogoRow struct {
+	LogoMediaID pgtype.UUID        `json:"logo_media_id"`
+	LogoUrl     pgtype.Text        `json:"logo_url"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+// Company logo (odd/tasks/company-logo-upload.md S5-S6): locks the live company
+// row for PUT/DELETE /v2/me/company/logo and reads the current logo pair, so an
+// unchanged request writes nothing (idempotent) and concurrent writers queue.
+// 0 rows (tombstoned or unknown) → ErrCompanyNotFound.
+func (q *Queries) LockCompanyLogo(ctx context.Context, id uuid.UUID) (LockCompanyLogoRow, error) {
+	row := q.db.QueryRow(ctx, lockCompanyLogo, id)
+	var i LockCompanyLogoRow
+	err := row.Scan(&i.LogoMediaID, &i.LogoUrl, &i.UpdatedAt)
+	return i, err
+}
+
+const setCompanyLogo = `-- name: SetCompanyLogo :one
+UPDATE companies
+SET logo_media_id = $1::uuid,
+    logo_url      = $2::text,
+    updated_at    = clock_timestamp()
+WHERE id = $3::uuid AND deleted_at IS NULL
+RETURNING updated_at
+`
+
+type SetCompanyLogoParams struct {
+	LogoMediaID pgtype.UUID `json:"logo_media_id"`
+	LogoUrl     pgtype.Text `json:"logo_url"`
+	CompanyID   uuid.UUID   `json:"company_id"`
+}
+
+// Writes logo_media_id and logo_url in one UPDATE (both NULL clears the logo)
+// and returns the new updated_at, the editor's next CAS token.
+func (q *Queries) SetCompanyLogo(ctx context.Context, arg SetCompanyLogoParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, setCompanyLogo, arg.LogoMediaID, arg.LogoUrl, arg.CompanyID)
+	var updated_at pgtype.Timestamptz
+	err := row.Scan(&updated_at)
+	return updated_at, err
 }
 
 const softDeleteCompany = `-- name: SoftDeleteCompany :one

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -110,13 +110,13 @@ describe("employer marketing page (reference replica)", () => {
         /Publica tus vacantes en la bolsa de trabajo, recibe postulaciones y gestiona cada candidato en tu pipeline\. La bolsa y el ATS, conectados de punta a punta\./,
       ),
     ).toBeInTheDocument();
-    // Reference CTAs (placeholder links, non-operational prototype content).
-    expect(
-      screen.getAllByRole("link", { name: /empezar gratis/i }).length,
-    ).toBeGreaterThanOrEqual(2);
-    expect(
-      screen.getAllByRole("link", { name: /agendar demo/i }).length,
-    ).toBeGreaterThanOrEqual(1);
+    // Every Empezar gratis CTA (navbar, hero, closing) opens the employer sign-up.
+    const ctas = screen.getAllByRole("link", { name: /empezar gratis/i });
+    expect(ctas.length).toBeGreaterThanOrEqual(3);
+    for (const cta of ctas) expect(cta).toHaveAttribute("href", "/empresa/registro");
+    // There is no demo flow, so no Agendar demo action is rendered.
+    expect(screen.queryByRole("link", { name: /agendar demo/i })).toBeNull();
+    expect(screen.queryByText(/agendar demo/i)).toBeNull();
   });
 
   it("renders the hero pipeline illustration with its four stages", () => {
@@ -234,16 +234,34 @@ describe("employer marketing page (reference replica)", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the semantic reference footer with all link columns", () => {
+  it("renders a footer whose every link leads somewhere real", () => {
     render(<MarketingPage />);
 
-    const footer = document.querySelector("footer[role='contentinfo']");
+    const footer = document.querySelector<HTMLElement>("footer[role='contentinfo']")!;
     expect(footer).not.toBeNull();
-    for (const column of ["Producto", "Empresa", "Recursos"]) {
-      expect(
-        screen.getAllByText(column, { selector: "p" }).length,
-      ).toBeGreaterThanOrEqual(1);
+    const scoped = within(footer);
+    const expected: Array<[string, string]> = [
+      ["PeopleFlow", "/"],
+      ["Bolsa de trabajo", "/vacantes"],
+      ["Pipeline", "#producto"],
+      ["Cómo funciona", "#soluciones"],
+      ["Registrar empresa", "/empresa/registro"],
+      ["Ingresar", "/empresa/login"],
+      ["Para candidatos", "/candidatos"],
+      ["Aviso de privacidad", "/aviso-de-privacidad"],
+      ["Términos", "/terminos"],
+    ];
+    for (const [name, href] of expected) {
+      expect(scoped.getByRole("link", { name })).toHaveAttribute("href", href);
     }
+    for (const link of footer.querySelectorAll("a")) {
+      expect(link.getAttribute("href")).not.toBe("#");
+    }
+    // Destinations without a page are not rendered at all.
+    for (const gone of ["Precios", "Screening IA", "Nosotros", "Clientes", "Contacto", "Blog", "Guías", "Soporte", "Cookies", "in", "X", "IG"]) {
+      expect(scoped.queryByText(gone, { exact: true })).toBeNull();
+    }
+    expect(scoped.queryAllByRole("button")).toHaveLength(0);
     expect(
       screen.getByText(/© 2026 PeopleFlow/),
     ).toBeInTheDocument();

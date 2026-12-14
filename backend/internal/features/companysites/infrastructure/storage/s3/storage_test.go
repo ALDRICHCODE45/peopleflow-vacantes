@@ -197,11 +197,16 @@ func TestStorageFailureBoundaries(t *testing.T) {
 		_, put := s.Put(ctx, []byte("x"))
 		_, get := s.Open(ctx, "secret-key")
 		del := s.Delete(ctx, "secret-key")
-		for _, err := range []error{put, get, del} {
+		for _, err := range []error{put, get} {
 			if err != app.ErrStorageUnavailable || errors.Unwrap(err) != nil {
 				t.Fatalf("unsanitized error: %v", err)
 			}
 		}
+		// Delete (direct-upload cleanup) keeps the cause for the server log.
+		if !errors.Is(del, app.ErrStorageUnavailable) || !errors.Is(del, context.Canceled) {
+			t.Fatalf("delete: %v", del)
+		}
+		assertSafeMessage(t, del.Error())
 	})
 	t.Run("truncated body", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

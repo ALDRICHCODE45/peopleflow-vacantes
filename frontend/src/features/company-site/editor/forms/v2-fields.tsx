@@ -10,6 +10,7 @@ import { BLOCK_LIBRARY_V2 } from "../../defaults";
 import type { MappedFieldError } from "../../editor-state";
 import { HERO_COLLAGE_MAX, HERO_COLLAGE_MIN_TO_PUBLISH, type SiteBlockV2 } from "../../model";
 import { mediaUrl } from "../../public/media";
+import { DEFAULT_AREA_ICONS } from "../../public/site-areas";
 import { IconPicker } from "../icon-picker/icon-picker";
 import { ImageField } from "../media";
 import { CompleteTarget, fieldMessage, TextField } from "./fields";
@@ -76,29 +77,35 @@ export function CollageField({ block, fieldErrors, onChange }: { block: Hero; fi
 }
 
 type Override = Areas["content"]["overrides"][number];
-/** «Foto» is a local choice until a photo is uploaded: the stored override keeps its
- * icon meanwhile, so autosave never holds an override with neither (a save error). */
-function AreaOverrideFields({ item, index, overrides, error, onChange }: { item: Override; index: number; overrides: Override[]; error: (path: string) => string | undefined; onChange: (overrides: Override[]) => void }) {
+export type AreaLook = Pick<Override, "key" | "icon" | "photo">;
+/** «Foto» is a local choice until a photo is uploaded: the stored area keeps its
+ * icon meanwhile, so autosave never holds an area with neither (a save error).
+ * Shared by the overrides (vacancies source) and the manual areas; `catalogIcons` makes the
+ * fallback icon the area's catalog icon and follows the area when it still uses it. */
+export function AreaLookFields<T extends AreaLook>({ item, index, list, error, onChange, keyHelp, catalogIcons = false }: { item: T; index: number; list: T[]; error: (path: string) => string | undefined; onChange: (list: T[]) => void; keyHelp?: string; catalogIcons?: boolean }) {
   const id = useId();
   const [mode, setMode] = useState<"icon" | "photo">(item.photo !== null ? "photo" : "icon");
-  const update = (patch: Partial<Override>) => onChange(overrides.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
-  const items = PROFESSIONAL_AREA_OPTIONS.filter(option => option.value === item.key || !overrides.some(override => override.key === option.value));
+  const update = (patch: Partial<AreaLook>) => onChange(list.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
+  const items = PROFESSIONAL_AREA_OPTIONS.filter(option => option.value === item.key || !list.some(entry => entry.key === option.value));
   const keyError = error(`[${index}].key`);
   const look = item.photo !== null ? "photo" : mode;
+  const fallback = catalogIcons ? DEFAULT_AREA_ICONS[item.key] : "briefcase";
+  const changeKey = (key: Override["key"]) => update(catalogIcons && item.icon === DEFAULT_AREA_ICONS[item.key] ? { key, icon: DEFAULT_AREA_ICONS[key] } : { key });
   return <>
-    <Field data-invalid={!!keyError}>
+    <CompleteTarget name="item:key"><Field data-invalid={!!keyError}>
       <FieldLabel htmlFor={`${id}-key`}>Área</FieldLabel>
-      <Select items={items} value={item.key} onValueChange={key => { if (key) update({ key: key as Override["key"] }); }}>
-        <SelectTrigger id={`${id}-key`} className="min-h-10 w-full min-w-0" aria-invalid={!!keyError}><SelectValue /></SelectTrigger>
+      <Select items={items} value={item.key} onValueChange={key => { if (key) changeKey(key as Override["key"]); }}>
+        <SelectTrigger id={`${id}-key`} className="min-h-10 w-full min-w-0" aria-invalid={!!keyError} aria-describedby={keyHelp ? `${id}-key-help` : undefined}><SelectValue /></SelectTrigger>
         <SelectContent><SelectGroup>{items.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent>
       </Select>
+      {keyHelp && <FieldDescription id={`${id}-key-help`}>{keyHelp}</FieldDescription>}
       {keyError && <FieldError>{keyError}</FieldError>}
-    </Field>
+    </Field></CompleteTarget>
     <Field>
       <FieldLabel id={`${id}-look`}>Mostrar con</FieldLabel>
       <ToggleGroup aria-labelledby={`${id}-look`} variant="outline" className="grid w-full grid-cols-2" value={[look]}
         onValueChange={values => {
-          if (values[0] === "icon") { setMode("icon"); if (item.photo !== null || item.icon === null) update({ icon: item.icon ?? "briefcase", photo: null }); }
+          if (values[0] === "icon") { setMode("icon"); if (item.photo !== null || item.icon === null) update({ icon: item.icon ?? fallback, photo: null }); }
           else if (values[0] === "photo") setMode("photo");
         }}>
         <ToggleGroupItem value="icon" className="min-h-10 min-w-0 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground">Ícono</ToggleGroupItem>
@@ -106,23 +113,29 @@ function AreaOverrideFields({ item, index, overrides, error, onChange }: { item:
       </ToggleGroup>
     </Field>
     {look === "icon"
-      ? <IconPicker allowEmoji={false} label="Ícono" value={{ icon: item.icon ?? "briefcase", emoji: null }} onChange={value => update({ icon: value.icon, photo: null })} error={error(`[${index}].icon`)} />
+      ? <IconPicker allowEmoji={false} label="Ícono" value={{ icon: item.icon ?? fallback, emoji: null }} onChange={value => update({ icon: value.icon, photo: null })} error={error(`[${index}].icon`)} />
       : <ImageField kind="gallery" label="Foto del área" description="Mientras no subas una foto, se muestra su ícono." value={item.photo}
-          onChange={photo => update(photo ? { photo, icon: null } : { photo: null, icon: item.icon ?? "briefcase" })} previewUrl={mediaUrl} error={error(`[${index}].photo`) ?? error(`[${index}].icon`)} />}
+          onChange={photo => update(photo ? { photo, icon: null } : { photo: null, icon: item.icon ?? fallback })} previewUrl={mediaUrl} error={error(`[${index}].photo`) ?? error(`[${index}].icon`)} />}
   </>;
 }
-const areaLabel = (key: string) => PROFESSIONAL_AREA_OPTIONS.find(option => option.value === key)?.label ?? key;
-/** Optional per-area look; the areas themselves come from the published vacancies. */
-export function AreaOverrides({ block, fieldErrors, onChange }: { block: Areas; fieldErrors: MappedFieldError[]; onChange: (overrides: Override[]) => void }) {
+export const areaLabel = (key: string) => PROFESSIONAL_AREA_OPTIONS.find(option => option.value === key)?.label ?? key;
+/** Optional per-area look; the areas themselves come from the published vacancies.
+ * `counts` (published vacancies per area) tells why the preview may not show one. */
+export function AreaOverrides({ block, fieldErrors, onChange, counts }: { block: Areas; fieldErrors: MappedFieldError[]; onChange: (overrides: Override[]) => void; counts?: ReadonlyMap<string, number> }) {
   const overrides = block.content.overrides;
   const error = (path: string) => fieldMessage(fieldErrors, block.id, `content.overrides${path}`);
   const unused = () => PROFESSIONAL_AREA_OPTIONS.find(option => !overrides.some(override => override.key === option.value))?.value;
+  const summary = (key: string) => {
+    if (!counts) return areaLabel(key);
+    const count = counts.get(key) ?? 0;
+    return `${areaLabel(key)} · ${count === 0 ? "Sin vacantes publicadas" : `${count} ${count === 1 ? "vacante" : "vacantes"}`}`;
+  };
   return <div className="flex min-w-0 flex-col gap-3">
-    <div className="flex flex-col gap-1"><h3 className="text-sm font-medium">Personalizar áreas</h3><p className="text-sm text-muted-foreground">Las áreas salen de tus vacantes publicadas. Si quieres, cambia el ícono o usa una foto para alguna.</p></div>
+    <div className="flex flex-col gap-1"><h3 className="text-sm font-medium">Personalizar áreas</h3><p className="text-sm text-muted-foreground">Cambia el ícono o usa una foto. Cada personalización se aplica cuando esa área tenga vacantes publicadas.</p></div>
     <ItemList countHint="Opcional: personaliza solo las áreas que quieras." items={overrides} min={0} max={PROFESSIONAL_AREA_OPTIONS.length} error={error("")} onChange={onChange}
       create={(): Override => ({ key: (unused() ?? PROFESSIONAL_AREA_OPTIONS[0].value) as Override["key"], icon: "briefcase", photo: null })}
-      summary={item => areaLabel(item.key)}>
-      {(item, index) => <AreaOverrideFields item={item} index={index} overrides={overrides} error={error} onChange={onChange} />}
+      summary={item => summary(item.key)}>
+      {(item, index) => <AreaLookFields item={item} index={index} list={overrides} error={error} onChange={onChange} />}
     </ItemList>
   </div>;
 }

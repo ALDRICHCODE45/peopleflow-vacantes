@@ -12,7 +12,6 @@ import { HeroAurora } from "@/components/marketing/HeroAurora";
 import { ShowcaseColumnsScroller } from "@/components/marketing/ShowcaseColumnsScroller";
 import { ACME_PROTOTYPE_JOBS } from "@/features/jobs/prototype-jobs";
 import { workModeLabel } from "@/features/jobs/formatters";
-import { Button } from "@/components/ui/button";
 
 type AudienceProps = { candidate?: boolean };
 
@@ -336,17 +335,20 @@ export function EmployerHero({ candidate = false }: AudienceProps = {}) {
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-4 max-sm:mt-7 max-sm:grid max-sm:gap-2.5">
               <a
-                href={candidate ? "/vacantes" : "#"}
+                href={candidate ? "/vacantes" : "/empresa/registro"}
                 className="btn btn-primary rounded-xl bg-brand px-7 py-3.5 text-[15px] font-semibold text-white max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
               >
                 {candidate ? "Explorar vacantes" : "Empezar gratis"}
               </a>
-              <a
-                href={candidate ? "/candidato/login" : "#"}
-                className="btn btn-ghost rounded-xl border border-line bg-surface px-7 py-3.5 text-[15px] font-semibold text-ink max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
-              >
-                {candidate ? "Ingresar a mi perfil" : "Agendar demo"}
-              </a>
+              {/* Employers get a single CTA: there is no demo flow to offer. */}
+              {candidate && (
+                <a
+                  href="/candidato/login"
+                  className="btn btn-ghost rounded-xl border border-line bg-surface px-7 py-3.5 text-[15px] font-semibold text-ink max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
+                >
+                  Ingresar a mi perfil
+                </a>
+              )}
             </div>
           </div>
 
@@ -1087,17 +1089,19 @@ export function ClosingCtaSection({ candidate = false }: AudienceProps = {}) {
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4 max-sm:mt-7 max-sm:grid max-sm:justify-stretch max-sm:gap-2.5">
             <a
-              href={candidate ? "/vacantes" : "#"}
+              href={candidate ? "/vacantes" : "/empresa/registro"}
               className="btn btn-primary rounded-xl bg-brand px-8 py-3.5 text-[15px] font-semibold text-white max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
             >
               {candidate ? "Explorar vacantes" : "Empezar gratis"}
             </a>
-            <a
-              href={candidate ? "/candidato/login" : "#"}
-              className="btn btn-ghost rounded-xl border border-line bg-surface px-8 py-3.5 text-[15px] font-semibold text-ink max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
-            >
-              {candidate ? "Ingresar a mi perfil" : "Agendar demo"}
-            </a>
+            {candidate && (
+              <a
+                href="/candidato/login"
+                className="btn btn-ghost rounded-xl border border-line bg-surface px-8 py-3.5 text-[15px] font-semibold text-ink max-sm:flex max-sm:min-h-[52px] max-sm:items-center max-sm:justify-center max-sm:py-0 max-sm:text-[16px]"
+              >
+                Ingresar a mi perfil
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -1107,13 +1111,21 @@ export function ClosingCtaSection({ candidate = false }: AudienceProps = {}) {
 
 // ─── Footer ──────────────────────────────────────────────────────────────────
 
+// Only destinations that really exist are listed; a page without content is
+// left out instead of being rendered as a dead `#` link.
 const FOOTER_COLUMNS = [
-  {
-    heading: "Producto",
-    links: ["Bolsa de trabajo", "Pipeline", "Screening IA", "Precios"],
-  },
-  { heading: "Empresa", links: ["Nosotros", "Clientes", "Contacto"] },
-  { heading: "Recursos", links: ["Blog", "Guías", "Soporte"] },
+  { heading: "Producto", links: ["Bolsa de trabajo", "Pipeline", "Cómo funciona"] },
+  { heading: "Tu empresa", links: ["Registrar empresa", "Ingresar"] },
+  { heading: "PeopleFlow", links: ["Para candidatos"] },
+];
+const FOOTER_HREFS: Record<string, string> = {
+  "Bolsa de trabajo": "/vacantes", "Pipeline": "#producto", "Cómo funciona": "#soluciones",
+  "Registrar empresa": "/empresa/registro", "Ingresar": "/empresa/login",
+  "Para candidatos": "/candidatos",
+};
+const LEGAL_LINKS = [
+  { label: "Aviso de privacidad", href: "/aviso-de-privacidad" },
+  { label: "Términos", href: "/terminos" },
 ] as const;
 
 const CANDIDATE_FOOTER_COLUMNS = [
@@ -1133,25 +1145,13 @@ export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
       <div className="mx-auto max-w-[1280px] px-8 py-14 max-sm:px-5 max-sm:py-10">
         <div className="grid gap-10 max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-7 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div className="max-md:col-span-2">
-            <a href={candidate ? "/candidatos" : "#"} aria-label="PeopleFlow" className="inline-block select-none max-md:inline-flex max-md:min-h-11 max-md:items-center">
+            <a href={candidate ? "/candidatos" : "/"} aria-label="PeopleFlow" className="inline-block select-none max-md:inline-flex max-md:min-h-11 max-md:items-center">
               <PeopleFlowLogo className="h-6 w-auto" />
             </a>
             <p className="mt-4 max-w-[280px] text-[14px] leading-relaxed text-muted">
               {candidate ? "De encontrar una oportunidad a dar tu siguiente paso. Tu talento y tu búsqueda, en un solo lugar." : <>De la vacante publicada en la bolsa al candidato contratado en tu
               pipeline — un solo ecosistema.</>}
             </p>
-            <div className="mt-5 flex gap-3">
-              {["in", "X", "IG"].map((network) => candidate ? (
-                <Button key={network} type="button" variant="outline" size="icon" className="max-md:size-11" aria-label={`${network} (próximamente)`}>{network}</Button>
-              ) : (
-                <span
-                  key={network}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:border-brand/50 hover:text-ink max-md:h-11 max-md:w-11 max-md:rounded-xl"
-                >
-                  {network}
-                </span>
-              ))}
-            </div>
           </div>
           {(candidate ? CANDIDATE_FOOTER_COLUMNS : FOOTER_COLUMNS).map((column) => (
             <div key={column.heading}>
@@ -1161,7 +1161,7 @@ export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
               <ul className="flex flex-col gap-2.5 text-[14px] text-muted max-md:gap-0 max-md:text-[15px]">
                 {column.links.map((link) => (
                   <li key={link}>
-                    <a href={candidate ? CANDIDATE_FOOTER_HREFS[link] : "#"} className={candidate ? "inline-flex min-h-10 items-center transition hover:text-ink max-md:min-h-11" : "transition hover:text-ink max-md:inline-flex max-md:min-h-11 max-md:items-center"}>
+                    <a href={(candidate ? CANDIDATE_FOOTER_HREFS : FOOTER_HREFS)[link]} className="inline-flex min-h-10 items-center transition hover:text-ink max-md:min-h-11">
                       {link}
                     </a>
                   </li>
@@ -1173,11 +1173,9 @@ export function EmployerFooter({ candidate = false }: AudienceProps = {}) {
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-line pt-6 text-[13px] text-muted max-sm:mt-8 max-sm:gap-1 sm:flex-row sm:items-center">
           <span>© 2026 PeopleFlow — Todos los derechos reservados.</span>
           <div className="flex gap-6 max-sm:gap-5">
-            {["Privacidad", "Términos", "Cookies"].map((link) => candidate ? (
-              <Button key={link} type="button" variant="link" className="min-h-10 text-muted max-md:min-h-11" aria-label={`${link} (próximamente)`}>{link}</Button>
-            ) : (
-              <a key={link} href="#" className="transition hover:text-ink max-md:inline-flex max-md:min-h-11 max-md:items-center">
-                {link}
+            {LEGAL_LINKS.map((link) => (
+              <a key={link.href} href={link.href} className="inline-flex min-h-10 items-center transition hover:text-ink max-md:min-h-11">
+                {link.label}
               </a>
             ))}
           </div>

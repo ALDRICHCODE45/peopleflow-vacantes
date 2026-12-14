@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080/api/v1/", apiTimeoutMs: 1000 } }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 import { downloadDocument, downloadDocumentLink, downloadDocumentVersion, replaceDocument, uploadDocument } from "./route-handlers";
 import { DOCUMENT_REQUEST_CAP_BYTES } from "./model";
 import { DOWNLOAD_DEADLINE_MS, UPLOAD_DEADLINE_MS } from "./binary-client";
@@ -41,7 +42,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("upload", () => {
   it("streams the multipart body as is with only the server Bearer, the boundary and the Idempotency-Key, and answers 201 {item, scope}", async () => {
@@ -81,6 +82,13 @@ describe("upload", () => {
     expect(await response.json()).toEqual({ error: "unauthenticated", code: "unauthenticated" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+    stubPublicOrigin();
+    const internal = post("x", { origin: PUBLIC_ORIGIN });
+    const req = new Request(`${INTERNAL_URL}/api/company/job-drafts/x/documents`, { method: "POST", body: internal.body, headers: internal.headers, duplex: "half" } as RequestInit);
+    expect((await uploadDocument(req, { draftId: ids.draft })).status).not.toBe(403); expect(fetchMock).toHaveBeenCalled();
+  });
+
   it("answers 403 to a cross-site request", async () => {
     expect((await uploadDocument(post("x", { origin: "https://evil.example" }), { draftId: ids.draft })).status).toBe(403);
     expect((await uploadDocument(post("x", { "sec-fetch-site": "cross-site" }), { draftId: ids.draft })).status).toBe(403);

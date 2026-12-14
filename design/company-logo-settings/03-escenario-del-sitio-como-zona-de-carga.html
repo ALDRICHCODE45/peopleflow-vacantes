@@ -1,0 +1,392 @@
+<!doctype html><html lang="es-MX" class="tl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* ===== tokens: design/system.md (light :root, dark .dark) ===== */
+:root{--logo-ink:#1A1626;--logo-mark:oklch(0.47 0.12 70)}
+.tl{color-scheme:light;--background:#F7F5FB;--foreground:#1A1626;--card:#FFFFFF;--popover:#FFFFFF;--primary:oklch(0.491 0.27 292.581);--primary-foreground:oklch(0.969 0.016 293.756);--secondary:#F1EEF7;--muted:#F1EEF7;--accent:#F1EEF7;--muted-foreground:#6B6480;--border:#E4DFF0;--input:#E4DFF0;--destructive:oklch(0.577 0.245 27.325);--primary-text:var(--primary);--status-info:oklch(0.45 0.16 250);--status-review:oklch(0.47 0.12 70);--status-success:oklch(0.46 0.13 152);--status-danger:oklch(0.45 0.2 25);--sidebar:oklch(0.985 0 0);--sidebar-accent:oklch(0.97 0 0);--selection:var(--primary);--selection-foreground:var(--primary-foreground);--control-edge:color-mix(in oklab,var(--foreground) 50%,var(--card));--brand-selected-bg:color-mix(in oklab,var(--primary) 10%,var(--card));--brand-selected-fg:var(--primary-text);--brand-wash:color-mix(in oklab,var(--primary) 6%,var(--card));--brand-ring:var(--primary-text);background:var(--background);color:var(--foreground)}
+.td{color-scheme:dark;--background:#0C0912;--foreground:#F6F2FF;--card:#15121F;--popover:#1A1626;--primary:oklch(0.432 0.232 292.759);--primary-foreground:oklch(0.969 0.016 293.756);--secondary:#171226;--muted:#171226;--accent:#171226;--muted-foreground:#A79FBF;--border:#262233;--input:#262233;--destructive:oklch(0.704 0.191 22.216);--primary-text:oklch(0.70 0.14 292.759);--status-info:oklch(0.78 0.12 245);--status-review:oklch(0.82 0.12 78);--status-success:oklch(0.78 0.14 155);--status-danger:oklch(0.75 0.15 22);--sidebar:oklch(0.205 0 0);--sidebar-accent:oklch(0.269 0 0);--selection:var(--primary-text);--selection-foreground:var(--card);--control-edge:color-mix(in oklab,var(--foreground) 50%,var(--card));--brand-selected-bg:color-mix(in oklab,var(--primary) 24%,var(--card));--brand-selected-fg:var(--primary-text);--brand-wash:color-mix(in oklab,var(--primary) 11%,var(--card));--brand-ring:var(--primary-text);background:var(--background);color:var(--foreground)}
+/* ===== base ===== */
+*{box-sizing:border-box}
+body{margin:0;font:14px/20px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--primary-text)}
+:focus-visible{outline:2px solid var(--brand-ring);outline-offset:2px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:-1px;padding:0;border:0}
+[hidden]{display:none!important}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i.s12{width:12px;height:12px}.i.s14{width:14px;height:14px}.i.s20{width:20px;height:20px}.i.s24{width:24px;height:24px}
+.mut{color:var(--muted-foreground)}.meta{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.tn{font-variant-numeric:tabular-nums}.wrap{overflow-wrap:anywhere}
+.t16{font-size:16px;line-height:24px;font-weight:500}.t14b{font-weight:600}
+/* ===== artboard chrome (not product UI) ===== */
+.ab{width:1440px;margin:0 auto;padding:28px 0 48px;display:grid;gap:20px}
+.ab-top{padding:0 24px;display:grid;gap:12px}
+.eyebrow{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--primary-text)}
+.eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ab-top h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+.lede{max-width:1000px;color:var(--muted-foreground)}.lede b{color:var(--foreground)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start}
+.ctl-g{display:grid;gap:6px}.ctl-g>span{font-size:12px;line-height:16px;font-weight:600;color:var(--muted-foreground)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-width:1100px}
+.chips button{min-height:40px;padding:0 12px;border:0;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--border);font-weight:500}
+.chips button:hover{background:var(--muted)}
+.chips button[aria-pressed=true]{background:var(--brand-selected-bg);color:var(--brand-selected-fg);box-shadow:0 0 0 1.5px var(--selection);font-weight:600}
+.fcap{padding:0 24px;font-size:12px;line-height:16px;color:var(--muted-foreground);font-weight:600}
+.mrow{display:flex;gap:28px;padding:0 24px;align-items:flex-start}
+.mcol{display:grid;gap:8px}
+.notes{flex:1;min-width:0;display:grid;gap:16px;align-content:start;padding:18px 20px;border-radius:24px;background:var(--card);box-shadow:0 0 0 1px var(--border)}
+.notes h2{font-size:16px;line-height:24px;font-weight:600}
+.notes h3{font-size:14px;line-height:20px;font-weight:600;margin-bottom:4px}
+.notes ul{display:grid;gap:6px;padding-left:18px;list-style:disc}
+.notes li::marker{color:var(--muted-foreground)}
+/* ===== frames + shell ===== */
+.frame{container:fr/inline-size;position:relative;background:var(--sidebar);color:var(--foreground);overflow:hidden}
+.frame.desk{width:1440px;min-height:900px;border-block:1px solid var(--border)}
+.frame.mob{width:390px;min-height:844px;border-radius:34px;box-shadow:0 0 0 1px var(--border),0 18px 40px -22px color-mix(in srgb,var(--foreground) 45%,transparent)}
+.app{display:flex;min-height:inherit;position:relative}
+.rail{width:64px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 0}
+.rail .pf{display:grid;place-items:center;width:36px;height:36px;font-weight:700;font-size:15px;color:var(--primary-text);margin-bottom:10px;letter-spacing:-.04em}
+.rail ul{display:grid;gap:6px}
+.rail a{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--foreground)}
+.rail a:hover{background:var(--sidebar-accent)}
+.rail a[aria-current]{background:var(--sidebar-accent);color:var(--primary-text)}
+.rail .me{margin-top:auto;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--primary);color:var(--primary-foreground);font-size:12px;font-weight:600}
+.inset{flex:1;min-width:0;margin:8px 8px 8px 0;border-radius:22px;background:var(--background);box-shadow:0 0 0 1px color-mix(in oklab,var(--primary) 15%,transparent),0 4px 10px -4px rgb(0 0 0/.1);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.hdr{display:flex;align-items:center;gap:8px;height:56px;flex:none;padding:0 16px;border-bottom:1px solid var(--border)}
+.hdr h2{font-size:16px;line-height:24px;font-weight:500}
+.hdr .sepv{width:1px;height:16px;background:var(--border);margin:0 4px}
+.hdr-r{margin-left:auto;display:flex;gap:8px}
+.ib{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:18px;background:transparent;color:var(--foreground)}
+.ib:hover{background:var(--muted)}.ib.rg{box-shadow:0 0 0 1px var(--border)}
+.page{padding:24px 32px 40px;display:grid;gap:24px;width:100%;max-width:1056px;margin:0 auto;align-content:start}
+.sec-h{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.02em;color:var(--muted-foreground);padding:0 8px 8px}
+@container fr (max-width:600px){.rail{display:none}.inset{margin:0;border-radius:0;box-shadow:none}.page{padding:16px 16px 28px;gap:20px}.hdr{padding:0 8px}.desk-only{display:none!important}}
+@container fr (min-width:601px){.mob-only{display:none!important}}
+/* ===== components ===== */
+.card{background:var(--card);border-radius:24px;box-shadow:0 1px 2px color-mix(in srgb,var(--foreground) 6%,transparent),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent)}
+.td .card{box-shadow:0 1px 2px rgb(0 0 0/.3),0 0 0 1px color-mix(in srgb,var(--foreground) 10%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:18px;border:1px solid transparent;background:transparent;font-weight:500;line-height:20px;white-space:nowrap;text-decoration:none;color:var(--foreground)}
+.btn.primary{background:var(--primary);color:var(--primary-foreground)}
+.btn.primary:hover{background:color-mix(in oklab,var(--primary) 80%,transparent)}
+.btn.outline{background:var(--background);border-color:var(--border)}.btn.outline:hover{background:var(--muted)}
+.btn.ghost{color:var(--muted-foreground)}.btn.ghost:hover{background:var(--muted);color:var(--foreground)}
+.btn.dng{color:var(--status-danger)}.btn.dng:hover{background:color-mix(in oklab,var(--status-danger) 10%,transparent)}
+.btn.destructive{background:color-mix(in oklab,var(--destructive) 10%,transparent);color:var(--status-danger)}
+.btn.lg{min-height:44px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.link{color:var(--primary-text);padding:0 4px}.btn.link:hover{text-decoration:underline}
+@container fr (max-width:600px){.btn{min-height:44px}}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);background:color-mix(in srgb,var(--c) 10%,transparent);color:var(--c);font-size:12px;line-height:16px;font-weight:500;white-space:nowrap}
+.badge.dot::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-review{--c:var(--status-review)}.b-success{--c:var(--status-success)}.b-danger{--c:var(--status-danger)}
+.b-neutral{--c:var(--muted-foreground);background:var(--muted);border-color:var(--border)}
+.seg{display:inline-flex;gap:2px;padding:4px;border-radius:14px;background:var(--muted)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:0;border-radius:10px;background:transparent;font-weight:500;color:color-mix(in srgb,var(--foreground) 70%,transparent);white-space:nowrap}
+.seg button[aria-checked=true]{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px color-mix(in srgb,var(--foreground) 14%,transparent)}
+.td .seg button[aria-checked=true]{background:color-mix(in srgb,var(--foreground) 10%,transparent);box-shadow:none}
+@container fr (max-width:600px){.seg button{min-height:36px}}
+/* logo tile = PublicCompanyAvatar / CompanyLogoMark: contain, never cover */
+.lt{position:relative;display:grid;place-items:center;flex:none;width:var(--s,48px);height:var(--s,48px);border-radius:14px;background:var(--background);box-shadow:0 0 0 1px var(--border);overflow:hidden;font-weight:600;letter-spacing:.02em;font-size:calc(var(--s,48px) * .3);color:var(--foreground)}
+.lt.r18{border-radius:18px}
+.lt>span{display:grid;place-items:center;width:100%;height:100%}
+.lt .art{width:100%;height:100%;padding:calc(var(--s,48px) * .08)}
+.art{display:block}
+.chk{background:repeating-conic-gradient(var(--muted) 0 25%,var(--card) 0 50%) 0 0/16px 16px}
+.td .chk{background:repeating-conic-gradient(var(--muted) 0 25%,var(--card) 0 50%) 0 0/16px 16px}
+/* identity strip (settings 02, implemented) */
+.ids{display:flex;flex-wrap:wrap;align-items:center;gap:16px 36px;padding:16px 20px}
+.ids .who{display:flex;align-items:center;gap:12px;min-width:220px}
+.ids .nm{font-size:16px;line-height:22px;font-weight:600}
+.ids dl{display:flex;flex-wrap:wrap;gap:12px 36px;flex:1}
+.ids dt{font-size:12px;line-height:16px;color:var(--muted-foreground);display:flex;gap:4px;align-items:center}
+.ids dd{font-weight:500}
+@container fr (max-width:600px){.ids{padding:16px;gap:14px}.ids dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}}
+/* organization rows */
+.rows>li{display:flex;align-items:center;gap:14px;padding:14px 20px}
+.rows>li+li{border-top:1px solid color-mix(in oklab,var(--border) 60%,transparent)}
+.rows .tile{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:14px;background:var(--brand-selected-bg);color:var(--primary-text)}
+.rows .tx{flex:1;min-width:0}.rows .tx b{font-weight:500;display:block}
+@container fr (max-width:600px){.rows>li{flex-wrap:wrap;padding:14px 16px}.rows .btn{width:100%}}
+/* dropzone, requirements, file card, progress, status (FileField + ActionStatus) */
+.dz{display:grid;justify-items:center;gap:10px;padding:28px 20px;border-radius:18px;background:color-mix(in srgb,var(--input) 50%,transparent);box-shadow:inset 0 0 0 1px var(--border);text-align:center;transition:background .15s,box-shadow .15s}
+.dz-tile{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--border);color:var(--foreground)}
+.dz-t{font-size:15px;line-height:22px;font-weight:600}
+[data-state=drag] .dz{background:color-mix(in oklab,var(--primary) 9%,var(--card));box-shadow:inset 0 0 0 2px var(--selection)}
+[data-state=drag] .dz-tile{background:var(--selection);color:var(--selection-foreground);box-shadow:none}
+[data-state=err-type] .dz,[data-state=err-small] .dz,[data-state=err-big] .dz{background:color-mix(in oklab,var(--destructive) 6%,var(--card));box-shadow:inset 0 0 0 1.5px var(--destructive)}
+@media (prefers-reduced-motion:reduce){.dz{transition:none}}
+.req{display:grid;gap:6px}
+.req li{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.req li .i{margin-top:0;width:14px;height:14px;color:var(--muted-foreground)}
+.req .bad{display:none}
+[data-state=err-type] .req [data-r=type],[data-state=err-big] .req [data-r=big],[data-state=err-small] .req [data-r=small]{color:var(--status-danger);font-weight:500}
+[data-state=err-type] .req [data-r=type] .ok,[data-state=err-big] .req [data-r=big] .ok,[data-state=err-small] .req [data-r=small] .ok{display:none}
+[data-state=err-type] .req [data-r=type] .bad,[data-state=err-big] .req [data-r=big] .bad,[data-state=err-small] .req [data-r=small] .bad{display:block;color:var(--status-danger)}
+.alert{display:flex;gap:8px;align-items:flex-start;color:var(--status-danger)}
+.alert .i{margin-top:2px}
+.st{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;min-height:40px;align-content:center}
+.st.ok{color:var(--status-success)}.st.ok .tx{color:var(--foreground)}
+.st .i{margin-top:2px}
+.st a{display:inline-flex;align-items:center;min-height:40px;margin:-10px 0}
+.prog{display:grid;gap:6px}
+.prog-l{display:flex;justify-content:space-between;font-weight:500}
+.track{height:8px;border-radius:18px;background:var(--muted);overflow:hidden}
+.track>i{display:block;height:100%;background:var(--primary);border-radius:inherit;transition:width .3s}
+@media (prefers-reduced-motion:reduce){.track>i{transition:none}}
+.hint{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--brand-wash);font-size:12px;line-height:16px}
+.hint .i{color:var(--primary-text);width:14px;height:14px;margin-top:1px}
+.hint.rv{background:color-mix(in oklab,var(--status-review) 9%,var(--card))}.hint.rv .i{color:var(--status-review)}
+.hint.mu{background:var(--muted)}.hint.mu .i{color:var(--muted-foreground)}
+/* candidate-facing mocks: careers header + vacancy card */
+.mk-cap{font-size:12px;line-height:16px;font-weight:500;color:var(--muted-foreground);margin-bottom:6px}
+.sh{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--border)}
+.sh-n{font-size:15px;line-height:20px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
+.sh-nav{margin-left:auto;display:flex;gap:14px;font-size:13px;color:var(--muted-foreground)}
+.sh-cta{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:18px;background:var(--primary);color:var(--primary-foreground);font-size:13px;font-weight:500;white-space:nowrap}
+.vc{border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--border);overflow:hidden}
+.vc-top{display:flex;gap:12px;align-items:flex-start;padding:14px 16px 10px}
+.vc-top b{display:block;font-size:15px;line-height:22px;font-weight:600}
+.vc-ch{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px}
+.vc-ch span{border-radius:999px;padding:3px 8px;font-size:12px;line-height:16px;font-weight:500;background:var(--muted);color:var(--muted-foreground)}
+.vc-f{display:flex;align-items:baseline;gap:6px;padding:10px 16px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--muted) 40%,transparent)}
+.vc-f b{font-weight:600}
+/* overlays: Dialog / AlertDialog / Drawer */
+.ov{position:absolute;inset:0;z-index:60}
+.scrim{position:absolute;inset:0;background:rgb(0 0 0/.3);backdrop-filter:blur(4px)}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(448px,calc(100% - 32px));border-radius:24px;background:var(--popover);padding:24px;display:grid;gap:20px;box-shadow:0 20px 25px -5px rgb(0 0 0/.1),0 8px 10px -6px rgb(0 0 0/.1),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent)}
+.dlg-h{display:grid;gap:6px;padding-right:48px;position:relative}
+.dlg-h h4{font-size:16px;line-height:24px;font-weight:500}
+.dlg.alertd .dlg-h h4{font-size:18px;line-height:28px}
+.dlg-h p{color:var(--muted-foreground)}
+.xbtn{position:absolute;top:-8px;right:-8px;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:999px;background:var(--secondary)}
+.xbtn:hover{background:var(--muted)}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@container fr (max-width:600px){.dlg{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;border-radius:24px 24px 0 0;padding:12px 16px 20px}.dlg::before{content:"";justify-self:center;width:48px;height:4px;border-radius:999px;background:var(--border)}.dlg-f{flex-direction:column-reverse}.dlg-f .btn{width:100%}}
+/* cropper */
+.crop{position:relative;width:100%;aspect-ratio:240/100;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--border)}
+.crop .art{width:100%;height:100%}
+.crop-box{position:absolute;border:2px solid var(--selection);border-radius:4px;box-shadow:0 0 0 999px color-mix(in srgb,var(--foreground) 35%,transparent);transition:all .2s}
+@media (prefers-reduced-motion:reduce){.crop-box{transition:none}}
+.crop-box i{position:absolute;width:12px;height:12px;border-radius:3px;background:var(--card);box-shadow:0 0 0 2px var(--selection)}
+.crop-box i:nth-child(1){left:-7px;top:-7px}.crop-box i:nth-child(2){right:-7px;top:-7px}.crop-box i:nth-child(3){left:-7px;bottom:-7px}.crop-box i:nth-child(4){right:-7px;bottom:-7px}
+[data-crop=full] .crop-box{left:2px;top:2px;right:2px;bottom:2px;box-shadow:none}
+[data-crop=sym] .crop-box{left:1.7%;top:12%;width:31.7%;height:76%}
+[data-crop=free] .crop-box{left:1.7%;top:10%;width:74%;height:80%}
+.crop-res{display:flex;align-items:center;gap:12px}
+[data-crop=full] .c-sym,[data-crop=free] .c-sym,[data-crop=sym] .c-full{display:none!important}
+</style>
+<script>
+/* ===== shared artboard runtime ===== */
+const ICON=(n,c='')=>`<svg class="i ${c}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+const ART=(vb='0 0 240 100',c='')=>`<svg class="art ${c}" viewBox="${vb}" aria-hidden="true" focusable="false"><use href="#logo-g"/></svg>`;
+/* Logo tile: the logo (contain) when `when` matches the state, else the initials. */
+const LT=(s,when='@saved',x='')=>`<span class="lt ${s>=64?'r18':''} ${x}" style="--s:${s}px"><span data-s="${when}">${ART()}</span><span data-s="!${when}" aria-hidden="true">AC</span></span>`;
+const SPRITE=`<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<g id="logo-g"><rect x="8" y="16" width="68" height="68" rx="18" fill="var(--logo-mark)"/><path d="M42 29 61 71H51.5L47.6 62H36.4L32.5 71H23L42 29Zm0 14.5L39.2 54h5.6L42 43.5Z" fill="var(--logo-ink)"/><text x="88" y="60" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="38" font-weight="700" letter-spacing="-1" fill="var(--logo-ink)">aldrich</text><text x="90" y="80" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="600" letter-spacing="4.2" fill="var(--logo-ink)">COMPANY</text></g>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-image-plus" viewBox="0 0 24 24"><path d="M16 5h6M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M7 7h10v10M7 17 17 7"/></symbol>
+<symbol id="i-paste" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V9M18 17v-8"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 10h4M6 14h8M16 10h2"/></symbol>
+<symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M2 2l20 20"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+</defs></svg>`;
+/* mocks of what candidates see */
+const SITEHEAD=(S,s=40)=>`<div class="sh" role="img" aria-label="Encabezado de tu sitio de empleo con tu logo y el nombre Aldrich's Company">${LT(s,'@logo')}<span class="sh-n">Aldrich's Company</span><span class="sh-nav desk-only"><span>Vacantes</span><span>Nosotros</span></span><span class="sh-cta desk-only">Ver vacantes</span></div>`;
+const VCARD=(S)=>`<div class="vc" role="img" aria-label="Tarjeta de vacante con tu logo: Desarrollador frontend Sr., Zumpango"><div class="vc-top">${LT(48,'@logo')}<span><b>Desarrollador frontend Sr.</b><span class="meta">Aldrich's Company · Zumpango, Méx.</span></span></div><div class="vc-ch"><span>Híbrido</span><span>Tiempo completo</span></div><div class="vc-f"><b class="tn">$35,000 – $42,000</b><span class="meta">mensual bruto</span></div></div>`;
+const REQ=(S)=>`<ul class="req" id="req${S}" aria-label="Requisitos del logo">
+<li data-r="type"><span class="ok">${ICON('check','s14')}</span><span class="bad">${ICON('alert','s14')}</span>PNG o WebP (conservan el fondo transparente)</li>
+<li data-r="big"><span class="ok">${ICON('check','s14')}</span><span class="bad">${ICON('alert','s14')}</span>Hasta 5 MB</li>
+<li data-r="small"><span class="ok">${ICON('check','s14')}</span><span class="bad">${ICON('alert','s14')}</span>Mínimo 64 px por lado; se ve mejor desde 256 px</li>
+<li><span>${ICON('check','s14')}</span>Fondo transparente, recomendado</li></ul>`;
+const ERRS=(S)=>`<div id="err${S}" role="alert">
+<p class="alert" data-s="err-type">${ICON('alert')}<span><b>«logo-aldrich.jpg» es JPG.</b> Sube tu logo en PNG o WebP para conservar el fondo transparente.</span></p>
+<p class="alert" data-s="err-small">${ICON('alert')}<span><b>La imagen mide 48 × 48 px.</b> Sube una de al menos 64 px por lado; se ve mejor desde 256 px.</span></p>
+<p class="alert" data-s="err-big">${ICON('alert')}<span><b>La imagen pesa 7,8 MB.</b> El máximo es 5 MB. Expórtala en WebP o redúcela e inténtalo de nuevo.</span></p></div>`;
+const NETERR=(S)=>`<p class="alert" role="alert" data-s="err-net">${ICON('wifi')}<span><b>No se subió «aldrich-logo.png».</b> Se perdió la conexión y no se guardó ningún cambio. Puedes reintentar sin riesgo.</span></p>`;
+const CROP=(S)=>`<div class="ov" data-s="crop"><div class="scrim" data-go="done"></div>
+<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cr-h${S}" aria-describedby="cr-d${S}" data-crop="full">
+<div class="dlg-h"><h4 id="cr-h${S}">Recortar logo</h4><p id="cr-d${S}">Opcional. Tu logo se muestra completo; recórtalo solo si quieres quitar espacio vacío o quedarte con el símbolo.</p><button class="xbtn" data-go="done" aria-label="Cerrar">${ICON('x')}</button></div>
+<div class="seg" role="radiogroup" aria-label="Forma del recorte"><button role="radio" aria-checked="true" data-crop-set="full">Completo</button><button role="radio" aria-checked="false" data-crop-set="sym" tabindex="-1">Solo el símbolo</button><button role="radio" aria-checked="false" data-crop-set="free" tabindex="-1">Libre</button></div>
+<div class="crop chk tl">${ART()}<div class="crop-box" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+<div class="crop-res"><span class="lt" style="--s:48px"><span class="c-full">${ART()}</span><span class="c-sym">${ART('4 12 76 76')}</span></span><span class="lt" style="--s:32px"><span class="c-full">${ART()}</span><span class="c-sym">${ART('4 12 76 76')}</span></span><span class="meta">Así queda en la tarjeta de vacante y en avatares chicos. El recorte se aplica en todo tu sitio.</span></div>
+<div class="dlg-f"><button class="btn outline" data-go="done">Cancelar</button><button class="btn primary" data-go="done">Guardar recorte</button></div></div></div>`;
+const REMOVE=(S,back='done')=>`<div class="ov" data-s="remove"><div class="scrim" data-go="${back}"></div>
+<div class="dlg alertd" role="alertdialog" aria-modal="true" aria-labelledby="rm-h${S}" aria-describedby="rm-d${S}">
+<div class="dlg-h"><h4 id="rm-h${S}">¿Quitar el logo?</h4><p id="rm-d${S}">Los candidatos verán las iniciales «AC» en tu sitio de empleo y en tus vacantes. Sin logo no podrás publicar tu sitio.</p></div>
+<div class="dlg-f"><button class="btn outline" data-go="${back}">Conservar logo</button><button class="btn destructive" data-go="empty">${ICON('trash')}Quitar logo</button></div></div></div>`;
+const SHELL=(S,section,overlays='')=>`<div class="app"><nav class="rail" aria-label="Navegación (${S})"><span class="pf" aria-hidden="true">pf</span><ul>
+<li><a href="#" aria-label="Inicio">${ICON('home')}</a></li><li><a href="#" aria-label="Vacantes">${ICON('brief')}</a></li><li><a href="#" aria-label="Candidatos">${ICON('users')}</a></li><li><a href="#" aria-label="Sitio de empleo">${ICON('globe')}</a></li><li><a href="#" aria-label="Configuración" aria-current="page">${ICON('gear')}</a></li><li><a href="#" aria-label="Métricas">${ICON('chart')}</a></li></ul><span class="me" aria-hidden="true">BA</span></nav>
+<div class="inset"><header class="hdr"><button class="ib" aria-label="Mostrar u ocultar el menú">${ICON('panel')}</button><span class="sepv" aria-hidden="true"></span><h2>Configuración</h2><span class="hdr-r"><button class="ib rg" aria-label="Notificaciones">${ICON('bell')}</button></span></header>
+<div class="page">
+<section class="card ids" aria-label="Datos de la empresa"><div class="who"><span aria-hidden="true">${LT(48,'@saved')}</span><span><span class="nm">Aldrich's Company</span><br><span class="badge b-success dot">Activa</span></span></div>
+<dl><div><dt>${ICON('id','s12')}RFC</dt><dd class="tn">EKU9003173C9</dd></div><div><dt>${ICON('user','s12')}Tu rol</dt><dd><span data-s="!@rol">Dueño</span><span data-s="@rol">Reclutador</span></dd></div><div><dt>${ICON('folder','s12')}Industria</dt><dd>Tecnologías de la información</dd></div><div><dt>${ICON('pin','s12')}Ubicación</dt><dd>Zumpango, México</dd></div></dl></section>
+${section}
+<section aria-labelledby="org-h${S}"><h3 class="sec-h" id="org-h${S}">Organización</h3><ul class="card rows">
+<li><span class="tile" aria-hidden="true">${ICON('library','s20')}</span><span class="tx"><b>Base de talento visible para</b><span class="meta">Quién puede usar la búsqueda global, los CV de la base y la exportación de contactos.</span></span><span class="desk-only">Todos los reclutadores</span><button class="btn outline">Cambiar</button></li>
+<li><span class="tile" aria-hidden="true">${ICON('users','s20')}</span><span class="tx"><b>Equipo y permisos</b><span class="meta">Consulta las personas y los roles de tu equipo de reclutamiento.</span></span><button class="btn outline">Administrar equipo ${ICON('out','s14')}</button></li>
+<li id="sitio${S}"><span class="tile" aria-hidden="true">${ICON('globe','s20')}</span><span class="tx"><b>Sitio de empleo</b><span class="meta">Edita la información que ven los candidatos sobre tu empresa.</span></span><button class="btn outline">Editar sitio ${ICON('out','s14')}</button></li></ul></section>
+</div>${overlays}</div></div>`;
+/* state engine */
+let DIR,ST,LIST,timer,lastTrigger;
+function expand(spec){const out=new Set();spec.trim().split(/\s+/).forEach(t=>{const neg=t[0]==='!';const k=neg?t.slice(1):t;const ws=k[0]==='@'?(DIR.alias[k.slice(1)]||'').split(' '):[k];if(neg)LIST.forEach(s=>{if(!ws.includes(s))out.add(s)});else ws.forEach(w=>out.add(w))});return out}
+function setState(s,o={}){clearTimeout(timer);ST=s;document.querySelectorAll('.frame').forEach(f=>f.dataset.state=s);
+document.querySelectorAll('[data-s]').forEach(el=>{el._s=el._s||expand(el.dataset.s);el.hidden=!el._s.has(s)});
+document.querySelectorAll('#states button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===s));
+if(o.next)timer=setTimeout(()=>setState(o.next,{frame:o.frame}),1600);
+if(o.frame){const ov=[...o.frame.querySelectorAll('.ov')].find(x=>!x.hidden);if(ov){const b=ov.querySelector('.dlg-f .btn, .dlg .btn, .sheet button');b&&b.focus()}else if(lastTrigger&&o.restore){const t=o.frame.querySelector(o.restore);t&&t.focus()}}}
+function boot(d){DIR=d;LIST=d.states.map(x=>x[0]);document.body.insertAdjacentHTML('afterbegin',SPRITE);
+document.getElementById('states').innerHTML=d.states.map(([k,l])=>`<button data-st="${k}" aria-pressed="false">${l}</button>`).join('');
+[['d','fd'],['ml','fml'],['md','fmd']].forEach(([S,id])=>{document.getElementById(id).innerHTML=SHELL(S,d.section(S),d.overlays(S))});
+setState(d.initial);
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-go],[data-pick],[data-close]');if(!t)return;const fr=t.closest('.frame');
+if(t.dataset.st)return setState(t.dataset.st);
+if(t.dataset.close!==undefined)return setState(d.escape[ST]||d.initial,{frame:fr});
+if(t.dataset.theme){const dark=t.dataset.theme==='td';document.documentElement.className=dark?'td':'tl';document.getElementById('fd').className='frame desk '+(dark?'td':'tl');document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-checked',b===t));return}
+if(t.dataset.pick!==undefined){lastTrigger=t;return setState('uploading',{frame:fr,next:d.afterUpload})}
+if(t.dataset.go){if(!t.closest('.ov'))lastTrigger=t;return setState(t.dataset.go,{frame:fr,next:t.dataset.next,restore:t.closest('.ov')?'[data-go="'+ST+'"]':null})}
+if(t.dataset.pv){const root=t.closest('[data-pvroot]');root.querySelectorAll('.pvset').forEach(x=>{x.classList.remove('tl','td','chk');x.classList.add(...t.dataset.pv.split(' '))});t.parentElement.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-checked',b===t);b.tabIndex=b===t?0:-1});return}
+if(t.dataset.cropSet){t.closest('.dlg,[data-crop]').dataset.crop=t.dataset.cropSet;t.parentElement.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-checked',b===t);b.tabIndex=b===t?0:-1});return}});
+document.addEventListener('keydown',e=>{const r=e.target.closest('[role=radio]');if(r&&/Arrow(Left|Right|Up|Down)/.test(e.key)){const all=[...r.parentElement.querySelectorAll('[role=radio]')];const n=all[(all.indexOf(r)+(/Right|Down/.test(e.key)?1:all.length-1))%all.length];n.focus();n.click();e.preventDefault()}
+if(e.key==='Escape'&&d.escape[ST])setState(d.escape[ST],{frame:e.target.closest('.frame')})});
+const owner=()=>!expand('@rol').has(ST);let before;
+document.addEventListener('dragover',e=>{if(e.target.closest('[data-drop]')&&owner()){e.preventDefault();if(ST!=='drag'){before=ST;setState('drag')}}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest('[data-drop]');if(z&&!z.contains(e.relatedTarget)&&ST==='drag')setState(before||'empty')});
+document.addEventListener('drop',e=>{if(e.target.closest('[data-drop]')){e.preventDefault();setState('uploading',{frame:e.target.closest('.frame'),next:d.afterUpload})}});
+document.addEventListener('paste',e=>{if(owner()&&e.target.closest('.frame')){setState('uploading',{frame:e.target.closest('.frame'),next:d.afterUpload})}});}
+</script>
+<!--@DIR-->
+<title>03 · Escenario del sitio como zona de carga · Logo de la empresa</title>
+<style>
+/* ===== direction 03: preview-first stage; the logo slot in the careers header is the drop target ===== */
+.d3{padding:20px;display:grid;gap:16px}
+.d3-hd{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:flex-start}
+.d3-hd .mut{max-width:620px}
+.d3-tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.d3-tools .lbl{font-size:12px;line-height:16px;font-weight:600;color:var(--muted-foreground)}
+.stg{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--border);transition:box-shadow .15s}
+.stg.chk .stg-bar{background:transparent}
+[data-state=drag] .stg{box-shadow:0 0 0 2px var(--selection)}
+@media (prefers-reduced-motion:reduce){.stg{transition:none}}
+.stg-eb>span{display:inline-flex;align-items:center;gap:6px}
+.stg-eb{position:absolute;right:12px;top:12px;display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:8px;background:var(--card);box-shadow:0 0 0 1px var(--border);font-size:12px;line-height:16px;font-weight:500;color:var(--muted-foreground);z-index:1}
+.stg-bar{display:flex;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--border);background:var(--card)}
+.stg-n{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
+.stg-nav{margin-left:auto;display:flex;align-items:center;gap:18px;color:var(--muted-foreground)}
+.stg-body{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;padding:20px 24px 24px;align-items:start}
+.stg-body h5{font-size:16px;line-height:24px;font-weight:600;margin:0 0 10px}
+.slot{position:relative;display:grid;place-items:center;flex:none;width:80px;height:80px;border-radius:18px}
+.slot-btn{display:grid;place-items:center;align-content:center;gap:2px;width:80px;height:80px;border-radius:18px;border:1.5px dashed var(--control-edge);background:var(--brand-wash);color:var(--primary-text);font-size:11px;line-height:14px;font-weight:600;padding:4px}
+.slot-btn:hover{background:var(--brand-selected-bg)}
+[data-state=drag] .slot-btn{border-style:solid;border-color:var(--selection);background:var(--selection);color:var(--selection-foreground)}
+[data-state=err-type] .slot-btn,[data-state=err-small] .slot-btn,[data-state=err-big] .slot-btn{border-color:var(--destructive);background:color-mix(in oklab,var(--destructive) 6%,var(--card));color:var(--status-danger)}
+.slot .ring{position:absolute;inset:-6px;border-radius:22px;box-shadow:0 0 0 2px var(--selection)}
+.callout{display:grid;gap:4px;max-width:280px;padding:12px 14px;border-radius:14px;background:var(--brand-wash);box-shadow:0 0 0 1px var(--border)}
+.callout b{font-weight:600}
+.d3-bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between}
+.d3-bar .info{display:grid;gap:6px;min-width:0;flex:1 1 360px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.fmeta{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.fmeta b{font-weight:600;overflow-wrap:anywhere}
+.req.row{display:flex;flex-wrap:wrap;gap:6px 18px}
+.sizes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sizes>div{display:flex;align-items:flex-end;gap:14px;padding:14px;border-radius:14px;background:var(--background);box-shadow:0 0 0 1px var(--border)}
+.sizes figure{display:grid;justify-items:center;gap:6px}
+.sizes figcaption{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.sizes .lbl2{margin-left:auto;align-self:flex-start;font-size:12px;line-height:16px;font-weight:500;color:var(--muted-foreground);display:flex;gap:6px;align-items:center}
+.ro{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--muted)}.ro .i{color:var(--muted-foreground);margin-top:2px}
+@container fr (max-width:600px){
+.d3{padding:16px;gap:14px}.d3-tools .seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+.stg-bar{padding:14px;gap:12px}.stg-n{font-size:16px;line-height:22px}.stg-nav{display:none}
+.slot,.slot-btn{width:56px;height:56px;border-radius:14px}.slot-btn{font-size:0}.slot-btn .i{width:22px;height:22px}
+.stg-body{grid-template-columns:1fr;padding:14px}.callout{max-width:none}
+.d3-bar .info{flex-basis:100%}.acts{width:100%}.acts .btn{flex:1 1 calc(50% - 4px)}.acts .btn.dng{flex-basis:100%}
+.sizes{grid-template-columns:1fr}.stg-eb{position:static;margin:10px 14px 0}}
+</style>
+</head><body>
+<main class="ab" aria-labelledby="ab-h">
+<header class="ab-top">
+<p class="eyebrow">Configuración · Logo de la empresa · Dirección 03 de 3</p>
+<h1 id="ab-h">03 · Escenario del sitio como zona de carga</h1>
+<p class="lede">La tarjeta es una maqueta del encabezado de tu sitio de empleo con una tarjeta de vacante; el hueco del logo es donde se suelta o elige el archivo. Abajo, la barra de archivo y los tamaños en fondo claro y oscuro. <b>Ventaja:</b> no hay que explicar dónde aparece el logo: se pone directamente donde lo ven los candidatos, con fondo claro, oscuro o transparente. <b>Costo:</b> es la tarjeta más pesada y la menos convencional; la maqueta puede confundirse con el editor del sitio y por eso necesita la etiqueta «Vista previa» y un botón visible además del hueco.</p>
+<div class="ctl">
+<div class="ctl-g"><span id="st-l">Estado (simulado; los botones del marco también avanzan)</span><div class="chips" id="states" role="group" aria-labelledby="st-l"></div></div>
+<div class="ctl-g"><span id="th-l">Tema del escritorio</span><div class="seg" role="radiogroup" aria-labelledby="th-l"><button role="radio" aria-checked="true" data-theme="tl">Claro</button><button role="radio" aria-checked="false" data-theme="td" tabindex="-1">Oscuro</button></div></div>
+</div></header>
+<p class="fcap">Escritorio · 1440 px · /empresa/configuracion</p>
+<div class="frame desk tl" id="fd"></div>
+<div class="mrow">
+<div class="mcol"><p class="fcap" style="padding:0">Teléfono · 390 px · claro</p><div class="frame mob tl" id="fml"></div></div>
+<div class="mcol"><p class="fcap" style="padding:0">Teléfono · 390 px · oscuro</p><div class="frame mob td" id="fmd"></div></div>
+<section class="notes" aria-labelledby="n-h"><h2 id="n-h">Cómo se comporta</h2>
+<div><h3>Subir</h3><ul><li>Se suelta el archivo en cualquier parte de la maqueta, se pega con Ctrl + V, o se usa el hueco del logo o «Elegir archivo» (los dos son botones con nombre accesible).</li><li>Validación antes de subir; el error se ve en el hueco (borde rojo) y en la barra, con el requisito marcado.</li><li>Mientras sube, el logo ya ocupa su lugar en la maqueta con «Vista previa · subiendo 62 %».</li></ul></div>
+<div><h3>Ver</h3><ul><li>Fondo de la maqueta: claro, oscuro o transparente (cuadrícula). El logo siempre completo; recortar es opcional (diálogo).</li><li>Tamaños reales del producto (96, 48 y 32 px) en ambos fondos a la vez.</li></ul></div>
+<div><h3>Quién</h3><ul><li>El reclutador ve la maqueta con el logo actual, sin hueco activo ni acciones, y la razón.</li></ul></div>
+</section></div>
+</main>
+<script>
+const SLOT=S=>`<span class="slot"><button class="slot-btn" data-pick data-s="@nolog" aria-label="Elegir el logo de tu empresa" aria-describedby="req${S} err${S}"><span data-s="!drag">${ICON('image-plus','s20')}</span><span data-s="drag">${ICON('upload','s20')}</span><span data-s="!drag">Tu logo</span><span data-s="drag">Suelta</span></button><span data-s="@logo" role="img" aria-label="Tu logo en el encabezado del sitio">${LT(80,'@logo')}</span><span class="ring" data-s="uploading" aria-hidden="true"></span></span>`;
+const SIZES=(th,label,icon)=>`<div class="${th}"><figure>${LT(96,'@logo')}<figcaption>96 px</figcaption></figure><figure>${LT(48,'@logo')}<figcaption>48 px</figcaption></figure><figure>${LT(32,'@logo')}<figcaption>32 px</figcaption></figure><span class="lbl2">${ICON(icon,'s12')}${label}</span></div>`;
+const SEC03=S=>`<section id="logo${S}" aria-labelledby="lh${S}" data-pvroot>
+<h3 class="sec-h" id="lh${S}">Logo de la empresa</h3>
+<div class="card d3">
+<div class="d3-hd"><div><p class="t16">Así ven tu logo los candidatos</p><p class="mut"><span data-s="!@rol">Suelta tu logo en el recuadro o elige un archivo. Se muestra completo, sin recortes. Lo necesitas para publicar tu sitio de empleo.</span><span data-s="@rol">Este es el logo que ven los candidatos en tu sitio de empleo y en tus vacantes.</span></p></div>
+<span data-s="@nolog" class="badge b-review dot">Necesario para publicar</span><span data-s="uploading" class="badge b-neutral">Sin guardar</span><span data-s="done crop remove" class="badge b-success dot">Listo para publicar</span><span data-s="readonly" class="badge b-neutral">${ICON('lock','s12')}Solo lectura</span></div>
+<div class="d3-tools"><span class="lbl" id="bg${S}">Fondo de la vista previa</span><div class="seg" role="radiogroup" aria-labelledby="bg${S}"><button role="radio" aria-checked="true" data-pv="tl">${ICON('sun','s14')}Claro</button><button role="radio" aria-checked="false" data-pv="td" tabindex="-1">${ICON('moon','s14')}Oscuro</button><button role="radio" aria-checked="false" data-pv="tl chk" tabindex="-1">${ICON('grid','s14')}Transparente</button></div></div>
+<div class="stg pvset tl" data-drop>
+<span class="stg-eb"><span data-s="!uploading">${ICON('eye','s12')}Vista previa de tu sitio de empleo</span><span data-s="uploading">${ICON('eye','s12')}Vista previa · subiendo 62 %</span></span>
+<div class="stg-bar">${SLOT(S)}<span class="stg-n">Aldrich's Company</span><span class="stg-nav" aria-hidden="true"><span>Vacantes</span><span>Nosotros</span><span class="sh-cta">Ver vacantes</span></span></div>
+<div class="stg-body"><div><h5>Vacantes abiertas</h5>${VCARD(S)}</div>
+<div class="callout" data-s="@nolog"><b data-s="!drag">${ICON('info','s14')} Aquí va tu logo</b><b data-s="drag">Suelta el archivo en cualquier parte</b><span class="meta">Sin logo, los candidatos ven tus iniciales y el sitio no se puede publicar.</span></div>
+<div class="callout" data-s="@logo"><b>${ICON('warn','s14')} Revísalo en oscuro</b><span class="meta">Con fondo oscuro, el texto oscuro de tu logo casi no se ve; a 32 px el nombre ya no se lee. Si tu logo tiene símbolo, puedes recortarlo para usar solo el símbolo.</span></div>
+</div></div>
+<div class="d3-bar">
+<div class="info">
+<p class="fmeta" data-s="empty drag @fileerr"><b>Sin logo</b><span class="meta desk-only">Arrástralo al recuadro, pégalo con Ctrl + V o elígelo.</span></p>
+<p class="fmeta" data-s="@logo err-net"><b>aldrich-logo.png</b><span class="meta tn">PNG · 38 KB · 512 × 212 px · fondo transparente</span></p>
+<div class="prog" data-s="uploading"><div class="prog-l"><span id="pl${S}">Subiendo…</span><span class="tn mut">62 %</span></div><div class="track" role="progressbar" aria-labelledby="pl${S}" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><i style="width:62%"></i></div></div>
+${ERRS(S)}${NETERR(S)}
+<p class="st ok" role="status" data-s="done">${ICON('ok')}<span class="tx">Logo guardado. Ya puedes publicar tu sitio de empleo.</span><a href="#sitio${S}">Ir al sitio de empleo</a></p>
+<p class="ro" data-s="readonly">${ICON('lock')}<span><b>Solo el dueño de la empresa puede cambiar el logo.</b> <span class="mut">Si hace falta otro, pídeselo a quien registró la empresa.</span></span></p>
+</div>
+<div class="acts" data-s="empty drag @fileerr"><button class="btn primary lg" data-pick aria-describedby="req${S} err${S}">${ICON('upload')}<span data-s="empty drag">Elegir archivo</span><span data-s="@fileerr">Elegir otro archivo</span></button></div>
+<div class="acts" data-s="uploading"><button class="btn outline" data-go="empty">Cancelar subida</button></div>
+<div class="acts" data-s="err-net"><button class="btn outline" data-pick>Elegir otro archivo</button><button class="btn primary" data-go="uploading" data-next="done">${ICON('refresh')}Reintentar</button></div>
+<div class="acts" data-s="done crop remove"><button class="btn outline" data-pick>${ICON('refresh')}Reemplazar</button><button class="btn outline" data-go="crop">${ICON('crop')}Recortar</button><button class="btn ghost dng" data-go="remove">${ICON('trash')}Quitar</button></div>
+</div>
+<div data-s="@nolog"><ul class="req row" id="req${S}" aria-label="Requisitos del logo">${REQ(S).replace(/^<ul[^>]*>|<\/ul>$/g,'')}</ul></div>
+<div data-s="@logo" role="group" aria-label="Tamaños del logo en fondo claro y oscuro"><div class="sizes">${SIZES('tl','Fondo claro','sun')}${SIZES('td','Fondo oscuro','moon')}</div></div>
+</div></section>`;
+boot({
+ states:[['empty','Sin logo'],['drag','Arrastrando'],['uploading','Subiendo · 62 %'],['done','Con logo'],['crop','Recortar (opcional)'],['remove','Quitar · confirmar'],['err-type','Error · formato'],['err-small','Error · muy pequeño'],['err-big','Error · más de 5 MB'],['err-net','Error · conexión'],['readonly','Solo lectura (reclutador)']],
+ alias:{logo:'uploading done crop remove readonly',nolog:'empty drag err-type err-small err-big err-net',saved:'done crop remove readonly',fileerr:'err-type err-small err-big',zone:'empty drag err-type err-small err-big',rol:'readonly'},
+ initial:'empty',afterUpload:'done',escape:{crop:'done',remove:'done'},
+ section:SEC03,overlays:S=>CROP(S)+REMOVE(S)
+});
+</script>
+</body></html>

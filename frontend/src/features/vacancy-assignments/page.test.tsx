@@ -5,12 +5,17 @@ vi.mock("@/components/ui/tooltip", async () => (await import("@/components/data-
 vi.mock("./action-client", () => ({ createApiClient: () => ({ getHistory: async () => ({ items: [], next_cursor: null }) }) }));
 import { AssignmentHistoryPage } from "./page";
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); window.history.replaceState(null, "", "/"); });
-it.each(["1", "api", undefined])("selects the %s opt-in without enabling hidden mode", async flag => {
-  vi.stubEnv("NODE_ENV", "development");
+it.each([["production", undefined], ["production", "1"], ["production", "api"], ["development", undefined], ["development", "api"]])("reads the real history in %s with flag %s", async (environment, flag) => {
+  vi.stubEnv("NODE_ENV", environment);
   vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", flag);
   window.history.replaceState(null, "", "/?state=error");
-  const { container } = render(<AssignmentHistoryPage />);
-  if (flag === "api") expect(await screen.findByText("Todavía no has trabajado en vacantes")).toBeTruthy();
-  else if (flag === "1") expect(await screen.findByText("No pudimos cargar tu historial")).toBeTruthy();
-  else expect(container.textContent).toBe("");
+  render(<AssignmentHistoryPage />);
+  expect(await screen.findByText("Todavía no has trabajado en vacantes")).toBeTruthy();
+});
+it("uses fixtures only in development with the fixture flag", async () => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE", "1");
+  window.history.replaceState(null, "", "/?state=error");
+  render(<AssignmentHistoryPage />);
+  expect(await screen.findByText("No pudimos cargar tu historial")).toBeTruthy();
 });

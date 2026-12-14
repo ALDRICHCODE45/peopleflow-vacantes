@@ -347,6 +347,16 @@ the responsible manages collaborators, and placement credit follows the team mod
   merge-tree against main reports conflicts in `company-metrics/metrics-workspace.test.tsx` and
   `employer-team/team-workspace.test.tsx`. Backend endpoints exist on main (`backend/cmd/api/router.go` team,
   placement credit, members/offboard routes). Opened T10.
-- **L44** (2026-12-04): 9c8c7570 = bdcc5340 cherry-picked onto main fb16ba26, test conflicts resolved
+- **L44** (prepared for the user's morning decision, branch `feat/vacancy-team-production`, not merged; resolves the
+  pending decision of L37, audit A F1; backend vacancy-team-v1 is complete and merged): the team module is available in
+  production against the real backend. `teamDataSource` returns `"api"` everywhere except development with
+  `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1` (`"fixture"`); `=api` stays an alias, any other value changes nothing, and
+  production ignores the flag (no other opt-out was needed). `prototypeEnabled` became `fixtureEnabled`; the vacancy
+  Configuración shell takes a single `teamEnabled` prop and always lists «Equipo»; `/empresa/mi-historial` and its
+  account entry (recruiters) no longer 404/hide; offboarding in «Equipo de la empresa» follows `teamDataSource` (real
+  preview + offboard; the stakeholder keeps the plain DELETE). Permissions still come only from `viewer.can`. Side effect
+  to review: `NODE_ENV=test` without a flag now resolves to `"api"`, so tests assuming the legacy plain-DELETE confirmation
+  for recruiters were moved to the stakeholder path. To roll back, restore the gate in `model.ts`.
+- **L45** (2026-12-04): 9c8c7570 = bdcc5340 cherry-picked onto main fb16ba26, test conflicts resolved
   (metrics-workspace, team-workspace); fixture mode only with NODE_ENV=development and flag=1 (model.ts:8);
   related tests, lint, typecheck and the full frontend suite (13,742 tests) pass. User merged PR #23 (d7f99a4d).

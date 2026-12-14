@@ -169,9 +169,9 @@ it("ignores the previous vacancy's late draft result", async () => {
   expect(screen.queryByText("Contenido del apartado")).not.toBeInTheDocument();
   expect(screen.queryByText("Borrador")).not.toBeInTheDocument();
 });
-it("registers Equipo only with explicit server opt-in without changing existing navigation", async () => {
+it("registers Equipo only when the server enables the team module, without changing existing navigation", async () => {
   vi.mocked(usePathname).mockReturnValue(`/empresa/vacantes/${read.id}/configuracion/equipo`);
-  render(<VacancyConfigShell draftId={read.id} teamPrototypeEnabled><p>Equipo</p></VacancyConfigShell>);
+  render(<VacancyConfigShell draftId={read.id} teamEnabled><p>Equipo</p></VacancyConfigShell>);
   const nav = await screen.findByRole("navigation", { name: "Apartados de configuración de la vacante" });
   expect(within(nav).getAllByRole("link")).toHaveLength(6);
   const team = within(nav).getByRole("link", { name: /Equipo/ });
@@ -180,10 +180,10 @@ it("registers Equipo only with explicit server opt-in without changing existing 
   expect(team).toHaveAttribute("href", `/empresa/vacantes/${read.id}/configuracion/equipo`);
   expect(team).toHaveClass("bg-card", "ring-1", "min-h-10");
 });
-it("recognizes ended access at the draft gate only in api mode", async () => {
+it("recognizes ended access at the draft gate when the team module is enabled", async () => {
   vi.mocked(loadDraftForEditAction).mockResolvedValue({ ok: false, reason: "not_found" });
   vi.mocked(loadTeamAction).mockResolvedValue({ ok: false, code: "team_access_ended", status: 404 });
-  render(<VacancyConfigShell draftId={read.id} teamPrototypeEnabled teamApiEnabled><p>Private team</p></VacancyConfigShell>);
+  render(<VacancyConfigShell draftId={read.id} teamEnabled><p>Private team</p></VacancyConfigShell>);
   expect(await screen.findByRole("heading", { name: "Ya no formas parte del equipo de esta vacante" })).toBeVisible();
   expect(screen.queryByText("Private team")).not.toBeInTheDocument();
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
@@ -191,7 +191,7 @@ it("recognizes ended access at the draft gate only in api mode", async () => {
 it("preserves generic configuration not-found in api mode", async () => {
   vi.mocked(loadDraftForEditAction).mockResolvedValue({ ok: false, reason: "not_found" });
   vi.mocked(loadTeamAction).mockResolvedValue({ ok: false, code: "not_found", status: 404 });
-  render(<VacancyConfigShell draftId={read.id} teamApiEnabled><p>Private team</p></VacancyConfigShell>);
+  render(<VacancyConfigShell draftId={read.id} teamEnabled><p>Private team</p></VacancyConfigShell>);
   expect(await screen.findByRole("heading", { name: "No encontramos este borrador" })).toBeVisible();
 });
 it("handles rejected draft reads safely", async () => {

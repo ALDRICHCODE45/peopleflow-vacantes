@@ -35,6 +35,11 @@ type CompanyService struct {
 	// NewCompanyServiceWithBootstrap for the CreateCompanyWithOwner flow.
 	userRepo      identityrepositories.UserRepository
 	bootstrapRepo repositories.CompanyBootstrapRepository
+
+	// Company logo collaborators (WithLogo): nil writer → the logo routes
+	// answer 500; empty base URL → PUT answers 503 (companyLogo.go).
+	logoWriter  repositories.CompanyLogoWriter
+	logoBaseURL string
 }
 
 // NewCompanyService wires only the company repository. It backs the

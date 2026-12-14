@@ -74,9 +74,9 @@ rolls the change back.
 | `PATCH /me/company/members/{id}` | `CompanyMemberRoleChanged` | `company_member` / `{id}` | `{member_user_id, from_role, to_role}`; **no row when the role does not change** |
 | `DELETE /me/company/members/{id}` | `CompanyMemberOffboarded` | `company_member` / `{id}` | see below |
 | `POST /me/company/members/{id}/offboard` | `CompanyMemberOffboarded` | same | see below |
-| `POST /v2/me/company/stakeholder-invitations` | `StakeholderInvitationCreated` | `stakeholder_invitation` / the invitation id | `{invitation_id, expires_at}` |
+| `POST /v2/me/company/stakeholder-invitations` | `StakeholderInvitationCreated` | `stakeholder_invitation` / the invitation id | `{invitation_id, expires_at, role}` |
 | `DELETE /v2/me/company/stakeholder-invitations/{id}` | `StakeholderInvitationRevoked` | same | `{invitation_id}`; **no row** for an already used, expired, revoked or unknown invitation |
-| `POST /v2/me/stakeholder-invitations/accept` | `StakeholderInvitationAccepted` + `CompanyMemberAdded` (actor: the new stakeholder) | invitation / new membership | `{invitation_id, member_user_id}` / `{member_user_id, role: "stakeholder"}`; **no row on a replay** |
+| `POST /v2/me/stakeholder-invitations/accept` | `StakeholderInvitationAccepted` + `CompanyMemberAdded` (actor: the new member) | invitation / new membership | `{invitation_id, member_user_id, role}` / `{member_user_id, role}`, `role` being the invitation's (`stakeholder` or `recruiter`); **no row on a replay** |
 
 A stakeholder added with `POST /me/company/members` is a normal
 `CompanyMemberAdded` with `role: "stakeholder"`; removing one is a normal
@@ -114,4 +114,6 @@ drop the record.
   `companyMemberRepository_test.go` (events, none on rejection or no-op),
   `TestEveryCatalogTypeHasAnEmitter` (`AuditLogExported` is emitted by the export, see [audit-read-api.md](audit-read-api.md); only `MetricsDetailViewed` is pending).
 - `cmd/api/stakeholder_invitations_integration_test.go`: invitation create,
-  revoke and accept rows, none on rejection, replay or idempotent revoke.
+  revoke and accept rows, none on rejection, replay or idempotent revoke;
+  `cmd/api/recruiter_invitation_integration_test.go`: the same rows carrying
+  `role: "recruiter"`.

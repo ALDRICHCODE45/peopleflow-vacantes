@@ -35,7 +35,13 @@ describe("single application-facing request path", () => {
       "features/company-metrics/detail/export-button.tsx",
       "features/company-metrics/export-client.ts",
       "features/company-site/api/file-client.ts",
+      // Direct uploads: server-only create/complete to the configured API origin and exact endpoints, no redirects.
+      "features/company-site/api/upload-client.ts",
+      // Browser create/complete through the fixed same-origin relays; the file itself goes by XHR PUT to S3.
+      "features/company-site/direct-upload.ts",
       "features/company-site/upload.ts",
+      // Company logo: bodyless DELETE 204, server-only to the configured origin, no redirects (PUT goes through requestJson).
+      "features/employer-company/api/logo-client.ts",
       "features/employer-dashboard/export-client.ts",
       "features/employer-team/client.ts",
       "features/geo/use-geo-catalog.ts",
@@ -121,7 +127,7 @@ describe("single application-facing request path", () => {
     expect(adapter).toContain('cache: "no-store"');
   });
 
-  it.each(["features/employer-team/client.ts", "features/org-candidates/cv/cv-client.ts", "features/org-candidates/detail/file-client.ts", "features/psychometrics/client.ts", "features/saved-vacancies/client.ts", "features/audit-log/client.ts", "features/company-metrics/export-client.ts", "features/employer-dashboard/export-client.ts", "features/stakeholder-invitations/client.ts", "features/vacancy-documents/binary-client.ts", "features/notifications/client.ts", "lib/auth/cognito/transport.ts"])("keeps the %s fetch adapter server-only with the same fetch guards", file => {
+  it.each(["features/employer-company/api/logo-client.ts", "features/employer-team/client.ts", "features/org-candidates/cv/cv-client.ts", "features/org-candidates/detail/file-client.ts", "features/psychometrics/client.ts", "features/saved-vacancies/client.ts", "features/audit-log/client.ts", "features/company-metrics/export-client.ts", "features/employer-dashboard/export-client.ts", "features/stakeholder-invitations/client.ts", "features/vacancy-documents/binary-client.ts", "features/notifications/client.ts", "lib/auth/cognito/transport.ts"])("keeps the %s fetch adapter server-only with the same fetch guards", file => {
     const adapter = source(join(SRC, file));
     expect(adapter).toContain('import "server-only"');
     expect(adapter).toContain('redirect: "error"');
@@ -309,6 +315,7 @@ describe("single application-facing request path", () => {
       "features/company-site/api/client.ts",
       "features/company-site/public/read.ts",
       "features/employer-company/api/company-client.ts",
+      "features/employer-company/api/logo-client.ts",
       "features/employer-dashboard/client.ts",
       "features/employer-team/client.ts",
       "features/geo/client.ts",
@@ -364,6 +371,7 @@ describe("single application-facing request path", () => {
       "features/company-site/api/client.ts",
       "features/company-site/public/read.ts",
       "features/employer-company/api/company-client.ts",
+      "features/employer-company/api/logo-client.ts",
       "features/employer-dashboard/client.ts",
       "features/employer-team/client.ts",
       "features/geo/client.ts",
@@ -437,6 +445,8 @@ describe("single application-facing request path", () => {
       "app/api/company/manual-candidates/[vacancyId]/route.ts",
       "app/api/company/metrics/[kind]/export/route.ts",
       "app/api/company/site/media/route.ts",
+      "app/api/company/site/media/uploads/[id]/complete/route.ts",
+      "app/api/company/site/media/uploads/route.ts",
       "app/api/company/vacancies/[vacancyId]/participations/[participationId]/cv/original/route.ts",
       "app/api/company/vacancies/[vacancyId]/participations/[participationId]/cv/route.ts",
       "app/api/geo/countries/mx/postal-codes/[cp]/route.ts",

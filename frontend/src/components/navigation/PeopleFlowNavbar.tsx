@@ -65,8 +65,8 @@ const CandidateNavbar = React.memo(function CandidateNavbar() {
 
 // Marketing nav: only destinations that really exist are listed. `Vacantes` is
 // the real board route; `Producto` and `Soluciones` point at sections that are
-// rendered by the landing itself, and the primary CTA jumps to the closing
-// section. Unsupported placeholder entries are intentionally absent until
+// rendered by the landing itself, and the primary CTA opens the employer
+// sign-up. Unsupported placeholder entries are intentionally absent until
 // truthful content exists, so no fake link survives here.
 const MARKETING_NAV_LINKS = [
   { label: "Vacantes", href: "/vacantes" },
@@ -178,7 +178,7 @@ function MarketingMenuPanel({ menu, candidate, links }: { menu: MarketingMenuSta
       <div className="mt-4 flex items-center gap-2.5">
         <ThemeToggle className="size-11 shrink-0 border-line bg-surface/40 text-muted hover:border-brand/60 hover:bg-surface/60 hover:text-ink" />
         <a
-          href={candidate ? "/vacantes" : "#empezar"}
+          href={candidate ? "/vacantes" : "/empresa/registro"}
           onClick={menu.close}
           className="btn btn-primary flex min-h-11 flex-1 items-center justify-center rounded-xl bg-brand px-4 text-[15px] font-semibold text-white"
         >
@@ -225,7 +225,7 @@ const MarketingNavbar = React.memo(function MarketingNavbar({ candidate = false 
           <IngresarMenu compactOnMobile={false} className="pf-nav-ingresar text-[15px] font-normal text-muted hover:text-ink max-xl:min-h-11 max-xl:font-semibold" />
           <ThemeToggle className="hidden size-10 border-line bg-surface/40 text-muted hover:border-brand/60 hover:bg-surface/60 hover:text-ink xl:inline-flex" />
           <a
-            href={candidate ? "/vacantes" : "#empezar"}
+            href={candidate ? "/vacantes" : "/empresa/registro"}
             className="btn btn-primary hidden min-h-10 whitespace-nowrap rounded-xl bg-brand px-3 py-2.5 text-[13px] font-semibold text-white sm:px-5 sm:text-[14px] xl:inline"
           >
             {candidate ? "Explorar vacantes" : "Empezar gratis"}
@@ -311,7 +311,7 @@ const PublicNavbar = React.memo(function PublicNavbar() {
  *   shell, carrying the brand, `Vacantes` -> `/vacantes`, the in-page
  *   `Producto` -> `#producto` and `Soluciones` -> `#soluciones` anchors, the
  *   shared Ingresar menu, the shared theme control, and the primary
- *   `Empezar gratis` -> `#empezar` CTA. Every entry leads somewhere real;
+ *   `Empezar gratis` -> `/empresa/registro` CTA. Every entry leads somewhere real;
  *   unsupported links are not rendered at all. The Ingresar menu keeps both
  *   login destinations in one shared popup, so no login anchor is duplicated
  *   here.

@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080/api/v1/", apiTimeoutMs: 200 } }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 import * as route from "./route";
 import { dynamic, POST, runtime } from "./route";
 
@@ -19,13 +20,13 @@ beforeEach(() => {
   fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock);
   vi.mocked(getActionAccessToken).mockReset().mockResolvedValue(" private-token ");
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 /** `kind=…` is the path segment, as the browser button builds it; the rest stays in the query. */
-const get = (search: string, headers: HeadersInit = {}) => {
+const get = (search: string, headers: HeadersInit = {}, base = "http://localhost") => {
   const query = new URLSearchParams(search);
   const kind = query.get("kind") ?? "";
   query.delete("kind");
-  return POST(new Request(`http://localhost/api/company/metrics/${encodeURIComponent(kind)}/export?${query}`, { method: "POST", headers }), { params: Promise.resolve({ kind }) });
+  return POST(new Request(`${base}/api/company/metrics/${encodeURIComponent(kind)}/export?${query}`, { method: "POST", headers }), { params: Promise.resolve({ kind }) });
 };
 const upstreamError = (status: number, code: string, extra: object = {}) => Response.json({ error: "private backend message", code, ...extra }, { status });
 
@@ -95,6 +96,14 @@ it.each([
   const called = new URL(String(fetchMock.mock.calls[0][0]));
   expect(called.pathname).toBe(path);
   expect(called.search).toBe(search);
+});
+
+it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+  stubPublicOrigin();
+  fetchMock.mockResolvedValue(upstreamCsv());
+  expect((await get("kind=deliveries&from=2026-08-01&to=2026-10-31", { origin: PUBLIC_ORIGIN }, INTERNAL_URL)).status).toBe(200);
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect((await get("kind=deliveries", { origin: INTERNAL_URL }, INTERNAL_URL)).status).toBe(403);
 });
 
 it("refuses without a session, for an unknown kind and for a cross-origin request, without calling the API", async () => {

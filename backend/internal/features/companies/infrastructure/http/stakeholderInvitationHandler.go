@@ -26,13 +26,15 @@ func NewStakeholderInvitationHandler(service *usecases.StakeholderInvitationServ
 	return &StakeholderInvitationHandler{service: service}
 }
 
-// Note is always present: the normalized label or null (audit gap D11).
+// Note is always present: the normalized label or null (audit gap D11). Role
+// is always present: "stakeholder" or "recruiter".
 type invitationCreatedResponse struct {
 	ID        string  `json:"id"`
 	URLToken  string  `json:"url_token"`
 	ExpiresAt string  `json:"expires_at"`
 	CreatedAt string  `json:"created_at"`
 	Note      *string `json:"note"`
+	Role      string  `json:"role"`
 }
 
 type invitationItemResponse struct {
@@ -41,6 +43,7 @@ type invitationItemResponse struct {
 	CreatedBy string  `json:"created_by"`
 	ExpiresAt string  `json:"expires_at"`
 	Note      *string `json:"note"`
+	Role      string  `json:"role"`
 }
 
 type invitationListResponse struct {
@@ -64,45 +67,58 @@ func (h *StakeholderInvitationHandler) writeError(w http.ResponseWriter, r *http
 }
 
 // Create is POST /v2/me/company/stakeholder-invitations → 201; the url token
-// is in this response only. The body is optional: no body, `{}` and
-// `{"note":null}` create an invitation without a note.
+// is in this response only. The body is optional: no body, `{}`,
+// `{"note":null}` and `{"role":null}` create a stakeholder invitation without
+// a note. `role` is "stakeholder" or "recruiter"; anything else, "owner"
+// included, is 400 validation_error on field "role" and writes nothing.
 func (h *StakeholderInvitationHandler) Create(w http.ResponseWriter, r *http.Request) {
 	cc, ok := requireCompanyContext(w, r)
 	if !ok {
 		return
 	}
-	note, def, invalidNote := decodeInvitationNote(w, r)
+	body, def := decodeInvitationBody(w, r)
 	if def != nil {
 		httpjson.WriteCatalogError(w, *def)
 		return
 	}
-	if invalidNote {
-		writeInvalidNote(w)
+	if body.invalidField != "" {
+		writeInvalidInvitationField(w, body.invalidField)
 		return
 	}
-	issued, err := h.service.Create(r.Context(), cc.CompanyID, cc.UserID, note)
+	issued, err := h.service.Create(r.Context(), cc.CompanyID, cc.UserID, body.note, body.role)
 	if errors.Is(err, valueobjects.ErrInvalidInvitationNote) {
-		writeInvalidNote(w)
+		writeInvalidInvitationField(w, "note")
+		return
+	}
+	if errors.Is(err, valueobjects.ErrInvalidInvitationRole) {
+		writeInvalidInvitationField(w, "role")
 		return
 	}
 	if err != nil {
 		h.writeError(w, r, err, "create stakeholder invitation failed")
 		return
 	}
-	httpjson.WriteJSON(w, http.StatusCreated, invitationCreatedResponse{ID: issued.ID.String(), URLToken: issued.URLToken, ExpiresAt: invitationTime(issued.ExpiresAt), CreatedAt: invitationTime(issued.CreatedAt), Note: issued.Note})
+	httpjson.WriteJSON(w, http.StatusCreated, invitationCreatedResponse{ID: issued.ID.String(), URLToken: issued.URLToken, ExpiresAt: invitationTime(issued.ExpiresAt), CreatedAt: invitationTime(issued.CreatedAt), Note: issued.Note, Role: issued.Role.String()})
 }
 
-func writeInvalidNote(w http.ResponseWriter) {
-	httpjson.WriteValidationError(w, []httpjson.ValidationField{{Field: "note", Code: "invalid"}})
+func writeInvalidInvitationField(w http.ResponseWriter, field string) {
+	httpjson.WriteValidationError(w, []httpjson.ValidationField{{Field: field, Code: "invalid"}})
 }
 
-// decodeInvitationNote reads the optional create body under the same
-// maxJSONBodyBytes cap (payload_too_large past it). An empty body is no note;
-// otherwise it must be exactly one JSON object (invalid_request), with
-// httpjson.DecodeJSON's single-value rule applied to the buffered bytes. A
-// present non-string, non-null `note` is reported through invalidNote;
-// unknown keys are ignored.
-func decodeInvitationNote(w http.ResponseWriter, r *http.Request) (*string, *httpjson.Definition, bool) {
+// invitationBody is the decoded optional create body: the raw note and role
+// (nil when absent or null) and the first field whose JSON type is wrong.
+type invitationBody struct {
+	note, role   *string
+	invalidField string
+}
+
+// decodeInvitationBody reads the optional create body under the same
+// maxJSONBodyBytes cap (payload_too_large past it). An empty body is no note
+// and the default role; otherwise it must be exactly one JSON object
+// (invalid_request), with httpjson.DecodeJSON's single-value rule applied to
+// the buffered bytes. A present non-string, non-null `note` or `role` is
+// reported through invalidField (note first); unknown keys are ignored.
+func decodeInvitationBody(w http.ResponseWriter, r *http.Request) (invitationBody, *httpjson.Definition) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
@@ -111,28 +127,43 @@ func decodeInvitationNote(w http.ResponseWriter, r *http.Request) (*string, *htt
 			code = httpjson.CodePayloadTooLarge
 		}
 		def := httpjson.Resolve(code)
-		return nil, &def, false
+		return invitationBody{}, &def
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, nil, false
+		return invitationBody{}, nil
 	}
 	var req struct {
 		Note json.RawMessage `json:"note"`
+		Role json.RawMessage `json:"role"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	var extra any
 	if dec.Decode(&req) != nil || dec.Decode(&extra) != io.EOF {
 		def := httpjson.Resolve(httpjson.CodeInvalidRequest)
-		return nil, &def, false
+		return invitationBody{}, &def
 	}
-	if len(req.Note) == 0 || string(req.Note) == "null" {
-		return nil, nil, false
+	var body invitationBody
+	var ok bool
+	if body.note, ok = optionalJSONString(req.Note); !ok {
+		return invitationBody{invalidField: "note"}, nil
 	}
-	var note string
-	if err := json.Unmarshal(req.Note, &note); err != nil {
-		return nil, nil, true
+	if body.role, ok = optionalJSONString(req.Role); !ok {
+		return invitationBody{invalidField: "role"}, nil
 	}
-	return &note, nil, false
+	return body, nil
+}
+
+// optionalJSONString reads an optional JSON string member: absent or null is
+// nil; ok is false for any other JSON type.
+func optionalJSONString(raw json.RawMessage) (*string, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, true
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return nil, false
+	}
+	return &s, true
 }
 
 // List is GET /v2/me/company/stakeholder-invitations: pending only, no token.
@@ -148,7 +179,7 @@ func (h *StakeholderInvitationHandler) List(w http.ResponseWriter, r *http.Reque
 	}
 	out := invitationListResponse{Items: make([]invitationItemResponse, 0, len(items))}
 	for _, inv := range items {
-		out.Items = append(out.Items, invitationItemResponse{ID: inv.ID.String(), CreatedAt: invitationTime(inv.CreatedAt), CreatedBy: inv.CreatedBy.String(), ExpiresAt: invitationTime(inv.ExpiresAt), Note: inv.Note})
+		out.Items = append(out.Items, invitationItemResponse{ID: inv.ID.String(), CreatedAt: invitationTime(inv.CreatedAt), CreatedBy: inv.CreatedBy.String(), ExpiresAt: invitationTime(inv.ExpiresAt), Note: inv.Note, Role: inv.Role.String()})
 	}
 	httpjson.WriteJSON(w, http.StatusOK, out)
 }
@@ -195,5 +226,5 @@ func (h *StakeholderInvitationHandler) Accept(w http.ResponseWriter, r *http.Req
 		h.writeError(w, r, err, "accept stakeholder invitation failed")
 		return
 	}
-	httpjson.WriteJSON(w, http.StatusOK, acceptResponse{CompanyID: accepted.CompanyID.String(), MemberID: accepted.MemberID.String(), Role: "stakeholder"})
+	httpjson.WriteJSON(w, http.StatusOK, acceptResponse{CompanyID: accepted.CompanyID.String(), MemberID: accepted.MemberID.String(), Role: accepted.Role.String()})
 }

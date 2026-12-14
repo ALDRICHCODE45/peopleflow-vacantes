@@ -1,0 +1,28 @@
+{
+  "title": "Logo de la empresa en Configuración · tres direcciones",
+  "brief": "S3 de odd/tasks/site-areas-and-logo-ui.md (T3), con la investigación L2. Rediseño de la tarjeta «Logo de la empresa» de /empresa/configuracion para el dueño de la empresa (español de México, tuteo): subir el logo que necesita el sitio de empleo para publicarse, ver cómo lo ven los candidatos (encabezado del sitio y tarjeta de vacante, en fondo claro y oscuro) y reemplazarlo o quitarlo. PNG o WebP, hasta 5 MB, mínimo 64 px por lado, fondo transparente recomendado, recorte opcional y nunca automático (el logo se muestra completo), solo el dueño lo cambia. Cada artboard es interactivo, mide 1440 de ancho, trae dos teléfonos de 390 px (claro y oscuro) y cubre: sin logo, arrastrando, subiendo con progreso, con logo, recorte, quitar, errores (formato, muy pequeño, más de 5 MB, conexión) y solo lectura. Datos ilustrativos: Aldrich's Company, RFC EKU9003173C9, Dueño, Zumpango. Solo tokens y reglas de design/system.md. Ninguna dirección está elegida todavía.",
+  "feature": "odd/tasks/site-areas-and-logo-ui.md",
+  "artboards": [
+    {
+      "file": "01-panel-con-vista-previa-en-vivo.html",
+      "title": "01 · Panel con vista previa en vivo · S3",
+      "tradeoff": "La más completa y la más fácil de entender: control a la izquierda (zona para soltar, requisitos, progreso, Reemplazar / Recortar / Quitar) y «Así lo ven los candidatos» a la derecha, siempre a la vista, con fondo claro u oscuro y los tamaños chicos en ambos fondos. A cambio, es la tarjeta más alta de Configuración, la vista previa ocupa espacio aun cuando el logo ya está listo, y en el teléfono queda debajo del control (hay que desplazarse para verla).",
+      "width": 1440,
+      "height": 3800
+    },
+    {
+      "file": "02-fila-compacta-y-hoja-para-revisar.html",
+      "title": "02 · Fila compacta + hoja para revisar · S3",
+      "tradeoff": "La más tranquila y la más coherente con el resto de la página: el logo es una fila como las de «Organización» (logo o iniciales, estado, un botón) y todo pasa en una hoja de dos pasos, donde el dueño ve el encabezado y la tarjeta en claro y oscuro y confirma con «Guardar logo» antes de que cambie nada. A cambio, la vista previa queda detrás de un clic, hay un paso más que en las otras dos y, en el teléfono, todo pasa en una hoja inferior.",
+      "width": 1440,
+      "height": 2520
+    },
+    {
+      "file": "03-escenario-del-sitio-como-zona-de-carga.html",
+      "title": "03 · Escenario del sitio como zona de carga · S3",
+      "tradeoff": "La más directa sobre dónde aparece el logo: la tarjeta es una maqueta del encabezado del sitio y de una tarjeta de vacante, el hueco del logo es donde se suelta o elige el archivo, y el fondo cambia entre claro, oscuro y transparente; abajo, los tamaños reales en ambos fondos. A cambio, es la más pesada y la menos convencional: la maqueta puede confundirse con el editor del sitio (necesita la etiqueta «Vista previa» y un botón «Elegir archivo» además del hueco) y en el teléfono la maqueta empuja las acciones hacia abajo.",
+      "width": 1440,
+      "height": 3880
+    }
+  ]
+}

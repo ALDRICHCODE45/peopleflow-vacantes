@@ -545,3 +545,53 @@ describe("slice B: hero background video", () => {
     expect(siteStateSchema.safeParse(state).success).toBe(true);
   });
 });
+
+describe("areas source: manual areas or the published vacancies (L6/L7)", () => {
+  const areas = (content: RecordValue) => ({ ...v2("areas"), content: { title: "Áreas", intro: null, ...content } });
+  const item = (key: string, patch: RecordValue = {}) => ({ key, description: null, icon: "rocket", photo: null, ...patch });
+  const readContent = (content: RecordValue) => siteDraftReadSchemaV2.parse(draftV2(areas(content))).blocks[2].content;
+  it("an untouched document keeps decoding and never gains source or items on save", () => {
+    const written = siteDraftSchemaV2.parse(draftV2(areas({ overrides: [] }))).blocks[2].content;
+    expect(written).toEqual({ title: "Áreas", intro: null, overrides: [] });
+    expect(written).not.toHaveProperty("source");
+    expect(written).not.toHaveProperty("items");
+    expect(readContent({ overrides: [] })).toEqual({ title: "Áreas", intro: null, overrides: [] });
+  });
+  it("source is strictly vacancies | manual | null; null is kept", () => {
+    for (const source of ["vacancies", "manual", null]) expect(errorsOf(draftV2(areas({ source, overrides: [], items: [] })))).toEqual([]);
+    expect(readContent({ source: null, overrides: [] })).toEqual({ title: "Áreas", intro: null, overrides: [], source: null });
+    for (const source of ["", " manual", "Manual", 1]) expect(errorsOf(draftV2(areas({ source, overrides: [] })))).toEqual([{ field: "blocks[2].content.source", code: "invalid" }]);
+  });
+  it("manual items: catalog key, optional description up to 160, exactly one of icon / photo, unique, at most 16", () => {
+    const content = readContent({ source: "manual", items: [item("product", { description: "  Definimos qué construimos  " }), item("legal", { icon: null, photo: media, description: "   " })] });
+    expect(content).toMatchObject({ source: "manual", overrides: [], items: [
+      { key: "product", description: "Definimos qué construimos", icon: "rocket", photo: null },
+      { key: "legal", description: null, icon: null, photo: media },
+    ] });
+    expect(readContent({ source: "manual", items: [{ key: "legal", icon: "rocket" }] })).toMatchObject({ items: [{ key: "legal", description: null, icon: "rocket", photo: null }] });
+    const errors = (items: unknown) => errorsOf(draftV2(areas({ source: "manual", items })));
+    expect(errors(PROFESSIONAL_AREAS.map(key => item(key)))).toEqual([]);
+    expect(errors([item("product", { description: "x".repeat(161) })])).toEqual([{ field: "blocks[2].content.items[0].description", code: "too_long" }]);
+    expect(errors([item("product", { description: "é".repeat(160) })])).toEqual([]);
+    expect(errors([item("product"), item("product")])).toEqual([{ field: "blocks[2].content.items[1].key", code: "duplicate" }]);
+    expect(errors([item("astrology")])).toEqual([{ field: "blocks[2].content.items[0].key", code: "invalid" }]);
+    expect(errors([item("product", { icon: null })])).toEqual([{ field: "blocks[2].content.items[0].icon", code: "required" }]);
+    expect(errors([item("product", { photo: media })])).toEqual([{ field: "blocks[2].content.items[0].photo", code: "not_allowed" }]);
+    expect(errors([item("product", { icon: "nope" })])).toEqual([{ field: "blocks[2].content.items[0].icon", code: "invalid" }]);
+    expect(errors([{ ...item("product"), extra: 1 }])).toEqual([{ field: "blocks[2]", code: "unknown_key" }]);
+    expect(errors([...PROFESSIONAL_AREAS.map(key => item(key)), item("product")])).toContainEqual({ field: "blocks[2].content.items", code: "too_long" });
+  });
+  it("items and overrides only belong to their own source", () => {
+    const override = { key: "product", icon: "rocket", photo: null };
+    expect(errorsOf(draftV2(areas({ source: "manual", items: [item("product")], overrides: [override] })))).toEqual([{ field: "blocks[2].content.overrides", code: "not_allowed" }]);
+    for (const source of ["vacancies", null, undefined]) expect(errorsOf(draftV2(areas({ source, items: [item("product")], overrides: [] })))).toEqual([{ field: "blocks[2].content.items", code: "not_allowed" }]);
+    expect(readContent({ source: "vacancies", items: null, overrides: [override] })).toEqual({ title: "Áreas", intro: null, source: "vacancies", items: [], overrides: [override] });
+    expect(readContent({ source: "manual", items: null, overrides: null })).toEqual({ title: "Áreas", intro: null, source: "manual", items: [], overrides: [] });
+  });
+  it("publish: manual needs the title and at least one area; vacancies only the title", () => {
+    expect(issues(areas({ source: "manual", items: [] }))).toEqual([{ code: "block_incomplete", field: "blocks[2]" }]);
+    expect(issues(areas({ source: "manual", items: [item("product")] }))).toEqual([]);
+    expect(issues(areas({ source: "manual", items: [item("product")], title: null }))).toEqual([{ code: "block_incomplete", field: "blocks[2]" }]);
+    expect(issues(areas({ source: "vacancies", overrides: [] }))).toEqual([]);
+  });
+});

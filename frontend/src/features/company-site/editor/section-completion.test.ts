@@ -23,6 +23,7 @@ describe("missingContent: what the «Incompleta» chip and «Completar sección�
     ["video", block("video", { title: "Conócenos" }), { hint: "Falta: el enlace del video", group: "content", target: "video" }],
     ["closing", block("closing", { text: "Te esperamos" }), { hint: "Falta: el título", group: "content", target: "title" }],
     ["areas", block("areas"), { hint: "Falta: el título", group: "content", target: "title" }],
+    ["areas, manual without areas", block("areas", { title: "Encuentra tu lugar", source: "manual", items: [] }), { hint: "Falta: al menos 1 área", group: "content", target: "items-add" }],
     ["hero without title", block("hero"), { hint: "Falta: el título principal", group: "content", target: "title" }],
     ["hero collage with one photo", block("hero", { title: "Hola", images: [media] }, { variant: "collage" } as Partial<SiteBlockV2>), { hint: "Falta: al menos 2 fotos para el collage", group: "content", target: "collage" }],
     ["hero background video, nothing uploaded", block("hero", { title: "Hola" }, { variant: "background_loop" } as Partial<SiteBlockV2>), { hint: "Falta: el video de fondo", group: "content", target: "background-video" }],

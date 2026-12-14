@@ -2,6 +2,7 @@ import type { MetricsClientFailure } from "@/features/company-metrics/client";
 import { dashboardApiQuery, isDashboardListKind, parseDashboardDetail } from "@/features/employer-dashboard/detail/query";
 import { exportDashboardList } from "@/features/employer-dashboard/export-client";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,8 +38,7 @@ function failure({ error, envelope }: MetricsClientFailure): Response {
  */
 export async function POST(request: Request, context: { params: Promise<{ kind: string }> }): Promise<Response> {
   try {
-    const origin = request.headers.get("origin");
-    if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return problem(403, "forbidden");
+    if (!isSameOriginRequest(request)) return problem(403, "forbidden");
     const { kind } = await context.params;
     if (!isDashboardListKind(kind)) return problem(404, "not_found");
     // The path decides the kind; a `kind` in the query never overrides it.

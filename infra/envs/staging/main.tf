@@ -119,6 +119,24 @@ module "bucket_site_media" {
   source = "../../modules/s3-bucket"
 
   name = "${local.name}-site-media-${local.account_id}"
+
+  # Hero videos and images go browser → S3 with a presigned PUT (Amplify caps request
+  # bodies; backend/docs/site-media.md «Direct uploads»). Only the app origin
+  # may PUT; the signature still fixes key, Content-Type and Content-Length.
+  cors_rules = [{
+    allowed_origins = [local.app_url]
+    allowed_methods = ["PUT"]
+    allowed_headers = ["content-type"]
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3000
+  }]
+
+  # Uploaded but never completed objects (on completion the API stores the
+  # validated bytes under a media key and deletes the pending object).
+  expiring_prefixes = [{
+    prefix = "pending/"
+    days   = 1
+  }]
 }
 
 module "bucket_documents" {

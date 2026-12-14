@@ -35,6 +35,9 @@ it.each(["card", "detail"])("loads a private-referrer lazy logo with a colored i
   expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
   expect(image).toHaveAttribute("loading", "lazy");
   expect(image).toHaveAttribute("alt", "");
+  // The shared square tile (L11): the whole logo on a light plate, also in dark mode.
+  expect(image.closest("[data-company-logo-tile]")).toHaveAttribute("data-size", view === "card" ? "list" : "detail");
+  expect(image).toHaveClass("object-contain", "bg-white");
   unmount();
   const failed = render(view === "card" ? <PublicVacancyCard job={listItem(detail)} /> : <PublicJobDetailView job={detail} />);
   act(() => { fireEvent.error(images[1]); });

@@ -178,7 +178,10 @@ type companySummaryResponse struct {
 	IndustryID string            `json:"industry_id"`
 	Status     string            `json:"status"`
 	Location   *geo.ReadLocation `json:"location"`
-	UpdatedAt  string            `json:"updated_at"`
+	// LogoURL is the company logo (set by PUT /v2/me/company/logo); null
+	// when there is none, so settings can show it after a reload.
+	LogoURL   *string `json:"logo_url"`
+	UpdatedAt string  `json:"updated_at"`
 }
 
 // myMembershipResponse is the wire shape for GET /me/company. It is the
@@ -446,6 +449,7 @@ func toCompanySummaryResponse(c *entities.Company, location *geo.ReadLocation) c
 		IndustryID: c.IndustryID,
 		Status:     c.Status.String(),
 		Location:   location,
+		LogoURL:    c.LogoURL,
 		UpdatedAt:  c.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }

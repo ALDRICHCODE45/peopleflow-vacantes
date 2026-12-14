@@ -1,12 +1,18 @@
+import { LOGO_MIN_PX, type MediaKindV2 } from "../../media";
+
 export type CropArea = { x: number; y: number; width: number; height: number };
 
+/** The crop keeps the upload minimum of its kind: 64 px for a logo, 200 px for every other image. */
+const minimumFor = (kind: MediaKindV2) => kind === "logo" ? LOGO_MIN_PX : 200;
+
 /** Encodes only the chosen pixels; never upscales or retains source metadata. */
-export async function cropImage(image: HTMLImageElement, area: CropArea, type: string): Promise<Blob> {
+export async function cropImage(image: HTMLImageElement, area: CropArea, type: string, kind: MediaKindV2 = "gallery"): Promise<Blob> {
   const scale = Math.min(1, 2400 / Math.max(area.width, area.height));
   const width = Math.round(area.width * scale);
   const height = Math.round(area.height * scale);
-  if (width < 200 || height < 200) {
-    throw new Error("El recorte debe medir al menos 200 px por lado. Reduce el zoom.");
+  const minimum = minimumFor(kind);
+  if (width < minimum || height < minimum) {
+    throw new Error(`El recorte debe medir al menos ${minimum} px por lado. Reduce el zoom.`);
   }
   const canvas = document.createElement("canvas");
   canvas.width = width;

@@ -8,10 +8,16 @@ export type CompanyEditor = z.infer<typeof editorSchema>;
 import { requestJson } from "@/lib/api/server";
 import type { RequestJsonError } from "@/lib/api/server";
 
+/** An absolute http(s) URL, the only shape a stored company logo has (APP_BASE_URL + /media/sitios/<id>). */
+export const companyLogoUrlSchema = z.string().refine(value => {
+  try { return /^https?:$/.test(new URL(value).protocol); } catch { return false; }
+});
 const companySchema = z.object({
   id: z.string(), name: z.string(), rfc: z.string(), industry_id: z.string(),
   status: z.enum(["active", "pending_verification", "suspended"]),
   location: locationReadSchema, updated_at: companyTimestampSchema,
+  // Absent when there is no logo (never null). An unusable value is dropped rather than failing the whole membership read.
+  logo_url: companyLogoUrlSchema.optional().catch(undefined),
 });
 const industriesSchema = z.array(z.object({ id: z.string(), label_es: z.string(), label_en: z.string(), sort_order: z.number().int() }));
 // `can` is always present from talent-base-visibility v1; an older backend omits it and keeps today's open base.
@@ -25,7 +31,7 @@ type WithoutRetry<T> = T extends RequestJsonError ? Omit<T, "retryable"> & { ret
 export type CompanyFailure = { ok: false; error: WithoutRetry<RequestJsonError> | { kind: "missing_token"; retryable: false }; envelope?: z.infer<typeof errorSchema> };
 export type CompanyResult<T> = { ok: true; data: T } | CompanyFailure;
 
-async function call<T>(path: string, schema: z.ZodType<T>, token?: string, body?: unknown, method: "GET" | "POST" | "PATCH" = "GET", updatedAt?: string): Promise<CompanyResult<T>> {
+async function call<T>(path: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, token?: string, body?: unknown, method: "GET" | "POST" | "PATCH" = "GET", updatedAt?: string): Promise<CompanyResult<T>> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(path, serverEnv.apiBaseUrl).toString(), {
     method, body,

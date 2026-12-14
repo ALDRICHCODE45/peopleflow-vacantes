@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Plus, Search, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -11,20 +10,19 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BLOCK_LIBRARY_V2 } from "../defaults";
 import { defaultInsertIndex, type EditorState } from "../editor-state";
-import { NEW_BLOCK_TYPES, type BlockTypeV2 } from "../model";
+import type { BlockTypeV2 } from "../model";
 import { TALENT_CTA_ENABLED } from "../sections-v2";
 import { sectionOptions } from "./forms/v2-fields";
 import { offeredVariants, VARIANT_LABELS, VariantThumbnail } from "./variant-picker";
 
 /** What the live preview draws while the library is open: the new section at its index. */
 export type LibraryPreview = { type: BlockTypeV2; variant: string; index: number } | null;
-type Category = "all" | "presentation" | "culture" | "jobs" | "new";
+type Category = "all" | "presentation" | "culture" | "jobs";
 const GROUPS = [
   { id: "presentation", title: "Presentación", chip: "Presentación", types: ["hero", "story", "values", "stats", "video"] },
   { id: "culture", title: "Cultura y personas", chip: "Cultura", types: ["benefits", "gallery", "testimonials", "team", "logos"] },
   { id: "jobs", title: "Vacantes y contacto", chip: "Vacantes", types: ["jobs", "areas", "talent_cta", "process", "offices", "faq", "closing"] },
-] as const satisfies readonly { id: Exclude<Category, "all" | "new">; title: string; chip: string; types: readonly BlockTypeV2[] }[];
-const isNew = (type: BlockTypeV2) => (NEW_BLOCK_TYPES as readonly string[]).includes(type);
+] as const satisfies readonly { id: Exclude<Category, "all">; title: string; chip: string; types: readonly BlockTypeV2[] }[];
 /** «Llamado a talento» needs its CV form (slice C): never offered before it ships. */
 export const offeredTypes = (types: readonly BlockTypeV2[]) => types.filter(type => type !== "talent_cta" || TALENT_CTA_ENABLED);
 const normalize = (value: string) => value.toLocaleLowerCase("es").normalize("NFD").replace(/\p{Diacritic}/gu, "");
@@ -62,9 +60,8 @@ function useLibrary({ editor, onPreview }: Pick<Props, "editor" | "onPreview">) 
     return normalize(`${label} ${description}`).includes(normalize(query.trim()));
   };
   const groups = GROUPS.map(group => ({ ...group, types: offeredTypes(group.types).filter(candidate =>
-    (category === "all" || category === group.id || (category === "new" && isNew(candidate))) && matches(candidate)) })).filter(group => group.types.length > 0);
-  const newCount = offeredTypes(NEW_BLOCK_TYPES).length;
-  return { blocks, query, setQuery, category, setCategory, type, setType, variant: chosenVariant, setVariant, after, setAfter, afterIndex, index, full, groups, newCount };
+    (category === "all" || category === group.id) && matches(candidate)) })).filter(group => group.types.length > 0);
+  return { blocks, query, setQuery, category, setCategory, type, setType, variant: chosenVariant, setVariant, after, setAfter, afterIndex, index, full, groups };
 }
 type Library = ReturnType<typeof useLibrary>;
 
@@ -78,7 +75,7 @@ function Tools({ library, searchRef }: { library: Library; searchRef?: React.Ref
       <InputGroup><InputGroupInput ref={searchRef} id={`${id}-q`} placeholder="Buscar una sección" autoComplete="off" value={library.query} onChange={event => library.setQuery(event.target.value)} /><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon></InputGroup>
     </Field>
     <ToggleGroup aria-label="Filtrar por tipo" variant="outline" size="sm" className="flex w-full flex-wrap" value={[library.category]} onValueChange={values => { if (values[0]) library.setCategory(values[0] as Category); }}>
-      {([["all", "Todas"], ...GROUPS.map(group => [group.id, group.chip]), ["new", `Nuevas · ${library.newCount}`]] as [Category, string][]).map(([value, label]) =>
+      {([["all", "Todas"], ...GROUPS.map(group => [group.id, group.chip])] as [Category, string][]).map(([value, label]) =>
         <ToggleGroupItem key={value} value={value} className="min-h-10 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground">{label}</ToggleGroupItem>)}
     </ToggleGroup>
   </div>;
@@ -98,7 +95,7 @@ function Types({ library }: { library: Library }) {
           return <ToggleGroupItem key={type} value={type} disabled={why !== null} aria-label={BLOCK_LIBRARY_V2[type].label} aria-describedby={`${id}-type-${type}`} data-library-type={type}
             className="h-auto min-w-0 flex-col items-stretch gap-2 p-2 text-left whitespace-normal aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground">
             <span className="pointer-events-none block h-16 w-full"><VariantThumbnail variant={offeredVariants(type)[0]} /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-1 text-sm font-medium">{BLOCK_LIBRARY_V2[type].label}{isNew(type) && <Badge variant="secondary">Nueva</Badge>}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1 text-sm font-medium">{BLOCK_LIBRARY_V2[type].label}</span>
             <span id={`${id}-type-${type}`} className="text-xs font-normal text-muted-foreground">{why ?? plural(layouts, "diseño", "diseños")}</span>
           </ToggleGroupItem>;
         })}

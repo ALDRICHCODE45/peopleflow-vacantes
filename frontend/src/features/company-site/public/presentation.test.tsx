@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import "@testing-library/jest-dom/vitest";
 import { CompanySitePage } from "./company-site-page";
@@ -154,4 +154,47 @@ it("loads preview jobs with honest availability instead of treating a failed cat
   render(<CompanySitePresentation site={data.site} {...preview} />);
   expect(screen.getByText("No pudimos cargar las vacantes")).toBeVisible();
   expect(screen.queryByText("Por ahora no hay vacantes abiertas")).toBeNull();
+});
+it("shows the company logo whole in the shared square tile, on a light plate also in dark mode (L11)", () => {
+  // Base UI preloads the logo with `new Image()`: decoded at once here.
+  vi.stubGlobal("Image", class { complete = true; naturalWidth = 1; });
+  try {
+    const data = publishedFixture();
+    render(<CompanySitePresentation site={data.site} company={data.company} jobs={[]} officeLabels={new Map()} />);
+    const header = document.querySelector("header")!;
+    const tile = header.querySelector("[data-company-logo-tile]")!;
+    expect(tile).toHaveAttribute("data-size", "header");
+    // The careers header shows the brand at its natural aspect (a wide wordmark is unreadable in a 40 px square).
+    expect(tile).toHaveAttribute("data-shape", "auto");
+    expect(tile.className).not.toMatch(/rounded-full/);
+    const image = within(header as HTMLElement).getByRole("img", { name: "Logo de Nexo" });
+    expect(image).toHaveAttribute("src", data.company.logo_url);
+    expect(image).toHaveClass("object-contain", "bg-white");
+  } finally { vi.unstubAllGlobals(); }
+});
+it("on phones a wide logo and a long name never run under the menu: the name wraps (2 lines), the menu never shrinks (L16)", () => {
+  const data = publishedFixture();
+  const name = "Andamios y Estructuras Metálicas del Norte de México";
+  render(<CompanySitePresentation site={data.site} company={{ ...data.company, name }} jobs={[]} officeLabels={new Map()} />);
+  const header = document.querySelector("header")!;
+  const [brand, actions] = Array.from(header.children) as HTMLElement[];
+  // The brand group may shrink below the phone width (it kept its full width before and pushed the name under ☰)…
+  expect(brand).toHaveClass("min-w-0", "xl:shrink-0");
+  expect(brand).not.toHaveClass("shrink-0");
+  // …the actions (☰ and share) keep theirs while the section links are hidden.
+  expect(actions).toHaveClass("max-xl:shrink-0");
+  const title = within(brand).getByText(name);
+  expect(title).toHaveClass("min-w-0", "line-clamp-2");
+  // Clamped only visually: the full name stays in the text (and in the tooltip).
+  expect(title).toHaveTextContent(name);
+  expect(title).toHaveAttribute("title", name);
+  expect(brand.querySelector("[data-company-logo-tile]")).toHaveClass("max-sm:max-w-24");
+});
+it("a published site whose logo was removed (logo_url: null) shows the company initial instead of an image", () => {
+  const data = publishedFixture();
+  render(<CompanySitePresentation site={data.site} company={{ ...data.company, logo_url: null }} jobs={[]} officeLabels={new Map()} />);
+  const header = document.querySelector("header")!;
+  expect(header.querySelector("img")).toBeNull();
+  expect(header).toHaveTextContent(/^N\s*Nexo/);
+  expect(header.querySelector("[data-company-logo-tile]")).not.toBeNull();
 });

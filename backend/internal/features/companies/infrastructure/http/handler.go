@@ -57,6 +57,10 @@ type CompanyHandlers struct {
 	GetCompany    http.HandlerFunc
 	UpdateCompany http.HandlerFunc
 	DeleteCompany http.HandlerFunc
+	// PutLogo / DeleteLogo serve PUT/DELETE /v2/me/company/logo (owner only,
+	// companyLogoHandler.go).
+	PutLogo    http.HandlerFunc
+	DeleteLogo http.HandlerFunc
 }
 
 // CompanyHandlers returns the per-endpoint http.HandlerFunc surface for
@@ -68,6 +72,8 @@ func (h *CompanyHandler) CompanyHandlers() CompanyHandlers {
 		GetCompany:    http.HandlerFunc(h.getCompany),
 		UpdateCompany: http.HandlerFunc(h.updateCompany),
 		DeleteCompany: http.HandlerFunc(h.deleteCompany),
+		PutLogo:       http.HandlerFunc(h.putLogo),
+		DeleteLogo:    http.HandlerFunc(h.deleteLogo),
 	}
 }
 

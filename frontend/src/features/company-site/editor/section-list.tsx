@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowDown, ArrowUp, Ban, Copy, Ellipsis, EyeOff, GripVertical, Lock, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,8 @@ import { addBlockAction, duplicateBlockAction, type EditorState } from "../edito
 import type { AutosaveController } from "../autosave";
 import { publishIssuesV2, type BlockType, type BlockTypeV2, type SiteBlockV2 } from "../model";
 import { VARIANT_LABELS } from "./variant-picker";
+import { AreaEditorContext } from "./forms/areas-form";
+import { areaSummary } from "../public/site-areas";
 import { SECTION_ICONS } from "./section-icons";
 import { missingContent } from "./section-completion";
 import { dragMessages, positionText, sectionPlacementError } from "./dnd/reorder";
@@ -40,6 +42,12 @@ export function SectionTile({ type, selected }: { type: BlockTypeV2; selected?: 
     <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
   </span>;
 }
+/** The row's second line: the layout, or for «Áreas de trabajo» where its areas come from
+ * and what that gives today («Manual · 4 áreas», «De tus vacantes · vacía»). */
+function useRowDetail(block: SiteBlockV2): string {
+  const { jobs } = useContext(AreaEditorContext);
+  return block.type === "areas" ? areaSummary(block.content, jobs) : VARIANT_LABELS[block.variant];
+}
 function BlockedHint({ reason }: { reason: string }) {
   return <span className="flex min-w-0 items-center gap-1 text-xs font-medium text-destructive"><Ban className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{reason}</span></span>;
 }
@@ -49,6 +57,7 @@ function SectionRow({ block, index, incomplete, drag, ...props }: Omit<ListProps
   const hintId = useId();
   const { editor, controller, onSelect, onDelete, onReorder } = props;
   const label = BLOCK_LIBRARY_V2[block.type].label;
+  const rowDetail = useRowDetail(block);
   const blocks = editor.draft.blocks; const count = blocks.length;
   // Subir/Bajar and Alt+arrows: one step through the same rule and reorder as a drag.
   const stepReason = (to: number) => to < 0 || to >= count ? null : sectionPlacementError(blocks, block.id, to);
@@ -95,7 +104,7 @@ function SectionRow({ block, index, incomplete, drag, ...props }: Omit<ListProps
             {/* Wraps to a second line rather than cutting «Misión y valores» short. */}
             <ItemTitle title={label} className="line-clamp-2 w-auto whitespace-normal">{label}</ItemTitle>
             {blocked ? <BlockedHint reason={blocked} /> : <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-              <span className="min-w-0 truncate">{VARIANT_LABELS[block.variant]}</span>
+              <span className="min-w-0 truncate">{rowDetail}</span>
               <span data-section-indicators="" className="flex shrink-0 items-center gap-1">
                 {required && <Badge variant="neutral" title="Fija: siempre forma parte de tu sitio" className="h-[18px] px-1.5"><Lock role="img" aria-label="Sección obligatoria" /><span aria-hidden="true">Fija</span></Badge>}
                 {block.hidden && <Badge variant="neutral" className="h-[18px] px-1.5"><EyeOff aria-hidden="true" />Oculta</Badge>}
@@ -125,11 +134,12 @@ function SectionRow({ block, index, incomplete, drag, ...props }: Omit<ListProps
 }
 /** Floating copy that follows the pointer; it names a forbidden or outside drop. */
 function SectionOverlay({ block, session }: { block: SiteBlockV2; session: DragSession }) {
+  const rowDetail = useRowDetail(block);
   const label = BLOCK_LIBRARY_V2[block.type].label; const refused = session.blocked ?? (session.outside ? "Suelta dentro de la lista para moverla." : null);
   return <div data-drag-overlay="" className={cn("relative flex size-full cursor-grabbing items-center gap-2 rounded-2xl border border-transparent bg-card py-2 pr-2.5 pl-7 text-sm shadow-lg ring-1 ring-border motion-safe:scale-[1.02] dark:ring-foreground/15", refused && "cursor-not-allowed ring-2 ring-destructive/60")}>
     <span className="absolute inset-y-0 left-0.5 my-auto flex h-10 w-6 items-center justify-center text-muted-foreground"><GripVertical className="size-4" aria-hidden="true" /></span>
     <SectionTile type={block.type} />
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="line-clamp-2 font-medium leading-snug">{label}</span>{refused ? <BlockedHint reason={refused} /> : <span className="truncate text-xs text-muted-foreground">{VARIANT_LABELS[block.variant]}</span>}</span>
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="line-clamp-2 font-medium leading-snug">{label}</span>{refused ? <BlockedHint reason={refused} /> : <span className="truncate text-xs text-muted-foreground">{rowDetail}</span>}</span>
   </div>;
 }
 export function SectionList(props: ListProps) {

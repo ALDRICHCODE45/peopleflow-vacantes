@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/valueobjects"
 	"github.com/google/uuid"
 )
 
@@ -35,10 +36,15 @@ type StakeholderInvitation struct {
 	// by valueobjects.ParseInvitationNote; nil when there is none. It is never
 	// copied into audit metadata.
 	Note *string
+	// Role is the member role the accept grants: StakeholderRole or
+	// RecruiterRole (valueobjects.ParseInvitationRole), never OwnerRole.
+	Role valueobjects.MemberRole
 }
 
 // StakeholderAcceptance is the membership an accept created (or a replay found).
 type StakeholderAcceptance struct {
 	CompanyID uuid.UUID
 	MemberID  uuid.UUID
+	// Role is the invitation's role, the one the membership was created with.
+	Role valueobjects.MemberRole
 }

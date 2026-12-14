@@ -72,3 +72,41 @@ post-write catalog lookup.
 
 Review create/reload, absent/null/object PATCH, postal mismatch after changing
 municipality, and two-tab conflicts. See [G3 test map and migration risks](geo-profiles.md).
+
+## Company logo
+
+Owner-only `PUT /v2/me/company/logo` and `DELETE /v2/me/company/logo`
+(odd/tasks/company-logo-upload.md S5–S7). Both sit behind `NoStore` →
+`requireAuth` → `requireOwner` (tombstone gate included), so every answer,
+gate rejections too, is `Cache-Control: no-store`; recruiters and stakeholders
+get 403 `forbidden`.
+
+`PUT` takes exactly `{"media_id":"<uuid>"}`. Precedence and answers:
+
+| Case | Answer |
+| --- | --- |
+| Body not exactly one object with the single key `media_id` holding a string (unknown, duplicate or differently cased keys, other types, trailing data, empty) | 400 `invalid_request` (`"invalid JSON body"`) |
+| Body over 4 KiB | 413 `payload_too_large` |
+| `media_id` not a 36-char UUID (any letter case; stored canonical lowercase) | 400 `validation_error` (as below), checked before the base URL |
+| `APP_BASE_URL` unset or not an absolute http(s) origin (https in production) | 503 `service_unavailable`, nothing read or written |
+| `media_id` a UUID but not a `company_site_media` row of kind `logo` of the caller's company (unknown, foreign and other-kind ids look the same) | 400 `{"error":"validation failed","code":"validation_error","fields":[{"field":"media_id","code":"invalid"}]}`, nothing written |
+| Success | 200 `{"logo_url":"<APP_BASE_URL>/media/sitios/<media_id>","logo_media_id":"<uuid>","updated_at":"<RFC3339Nano UTC>"}` |
+
+Success writes `logo_media_id` and `logo_url` in **one** UPDATE under a row lock
+and records `CompanyUpdated` (entity `company`, metadata `{}` — no profile
+values) in the same transaction. Re-setting the stored media is a no-op: same
+200 body, same `updated_at`, no audit row. `updated_at` is the company's CAS
+token: a change advances it, so an open `PATCH /me/company` editor gets 409 and
+reloads.
+
+`DELETE` (body ignored) clears both columns — including a `logo_url` written
+earlier through `PATCH /me/company` — and answers 204 with an empty body,
+audited like PUT; when both are already NULL it is a no-op 204 without an audit
+row. It does not need `APP_BASE_URL`.
+
+`APP_BASE_URL` is read once at startup (`runtimeconfig.LoadAppBaseURL`, same rules
+as the notifications mailer). It is **optional** for the API: a missing or
+invalid value logs `company logo base URL unavailable` (static reason, never the
+value) and only `PUT` fails closed. The media check is SQL in the companies
+repository (no import of the companysites feature). `PATCH /me/company` still
+accepts any `logo_url` string unvalidated (pre-existing gap, out of scope).

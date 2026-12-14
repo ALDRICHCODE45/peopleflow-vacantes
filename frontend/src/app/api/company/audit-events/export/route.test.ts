@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080/api/v1/", apiTimeoutMs: 200 } }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 import { dynamic, POST, runtime } from "./route";
 
 const BOM_CSV = "\ufeffoccurred_at,event_type\r\n2026-11-04T17:03:12Z,SessionStarted\r\n";
@@ -13,8 +14,8 @@ const upstreamCsv = () => new Response(BOM_CSV, { headers: {
 const range = { from: "2026-11-01", to: "2026-11-04" };
 const fetchMock = vi.fn();
 beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); vi.mocked(getActionAccessToken).mockReset().mockResolvedValue(" private-token "); });
-afterEach(() => vi.unstubAllGlobals());
-const post = (body: unknown = range, headers: HeadersInit = {}) => POST(new Request("http://localhost/api/company/audit-events/export", {
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+const post = (body: unknown = range, headers: HeadersInit = {}, base = "http://localhost") => POST(new Request(`${base}/api/company/audit-events/export`, {
   method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "content-type": "application/json", ...headers },
 }));
 const upstreamError = (status: number, code: string, extra: object = {}) => Response.json({ error: "private backend message", code, ...extra }, { status });
@@ -57,6 +58,14 @@ it.each([
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ error: "invalid_filter", code: "invalid_filter", fields });
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+  stubPublicOrigin();
+  fetchMock.mockResolvedValue(upstreamCsv());
+  expect((await post(range, { origin: PUBLIC_ORIGIN }, INTERNAL_URL)).status).toBe(200);
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect((await post(range, { origin: INTERNAL_URL }, INTERNAL_URL)).status).toBe(403);
 });
 
 it("rejects cross-origin and cookie-less calls before transport", async () => {

@@ -9,18 +9,9 @@ import type { SocialProvider } from "@/lib/auth/social";
 
 import { Button } from "../ui/button";
 import { signInNotice } from "./sign-in/notice";
+import { employerReturnPath } from "./sign-in/return-path";
 import { SignInForm } from "./sign-in/SignInForm";
 import { useSessionRole } from "./use-session-role";
-
-/**
- * Where to land after signing in: only a same-site employer page the area guard
- * sent us from (`/empresa/...`, no scheme, host, backslash or dot segment);
- * anything else (including this login page itself) falls back to the dashboard, whose guard routes each role.
- */
-function employerReturnPath(value: string | null): string {
-  if (!value || !/^\/empresa(\/[A-Za-z0-9_-]+)*\/?$/u.test(value) || /^\/empresa\/login\/?$/u.test(value)) return "/empresa/dashboard";
-  return value;
-}
 
 // Identity here is not proof of company membership or API authorization.
 function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialProvider[] }) {
@@ -31,6 +22,8 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
   const expired = Boolean((session as { error?: string } | null)?.error);
   const authenticated = status === "authenticated" && !expired;
   const role = useSessionRole(authenticated);
+  // Where the area guard or an invitation link sent us from; anything unsafe falls back to the dashboard.
+  const returnPath = employerReturnPath(params.get("callbackUrl"));
 
   async function logout() {
     if (pending) return;
@@ -59,7 +52,7 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
       <>
         <SignInForm
           audience="employer"
-          callbackUrl={employerReturnPath(params.get("callbackUrl"))}
+          callbackUrl={returnPath}
           socialProviders={socialProviders}
           notice={signInNotice(expired, params)}
           disabled={status === "loading"}
@@ -106,12 +99,13 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
     );
   }
 
-  // Recruiter, no role or a failed lookup. A stale callback error in the URL is ignored once signed in.
+  // Recruiter, no role or a failed lookup. A stale callback error in the URL is ignored once signed in; a safe
+  // return path (an invitation, S6f) is still honoured.
   return (
     <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
       {logoutAlert}
       <p role="status" className="text-sm text-muted-foreground">Sesión iniciada.</p>
-      <Button nativeButton={false} role="link" render={<Link href="/empresa/dashboard" />}
+      <Button nativeButton={false} role="link" render={<Link href={returnPath} />}
         className="h-12 w-full text-[15px] font-semibold">
         Ir a mi panel
       </Button>

@@ -18,7 +18,7 @@ import { CountUp } from "./count-up";
 import { mediaUrl } from "./media";
 import { AREA_PHOTO_SCRIM, scrimColor } from "./section-style";
 import { useSiteAreaFilter } from "./site-area-filter";
-import { DEFAULT_AREA_ICONS, deriveSiteAreas } from "./site-areas";
+import { siteAreaCards } from "./site-areas";
 import { Heading, JobsLink, siteAnchor, useSectionAlign, useSiteEditing } from "./site-heading";
 import { ItemsSlot, TitleSlot, useEditorPlaceholder } from "./editor-placeholder";
 import { SITE_ICONS } from "./site-icons";
@@ -374,33 +374,41 @@ export function Logos({ block }: { block: Of<"logos"> }) {
   </div>;
 }
 
-/** «Áreas de trabajo»: one card per area of the published vacancies; choosing one
+/** «Áreas de trabajo»: one card per area of the published vacancies, or the areas the company
+ * entered (manual source, with description and «Sin vacantes por ahora»); choosing one
  * filters the Vacantes section and scrolls to it (a removable chip shows the filter). */
 export function Areas({ block, jobs }: { block: Of<"areas">; jobs: PublicJobItem[] }) {
   const filter = useSiteAreaFilter();
-  const areas = deriveSiteAreas(jobs);
-  const overrides = new Map(block.content.overrides.map(override => [override.key, override]));
+  const areas = siteAreaCards(block.content, jobs);
   const photos = block.variant === "photo_cards";
   return <div data-layout={`areas-${block.variant}`} className="flex flex-col gap-8">
     <Heading block={block} display required>{block.content.intro && <p className="text-base leading-relaxed text-muted-foreground">{block.content.intro}</p>}</Heading>
     <ItemsSlot empty={areas.length === 0}><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{areas.map(area => {
-      const override = overrides.get(area.key);
-      const Icon = SITE_ICONS[override?.icon ?? DEFAULT_AREA_ICONS[area.key]];
+      const Icon = SITE_ICONS[area.icon];
       const pressed = filter?.areas.length === 1 && filter.areas[0] === area.key;
-      const count = <span className="text-sm">{plural(area.count, "vacante", "vacantes")}</span>;
+      const count = <span className="text-sm">{area.count === 0 ? "Sin vacantes por ahora" : plural(area.count, "vacante", "vacantes")}</span>;
       const label = <span className="font-heading text-lg leading-snug font-medium">{area.label}</span>;
+      const description = area.description && <span data-area-description="" className={cn("line-clamp-4 text-sm leading-relaxed", photos && !area.photo && "text-muted-foreground")}>{area.description}</span>;
       return <li key={area.key} className="min-w-0">
-        {photos ? <button type="button" aria-pressed={pressed} onClick={() => filter?.showArea(area.key)} {...(override?.photo ? { "data-site-surface": "scrim" } : {})}
-          className={cn("relative isolate flex aspect-4/3 w-full flex-col items-start justify-end gap-1 overflow-hidden rounded-3xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-(--site-brand-text) focus-visible:ring-offset-2 aria-pressed:ring-3 aria-pressed:ring-(--site-brand-text) aria-pressed:ring-offset-2", !override?.photo && "text-foreground ring-1 ring-foreground/10")}>
-          {/* Without its photo the card is a light brand tint with the area icon, not a dark scrim. */}
+        {photos ? <button type="button" aria-pressed={pressed} onClick={() => filter?.showArea(area.key)} {...(area.photo ? { "data-site-surface": "scrim" } : {})}
+          className={cn("relative isolate grid h-full w-full grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-(--site-brand-text) focus-visible:ring-offset-2 aria-pressed:ring-3 aria-pressed:ring-(--site-brand-text) aria-pressed:ring-offset-2", !area.photo && "text-foreground ring-1 ring-foreground/10")}>
+          {/* Without its photo the card is a light brand tint, not a dark scrim. Its icon sits in the
+              flow at the top (the editor's «Agrega una foto» chip in the opposite corner), so a
+              description never runs over it. 4/3 is only a floor: a ratio spacer shares the grid
+              cell with the content, so a long description grows the card (clamped on a whole line)
+              instead of squashing the icon or cutting a line in half. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10">
-            {override?.photo ? <><SiteMedia image={override.photo} alt="" className="size-full rounded-none" /><span className="absolute inset-0" style={{ backgroundImage: AREA_PHOTO_SCRIM }} /></> : <PhotoPlaceholder icon={Icon} className="pb-14" />}
+            {area.photo ? <><SiteMedia image={area.photo} alt="" className="size-full rounded-none" /><span className="absolute inset-0" style={{ backgroundImage: AREA_PHOTO_SCRIM }} /></> : <PhotoPlaceholder className="items-end justify-start p-3" />}
           </span>
-          {label}{count}
+          <span data-area-ratio="" aria-hidden="true" className="col-start-1 row-start-1 aspect-4/3 w-full" />
+          <span data-area-content="" className="col-start-1 row-start-1 flex min-w-0 flex-col items-start justify-end gap-1 *:shrink-0">
+            {!area.photo && <span data-area-icon="" aria-hidden="true" className="mb-auto inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-(--card) text-(--site-brand-text) shadow-sm"><Icon className="size-6" /></span>}
+            {label}{description}{count}
+          </span>
         </button> : <button type="button" aria-pressed={pressed} onClick={() => filter?.showArea(area.key)}
           className="flex h-full w-full flex-col items-start gap-3 rounded-3xl bg-card p-5 text-left text-card-foreground shadow-sm ring-1 ring-foreground/10 outline-none hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary/5 aria-pressed:ring-2 aria-pressed:ring-(--site-brand-text)">
           <span aria-hidden="true" className="mb-1 inline-flex size-12 items-center justify-center rounded-2xl bg-(--site-band) text-(--site-brand-text)"><Icon className="size-6" /></span>
-          {label}<span className="text-muted-foreground">{count}</span>
+          {label}{description && <span className="text-muted-foreground">{description}</span>}<span className="mt-auto text-muted-foreground">{count}</span>
         </button>}
       </li>;
     })}</ul></ItemsSlot>

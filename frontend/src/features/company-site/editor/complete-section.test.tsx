@@ -11,6 +11,12 @@ vi.mock("@/components/ui/dropdown-menu", async original => {
   const parts = await original<typeof import("@/components/ui/dropdown-menu")>();
   return { ...parts, DropdownMenuContent: ({ children }: { children: ReactNode }) => <parts.DropdownMenuGroup>{children}</parts.DropdownMenuGroup> };
 });
+// jsdom has no popup geometry: focusing a Base UI Select pre-mounts its positioner, which is very
+// slow here; keep the real trigger and items, replacing only the popup (as section-form.test does).
+vi.mock("@/components/ui/select", async original => {
+  const parts = await original<typeof import("@/components/ui/select")>();
+  return { ...parts, SelectContent: ({ children }: { children: ReactNode }) => <parts.SelectGroup>{children}</parts.SelectGroup> };
+});
 vi.mock("./media", () => ({ ImageField: ({ label }: { label: string }) => <button type="button" data-image-field="">{label}</button> }));
 import { CareersSiteEditor } from "./index";
 import { publishedFixture } from "../public/fixtures.test-support";
@@ -135,5 +141,37 @@ describe("selected rings are never clipped (L11)", () => {
     expect(pressed.className).not.toMatch(/(^|\s)data-pressed:ring-2/);
     const content = pressed.closest('[data-slot="accordion-content"]')!.firstElementChild!;
     expect(content.className).toMatch(/(^|\s)pt-1(\s|$)/);
+  });
+});
+
+describe("«Áreas de trabajo» manual source in the editor (careers-areas-source/01)", () => {
+  function areas(content: Partial<Extract<SiteBlockV2, { type: "areas" }>["content"]> = {}): SiteBlockV2 {
+    const base = defaultBlockV2("areas") as Extract<SiteBlockV2, { type: "areas" }>;
+    return { ...base, content: { ...base.content, title: "Conoce nuestras áreas", ...content } };
+  }
+  const rowDetail = (name: string) => row(name).closest("[data-slot='item']") ?? row(name).parentElement!;
+  it("the section list row says the source and its state", async () => {
+    await mount([areas()]);
+    expect(rowDetail("Áreas de trabajo")).toHaveTextContent("De tus vacantes · vacía");
+    cleanup();
+    await mount([areas({ source: "manual", items: [{ key: "product", description: null, icon: "gem", photo: null }, { key: "legal", description: null, icon: "scale", photo: null }] })]);
+    expect(rowDetail("Áreas de trabajo")).toHaveTextContent("Manual · 2 áreas");
+  });
+  it("preview «Agregar área» adds an area, opens it and focuses its «Área»", async () => {
+    await mount([areas({ source: "manual", items: [] })]);
+    fireEvent.click(frame().getByRole("button", { name: "Agregar área" }));
+    // Cheap selectors inside waitFor: role queries over the whole editor are slow in jsdom.
+    await waitFor(() => expect(document.activeElement?.closest('[data-item-index="0"] [data-complete-target="item:key"]')).not.toBeNull());
+    expect(document.activeElement).toHaveAccessibleName("Área");
+    expect(document.activeElement).toHaveTextContent("Tecnología y sistemas");
+    expect(properties().querySelector('[data-item-index="0"] [data-slot="accordion-trigger"]')).toHaveAttribute("aria-expanded", "true");
+    expect(frame().getByText("Sin vacantes por ahora")).toBeInTheDocument();
+  });
+  it("preview «Ingresar áreas manualmente» switches the source and leads to «Agregar área»", async () => {
+    await mount([areas()]);
+    fireEvent.click(frame().getByRole("button", { name: "Ingresar áreas manualmente" }));
+    await waitFor(() => expect(within(properties()).getByRole("radio", { name: "Ingresarlas manualmente" })).toBeChecked());
+    await waitFor(() => expect(document.activeElement).toBe(within(properties()).getByRole("button", { name: "Agregar área" })));
+    expect(rowDetail("Áreas de trabajo")).toHaveTextContent("Manual · sin áreas");
   });
 });

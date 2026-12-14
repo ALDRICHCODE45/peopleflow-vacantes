@@ -9,6 +9,8 @@ export const VERIFY_EYEBROW: Record<SignInAudience, { signUp: string; unverified
   employer: { signUp: "Registro de empresa · Paso 2 de 3", unverified: "Verificar cuenta" },
   candidate: { signUp: "Crear perfil", unverified: "Verificar cuenta" },
 };
+/** S6f: after signing up from an invitation link there are no company steps; same eyebrow as that sign-up. */
+export const VERIFY_INVITEE_EYEBROW = "Acceso empresas";
 
 export const CODE_HINT = "Revisa también tu carpeta de spam. El código vence en 24 horas.";
 export const RESEND_LEAD = "¿No te llegó?";

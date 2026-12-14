@@ -273,3 +273,75 @@ func TestCompanySiteSectionsV2StoredV1DocumentFlow(t *testing.T) {
 	}
 	siteFlowDraft(t, h.do(t, "POST", path+"/publish", "", owner.token, map[string]string{"If-Match": get.header.Get("ETag")}))
 }
+
+// Areas manual mode (odd/tasks/site-areas-manual.md) through the production
+// router and Postgres store: items save and read as sent, photo ownership by
+// kind, the manual publish rule, and the public read serving `content` as is.
+func TestCompanySiteAreasManualFlow(t *testing.T) {
+	h := newCompanySiteFlowHarness(t)
+	company, user, sub := draftFlowNewPrincipal(t, h.pool, "active")
+	siteFlowCleanup(t, h, company.companyID)
+	owner := h.actor(t, user, sub)
+	ctx := context.Background()
+	if _, err := h.pool.Exec(ctx, `UPDATE companies SET rfc=upper(right(replace(id::text,'-',''),12)),logo_url='https://example.test/logo.png' WHERE id=$1`, company.companyID); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/v2/me/company/site"
+	first := h.do(t, "GET", path, "", owner.token, nil)
+	siteFlowDraft(t, first)
+	photo := siteV2PNG(t, 200, 200)
+	gallery, portrait := siteV2Upload(t, h, owner.token, "gallery", photo), siteV2Upload(t, h, owner.token, "portrait", photo)
+	slug := "areas-" + company.companyID.String()
+	areas := map[string]any{"title": "Áreas", "source": "manual", "items": []any{}}
+	doc := map[string]any{
+		"slug": slug, "theme": map[string]any{"brand_color": "#0F766E", "font_pair": "modern"}, "seo": map[string]any{"title": nil, "description": nil},
+		"blocks": []any{
+			map[string]any{"id": uuid.NewString(), "type": "hero", "variant": "photo", "hidden": false, "content": map[string]any{"title": "Únete"}},
+			map[string]any{"id": uuid.NewString(), "type": "jobs", "variant": "list", "hidden": false, "content": map[string]any{}},
+			map[string]any{"id": uuid.NewString(), "type": "areas", "variant": "photo_cards", "hidden": false, "content": areas},
+		},
+	}
+	// Manual with no items saves but cannot publish.
+	empty := h.do(t, "PUT", path+"/draft", siteFlowBody(t, doc), owner.token, map[string]string{"If-Match": first.header.Get("ETag")})
+	siteFlowDraft(t, empty)
+	blocked := h.do(t, "POST", path+"/publish", "", owner.token, map[string]string{"If-Match": empty.header.Get("ETag")})
+	draftFlowAssertError(t, blocked, 422, "publish_blocked")
+	if got := siteFlowBody(t, map[string]any{"issues": draftFlowObject(t, blocked.body)["issues"]}); got != `{"issues":[{"code":"block_incomplete","field":"blocks[2]"}]}` {
+		t.Fatal(got)
+	}
+	// A portrait is not a gallery photo; nothing is written.
+	areas["items"] = []any{map[string]any{"key": "engineering", "photo": portrait}}
+	bad := h.do(t, "PUT", path+"/draft", siteFlowBody(t, doc), owner.token, map[string]string{"If-Match": empty.header.Get("ETag")})
+	draftFlowAssertError(t, bad, 400, "validation_error")
+	if fields := draftFlowObject(t, bad.body)["fields"].([]any); len(fields) != 1 || fields[0].(map[string]any)["field"] != "blocks[2].content.items[0].photo" || fields[0].(map[string]any)["code"] != "invalid" {
+		t.Fatal(string(bad.body))
+	}
+	areas["items"] = []any{
+		map[string]any{"key": "engineering", "photo": gallery, "description": "Construimos el producto"},
+		map[string]any{"key": "legal", "icon": "scale"},
+	}
+	saved := h.do(t, "PUT", path+"/draft", siteFlowBody(t, doc), owner.token, map[string]string{"If-Match": empty.header.Get("ETag")})
+	draft := siteFlowDraft(t, saved)
+	want := map[string]any{"title": "Áreas", "intro": nil, "source": "manual", "overrides": []any{}, "items": []any{
+		map[string]any{"key": "engineering", "photo": gallery, "icon": nil, "description": "Construimos el producto"},
+		map[string]any{"key": "legal", "photo": nil, "icon": "scale", "description": nil},
+	}}
+	if got := draft["blocks"].([]any)[2].(map[string]any)["content"]; !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	if read := h.do(t, "GET", path, "", owner.token, nil); string(read.body) != string(saved.body) {
+		t.Fatal("read differs from save")
+	}
+	siteFlowDraft(t, h.do(t, "POST", path+"/publish", "", owner.token, map[string]string{"If-Match": saved.header.Get("ETag")}))
+	public := h.do(t, "GET", "/v2/company-sites/"+slug, "", "", nil)
+	if public.status != 200 {
+		t.Fatalf("%d %s", public.status, public.body)
+	}
+	pub := draftFlowObject(t, public.body)
+	if got := pub["site"].(map[string]any)["blocks"].([]any)[2].(map[string]any)["content"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("public areas content: %v", got)
+	}
+	if media := pub["media"].([]any); len(media) != 1 || media[0].(map[string]any)["id"] != gallery["media_id"] {
+		t.Fatal(media)
+	}
+}

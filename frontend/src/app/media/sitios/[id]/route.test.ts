@@ -62,10 +62,33 @@ it("forwards Range and passes back a 206 video/mp4 with its range headers", asyn
   expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   expect(response.headers.has("set-cookie")).toBe(false);
 });
-it("serves a full video/mp4 200 with Accept-Ranges", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("video", { headers: { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": "5" } })));
+// Amplify WEB_COMPUTE refuses large responses (413, empty body): a video is never passed through whole.
+const CHUNK = 2 * 1024 * 1024;
+it("never passes a whole video/mp4 200 through: re-asks for the first chunk and answers its 206", async () => {
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(new Response("whole video", { headers: { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": "11" } }))
+    .mockResolvedValueOnce(new Response("first", { status: 206, headers: { "content-type": "video/mp4", "content-range": `bytes 0-${CHUNK - 1}/14900000`, "accept-ranges": "bytes", "content-length": "5" } })));
   const response = await ranged();
-  expect(response.status).toBe(200); expect(response.headers.get("accept-ranges")).toBe("bytes"); expect(response.headers.get("content-length")).toBe("5");
+  const calls = vi.mocked(fetch).mock.calls.map(([request]) => (request as Request).headers.get("range"));
+  expect(calls).toEqual([null, `bytes=0-${CHUNK - 1}`]);
+  expect(response.status).toBe(206); expect(await response.text()).toBe("first");
+  expect(response.headers.get("content-range")).toBe(`bytes 0-${CHUNK - 1}/14900000`);
+  expect(response.headers.get("accept-ranges")).toBe("bytes"); expect(response.headers.get("content-length")).toBe("5");
+});
+it.each([
+  ["bytes=0-", `bytes=0-${CHUNK - 1}`],
+  ["bytes=5000000-", `bytes=5000000-${5000000 + CHUNK - 1}`],
+  ["bytes=0-14899999", `bytes=0-${CHUNK - 1}`],
+  [`bytes=10-${10 + CHUNK - 1}`, `bytes=10-${10 + CHUNK - 1}`],
+  ["bytes=100-199", "bytes=100-199"],
+  [`bytes=-${CHUNK + 1}`, `bytes=-${CHUNK}`],
+  ["bytes=-500", "bytes=-500"],
+])("clamps the range %s to at most one 2 MiB chunk upstream (%s)", async (range, sent) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x", { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes 0-0/14900000" } })));
+  const response = await ranged(range);
+  expect(response.status).toBe(206); expect(response.headers.get("content-range")).toBe("bytes 0-0/14900000");
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  expect((vi.mocked(fetch).mock.calls[0][0] as Request).headers.get("range")).toBe(sent);
 });
 it("passes back 416 with its Content-Range and no body", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 416, headers: { "content-range": "bytes */2000", "content-type": "text/plain" } })));
@@ -77,20 +100,24 @@ it("a 416 is never cacheable, even if the upstream said otherwise", async () => 
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 416, headers: { "content-range": "bytes */2000", "cache-control": "public, max-age=31536000, immutable" } })));
   expect((await ranged("bytes=2000-")).headers.get("cache-control")).toBe("no-store");
 });
-it.each(["bytes=-0", "bytes=9-3"])("forwards the single-range-looking %s and passes the upstream's whole-file 200 through", async range => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("whole video", { headers: { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": "11" } })));
+it.each(["bytes=-0", "bytes=9-3"])("forwards the single-range-looking %s and turns the upstream's whole-video 200 into the first chunk", async range => {
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(new Response("whole video", { headers: { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": "11" } }))
+    .mockResolvedValueOnce(new Response("whole video", { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes 0-10/11", "content-length": "11" } })));
   const response = await ranged(range);
   expect((vi.mocked(fetch).mock.calls[0][0] as Request).headers.get("range")).toBe(range);
-  expect(response.status).toBe(200); expect(await response.text()).toBe("whole video");
-  expect(response.headers.has("content-range")).toBe(false); expect(response.headers.get("content-length")).toBe("11");
+  expect((vi.mocked(fetch).mock.calls[1][0] as Request).headers.get("range")).toBe(`bytes=0-${CHUNK - 1}`);
+  expect(response.status).toBe(206); expect(await response.text()).toBe("whole video");
+  expect(response.headers.get("content-range")).toBe("bytes 0-10/11"); expect(response.headers.get("content-length")).toBe("11");
 });
-it.each(["bytes=0-", "bytes=-500", "bytes=100-199"])("forwards the single byte range %s", async range => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x", { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes 0-0/10" } })));
-  expect((await ranged(range)).status).toBe(206);
-  expect((vi.mocked(fetch).mock.calls[0][0] as Request).headers.get("range")).toBe(range);
+it("answers 502 when the upstream still sends a whole video after the first-chunk request", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("whole video", { headers: { "content-type": "video/mp4" } })));
+  expect((await ranged()).status).toBe(502);
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
 });
 it.each(["items=0-3", "bytes=0-3,5-9", "bytes=0-3, 5-9", "bytes=abc", "bytes=", "bytes=-", `bytes=0-${"9".repeat(40)}`])("drops a malformed or multi Range %s instead of forwarding it", async range => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("video", { headers: { "content-type": "video/mp4" } })));
+  // An image keeps its whole-file 200 (a video 200 is re-asked as its first chunk, covered above).
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("image", { headers: { "content-type": "image/jpeg" } })));
   expect((await ranged(range)).status).toBe(200);
   expect((vi.mocked(fetch).mock.calls[0][0] as Request).headers.has("range")).toBe(false);
 });
@@ -110,13 +137,13 @@ const slowVideo = (after: number) => vi.fn((request: Request) => Promise.resolve
     const timer = setTimeout(() => { controller.enqueue(new TextEncoder().encode("tail")); controller.close(); }, after);
     request.signal.addEventListener("abort", () => { clearTimeout(timer); controller.error(new DOMException("aborted", "AbortError")); });
   },
-}), { headers: { "content-type": "video/mp4" } })));
+}), { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes 0-8/9" } })));
 it("does not cut a video body that streams for longer than 2 minutes", async () => {
   vi.useFakeTimers();
   try {
     vi.stubGlobal("fetch", slowVideo(150_000));
-    const response = await ranged();
-    expect(response.status).toBe(200);
+    const response = await ranged("bytes=0-");
+    expect(response.status).toBe(206);
     const text = response.text();
     await vi.advanceTimersByTimeAsync(150_000);
     expect(await text).toBe("head-tail");

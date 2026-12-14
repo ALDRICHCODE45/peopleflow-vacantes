@@ -1,8 +1,9 @@
 # Mi historial de vacantes
 
-Development-only route: `/empresa/mi-historial`. `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1`
-uses fixtures; `api` uses the authenticated server action and guarded server-only
-transport. Unset/other values and production keep the route and account entry hidden.
+Route: `/empresa/mi-historial`, with its account-menu entry for recruiters. It uses the
+authenticated server action and guarded server-only transport in every environment,
+production included. Only local development with `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1`
+swaps in fixtures (`teamDataSource`); the flag is ignored in production.
 Fixture states: `?fixture=empty`, `?state=loading`, `?state=error` (ignored in API mode).
 
 ## History table (T10, S8/S10)

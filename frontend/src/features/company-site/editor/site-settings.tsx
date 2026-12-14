@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpRight, Check, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyLogoTile } from "@/components/brand/company-logo-tile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
@@ -26,6 +26,8 @@ import { slugFromName, validateSlug } from "../slug";
 import styles from "./site-settings.module.css";
 
 export const COMPANY_SETTINGS_HREF = "/empresa/configuracion";
+/** The logo uploader in Configuración de la empresa (anchor `#logo`): the checklist's «Agrega el logo» lands there. */
+export const COMPANY_LOGO_SETTINGS_HREF = `${COMPANY_SETTINGS_HREF}#logo`;
 function ColorChip({ color, palette = false }: { color: string; palette?: boolean }) {
   return <span aria-hidden="true" data-palette-swatch={palette ? "" : undefined} className={cn("block shrink-0 rounded-md ring-1 ring-border", palette ? "size-4" : "size-6", styles.chip)} style={{ "--sample-brand": color } as CSSProperties} />;
 }
@@ -144,7 +146,7 @@ export function SiteSettings({ draft, company, onSlug, onSeo, savedSlug = null, 
     <Card size="sm" role="region" aria-label="Vista previa en Google"><CardHeader><CardDescription className="break-all">/empresas/{draft.slug || "tu-empresa"}</CardDescription><CardTitle><h4 className="text-base font-medium text-primary">{draft.seo.title || `Trabaja en ${company.name}`}</h4></CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">{draft.seo.description || company.description || "Agrega una descripción para presentar a tu equipo."}</p></CardContent></Card>
     <Separator />
     <section role="region" aria-label="Datos de la empresa" className="flex flex-col gap-4"><h3 className="text-sm font-semibold">Datos de la empresa</h3><p className="text-sm text-muted-foreground">El sitio lee estos datos del perfil de la empresa. Se actualizan desde la configuración, no desde este editor.</p>
-      <div className="flex items-center gap-3"><Avatar className="size-10"><AvatarImage src={company.logo_url ?? undefined} alt={`Logo de ${company.name}`} /><AvatarFallback>{company.name.slice(0, 1)}</AvatarFallback></Avatar><p className="font-medium">{company.name}</p></div>
+      <div className="flex items-center gap-3"><CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="header" /><p className="font-medium">{company.name}</p></div>
       <p className="text-sm text-muted-foreground">{company.description || "Sin descripción"}</p>
       {company.website ? <a className="min-h-10 break-all text-sm underline underline-offset-4" href={company.website} target="_blank" rel="noopener noreferrer">{company.website}</a> : <p className="text-sm text-muted-foreground">Sin sitio web</p>}
       {!socials.some(([, url]) => url) && <p className="text-sm text-muted-foreground">Sin redes sociales</p>}

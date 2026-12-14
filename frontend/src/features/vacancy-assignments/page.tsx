@@ -12,7 +12,7 @@ export function AssignmentHistoryPage() {
     const state = params.get("state");
     const scenario = state === "error" || state === "loading" ? state : params.get("fixture") === "empty" ? "empty" : "default";
     const mode = teamDataSource(process.env.NODE_ENV, process.env.NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE);
-    return mode === "api" ? createApiClient() : mode === "fixture" ? createFixtureClient(scenario) : null;
+    return mode === "fixture" ? createFixtureClient(scenario) : createApiClient();
   });
-  return client ? <AssignmentHistory client={client} /> : null;
+  return <AssignmentHistory client={client} />;
 }

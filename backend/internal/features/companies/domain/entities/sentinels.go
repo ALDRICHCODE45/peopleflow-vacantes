@@ -50,4 +50,10 @@ var (
 	// return it from inside their transaction; HTTP maps it to 403
 	// talent_base_restricted.
 	ErrTalentBaseRestricted = errors.New("talent base restricted")
+
+	// ErrCompanyLogoMediaInvalid means the media_id of PUT /v2/me/company/logo
+	// is not a site media of kind `logo` owned by the caller's company (unknown,
+	// foreign and other-kind ids are indistinguishable). HTTP maps it to 400
+	// validation_error with field media_id / code invalid; nothing is written.
+	ErrCompanyLogoMediaInvalid = errors.New("company logo media invalid")
 )

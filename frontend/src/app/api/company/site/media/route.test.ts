@@ -4,11 +4,12 @@ vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn().mock
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080", apiTimeoutMs: 20 } }));
 import { POST } from "@/app/api/company/site/media/route";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 const data = { id: "12345678-1234-4123-8123-123456789abc", kind: "cover", url: "/v2/company-sites/media/12345678-1234-4123-8123-123456789abc", width: 800, height: 600, content_type: "image/png" };
 const form = () => { const f = new FormData(); f.append("kind", "cover"); f.append("file", new File(["image"], "photo.png", { type: "image/png" })); return f; };
 const request = (body = form(), headers: Record<string, string> = {}) => new Request("http://localhost/api/company/site/media", { method: "POST", body, headers });
 beforeEach(() => { vi.mocked(getActionAccessToken).mockResolvedValue("server-token"); vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data, { status: 201 }))); });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it.each(["extra", "missing-kind", "missing-file", "duplicate-file", "duplicate-kind", "bad-kind", "kind-file", "string-file"])("rejects %s before backend", async rule => {
  const f = form();
  if (rule === "extra") f.append("extra", "x");
@@ -16,7 +17,7 @@ it.each(["extra", "missing-kind", "missing-file", "duplicate-file", "duplicate-k
  if (rule === "missing-file") f.delete("file");
  if (rule === "duplicate-file") f.append("file", new File(["x"], "x.png"));
  if (rule === "duplicate-kind") f.append("kind", "cover");
- if (rule === "bad-kind") f.set("kind", "logo");
+ if (rule === "bad-kind") f.set("kind", "hero_video");
  if (rule === "kind-file") f.set("kind", new File(["x"], "x"));
  if (rule === "string-file") f.set("file", "x");
  const result = await POST(request(f)); expect(result.status).toBe(400); expect(await result.json()).toMatchObject({ code: "invalid_request" }); expect(fetch).not.toHaveBeenCalled();
@@ -36,11 +37,32 @@ it("network failure is uncertain without retry", async () => { vi.mocked(fetch).
 it("timeout is uncertain without retry", async () => { vi.mocked(fetch).mockImplementation(input => new Promise((_, reject) => (input as Request).signal.addEventListener("abort", () => reject(new Error("timeout"))))); const r = await POST(request()); expect(await r.json()).toMatchObject({ code: "no_response" }); expect(fetch).toHaveBeenCalledOnce(); });
 it("rejects malformed backend success", async () => { vi.mocked(fetch).mockResolvedValue(Response.json({}, { status: 201 })); expect((await POST(request())).status).toBe(502); });
 it("rejects status/code mismatch", async () => { vi.mocked(fetch).mockResolvedValue(Response.json({ error: "bad", code: "image_too_small" }, { status: 400 })); expect((await POST(request())).status).toBe(502); });
+it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+  stubPublicOrigin();
+  const req = new Request(`${INTERNAL_URL}/api/company/site/media`, { method: "POST", body: form(), headers: { origin: PUBLIC_ORIGIN, "sec-fetch-site": "same-origin" } });
+  expect((await POST(req)).status).toBe(201); expect(fetch).toHaveBeenCalledOnce();
+});
+it("rejects the internal host as Origin and a cross-site request with the public Origin", async () => {
+  stubPublicOrigin();
+  for (const headers of [{ origin: INTERNAL_URL }, { origin: PUBLIC_ORIGIN, "sec-fetch-site": "cross-site" }] as Record<string, string>[]) {
+    const r = await POST(new Request(`${INTERNAL_URL}/api/company/site/media`, { method: "POST", body: form(), headers }));
+    expect(r.status).toBe(403); expect(await r.json()).toEqual({ error: "forbidden", code: "forbidden" });
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
 it("rejects cross-origin requests", async () => { expect((await POST(request(form(), { origin: "https://other.test" }))).status).toBe(403); expect(fetch).not.toHaveBeenCalled(); });
 it("requires session", async () => { vi.mocked(getActionAccessToken).mockResolvedValue(null); expect((await POST(request())).status).toBe(401); expect(fetch).not.toHaveBeenCalled(); });
 it("hero_video (slice B) is unknown while sections v2 is off", async () => {
  const req = new Request("http://localhost/api/company/site/media?kind=hero_video", { method: "POST", body: new Uint8Array([1, 2, 3]), headers: { "content-type": "video/mp4" } });
  expect((await POST(req)).status).toBe(400); expect(fetch).not.toHaveBeenCalled();
+});
+it("accepts a PNG company logo while sections v2 is off (the logo is needed to publish)", async () => {
+ const f = new FormData(); f.append("kind", "logo"); f.append("file", new File(["image"], "logo.png", { type: "image/png" }));
+ vi.mocked(fetch).mockResolvedValue(Response.json({ ...data, kind: "logo" }, { status: 201 }));
+ const result = await POST(request(f));
+ expect(result.status).toBe(201);
+ const sent = (vi.mocked(fetch).mock.calls[0][0] as Request);
+ expect((await sent.formData()).get("kind")).toBe("logo");
 });
 it("rejects unknown query parameters before the backend", async () => {
  const req = new Request("http://localhost/api/company/site/media?kind=cover", { method: "POST", body: form() });

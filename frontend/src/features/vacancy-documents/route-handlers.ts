@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { openDocumentFile, postMultipart, type BinaryFailure } from "./binary-client";
 import { downloadFailureCode, mapDocumentFailure, routeEnvelope } from "./failure";
 import { DOCUMENT_REQUEST_CAP_BYTES, MAX_DOCUMENT_BYTES } from "./model";
@@ -40,8 +41,7 @@ async function guard(params: Params): Promise<{ token: string; scope: string } |
 type WriteTarget = { path: string; idempotent: boolean };
 async function writeMultipart(request: Request, params: Params, target: (scope: string) => WriteTarget | undefined): Promise<Response> {
   try {
-    const origin = request.headers.get("origin");
-    if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") return routeError(403, "forbidden");
+    if (!isSameOriginRequest(request)) return routeError(403, "forbidden");
     const ready = await guard(params);
     if (ready instanceof Response) return ready;
     const where = target(ready.scope);

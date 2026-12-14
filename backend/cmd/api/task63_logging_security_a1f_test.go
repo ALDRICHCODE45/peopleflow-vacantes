@@ -65,6 +65,33 @@ sl.Info("key taxonomy",
 	}
 }
 
+// The forbidden-key exception is exactly one key in one file: every other key
+// stays forbidden there and `error` stays forbidden everywhere else.
+func TestTask63A1f_ForbiddenKeyExceptionIsNarrow(t *testing.T) {
+	const upload = "backend/internal/features/companysites/infrastructure/http/upload_log.go"
+	for _, c := range []struct {
+		file, attr string
+		forbidden  bool
+	}{
+		{upload, "error", false},
+		{upload, " ERROR ", false},
+		{upload, "err", true},
+		{upload, "token", true},
+		{upload, "object_key", true},
+		{"backend/internal/features/companysites/infrastructure/http/upload.go", "error", true},
+		{"backend/internal/features/jobs/infrastructure/http/jobHandler.go", "error", true},
+		{"upload_log.go", "error", true},
+		{upload, "step", false},
+	} {
+		if got := t63A1fForbiddenLiteralKeyIn(c.file, c.attr); got != c.forbidden {
+			t.Errorf("forbidden(%s, %q) = %v, want %v", c.file, c.attr, got, c.forbidden)
+		}
+	}
+	if len(t63A1fForbiddenKeyExceptions) != 1 || len(t63A1fForbiddenKeyExceptions[upload]) != 1 {
+		t.Fatalf("exceptions = %v, want only %s: error", t63A1fForbiddenKeyExceptions, upload)
+	}
+}
+
 func t63A1fNormalizeLiteralKey(key string) string {
 	key = strings.TrimSpace(key)
 	var normalized strings.Builder
@@ -87,4 +114,34 @@ func t63A1fForbiddenLiteralKey(key string) bool {
 		return true
 	}
 	return false
+}
+
+// t63A1fForbiddenKeyExceptions is the explicit, per-file allowlist of
+// forbidden literal keys (normalized). Keep it minimal: every entry needs a
+// recorded decision.
+//
+//   - upload_log.go may log `error` (only that key): user decision
+//     odd/tasks/site-upload-complete-500.md L4 (option B). Direct-upload 500s
+//     log the provider/DB error so the staging failure is diagnosable; the
+//     value is always URL-redacted to scheme://host (no query string,
+//     presigned signature, credential or token; uploadFields/redactURLs) and
+//     is covered by upload_log_test.go.
+var t63A1fForbiddenKeyExceptions = map[string][]string{
+	"backend/internal/features/companysites/infrastructure/http/upload_log.go": {"error"},
+}
+
+// t63A1fForbiddenLiteralKeyIn is t63A1fForbiddenLiteralKey for a literal key
+// of a call in file (repository label "backend/..."), minus that file's
+// explicit exceptions.
+func t63A1fForbiddenLiteralKeyIn(file, key string) bool {
+	if !t63A1fForbiddenLiteralKey(key) {
+		return false
+	}
+	normalized := t63A1fNormalizeLiteralKey(key)
+	for _, allowed := range t63A1fForbiddenKeyExceptions[file] {
+		if normalized == allowed {
+			return false
+		}
+	}
+	return true
 }

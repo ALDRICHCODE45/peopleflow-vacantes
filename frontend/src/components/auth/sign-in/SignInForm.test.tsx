@@ -52,6 +52,21 @@ describe("sign-in form fields (artboard 01 · Ingresar)", () => {
     expect(screen.getByLabelText("Correo")).toHaveAttribute("placeholder", "tu@correo.com");
   });
 
+  it("S6f: «¿Olvidaste tu contraseña?» keeps an invitation return path, never the default or an unsafe one", () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    renderForm({ callbackUrl: invitation });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", `/empresa/recuperar?callbackUrl=${encodeURIComponent(invitation)}`);
+    cleanup();
+    renderForm({ callbackUrl: "/empresa/equipo" });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", `/empresa/recuperar?callbackUrl=${encodeURIComponent("/empresa/equipo")}`);
+    cleanup();
+    renderForm({ callbackUrl: "https://evil.example/empresa" });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/empresa/recuperar");
+    cleanup();
+    renderForm({ audience: "candidate", callbackUrl: "/candidato/postulaciones" });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/candidato/recuperar");
+  });
+
   it("links «¿Olvidaste tu contraseña?» to the audience's recovery route", () => {
     renderForm();
     expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/empresa/recuperar");
@@ -158,6 +173,15 @@ describe("error mapping and copy", () => {
     expect(password).toHaveValue("");
     expect(email).toHaveValue("laura@empresa.mx");
     expect(auth.assign).not.toHaveBeenCalled();
+  });
+
+  it("S6f: «Restablecer contraseña» keeps an invitation return path", async () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    auth.signIn.mockResolvedValue({ ok: false, error: "too_many_attempts", status: 429, url: null });
+    renderForm({ callbackUrl: invitation });
+    fill();
+    submit();
+    expect(await screen.findByRole("link", { name: "Restablecer contraseña" })).toHaveAttribute("href", `/empresa/recuperar?callbackUrl=${encodeURIComponent(invitation)}`);
   });
 
   it("shows «Demasiados intentos.» with a way to reset the password, keeping the button active", async () => {

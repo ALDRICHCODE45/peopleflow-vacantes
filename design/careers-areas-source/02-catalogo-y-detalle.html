@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · Catálogo de un vistazo, detalle por área y deshacer (1440)</title>
+<style>
+/* Tokens: design/system.md («Colors — light», «Brand purple», «Colors — public careers site», component rules). */
+:root{
+  --background:#F7F5FB; --foreground:#1A1626; --card:#FFFFFF; --popover:#FFFFFF; --muted:#F1EEF7; --muted-foreground:#6B6480;
+  --border:#E4DFF0; --input:#E4DFF0;
+  --primary:oklch(0.491 0.27 292.581); --primary-foreground:oklch(0.969 0.016 293.756); --primary-text:var(--primary);
+  --destructive:oklch(0.577 0.245 27.325);
+  --status-danger:oklch(0.45 0.2 25); --status-success:oklch(0.46 0.13 152); --status-review:oklch(0.47 0.12 70); --status-info:oklch(0.45 0.16 250);
+  --selection:var(--primary); --selection-foreground:var(--primary-foreground);
+  --control-edge:color-mix(in oklab,var(--foreground) 50%,var(--card));
+  --brand-wash:color-mix(in oklab,var(--primary) 6%,var(--card));
+  --brand-selected-bg:color-mix(in oklab,var(--primary) 10%,var(--card));
+  --brand-selected-fg:var(--primary-text);
+  --brand-ring:var(--primary-text);
+  --sidebar:oklch(0.985 0 0); --sidebar-accent:oklch(0.97 0 0);
+  /* Careers site preview: default site surfaces (theme-tokens.ts), brand = product violet (Aldrich's Company has no brand colour). */
+  --site-page:#F7F5FB; --site-card:#FFFFFF; --site-fg:#1A1626; --site-sec:#6B6480;
+  --site-brand:var(--primary); --site-brand-text:var(--primary-text);
+  --site-band:color-mix(in srgb,var(--primary) 7%,var(--site-page));
+  --pf-hero-scrim:oklch(0.14 0.02 292 / 0.66); --on-photo:oklch(0.99 0 0);
+  --shadow-sm:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1);
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--muted);color:var(--foreground);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,figure{margin:0}
+ul,ol{margin:0;padding:0;list-style:none}
+button,input,select,textarea{font:inherit;color:inherit}
+svg{display:block;flex:none}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--brand-ring);outline-offset:2px}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.s18{width:18px;height:18px}.ic.s20{width:20px;height:20px}.ic.s24{width:24px;height:24px}.ic.s12{width:12px;height:12px}.ic.s14{width:14px;height:14px}
+
+/* Board chrome */
+.board-h{padding:32px 40px 24px;display:flex;flex-direction:column;gap:6px;max-width:1100px}
+.board-h h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+.board-h p{color:var(--muted-foreground);font-size:15px;line-height:24px}
+.state{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 40px;background:var(--foreground);color:var(--background);font-weight:600;font-size:13px}
+.state span{font-weight:400;opacity:.8}
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 32px;padding:20px 40px 36px;counter-reset:n}
+.notes li{counter-increment:n;display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:13px;line-height:20px;color:var(--foreground)}
+.notes li::before{content:counter(n);width:24px;height:24px;border-radius:999px;background:var(--brand-selected-bg);color:var(--brand-selected-fg);font-weight:600;font-size:12px;display:flex;align-items:center;justify-content:center}
+.notes b{font-weight:600}
+
+/* App shell */
+.app{display:grid;grid-template-columns:64px minmax(0,1fr);background:var(--sidebar);height:1000px}
+.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0}
+.rail .lg{font:800 18px/1 var(--font);letter-spacing:-.04em;margin-bottom:16px}
+.rail .lg i{font-weight:500;color:var(--primary-text)}
+.rail span{width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--muted-foreground)}
+.rail span.on{background:var(--muted);color:var(--foreground)}
+.rail .me{margin-top:auto;width:32px;height:32px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);font-size:12px;font-weight:600}
+.inset{margin:12px 12px 12px 0;background:var(--card);border-radius:22px;box-shadow:0 4px 6px -1px rgb(0 0 0 / .1),0 2px 4px -2px rgb(0 0 0 / .1),0 0 0 1px color-mix(in srgb,var(--primary) 15%,transparent);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.top{display:flex;align-items:center;gap:14px;height:52px;padding:0 20px;border-bottom:1px solid var(--border);font-size:16px;font-weight:500}
+.top .r{margin-left:auto;display:flex;gap:8px}
+.head{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:14px 24px 12px}
+.head h1{font-size:20px;line-height:28px;font-weight:600}
+.head .url{flex-basis:100%;font-size:13px;color:var(--muted-foreground)}
+.head .acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.saved{display:inline-flex;align-items:center;gap:6px;color:var(--muted-foreground);font-size:13px;padding:0 6px}
+.link{color:var(--primary-text);text-decoration:underline;text-underline-offset:4px;background:none;border:0;padding:0;cursor:pointer;font-weight:500}
+.work{flex:1;min-height:0;display:grid;grid-template-columns:248px minmax(0,1fr) 360px;border-top:1px solid var(--border)}
+
+/* Badges, buttons, inputs */
+.badge{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid;white-space:nowrap}
+.badge.dot::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor}
+.badge.review{color:var(--status-review);border-color:color-mix(in srgb,var(--status-review) 40%,transparent);background:color-mix(in srgb,var(--status-review) 10%,transparent)}
+.badge.success{color:var(--status-success);border-color:color-mix(in srgb,var(--status-success) 40%,transparent);background:color-mix(in srgb,var(--status-success) 10%,transparent)}
+.badge.neutral{color:var(--muted-foreground);border-color:var(--border);background:var(--muted)}
+.badge.info{color:var(--status-info);border-color:color-mix(in srgb,var(--status-info) 40%,transparent);background:color-mix(in srgb,var(--status-info) 10%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:18px;border:1px solid transparent;font-size:14px;font-weight:500;line-height:20px;cursor:pointer;background:transparent;text-decoration:none;text-align:center}
+.btn.primary{background:var(--primary);color:var(--primary-foreground)}
+.btn.primary:hover{background:color-mix(in srgb,var(--primary) 80%,transparent)}
+.btn.outline{background:var(--background);border-color:var(--border);color:var(--foreground)}
+.btn.outline:hover,.btn.ghost:hover{background:var(--muted)}
+.btn.ghost{color:var(--muted-foreground)}
+.btn.danger{color:var(--status-danger)}
+.btn.icon{width:40px;padding:0}
+.btn.full{width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.field>label,.field>.lbl{font-weight:500;font-size:14px;line-height:20px}
+.inp{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;border-radius:18px;background:color-mix(in srgb,var(--input) 50%,transparent);border:1px solid transparent;font-size:14px;line-height:20px;width:100%}
+.inp:focus-within,.inp:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand-ring) 30%,transparent)}
+textarea.inp{resize:vertical;min-height:84px;display:block}
+.inp[aria-invalid="true"]{border-color:var(--destructive);box-shadow:0 0 0 3px color-mix(in srgb,var(--destructive) 20%,transparent)}
+.select{justify-content:space-between;cursor:pointer;text-align:left}
+.help{font-size:13px;line-height:18px;color:var(--muted-foreground)}
+.row-help{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.count{font-size:12px;line-height:18px;color:var(--muted-foreground);font-variant-numeric:tabular-nums;white-space:nowrap}
+.count.over{color:var(--status-danger);font-weight:600}
+.err{display:flex;gap:6px;align-items:flex-start;color:var(--status-danger);font-size:13px;line-height:18px}
+.err .ic{margin-top:1px}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--muted);gap:2px}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;border-radius:10px;background:transparent;font-weight:500;color:color-mix(in srgb,var(--foreground) 70%,transparent);cursor:pointer}
+.seg button[aria-checked="true"]{background:var(--background);color:var(--foreground);box-shadow:var(--shadow-sm)}
+
+/* ChoiceList (choice-list.tsx) */
+.cl{border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--border);overflow:hidden}
+.cl-row{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) 24px;gap:12px;align-items:start;width:100%;min-height:56px;padding:12px 16px;border:0;background:transparent;text-align:left;cursor:pointer}
+.cl-row+.cl-row{border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.cl-row:hover{background:color-mix(in srgb,var(--muted) 70%,transparent)}
+.cl-row:focus-visible{outline:2px solid var(--primary-text);outline-offset:-2px}
+.cl-row>.ic{color:var(--muted-foreground);margin-top:2px;width:20px;height:20px}
+.cl-row b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.cl-row small{display:block;font-size:12px;line-height:16px;color:var(--muted-foreground);margin-top:2px}
+.cl-row .mark{width:24px;height:24px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--control-edge);background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--selection-foreground);margin-top:-2px}
+.cl-row .mark .ic{width:14px;height:14px;stroke-width:3;opacity:0}
+.cl-row[aria-checked="true"]{background:color-mix(in srgb,var(--primary) 7%,var(--card))}
+.cl-row[aria-checked="true"]::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:999px;background:var(--selection)}
+.cl-row[aria-checked="true"]>.ic{color:var(--primary-text)}
+.cl-row[aria-checked="true"] .mark{background:var(--selection);box-shadow:none}
+.cl-row[aria-checked="true"] .mark .ic{opacity:1}
+
+/* Left section list */
+.secs{display:flex;flex-direction:column;gap:12px;padding:12px 12px 16px 16px;min-height:0;overflow:hidden}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border)}
+.tabs span{padding:8px 10px;font-size:14px;font-weight:500;color:color-mix(in srgb,var(--foreground) 70%,transparent)}
+.tabs span.on{color:var(--foreground);box-shadow:inset 0 -2px 0 var(--foreground)}
+.secs h2{font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.cnt{font-size:12px;font-weight:500;background:var(--muted);border-radius:8px;padding:2px 8px}
+.srow{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 8px;border-radius:18px;min-height:56px}
+.srow.sel{background:var(--card);box-shadow:var(--shadow-sm),0 0 0 1px color-mix(in srgb,var(--primary) 40%,transparent)}
+.srow .tile{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 10%,transparent);color:var(--primary-text)}
+.srow.sel .tile{background:var(--selection);color:var(--selection-foreground)}
+.srow b{display:block;font-weight:500;font-size:14px;line-height:18px}
+.srow small{display:block;font-size:12px;color:var(--muted-foreground)}
+.srow .more{margin-left:auto;color:var(--muted-foreground)}
+.lockn{display:flex;gap:8px;color:var(--muted-foreground);font-size:12px;line-height:18px}
+
+/* Preview */
+.pvcol{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--muted);border-left:1px solid var(--border)}
+.pvbar{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;color:var(--muted-foreground);font-size:13px;background:var(--background);border-bottom:1px solid var(--border)}
+.pvbar .dev{margin-left:auto;display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--muted)}
+.pvbar .dev span{width:32px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center}
+.pvbar .dev span.on{background:var(--card);box-shadow:var(--shadow-sm);color:var(--foreground)}
+.pvscroll{flex:1;min-height:0;overflow:hidden;padding:12px}
+.site{width:1100px;zoom:.62;background:var(--site-page);color:var(--site-fg);border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px var(--border)}
+.s-sec{position:relative;padding:64px 72px}
+.s-sec.band{background:var(--site-band)}
+.s-sel{box-shadow:inset 0 0 0 3px var(--primary)}
+.s-tag{position:absolute;top:0;left:0;background:var(--primary);color:var(--primary-foreground);font:500 18px/1 var(--font);padding:7px 12px;border-radius:0 0 12px 0}
+.eyebrow{font-size:14px;letter-spacing:.14em;font-weight:600;color:var(--site-brand-text);text-transform:uppercase}
+.s-title{font-size:52px;line-height:1.05;font-weight:600;letter-spacing:-.025em;margin:14px 0 16px}
+.s-intro{font-size:18px;line-height:1.6;color:var(--site-sec);max-width:62ch}
+.s-hero{height:150px;border-radius:24px;margin:0 72px;background:linear-gradient(135deg,color-mix(in oklab,var(--primary) 60%,var(--foreground)),color-mix(in oklab,var(--primary) 30%,var(--foreground)))}
+.s-next{padding:48px 72px 40px}
+.s-next h3{font-size:46px;font-weight:600;letter-spacing:-.02em}
+.acards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:36px}
+.acard{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:22px;border-radius:22px;background:var(--site-card);box-shadow:var(--shadow-sm),0 0 0 1px color-mix(in srgb,var(--site-fg) 10%,transparent);text-align:left;border:0;width:100%;height:100%;color:inherit;cursor:pointer}
+.acard .at{width:52px;height:52px;border-radius:18px;background:var(--site-band);color:var(--site-brand-text);display:flex;align-items:center;justify-content:center;margin-bottom:2px}
+.acard .at .ic{width:26px;height:26px}
+.acard .an{font-size:20px;line-height:1.3;font-weight:500}
+.acard .ad{font-size:16px;line-height:1.5;color:var(--site-sec)}
+.acard .ac{margin-top:auto;font-size:15px;color:var(--site-sec);padding-top:4px}
+.acard .ac.has{color:var(--site-brand-text);font-weight:600}
+.acard[aria-pressed="true"]{background:color-mix(in srgb,var(--primary) 5%,var(--site-card));box-shadow:0 0 0 2px var(--site-brand-text)}
+.slot{display:flex;flex-direction:column;align-items:center;gap:14px;padding:44px 32px;margin-top:36px;border:3px dashed color-mix(in srgb,var(--primary) 45%,transparent);border-radius:24px;background:var(--card);text-align:center;font-family:var(--font);color:var(--foreground)}
+.slot .st{width:56px;height:56px;border-radius:18px;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary-text);display:flex;align-items:center;justify-content:center}
+.slot b{font-size:21px;font-weight:600}
+.slot p{font-size:18px;color:var(--muted-foreground);max-width:56ch}
+.slot .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.slot .btn{font-size:18px;min-height:52px;padding:10px 20px;border-radius:22px}
+
+/* Inspector */
+.insp{display:flex;flex-direction:column;gap:20px;padding:16px 16px 24px 20px;overflow:auto;min-height:0;border-left:1px solid var(--border)}
+.insp-h{display:flex;align-items:center;gap:10px}
+.insp-h .tile{width:36px;height:36px;border-radius:12px;background:var(--selection);color:var(--selection-foreground);display:flex;align-items:center;justify-content:center}
+.insp-h h2{font-size:16px;line-height:22px;font-weight:600}
+.insp-h p{font-size:12px;color:var(--muted-foreground)}
+.insp-h .btn{margin-left:auto}
+.grp{display:flex;flex-direction:column;gap:10px;border:0;padding:0;margin:0;min-width:0}
+.grp>legend,.grp>.lbl{font-weight:600;font-size:14px;line-height:20px;padding:0;margin-bottom:10px}
+.grp>.lbl{margin-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sep{height:1px;background:var(--border)}
+
+/* Accordion items (ItemList) */
+.acc{border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--border);overflow:hidden}
+.acc+.acc{margin-top:8px}
+.acc-h{display:grid;grid-template-columns:24px 32px minmax(0,1fr) 40px 40px;align-items:center;gap:8px;min-height:60px;padding:8px 4px 8px 6px}
+.grip{width:24px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--muted-foreground);cursor:grab;border-radius:8px}
+.mini{width:32px;height:32px;border-radius:10px;background:var(--brand-selected-bg);color:var(--brand-selected-fg);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mini.photo{background:linear-gradient(135deg,color-mix(in oklab,var(--primary) 55%,var(--foreground)),color-mix(in oklab,var(--primary) 25%,var(--card)))}
+.acc-h b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.acc-h small{display:block;font-size:12px;line-height:16px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-h small.none{font-style:normal;opacity:.9}
+.acc-h .btn.icon{color:var(--muted-foreground)}
+.acc-b{display:flex;flex-direction:column;gap:16px;padding:6px 14px 16px 14px;border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.acc[data-open="false"] .acc-b{display:none}
+.acc[data-open="true"] .chev{transform:rotate(180deg)}
+.pick{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 6px 6px 12px;border-radius:18px;box-shadow:0 0 0 1px var(--border);background:var(--card)}
+.pick .ic{color:var(--primary-text)}
+.pick span{flex:1;font-weight:500}
+.status{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:20px}
+.status.ok{color:var(--status-success)}
+.status.info{color:var(--status-info)}
+.status.warn{color:var(--status-review)}
+.status .ic{margin-top:2px}
+.callout{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:var(--brand-wash);box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 16%,var(--border))}
+.callout p{font-size:13px;line-height:19px}
+.callout b{font-weight:600}
+.vrow{display:grid;grid-template-columns:24px 32px minmax(0,1fr) 40px;align-items:center;gap:8px;min-height:56px;padding:6px 4px 6px 6px}
+.vrow+.vrow{border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.vrow b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.vlist{border-radius:18px;box-shadow:0 0 0 1px var(--border);background:var(--card)}
+
+[data-source="vacancies"] .only-manual{display:none!important}
+[data-source="manual"] .only-vac{display:none!important}
+
+/* Vignettes */
+.vg{display:grid;gap:24px;padding:28px 40px 8px}
+.vg.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vg.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vcard{display:flex;flex-direction:column;border-radius:24px;background:var(--card);box-shadow:var(--shadow-sm),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent);overflow:hidden;min-width:0}
+.vcard>h3{font-size:15px;line-height:22px;font-weight:600;padding:16px 20px 4px}
+.vcard>p.d{font-size:13px;color:var(--muted-foreground);padding:0 20px 14px}
+.vsplit{display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--border);flex:1}
+.vsplit .pvscroll{background:var(--muted);padding:14px}
+.vsplit .insp{border-left:0;border-top:1px solid var(--border);gap:16px;padding:16px 20px 20px}
+.vbody{padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--border);flex:1}
+.vbody.dim{position:relative}
+.menu{width:220px;padding:4px;border-radius:18px;background:var(--popover);box-shadow:0 10px 15px -3px rgb(0 0 0 / .1),0 4px 6px -4px rgb(0 0 0 / .1),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent)}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:14px;background:transparent;font-size:14px;text-align:left;cursor:pointer;white-space:nowrap}
+.menu button:hover,.menu button:focus-visible{background:var(--muted);outline:none}
+.menu button.del{color:var(--destructive)}
+.menu hr{border:0;height:1px;background:color-mix(in srgb,var(--border) 50%,transparent);margin:4px 0}
+.scrim{position:absolute;inset:0;background:rgb(0 0 0 / .3);display:flex;align-items:center;justify-content:center;padding:20px}
+.dialog{width:100%;max-width:448px;display:flex;flex-direction:column;gap:20px;padding:24px;border-radius:24px;background:var(--popover);box-shadow:0 20px 25px -5px rgb(0 0 0 / .1),0 8px 10px -6px rgb(0 0 0 / .1),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent)}
+.dialog h4{font-size:18px;line-height:26px;font-weight:500}
+.dialog p{color:var(--muted-foreground);font-size:14px;line-height:21px}
+.dialog .f{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.issues{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:22px;background:var(--popover);box-shadow:0 10px 15px -3px rgb(0 0 0 / .1),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent)}
+.issues h4{font-size:16px;font-weight:500}
+.issue{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--status-danger) 6%,var(--card))}
+.issue b{font-weight:600}
+.drop{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px;border-radius:18px;background:color-mix(in srgb,var(--destructive) 6%,transparent);box-shadow:0 0 0 1.5px var(--destructive)}
+.drop .gt{width:40px;height:40px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--border);display:flex;align-items:center;justify-content:center;color:var(--status-danger)}
+.drop .tx{flex:1;min-width:0}
+.drop b{display:block;font-weight:500}
+.drop small{display:block;font-size:12px;color:var(--muted-foreground)}
+
+/* Public result */
+.public{margin:28px 40px 8px;border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent);background:var(--site-page)}
+.public .bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;border-bottom:1px solid var(--border);color:var(--muted-foreground);font-size:13px;background:var(--card)}
+.public .s-sec{padding:72px 96px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 14px;border-radius:14px;background:var(--brand-selected-bg);color:var(--foreground);font-size:15px}
+.chip b{font-weight:600;color:var(--brand-selected-fg)}
+.chip .btn.icon{width:32px;min-height:32px}
+
+@media (prefers-reduced-motion:no-preference){.acc .chev{transition:transform 150ms}.cl-row,.seg button,.btn{transition:background-color 150ms,box-shadow 150ms}}
+/* ===== 02 additions ===== */
+.app{height:960px}
+.insp{position:relative}
+.srcline{font-size:13px;line-height:19px;color:var(--muted-foreground)}
+.seg.wide button{min-height:40px}
+.rows{border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--border);overflow:hidden}
+.rowl{display:grid;grid-template-columns:24px 44px minmax(0,1fr) 16px;align-items:center;gap:10px;width:100%;min-height:64px;padding:8px 14px 8px 6px;border:0;background:transparent;text-align:left;cursor:pointer}
+.rowl+.rowl,.rows>.rowl~.rowl{border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.rowl:hover{background:color-mix(in srgb,var(--muted) 70%,transparent)}
+.rowl:focus-visible{outline:2px solid var(--primary-text);outline-offset:-2px}
+.rowl .th{width:44px;height:44px;border-radius:14px;background:var(--brand-selected-bg);color:var(--brand-selected-fg);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.rowl b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.rowl small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.rowl .chev{color:var(--muted-foreground)}
+.rowl[aria-current="true"]{background:color-mix(in srgb,var(--primary) 7%,var(--card))}
+.rowl .err{font-size:12px;line-height:16px;margin-top:2px}
+.ph{background:linear-gradient(160deg,color-mix(in oklab,var(--primary) 30%,var(--card)) 0%,color-mix(in oklab,var(--primary) 55%,var(--foreground)) 100%);position:relative}
+.ph svg.scene{position:absolute;inset:0;width:100%;height:100%;color:color-mix(in oklab,var(--primary) 20%,var(--card));opacity:.55}
+.ph.alt{background:linear-gradient(200deg,color-mix(in oklab,var(--status-info) 35%,var(--card)) 0%,color-mix(in oklab,var(--primary) 50%,var(--foreground)) 100%)}
+.drill-h{display:flex;align-items:center;gap:6px;margin:-4px 0 -4px -8px}
+.drill-h .btn{padding-left:8px;color:var(--muted-foreground)}
+.drill-t{display:flex;align-items:center;gap:12px}
+.drill-t h2{font-size:16px;font-weight:600}
+.drill-t .btn{margin-left:auto}
+.filecard{display:flex;align-items:center;gap:14px;padding:12px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--border)}
+.filecard .ph{width:72px;height:54px;border-radius:14px;overflow:hidden;flex:none}
+.filecard b{display:block;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.filecard small{display:block;font-size:12px;color:var(--muted-foreground)}
+.filecard .acts{display:flex;gap:4px;margin-top:6px}
+.filecard .acts .btn{min-height:36px;padding:6px 10px}
+.pop{position:absolute;z-index:5;left:12px;right:12px;top:318px;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:22px;background:var(--popover);box-shadow:0 10px 15px -3px rgb(0 0 0 / .1),0 4px 6px -4px rgb(0 0 0 / .1),0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent)}
+.pop[hidden]{display:none}
+.pop h3{font-size:16px;font-weight:500}
+.pop .list{max-height:248px;overflow:auto}
+.cl-row.multi .mark{border-radius:7px}
+.cl-row.compact{min-height:48px;padding:10px 14px;grid-template-columns:minmax(0,1fr) 24px}
+.cl-row.compact::before{top:12px;bottom:12px}
+.cl-row[aria-disabled="true"]{background:var(--muted);cursor:not-allowed}
+.cl-row[aria-disabled="true"] b{font-weight:400;color:var(--muted-foreground)}
+.cl-row[aria-disabled="true"] .mark{box-shadow:inset 0 0 0 1.5px var(--border);background:var(--muted)}
+.cl-row .why{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted-foreground)}
+.pop .foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.search{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:18px;background:color-mix(in srgb,var(--input) 50%,transparent);color:var(--muted-foreground)}
+.search input{border:0;background:transparent;outline:none;flex:1;min-width:0;color:var(--foreground)}
+.search:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand-ring) 30%,transparent)}
+/* Preview: photo cards variant */
+.pcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:36px}
+.pcard{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-height:330px;padding:20px;border-radius:22px;overflow:hidden;color:var(--on-photo);text-align:left;border:0;width:100%;cursor:pointer}
+.pcard .bg{position:absolute;inset:0;z-index:-2}
+.pcard .scrim{position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,var(--pf-hero-scrim) 0%,var(--pf-hero-scrim) 45%,transparent 85%)}
+.pcard .an{font-size:21px;line-height:1.25;font-weight:600}
+.pcard .ad{font-size:15px;line-height:1.45;color:color-mix(in oklab,var(--on-photo) 88%,transparent)}
+.pcard .ac{font-size:14px;font-weight:600;margin-top:4px}
+.pcard.noph{color:var(--site-fg);background:var(--site-band);box-shadow:0 0 0 1px color-mix(in srgb,var(--site-fg) 10%,transparent)}
+.pcard.noph .ad{color:var(--site-sec)}
+.pcard.noph .big{position:absolute;top:28px;left:20px;width:64px;height:64px;border-radius:20px;background:var(--site-card);color:var(--site-brand-text);display:flex;align-items:center;justify-content:center}
+.pcard.noph .big .ic{width:32px;height:32px}
+.pcard.noph .ac{color:var(--site-brand-text)}
+.pcard[aria-pressed="true"]{box-shadow:0 0 0 3px var(--site-page),0 0 0 6px var(--site-brand-text)}
+.edit-ring{box-shadow:0 0 0 3px var(--site-page),0 0 0 6px var(--primary)!important}
+.edit-pill{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);font:500 17px/1 var(--font)}
+.addtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:330px;border-radius:22px;border:3px dashed color-mix(in srgb,var(--primary) 45%,transparent);background:var(--card);color:var(--primary-text);font:500 19px/1.3 var(--font);cursor:pointer;width:100%}
+.addtile .st{width:56px;height:56px;border-radius:18px;background:color-mix(in srgb,var(--primary) 12%,transparent);display:flex;align-items:center;justify-content:center}
+.addtile small{font-size:16px;color:var(--muted-foreground);font-weight:400}
+.undo{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:20px;min-height:40px}
+.undo .ic{margin-top:2px;color:var(--status-success)}
+.undo .link{margin-left:4px}
+.view-drill[hidden],.view-list[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+    <symbol id="i-dn" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-ccheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.8 5.4a2 2 0 0 1-1.27 1.27l-5.41 1.8 1.8-5.4a2 2 0 0 1 1.28-1.28z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></symbol>
+    <symbol id="i-users2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16M7 16v-4M12 16V8M17 16v-7"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/></symbol>
+  </defs>
+</svg>
+
+<header class="board-h">
+  <h1>02 · Catálogo de un vistazo, detalle por área y deshacer</h1>
+  <p>El origen es un control segmentado corto. En manual, las áreas se eligen <b>varias a la vez</b> desde el catálogo; la lista queda compacta y cada área se edita en su propia vista dentro del panel (o tocando su tarjeta en la vista previa). Cambiar de origen es inmediato y se revierte con «Deshacer» en la misma línea.</p>
+</header>
+
+<!-- ===================== A ===================== -->
+<div class="state" role="heading" aria-level="2">A · Editor en manual con «Agregar áreas» abierto <span>— interactivo: cambia el origen, abre o cierra el catálogo, toca una fila</span></div>
+<div class="app" id="frameA" data-source="manual">
+  <nav class="rail" aria-label="Navegación principal">
+    <div class="lg">p<i>f</i></div>
+    <span><svg class="ic s18"><use href="#i-layout"/></svg></span>
+    <span><svg class="ic s18"><use href="#i-briefcase"/></svg></span>
+    <span><svg class="ic s18"><use href="#i-users2"/></svg></span>
+    <span class="on" aria-current="page"><svg class="ic s18"><use href="#i-globe"/></svg></span>
+    <span><svg class="ic s18"><use href="#i-settings"/></svg></span>
+    <span><svg class="ic s18"><use href="#i-chart"/></svg></span>
+    <span class="me">BA</span>
+  </nav>
+  <div class="inset">
+    <div class="top"><svg class="ic s18"><use href="#i-panel"/></svg>Sitio de empleo<div class="r"><button class="btn icon outline" aria-label="Notificaciones"><svg class="ic"><use href="#i-bell"/></svg></button></div></div>
+    <div class="head">
+      <h1>Aldrich's Company</h1>
+      <span class="badge review dot">Cambios sin publicar</span>
+      <a class="link" href="#">Ver sitio</a>
+      <div class="acts">
+        <button class="btn icon ghost" aria-label="Deshacer"><svg class="ic"><use href="#i-undo"/></svg></button>
+        <button class="btn icon ghost" aria-label="Rehacer" disabled><svg class="ic"><use href="#i-redo"/></svg></button>
+        <span class="saved"><svg class="ic s14"><use href="#i-ccheck"/></svg>Borrador guardado</span>
+        <button class="btn outline"><svg class="ic"><use href="#i-eye"/></svg>Ver como visitante</button>
+        <button class="btn primary"><svg class="ic"><use href="#i-send"/></svg>Publicar</button>
+      </div>
+      <span class="url">/empresas/aldrichscompany</span>
+    </div>
+    <div class="work">
+      <section class="secs" aria-label="Secciones">
+        <div class="tabs"><span class="on">Secciones</span><span>Marca</span><span>Ajustes</span></div>
+        <h2>Tu página <span class="cnt">4 secciones</span></h2>
+        <div>
+          <div class="srow"><span class="tile"><svg class="ic s18"><use href="#i-layout"/></svg></span><div><b>Portada</b><small>Fondo en movimiento · Fija</small></div><svg class="ic more"><use href="#i-more"/></svg></div>
+          <div class="srow sel" aria-current="true"><span class="tile"><svg class="ic s18"><use href="#i-grid"/></svg></span><div><b>Áreas de trabajo</b><small>Tarjetas con foto</small></div><svg class="ic more"><use href="#i-more"/></svg></div>
+          <div class="srow"><span class="tile"><svg class="ic s18"><use href="#i-compass"/></svg></span><div><b>Misión y valores</b><small>Cuadrícula</small></div><svg class="ic more"><use href="#i-more"/></svg></div>
+          <div class="srow"><span class="tile"><svg class="ic s18"><use href="#i-briefcase"/></svg></span><div><b>Vacantes abiertas</b><small>Lista · Fija</small></div><svg class="ic more"><use href="#i-more"/></svg></div>
+        </div>
+        <button class="btn outline full"><svg class="ic"><use href="#i-plus"/></svg>Agregar sección</button>
+        <p class="lockn"><svg class="ic s14"><use href="#i-lock"/></svg>Portada y Vacantes siempre forman parte de tu sitio.</p>
+      </section>
+
+      <section class="pvcol" aria-label="Vista previa en vivo">
+        <div class="pvbar"><svg class="ic"><use href="#i-panel"/></svg>Vista previa en vivo<span style="margin-left:auto">85 %</span><div class="dev" style="margin-left:8px"><span class="on"><svg class="ic s14"><use href="#i-monitor"/></svg></span><span><svg class="ic s14"><use href="#i-tablet"/></svg></span><span><svg class="ic s14"><use href="#i-phone"/></svg></span></div></div>
+        <div class="pvscroll">
+          <div class="site">
+            <div class="s-hero" role="img" aria-label="Portada (recortada)"></div>
+            <div class="s-sec s-sel">
+              <span class="s-tag">Áreas de trabajo</span>
+              <p class="eyebrow">Áreas de trabajo</p>
+              <h3 class="s-title">Conoce Nuestras Areas.</h3>
+              <p class="s-intro">En Aldrich's company tenemos multiples areas multi-disciplinarias en donde puedes crecer de forma inimaginable.</p>
+              <ul class="pcards only-manual">
+                <li><div class="pcard noph"><span class="big"><svg class="ic"><use href="#i-gem"/></svg></span><span class="an">Producto</span><span class="ad">Definimos qué construimos y por qué, junto con clientes y con el equipo de tecnología.</span><span class="ac">Sin vacantes por ahora</span></div></li>
+                <li><div class="pcard noph"><span class="big"><svg class="ic"><use href="#i-users"/></svg></span><span class="an">Recursos humanos</span><span class="ad">Cuidamos la experiencia de cada persona, desde su primera entrevista hasta su crecimiento.</span><span class="ac">Sin vacantes por ahora</span></div></li>
+                <li><div class="pcard"><span class="bg ph"><svg class="scene" viewBox="0 0 200 260" preserveAspectRatio="none"><rect x="20" y="150" width="160" height="10" fill="currentColor"/><rect x="40" y="100" width="50" height="40" rx="4" fill="currentColor"/><rect x="110" y="96" width="56" height="44" rx="4" fill="currentColor"/><circle cx="65" cy="70" r="16" fill="currentColor"/><circle cx="138" cy="66" r="16" fill="currentColor"/></svg></span><span class="scrim"></span><span class="edit-pill"><svg class="ic"><use href="#i-pencil"/></svg>Editar</span><span class="an">Tecnología y sistemas</span><span class="ad">Desarrollamos y mantenemos la plataforma y la infraestructura que usa toda la empresa.</span><span class="ac">Sin vacantes por ahora</span></div></li>
+                <li><div class="pcard noph"><span class="big"><svg class="ic"><use href="#i-calc"/></svg></span><span class="an">Administración y finanzas</span><span class="ac">Sin vacantes por ahora</span></div></li>
+              </ul>
+              <div class="slot only-vac">
+                <span class="st"><svg class="ic s24"><use href="#i-grid"/></svg></span>
+                <b>Todavía no tienes vacantes publicadas con un área</b>
+                <p>Esta sección toma las áreas de tus vacantes publicadas, así que por ahora no se mostrará en tu sitio.</p>
+                <div class="btns"><button class="btn primary" data-go="manual">Ingresar áreas manualmente</button><button class="btn outline">Ir a mis vacantes</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="insp" aria-label="Propiedades de Áreas de trabajo">
+        <div class="view-list" id="vList" style="display:flex;flex-direction:column;gap:18px">
+          <div class="insp-h"><span class="tile"><svg class="ic s18"><use href="#i-grid"/></svg></span><div><h2>Áreas de trabajo</h2><p>Tarjetas con foto</p></div><button class="btn icon ghost" aria-label="Más acciones de la sección"><svg class="ic"><use href="#i-more"/></svg></button></div>
+          <div class="field"><label for="a-title">Título</label><input id="a-title" class="inp" value="Conoce Nuestras Areas."></div>
+          <div class="sep"></div>
+          <div class="grp">
+            <span class="lbl" id="src-l">Tomar las áreas</span>
+            <div class="seg wide" role="radiogroup" aria-labelledby="src-l" id="src">
+              <button type="button" role="radio" aria-checked="false" data-src="vacancies" tabindex="-1"><svg class="ic"><use href="#i-briefcase"/></svg>De las vacantes</button>
+              <button type="button" role="radio" aria-checked="true" data-src="manual" tabindex="0"><svg class="ic"><use href="#i-pencil"/></svg>Manualmente</button>
+            </div>
+            <p class="srcline only-manual">Tú eliges las áreas de tu empresa, su ícono o foto y una descripción.</p>
+            <p class="srcline only-vac">Se arman solas con las áreas de tus vacantes publicadas. Hoy no tienes ninguna con área.</p>
+            <div class="undo" role="status" id="undoLine" hidden><svg class="ic"><use href="#i-ccheck"/></svg><span id="undoText"></span></div>
+          </div>
+          <div class="grp only-manual">
+            <div class="lbl">Tus áreas <span class="badge neutral">4 de 16</span></div>
+            <div class="rows" role="list" aria-label="Áreas ingresadas">
+              <button class="rowl" role="listitem" data-drill><span class="grip" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-gem"/></svg></span><span><b>Producto</b><small>Definimos qué construimos y por qué, junto con clientes y con el equipo de tecnología.</small></span><svg class="ic chev"><use href="#i-right"/></svg></button>
+              <button class="rowl" role="listitem" data-drill><span class="grip" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-users"/></svg></span><span><b>Recursos humanos</b><small>Cuidamos la experiencia de cada persona, desde su primera entrevista hasta su crecimiento.</small></span><svg class="ic chev"><use href="#i-right"/></svg></button>
+              <button class="rowl" role="listitem" data-drill aria-current="true"><span class="grip" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th ph"><svg class="scene" viewBox="0 0 44 44"><circle cx="15" cy="18" r="5" fill="currentColor"/><circle cx="29" cy="17" r="5" fill="currentColor"/><rect x="6" y="28" width="32" height="4" fill="currentColor"/></svg></span><span><b>Tecnología y sistemas</b><small>Desarrollamos y mantenemos la plataforma y la infraestructura…</small></span><svg class="ic chev"><use href="#i-right"/></svg></button>
+              <button class="rowl" role="listitem" data-drill><span class="grip" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-calc"/></svg></span><span><b>Administración y finanzas</b><small>Sin descripción</small></span><svg class="ic chev"><use href="#i-right"/></svg></button>
+            </div>
+            <button class="btn outline full" id="addBtn" aria-haspopup="dialog" aria-expanded="true" aria-controls="catalog"><svg class="ic"><use href="#i-plus"/></svg>Agregar áreas</button>
+            <p class="help">Arrastra con la manija para ordenar. Al tocar un área en tu sitio, se filtran sus vacantes.</p>
+          </div>
+          <div class="grp only-vac">
+            <div class="lbl">Personalizar áreas <span class="badge neutral">Opcional</span></div>
+            <p class="help">Cambia el ícono o usa una foto. Se aplica cuando esa área tenga vacantes publicadas; hoy ninguna tiene.</p>
+            <div class="rows">
+              <div class="rowl"><span class="grip"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-gem"/></svg></span><span><b>Producto</b><small>Sin vacantes publicadas</small></span><svg class="ic chev"><use href="#i-right"/></svg></div>
+              <div class="rowl"><span class="grip"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th ph"></span><span><b>Tecnología y sistemas</b><small>Sin vacantes publicadas</small></span><svg class="ic chev"><use href="#i-right"/></svg></div>
+            </div>
+          </div>
+
+          <div class="pop only-manual" id="catalog" role="dialog" aria-labelledby="cat-t">
+            <h3 id="cat-t">Agregar áreas del catálogo</h3>
+            <label class="search"><svg class="ic"><use href="#i-search"/></svg><span class="sr">Buscar área</span><input type="search" placeholder="Buscar área"></label>
+            <div class="list"><div class="cl" role="group" aria-label="Áreas del catálogo">
+              <button class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Ventas y desarrollo de negocio</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></button>
+              <button class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Marketing y comunicación</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></button>
+              <button class="cl-row multi compact" role="checkbox" aria-checked="false"><span><b>Atención a clientes</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></button>
+              <div class="cl-row multi compact" role="checkbox" aria-checked="false" aria-disabled="true" aria-describedby="why1"><span><b>Producto</b><span class="why" id="why1"><svg class="ic s12"><use href="#i-lock"/></svg>Ya está en tu lista</span></span><span class="mark"></span></div>
+              <button class="cl-row multi compact" role="checkbox" aria-checked="false"><span><b>Diseño y creatividad</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></button>
+              <button class="cl-row multi compact" role="checkbox" aria-checked="false"><span><b>Ingeniería</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></button>
+            </div></div>
+            <div class="foot"><span class="count" role="status">2 elegidas · quedan 12 por agregar</span><span style="display:flex;gap:8px"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary">Agregar 2 áreas</button></span></div>
+          </div>
+        </div>
+
+        <div class="view-drill" id="vDrill" hidden style="display:flex;flex-direction:column;gap:18px">
+          <div class="drill-h"><button class="btn ghost" id="back"><svg class="ic"><use href="#i-left"/></svg>Áreas de trabajo</button></div>
+          <div class="drill-t"><h2 tabindex="-1" id="drillTitle">Tecnología y sistemas</h2><button class="btn icon ghost" aria-label="Más acciones de Tecnología y sistemas"><svg class="ic"><use href="#i-more"/></svg></button></div>
+          <div class="field"><span class="lbl" id="dz-area">Área</span><button class="inp select" aria-labelledby="dz-area"><span>Tecnología y sistemas</span><svg class="ic"><use href="#i-down"/></svg></button></div>
+          <div class="field"><span class="lbl" id="dz-look">Mostrar con</span><div class="seg" role="radiogroup" aria-labelledby="dz-look"><button role="radio" aria-checked="false"><svg class="ic"><use href="#i-laptop"/></svg>Ícono</button><button role="radio" aria-checked="true"><svg class="ic"><use href="#i-image"/></svg>Foto</button></div></div>
+          <div class="field"><span class="lbl">Foto del área</span>
+            <div class="filecard"><span class="ph"><svg class="scene" viewBox="0 0 72 54"><circle cx="24" cy="22" r="7" fill="currentColor"/><circle cx="48" cy="21" r="7" fill="currentColor"/><rect x="8" y="36" width="56" height="5" fill="currentColor"/></svg></span><span style="min-width:0;flex:1"><b>equipo-tecnologia.jpg</b><small>JPG · 1,4 MB</small><span class="acts"><button class="btn ghost">Cambiar</button><button class="btn ghost danger">Quitar</button></span></span></div>
+          </div>
+          <div class="field"><label for="dz-desc">Descripción</label>
+            <textarea id="dz-desc" class="inp" data-count="dz-c" aria-describedby="dz-h dz-c">Desarrollamos y mantenemos la plataforma y la infraestructura que usa toda la empresa.</textarea>
+            <div class="row-help"><span class="help" id="dz-h">Opcional. Una o dos frases sobre qué hace el área.</span><span class="count" id="dz-c">87/160</span></div>
+          </div>
+          <div class="sep"></div>
+          <div style="display:flex;justify-content:space-between;gap:8px"><button class="btn outline"><svg class="ic"><use href="#i-left"/></svg>Recursos humanos</button><button class="btn outline">Administración…<svg class="ic"><use href="#i-right"/></svg></button></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+<ol class="notes">
+  <li><span><b>Origen en una línea.</b> Segmentado «De las vacantes | Manualmente» con su consecuencia debajo («Hoy no tienes ninguna con área»). Corto, pero el detalle queda en el texto y no en la opción.</span></li>
+  <li><span><b>Varias áreas de un golpe.</b> «Agregar áreas» abre el catálogo con búsqueda y casillas; las que ya están se ven bloqueadas con «Ya está en tu lista». El pie dice cuántas elegiste y cuántas quedan.</span></li>
+  <li><span><b>Lista compacta, detalle aparte.</b> Cada fila muestra miniatura, nombre y dos líneas de descripción; al tocarla se abre su vista (ver B). El panel nunca crece con formularios abiertos.</span></li>
+  <li><span><b>Editar desde la vista previa.</b> Tocar una tarjeta en la vista previa abre su detalle; la tarjeta en edición lleva anillo y la etiqueta «Editar».</span></li>
+  <li><span><b>Tarjetas con foto.</b> Sin foto, la tarjeta es el tinte de marca con el ícono grande; con foto, el texto va sobre el velo oscuro de la portada.</span></li>
+  <li><span><b>Teclado.</b> El catálogo es un diálogo: el foco entra en la búsqueda, Escape cierra y vuelve a «Agregar áreas». Las filas se ordenan con la manija o con Alt + ↑/↓.</span></li>
+</ol>
+
+<!-- ===================== B · Drill-in ===================== -->
+<div class="state" role="heading" aria-level="2">B · Detalle de un área <span>— «Tecnología y sistemas» con foto; misma vista que se abre desde la lista o desde la tarjeta</span></div>
+<div class="vg c3">
+  <article class="vcard" style="grid-column:span 1"><h3>B1 · Detalle con foto</h3><p class="d">«‹ Áreas de trabajo» regresa a la lista con el foco en la fila. Anterior / Siguiente recorren las áreas sin volver.</p>
+    <div class="vbody">
+      <div class="drill-h"><button class="btn ghost"><svg class="ic"><use href="#i-left"/></svg>Áreas de trabajo</button></div>
+      <div class="drill-t"><h2>Tecnología y sistemas</h2></div>
+      <div class="field"><span class="lbl">Mostrar con</span><div class="seg" role="radiogroup" aria-label="Mostrar con (B1)"><button role="radio" aria-checked="false">Ícono</button><button role="radio" aria-checked="true">Foto</button></div></div>
+      <div class="filecard"><span class="ph"><svg class="scene" viewBox="0 0 72 54"><circle cx="24" cy="22" r="7" fill="currentColor"/><circle cx="48" cy="21" r="7" fill="currentColor"/><rect x="8" y="36" width="56" height="5" fill="currentColor"/></svg></span><span style="min-width:0;flex:1"><b>equipo-tecnologia.jpg</b><small>JPG · 1,4 MB</small><span class="acts"><button class="btn ghost">Cambiar</button><button class="btn ghost danger">Quitar</button></span></span></div>
+    </div>
+  </article>
+  <article class="vcard"><h3>B2 · Detalle con ícono, sin descripción</h3><p class="d">El selector de ícono es el que ya existe (sin emoji).</p>
+    <div class="vbody">
+      <div class="drill-t"><h2>Administración y finanzas</h2></div>
+      <div class="field"><span class="lbl">Mostrar con</span><div class="seg" role="radiogroup" aria-label="Mostrar con (B2)"><button role="radio" aria-checked="true">Ícono</button><button role="radio" aria-checked="false">Foto</button></div></div>
+      <div class="field"><span class="lbl">Ícono</span><div class="pick"><svg class="ic s18"><use href="#i-calc"/></svg><span>Calculadora</span><button class="btn ghost">Cambiar</button></div></div>
+      <div class="field"><label for="b2d">Descripción</label><textarea id="b2d" class="inp" placeholder="Por ejemplo: «Llevamos la contabilidad, la nómina y la planeación financiera»." data-count="b2c"></textarea><div class="row-help"><span class="help">Opcional.</span><span class="count" id="b2c">0/160</span></div></div>
+    </div>
+  </article>
+  <article class="vcard"><h3>B3 · Errores vistos desde la lista</h3><p class="d">Como el detalle está oculto, la fila repite el error para encontrarlo.</p>
+    <div class="vbody">
+      <div class="rows">
+        <div class="rowl"><span class="grip"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-users"/></svg></span><span><b>Recursos humanos</b><span class="err"><svg class="ic s12"><use href="#i-alert"/></svg>Descripción: usa hasta 160 caracteres</span></span><svg class="ic chev"><use href="#i-right"/></svg></div>
+        <div class="rowl"><span class="grip"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-laptop"/></svg></span><span><b>Tecnología y sistemas</b><span class="err"><svg class="ic s12"><use href="#i-alert"/></svg>La foto no se subió</span></span><svg class="ic chev"><use href="#i-right"/></svg></div>
+      </div>
+      <div class="field" data-invalid="true"><label for="b3d" style="color:var(--status-danger)">Descripción · Recursos humanos</label>
+        <textarea id="b3d" class="inp" aria-invalid="true" aria-describedby="b3e" data-count="b3c">Cuidamos la experiencia de cada persona en Aldrich's Company, desde su primera entrevista hasta su crecimiento, con programas de bienestar y capacitación todo el año.</textarea>
+        <div class="row-help"><span class="err" id="b3e" role="alert"><svg class="ic"><use href="#i-alert"/></svg>Usa hasta 160 caracteres.</span><span class="count over" id="b3c">169/160</span></div>
+      </div>
+    </div>
+  </article>
+</div>
+<ol class="notes">
+  <li><span><b>Un nivel más de navegación</b> a cambio de un panel corto: el detalle reemplaza la lista; su título recibe el foco al entrar y la fila al salir.</span></li>
+  <li><span><b>Errores en dos niveles</b>: en el campo (texto rojo, borde, «169/160») y en la fila de la lista, con el campo que falla.</span></li>
+  <li><span><b>Quitar el área</b> vive en el ⋯ del detalle; deja la línea «Quitaste Recursos humanos · Deshacer» en la lista.</span></li>
+</ol>
+
+<!-- ===================== C · Empty ===================== -->
+<div class="state" role="heading" aria-level="2">C · Estados vacíos <span>— vista previa + Propiedades</span></div>
+<div class="vg c2">
+  <article class="vcard"><h3>C1 · De vacantes, sin ninguna publicada con área</h3><p class="d">La vista previa explica el vacío y ofrece dos caminos.</p>
+    <div class="vsplit">
+      <div class="pvscroll"><div class="site" style="zoom:.56"><div class="s-sec s-sel"><span class="s-tag">Áreas de trabajo</span><p class="eyebrow">Áreas de trabajo</p><h3 class="s-title">Conoce Nuestras Areas.</h3>
+        <div class="slot"><span class="st"><svg class="ic s24"><use href="#i-grid"/></svg></span><b>Todavía no tienes vacantes publicadas con un área</b><p>Esta sección toma las áreas de tus vacantes publicadas, así que por ahora no se mostrará en tu sitio.</p><div class="btns"><button class="btn primary">Ingresar áreas manualmente</button><button class="btn outline">Ir a mis vacantes</button></div></div>
+      </div></div></div>
+      <div class="insp"><div class="grp"><span class="lbl">Tomar las áreas</span><div class="seg wide" role="radiogroup" aria-label="Tomar las áreas (C1)"><button role="radio" aria-checked="true">De las vacantes</button><button role="radio" aria-checked="false">Manualmente</button></div><p class="srcline">Se arman solas con las áreas de tus vacantes publicadas. <b style="color:var(--foreground);font-weight:600">Hoy no tienes ninguna con área.</b></p></div></div>
+    </div>
+  </article>
+  <article class="vcard"><h3>C2 · Manual, sin áreas: el catálogo es el vacío</h3><p class="d">En vez de un mensaje y un botón, el panel abre el catálogo en línea para elegir varias.</p>
+    <div class="vsplit">
+      <div class="pvscroll"><div class="site" style="zoom:.56"><div class="s-sec s-sel"><span class="s-tag">Áreas de trabajo</span><p class="eyebrow">Áreas de trabajo</p><h3 class="s-title">Conoce Nuestras Areas.</h3>
+        <ul class="pcards"><li><button class="addtile"><span class="st"><svg class="ic s24"><use href="#i-plus"/></svg></span>Agrega las áreas de tu empresa<small>Necesitas al menos una para publicar</small></button></li></ul>
+      </div></div></div>
+      <div class="insp">
+        <div class="grp"><div class="lbl">Elige las áreas de tu empresa <span class="badge neutral">0 de 16</span></div>
+          <p class="help">Marca todas las que quieras; después les pones ícono, foto o descripción.</p>
+          <div class="cl" role="group" aria-label="Áreas del catálogo (C2)">
+            <div class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Producto</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+            <div class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Recursos humanos</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+            <div class="cl-row multi compact" role="checkbox" aria-checked="false"><span><b>Tecnología y sistemas</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+            <div class="cl-row multi compact" role="checkbox" aria-checked="false"><span><b>Administración y finanzas</b></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+          </div>
+          <button class="btn ghost" style="align-self:flex-start">Ver las 16 áreas</button>
+          <button class="btn primary full">Agregar 2 áreas</button>
+        </div>
+      </div>
+    </div>
+  </article>
+</div>
+<ol class="notes">
+  <li><span><b>C1 no bloquea publicar</b> (contrato sin cambios); la sección vacía no se muestra y la vista previa lo dice.</span></li>
+  <li><span><b>C2 sí bloquea publicar</b>: el mosaico punteado «Agrega las áreas…» de la vista previa enfoca el catálogo del panel. Es solo del editor; nunca sale en el sitio.</span></li>
+</ol>
+
+<!-- ===================== D · Switching ===================== -->
+<div class="state" role="heading" aria-level="2">D · Cambiar de origen <span>— inmediato, con «Deshacer» en la misma línea</span></div>
+<div class="vg c2">
+  <article class="vcard"><h3>D1 · De vacantes → Manual: el catálogo llega marcado</h3><p class="d">Se abre el catálogo con las 4 áreas que ya personalizaste marcadas; conservan ícono o foto al agregarlas.</p>
+    <div class="vbody">
+      <div class="seg wide" role="radiogroup" aria-label="Tomar las áreas (D1)"><button role="radio" aria-checked="false">De las vacantes</button><button role="radio" aria-checked="true">Manualmente</button></div>
+      <div class="cl" role="group" aria-label="Áreas sugeridas (D1)">
+        <div class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Producto</b><span class="why">La personalizaste · ícono Diamante</span></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+        <div class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Recursos humanos</b><span class="why">La personalizaste · ícono</span></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+        <div class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Tecnología y sistemas</b><span class="why">La personalizaste · foto</span></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+        <div class="cl-row multi compact" role="checkbox" aria-checked="true"><span><b>Administración y finanzas</b><span class="why">La personalizaste · ícono</span></span><span class="mark"><svg class="ic"><use href="#i-check"/></svg></span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="btn ghost">Ver las 16 áreas</button><button class="btn primary">Agregar 4 áreas</button></div>
+      <p class="help">Con vacantes publicadas, vienen marcadas las áreas que hoy se ven en tu sitio.</p>
+    </div>
+  </article>
+  <article class="vcard"><h3>D2 · Manual → De vacantes: sin diálogo, con deshacer</h3><p class="d">El cambio se aplica al tocar; la línea dice qué se quitó y ofrece «Deshacer» hasta el siguiente cambio.</p>
+    <div class="vbody">
+      <div class="seg wide" role="radiogroup" aria-label="Tomar las áreas (D2)"><button role="radio" aria-checked="true">De las vacantes</button><button role="radio" aria-checked="false">Manualmente</button></div>
+      <p class="srcline">Se arman solas con las áreas de tus vacantes publicadas. Hoy no tienes ninguna con área.</p>
+      <div class="undo" role="status"><svg class="ic" style="color:var(--status-review)"><use href="#i-alert"/></svg><span>Quitamos tus 4 áreas manuales y sus 3 descripciones. La sección queda vacía hasta que publiques una vacante con área.<button class="link">Deshacer</button></span></div>
+      <div class="rows">
+        <div class="rowl"><span class="grip"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th"><svg class="ic s20"><use href="#i-gem"/></svg></span><span><b>Producto</b><small>Personalizada · sin vacantes publicadas</small></span><svg class="ic chev"><use href="#i-right"/></svg></div>
+        <div class="rowl"><span class="grip"><svg class="ic"><use href="#i-grip"/></svg></span><span class="th ph"></span><span><b>Tecnología y sistemas</b><small>Personalizada · sin vacantes publicadas</small></span><svg class="ic chev"><use href="#i-right"/></svg></div>
+      </div>
+      <p class="help">El ícono o la foto de cada área pasa a «Personalizar áreas»; las descripciones no, porque el sitio solo las muestra en manual.</p>
+    </div>
+  </article>
+</div>
+<ol class="notes">
+  <li><span><b>Deshacer en lugar de confirmar.</b> Menos interrupciones; el riesgo es que la persona no lea la línea. Por eso la línea usa el tono de aviso y dice el resultado («queda vacía»).</span></li>
+  <li><span><b>«Deshacer» recupera todo</b> (áreas, orden, descripciones, fotos) y vale también desde el ↶ del encabezado.</span></li>
+  <li><span><b>Publicar con manual vacío</b> muestra «Áreas de trabajo: elige al menos un área» en «Revisa antes de publicar»; «Completar sección» abre el catálogo (C2).</span></li>
+</ol>
+
+<!-- ===================== E · Public ===================== -->
+<div class="state" role="heading" aria-level="2">E · Resultado público <span>— tarjetas con foto (y sin foto); ejemplo con 3 vacantes publicadas más adelante</span></div>
+<section class="public" aria-label="Sitio público de ejemplo">
+  <div class="bar"><svg class="ic s14"><use href="#i-globe"/></svg>peopleflow.tech/empresas/aldrichscompany</div>
+  <div class="s-sec">
+    <p class="eyebrow">Áreas de trabajo</p>
+    <h2 class="s-title">Conoce Nuestras Areas.</h2>
+    <p class="s-intro">En Aldrich's company tenemos multiples areas multi-disciplinarias en donde puedes crecer de forma inimaginable.</p>
+    <ul class="pcards">
+      <li><button class="pcard" aria-pressed="false"><span class="bg ph alt"><svg class="scene" viewBox="0 0 200 260" preserveAspectRatio="none"><rect x="30" y="60" width="140" height="80" rx="6" fill="currentColor"/><circle cx="70" cy="190" r="18" fill="currentColor"/><circle cx="130" cy="190" r="18" fill="currentColor"/></svg></span><span class="scrim"></span><span class="an">Producto</span><span class="ad">Definimos qué construimos y por qué, junto con clientes y con el equipo de tecnología.</span><span class="ac">1 vacante</span></button></li>
+      <li><button class="pcard noph" aria-pressed="false"><span class="big"><svg class="ic"><use href="#i-users"/></svg></span><span class="an">Recursos humanos</span><span class="ad">Cuidamos la experiencia de cada persona, desde su primera entrevista hasta su crecimiento.</span><span class="ac">Sin vacantes por ahora</span></button></li>
+      <li><button class="pcard" aria-pressed="true"><span class="bg ph"><svg class="scene" viewBox="0 0 200 260" preserveAspectRatio="none"><rect x="20" y="150" width="160" height="10" fill="currentColor"/><rect x="40" y="100" width="50" height="40" rx="4" fill="currentColor"/><rect x="110" y="96" width="56" height="44" rx="4" fill="currentColor"/><circle cx="65" cy="70" r="16" fill="currentColor"/><circle cx="138" cy="66" r="16" fill="currentColor"/></svg></span><span class="scrim"></span><span class="an">Tecnología y sistemas</span><span class="ad">Desarrollamos y mantenemos la plataforma y la infraestructura que usa toda la empresa.</span><span class="ac">2 vacantes</span></button></li>
+      <li><button class="pcard noph" aria-pressed="false"><span class="big"><svg class="ic"><use href="#i-calc"/></svg></span><span class="an">Administración y finanzas</span><span class="ac">Sin vacantes por ahora</span></button></li>
+    </ul>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:40px;font-size:15px;color:var(--site-sec)">Vacantes abiertas filtradas por <span class="chip">Área: <b>Tecnología y sistemas</b><button class="btn icon ghost" aria-label="Quitar filtro Área: Tecnología y sistemas"><svg class="ic"><use href="#i-x"/></svg></button></span></div>
+  </div>
+</section>
+<ol class="notes">
+  <li><span><b>Fotos de ejemplo.</b> Las imágenes de este tablero son ilustraciones; en el sitio va la foto que sube la empresa, recortada al centro.</span></li>
+  <li><span><b>Texto sobre foto</b> con el velo oscuro de la portada (--pf-hero-scrim) y tinta clara; la descripción se limita a 4 líneas en la tarjeta (160 caracteres caben en 3–4).</span></li>
+  <li><span><b>Conteo honesto</b>: «2 vacantes» o «Sin vacantes por ahora». Tocar una tarjeta filtra la lista y aparece el chip «Área: …» con «Quitar».</span></li>
+</ol>
+
+<script>
+(function(){
+  var frame=document.getElementById('frameA');
+  var radios=[].slice.call(document.querySelectorAll('#src [role=radio]'));
+  var undo=document.getElementById('undoLine'),undoText=document.getElementById('undoText');
+  var pop=document.getElementById('catalog'),add=document.getElementById('addBtn');
+  function set(src,focus,announce){
+    var prev=frame.getAttribute('data-source');
+    frame.setAttribute('data-source',src);
+    radios.forEach(function(r){var on=r.getAttribute('data-src')===src;r.setAttribute('aria-checked',on);r.tabIndex=on?0:-1;if(on&&focus)r.focus();});
+    if(announce&&prev!==src){
+      undo.hidden=false;
+      undoText.innerHTML=src==='vacancies'?'Quitamos tus 4 áreas manuales y sus 3 descripciones. <button class="link" id="undoBtn">Deshacer</button>':'Pasamos a manual con tus 4 áreas. <button class="link" id="undoBtn">Deshacer</button>';
+      document.getElementById('undoBtn').onclick=function(){set(prev,true,false);undo.hidden=true;};
+    }
+  }
+  radios.forEach(function(r,i){
+    r.addEventListener('click',function(){set(r.getAttribute('data-src'),false,true);});
+    r.addEventListener('keydown',function(e){if(['ArrowLeft','ArrowRight'].indexOf(e.key)<0)return;e.preventDefault();var n=radios[(i+1)%2];set(n.getAttribute('data-src'),true,true);});
+  });
+  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(){set(b.getAttribute('data-go'),true,true);});});
+  function toggle(open){pop.hidden=!open;add.setAttribute('aria-expanded',open);if(!open)add.focus();}
+  add.addEventListener('click',function(){toggle(pop.hidden);});
+  pop.querySelector('[data-close]').addEventListener('click',function(){toggle(false);});
+  pop.addEventListener('keydown',function(e){if(e.key==='Escape')toggle(false);});
+  [].forEach.call(pop.querySelectorAll('button[role=checkbox]'),function(c){c.addEventListener('click',function(){c.setAttribute('aria-checked',c.getAttribute('aria-checked')!=='true');});});
+  var list=document.getElementById('vList'),drill=document.getElementById('vDrill');
+  [].forEach.call(document.querySelectorAll('[data-drill]'),function(r){r.addEventListener('click',function(){
+    pop.hidden=true;list.hidden=true;list.style.display='none';drill.hidden=false;drill.style.display='flex';
+    document.getElementById('drillTitle').textContent=r.querySelector('b').textContent;document.getElementById('drillTitle').focus();
+  });});
+  document.getElementById('back').addEventListener('click',function(){drill.hidden=true;drill.style.display='none';list.hidden=false;list.style.display='flex';list.querySelector('[aria-current=true]').focus();});
+  [].forEach.call(document.querySelectorAll('[data-count]'),function(t){
+    var out=document.getElementById(t.getAttribute('data-count'));
+    function upd(){var n=Array.from(t.value).length;out.textContent=n+'/160';out.classList.toggle('over',n>160);}
+    t.addEventListener('input',upd);upd();
+  });
+})();
+</script>
+</body>
+</html>

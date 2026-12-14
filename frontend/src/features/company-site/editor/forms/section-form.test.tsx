@@ -1,4 +1,4 @@
-import React, { useReducer } from "react";
+import React, { useReducer, useRef } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,6 +10,9 @@ import { blockSchema, blockSchemaV2, type BlockType, type SiteBlockV2 as SiteBlo
 import type { ImageFieldProps } from "../media/contract";
 import { SectionForm } from "@/features/company-site/editor/forms/section-form";
 import { v2Draft } from "../site-state.test-support";
+import { dismissActionResult, notifyActionResult } from "@/components/feedback/notify";
+import { AreaEditorContext } from "./areas-form";
+vi.mock("@/components/feedback/notify", async original => ({ ...await original<typeof import("@/components/feedback/notify")>(), notifyActionResult: vi.fn(), dismissActionResult: vi.fn() }));
 vi.mock("../media", () => ({ ImageField: ({ kind, label, value, onChange, error }: ImageFieldProps) => <div data-kind={kind}><button onClick={() => onChange({ media_id: "11111111-1111-4111-8111-111111111111" })}>{label}</button><span>{value?.media_id}</span>{error}</div> }));
 // jsdom has no popup geometry. Keep the real menu controls and keyboard
 // handlers, replacing only the portal/positioner as in the shell tests.
@@ -48,7 +51,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-function mount(block: SiteBlock, errors: MappedFieldError[] = []) {
+function mount(block: SiteBlock, errors: MappedFieldError[] = [], { provider = false } = {}) {
   const draft = v2Draft(defaultSiteDraft());
   draft.blocks = block.type === "hero" || block.type === "jobs" ? draft.blocks.map(b => b.type === block.type ? block : b) : [...draft.blocks, block];
   const initial = createEditorState({ draft, draft_version: 1, published: null, has_unpublished_changes: false, media: [], updated_at: "2026-01-01T00:00:00Z" }, '"1"');
@@ -56,7 +59,10 @@ function mount(block: SiteBlock, errors: MappedFieldError[] = []) {
   function Harness() {
     const [state, dispatch] = useReducer(editorReducer, initial);
     const current = state.draft.blocks.find(b => b.id === block.id)!;
-    return <><SectionForm block={current} dispatch={dispatch} fieldErrors={state.fieldErrors} /><output data-testid="content">{JSON.stringify(current.content)}</output></>;
+    // The editor's provider: the draft's latest block, read when «Deshacer» runs (after the form may have unmounted).
+    const latest = useRef(state); latest.current = state;
+    const form = <><SectionForm block={current} dispatch={dispatch} fieldErrors={state.fieldErrors} /><output data-testid="content">{JSON.stringify(current.content)}</output></>;
+    return provider ? <AreaEditorContext value={{ jobs: [], current: id => latest.current.draft.blocks.find(b => b.id === id) }}>{form}</AreaEditorContext> : form;
   }
   render(<Harness />);
 }
@@ -380,4 +386,151 @@ it("explains automatic jobs and fixed CTA destinations", () => {
   mount(defaultBlock("jobs"));
   expect(screen.getByRole("link", { name: "Administrar vacantes" })).toHaveAttribute("href", "/empresa/vacantes");
   expect(screen.getByText("Se muestran automáticamente las vacantes publicadas de tu empresa.")).toBeVisible();
+});
+
+// «Áreas de trabajo»: where the areas come from (design/careers-areas-source/01).
+const areasBlock = (content: Record<string, unknown> = {}) => ({ ...defaultBlock("areas"), content: { ...defaultBlock("areas").content, title: "Encuentra tu lugar", ...content } }) as SiteBlock;
+const areasContent = () => JSON.parse(screen.getByTestId("content").textContent!) as Record<string, unknown>;
+const areaItem = (key: string, patch: Record<string, unknown> = {}) => ({ key, description: null, icon: "gem", photo: null, ...patch });
+const savedKeys = () => (areasContent().items as { key: string }[]).map(entry => entry.key);
+it("areas: the source starts on the published vacancies and an untouched block never gains source or items", () => {
+  mount(areasBlock());
+  expect(screen.getByRole("radiogroup", { name: "¿De dónde salen las áreas?" })).toBeVisible();
+  expect(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" })).toHaveAccessibleDescription(/Hoy no tienes ninguna publicada con área/);
+  expect(screen.getByText(/Hoy esta sección se ve vacía/)).toBeVisible();
+  expect(areasContent()).not.toHaveProperty("source");
+  expect(areasContent()).not.toHaveProperty("items");
+});
+it("areas: switching to manual carries the customized areas, with their look, and says so", () => {
+  mount(areasBlock({ overrides: [{ key: "product", icon: "gem", photo: null }, { key: "legal", icon: null, photo: { media_id: "11111111-1111-4111-8111-111111111111" } }] }));
+  fireEvent.click(screen.getByRole("radio", { name: "Ingresarlas manualmente" }));
+  expect(areasContent()).toMatchObject({ source: "manual", overrides: [], items: [
+    { key: "product", description: null, icon: "gem", photo: null },
+    { key: "legal", description: null, icon: null, photo: { media_id: "11111111-1111-4111-8111-111111111111" } },
+  ] });
+  expect(screen.getByText("Pasamos tus 2 áreas personalizadas a la lista. Agrégales una descripción si quieres.")).toHaveAttribute("role", "status");
+  expect(screen.getByText("Tus áreas")).toBeVisible();
+  expect(screen.getByText("2/16")).toBeVisible();
+});
+it("areas: manual areas edit the catalog area and a description of up to 160 characters", () => {
+  mount(areasBlock({ source: "manual", items: [] }));
+  expect(screen.getByRole("heading", { name: "Todavía no agregas áreas" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Agregar área" }));
+  expect(areasContent()).toMatchObject({ items: [{ key: "technology_systems", description: null, icon: "code", photo: null }] });
+  fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Desarrollamos la plataforma." } });
+  expect(areasContent()).toMatchObject({ items: [{ key: "technology_systems", description: "Desarrollamos la plataforma." }] });
+  fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "x".repeat(161) } });
+  expect(screen.getByText("Usa hasta 160 caracteres.")).toBeVisible();
+  expect(screen.getByText("161/160")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Agregar área" }));
+  expect(savedKeys()).toEqual(["technology_systems", "engineering"]);
+});
+it("areas: going back to the vacancies asks first, then drops the items and keeps each look", async () => {
+  mount(areasBlock({ source: "manual", items: [areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")] }));
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "¿Tomar las áreas de tus vacantes publicadas?" });
+  expect(dialog).toHaveTextContent("Se quitarán tus 2 áreas manuales y su descripción. El ícono o la foto de cada una se conserva para cuando esa área tenga vacantes.");
+  expect(dialog).toHaveTextContent("Hoy no tienes vacantes publicadas con un área, así que la sección quedará vacía y no se mostrará en tu sitio.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Seguir con mis áreas" }));
+  expect(areasContent()).toMatchObject({ source: "manual" });
+  expect(screen.getByRole("radio", { name: "Ingresarlas manualmente" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Tomar de las vacantes" }));
+  expect(areasContent()).toEqual({ title: "Encuentra tu lugar", intro: null, source: "vacancies", overrides: [{ key: "product", icon: "gem", photo: null }, { key: "legal", icon: "gem", photo: null }] });
+});
+it("areas: an empty manual list goes back to the vacancies without asking", () => {
+  mount(areasBlock({ source: "manual", items: [] }));
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(areasContent()).toMatchObject({ source: "vacancies", overrides: [] });
+  expect(areasContent()).not.toHaveProperty("items");
+});
+it("areas: closed rows show the start of the description or «Sin descripción»", () => {
+  mount(areasBlock({ source: "manual", items: [areaItem("product", { description: "Definimos qué construimos y por qué." }), areaItem("legal")] }));
+  const rows = document.querySelectorAll<HTMLElement>("[data-item-index]");
+  expect(rows[0].querySelector("[data-item-detail]")).toHaveTextContent("Definimos qué construimos y por qué.");
+  expect(rows[1].querySelector("[data-item-detail]")).toHaveTextContent("Sin descripción");
+  expect(within(rows[1]).getByRole("button", { name: "Editar Legal" })).toBeInTheDocument();
+  expect(within(rows[1]).getByRole("button", { name: "Más acciones de Legal" })).toBeInTheDocument();
+});
+it("areas: «Quitar área» removes without asking, offers «Deshacer» (with its description) and moves focus to the next area", async () => {
+  vi.mocked(notifyActionResult).mockClear();
+  mount(areasBlock({ source: "manual", items: [areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")] }));
+  const first = document.querySelector<HTMLElement>('[data-item-index="0"]')!;
+  fireEvent.click(within(first).getByRole("button", { name: "Más acciones de Producto" }));
+  fireEvent.click(within(first).getByRole("menuitem", { name: "Quitar área" }));
+  expect(savedKeys()).toEqual(["legal"]);
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Editar Legal" })));
+  const toast = vi.mocked(notifyActionResult).mock.calls.at(-1)![0];
+  expect(toast).toMatchObject({ title: "Área quitada", description: "Producto ya no está en tu lista.", action: { title: "Deshacer" } });
+  act(() => toast.action!.onClick());
+  expect(areasContent().items).toEqual([areaItem("product", { description: "Definimos qué construimos" }), areaItem("legal")]);
+});
+it.each([false, true])("areas: switching to the vacancies invalidates «Deshacer» of a removed area; it never brings the manual list back (provider: %s)", async provider => {
+  vi.mocked(notifyActionResult).mockClear(); vi.mocked(dismissActionResult).mockClear();
+  mount(areasBlock({ source: "manual", items: [areaItem("product"), areaItem("legal")] }), [], { provider });
+  const first = document.querySelector<HTMLElement>('[data-item-index="0"]')!;
+  fireEvent.click(within(first).getByRole("button", { name: "Más acciones de Producto" }));
+  fireEvent.click(within(first).getByRole("menuitem", { name: "Quitar área" }));
+  const toast = vi.mocked(notifyActionResult).mock.calls.at(-1)![0];
+  expect(dismissActionResult).not.toHaveBeenCalledWith("company-site-area-removed");
+  fireEvent.click(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Tomar de las vacantes" }));
+  // The toast goes away with the source change…
+  expect(dismissActionResult).toHaveBeenCalledWith(toast.key);
+  const after = areasContent();
+  expect(after).toMatchObject({ source: "vacancies" });
+  // …and a click that still reaches it (already on screen, animating out) changes nothing.
+  act(() => toast.action!.onClick());
+  expect(areasContent()).toEqual(after);
+  expect(screen.getByRole("radio", { name: "Tomar de las vacantes publicadas" })).toBeChecked();
+});
+it("areas: «Deshacer» restores into the latest content, never an older copy of the section", async () => {
+  vi.mocked(notifyActionResult).mockClear();
+  mount(areasBlock({ source: "manual", items: [areaItem("product"), areaItem("legal")] }));
+  const first = document.querySelector<HTMLElement>('[data-item-index="0"]')!;
+  fireEvent.click(within(first).getByRole("button", { name: "Más acciones de Producto" }));
+  fireEvent.click(within(first).getByRole("menuitem", { name: "Quitar área" }));
+  const toast = vi.mocked(notifyActionResult).mock.calls.at(-1)![0];
+  fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Nuestras áreas" } });
+  act(() => toast.action!.onClick());
+  expect(areasContent()).toMatchObject({ title: "Nuestras áreas", source: "manual" });
+  expect(savedKeys()).toEqual(["product", "legal"]);
+});
+it("areas: removing the last area moves focus to «Agregar área»", async () => {
+  mount(areasBlock({ source: "manual", items: [areaItem("legal")] }));
+  fireEvent.click(screen.getByRole("button", { name: "Más acciones de Legal" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Quitar área" }));
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar área" })));
+});
+it("areas: «Completar» reveal opens the new area and marks its area select for focus", () => {
+  const block = areasBlock({ source: "manual", items: [areaItem("legal"), areaItem("product")] });
+  const draft = v2Draft(defaultSiteDraft());
+  draft.blocks = [...draft.blocks, block];
+  const initial = createEditorState({ draft, draft_version: 1, published: null, has_unpublished_changes: false, media: [], updated_at: "2026-01-01T00:00:00Z" }, '"1"');
+  function Harness() {
+    const [state, dispatch] = useReducer(editorReducer, initial);
+    return <SectionForm block={state.draft.blocks.find(b => b.id === block.id)!} dispatch={dispatch} fieldErrors={[]} reveal={{ item: 1, nonce: 1 }} />;
+  }
+  render(<Harness />);
+  const row = document.querySelector<HTMLElement>('[data-item-index="1"]')!;
+  expect(within(row).getByRole("button", { name: "Editar Producto" })).toHaveAttribute("aria-expanded", "true");
+  expect(row.querySelector('[data-complete-target="item:key"] button')).toBeInTheDocument();
+});
+it("areas: backend errors land on their control (item field, list, source, overrides)", () => {
+  const block = areasBlock({ source: "manual", items: [areaItem("human_resources"), areaItem("legal")] });
+  mount(block, [
+    { blockId: block.id, field: "content.items[0].key", code: "duplicate" },
+    { blockId: block.id, field: "content.items[1].description", code: "too_long" },
+    { blockId: block.id, field: "content.items", code: "too_long" },
+    { blockId: block.id, field: "content.source", code: "invalid" },
+    { blockId: block.id, field: "content.overrides", code: "not_allowed" },
+  ]);
+  expect(screen.getByText("Recursos humanos ya está en tu lista. Elige otra área.")).toBeVisible();
+  expect(screen.getByText("Puedes tener hasta 16 áreas.")).toBeVisible();
+  expect(screen.getByText("Elige de dónde salen las áreas.")).toBeVisible();
+  expect(screen.getByText("Las personalizaciones de áreas no se guardan con áreas manuales.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Editar Legal" }));
+  expect(screen.getByText("Acorta este texto.")).toBeVisible();
 });

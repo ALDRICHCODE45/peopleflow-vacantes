@@ -17,6 +17,7 @@ import { navigateTo } from "./navigate";
 import { classifySignInResult } from "./outcome";
 import { forgetPendingEmail, rememberPendingEmail, takeSignInHandoff, type SignInHandoff } from "./pending-email";
 import { ProviderIcon } from "./provider-icons";
+import { EMPLOYER_HOME, withCallback } from "./return-path";
 import { AUTH_PATHS, type SignInAudience } from "./routes";
 
 /** Notices the page derives from the session or the URL (never reflected text). */
@@ -54,6 +55,8 @@ type FocusTarget = "alert" | "email" | "password";
 
 export function SignInForm({ audience, callbackUrl, socialProviders, notice = null, disabled = false }: SignInFormProps) {
   const paths = AUTH_PATHS[audience];
+  // A return path other than the default (an invitation link, S6f) rides through the password reset back here.
+  const forgotHref = audience === "employer" && callbackUrl !== EMPLOYER_HOME ? withCallback(paths.forgot, callbackUrl) : paths.forgot;
   const copy = FIELD_COPY[audience];
   const idBase = `${audience}-sign-in`;
   const ids = {
@@ -235,7 +238,7 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
             <p className="text-[14px] font-semibold leading-5">{alert.title}</p>
             {alert.body && <p className="mt-0.5 text-[13px] leading-[18px] [overflow-wrap:anywhere]">{alert.body}</p>}
             {alert.resetLink && (
-              <Link href={paths.forgot} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
+              <Link href={forgotHref} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
                 {alert.resetLink}
               </Link>
             )}
@@ -271,7 +274,7 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor={ids.password} className="text-[13px] font-medium text-foreground">Contraseña</Label>
-            <Link href={paths.forgot} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center px-0.5 text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
+            <Link href={forgotHref} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center px-0.5 text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
               ¿Olvidaste tu contraseña?
             </Link>
           </div>

@@ -81,9 +81,9 @@ func TestStakeholderInvitations_CreateAndList(t *testing.T) {
 	if r.status != 201 || r.header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("create %d %v %s", r.status, r.header, r.body)
 	}
-	body := orgCandidateKeys(t, draftFlowObject(t, r.body), "id", "url_token", "expires_at", "created_at", "note")
-	if body["note"] != nil {
-		t.Fatalf("note without a body: %v", body["note"])
+	body := orgCandidateKeys(t, draftFlowObject(t, r.body), "id", "url_token", "expires_at", "created_at", "note", "role")
+	if body["note"] != nil || body["role"] != "stakeholder" {
+		t.Fatalf("create without a body: note %v role %v, want nil and stakeholder", body["note"], body["role"])
 	}
 	id := draftFlowUUID(t, body["id"].(string))
 	raw, err := base64.RawURLEncoding.DecodeString(body["url_token"].(string))
@@ -110,7 +110,7 @@ func TestStakeholderInvitations_CreateAndList(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("audit rows %d", len(rows))
 	}
-	assertAuditRow(t, rows[0], wantAuditRow{actor: ownerID, eventType: "StakeholderInvitationCreated", entityType: "stakeholder_invitation", entityID: id, company: company.companyID, metadata: map[string]any{"invitation_id": id.String(), "expires_at": body["expires_at"]}})
+	assertAuditRow(t, rows[0], wantAuditRow{actor: ownerID, eventType: "StakeholderInvitationCreated", entityType: "stakeholder_invitation", entityID: id, company: company.companyID, metadata: map[string]any{"invitation_id": id.String(), "expires_at": body["expires_at"], "role": "stakeholder"}})
 
 	// The list shows pending invitations only, newest first, never a token.
 	revoked, _ := shInvite(t, h, token)
@@ -136,12 +136,12 @@ func TestStakeholderInvitations_CreateAndList(t *testing.T) {
 		t.Fatalf("items %s", list.body)
 	}
 	for i, want := range []uuid.UUID{last, id} {
-		item := orgCandidateKeys(t, items[i], "id", "created_at", "created_by", "expires_at", "note")
+		item := orgCandidateKeys(t, items[i], "id", "created_at", "created_by", "expires_at", "note", "role")
 		if item["id"] != want.String() || item["created_by"] != ownerID.String() {
 			t.Fatalf("item %d = %v", i, item)
 		}
 	}
-	editJSONEqual(t, items[1], map[string]any{"id": id.String(), "created_at": body["created_at"], "created_by": ownerID.String(), "expires_at": body["expires_at"], "note": nil})
+	editJSONEqual(t, items[1], map[string]any{"id": id.String(), "created_at": body["created_at"], "created_by": ownerID.String(), "expires_at": body["expires_at"], "note": nil, "role": "stakeholder"})
 	_ = usedID
 }
 
@@ -257,7 +257,7 @@ func TestStakeholderInvitations_AcceptAndReplay(t *testing.T) {
 	if len(accepted) != 1 || len(added) != 1 {
 		t.Fatalf("audit rows accepted=%d added=%d", len(accepted), len(added))
 	}
-	assertAuditRow(t, accepted[0], wantAuditRow{actor: inviteeID, eventType: "StakeholderInvitationAccepted", entityType: "stakeholder_invitation", entityID: id, company: company.companyID, metadata: map[string]any{"invitation_id": id.String(), "member_user_id": inviteeID.String()}})
+	assertAuditRow(t, accepted[0], wantAuditRow{actor: inviteeID, eventType: "StakeholderInvitationAccepted", entityType: "stakeholder_invitation", entityID: id, company: company.companyID, metadata: map[string]any{"invitation_id": id.String(), "member_user_id": inviteeID.String(), "role": "stakeholder"}})
 	assertAuditRow(t, added[0], wantAuditRow{actor: inviteeID, eventType: "CompanyMemberAdded", entityType: "company_member", entityID: member, company: company.companyID, metadata: map[string]any{"member_user_id": inviteeID.String(), "role": "stakeholder"}})
 
 	// Replay (F2): same body, nothing written again.
