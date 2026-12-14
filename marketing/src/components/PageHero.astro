@@ -1,0 +1,89 @@
+---
+/**
+ * Skeleton hero (T6a). T6b replaces it with the artboard's per-page hero (stage, stats, alt-line) and T6c adds the
+ * aurora. The heading is the page's h1; the `title` slot allows the gradient span.
+ */
+import type { Link } from '../lib/nav';
+
+interface Props {
+  id: string;
+  eyebrow: string;
+  lead: string;
+  primary: Link;
+  secondary?: Link;
+}
+
+const { id, eyebrow, lead, primary, secondary } = Astro.props;
+---
+
+<section class="hero" aria-labelledby={id}>
+  <div class="top-glow" aria-hidden="true"></div>
+  <div class="container">
+    <p class="eyebrow">{eyebrow}</p>
+    <h1 class="display h1" id={id}><slot name="title" /></h1>
+    <p class="lead">{lead}</p>
+    <div class="ctas">
+      <a class="btn btn-primary" href={primary.href}>{primary.label}</a>
+      {secondary && <a class="btn btn-ghost" href={secondary.href}>{secondary.label}</a>}
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-top: calc(-1 * var(--header-height));
+    padding: calc(var(--header-height) + 88px) 0 72px;
+  }
+
+  .hero .top-glow {
+    z-index: -1;
+  }
+
+  .eyebrow {
+    margin-bottom: 24px;
+  }
+
+  .h1 {
+    font-size: clamp(40px, 12vw, 68px);
+    line-height: 1;
+    max-width: 16ch;
+  }
+
+  .h1 :global(.grad) {
+    background: linear-gradient(92deg, var(--pf-text-brand), var(--pf-glow-text) 55%, var(--pf-text-cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lead {
+    margin-top: 28px;
+  }
+
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-top: 36px;
+  }
+
+  @media (max-width: 639.98px) {
+    .hero {
+      padding-top: calc(var(--header-height) + 36px);
+    }
+
+    .ctas {
+      display: grid;
+    }
+
+    .ctas .btn {
+      min-height: 52px;
+      white-space: normal;
+      text-align: center;
+    }
+  }
+</style>

@@ -1,0 +1,32 @@
+---
+/** `/` — PeopleFlow para empresas (employer-only, L22). Skeleton: T6b fills the artboard 02 content. */
+import PageHero from '../components/PageHero.astro';
+import Placeholder from '../components/Placeholder.astro';
+import { config } from '../config';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { appHref } from '../lib/nav';
+
+const title = 'PeopleFlow para empresas';
+const description =
+  'Publica vacantes y llega a candidatos. Cada postulación entra directo a tu pipeline: screening con IA, scoring, entrevistas y decisiones del equipo en un solo lugar.';
+---
+
+<BaseLayout page="empresas" title={title} description={description}>
+  <PageHero
+    id="home-title"
+    eyebrow="Ecosistema de reclutamiento"
+    lead="Publica tus vacantes en la bolsa de trabajo, recibe postulaciones y gestiona cada candidato en tu pipeline. La bolsa y el ATS, conectados de punta a punta."
+    primary={{ label: 'Empezar gratis', href: appHref(config.appUrl, '/empresa/registro') }}
+    secondary={{ label: 'Ver cómo funciona', href: '#soluciones' }}
+  >
+    <Fragment slot="title">Publica. Recibe. <span class="grad">Contrata.</span></Fragment>
+  </PageHero>
+
+  <Placeholder id="soluciones" title="Un ecosistema, dos sistemas" note="Bolsa de trabajo y Pipeline (T6b).">
+    <span id="bolsa-de-trabajo"></span>
+    <span id="pipeline"></span>
+  </Placeholder>
+  <Placeholder id="producto" title="Todo el proceso, bajo tu control" note="Bento del proceso (T6b)." />
+  <Placeholder id="tablero" title="Tu tablero, en acción" note="Tablero de ejemplo (T6b)." />
+  <Placeholder id="empezar" title="Cierre" note="Secuencia de nodos que termina en «Empezar gratis» (T6b)." />
+</BaseLayout>

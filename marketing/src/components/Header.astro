@@ -1,0 +1,274 @@
+---
+/**
+ * Floating capsule nav (artboard 02 «nav»): logo · «Para empresas» · «Busca empleo ▾» (two-option panel, L22/L23)
+ * · «Ingresar ▾» · theme · per-page primary CTA. Below xl (1280 px) the capsule keeps logo, theme and a menu button
+ * that opens MobileMenu. Disclosures: scripts/disclosure.ts.
+ */
+import { config } from '../config';
+import { buildNav, type PageKey } from '../lib/nav';
+import Logo from './Logo.astro';
+import MobileMenu from './MobileMenu.astro';
+import ThemeToggle from './ThemeToggle.astro';
+
+interface Props {
+  page: PageKey;
+}
+
+const { page } = Astro.props;
+const nav = buildNav(page, config);
+const chevron = '<path d="m6 9 6 6 6-6"/>';
+---
+
+<header class="site-header">
+  <div class="capsule">
+    <a class="brand" href="/" aria-label="PeopleFlow, inicio"><Logo /></a>
+
+    <nav class="nav desktop" aria-label="Principal">
+      <a class="nav-item" href="/" aria-current={nav.employersCurrent ? 'page' : undefined}>Para empresas</a>
+      <div class="dd">
+        <button
+          type="button"
+          class="nav-item"
+          data-disclosure
+          aria-expanded="false"
+          aria-controls="nav-jobs"
+          data-current={nav.jobs.current ? '' : undefined}
+        >
+          Busca empleo
+          {nav.jobs.current && <span class="here">· {nav.jobs.current}</span>}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" set:html={chevron} />
+        </button>
+        <div class="dd-panel jobs-panel" id="nav-jobs" hidden>
+          {
+            nav.jobs.options.map((option) => (
+              <a class="dd-opt" href={option.href} aria-current={option.current ? 'page' : undefined}>
+                <b>{option.title}</b>
+                <small>{option.description}</small>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </nav>
+
+    <div class="dd desktop">
+      <button type="button" class="nav-item" data-disclosure aria-expanded="false" aria-controls="nav-signin">
+        Ingresar
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" set:html={chevron} />
+      </button>
+      <div class="dd-panel signin-panel" id="nav-signin" hidden>
+        {nav.signIn.map((link) => <a class="dd-opt" href={link.href}><b>{link.label}</b></a>)}
+      </div>
+    </div>
+
+    <ThemeToggle class="theme" />
+    <a class="btn btn-primary btn-sm desktop" href={nav.cta.href}>{nav.cta.label}</a>
+
+    <button
+      type="button"
+      class="icon-btn menu-btn"
+      data-disclosure
+      aria-expanded="false"
+      aria-controls="mobile-menu"
+      aria-label="Menú"
+    >
+      <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16"></path>
+      </svg>
+      <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18"></path>
+      </svg>
+    </button>
+  </div>
+
+  <MobileMenu nav={nav} />
+</header>
+
+<script>
+  import { initDisclosures } from '../scripts/disclosure';
+
+  initDisclosures();
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: 16px 24px 0;
+    pointer-events: none;
+  }
+
+  .capsule {
+    pointer-events: auto;
+    position: relative;
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 60px;
+    padding: 8px 8px 8px 20px;
+    border: 1px solid rgb(var(--pf-line) / 0.85);
+    border-radius: 18px;
+    background: rgb(var(--pf-surface) / 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow:
+      inset 0 1px 0 rgb(var(--pf-overlay) / 0.04),
+      0 10px 30px -24px rgb(var(--pf-overlay) / 0.7);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    margin-right: 20px;
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-right: auto;
+  }
+
+  .nav-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    font: 500 15px/1 var(--font-sans);
+    color: rgb(var(--pf-muted));
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .nav-item:hover {
+    color: rgb(var(--pf-ink));
+    background: rgb(var(--pf-overlay) / 0.05);
+  }
+
+  .nav-item[aria-current='page'],
+  .nav-item[data-current] {
+    color: rgb(var(--pf-ink));
+    background: rgb(var(--pf-overlay) / 0.06);
+    font-weight: 600;
+  }
+
+  .nav-item svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.2s;
+  }
+
+  .nav-item[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  .here {
+    font: 600 10px/1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pf-text-brand);
+  }
+
+  .dd {
+    position: relative;
+  }
+
+  .dd-panel {
+    position: absolute;
+    top: calc(100% + 12px);
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 16px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-elevated) / 0.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.55);
+  }
+
+  .jobs-panel {
+    left: -8px;
+    width: 340px;
+  }
+
+  .signin-panel {
+    right: 0;
+    width: 200px;
+  }
+
+  .dd-opt {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    text-decoration: none;
+  }
+
+  .dd-opt:hover,
+  .dd-opt:focus-visible,
+  .dd-opt[aria-current='page'] {
+    background: rgb(var(--pf-overlay) / 0.05);
+  }
+
+  .dd-opt b {
+    font-size: 15px;
+    font-weight: 600;
+    color: rgb(var(--pf-ink));
+  }
+
+  .dd-opt small {
+    font-size: 13px;
+    line-height: 1.4;
+    color: rgb(var(--pf-muted));
+  }
+
+  .menu-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .menu-btn[aria-expanded='true'] .icon-open,
+  .menu-btn[aria-expanded='false'] .icon-close {
+    display: none;
+  }
+
+  /* Below xl: logo, theme, menu button. */
+  @media (max-width: 1279.98px) {
+    .desktop {
+      display: none !important;
+    }
+
+    .site-header {
+      padding: 12px 12px 0;
+    }
+
+    .capsule {
+      padding: 8px 8px 8px 16px;
+    }
+
+    .brand {
+      margin-right: auto;
+    }
+
+    .capsule :global(.theme) {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .menu-btn {
+      display: none;
+    }
+  }
+</style>

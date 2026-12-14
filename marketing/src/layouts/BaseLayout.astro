@@ -1,0 +1,63 @@
+---
+/**
+ * Document shell: es-MX, meta + Open Graph defaults, Geist preload, theme boot (before paint), skip link, shared
+ * header and footer. Dark is the server default (`data-theme="dark"`); the inline boot script applies a stored
+ * light choice before first paint.
+ */
+import '../styles/global.css';
+import geistUrl from '../assets/fonts/geist-variable.woff2?url';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { config } from '../config';
+import type { PageKey } from '../lib/nav';
+import { THEME_BOOT_SCRIPT } from '../scripts/theme';
+
+interface Props {
+  page: PageKey;
+  title: string;
+  description: string;
+}
+
+const { page, title, description } = Astro.props;
+// Clean URLs without a trailing slash, the same form the nav links use (`/candidatos`, `/talento`).
+const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const canonical = path === '/' ? `${config.siteUrl}/` : `${config.siteUrl}${path}`;
+---
+
+<!doctype html>
+<html lang="es-MX" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={THEME_BOOT_SCRIPT} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0C0912" />
+
+    <link rel="preload" href={geistUrl} as="font" type="font/woff2" crossorigin />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PeopleFlow" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Ir al contenido</a>
+    <Header page={page} />
+    <main id="contenido" tabindex="-1">
+      <slot />
+    </main>
+    <Footer page={page} />
+  </body>
+</html>

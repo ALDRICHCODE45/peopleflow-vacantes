@@ -1,0 +1,28 @@
+---
+/** `/candidatos` — Buscar empleo con tu cuenta (L12). Skeleton: T6b fills the artboard 02 content. */
+import PageHero from '../components/PageHero.astro';
+import Placeholder from '../components/Placeholder.astro';
+import { config } from '../config';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { appHref } from '../lib/nav';
+
+const title = 'Tu siguiente paso profesional | PeopleFlow';
+const description =
+  'Explora vacantes, conoce a las empresas y da tu siguiente paso profesional con PeopleFlow.';
+---
+
+<BaseLayout page="candidatos" title={title} description={description}>
+  <PageHero
+    id="candidatos-title"
+    eyebrow="Buscar empleo · Con tu cuenta"
+    lead="Encuentra oportunidades, presenta lo que sabes hacer y sigue tus postulaciones. Tu búsqueda y tu siguiente paso profesional, en un mismo lugar."
+    primary={{ label: 'Explorar vacantes', href: appHref(config.appUrl, '/vacantes') }}
+    secondary={{ label: 'Ingresar a mi perfil', href: appHref(config.appUrl, '/candidato/login') }}
+  >
+    <Fragment slot="title">Explora. Postúlate. <span class="grad">Avanza.</span></Fragment>
+  </PageHero>
+
+  <Placeholder id="como-funciona" title="Cómo funciona" note="Con tu cuenta (T6b)." />
+  <Placeholder id="vacantes-abiertas" title="Vacantes abiertas" note="Lista generada al construir, oculta si no hay vacantes (T6d)." />
+  <Placeholder id="empezar" title="Cierre" note="Secuencia que termina en «Explorar vacantes» y la otra opción: Deja tu CV (T6b)." />
+</BaseLayout>

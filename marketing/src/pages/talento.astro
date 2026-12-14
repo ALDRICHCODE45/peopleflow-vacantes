@@ -1,0 +1,26 @@
+---
+/** `/talento` — Talento PeopleFlow, deja tu CV sin registro (L12, L16). Skeleton: T6b fills the artboard 02 content. */
+import PageHero from '../components/PageHero.astro';
+import Placeholder from '../components/Placeholder.astro';
+import { config } from '../config';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const title = 'Deja tu CV sin registro | Talento PeopleFlow';
+const description =
+  'Deja tu CV una vez, sin crear una cuenta. Reclutadores de PeopleFlow y de empresas que trabajan con nosotros podrán contactarte cuando aparezca una vacante para tu perfil.';
+---
+
+<BaseLayout page="talento" title={title} description={description}>
+  <PageHero
+    id="talento-title"
+    eyebrow="Talento PeopleFlow · Sin registro"
+    lead={description}
+    primary={{ label: 'Sí, quiero que me encuentren ›', href: config.talentUploadUrl }}
+    secondary={{ label: 'Cómo funciona', href: '#como-funciona' }}
+  >
+    <Fragment slot="title">Mereces un gran empleo. <span class="grad">Mereces ser encontrado.</span></Fragment>
+  </PageHero>
+
+  <Placeholder id="como-funciona" title="Cómo funciona" note="Bento con brillo y mini visual por tarjeta (L24, L25; T6b)." />
+  <Placeholder id="empezar" title="Cierre" note="Secuencia que termina en «Subir mi CV» y la otra opción: Buscar empleo (T6b)." />
+</BaseLayout>

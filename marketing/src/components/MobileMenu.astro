@@ -1,0 +1,140 @@
+---
+/** Menu below xl (artboard 02, 390 px «Menú abierto»). Opened by the header menu button (disclosure). */
+import type { NavModel } from '../lib/nav';
+
+interface Props {
+  nav: NavModel;
+}
+
+const { nav } = Astro.props;
+---
+
+<nav class="m-menu" id="mobile-menu" aria-label="Principal (móvil)" hidden>
+  <a class="m-opt" href="/" aria-current={nav.employersCurrent ? 'page' : undefined}>
+    <span><b>Para empresas</b><small>Publica vacantes y gestiona tu pipeline</small></span>
+    <span class="chev" aria-hidden="true">›</span>
+  </a>
+
+  <p class="m-group" id="m-group-jobs">Busca empleo</p>
+  <ul class="m-list" aria-labelledby="m-group-jobs">
+    {
+      nav.jobs.options.map((option) => (
+        <li>
+          <a class="m-opt" href={option.href} aria-current={option.current ? 'page' : undefined}>
+            <span>
+              <b>{option.title}</b>
+              <small>{option.description}</small>
+            </span>
+            <span class="chev" aria-hidden="true">›</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <p class="m-group" id="m-group-signin">Ingresar</p>
+  <ul class="m-signin" aria-labelledby="m-group-signin">
+    {
+      nav.signIn.map((link) => (
+        <li>
+          <a class="btn btn-ghost" href={link.href}>{link.label}</a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <a class="btn btn-primary m-cta" href={nav.cta.href}>{nav.cta.label}</a>
+</nav>
+
+<style>
+  .m-menu {
+    pointer-events: auto;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 12px;
+    right: 12px;
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+    border-radius: 18px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-base) / 0.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.55);
+  }
+
+  .m-list,
+  .m-signin {
+    display: grid;
+    gap: 10px;
+  }
+
+  .m-signin {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .m-signin .btn {
+    width: 100%;
+  }
+
+  .m-group {
+    margin: 10px 4px 2px;
+    font: 600 11px/1 var(--font-mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgb(var(--pf-muted));
+  }
+
+  .m-opt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface) / 0.7);
+    text-decoration: none;
+  }
+
+  .m-opt[aria-current='page'] {
+    border-color: rgb(var(--pf-brand) / 0.55);
+  }
+
+  .m-opt b {
+    display: block;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+
+  .m-opt small {
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+    color: rgb(var(--pf-muted));
+  }
+
+  .m-opt .chev {
+    margin-left: auto;
+    flex: none;
+    color: var(--pf-text-brand);
+    font-weight: 700;
+  }
+
+  .m-cta {
+    min-height: 52px;
+    margin-top: 6px;
+    font-size: 16px;
+  }
+
+  @media (min-width: 1280px) {
+    .m-menu {
+      display: none !important;
+    }
+  }
+</style>

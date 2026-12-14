@@ -1,0 +1,111 @@
+/*
+ * Design tokens. Sources (no value invented):
+ * - App tokens: design/system.md «Colors — dark» / «Colors — light» (frontend globals.css), «Radius», «Shadows».
+ * - Landing channels (space-separated RGB for `rgb(var(--x) / a)`): origin/main
+ *   frontend/src/components/marketing/reference-landing.css §2; same values as the system tokens for
+ *   base/surface/line/ink/muted, plus the landing accents (brand/glow/cyan/grass/magenta).
+ * - Light `--brand-decorative-strong` and `--status-success`: chosen artboard
+ *   design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html.
+ * Dark is the default: the server HTML ships data-theme="dark" (no prefers-color-scheme switch on first visit).
+ */
+
+:root {
+  /* Accent identity, fixed across themes (reference-landing.css §2). */
+  --pf-brand: 147 54 234;
+  --pf-glow: 178 102 255;
+  --pf-cyan: 34 211 238;
+  --pf-grass: 34 197 94;
+  --pf-magenta: 217 70 239;
+
+  --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Radius (system.md «Radius»: --radius 0.625rem with its multipliers). */
+  --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Landing geometry used by the artboard (reference Tailwind defaults). */
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-2xl: 20px;
+  --r-3xl: 24px;
+
+  --header-height: 76px;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0c0912;
+  --foreground: #f6f2ff;
+  --card: #15121f;
+  --popover: #1a1626;
+  --muted: #171226;
+  --muted-foreground: #a79fbf;
+  --border: #262233;
+  --primary: oklch(0.432 0.232 292.759);
+  --primary-foreground: oklch(0.969 0.016 293.756);
+  --brand-decorative-strong: oklch(0.7 0.14 292.759);
+  --status-success: oklch(0.78 0.14 155);
+  --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, var(--border));
+
+  --pf-base: 12 9 18;
+  --pf-surface: 21 18 31;
+  --pf-surface2: 23 18 38;
+  --pf-elevated: 26 22 38;
+  --pf-line: 38 34 51;
+  --pf-ink: 246 242 255;
+  --pf-muted: 167 159 191;
+  --pf-overlay: 255 255 255;
+  --pf-glow-text: #b266ff;
+  --pf-text-brand: rgb(192 132 252);
+  --pf-text-cyan: rgb(34 211 238);
+  --pf-on-cyan: #22d3ee;
+  --pf-on-green: #34d07a;
+  --pf-on-amber: #e0a83e;
+  --pf-top-glow-alpha: 0.22;
+  --pf-grid-dot-alpha: 0.11;
+  --pf-grid-line-alpha: 0.035;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #f7f5fb;
+  --foreground: #1a1626;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --muted: #f1eef7;
+  --muted-foreground: #6b6480;
+  --border: #e4dff0;
+  --primary: oklch(0.491 0.27 292.581);
+  --primary-foreground: oklch(0.969 0.016 293.756);
+  --brand-decorative-strong: oklch(0.54 0.15 292.581);
+  --status-success: oklch(0.46 0.13 152);
+  --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 16%, var(--border)),
+    0 10px 24px -18px color-mix(in srgb, var(--primary) 55%, transparent);
+
+  --pf-base: 247 245 251;
+  --pf-surface: 255 255 255;
+  --pf-surface2: 241 238 247;
+  --pf-elevated: 255 255 255;
+  --pf-line: 228 223 240;
+  --pf-ink: 26 22 38;
+  --pf-muted: 107 100 128;
+  --pf-overlay: 0 0 0;
+  --pf-glow-text: #7b22c9;
+  --pf-text-brand: rgb(147 54 234);
+  --pf-text-cyan: rgb(14 116 144);
+  --pf-on-cyan: #155e75;
+  --pf-on-green: #166534;
+  --pf-on-amber: #92400e;
+  --pf-top-glow-alpha: 0.12;
+  --pf-grid-dot-alpha: 0.07;
+  --pf-grid-line-alpha: 0.05;
+}
