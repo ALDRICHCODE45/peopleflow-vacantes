@@ -98,3 +98,9 @@ The user runs every AWS/Terraform command; agents never touch AWS. Branch `feat/
 - **L10** (user, 2026-12-08): «No, no tenemos, esto lo dejamos pausado mientras tanto..» — no Google Workspace; T2 paused
   until there is a company-owned Google account for the Cloud project (recommended: Workspace admin account or a
   dedicated PeopleFlow Gmail with 2FA, plus a second project Owner). T4 (frontend notice) can proceed without it.
+- **L11** (user, 2026-12-14, relayed by the frontend session) «Si, esta bien, adelatne con la recomendacion, login con
+  google casi seguro que si, pero pausada por el momento, la opcion 1 esta bien.» Foundation brought to main on branch
+  `feat/social-idps-foundation`: cherry-picks of 8d8b6ec3, 4384170f, 4d743ac3, 76e44e66, 2f55f991 (without the #24
+  backlog docs), both flags default false. Checks: make build/vet ok, make test 144 ok, terraform fmt ok, terraform
+  validate (fresh init, no backend) ok. Gate before merge: the user's full `terraform plan` from this branch must show
+  no destroy and nothing for the PreSignUp Lambda. Google (T2) stays paused.
