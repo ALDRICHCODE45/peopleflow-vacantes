@@ -30,7 +30,13 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
 | T3 Inform the talento session | S4 | intercom | |
 | T4 Decide the route boundary (static vs apps) and the staging domain map with the user | S2, S3 | ask | |
 | T5 Design the unified landing (shared system, directions, user picks) | S1 | design | |
-| T6 Astro project + S3/CloudFront infra (Terraform) + redirects | S2, S3 | after T4/T5 | |
+| T6a Astro project `marketing/` scaffold: Geist fonts, tokens from design/system.md, base layout, header («Para empresas · Busca empleo ▾» simple panel, Ingresar, theme toggle, mobile menu), footer, env config (app/talento URLs), pages `/`, `/candidatos`, `/talento` skeletons; unit tests + build | S1–S3, L21–L25 | worker, test-first where logic | |
+| T6b Page content per `design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html`: `/` employer-only full content, `/candidatos`, `/talento` (bento L25), closing CTAs | S1, L20–L25 | worker | |
+| T6c Hero aurora per L18–L19 (vanilla WebGL, 2 noise layers, 0.35× render, still WebP first, pauses, weak-GPU fallback) | L17–L19 | worker | |
+| T6d «Vacantes abiertas» build-time fetch of `GET /v2/jobs` (hidden when 0 or on failure) + scheduled rebuild plan | L4, L16 | worker | |
+| T6e Real-browser check (Playwright) + performance budget vs L4/L18 acceptance | S3, L18 | verify | |
+| T7 Infra: bucket + CloudFront (OAC) + apex alias + deploy role/workflow, after the social-idps plan is clean | S2, S3, L2, L13 | backend coordination + user apply | |
+| T8 Redirects: app `/` and `/candidatos` → marketing; talento `/` 301 (their side) | S2, L8 | after T7 | |
 
 ## Log
 
@@ -203,3 +209,6 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   borders, and a mini visual per card (glowing «$0», filling bars + «Unos minutos» chip, CV mock with the «Tú» cursor,
   upload card → 4 connected nodes, shield + locked toggles, 5 icon nodes on a cyan wave); 390 px frame added; dark and
   light re-captured; the parent reviewed the dark section.
+- **L26** (user, 2026-12-14) «Si, implementalo pero igualmente es muy seguro que haya correcciones en el sitio ya
+  implementado.» → direction 02 (`design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html`) is the chosen
+  artboard; 01 is an alternative. Corrections on the implemented site are expected.
