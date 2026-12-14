@@ -172,3 +172,6 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   web.dev offscreen-canvas, compositor-only properties, animations guide.
 - **L19** (user, 2026-12-14) on 2 noise layers instead of 3, after «como lo recomiendas?» and the recommendation: «Bien,
   adelante.» → the Astro aurora uses 2 layers, validated side by side with today's look before sign-off.
+- **L20** (user, 2026-12-14, screenshot of today's closing section «Empieza a ver todo tu proceso») «aprovechamos para
+  mejrorar el cta, no me gusta, muy muy simple.» → the v2 directions redesign the closing CTA of `/`, `/candidatos` and
+  `/talento` (rich, persuasive, PeopleFlow style, no new claims).
