@@ -95,13 +95,13 @@
   </div>
   <p><strong>Solución:</strong> dos carpetas de Terraform separadas.</p>
   <div class="row">
-    <div class="box tf"><h3>infra/bootstrap</h3>Se aplica <strong>una sola vez</strong>. Su state queda <strong>local</strong> (<code>terraform.tfstate</code> en tu laptop) porque es chiquito y casi no cambia.<small>Crea el bucket de state</small></div>
+    <div class="box tf"><h3>infra/bootstrap</h3>Se aplicó la primera vez con state <strong>local</strong> (el bucket no existía). Después su state se <strong>migró al mismo bucket</strong> (<code>bootstrap/terraform.tfstate</code>) con <code>terraform init -migrate-state</code>.<small>Crea el bucket de state</small></div>
     <div class="arrow"><span>crea</span></div>
     <div class="box state"><h3>Bucket S3</h3><code>peopleflow-tfstate-471112545308</code><br>versionado · cifrado · privado</div>
     <div class="arrow"><span>guarda el state de</span></div>
     <div class="box tf"><h3>infra/envs/staging</h3>Toda la infraestructura grande (red, ECS, RDS, Cognito…). Su state vive en el bucket.<small>Lo vas a aplicar muchas veces</small></div>
   </div>
-  <div class="callout">El huevo (bootstrap, state local) pone a la gallina (el bucket), y desde ahí todas las demás gallinas (staging, después producción) guardan su state en el bucket. Hacé una copia privada de <code>infra/bootstrap/terraform.tfstate</code> (por ejemplo en un gestor de contraseñas o un disco cifrado).</div>
+  <div class="callout">El huevo (bootstrap, state local) pone a la gallina (el bucket), y desde ahí todas las demás gallinas (staging, después producción) guardan su state en el bucket. Una vez creado el bucket, el propio bootstrap mudó su state ahí: versionado, cifrado y con bloqueo, sin depender de tu laptop.</div>
 
   <!-- 4 -->
   <h2>4. Qué crea el bootstrap</h2>

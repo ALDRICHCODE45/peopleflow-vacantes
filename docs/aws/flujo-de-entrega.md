@@ -1,0 +1,178 @@
+# Flujo de entrega: de un PR a staging
+
+Cómo pasa el código de una rama a staging (API y frontend), qué bloquea un merge, cómo se revierte un deploy y qué
+reglas siguen las migraciones. Fuentes: diseño §6–§8 y §7b, y los workflows en [`.github/workflows/`](../../.github/workflows/).
+
+## Antes de empezar: push, pull request y merge
+
+Tres acciones de Git/GitHub que suelen confundirse y que en este proyecto disparan cosas distintas:
+
+| Acción | Qué es | Qué dispara aquí |
+|---|---|---|
+| **Push** | Subir commits de tu rama local a GitHub (`git push origin mi-rama`). No cambia `main`. | Si la rama ya tiene un PR abierto: `ci.yml` vuelve a correr sobre el PR (y cancela la corrida anterior del mismo PR). Sin PR: nada. |
+| **Pull request (PR)** | Pedir que los cambios de tu rama entren a `main`. Es una propuesta: se revisa y se ve el resultado de CI. | Al abrirlo, `ci.yml` corre sobre el resultado de *combinar* tu rama con `main`. `infra.yml` si toca `infra/**`; `e2e.yml` solo con label `e2e`. |
+| **Merge** | Aceptar el PR: GitHub crea un commit en `main` ("Merge pull request #N"). Eso es un **push a `main`**. | `ci.yml` corre **otra vez**, ahora sobre `main`; `e2e.yml` en paralelo; si `ci` termina en verde, `deploy-staging.yml` despliega la API. Amplify construye el frontend por su cuenta. |
+
+**¿Por qué CI corre otra vez en `main` si ya pasó en el PR?** Porque lo que se probó en el PR no es exactamente lo que
+queda en `main`: entre que CI pasó y el merge pudieron entrar otros PRs, y el commit de merge es nuevo. El deploy solo
+confía en una corrida de CI sobre **ese** commit de `main`, y de ahí toma el SHA que construye. Consecuencia práctica:
+**mergear un PR no garantiza que se despliegue**; se despliega cuando la corrida de `ci` en `main` termina en verde.
+
+## Estrategia de ramas y promoción (decidida en L8)
+
+- **Trunk-based**: `main` es la única rama de larga vida y siempre debe poder desplegarse. El trabajo llega por ramas
+  cortas y pull requests.
+- **El pipeline decide el ambiente, no la rama**: cada merge a `main` se despliega solo a **staging**. No hay rama
+  `staging` ni `develop`.
+- **Build once, deploy many**: producción no vuelve a construir. Promoverá **la misma imagen** (mismo SHA / tag de ECR)
+  que ya corre en staging, con un workflow `deploy-production` disparado por tag `vX.Y.Z` o a mano, protegido por el
+  environment `production` con aprobadores. **Pendiente** de construir.
+- **Por qué no una rama por ambiente**: el merge a la rama de producción crea un commit y un build nuevos, así que
+  producción correría algo que nunca se probó en staging; además los hotfixes hay que regresarlos y las ramas divergen.
+- **Matiz del frontend**: Amplify despliega ramas, no imágenes. Producción seguirá una rama `production` que solo se
+  adelanta (fast-forward) a un commit ya verificado en staging. **Pendiente** de diseñar con producción.
+
+## Vista general
+
+```mermaid
+flowchart LR
+    pr[Pull request] --> ci[ci.yml<br/>checks requeridos]
+    pr -. "si tiene label e2e" .-> e2e[e2e.yml<br/>informativo]
+    pr -. "si toca infra/**" .-> infra[infra.yml<br/>fmt · validate · tflint]
+    ci -- "verde → merge" --> main[(main)]
+    main --> ci2[ci.yml en main]
+    main --> e2e2[e2e.yml en main<br/>en paralelo, no bloquea]
+    ci2 -- "workflow_run: success" --> cd[deploy-staging.yml]
+    cd --> stg[API staging]
+    main -- "Amplify GitHub App<br/>(no espera a CI)" --> amp[Build de Amplify]
+    amp --> web[Frontend staging]
+```
+
+Hay **dos caminos independientes** desde `main`: la API pasa por CI y `deploy-staging`; el frontend lo construye
+Amplify directamente en cada push a `main`, sin esperar a CI (ver [§5](#5-frontend-amplify)).
+
+## 1. Pull request → `ci.yml`
+
+Corre en cada PR y en cada push a `main`, **sin acceso a AWS**. En un PR, un push nuevo cancela la corrida anterior.
+
+| Job | Qué hace | Notas |
+|---|---|---|
+| `backend` | `make gate-fmt`, `gate-vet`, `gate-build`, `make test` (unit), `gate-sqlc` (diff limpio), `gate-arch` (archguard) | Go según `backend/go.mod` |
+| `backend-integration` | `make test-integration-ci` contra un **Postgres desechable** (service container `postgres:16.16`) | Nunca lee `backend/.env`; usa `DRAFT_TEST_DATABASE_URL` |
+| `frontend` | `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `build` | El build recibe valores de ejemplo (perfil local-preview + placeholders de Cognito/NextAuth); ese build nunca se despliega |
+| `frontend-unit` | `pnpm test --shard=i/5` en una matriz de 5 jobs | ~12.6k tests en ~730 archivos; de ~25–28 min en serie a 3–6.5 min por shard (L13) |
+| `docker-image` | Construye la imagen arm64 del backend sin subirla | Detecta un `Dockerfile` roto antes del merge |
+
+Según el comentario de `ci.yml`, los checks requeridos para mergear son `backend`, `backend-integration`, `frontend`,
+`frontend-unit` (todos los shards) y `docker-image`. La protección de rama se configura en GitHub, no en el repo.
+
+**Postgres fijo en 16.16**: no se usa el tag flotante `16` para que CI cambie de versión solo a propósito. Mantenerlo
+alineado con la versión menor de RDS de staging (motor `16` con actualizaciones menores automáticas). Ver
+[incidente del plan de geo](incidentes-y-lecciones.md#10-test-de-plan-geo-inestable).
+
+### Workflows que no bloquean el deploy
+
+| Workflow | Cuándo corre | Qué hace |
+|---|---|---|
+| `e2e.yml` | Push a `main`; PR con label `e2e`; manual | Playwright con el mock de Cognito (~20+ min, timeout 45). **Informativo** hasta corregir las fallas conocidas de `vacantes.spec`. Sube el reporte si falla. Está fuera de `ci.yml` a propósito (T14). |
+| `infra.yml` | PR o push a `main` que toque `infra/**` | `terraform fmt -check`, `init -backend=false` + `validate` de `bootstrap` y `envs/staging`, `tflint`. Sin credenciales de AWS. |
+
+### Tests inestables (flaky) en CI
+
+Los runners de GitHub son más lentos que una laptop, y eso destapó carreras en tests del frontend que en local siempre
+pasaban: el test afirmaba algo que depende de un efecto (`useEffect`, una promesa resuelta, el pintado de un canvas)
+justo después de que apareció el primer elemento. Se corrigieron en los PR #3 y #4 (primeros casos), #7 (barrido de 13
+aserciones) y #10 (vista previa de PDF). Regla del proyecto:
+
+> Después de `findBy*` o `render`, todo lo que dependa de trabajo disparado por efectos se afirma con
+> `await waitFor(...)`, nunca de inmediato.
+
+Detalle en [incidentes](incidentes-y-lecciones.md#15-carreras-en-tests-del-frontend-en-runners-lentos).
+
+## 2. Merge → `deploy-staging.yml`
+
+Se dispara con `workflow_run` cuando **todo** `ci` termina en `main`. Solo continúa si la corrida de CI fue exitosa,
+vino de un `push` a `main` y del propio repositorio (no de un fork con una rama llamada `main`). También se puede
+lanzar a mano (`workflow_dispatch`). Los deploys nunca corren en paralelo (`concurrency: deploy-staging`, sin cancelar).
+
+El job entra al environment `staging` de GitHub, de donde salen las variables (`AWS_DEPLOY_ROLE_ARN`, `ECR_REPOSITORY`,
+`ECS_CLUSTER`, `ECS_SERVICE`, `ECS_TASK_FAMILY`, `ECS_CONTAINER_NAME`, `ECS_SUBNETS`, `ECS_SECURITY_GROUPS`,
+`ECS_ASSIGN_PUBLIC_IP`, `API_BASE_URL`, `AWS_REGION`).
+
+| # | Paso | Qué pasa | Si falla |
+|---|---|---|---|
+| 1 | Resolver commit y tag | Toma el SHA de la corrida de CI (o el de la rama); si se pasó `image_tag`, usa ese y **no construye**. Valida que el tag sea un SHA hexadecimal de 7–40 caracteres. | Termina sin tocar AWS |
+| 2 | Checkout | Del SHA resuelto | — |
+| 3 | Credenciales | `configure-aws-credentials` asume `gha-deploy-staging` por OIDC | Revisar trust del rol / environment |
+| 4 | Login a ECR | `amazon-ecr-login` | — |
+| 5 | Build y push | `buildx` arm64, push a `ECR:<sha>`, caché de GitHub Actions | Nada cambió en ECS |
+| 6 | Registrar task definition | Comprueba que la imagen exista en ECR, copia la última revisión de la familia, cambia solo la imagen y registra una revisión nueva | Nada cambió en el servicio |
+| 7 | Migraciones | `run-task` one-off con la revisión nueva y comando `/app/migrate up`; espera a que pare y exige exit code `0` | **El deploy se detiene**; el servicio sigue con la versión anterior |
+| 8 | Deploy del servicio | `update-service` con la revisión nueva; espera `services-stable`; verifica que la revisión PRIMARY sea la nueva | Si el circuit breaker revirtió, el paso falla aunque el servicio esté estable |
+| 9 | Smoke test | `GET $API_BASE_URL/readyz` hasta 10 intentos, cada 6 s | Falla el workflow; revisar logs |
+
+Orden deliberado: **migrar antes de cambiar el código**. Por eso cada migración debe ser compatible con la versión
+que todavía está corriendo (ver abajo).
+
+### Si CI falla en `main`
+
+Si la corrida de `ci` en `main` falla (por ejemplo, un test inestable), `deploy-staging` se omite: la API se queda en
+la versión anterior aunque el merge ya esté hecho. Opciones:
+
+- **Re-run del job fallido** (*Actions → ci → la corrida → Re-run failed jobs*). Cuando la corrida termina en verde,
+  `workflow_run` dispara `deploy-staging` **solo**, con el SHA de esa corrida. Sirve si la falla fue de un test
+  inestable o de la infraestructura del runner; si el test está roto de verdad, corregirlo en un PR nuevo.
+- **Deploy manual** (`workflow_dispatch`) cuando todos los checks requeridos ya pasaron y lo que falta no bloquea
+  (así se hizo el primer deploy, L15). Ver [runbooks → deploy manual](runbooks.md#deploy-manual).
+
+Para saber si un merge llegó a staging: *Actions → deploy-staging* debe tener una corrida exitosa con ese SHA.
+
+## 3. Rollback
+
+El rollback es **volver a desplegar una imagen anterior**; el esquema de la BD no retrocede.
+
+1. Elegir el SHA bueno (de la lista de commits de `main` o de las imágenes en ECR; ECR conserva las últimas 30).
+2. Lanzar `deploy-staging` a mano en `main` con `image_tag=<sha>` (comandos en
+   [runbooks → rollback](runbooks.md#rollback)).
+3. El workflow se salta el build, registra una revisión con esa imagen, corre `migrate up` de **esa** imagen (no tiene
+   migraciones nuevas que aplicar) y actualiza el servicio.
+
+Además, ECS revierte solo si las tareas nuevas no pasan el health check (circuit breaker con `rollback = true`).
+
+> Aún no se ha hecho un rollback real en staging. La primera vez, confirmar en el log del paso de migraciones que
+> `migrate up` del binario anterior termina con exit `0` frente a un esquema más nuevo.
+
+## 4. Política de migraciones (expand/contract)
+
+| Regla | Por qué |
+|---|---|
+| Toda migración debe funcionar con la **versión de la API que ya corre** | El paso 7 corre antes del 8, y un rollback usa el esquema nuevo con el código viejo |
+| Cambios destructivos en **dos releases**: (1) *expand* — agregar columna/tabla nullable, el código escribe en ambas o deja de leer la vieja; (2) *contract* — borrar, en un release posterior, cuando ninguna versión en ejecución la use | Evita romper la versión anterior durante el deploy o el rollback |
+| `goose down` **no** se usa en ambientes desplegados; los errores se corrigen con una migración nueva hacia adelante | El esquema solo avanza |
+| Las migraciones semilla ya existentes (p. ej. `00008_jobs_seed.sql`) se quedan; los datos de prueba de staging vienen de un seeder manual, nunca de migraciones nuevas | Staging no debe depender de datos metidos por migración |
+| Antes de una migración riesgosa, **snapshot manual de RDS** | [Runbook](runbooks.md#snapshot-de-rds-antes-de-una-migración-riesgosa) |
+
+**Pendiente** (diseño §8): el checklist corto en `backend/db/migrations/README.md` y en una plantilla de PR todavía no
+existe en el repositorio.
+
+## 5. Frontend (Amplify)
+
+El frontend no pasa por `deploy-staging`. La app de Amplify `d1bx36059ypj0t` está conectada a GitHub con la Amplify
+GitHub App y tiene **build automático en la rama `main`**: cada push a `main` (es decir, cada merge) dispara un job de
+Amplify que instala dependencias con `pnpm` fijado por corepack, escribe las variables en `.env.production`, corre
+`pnpm build` y publica en `https://app.staging.peopleflow.tech`.
+
+| Diferencia con la API | Consecuencia |
+|---|---|
+| Amplify **no espera a CI** | Un PR que se mergea con CI en rojo igual se publica en el frontend. **Regla: solo mergear PRs con CI en verde.** |
+| Amplify **no** usa imágenes | No hay "build once, deploy many" para el frontend; producción seguirá una rama propia (§estrategia de ramas). |
+| Las variables se leen **al construir** | Cambiar una variable de Amplify exige un build nuevo (`start-job`). |
+| Orden con la API | No está garantizado: el frontend puede publicarse antes que la API nueva. Si un cambio de UI depende de un endpoint nuevo, mergear primero el cambio de API (compatible) y después el de UI. |
+
+El rol de deploy puede `amplify:StartJob` solo sobre esa app y rama, por si más adelante se decide disparar el build
+desde el workflow después del deploy de la API (orden API primero). Hoy no se usa.
+
+Cómo seguir un build: [runbooks → builds de Amplify](runbooks.md#seguir-un-build-de-amplify).
+
+**Primer cambio de UI por el flujo completo**: el rediseño móvil de la landing (PR #9, merge `3e385d8f`) pasó por PR
+→ CI → merge → build de Amplify sin intervención manual.
