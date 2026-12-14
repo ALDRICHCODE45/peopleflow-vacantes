@@ -212,3 +212,10 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
 - **L26** (user, 2026-12-14) «Si, implementalo pero igualmente es muy seguro que haya correcciones en el sitio ya
   implementado.» → direction 02 (`design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html`) is the chosen
   artboard; 01 is an alternative. Corrections on the implemented site are expected.
+- **L27** T6a done (b4d5f4f6): Astro 7.5.1 static site in `marketing/` (Geist + Geist Mono self-hosted, tokens, dark
+  default + persisted toggle, header/panel/mobile menu/footer, validated PUBLIC_ URLs, three skeleton pages, logo
+  re-exported to ~5.7 KB, favicon); tests 53/53, astro check 0, build OK (dist 248 KB). Needs Node ≥ 22.23.4.
+  `.env.example` blocked by the harness policy: variables documented in marketing/README.md. Parent decisions on the
+  worker's open questions: staging gets `noindex` (derived from a PUBLIC_NOINDEX flag defaulting to true unless the site
+  URL is the production root); a production build (`astro build`) fails when a URL variable is unset — staging fallbacks
+  only in `astro dev`; `/talento` keeps talento's own legal pages (L8), the other pages link the app's legal drafts.
