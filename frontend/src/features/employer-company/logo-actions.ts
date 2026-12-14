@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { getSite } from "@/features/company-site/api/client";
 import { removeCompanyLogo, setCompanyLogo, type CompanyLogo } from "./api/logo-client";
 import { reference, status, unavailable } from "./company-write";
 import type { CompanyUnavailable, Reference } from "./actions";
@@ -53,4 +54,17 @@ export async function removeCompanyLogoAction(): Promise<RemoveCompanyLogoState>
     if (status(result) === 403) return { kind: "forbidden", reference: ref };
     return unavailable(result);
   } catch { return unavailable(); }
+}
+
+/**
+ * Whether the careers site is published, for the «Quitar logo» confirmation (removing keeps a published site online but blocks
+ * publishing again). Only the boolean crosses back; `null` when it could not be read (the copy then covers both cases).
+ */
+export async function loadSitePublishedAction(): Promise<boolean | null> {
+  try {
+    const token = await getActionAccessToken();
+    if (!token?.trim()) return null;
+    const result = await getSite(token);
+    return result.kind === "success" ? result.data.published !== null : null;
+  } catch { return null; }
 }

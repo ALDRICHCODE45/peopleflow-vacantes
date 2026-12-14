@@ -38,4 +38,25 @@ describe("public site read schema v2", () => {
     expect(parsed.site.blocks[0]).not.toHaveProperty("style");
     expect(Object.keys(parsed.site.blocks[0].content)).toEqual(["title", "subtitle", "cover"]);
   });
+  it("reads areas blocks with and without the manual source (L6: before any document has them)", () => {
+    const fixture = publishedFixture();
+    const site = structuredClone(fixture.site) as unknown as { blocks: Record<string, unknown>[] };
+    const areas = (content: Record<string, unknown>) => ({ id: crypto.randomUUID(), type: "areas", variant: "icon_cards", hidden: false, content: { title: "Áreas", intro: null, overrides: [], ...content }, style: DEFAULT_SECTION_STYLE });
+    site.blocks.push(areas({}), areas({ source: null }), areas({ source: "vacancies", items: [] }), areas({ source: "manual", items: [{ key: "product", description: "Definimos qué construimos", icon: "rocket", photo: null }] }));
+    const parsed = publicSiteSchemaV2.parse({ ...fixture, site });
+    const contents = parsed.site.blocks.slice(2).map(block => block.content);
+    expect(contents[0]).not.toHaveProperty("source");
+    expect(contents[1]).toHaveProperty("source", null);
+    expect(contents[3]).toMatchObject({ source: "manual", items: [{ key: "product", description: "Definimos qué construimos", icon: "rocket", photo: null }] });
+  });
+});
+
+describe("public company logo", () => {
+  it("a removed logo (logo_url: null) or an absent one keeps the published site readable", () => {
+    const fixture = publishedFixture();
+    expect(publicSiteSchemaV2.parse({ ...fixture, company: { ...fixture.company, logo_url: null } }).company.logo_url).toBeNull();
+    expect(publicSiteSchema.parse({ ...fixture, company: { ...fixture.company, logo_url: null } }).company.logo_url).toBeNull();
+    const { logo_url: _absent, ...company } = fixture.company; void _absent;
+    expect(publicSiteSchemaV2.parse({ ...fixture, company }).company.logo_url).toBeNull();
+  });
 });

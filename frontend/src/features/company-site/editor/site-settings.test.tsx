@@ -154,3 +154,18 @@ it("shows profile identity and links to the real company settings route", () => 
   expect(within(summary).getByRole("link", { name: /Editar en Configuración de la empresa/ })).toHaveAttribute("href", "/empresa/configuracion");
   expect(screen.getByText(/la dirección anterior redirige/i)).toBeVisible();
 });
+it("company data falls back to the initial when the logo was removed (logo_url: null)", () => {
+  render(<SiteSettings draft={defaultSiteDraft()} company={{ ...publishedFixture().company, logo_url: null }} onSlug={vi.fn()} onSeo={vi.fn()} />);
+  const region = screen.getByRole("region", { name: "Datos de la empresa" });
+  expect(region.querySelector("img")).toBeNull();
+  expect(within(region).getByText("N")).toBeVisible();
+  expect(region.querySelector("[data-company-logo-tile]")).toHaveAttribute("data-size", "header");
+});
+it("company data shows the logo whole in the shared square tile (L11)", () => {
+  vi.stubGlobal("Image", class { complete = true; naturalWidth = 1; });
+  render(<SiteSettings draft={defaultSiteDraft()} company={publishedFixture().company} onSlug={vi.fn()} onSeo={vi.fn()} />);
+  const region = screen.getByRole("region", { name: "Datos de la empresa" });
+  const image = within(region).getByRole("img", { name: "Logo de Nexo" });
+  expect(image).toHaveClass("object-contain", "bg-white");
+  expect(image.closest("[data-company-logo-tile]")!.className).not.toMatch(/rounded-full/);
+});

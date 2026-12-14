@@ -13,7 +13,10 @@ vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "editorial" })
  * default — must keep producing byte-identical public and editor markup.
  * Re-pinned once (2026-11-25, T4): the list-variant job dividers moved from a <Separator> inside
  * role=list to each item's border (axe aria-required-children) — hero/photo (full page), jobs/list
- * and jobs/by_area. Headings are untouched: the v2 display weight applies to v2 layouts only. */
+ * and jobs/by_area. Headings are untouched: the v2 display weight applies to v2 layouts only.
+ * Re-pinned (2026-12-13, site-areas-and-logo-ui T8): the careers header logo tile shows the logo at its natural aspect
+ * (`data-shape="auto"`, an aspect-ratio style) — hero/photo (full page) only. Again (T8b, L16): the header brand group may
+ * shrink on phones and the name wraps to two lines (classes and `title`) — hero/photo (full page) only. */
 const image = { media_id: mediaId };
 const content: Record<BlockType, unknown> = {
   hero: { title: "Nuestro siguiente capítulo", subtitle: "Creamos juntos", cover: image },

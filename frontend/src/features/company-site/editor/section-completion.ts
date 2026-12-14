@@ -1,5 +1,5 @@
 import { deriveDraftDescriptionPlain } from "@/features/jobs/drafts/rich/plain";
-import { HERO_COLLAGE_MIN_TO_PUBLISH, type SiteBlockV2 } from "../model";
+import { areaSource, HERO_COLLAGE_MIN_TO_PUBLISH, type SiteBlockV2 } from "../model";
 import type { PropertyGroupId } from "./property-groups";
 
 /** Where a missing part is edited: the properties group, a `data-complete-target` in it and,
@@ -41,7 +41,11 @@ function missingContentPart(block: SiteBlockV2, blocks: readonly SiteBlockV2[]):
     case "jobs": return null;
     case "story": return present(deriveDraftDescriptionPlain(block.content.body)) ? null : content("story-body", "Falta: el texto de la historia");
     case "video": return block.content.video ? null : content("video", "Falta: el enlace del video");
-    case "closing": case "areas": case "talent_cta": return present(block.content.title) ? null : content("title", "Falta: el título");
+    case "areas":
+      if (!present(block.content.title)) return content("title", "Falta: el título");
+      // Manual areas publish with at least one (same rule as publishIssuesV2).
+      return areaSource(block.content) === "manual" && !block.content.items?.length ? content("items-add", "Falta: al menos 1 área") : null;
+    case "closing": case "talent_cta": return present(block.content.title) ? null : content("title", "Falta: el título");
     default: {
       const rule = LISTS[block.type]!;
       const items = block.content.items as never[];

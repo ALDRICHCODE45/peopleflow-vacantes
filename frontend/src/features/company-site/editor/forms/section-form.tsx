@@ -17,6 +17,6 @@ export type FormProps = {
 export function SectionForm(props: FormProps) {
   return <FieldGroup key={props.block.id}>
     {fieldMessage(props.fieldErrors, props.block.id, "") && <FieldError>{fieldMessage(props.fieldErrors, props.block.id, "")}</FieldError>}
-    {"items" in props.block.content ? <CollectionForm {...props} /> : <SimpleForm {...props} />}
+    {"items" in props.block.content && props.block.type !== "areas" ? <CollectionForm {...props} /> : <SimpleForm {...props} />}
   </FieldGroup>;
 }

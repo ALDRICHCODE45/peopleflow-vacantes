@@ -133,6 +133,8 @@ describe("ImageField", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith({ media_id: "new-id" }, uploaded));
     expect(uploadMedia).toHaveBeenCalledWith("cover", expect.any(File));
     expect(cropImage).toHaveBeenCalledOnce();
+    // The crop minimum follows the slot's kind (cover keeps 200 px).
+    expect(vi.mocked(cropImage).mock.calls[0][3]).toBe("cover");
     expect(revoke).toHaveBeenCalledWith("blob:chosen");
   });
   it("shows upload state, returned failure and retries the exact cropped file", async () => {

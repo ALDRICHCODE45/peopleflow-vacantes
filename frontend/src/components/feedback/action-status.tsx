@@ -40,8 +40,11 @@ export function ActionStatus({ id, tone, text, action }: {
   const Icon = tones[tone].icon;
   return (
     <div id={id} role="status" className={cn("flex flex-wrap items-center gap-2 text-sm", tones[tone].color)}>
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <span>{text}</span>
+      {/* Icon and text wrap together, so a long text never leaves the icon alone on its own line. */}
+      <span className="flex min-w-0 items-start gap-2">
+        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>{text}</span>
+      </span>
       {action}
     </div>
   );

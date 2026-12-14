@@ -9,14 +9,14 @@ import { notifyActionResult } from "@/components/feedback/notify";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Spinner } from "@/components/ui/spinner";
 import { loadSiteAction, publishSiteAction, unpublishSiteAction } from "../api/actions";
 import type { SiteResult, SiteState } from "../api/model";
 import type { AutosaveController } from "../autosave";
 import { useAutosave } from "../use-autosave";
-import { publishIssuesV2, type PublishIssueV2, type SiteBlockV2 as SiteBlock } from "../model";
+import { areaSource, publishIssuesV2, type PublishIssueV2, type SiteBlockV2 as SiteBlock } from "../model";
 import { BLOCK_LIBRARY_V2 as BLOCK_LIBRARY } from "../defaults";
 import { validateSlug } from "../slug";
 import { canPublish, RECRUITER_PUBLISH_REASON } from "../permissions";
@@ -26,8 +26,18 @@ export type PublicationTarget = { tab: "sections" | "settings"; blockId?: string
 type Props = { controller: AutosaveController; role: string; companyKnown?: boolean; company: { name: string; logo_url: string | null }; published: SiteState["published"]; onState: (state: SiteState) => void; onNavigate: (target: PublicationTarget) => void; onConflict: (current: SiteState) => void };
 /** Client checks and the server checklist share codes; a server issue may omit its field. */
 type PublishIssue = { code: PublishIssueV2["code"]; field: string | null };
-type ChecklistItem = { issue: PublishIssue; label: string; blockId?: string };
+type ChecklistItem = { issue: PublishIssue; label: string; description?: string; blockId?: string };
 type Notice = { tone: "success" | "error" | "warning"; text: string };
+/** What a checklist row says. A titled manual «Áreas de trabajo» without areas names its two ways
+ * out (design careers-areas-source/01, D6); other incomplete sections keep «Completa …». */
+export function checklistCopy(issue: PublishIssue, block: SiteBlock | undefined): { label: string; description?: string } {
+  if (issue.code === "block_incomplete" && block?.type === "areas" && areaSource(block.content) === "manual" && block.content.title?.trim() && !block.content.items?.length) {
+    return { label: BLOCK_LIBRARY[block.type].label, description: "Agrega al menos un área o toma las áreas de tus vacantes." };
+  }
+  if (issue.code === "block_incomplete" && block) return { label: `Completa ${BLOCK_LIBRARY[block.type].label}` };
+  if (issue.code === "style_image_missing" && block) return { label: `Sube la imagen de fondo de ${BLOCK_LIBRARY[block.type].label}` };
+  return { label: ISSUE_LABELS[issue.code] };
+}
 const ISSUE_LABELS: Record<PublishIssue["code"], string> = {
   slug_missing: "Elige la dirección pública", hero_title_missing: "Agrega el título de la portada",
   no_content_block: "Agrega al menos una sección de contenido", block_incomplete: "Completa esta sección",
@@ -72,9 +82,7 @@ export function SitePublication({ controller, role, company, companyKnown = true
     setChecklist(issues.map(issue => {
       const match = /^blocks\[(\d+)\]/.exec(issue.field ?? "");
       const block = match ? blocks[Number(match[1])] : undefined;
-      const label = issue.code === "block_incomplete" && block ? `Completa ${BLOCK_LIBRARY[block.type].label}`
-        : issue.code === "style_image_missing" && block ? `Sube la imagen de fondo de ${BLOCK_LIBRARY[block.type].label}` : ISSUE_LABELS[issue.code];
-      return { issue, label, blockId: block?.id };
+      return { issue, ...checklistCopy(issue, block), blockId: block?.id };
     }));
   }
   async function savedVersion() {
@@ -186,8 +194,8 @@ export function SitePublication({ controller, role, company, companyKnown = true
       {owner ? <Button ref={publishButton} className="min-h-10" onClick={() => void prepare()} disabled={pending || Boolean(uncertain)} aria-busy={pending} aria-describedby="publication-status">{pending ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Upload aria-hidden="true" data-icon="inline-start" />}{pending ? "Preparando…" : "Publicar"}</Button> : <Tooltip><TooltipTrigger render={<span tabIndex={0} aria-label="Solo la persona dueña de la empresa puede publicar" className="inline-flex rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30" />}><Button disabled className="min-h-10"><Upload aria-hidden="true" data-icon="inline-start" />Publicar</Button></TooltipTrigger><TooltipContent>Solo la persona dueña de la empresa puede publicar</TooltipContent></Tooltip>}
       {owner && <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-10" aria-label="Acciones de publicación" disabled={pending || Boolean(uncertain)} />}><Ellipsis aria-hidden="true" /></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuGroup><DropdownMenuItem className="min-h-10" disabled={!published} onClick={() => { setNotice(null); setUnpublish(true); }}><EyeOff aria-hidden="true" />Despublicar</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent></DropdownMenu>}
     </ActionBar>
-    <Dialog open={checklist !== null} onOpenChange={open => { if (!open) setChecklist(null); }}><DialogContent initialFocus={checklistHeading} finalFocus={publishButton} className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto]"><DialogHeader className="pr-8"><DialogTitle ref={checklistHeading} tabIndex={-1}>Antes de publicar</DialogTitle><DialogDescription>Completa estos requisitos. Tu borrador está guardado y aún no es público.</DialogDescription></DialogHeader>
-      <ItemGroup className="min-h-0 overflow-y-auto">{checklist?.map(({ issue, label, blockId }, index) => <Item key={`${issue.code}-${index}`} size="sm"><ItemContent><ItemTitle>{label}</ItemTitle></ItemContent><ItemActions>{issue.code === "company_logo_missing" || issue.code === "company_name_missing" ? <Button nativeButton={false} role="link" variant="outline" className="min-h-10" render={<Link href={issue.code === "company_logo_missing" ? COMPANY_LOGO_SETTINGS_HREF : COMPANY_SETTINGS_HREF} />}>Configuración de la empresa</Button> : <Button variant="ghost" className="min-h-10" aria-label={`Ir a la sección: ${label}`} onClick={() => { setChecklist(null); onNavigate(issue.code === "slug_missing" ? { tab: "settings" } : { tab: "sections", ...(blockId ? { blockId } : { library: true }) }); }}>Ir a la sección<ArrowRight aria-hidden="true" data-icon="inline-end" /></Button>}</ItemActions></Item>)}</ItemGroup>
+    <Dialog open={checklist !== null} onOpenChange={open => { if (!open) setChecklist(null); }}><DialogContent initialFocus={checklistHeading} finalFocus={publishButton} className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto]"><DialogHeader className="pr-8"><DialogTitle ref={checklistHeading} tabIndex={-1}>Antes de publicar</DialogTitle><DialogDescription>{published ? "Completa estos requisitos para publicar tus cambios. Tu borrador está guardado; tu sitio sigue en línea con la versión publicada." : "Completa estos requisitos. Tu borrador está guardado y aún no es público."}</DialogDescription></DialogHeader>
+      <ItemGroup className="min-h-0 overflow-y-auto">{checklist?.map(({ issue, label, description, blockId }, index) => <Item key={`${issue.code}-${index}`} size="sm"><ItemContent><ItemTitle>{label}</ItemTitle>{description && <ItemDescription className="line-clamp-none">{description}</ItemDescription>}</ItemContent><ItemActions>{issue.code === "company_logo_missing" || issue.code === "company_name_missing" ? <Button nativeButton={false} role="link" variant="outline" className="min-h-10" render={<Link href={issue.code === "company_logo_missing" ? COMPANY_LOGO_SETTINGS_HREF : COMPANY_SETTINGS_HREF} />}>Configuración de la empresa</Button> : <Button variant="ghost" className="min-h-10" aria-label={`Ir a la sección: ${label}`} onClick={() => { setChecklist(null); onNavigate(issue.code === "slug_missing" ? { tab: "settings" } : { tab: "sections", ...(blockId ? { blockId } : { library: true }) }); }}>Ir a la sección<ArrowRight aria-hidden="true" data-icon="inline-end" /></Button>}</ItemActions></Item>)}</ItemGroup>
       <DialogFooter><ActionBar status={null}><DialogClose render={<Button variant="outline" className="min-h-10" />}>Volver al editor</DialogClose></ActionBar></DialogFooter>
     </DialogContent></Dialog>
     <ConfirmActionDialog open={confirmation !== null} onOpenChange={open => { if (!open) setConfirmation(null); }} finalFocus={() => checklist ? false : publishButton.current ?? true} icon={Upload} title="¿Publicar tu sitio?" description={`Quienes visiten /empresas/${confirmation?.slug ?? ""} verán esta versión del sitio y las vacantes publicadas de tu empresa. La versión pública anterior será reemplazada.`} confirmLabel="Publicar sitio" pendingLabel="Publicando…" pending={pending} confirmDisabled={Boolean(uncertain)} onConfirm={() => void publish()}>

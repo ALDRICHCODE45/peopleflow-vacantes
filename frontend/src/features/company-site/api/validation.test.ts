@@ -50,3 +50,21 @@ it("maps area overrides per item, including duplicate keys", () => {
   expect(issuesOf(v2Draft({}, [areas([{ key: PROFESSIONAL_AREAS[0], icon: null, photo: null }])]), true))
     .toEqual([{ field: "blocks[2].content.overrides[0].icon", code: "required" }]);
 });
+it("maps manual areas to the item field, the list, the source and the overrides (L7 paths)", () => {
+  const id = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d12";
+  const areas = (content: Record<string, unknown>) => ({ id, type: "areas", variant: "icon_cards", hidden: false, content: { title: null, intro: null, overrides: [], ...content } });
+  const item = (key: string, patch: Record<string, unknown> = {}) => ({ key, description: null, icon: "heart", photo: null, ...patch });
+  expect(issuesOf(v2Draft({}, [areas({ source: "manual", items: [item("product", { description: "x".repeat(161) })] })]), true))
+    .toEqual([{ field: "blocks[2].content.items[0].description", code: "too_long" }]);
+  expect(issuesOf(v2Draft({}, [areas({ source: "vacancies", items: [item("product")] })]), true))
+    .toEqual([{ field: "blocks[2].content.items", code: "not_allowed" }]);
+  expect(issuesOf(v2Draft({}, [areas({ source: "manual", items: [], overrides: [{ key: "product", icon: "heart", photo: null }] })]), true))
+    .toEqual([{ field: "blocks[2].content.overrides", code: "not_allowed" }]);
+  expect(issuesOf(v2Draft({}, [areas({ source: "Manual" })]), true))
+    .toEqual([{ field: "blocks[2].content.source", code: "invalid" }]);
+});
+it("a null manual area maps to required on its item, like the backend", () => {
+  const id = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d12";
+  const areas = { id, type: "areas", variant: "icon_cards", hidden: false, content: { title: null, intro: null, overrides: [], source: "manual", items: [{ key: "product", description: null, icon: "heart", photo: null }, null] } };
+  expect(issuesOf(v2Draft({}, [areas]), true)).toEqual([{ field: "blocks[2].content.items[1]", code: "required" }]);
+});

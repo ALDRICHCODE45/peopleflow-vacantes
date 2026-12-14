@@ -23,7 +23,8 @@ import type { CompanyFieldErrors } from "./validation";
 import { locationReadToValue, locationValueToWrite } from "@/features/geo/model";
 import { OptionalLocationField } from "@/features/geo/optional-location-field";
 import { CompanyLocationDialog } from "./company-location-dialog";
-import { CompanyLogoMark, CompanyLogoSection } from "./company-logo-section";
+import { CompanyLogoTile } from "@/components/brand/company-logo-tile";
+import { CompanyLogoSection } from "./company-logo-section";
 import type { CompanyLogo } from "./api/logo-client";
 import type { Company, CompanyEditor, Membership } from "./api/company-client";
 import { cn } from "@/lib/utils";
@@ -89,7 +90,7 @@ function CompanyStrip({ company, role, industryLabel, onAdopt }: { company: Comp
     <section aria-label="Tu empresa">
       <Card className="grid grid-cols-2 items-start gap-x-6 gap-y-4 py-4 max-md:px-4 md:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
         <div className="col-span-2 flex min-w-0 items-center gap-3 md:contents">
-          <CompanyLogoMark name={company.name} logoUrl={company.logo_url} alt={`Logo de ${company.name}`} className="size-12 rounded-xl text-[15px] md:self-center" />
+          <CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="list" shape="auto" className="text-[15px] md:self-center" />
           <div className="flex min-w-0 flex-col items-start gap-1 md:self-center">
             <h2 className="font-heading text-lg leading-6 font-semibold [overflow-wrap:anywhere]">{company.name}</h2>
             <Badge variant={status.variant} dot>{status.label}</Badge>
@@ -252,7 +253,7 @@ export function CompanySection({ children }: { children?: (membership: { role: M
       <div className="flex flex-col gap-6">
         {result?.kind === "created" && <div className="sr-only"><ActionStatus id="company-action-status" tone="success" text="Empresa creada" /></div>}
         <CompanyStrip company={state.company} role={state.role} industryLabel={state.industryLabel} onAdopt={adopt} />
-        {state.role === "owner" && <CompanyLogoSection company={state.company} onSaved={adoptLogo} onRemoved={removeLogo} />}
+        <CompanyLogoSection company={state.company} readOnly={state.role !== "owner"} onSaved={adoptLogo} onRemoved={removeLogo} />
         {children?.({ role: state.role, company: state.company })}
       </div>
     );

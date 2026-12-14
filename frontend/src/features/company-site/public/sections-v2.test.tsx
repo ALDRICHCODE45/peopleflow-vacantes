@@ -397,6 +397,63 @@ describe("new section types", () => {
     expect(within(jobsSection).getByText("3 vacantes")).toBeVisible();
     expect(within(element).getByRole("button", { name: /Logística y transporte/ })).toHaveAttribute("aria-pressed", "false");
   });
+  it.each(["icon_cards", "photo_cards"])("manual areas %s render in order with description and «Sin vacantes por ahora», and still filter by key", variant => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const items = [
+      { key: "product", description: "Definimos qué construimos", icon: "gem", photo: null },
+      { key: "logistics_transport", description: null, icon: null, photo: image },
+    ];
+    const container = draw(site(block("areas", { variant, content: { title: "Encuentra tu lugar", source: "manual", items } })), [job(1, { professional_area: "logistics_transport" }), job(2, { professional_area: "healthcare" })]);
+    const element = section(container);
+    const cards = within(element).getAllByRole("button");
+    expect(cards.map(card => card.textContent)).toEqual([expect.stringContaining("Producto"), expect.stringContaining("Logística y transporte")]);
+    expect(cards[0]).toHaveTextContent("Definimos qué construimos");
+    expect(cards[0]).toHaveTextContent("Sin vacantes por ahora");
+    expect(cards[1]).toHaveTextContent("1 vacante");
+    const jobsSection = container.querySelector<HTMLElement>('section[data-block-type="jobs"]')!;
+    fireEvent.click(cards[1]);
+    expect(cards[1]).toHaveAttribute("aria-pressed", "true");
+    expect(within(jobsSection).getByRole("button", { name: "Quitar filtro Área: Logística y transporte" })).toBeVisible();
+    expect(within(jobsSection).queryByText("Vacante 2")).toBeNull();
+  });
+  it("photo cards never stack text over the icon: without a photo the icon sits in the flow, and cards grow with their description", () => {
+    const description = "Cuidamos la experiencia de cada persona, desde su primera entrevista hasta su crecimiento, con programas todo el año.";
+    const items = [{ key: "human_resources", description, icon: "users", photo: null }, { key: "legal", description, icon: null, photo: image }];
+    for (const editor of [false, true]) {
+      const element = section(draw(site(block("areas", { variant: "photo_cards", content: { title: "Áreas", source: "manual", items } })), [], editor));
+      const [plain, photo] = within(element).getAllByRole("button", { name: /Recursos humanos|Legal/ });
+      // Same in light and dark palettes: the copy uses the site's foreground tokens, never a fixed colour.
+      expect(plain.querySelector("[data-area-icon]")).not.toBeNull();
+      expect(plain.querySelector("[data-photo-placeholder] svg.lucide-users")).toBeNull();
+      expect(plain.querySelector("[data-area-description]")).toHaveClass("text-muted-foreground");
+      expect(photo).toHaveAttribute("data-site-surface", "scrim");
+      expect(photo.querySelector("[data-area-icon]")).toBeNull();
+      expect(photo.querySelector("[data-area-description]")).not.toHaveClass("text-muted-foreground");
+      // A fixed 4/3 box squashed the icon (48 × 41) and cut the description mid-line (walkthrough L14 bug 3). 4/3 is now only a
+      // floor (a ratio spacer in the same grid cell), the card stretches with its row and its content never shrinks: the icon stays
+      // 48 × 48 and the description ends on a whole line, clamped with an ellipsis.
+      for (const card of [plain, photo]) {
+        expect(card).not.toHaveClass("aspect-4/3");
+        expect(card).toHaveClass("grid", "h-full");
+        // One column that may shrink below its content's min-content: without it the text column ran past the right padding
+        // (61 px in the 232 px editor preview, 17 px at 1440; L16) and descriptions were cut sideways.
+        expect(card).toHaveClass("grid-cols-[minmax(0,1fr)]");
+        const ratio = card.querySelector("[data-area-ratio]")!;
+        expect(ratio).toHaveClass("aspect-4/3", "col-start-1", "row-start-1");
+        const content = card.querySelector("[data-area-content]")!;
+        expect(content).toHaveClass("col-start-1", "row-start-1", "*:shrink-0");
+        expect(content.querySelector("[data-area-description]")).toHaveClass("line-clamp-4");
+      }
+      expect(plain.querySelector("[data-area-icon]")).toHaveClass("size-12", "shrink-0");
+      if (editor) expect(plain.querySelector("[data-photo-placeholder]")).toHaveTextContent("Agrega una foto");
+      cleanup();
+    }
+  });
+  it("manual areas show on the public page even without any published vacancy; an empty manual list is omitted", () => {
+    const manual = (items: unknown[]) => block("areas", { content: { title: "Encuentra tu lugar", source: "manual", items } });
+    expect(section(draw(site(manual([{ key: "legal", description: null, icon: "scale", photo: null }])), []))).toHaveTextContent("Sin vacantes por ahora");
+    expect(section(draw(site(manual([])), []))).toBeNull();
+  });
   it("without an areas section the vacancy list shows no area chip (legacy pages unchanged)", () => {
     const container = draw(site(), [job(1, { professional_area: "logistics_transport" })]);
     expect(container.querySelector("[data-area-chips]")).toBeNull();
