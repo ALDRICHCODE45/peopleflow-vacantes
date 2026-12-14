@@ -256,21 +256,114 @@ a{color:inherit}
 .job .date{font-size:13px;color:rgb(var(--pf-muted))}
 .build-flag{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
 
-/* ===== Talento bento ===== */
-.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
-.tile{position:relative;overflow:hidden;padding:26px;display:grid;gap:8px;align-content:start}
-.tile h3{font-size:19px;font-weight:650;letter-spacing:-.02em}
-.tile p{font-size:15px;color:rgb(var(--pf-muted))}
-.tile.w2{grid-column:span 2}.tile.w3{grid-column:span 3}.tile.w4{grid-column:span 4}
-.tile .big0{font:650 64px/1 var(--font-display);letter-spacing:-.05em;margin-top:10px}
-.bars{display:grid;gap:8px;margin-top:12px}
-.bars i{display:block;height:8px;border-radius:99px;background:rgb(var(--pf-line))}
-.bars i::after{content:"";display:block;height:100%;width:var(--w);border-radius:inherit;background:linear-gradient(90deg,#8b5cf6,#22d3ee)}
-.locks{display:grid;gap:10px;margin-top:10px}
-.lockrow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid rgb(var(--pf-line));background:rgb(var(--pf-base)/.5)}
-.lockrow b{flex:1;font-weight:600;font-size:15px}
-.lockrow small{font-size:12px;color:rgb(var(--pf-muted))}
-.checklist li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgb(var(--pf-line));font-size:14px}
+/* ===== /talento «Cómo funciona» bento — PeopleFlow node language ===== */
+.tb-sec{position:relative;isolation:isolate;overflow:hidden}
+.tb-sec>.aurora{height:100%;top:8%;opacity:.7;-webkit-mask-image:radial-gradient(70% 60% at 50% 45%,#000 30%,transparent 80%);mask-image:radial-gradient(70% 60% at 50% 45%,#000 30%,transparent 80%)}
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:20px}
+.tb{--acc:var(--pf-brand);position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-rows:auto 1fr;gap:20px;padding:28px;border-radius:var(--r-3xl);border:1px solid transparent;
+  background:linear-gradient(rgb(var(--pf-surface)/.78),rgb(var(--pf-surface)/.78)) padding-box,linear-gradient(140deg,rgb(var(--acc)/.6),rgb(var(--pf-line)) 38%,rgb(var(--pf-line)) 64%,rgb(var(--acc2,var(--acc))/.45)) border-box;
+  backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgb(var(--pf-overlay)/.05),0 24px 60px -36px rgb(var(--acc)/.55)}
+.tb::before{content:"";position:absolute;z-index:-1;width:280px;height:280px;border-radius:50%;top:-120px;right:-100px;background:radial-gradient(closest-side,rgb(var(--acc)/.3),transparent 72%);pointer-events:none}
+[data-theme="light"] .tb::before{opacity:.7}
+.tb.w2{grid-column:span 2}.tb.w4{grid-column:span 4}.tb.w6{grid-column:span 6}
+.tb h3{font:650 20px/1.2 var(--font-display);letter-spacing:-.025em}
+.tb p{margin-top:6px;font-size:15px;line-height:1.55;color:rgb(var(--pf-muted))}
+.tb-vis{position:relative;display:grid;align-content:center;gap:16px;min-height:150px}
+/* $0 */
+.tb-zero{position:relative;justify-self:start;font:700 104px/1 var(--font-display);letter-spacing:-.06em;padding:0 8px 6px 0}
+.tb-zero::before{content:"";position:absolute;z-index:-1;inset:10% -20% -10% -20%;border-radius:50%;background:radial-gradient(closest-side,rgb(var(--pf-brand)/.45),rgb(var(--pf-cyan)/.12) 60%,transparent 75%);filter:blur(8px)}
+/* progress bars */
+.tb-bars{display:grid;gap:12px}
+.tb-bar{position:relative;height:10px;border-radius:99px;background:rgb(var(--pf-line));overflow:hidden}
+.tb-bar i{display:block;height:100%;width:var(--w);border-radius:inherit;background:linear-gradient(90deg,#8b5cf6,#22d3ee);transform-origin:left;box-shadow:0 0 12px rgba(34,211,238,.45)}
+.tb-time{justify-self:start;display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:7px 12px;border-radius:12px;border:1px solid rgb(var(--pf-cyan)/.7);background:rgb(var(--pf-surface2)/.9);box-shadow:0 0 0 1px rgba(34,211,238,.35),0 0 20px rgba(34,211,238,.3);font-size:13px;font-weight:600}
+.tb-time svg{width:16px;height:16px;color:var(--pf-text-cyan)}
+/* CV mock */
+.cv{position:relative;padding:14px;border-radius:14px;border:1px solid rgb(var(--pf-line));background:rgb(var(--pf-base)/.6);display:grid;gap:9px}
+.cv-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.cv-head .a{width:28px;height:28px;background:linear-gradient(135deg,#9336ea,#d946ef)}
+.cv-f{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:10px;font-size:11px;color:rgb(var(--pf-muted))}
+.cv-v{height:22px;border-radius:7px;background:rgb(var(--pf-elevated));border:1px solid rgb(var(--pf-line));overflow:hidden;display:flex;align-items:center;padding:0 8px}
+.cv-v i{display:block;height:6px;width:var(--w);border-radius:4px;background:linear-gradient(90deg,rgb(var(--pf-brand)/.55),rgb(var(--pf-cyan)/.45));transform-origin:left}
+.cv-v.fix{border-color:rgb(var(--pf-magenta)/.8);box-shadow:0 0 0 3px rgb(var(--pf-magenta)/.15);font-size:12px;font-weight:600;color:rgb(var(--pf-ink))}
+.cv-v.fix b{font-weight:600}.cv-v.fix em{width:1.5px;height:14px;margin-left:2px;background:currentColor;display:inline-block}
+.cursor{position:absolute;right:22px;top:76px;display:flex;align-items:flex-start;gap:2px;pointer-events:none}
+.cursor svg{width:18px;height:18px;color:#d946ef;filter:drop-shadow(0 2px 4px rgb(0 0 0/.3))}
+.cursor span{margin-top:12px;padding:2px 8px;border-radius:99px;background:rgb(var(--pf-brand));color:#fff;font:700 11px/1.4 var(--font-sans)}
+/* pipeline nodes (Así de simple) */
+.tb-up{display:flex;align-items:center;gap:12px;justify-self:start;padding:10px 14px 10px 10px;border-radius:14px;border:1px solid rgb(var(--pf-line));background:rgb(var(--pf-surface)/.9)}
+.tb-up b{display:block;font-size:14px;font-weight:600}.tb-up small{display:block;font-size:12px;color:rgb(var(--pf-muted))}
+.tb-drop{width:2px;height:22px;margin:-16px 0 -16px 31px;background:linear-gradient(#8b5cf6,#22d3ee)}
+.tb-flow{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr 28px 1fr;align-items:stretch}
+.tb-flow .tb-con{align-self:center}
+.tb-node{position:relative;display:grid;gap:8px;padding:12px;border-radius:12px;border:1px solid rgb(var(--pf-line));background:rgb(var(--pf-surface)/.9);box-shadow:0 14px 24px -16px rgb(0 0 0/.4);font-size:13px;font-weight:600;line-height:1.25}
+.tb-node .dot{width:18px;height:18px}
+.tb-node .count{position:absolute;top:10px;right:10px}
+.tb-node.on{border-color:rgb(var(--pf-cyan)/.7);box-shadow:0 0 0 1.5px rgba(34,211,238,.8),0 0 22px rgba(34,211,238,.35)}
+.tb-node.done{border-color:rgb(var(--pf-grass)/.5)}
+.tb-con{position:relative;height:2px;overflow:hidden;background:repeating-linear-gradient(90deg,#22d3ee 0 6px,transparent 6px 12px);opacity:.85}
+.tb-con i{position:absolute;inset:-3px 0;display:block}
+.tb-con i::after{content:"";position:absolute;right:0;top:0;width:8px;height:8px;border-radius:50%;background:#22d3ee;box-shadow:0 0 10px #22d3ee}
+.tb-con i{transform:translateX(-100%)}
+/* shield + locked toggles */
+.shield{position:relative;justify-self:center;display:grid;place-items:center;width:76px;height:76px;margin-bottom:6px;border-radius:24px;border:1px solid rgb(var(--pf-brand)/.5);background:rgb(var(--pf-brand)/.12);color:var(--pf-text-brand);box-shadow:0 0 34px rgb(var(--pf-brand)/.45)}
+.shield svg{width:38px;height:38px}
+.shield::after{content:"";position:absolute;inset:-8px;border-radius:30px;border:1px solid rgb(var(--pf-brand)/.45);opacity:0}
+.locks{display:grid;gap:10px}
+.lockrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid rgb(var(--pf-line));background:rgb(var(--pf-base)/.55)}
+.lockrow b{flex:1;font-size:14px;font-weight:600}
+.sw{position:relative;flex:none;width:42px;height:24px;border-radius:99px;background:rgb(var(--pf-brand));box-shadow:0 0 14px rgb(var(--pf-brand)/.5)}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw svg{position:absolute;z-index:1;top:7px;right:7px;width:10px;height:10px;color:#9336ea}
+/* icon network */
+.tb.w6{grid-template-columns:minmax(0,300px) 1fr;grid-template-rows:none;align-items:center;gap:32px}
+.net{position:relative;height:180px}
+.net>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.net-n{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:58px;height:58px;border-radius:50%;border:1.5px solid var(--c);background:rgb(var(--pf-surface));color:var(--c);box-shadow:0 0 22px color-mix(in srgb,var(--c) 45%,transparent)}
+.net-n svg{width:24px;height:24px}
+.net-n::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid var(--c);opacity:.35}
+[data-theme="light"] .net-n{color:color-mix(in srgb,var(--c) 70%,#1A1626)}
+/* 390 px bento */
+.m-tb{padding:40px 16px 32px}
+.m-tb .container{padding:0}
+.m-tb .sec-head{margin-bottom:28px;text-align:left}
+.m-tb .h2{font-size:clamp(30px,8.6vw,36px);line-height:1.06}
+.m-tb .lead{font-size:16px;margin-left:0}
+.m-tb .bento{grid-template-columns:1fr;gap:14px}
+.m-tb .tb{grid-column:auto;padding:22px}
+.m-tb .tb.w6{grid-template-columns:1fr;gap:16px}
+.m-tb .tb-vis{min-height:0}
+.m-tb .tb-zero{font-size:84px}
+.m-tb .tb-flow{grid-template-columns:1fr;gap:0}
+.m-tb .tb-con{width:2px;height:18px;margin-left:21px;background:repeating-linear-gradient(180deg,#22d3ee 0 5px,transparent 5px 10px)}
+.m-tb .tb-con i{display:none}
+.m-tb .tb-node{grid-template-columns:auto 1fr;align-items:center}
+.m-tb .tb-node .count{position:static}
+.m-tb .tb-node{grid-template-columns:auto 1fr auto}
+.m-tb .net{height:150px}
+.m-tb .net-n{width:44px;height:44px}.m-tb .net-n svg{width:20px;height:20px}
+@media (prefers-reduced-motion:no-preference){
+  .tb{transition:transform .35s ease,box-shadow .35s ease}
+  .tb:hover{transform:translateY(-4px);box-shadow:inset 0 1px 0 rgb(var(--pf-overlay)/.05),0 28px 60px -28px rgb(var(--acc)/.7)}
+  .tb-zero{animation:pfFloaty 6s ease-in-out infinite}
+  .tb-bar i{animation:tbFill 3.6s cubic-bezier(.22,1,.36,1) infinite}
+  .tb-bar:nth-child(2) i{animation-delay:.25s}.tb-bar:nth-child(3) i{animation-delay:.5s}
+  .cv-v i{animation:tbFill 4.5s cubic-bezier(.22,1,.36,1) infinite}
+  .cv-f:nth-of-type(2) .cv-v i{animation-delay:.3s}.cv-f:nth-of-type(4) .cv-v i{animation-delay:.6s}
+  .cv-v.fix em{animation:tbBlink 1s steps(2) infinite}
+  .cursor{animation:tbCursor 4.5s ease-in-out infinite}
+  .tb-con i{animation:tbTravel 2.4s linear infinite}
+  .tb-node.on::after,.shield::after{content:"";position:absolute;inset:-6px;border-radius:16px;border:1px solid rgba(34,211,238,.7);animation:tbRing 2.6s ease-out infinite}
+  .shield::after{border-radius:30px;border-color:rgb(var(--pf-brand)/.6)}
+  .net-n::after{animation:tbHalo 3s ease-in-out infinite}
+  .net-n:nth-of-type(2)::after{animation-delay:.6s}.net-n:nth-of-type(3)::after{animation-delay:1.2s}.net-n:nth-of-type(4)::after{animation-delay:1.8s}.net-n:nth-of-type(5)::after{animation-delay:2.4s}
+}
+@keyframes tbFill{0%{transform:scaleX(0);opacity:.4}45%,100%{transform:scaleX(1);opacity:1}}
+@keyframes tbBlink{to{opacity:0}}
+@keyframes tbCursor{0%,100%{transform:translate(18px,14px);opacity:0}25%{opacity:1}45%,80%{transform:translate(0,0);opacity:1}}
+@keyframes tbTravel{to{transform:translateX(0)}}
+@keyframes tbRing{0%{transform:scale(.96);opacity:.8}100%{transform:scale(1.12);opacity:0}}
+@keyframes tbHalo{0%,100%{transform:scale(1);opacity:.2}50%{transform:scale(1.15);opacity:.6}}
 .file{display:flex;gap:12px;align-items:center}
 .ext{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgb(var(--pf-brand)/.12);color:var(--pf-text-brand);font:700 11px/1 var(--font-mono)}
 .file b{display:block;font-weight:600;font-size:15px}.file small{font-size:13px;color:rgb(var(--pf-muted))}
@@ -838,7 +931,9 @@ a{color:inherit}
       </div>
     </section>
 
-    <section class="section" id="como" aria-labelledby="como-h">
+    <section class="section tb-sec" id="como" aria-labelledby="como-h">
+      <div class="aurora" data-audience="talent" aria-hidden="true"><i></i><i></i></div>
+      <div class="top-glow" aria-hidden="true"></div>
       <div class="container">
         <div class="sec-head">
           <p class="eyebrow">Cómo funciona</p>
@@ -846,23 +941,70 @@ a{color:inherit}
           <p class="lead">Sin buscar vacante por vacante. Sube tu CV, revisa tus datos y quedas en la base de talento de PeopleFlow. Cuando aparezca una vacante para tu perfil, podrán contactarte.</p>
         </div>
         <div class="bento">
-          <article class="glass tile w2"><h3>Gratis para ti</h3><p>No pagas nada por estar en la base.</p><p class="big0 grad" aria-hidden="true">$0</p></article>
-          <article class="glass tile w2"><h3>Rápido</h3><p>Subes tu CV y revisas tus datos en unos minutos.</p><div class="bars" aria-hidden="true"><i style="--w:100%"></i><i style="--w:72%"></i><i style="--w:40%"></i></div></article>
-          <article class="glass tile w2"><h3>Leemos tu CV por ti</h3><p>Llenamos el formulario con lo que encontramos. Tú corriges lo que haga falta.</p></article>
-          <article class="glass tile w3"><h3>Así de simple</h3><p>Quedas en la base de talento de PeopleFlow.</p>
-            <div class="file" style="margin-top:10px"><span class="ext">PDF</span><span><b>Subiste tu CV</b><small>PDF máximo 5 MB</small></span></div>
-            <ul class="checklist" style="margin-top:6px">
-              <li><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Leemos tus datos</li>
-              <li><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Revisas y corriges</li>
-              <li><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Guardas tu perfil</li>
-              <li><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Listo para reclutadores</li>
-            </ul></article>
-          <article class="glass tile w3"><h3>Tu contacto, protegido</h3><p>Solo lo ven reclutadores de PeopleFlow y de empresas que trabajan con nosotros. Puedes pedir que borremos tus datos.</p>
-            <div class="locks" aria-label="Datos de contacto protegidos">
-              <div class="lockrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><b>Correo</b><small>Solo reclutadores con acceso</small></div>
-              <div class="lockrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><b>Teléfono</b><small>Solo reclutadores con acceso</small></div>
-            </div></article>
-          <article class="glass tile" style="grid-column:span 6;grid-template-columns:auto 1fr;align-items:center;column-gap:24px"><h3>Todos los perfiles cuentan</h3><p>Del almacén a la dirección general.</p></article>
+          <article class="tb w2" style="--acc:var(--pf-brand);--acc2:var(--pf-cyan)">
+            <div><h3>Gratis para ti</h3><p>No pagas nada por estar en la base.</p></div>
+            <div class="tb-vis"><span class="tb-zero grad" aria-hidden="true">$0</span></div>
+          </article>
+          <article class="tb w2" style="--acc:var(--pf-cyan);--acc2:var(--pf-brand)">
+            <div><h3>Rápido</h3><p>Subes tu CV y revisas tus datos en unos minutos.</p></div>
+            <div class="tb-vis" aria-hidden="true">
+              <div class="tb-bars"><div class="tb-bar"><i style="--w:100%"></i></div><div class="tb-bar"><i style="--w:78%"></i></div><div class="tb-bar"><i style="--w:52%"></i></div></div>
+              <span class="tb-time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Unos minutos</span>
+            </div>
+          </article>
+          <article class="tb w2" style="--acc:var(--pf-magenta);--acc2:var(--pf-brand)">
+            <div><h3>Leemos tu CV por ti</h3><p>Llenamos el formulario con lo que encontramos. Tú corriges lo que haga falta.</p></div>
+            <div class="tb-vis" aria-hidden="true">
+              <div class="cv">
+                <div class="cv-head"><span class="a"></span><span class="ln"><i style="--w:110px"></i><i style="--w:70px"></i></span></div>
+                <div class="cv-f"><span>Nombre</span><span class="cv-v"><i style="--w:62%"></i></span></div>
+                <div class="cv-f"><span>Puesto</span><span class="cv-v fix"><b>Jefe de almacén</b><em></em></span></div>
+                <div class="cv-f"><span>Experiencia</span><span class="cv-v"><i style="--w:80%"></i></span></div>
+                <div class="cv-f"><span>Ciudad</span><span class="cv-v"><i style="--w:46%"></i></span></div>
+                <span class="cursor"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l15 9-6.5 1.5L9 19z"/></svg><span>Tú</span></span>
+              </div>
+            </div>
+          </article>
+          <article class="tb w4" style="--acc:var(--pf-grass);--acc2:var(--pf-cyan)">
+            <div><h3>Así de simple</h3><p>Quedas en la base de talento de PeopleFlow.</p></div>
+            <div class="tb-vis" role="img" aria-label="Subiste tu CV, PDF máximo 5 MB. Luego: Leemos tus datos, Revisas y corriges, Guardas tu perfil, Listo para reclutadores">
+              <div class="tb-up" aria-hidden="true"><span class="ext">PDF</span><span><b>Subiste tu CV</b><small>PDF máximo 5 MB</small></span></div>
+              <span class="tb-drop" aria-hidden="true"></span>
+              <div class="tb-flow" aria-hidden="true">
+                <div class="tb-node"><span class="dot" style="--c:#9336ea"></span>Leemos tus datos<span class="count">01</span></div>
+                <span class="tb-con"><i></i></span>
+                <div class="tb-node on"><span class="dot" style="--c:#22d3ee"></span>Revisas y corriges<span class="count cy">02</span></div>
+                <span class="tb-con"><i></i></span>
+                <div class="tb-node"><span class="dot" style="--c:#d946ef"></span>Guardas tu perfil<span class="count">03</span></div>
+                <span class="tb-con"><i></i></span>
+                <div class="tb-node done"><span class="dot" style="--c:#22c55e"></span>Listo para reclutadores<span class="count gr">04</span></div>
+              </div>
+            </div>
+          </article>
+          <article class="tb w2" style="--acc:var(--pf-brand);--acc2:var(--pf-magenta)">
+            <div><h3>Tu contacto, protegido</h3><p>Solo lo ven reclutadores de PeopleFlow y de empresas que trabajan con nosotros. Puedes pedir que borremos tus datos.</p></div>
+            <div class="tb-vis">
+              <span class="shield" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/></svg></span>
+              <div class="locks" role="list" aria-label="Datos de contacto protegidos">
+                <div class="lockrow" role="listitem"><b>Correo</b><span class="sw" aria-label="Protegido" role="img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></div>
+                <div class="lockrow" role="listitem"><b>Teléfono</b><span class="sw" aria-label="Protegido" role="img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></div>
+              </div>
+            </div>
+          </article>
+          <article class="tb w6" style="--acc:var(--pf-cyan);--acc2:var(--pf-brand)">
+            <div><h3>Todos los perfiles cuentan</h3><p>Del almacén a la dirección general.</p></div>
+            <div class="net" role="img" aria-label="Perfiles de almacén, transporte, salud, oficina y dirección, conectados">
+              <svg viewBox="0 0 1000 180" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                <path d="M60 110 C 160 110, 170 50, 270 50 S 400 120, 500 120 S 630 50, 730 50 S 840 110, 940 110" stroke="url(#lg-home)" stroke-width="2" opacity=".6" vector-effect="non-scaling-stroke"/>
+                <path d="M60 110 C 160 110, 170 50, 270 50 S 400 120, 500 120 S 630 50, 730 50 S 840 110, 940 110" stroke="#22D3EE" stroke-width="2" stroke-dasharray="6 8" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <span class="net-n" style="left:6%;top:110px;--c:#9336ea" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/></svg></span>
+              <span class="net-n" style="left:27%;top:50px;--c:#22d3ee" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>
+              <span class="net-n" style="left:50%;top:120px;--c:#d946ef" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg></span>
+              <span class="net-n" style="left:73%;top:50px;--c:#22c55e" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg></span>
+              <span class="net-n" style="left:94%;top:110px;--c:#b266ff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 14.5a5 5 0 0 1 6 5.5"/></svg></span>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -1008,6 +1150,89 @@ a{color:inherit}
           </ol>
           <a class="alt-line" href="#f-cand"><span class="fork" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v7M12 10c0 4-6 4-6 9M12 10c0 4 6 4 6 9"/></svg></span><span><b>¿Prefieres elegir tú la vacante?</b> Busca empleo con tu cuenta.</span><span class="chev" aria-hidden="true">›</span></a>
         </section>
+      </div>
+    </div>
+    <div class="phone">
+      <p class="frame-label"><code>/talento</code> Cómo funciona</p>
+      <div class="frame-body">
+          <section class="tb-sec m-tb" aria-labelledby="m-como-h">
+            <div class="aurora" data-audience="talent" aria-hidden="true"><i></i><i></i></div>
+            <div class="top-glow" aria-hidden="true"></div>
+            <div class="container">
+              <div class="sec-head">
+                <p class="eyebrow">Cómo funciona</p>
+                <h2 class="display h2" id="m-como-h">Tu perfil, listo para que te encuentren</h2>
+                <p class="lead">Sin buscar vacante por vacante. Sube tu CV, revisa tus datos y quedas en la base de talento de PeopleFlow. Cuando aparezca una vacante para tu perfil, podrán contactarte.</p>
+              </div>
+              <div class="bento">
+                <article class="tb w2" style="--acc:var(--pf-brand);--acc2:var(--pf-cyan)">
+                  <div><h3>Gratis para ti</h3><p>No pagas nada por estar en la base.</p></div>
+                  <div class="tb-vis"><span class="tb-zero grad" aria-hidden="true">$0</span></div>
+                </article>
+                <article class="tb w2" style="--acc:var(--pf-cyan);--acc2:var(--pf-brand)">
+                  <div><h3>Rápido</h3><p>Subes tu CV y revisas tus datos en unos minutos.</p></div>
+                  <div class="tb-vis" aria-hidden="true">
+                    <div class="tb-bars"><div class="tb-bar"><i style="--w:100%"></i></div><div class="tb-bar"><i style="--w:78%"></i></div><div class="tb-bar"><i style="--w:52%"></i></div></div>
+                    <span class="tb-time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Unos minutos</span>
+                  </div>
+                </article>
+                <article class="tb w2" style="--acc:var(--pf-magenta);--acc2:var(--pf-brand)">
+                  <div><h3>Leemos tu CV por ti</h3><p>Llenamos el formulario con lo que encontramos. Tú corriges lo que haga falta.</p></div>
+                  <div class="tb-vis" aria-hidden="true">
+                    <div class="cv">
+                      <div class="cv-head"><span class="a"></span><span class="ln"><i style="--w:110px"></i><i style="--w:70px"></i></span></div>
+                      <div class="cv-f"><span>Nombre</span><span class="cv-v"><i style="--w:62%"></i></span></div>
+                      <div class="cv-f"><span>Puesto</span><span class="cv-v fix"><b>Jefe de almacén</b><em></em></span></div>
+                      <div class="cv-f"><span>Experiencia</span><span class="cv-v"><i style="--w:80%"></i></span></div>
+                      <div class="cv-f"><span>Ciudad</span><span class="cv-v"><i style="--w:46%"></i></span></div>
+                      <span class="cursor"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l15 9-6.5 1.5L9 19z"/></svg><span>Tú</span></span>
+                    </div>
+                  </div>
+                </article>
+                <article class="tb w4" style="--acc:var(--pf-grass);--acc2:var(--pf-cyan)">
+                  <div><h3>Así de simple</h3><p>Quedas en la base de talento de PeopleFlow.</p></div>
+                  <div class="tb-vis" role="img" aria-label="Subiste tu CV, PDF máximo 5 MB. Luego: Leemos tus datos, Revisas y corriges, Guardas tu perfil, Listo para reclutadores">
+                    <div class="tb-up" aria-hidden="true"><span class="ext">PDF</span><span><b>Subiste tu CV</b><small>PDF máximo 5 MB</small></span></div>
+                    <span class="tb-drop" aria-hidden="true"></span>
+                    <div class="tb-flow" aria-hidden="true">
+                      <div class="tb-node"><span class="dot" style="--c:#9336ea"></span>Leemos tus datos<span class="count">01</span></div>
+                      <span class="tb-con"><i></i></span>
+                      <div class="tb-node on"><span class="dot" style="--c:#22d3ee"></span>Revisas y corriges<span class="count cy">02</span></div>
+                      <span class="tb-con"><i></i></span>
+                      <div class="tb-node"><span class="dot" style="--c:#d946ef"></span>Guardas tu perfil<span class="count">03</span></div>
+                      <span class="tb-con"><i></i></span>
+                      <div class="tb-node done"><span class="dot" style="--c:#22c55e"></span>Listo para reclutadores<span class="count gr">04</span></div>
+                    </div>
+                  </div>
+                </article>
+                <article class="tb w2" style="--acc:var(--pf-brand);--acc2:var(--pf-magenta)">
+                  <div><h3>Tu contacto, protegido</h3><p>Solo lo ven reclutadores de PeopleFlow y de empresas que trabajan con nosotros. Puedes pedir que borremos tus datos.</p></div>
+                  <div class="tb-vis">
+                    <span class="shield" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/></svg></span>
+                    <div class="locks" role="list" aria-label="Datos de contacto protegidos">
+                      <div class="lockrow" role="listitem"><b>Correo</b><span class="sw" aria-label="Protegido" role="img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></div>
+                      <div class="lockrow" role="listitem"><b>Teléfono</b><span class="sw" aria-label="Protegido" role="img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></div>
+                    </div>
+                  </div>
+                </article>
+                <article class="tb w6" style="--acc:var(--pf-cyan);--acc2:var(--pf-brand)">
+                  <div><h3>Todos los perfiles cuentan</h3><p>Del almacén a la dirección general.</p></div>
+                  <div class="net" role="img" aria-label="Perfiles de almacén, transporte, salud, oficina y dirección, conectados">
+                    <svg viewBox="0 0 1000 180" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                      <path d="M60 110 C 160 110, 170 50, 270 50 S 400 120, 500 120 S 630 50, 730 50 S 840 110, 940 110" stroke="url(#lg-home)" stroke-width="2" opacity=".6" vector-effect="non-scaling-stroke"/>
+                      <path d="M60 110 C 160 110, 170 50, 270 50 S 400 120, 500 120 S 630 50, 730 50 S 840 110, 940 110" stroke="#22D3EE" stroke-width="2" stroke-dasharray="6 8" vector-effect="non-scaling-stroke"/>
+                    </svg>
+                    <span class="net-n" style="left:6%;top:110px;--c:#9336ea" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/></svg></span>
+                    <span class="net-n" style="left:27%;top:50px;--c:#22d3ee" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>
+                    <span class="net-n" style="left:50%;top:120px;--c:#d946ef" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg></span>
+                    <span class="net-n" style="left:73%;top:50px;--c:#22c55e" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg></span>
+                    <span class="net-n" style="left:94%;top:110px;--c:#b266ff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 14.5a5 5 0 0 1 6 5.5"/></svg></span>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
       </div>
     </div>
     <div class="phone">

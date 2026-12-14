@@ -199,3 +199,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
 - **L24** (user, 2026-12-14, screenshot of the `/talento` «Cómo funciona» bento in 02) «toda esta seccion esta muy
   apagada.. no me gusta la vdd, muy seca.. haz que se vea peopleflow, lo demas me gusta.» → restyle that bento in the
   PeopleFlow landing language (glow, gradient borders, node palette, connectors, real mini visual per card).
+- **L25** L24 applied in 02: `/talento` «Cómo funciona» rebuilt with aurora glow, glassy cards with accent gradient
+  borders, and a mini visual per card (glowing «$0», filling bars + «Unos minutos» chip, CV mock with the «Tú» cursor,
+  upload card → 4 connected nodes, shield + locked toggles, 5 icon nodes on a cyan wave); 390 px frame added; dark and
+  light re-captured; the parent reviewed the dark section.

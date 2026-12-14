@@ -102,6 +102,54 @@ remote font.
   a shared account.
 - `/candidatos` and `/talento` keep their L16 wording and their cross-links to each other.
 
+## Revision 3 — `/talento` «Cómo funciona» bento (user: «muy apagada… muy seca… haz que se vea peopleflow»)
+
+Only this section changed. The copy is the same text as before, word for word (titles, lines and lead, within the L16
+rules).
+
+The section now uses today's landing language:
+- violet aurora glow and top glow behind the section;
+- glassy cards with a 1 px gradient border running from the card's accent to the line colour, a corner glow in that
+  accent, and a soft accent shadow;
+- accents from the node palette: violet `#9336ea`, cyan `#22d3ee`, magenta `#d946ef`, green `#22c55e`, plus `#b266ff`
+  and the `#8b5cf6 → #22d3ee` connector gradient.
+
+Every card now has a mini visual:
+- **Gratis para ti:** a 104 px gradient «$0» with a radial glow; it floats.
+- **Rápido:** three violet→cyan stage bars that fill on a loop, plus a cyan active-node chip «Unos minutos».
+- **Leemos tu CV por ti:** a CV mock. The Nombre, Experiencia and Ciudad fields fill in; the Puesto field («Jefe de
+  almacén», sample data) has a magenta edit ring and a blinking caret, and a «Tú» cursor slides in to correct it.
+- **Así de simple:** the «Subiste tu CV · PDF máximo 5 MB» card drops into four connected nodes: Leemos tus datos 01 →
+  Revisas y corriges 02 (cyan, active ring) → Guardas tu perfil 03 → Listo para reclutadores 04 (green). The cyan
+  dashed connectors each carry a travelling dot.
+- **Tu contacto, protegido:** a glowing shield with a pulse ring, and locked Correo / Teléfono toggles (lock in the
+  knob, labelled «Protegido»).
+- **Todos los perfiles cuentan:** five icon nodes (almacén, transporte, salud, oficina, dirección) on a wave connector
+  with staggered halos. It is labelled as an image for screen readers.
+
+Motion animates only `transform` and `opacity`, and all of it sits inside `prefers-reduced-motion: no-preference`.
+With reduced motion the cards are static:
+- bars and fields show filled;
+- the cursor sits at rest;
+- the connectors stay dashed with no travelling dot.
+
+New 390 px frame: «`/talento` Cómo funciona». The cards stack in one column, the node flow turns vertical with dashed
+connectors, and the network is scaled down.
+
+Captures (dark and light): the 1440 crop `*-p-tal-como.png` and the 390 crop `*-p-m-como.png` in `/tmp/pf-v2b/`.
+- 0 errors, 0 external requests, 0 duplicate ids.
+- 0 running animations with reduced motion.
+- Panel focus still returns to the button after `Escape`.
+
+Fixed after looking at the captures:
+- the «Unos minutos» chip touched the last bar (the visual block now has a 16 px gap);
+- the «Tú» cursor sat over the Ciudad field and covered text at 390 px (it now points at the Puesto field; the sample
+  value was shortened to «Jefe de almacén»);
+- the «Así de simple» nodes had uneven heights.
+
+Colours are all from `reference-landing.css`, `EmployerLanding.tsx` or system tokens. The cursor chip uses the brand
+fill with white text (≈5.3:1), and light mode darkens the icon strokes with `color-mix` toward `--foreground`.
+
 ## Known gaps
 
 - The `/` bento and showcase have no 390 px frame. Today's mobile rules would apply: stacked cards and a snap-scrolling
