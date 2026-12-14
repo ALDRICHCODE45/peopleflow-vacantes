@@ -50,15 +50,16 @@ the responsible manages collaborators, and placement credit follows the team mod
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S1–S9 | Contract review with the backend session (done, L4) | — |
-| T2 | S1–S8 | Design directions (gentle-design): 01–07 rejected (L7); 03 layout kept as base | — |
-| T2b | S1–S4, S10 | In-app prototype: team page (configuración › Equipo) + reassign responsible, fixtures, user review | — |
-| T3 | S2, S5, S6 | Breaking changes: `team` in draft list/read, `placement_exit_reason` in move/discard, commitment 409 on delivery PUT | — |
-| T4 | S1–S5 | Team panel in the vacancy workspace: read, add, remove, leave, deadline, mode, reassign responsible, history | — |
-| T5 | S6 | Placement credit in participation detail + owner void/restore | — |
-| T6 | S5 | Commitment renegotiation dialog | — |
-| T7 | S7 | Offboard flow in Equipo (preview + reassign + remove) | — |
-| T8 | S8 | Own tramo history view and `team_access_ended` handling | — |
-| T9 | all | Integration against the real backend, verification | — |
+| T2 | S1–S8 | Design directions (gentle-design): 01–07 rejected (L7); 03 layout kept as base | done: 5c0f7207 |
+| T2b | S1–S4, S10 | In-app prototype: team page (configuración › Equipo) + reassign responsible, fixtures, user review | done (approved L17): 8d3ab897, 27abc341, b83452ff, fc24f4ae |
+| T3 | S2, S5, S6 | Breaking changes: `team` in draft list/read, `placement_exit_reason` in move/discard, commitment 409 on delivery PUT | done (L25–L26): e487bfd5, 9f60e047, cbbedb6f |
+| T4 | S1–S5 | Team panel in the vacancy workspace: read, add, remove, leave, deadline, mode, reassign responsible, history | done (L22, L29): 25bb28c7, 237c5032 |
+| T5 | S6 | Placement credit in participation detail + owner void/restore | done (L31): 782748a9 |
+| T6 | S5 | Commitment renegotiation dialog | done (L25): cbbedb6f |
+| T7 | S7 | Offboard flow in Equipo (preview + reassign + remove) | done (L18, L33): 56116c7a, 671659c7 |
+| T8 | S8 | Own tramo history view and `team_access_ended` handling | done (L23, L36, L41): 3a35d064, c0aba187, 5243a990 |
+| T9 | all | Integration against the real backend, verification | done (L37): 9da2b1fe, aa3ab138; merged d58fd03a (backend e8ba66ed). Production rollout NOT done: still behind `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE` (frontend-backlog) |
+| T10 | all | Production rollout: rebase `feat/vacancy-team-production` (bdcc5340) on main, resolve test conflicts, keep fixture data dev-only, update gating tests/READMEs, smoke-test in staging | merged (PR #23, d7f99a4d; 9c8c7570); staging smoke test pending (L44) |
 
 ## Log
 
@@ -341,7 +342,12 @@ the responsible manages collaborators, and placement credit follows the team mod
   sobre esto, commit, merge y yo hago push.» Pagination stays «Cargar más» (same pattern as the Base de talento);
   the «Mostrando X de Y» total (option A) goes to the backlog. Merge order: backend `feat/vacancy-team-backend` then
   frontend `feat/vacancy-team`, both --no-ff into local main; the user pushes.
-- **L43** (prepared for the user's morning decision, branch `feat/vacancy-team-production`, not merged; resolves the
+- **L43** (user, 2026-12-03): asked «¿La función «Equipo de vacante» (rama feat/vacancy-team-production) sale a
+  staging/producción?» → «Sí, prepararla para salir». Branch state: 1 commit (bdcc5340, frontend only, 25 files);
+  merge-tree against main reports conflicts in `company-metrics/metrics-workspace.test.tsx` and
+  `employer-team/team-workspace.test.tsx`. Backend endpoints exist on main (`backend/cmd/api/router.go` team,
+  placement credit, members/offboard routes). Opened T10.
+- **L44** (prepared for the user's morning decision, branch `feat/vacancy-team-production`, not merged; resolves the
   pending decision of L37, audit A F1; backend vacancy-team-v1 is complete and merged): the team module is available in
   production against the real backend. `teamDataSource` returns `"api"` everywhere except development with
   `NEXT_PUBLIC_VACANCY_TEAM_PROTOTYPE=1` (`"fixture"`); `=api` stays an alias, any other value changes nothing, and
@@ -351,3 +357,6 @@ the responsible manages collaborators, and placement credit follows the team mod
   preview + offboard; the stakeholder keeps the plain DELETE). Permissions still come only from `viewer.can`. Side effect
   to review: `NODE_ENV=test` without a flag now resolves to `"api"`, so tests assuming the legacy plain-DELETE confirmation
   for recruiters were moved to the stakeholder path. To roll back, restore the gate in `model.ts`.
+- **L45** (2026-12-04): 9c8c7570 = bdcc5340 cherry-picked onto main fb16ba26, test conflicts resolved
+  (metrics-workspace, team-workspace); fixture mode only with NODE_ENV=development and flag=1 (model.ts:8);
+  related tests, lint, typecheck and the full frontend suite (13,742 tests) pass. User merged PR #23 (d7f99a4d).

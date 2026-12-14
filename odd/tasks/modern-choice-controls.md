@@ -25,12 +25,12 @@ Documentos.
 
 | ID | Specs | Task | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S2, S4 | Audit every bare radio, selection checkbox and file input in frontend/src | |
-| T2 | S1, S2, S5 | Design 2–3 variants (`design/choice-and-file-controls/`) | |
+| T1 | S1, S2, S4 | Audit every bare radio, selection checkbox and file input in frontend/src | done: 86f041ff (`odd/discovery/modern-choice-controls-audit.md`) |
+| T2 | S1, S2, S5 | Design 2–3 variants (`design/choice-and-file-controls/`) | done (L2, L3): 7f18acc5 |
 | T3 | S3, S6 | Design-system rule and tokens from artboard 03 | `41780f6b` |
 | T4a | S1, S2, S6 | Shared `ChoiceList` (single/multi rows with trailing check, «Seleccionar todo» row) and `FileField` (button + document card) from artboard 03; applied to Documentos (upload dialog, versions sheet, link sheet) | `41780f6b` |
 | T4b | S1, S2, S4, S6 | Rest of the audit (`odd/discovery/modern-choice-controls-audit.md`): apply cv-picker, benefits, recruiters with access, login «Recordarme», replacement steps, single on/off → Switch | `ad858640` |
-| T5 | S1–S4 | Browser check, full suite, merge to main | |
+| T5 | S1–S4 | Browser check, full suite, merge to main | done (L5–L6; re-check passed in `overnight-product-audit.md` L6): c7da41bd, merged 1dbb4350 |
 
 ## Log
 

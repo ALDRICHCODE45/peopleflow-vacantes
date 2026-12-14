@@ -30,17 +30,17 @@ allow it, company rules set by the owner and personal preferences within them. D
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1–S7 | Design directions in `design/notifications/` (writer, gentle-design) | |
+| T1 | S1–S7 | Design directions in `design/notifications/` (writer, gentle-design) | done (L4, L6): 52495085 |
 | T2 | S1–S6 | Backend contract proposal (events, recipients, inbox API, preferences) with the backend session | backend 80a5ce80 (agreed, L11) |
-| T3 | S5–S6 | Stage 1 implementation (bell + inbox + stage-1 events), branch `feat/notifications-ui` | |
+| T3 | S5–S6 | Stage 1 implementation (bell + inbox + stage-1 events), branch `feat/notifications-ui` | done: T3.1–T3.6, merged 601eec53 (L17) |
 | T3.1 | S6 | Company API client + types for GET list / unread-count, unread-count polling (~30 s + on focus); inline | 2b138bd2 |
 | T3.2 | S6 | Bell with unread counter in the company shell; opens the inbox sheet; inline | aa40a4f9 |
 | T3.3 | S6 | Inbox side sheet (design 07): attention, grouped items, copy per type, link mapping (L10), cursor paging, empty/error; inline | aa40a4f9 |
 | T3.4 | S6 | Pipeline board opens one candidate from `?candidato=<participation_id>` (link kind `participation`); inline | e50b2cd8 |
 | T3.5 | S6 | Read / unread with exact undo / read-all / type+vacancy filter (needs backend N5) | API e1ae7127; UI 26067fac |
 | T3.6 | S2, S6 | Candidate bell + inbox on `/v2/me/notifications` (needs backend N6) | e3f718be |
-| T4 | S1, S3, S5 | Stage 2 (email + personal preferences), branch `feat/notifications-stage2` | |
-| T4.1 | S1, S3, S5 | Stage-2 backend contract with the backend session (email channel, preferences API) | |
+| T4 | S1, S3, S5 | Stage 2 (email + personal preferences), branch `feat/notifications-stage2` | done: T4.1–T4.4, merged 2b5fb8e9 (T4.3 test due date still needs API) |
+| T4.1 | S1, S3, S5 | Stage-2 backend contract with the backend session (email channel, preferences API) | done (L19–L20): e3fe1aac, c6e8eacf |
 | T4.2 | S3 | «Mis preferencias» page (design 05), company and candidate | 9ee4a313 |
 | T4.3 | S6 | Candidate status and test due-date badges in inbox rows (design 04) | 212cad66 (status badge; test due date needs API) |
 | T4.4 | S3 | «Preferencias» link and «Elegir qué me llega» wired to the new page | 9ee4a313 |

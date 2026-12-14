@@ -28,13 +28,13 @@ merges to `main` allowed (no push).
 
 | ID | Specs | Task | Commit |
 | --- | --- | --- | --- |
-| T0 | — | Finish modern-choice-controls (browser check, merge) | |
-| T1 | S1, S2, S4, S5 | Audit A: vacancy creation, team/responsible, lifecycle, replacement — owner vs recruiter | |
-| T2 | S1, S2, S4, S5 | Audit B: pipeline, candidates, checklist, psychometrics, talent base, documents | |
-| T3 | S1, S2, S4, S5 | Audit C: candidate and public side (listing, detail, share, apply, workspace) and careers site | |
-| T4 | S1, S2, S4, S5 | Audit D: company admin (settings, team, invitations, site editor, metrics, dashboard, audit log, stakeholder) | |
-| T5 | S3, S4 | Triage findings; fix gaps and implement minor features in slices (each: tests, suite, browser, merge) | |
-| T6 | S2 | Morning report: buyer Q&A, fixed, pending, backend requests | |
+| T0 | — | Finish modern-choice-controls (browser check, merge) | done (L6): merged 1dbb4350 |
+| T1 | S1, S2, S4, S5 | Audit A: vacancy creation, team/responsible, lifecycle, replacement — owner vs recruiter | done (L4): 92513392 |
+| T2 | S1, S2, S4, S5 | Audit B: pipeline, candidates, checklist, psychometrics, talent base, documents | done (fixes L8): c9c2ab10 |
+| T3 | S1, S2, S4, S5 | Audit C: candidate and public side (listing, detail, share, apply, workspace) and careers site | done (L2): edad29f2 |
+| T4 | S1, S2, S4, S5 | Audit D: company admin (settings, team, invitations, site editor, metrics, dashboard, audit log, stakeholder) | done (L3): 934ce17f |
+| T5 | S3, S4 | Triage findings; fix gaps and implement minor features in slices (each: tests, suite, browser, merge) | done (L6–L14): merged 1dbb4350, de0f914b, 0f29b921 |
+| T6 | S2 | Morning report: buyer Q&A, fixed, pending, backend requests | done (L14): d9d2b8f2 (`odd/discovery/overnight-audit-report.md`) |
 
 ## Log
 

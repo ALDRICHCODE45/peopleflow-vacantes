@@ -30,11 +30,11 @@ truncated select values). Design first with options on the canvas, then implemen
 
 | ID | Specs | Task | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S3 | Design directions for Configuración (`design/settings-redesign/`) | |
-| T2 | S2, S3 | Design directions for the audit log (`design/audit-log-redesign/`) | |
-| T3a | S2, S4 | Audit log from artboard `audit-log-redesign/01-barra-de-filtros-en-linea-con-chips.html` | |
-| T3b | S1, S5 | Settings page from artboard `settings-redesign/02-resumen-compacto-y-secciones.html` | |
-| T4 | S1, S2 | Browser check, full suite, merge to main | |
+| T1 | S1, S3 | Design directions for Configuración (`design/settings-redesign/`) | done (L2, L4): 9a641d62 |
+| T2 | S2, S3 | Design directions for the audit log (`design/audit-log-redesign/`) | done (L2, L3): 9a641d62 |
+| T3a | S2, S4 | Audit log from artboard `audit-log-redesign/01-barra-de-filtros-en-linea-con-chips.html` | done (L5–L6): a2d22e3e, cf7d8b34, e7f95a7f, 33063a76 |
+| T3b | S1, S5 | Settings page from artboard `settings-redesign/02-resumen-compacto-y-secciones.html` | done (L5–L6): 3e8560a2, e7f95a7f |
+| T4 | S1, S2 | Browser check, full suite, merge to main | done (L6): merged 648e92ce |
 
 ## Log
 
