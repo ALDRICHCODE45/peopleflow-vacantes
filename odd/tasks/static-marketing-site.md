@@ -140,3 +140,13 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   podrán contactarte». Accounts: two separate worlds (no shared identity, no dedup); never imply a single profile.
   Product name for candidates: «Talento PeopleFlow» (avoids the employer-panel «Base de talento»); «la base de talento de
   PeopleFlow» only where context is clear. «Mereces ser encontrado» stays (partners' approved line).
+- **L17** (user, 2026-12-14, verbatim) «Si, me convence mas la primera, pero algo que debes tener en cuenta siempre es que
+  el estilo visual de todo el sitio: [screenshot of today's app.staging landing: dark, aurora glow, Clash Display hero,
+  pipeline node stage, mono eyebrows] debe mantenerse, la animacion (investigar a fondo como optimizarla para que no
+  genere tirones o problemas de rendimiento), el diseno actual me gusta mucho, el diseno de peopleflow, la estructura del
+  canvas (la primera opcion) me gusta, pero no como diseno, como ESTRUCTURA, como presentarle al usuario los dos
+  "productos" sin necesidad de que los sienta como productos separados, me sigues? y algo que tambien me gustaria hacer,
+  me gusta mas la tipografia de peopleflow-database usa en su landing que la que usamos nosotros, solamente quiero
+  probarla, cambia la tipografia que usamos en este pryecto por la tipografia que usa peopleflow-database para ver como
+  queda, subela en dev, quiero verla.» → structure of 01-tres-puertas, visual language of the current vacantes landing;
+  research and optimize the hero animation; typography experiment with Geist.
