@@ -1,26 +1,147 @@
 ---
-/** `/talento` — Talento PeopleFlow, deja tu CV sin registro (L12, L16). Skeleton: T6b fills the artboard 02 content. */
+/**
+ * `/talento` — Talento PeopleFlow, deja tu CV sin registro (L12, L16). Artboard 02: hero (CV path stage + stats +
+ * cross-link to /candidatos), «Cómo funciona» bento (L24–L25), «Vacantes abiertas» (T6d, OpenJobs), closing whose last
+ * node is the upload CTA. Upload and legal live on the talento app (PUBLIC_TALENT_UPLOAD_URL; L6, L8).
+ * Copy rules (L16): «reclutadores de PeopleFlow y de empresas que trabajan con nosotros»; no automatic matching;
+ * never imply a shared account with /candidatos.
+ */
+import AltLine from '../components/AltLine.astro';
+import ClosingCta from '../components/ClosingCta.astro';
+import OpenJobs from '../components/OpenJobs.astro';
 import PageHero from '../components/PageHero.astro';
-import Placeholder from '../components/Placeholder.astro';
+import PipelineStage from '../components/PipelineStage.astro';
+import PreviewCard from '../components/PreviewCard.astro';
+import StatsStrip from '../components/StatsStrip.astro';
+import HowItWorks from '../components/talento/HowItWorks.astro';
 import { config } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import type { StageNode } from '../lib/stage';
 
 const title = 'Deja tu CV sin registro | Talento PeopleFlow';
 const description =
   'Deja tu CV una vez, sin crear una cuenta. Reclutadores de PeopleFlow y de empresas que trabajan con nosotros podrán contactarte cuando aparezca una vacante para tu perfil.';
+
+const upload = { label: 'Sí, quiero que me encuentren ›', href: config.talentUploadUrl };
+const stage: [StageNode, StageNode, StageNode, StageNode] = [
+  { title: 'Sube tu CV', foot: 'PDF máximo 5 MB', count: '01', color: '#9336ea' },
+  { title: 'Leemos tu CV', foot: 'Llenamos el formulario', count: '02', color: '#22d3ee', tone: 'cy' },
+  { title: 'Revisas', foot: 'Corriges y guardas tu perfil', count: '03', color: '#d946ef' },
+  { title: 'Te contactan', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: '#22c55e', tone: 'gr' },
+];
+const checkIcon = '<path d="M5 12l5 5L20 7"/>';
 ---
 
 <BaseLayout page="talento" title={title} description={description}>
   <PageHero
     id="talento-title"
+    audience="talent"
     eyebrow="Talento PeopleFlow · Sin registro"
     lead={description}
-    primary={{ label: 'Sí, quiero que me encuentren ›', href: config.talentUploadUrl }}
+    primary={upload}
     secondary={{ label: 'Cómo funciona', href: '#como-funciona' }}
   >
     <Fragment slot="title">Mereces un gran empleo. <span class="grad">Mereces ser encontrado.</span></Fragment>
+    <ul slot="fine" class="fine">
+      {
+        ['Gratis · Te toma unos minutos', 'Nada se guarda hasta que lo confirmes'].map((line) => (
+          <li>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" set:html={checkIcon} />
+            {line}
+          </li>
+        ))
+      }
+    </ul>
+    <AltLine slot="alt" href="/candidatos" title="¿Prefieres elegir tú la vacante?">
+      Busca empleo y postúlate con tu cuenta de PeopleFlow.
+    </AltLine>
+    <PipelineStage
+      slot="stage"
+      id="talento"
+      layout="chain"
+      nodes={stage}
+      tag="Vista ilustrativa"
+      note="Vista ilustrativa del camino de tu CV."
+      label="Vista ilustrativa del camino de tu CV: Sube tu CV, Leemos tu CV, Revisas, Te contactan"
+    />
+    <StatsStrip
+      slot="stats"
+      label="Talento PeopleFlow"
+      stats={[
+        { value: '$0', label: 'no pagas nada por estar en Talento PeopleFlow' },
+        { value: 'Unos minutos', label: 'subes tu CV y revisas tus datos' },
+        { value: 'Protegido', label: 'tu contacto, solo para reclutadores con acceso' },
+      ]}
+    />
   </PageHero>
 
-  <Placeholder id="como-funciona" title="Cómo funciona" note="Bento con brillo y mini visual por tarjeta (L24, L25; T6b)." />
-  <Placeholder id="empezar" title="Cierre" note="Secuencia que termina en «Subir mi CV» y la otra opción: Buscar empleo (T6b)." />
+  <HowItWorks />
+
+  <OpenJobs />
+
+  <ClosingCta
+    id="cta-talento-title"
+    class="cta-talento"
+    audience="talent"
+    eyebrow="Talento PeopleFlow · Sin registro"
+    lead="Sube tu CV una vez y revisa tus datos. Cuando aparezca una vacante para tu perfil, reclutadores de PeopleFlow y de empresas que trabajan con nosotros podrán contactarte."
+    proofs={[
+      { title: 'Gratis para ti.', text: 'No pagas nada por estar en la base.' },
+      { title: 'Tú tienes el control.', text: 'Nada se guarda hasta que lo confirmes; tú corriges lo que haga falta.' },
+      { title: 'Tu contacto, protegido.', text: 'Puedes pedir que borremos tus datos.' },
+    ]}
+    steps={[
+      { title: 'Sube tu CV', foot: 'Unos minutos', count: '01', color: '#9336ea' },
+      { title: 'Revisas', foot: 'Tú corriges', count: '02', color: '#22d3ee', tone: 'cy' },
+      { title: 'Te contactan', foot: 'Cuando haya una vacante para ti', count: '03', color: '#22c55e', tone: 'gr' },
+    ]}
+    kick="Empieza aquí · Sin registro"
+    primary={{ label: 'Sí, quiero que me encuentren', href: config.talentUploadUrl }}
+    alt={{
+      title: '¿Prefieres elegir tú la vacante?',
+      text: 'Busca empleo y postúlate con tu cuenta. Es un camino aparte: dejar tu CV no crea una cuenta.',
+      links: [{ label: 'Buscar empleo', href: '/candidatos' }],
+    }}
+  >
+    <Fragment slot="title">Tu lugar en la base de talento <span class="grad">te está esperando.</span></Fragment>
+    <PreviewCard
+      slot="preview"
+      label="Vista ilustrativa de tu perfil en Talento PeopleFlow"
+      heading="Tu perfil · Talento PeopleFlow"
+      tag="Ilustrativa"
+      rows={[
+        { lead: { kind: 'file', label: 'PDF' }, title: 'Subiste tu CV', sub: 'PDF máximo 5 MB' },
+        { lead: { kind: 'check' }, title: 'Experiencia y formación', sub: 'Leídas de tu CV' },
+        { lead: { kind: 'check' }, title: 'Tus datos', sub: 'Revisados y corregidos por ti' },
+        {
+          lead: { kind: 'lock' },
+          title: 'Correo y teléfono',
+          sub: 'Solo reclutadores con acceso',
+          end: { kind: 'chip', text: 'Listo', tone: 'cyan' },
+        },
+      ]}
+    />
+    <span slot="secondary" class="sec">Gratis · Te toma unos minutos · <a class="link" href="#como-funciona">Cómo funciona</a></span>
+  </ClosingCta>
 </BaseLayout>
+
+<style>
+  .fine {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 20px;
+    font-size: 14px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .fine li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  :global(.cta-talento) {
+    padding-top: 24px;
+  }
+</style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, STAGING_DEFAULTS, loadConfig, parsePublicUrl } from './env';
+import { ConfigError, PRODUCTION_SITE_URL, STAGING_DEFAULTS, loadConfig, parseNoindex, parsePublicUrl } from './env';
 
 describe('parsePublicUrl', () => {
   it('accepts an absolute https URL and drops a trailing slash for base URLs', () => {
@@ -44,9 +44,21 @@ describe('parsePublicUrl', () => {
   });
 });
 
-describe('loadConfig', () => {
+const ALL_URLS = {
+  PUBLIC_SITE_URL: 'https://staging.peopleflow.tech',
+  PUBLIC_APP_URL: 'https://app.staging.peopleflow.tech',
+  PUBLIC_TALENT_UPLOAD_URL: 'https://talento.staging.peopleflow.tech/sube-tu-cv/',
+  PUBLIC_TALENT_PANEL_URL: 'https://talento.staging.peopleflow.tech/panel/',
+  PUBLIC_API_URL: 'https://api.staging.peopleflow.tech',
+} as const;
+
+describe('loadConfig (dev: staging fallbacks)', () => {
   it('falls back to the staging values when a variable is unset or blank', () => {
-    expect(loadConfig({ PUBLIC_APP_URL: '  ' })).toEqual(STAGING_DEFAULTS);
+    expect(loadConfig({ PUBLIC_APP_URL: '  ' }, { mode: 'dev' })).toEqual({ ...STAGING_DEFAULTS, noindex: true });
+  });
+
+  it('uses dev mode when no mode is given', () => {
+    expect(loadConfig({})).toEqual({ ...STAGING_DEFAULTS, noindex: true });
   });
 
   it('documents the staging map from L6/L8', () => {
@@ -74,6 +86,7 @@ describe('loadConfig', () => {
       talentUploadUrl: 'https://talento.example.com/sube-tu-cv/',
       talentPanelUrl: 'https://talento.example.com/panel/',
       apiUrl: 'https://api.example.com',
+      noindex: true,
     });
   });
 
@@ -86,5 +99,79 @@ describe('loadConfig', () => {
     }
     expect(error).toBeInstanceOf(ConfigError);
     expect(String((error as Error).message)).toMatch(/PUBLIC_APP_URL[\s\S]*PUBLIC_API_URL/);
+  });
+});
+
+describe('loadConfig (build: every URL required, L27)', () => {
+  it('accepts a complete set of variables', () => {
+    expect(loadConfig(ALL_URLS, { mode: 'build' })).toEqual({ ...STAGING_DEFAULTS, noindex: true });
+  });
+
+  it('fails when a URL variable is unset, instead of falling back to staging', () => {
+    const { PUBLIC_TALENT_UPLOAD_URL: _omitted, ...rest } = ALL_URLS;
+    expect(() => loadConfig(rest, { mode: 'build' })).toThrow(ConfigError);
+    expect(() => loadConfig(rest, { mode: 'build' })).toThrow(/PUBLIC_TALENT_UPLOAD_URL/);
+  });
+
+  it('treats a blank value as unset', () => {
+    expect(() => loadConfig({ ...ALL_URLS, PUBLIC_APP_URL: '   ' }, { mode: 'build' })).toThrow(/PUBLIC_APP_URL/);
+  });
+
+  it('lists every missing and invalid variable in one error', () => {
+    let error: unknown;
+    try {
+      loadConfig({ PUBLIC_APP_URL: 'http://app.example.com' }, { mode: 'build' });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    const message = String((error as Error).message);
+    for (const name of Object.keys(ALL_URLS)) expect(message).toContain(name);
+  });
+});
+
+describe('noindex (L27)', () => {
+  it('defaults to noindex for any site other than the production root', () => {
+    expect(loadConfig(ALL_URLS, { mode: 'build' }).noindex).toBe(true);
+    expect(loadConfig({ ...ALL_URLS, PUBLIC_SITE_URL: 'https://www.peopleflow.tech' }, { mode: 'build' }).noindex).toBe(
+      true,
+    );
+  });
+
+  it('defaults to indexable on the production root, with or without a trailing slash', () => {
+    expect(PRODUCTION_SITE_URL).toBe('https://peopleflow.tech');
+    for (const site of ['https://peopleflow.tech', 'https://peopleflow.tech/']) {
+      expect(loadConfig({ ...ALL_URLS, PUBLIC_SITE_URL: site }, { mode: 'build' }).noindex).toBe(false);
+    }
+  });
+
+  it('lets PUBLIC_NOINDEX override the default either way', () => {
+    expect(loadConfig({ ...ALL_URLS, PUBLIC_NOINDEX: 'false' }, { mode: 'build' }).noindex).toBe(false);
+    expect(
+      loadConfig({ ...ALL_URLS, PUBLIC_SITE_URL: 'https://peopleflow.tech', PUBLIC_NOINDEX: 'true' }, { mode: 'build' })
+        .noindex,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['true', true],
+    ['TRUE', true],
+    ['1', true],
+    [' false ', false],
+    ['0', false],
+    [true, true],
+    [false, false],
+  ] as const)('parses %j as %s', (raw, expected) => {
+    expect(parseNoindex(raw, false)).toBe(expected);
+  });
+
+  it('uses the fallback when unset or blank', () => {
+    expect(parseNoindex(undefined, true)).toBe(true);
+    expect(parseNoindex('  ', false)).toBe(false);
+  });
+
+  it('rejects anything else, naming the variable', () => {
+    expect(() => parseNoindex('yes', true)).toThrow(/PUBLIC_NOINDEX/);
+    expect(() => loadConfig({ ...ALL_URLS, PUBLIC_NOINDEX: 'maybe' }, { mode: 'build' })).toThrow(ConfigError);
   });
 });

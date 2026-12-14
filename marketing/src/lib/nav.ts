@@ -1,4 +1,4 @@
-import type { SiteConfig } from './env';
+import type { SiteUrls } from './env';
 
 /** The three marketing pages (L12): `/` employers, `/candidatos` search with an account, `/talento` CV without one. */
 export type PageKey = 'empresas' | 'candidatos' | 'talento';
@@ -65,7 +65,7 @@ const JOB_OPTIONS = [
   },
 ] as const;
 
-export function buildNav(page: PageKey, config: SiteConfig): NavModel {
+export function buildNav(page: PageKey, config: SiteUrls): NavModel {
   const app = config.appUrl;
   const cta: Record<PageKey, Link> = {
     empresas: { label: 'Empezar gratis', href: appHref(app, '/empresa/registro') },
@@ -96,7 +96,7 @@ export function buildNav(page: PageKey, config: SiteConfig): NavModel {
  * Legal: the app's current pages until the unified notice approved by the lawyers exists (L6, L8); /talento keeps
  * talento's own documents (CV data, consent, retention), served from the talento origin.
  */
-function legalLinks(page: PageKey, config: SiteConfig): Link[] {
+function legalLinks(page: PageKey, config: SiteUrls): Link[] {
   if (page === 'talento') {
     const talentOrigin = new URL(config.talentPanelUrl).origin;
     return [
@@ -110,7 +110,7 @@ function legalLinks(page: PageKey, config: SiteConfig): Link[] {
   ];
 }
 
-export function buildFooter(page: PageKey, config: SiteConfig): FooterModel {
+export function buildFooter(page: PageKey, config: SiteUrls): FooterModel {
   const app = config.appUrl;
   return {
     columns: [

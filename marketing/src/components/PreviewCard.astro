@@ -1,0 +1,180 @@
+---
+/**
+ * Illustrative product preview inside the closing section (artboard 02 `.pcard`): a floating card with a header, a
+ * demo tag and rows. Every instance is labelled as an example; no real data.
+ */
+interface Row {
+  title: string;
+  sub: string;
+  /** Leading visual: initials avatar, a check, a lock, or a file badge. */
+  lead: { kind: 'avatar'; initials: string; color: string } | { kind: 'check' | 'lock' } | { kind: 'file'; label: string };
+  /** Trailing visual: a score or a chip. */
+  end?: { kind: 'score'; text: string } | { kind: 'chip'; text: string; tone?: 'brand' | 'cyan' };
+}
+
+interface Props {
+  label: string;
+  heading: string;
+  tag: string;
+  rows: Row[];
+  note?: string;
+}
+
+const { label, heading, tag, rows, note } = Astro.props;
+---
+
+<figure class="pcard floaty" aria-label={label}>
+  <div class="pcard-head"><span>{heading}</span><span class="tag-demo">{tag}</span></div>
+  <ul>
+    {
+      rows.map((row) => (
+        <li class:list={['prow', { file: row.lead.kind === 'file' }]}>
+          {row.lead.kind === 'avatar' && (
+            <span class="av" style={`--c:${row.lead.color}`} aria-hidden="true">
+              {row.lead.initials}
+            </span>
+          )}
+          {row.lead.kind === 'file' && (
+            <span class="ext" aria-hidden="true">
+              {row.lead.label}
+            </span>
+          )}
+          {row.lead.kind === 'check' && (
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+              <path d="M5 12l5 5L20 7" />
+            </svg>
+          )}
+          {row.lead.kind === 'lock' && (
+            <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          )}
+          <span class="txt">
+            <b>{row.title}</b>
+            <small>{row.sub}</small>
+          </span>
+          {row.end?.kind === 'score' && <span class="score">{row.end.text}</span>}
+          {row.end?.kind === 'chip' && (
+            <span class:list={['chip', row.end.tone && `chip-${row.end.tone}`, 'end-chip']}>{row.end.text}</span>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+  {note && <figcaption class="pnote">{note}</figcaption>}
+</figure>
+
+<style>
+  .pcard {
+    position: relative;
+    padding: 22px;
+    border-radius: var(--r-2xl);
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-elevated) / 0.94);
+    box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.55);
+  }
+
+  :global([data-theme='light']) .pcard {
+    background: rgb(var(--pf-surface));
+    box-shadow: 0 30px 60px -34px rgb(var(--pf-brand) / 0.4);
+  }
+
+  .pcard-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .prow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid rgb(var(--pf-line));
+    font-size: 14px;
+  }
+
+  .prow:first-child,
+  .prow.file {
+    border-top: 0;
+  }
+
+  .prow.file {
+    margin-bottom: 8px;
+  }
+
+  .av {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--c);
+  }
+
+  .ext {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgb(var(--pf-brand) / 0.12);
+    color: var(--pf-text-brand);
+    font: 700 11px/1 var(--font-mono);
+  }
+
+  .file b {
+    font-size: 15px;
+  }
+
+  .lock {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--pf-text-brand);
+  }
+
+  .txt {
+    min-width: 0;
+  }
+
+  .txt b {
+    display: block;
+    font-weight: 600;
+  }
+
+  .txt small {
+    display: block;
+    font-size: 12px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .score {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--pf-on-green);
+  }
+
+  .end-chip {
+    margin-left: auto;
+  }
+
+  .pnote {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: rgb(var(--pf-muted));
+  }
+</style>

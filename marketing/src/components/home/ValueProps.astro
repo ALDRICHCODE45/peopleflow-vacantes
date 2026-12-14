@@ -1,0 +1,341 @@
+---
+/**
+ * «Todo el proceso, bajo tu control» bento (EmployerLanding.tsx ValuePropsSection; copy: vacantes inventory §3).
+ * Three cards with CSS-only mini visuals: mini board, scored list, team stack. Visuals are decorative (aria-hidden).
+ */
+const board = [
+  { title: 'Nueva vacante', color: '#9336ea', rows: [['#7c4dff', 64, 40], ['#b266ff', 56, 40], ['#9b6bff', 64, 36], ['#6d3fe0', 48, 44]] },
+  { title: 'Screening', color: '#22d3ee', rows: [['#22d3ee', 64, 36], ['#1fc4de', 56, 36]] },
+  { title: 'Contratado', color: '#22c55e', rows: [['#22c55e', 56, 40]] },
+] as const;
+const scored = [
+  { color: '#7c4dff', widths: [96, 56], score: '94%', tone: 'gr' },
+  { color: '#22d3ee', widths: [80, 48], score: '88%', tone: 'cy' },
+  { color: '#b266ff', widths: [96, 44], score: '76%', tone: 'am' },
+] as const;
+const team = ['#7c4dff', '#22d3ee', '#d946ef', '#22c55e'];
+---
+
+<section class="section vp-section" aria-labelledby="vp-title">
+  <div class="container">
+    <div class="sec-head">
+      <h2 class="display h2" id="vp-title">Todo el proceso, bajo tu control</h2>
+      <p class="lead">Desde la vacante hasta la contratación, cada etapa es visible, medible y tuya.</p>
+    </div>
+
+    <div class="vp">
+      <article class="glass vp-card lift">
+        <div>
+          <h3>Pipeline visible</h3>
+          <p>Mira a cada candidato avanzar por tus etapas en tiempo real. Sin hojas de cálculo, sin cajas negras.</p>
+        </div>
+        <div class="mk" aria-hidden="true">
+          {
+            board.map((column) => (
+              <div class="mk-col">
+                <span class="mk-h">
+                  <i style={`--c:${column.color}`} />
+                  {column.title}
+                </span>
+                {column.rows.map(([color, w1, w2]) => (
+                  <div class="mk-row">
+                    <span class="a" style={`--c:${color}`} />
+                    <span class="ln">
+                      <i style={`--w:${w1}px`} />
+                      <i style={`--w:${w2}px`} />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))
+          }
+        </div>
+      </article>
+
+      <div class="vp-col">
+        <article class="glass vp-card sm lift">
+          <div>
+            <h3>Screening con IA</h3>
+            <p>La IA filtra y ordena los mejores perfiles. La decisión final siempre es tuya.</p>
+          </div>
+          <div class="sc" aria-hidden="true">
+            {
+              scored.map((row) => (
+                <div class="sc-row">
+                  <span class="a" style={`--c:${row.color}`} />
+                  <span class="ln">
+                    <i style={`--w:${row.widths[0]}px`} />
+                    <i style={`--w:${row.widths[1]}px`} />
+                  </span>
+                  <span class:list={['pill', row.tone]}>{row.score}</span>
+                </div>
+              ))
+            }
+          </div>
+        </article>
+        <article class="glass vp-card sm lift">
+          <div>
+            <h3>Tu equipo, coordinado</h3>
+            <p>Comentarios, evaluaciones y decisiones en un solo lugar. Todos alineados, sin correos perdidos.</p>
+          </div>
+          <div class="team" aria-hidden="true">
+            <span class="stack">{team.map((color) => <i style={`--c:${color}`} />)}</span>
+            <span class="ln">
+              <i style="--w:128px"></i>
+              <i style="--w:80px"></i>
+            </span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .vp-section {
+    padding-top: 24px;
+  }
+
+  .vp {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .vp-col {
+    display: grid;
+    gap: 24px;
+  }
+
+  .vp-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 24px;
+    padding: 32px;
+  }
+
+  .vp-card.sm {
+    padding: 28px;
+    gap: 20px;
+  }
+
+  h3 {
+    font: 650 24px/1.2 var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  .sm h3 {
+    font-size: 20px;
+  }
+
+  .vp-card p {
+    max-width: 44ch;
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: rgb(var(--pf-muted));
+  }
+
+  .sm p {
+    font-size: 14px;
+  }
+
+  .a {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .ln {
+    display: grid;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ln i {
+    display: block;
+    width: var(--w);
+    max-width: 100%;
+    height: 6px;
+    border-radius: 4px;
+    background: rgb(var(--pf-line));
+  }
+
+  .ln i + i {
+    height: 4px;
+    background: rgb(var(--pf-line) / 0.7);
+  }
+
+  .mk {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .mk-col {
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    padding: 12px;
+    border-radius: 16px;
+    background: rgb(var(--pf-base) / 0.7);
+  }
+
+  .mk-h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .mk-h i {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .mk-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgb(var(--pf-elevated));
+  }
+
+  :global([data-theme='light']) .mk-row,
+  :global([data-theme='light']) .team .ln {
+    box-shadow: 0 1px 2px rgb(26 22 38 / 0.06);
+  }
+
+  .sc {
+    display: grid;
+    gap: 10px;
+  }
+
+  .sc-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgb(var(--pf-base) / 0.7);
+  }
+
+  .sc-row .a {
+    width: 28px;
+    height: 28px;
+  }
+
+  .sc-row .ln i {
+    height: 8px;
+  }
+
+  .sc-row .ln i + i {
+    height: 6px;
+  }
+
+  .pill {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .pill.gr {
+    background: rgb(34 197 94 / 0.16);
+    color: var(--pf-on-green);
+  }
+
+  .pill.cy {
+    background: rgb(34 211 238 / 0.16);
+    color: var(--pf-on-cyan);
+  }
+
+  .pill.am {
+    background: rgb(224 168 62 / 0.16);
+    color: var(--pf-on-amber);
+  }
+
+  .team {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border-radius: 12px;
+    background: rgb(var(--pf-base) / 0.7);
+  }
+
+  .stack {
+    display: flex;
+    flex: none;
+  }
+
+  .stack i {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 0 2px rgb(var(--pf-surface));
+  }
+
+  .stack i + i {
+    margin-left: -10px;
+  }
+
+  .team .ln {
+    padding: 12px;
+    border-radius: 8px;
+    background: rgb(var(--pf-elevated));
+  }
+
+  @media (max-width: 899.98px) {
+    .vp {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .vp-col {
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 639.98px) {
+    .vp-card,
+    .vp-card.sm {
+      padding: 22px;
+    }
+
+    .mk {
+      gap: 8px;
+    }
+
+    .mk-col {
+      padding: 8px;
+    }
+
+    .mk-h {
+      font-size: 11px;
+      white-space: normal;
+    }
+
+    .mk-row {
+      padding: 8px;
+    }
+
+    .mk-row .a {
+      width: 16px;
+      height: 16px;
+    }
+  }
+</style>

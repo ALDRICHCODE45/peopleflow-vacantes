@@ -1,0 +1,60 @@
+---
+/**
+ * Cross-link to the other job-seeking path (L12): dashed card with a fork icon. /candidatos → /talento and back.
+ * The `title` is the question; the default slot is the one-line answer.
+ */
+interface Props {
+  href: string;
+  title: string;
+}
+
+const { href, title } = Astro.props;
+---
+
+<a class="alt-line" href={href}>
+  <span class="fork" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M12 3v7M12 10c0 4-6 4-6 9M12 10c0 4 6 4 6 9"></path>
+    </svg>
+  </span>
+  <span><b>{title}</b> <slot /></span>
+  <span class="chev" aria-hidden="true">›</span>
+</a>
+
+<style>
+  .alt-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 28px;
+    padding: 12px 14px 12px 12px;
+    max-width: 520px;
+    border-radius: 16px;
+    border: 1px dashed rgb(var(--pf-line));
+    background: rgb(var(--pf-base) / 0.5);
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgb(var(--pf-muted));
+    text-decoration: none;
+  }
+
+  :global([data-theme='light']) .alt-line {
+    border-color: rgb(var(--pf-brand) / 0.28);
+    background: rgb(var(--pf-surface) / 0.75);
+  }
+
+  .alt-line:hover {
+    border-color: rgb(var(--pf-cyan) / 0.6);
+  }
+
+  b {
+    font-weight: 600;
+    color: rgb(var(--pf-ink));
+  }
+
+  .chev {
+    margin-left: auto;
+    color: var(--pf-text-brand);
+    font-weight: 700;
+  }
+</style>

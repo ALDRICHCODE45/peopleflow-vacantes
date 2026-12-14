@@ -1,32 +1,109 @@
 ---
-/** `/` — PeopleFlow para empresas (employer-only, L22). Skeleton: T6b fills the artboard 02 content. */
+/**
+ * `/` — PeopleFlow para empresas. Employer-only (L22, L23): today's full employer content in the artboard 02 design —
+ * hero (stage + stats), «Un ecosistema, dos sistemas», «Todo el proceso, bajo tu control», «Tu tablero, en acción»,
+ * closing. No job-seeker content here; the header's «Busca empleo ▾» is the only way to the other two pages.
+ */
+import ClosingCta from '../components/ClosingCta.astro';
 import PageHero from '../components/PageHero.astro';
-import Placeholder from '../components/Placeholder.astro';
+import PipelineStage from '../components/PipelineStage.astro';
+import PreviewCard from '../components/PreviewCard.astro';
+import StatsStrip from '../components/StatsStrip.astro';
+import BoardShowcase from '../components/home/BoardShowcase.astro';
+import TwoSystems from '../components/home/TwoSystems.astro';
+import ValueProps from '../components/home/ValueProps.astro';
 import { config } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { appHref } from '../lib/nav';
+import type { StageNode } from '../lib/stage';
 
 const title = 'PeopleFlow para empresas';
 const description =
   'Publica vacantes y llega a candidatos. Cada postulación entra directo a tu pipeline: screening con IA, scoring, entrevistas y decisiones del equipo en un solo lugar.';
+
+const signUp = { label: 'Empezar gratis', href: appHref(config.appUrl, '/empresa/registro') };
+const stage: [StageNode, StageNode, StageNode, StageNode] = [
+  { title: 'Nueva vacante', foot: '+21', count: '24', color: '#9336ea', avatars: ['#7c4dff', '#b266ff', '#9b6bff'] },
+  { title: 'Screening', foot: 'IA + filtros', count: '8', color: '#22d3ee', tone: 'cy', avatars: ['#22d3ee', '#7c4dff', '#1fc4de'] },
+  { title: 'Entrevista', foot: 'Agendadas', count: '3', color: '#d946ef', avatars: ['#d946ef', '#b266ff', '#e879f9'] },
+  { title: 'Contratado', foot: 'Oferta enviada', count: '1', color: '#22c55e', tone: 'gr', avatars: ['#22c55e'] },
+];
 ---
 
 <BaseLayout page="empresas" title={title} description={description}>
   <PageHero
     id="home-title"
+    audience="employer"
     eyebrow="Ecosistema de reclutamiento"
     lead="Publica tus vacantes en la bolsa de trabajo, recibe postulaciones y gestiona cada candidato en tu pipeline. La bolsa y el ATS, conectados de punta a punta."
-    primary={{ label: 'Empezar gratis', href: appHref(config.appUrl, '/empresa/registro') }}
+    primary={signUp}
     secondary={{ label: 'Ver cómo funciona', href: '#soluciones' }}
   >
     <Fragment slot="title">Publica. Recibe. <span class="grad">Contrata.</span></Fragment>
+    <PipelineStage
+      slot="stage"
+      id="home"
+      nodes={stage}
+      tag="Vista de ejemplo"
+      label="Ejemplo ilustrativo de un pipeline: Nueva vacante 24, Screening 8, Entrevista 3, Contratado 1"
+    />
+    <StatsStrip
+      slot="stats"
+      label="PeopleFlow en números"
+      stats={[
+        { value: '−68%', label: 'tiempo por vacante' },
+        { value: '100%', label: 'del pipeline, siempre visible' },
+        { value: '1', label: 'solo lugar para todo el equipo' },
+      ]}
+    />
   </PageHero>
 
-  <Placeholder id="soluciones" title="Un ecosistema, dos sistemas" note="Bolsa de trabajo y Pipeline (T6b).">
-    <span id="bolsa-de-trabajo"></span>
-    <span id="pipeline"></span>
-  </Placeholder>
-  <Placeholder id="producto" title="Todo el proceso, bajo tu control" note="Bento del proceso (T6b)." />
-  <Placeholder id="tablero" title="Tu tablero, en acción" note="Tablero de ejemplo (T6b)." />
-  <Placeholder id="empezar" title="Cierre" note="Secuencia de nodos que termina en «Empezar gratis» (T6b)." />
+  <TwoSystems />
+  <ValueProps />
+  <BoardShowcase />
+
+  <ClosingCta
+    id="cta-home-title"
+    audience="employer"
+    eyebrow="Tu siguiente paso"
+    lead="Publica tu primera vacante en la bolsa y sigue cada postulación en tu pipeline. Sin tarjeta, sin fricción."
+    proofs={[
+      { title: 'Bolsa y ATS, conectados.', text: 'Cada postulación entra sola a tu pipeline.' },
+      { title: 'Screening con IA y scoring.', text: 'La decisión final siempre es tuya.' },
+      { title: 'Tu equipo, coordinado.', text: 'Comentarios, evaluaciones y decisiones en un solo lugar.' },
+    ]}
+    steps={[
+      { title: 'Publica', foot: 'En la bolsa de trabajo', count: '01', color: '#9336ea' },
+      { title: 'Recibe', foot: 'Directo a tu pipeline', count: '02', color: '#22d3ee', tone: 'cy' },
+      { title: 'Contrata', foot: 'Decide en equipo', count: '03', color: '#22c55e', tone: 'gr' },
+    ]}
+    kick="Empieza aquí"
+    primary={signUp}
+    alt={{
+      icon: 'board',
+      title: '¿Quieres verlo antes de empezar?',
+      text: 'Recorre cómo fluye una postulación de la bolsa a tu pipeline.',
+      links: [
+        { label: 'Cómo funciona', href: '#soluciones' },
+        { label: 'Ver el tablero', href: '#producto' },
+      ],
+    }}
+  >
+    <Fragment slot="title">Empieza a ver <span class="grad">todo tu proceso.</span></Fragment>
+    <PreviewCard
+      slot="preview"
+      label="Ejemplo ilustrativo del tablero: candidatos por etapa"
+      heading="Tu tablero · Screening"
+      tag="Ejemplo"
+      rows={[
+        { lead: { kind: 'avatar', initials: 'MG', color: '#7c4dff' }, title: 'Mateo Gómez', sub: 'Screening con IA', end: { kind: 'score', text: '92%' } },
+        { lead: { kind: 'avatar', initials: 'CR', color: '#155e75' }, title: 'Camila Ríos', sub: 'Screening con IA', end: { kind: 'score', text: '87%' } },
+        { lead: { kind: 'avatar', initials: 'AV', color: '#9336ea' }, title: 'Andrés Vega', sub: 'Entrevista · Mié · 15:00' },
+        { lead: { kind: 'avatar', initials: 'JS', color: '#166534' }, title: 'Javier Solís', sub: 'Contratado · Oferta aceptada' },
+      ]}
+    />
+    <span slot="secondary" class="sec">
+      ¿Ya tienes cuenta? <a class="link" href={appHref(config.appUrl, '/empresa/login')}>Ingresar como empresa</a>
+    </span>
+  </ClosingCta>
 </BaseLayout>

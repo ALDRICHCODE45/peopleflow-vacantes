@@ -1,0 +1,212 @@
+---
+/**
+ * Hero node stage (EmployerLanding.tsx PipelineStage, 580×420): node 1 → node 2 (active, cyan) → branches to nodes 3
+ * and 4 (`branch`), or → node 3 → node 4 in a chain (`chain`, /talento). Connectors: violet→cyan rail + cyan dashes
+ * that pulse (opacity). From 768 px down it becomes the vertical stepper with the same nodes and active step.
+ * The desktop figure and the stepper carry the same label; only one is displayed at a time.
+ */
+import type { StageNode } from '../lib/stage';
+
+interface Props {
+  nodes: [StageNode, StageNode, StageNode, StageNode];
+  /** Accessible description of the illustrative data. */
+  label: string;
+  /** Corner tag, e.g. «Vista de ejemplo». */
+  tag: string;
+  note?: string;
+  layout?: 'branch' | 'chain';
+  /** Unique per page (SVG gradient id). */
+  id: string;
+}
+
+const { nodes, label, tag, note, layout = 'branch', id } = Astro.props;
+const gradient = `stage-grad-${id}`;
+const paths =
+  layout === 'branch'
+    ? ['M170 210 H205', 'M375 210 C 398 210, 410 160, 410 108', 'M375 210 C 398 210, 410 262, 410 312']
+    : ['M170 210 H205', 'M375 210 C 398 210, 410 160, 410 108', 'M495 160 V 276'];
+const positions = [
+  { left: 0, top: 171 },
+  { left: 205, top: 171 },
+  { left: 410, top: 66 },
+  { left: 410, top: 276 },
+];
+---
+
+<figure class="stage-card" aria-label={label}>
+  <span class="tag-demo stage-tag">{tag}</span>
+  <div class="canvas-grid" aria-hidden="true"></div>
+  <div class="glow-purple stage-glow" aria-hidden="true"></div>
+  <div class="floaty stage-wrap">
+    <div class="stage" aria-hidden="true">
+      <svg viewBox="0 0 580 420" fill="none">
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#8B5CF6"></stop>
+            <stop offset="1" stop-color="#22D3EE"></stop>
+          </linearGradient>
+        </defs>
+        {paths.map((d) => <path d={d} stroke={`url(#${gradient})`} stroke-width="2" opacity=".55" />)}
+        {
+          paths.map((d, index) => (
+            <path
+              class="flow-pulse"
+              d={d}
+              stroke="#22D3EE"
+              stroke-width="2"
+              stroke-dasharray="6 8"
+              style={`animation-delay:${index * 0.4}s`}
+            />
+          ))
+        }
+      </svg>
+      {
+        nodes.map((node, index) => (
+          <div
+            class:list={['node', 'stage-node', { active: index === 1, pulse: index === 1 }]}
+            style={`left:${positions[index]?.left}px;top:${positions[index]?.top}px`}
+          >
+            <div class="node-head">
+              <span class="node-title">
+                <span class="dot" style={`--c:${node.color}`} />
+                {node.title}
+              </span>
+              <span class:list={['count', node.tone]}>{node.count}</span>
+            </div>
+            <div class="node-foot">
+              {node.avatars && (
+                <span class="avs">
+                  {node.avatars.map((color) => (
+                    <i style={`--c:${color}`} />
+                  ))}
+                </span>
+              )}
+              {node.foot}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  {note && <figcaption class="stage-note">{note}</figcaption>}
+</figure>
+
+<ol class="stepper stage-stepper" aria-label={label}>
+  {
+    nodes.map((node, index) => (
+      <li class:list={{ on: index === 1 }}>
+        <span class="ring" style={`--c:${node.color}`} aria-hidden="true">
+          <i />
+        </span>
+        <span>
+          <b>{node.title}</b>
+          <small>{node.foot}</small>
+        </span>
+        <span class:list={['count', node.tone]}>{node.count}</span>
+      </li>
+    ))
+  }
+</ol>
+{note && <p class="stepper-note">{note}</p>}
+
+<style>
+  .stage-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-height: 540px;
+    padding: 32px 24px;
+    overflow: hidden;
+    border-radius: var(--r-3xl);
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface) / 0.4);
+  }
+
+  :global([data-theme='light']) .stage-card {
+    background: rgb(var(--pf-surface) / 0.7);
+  }
+
+  .stage-tag {
+    position: absolute;
+    left: 20px;
+    top: 18px;
+    z-index: 2;
+  }
+
+  .stage-glow {
+    left: 50%;
+    top: 50%;
+    width: 470px;
+    height: 470px;
+    transform: translate(-50%, -50%);
+    z-index: -1;
+  }
+
+  .stage-wrap {
+    width: 100%;
+  }
+
+  .stage {
+    position: relative;
+    width: 580px;
+    height: 420px;
+    margin: 0 auto;
+  }
+
+  .stage > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .stage-node {
+    position: absolute;
+    width: 170px;
+    padding: 12px;
+  }
+
+  .stage-node :global(.node-title) {
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  .stage-node :global(.dot) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .stage-note {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 16px;
+    font-size: 12px;
+    color: rgb(var(--pf-muted));
+    text-align: center;
+  }
+
+  .stage-stepper,
+  .stepper-note {
+    display: none;
+  }
+
+  @media (max-width: 767.98px) {
+    .stage-card {
+      display: none;
+    }
+
+    .stage-stepper {
+      display: block;
+    }
+
+    .stepper-note {
+      display: block;
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgb(var(--pf-muted));
+    }
+  }
+</style>

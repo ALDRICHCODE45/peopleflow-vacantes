@@ -32,6 +32,7 @@ const canonical = path === '/' ? `${config.siteUrl}/` : `${config.siteUrl}${path
     <script is:inline set:html={THEME_BOOT_SCRIPT} />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {config.noindex && <meta name="robots" content="noindex,nofollow" />}
     <link rel="canonical" href={canonical} />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0C0912" />

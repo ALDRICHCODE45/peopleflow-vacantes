@@ -1,0 +1,956 @@
+---
+/**
+ * /talento «Cómo funciona» (talento inventory §2, restyled per L24–L25): aurora glow behind six glassy cards with
+ * accent gradient borders and one mini visual each — glowing «$0»; filling bars + «Unos minutos» chip; CV mock with
+ * the «Tú» cursor; upload card → 4 connected nodes; shield + locked toggles; 5 icon nodes on a cyan wave.
+ * Grid: 6 columns (2+2+2 / 4+2 / 6) from 1024 px, 2 columns from 640 px, 1 column below.
+ */
+import Aurora from '../Aurora.astro';
+
+const flow = [
+  { label: 'Leemos tus datos', count: '01', color: '#9336ea' },
+  { label: 'Revisas y corriges', count: '02', color: '#22d3ee', tone: 'cy', state: 'on' },
+  { label: 'Guardas tu perfil', count: '03', color: '#d946ef' },
+  { label: 'Listo para reclutadores', count: '04', color: '#22c55e', tone: 'gr', state: 'done' },
+] as const;
+
+const network = [
+  { left: '6%', top: 110, color: '#9336ea', icon: '<path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/>' },
+  { left: '27%', top: 50, color: '#22d3ee', icon: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>' },
+  { left: '50%', top: 120, color: '#d946ef', icon: '<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/>' },
+  { left: '73%', top: 50, color: '#22c55e', icon: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>' },
+  { left: '94%', top: 110, color: '#b266ff', icon: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 14.5a5 5 0 0 1 6 5.5"/>' },
+];
+const wave = 'M60 110 C 160 110, 170 50, 270 50 S 400 120, 500 120 S 630 50, 730 50 S 840 110, 940 110';
+const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
+---
+
+<section class="section tb-sec" id="como-funciona" aria-labelledby="como-title">
+  <Aurora audience="talent" class="tb-aurora" />
+  <div class="top-glow" aria-hidden="true"></div>
+  <div class="container">
+    <div class="sec-head">
+      <p class="eyebrow">Cómo funciona</p>
+      <h2 class="display h2" id="como-title">Tu perfil, listo para que te encuentren</h2>
+      <p class="lead">
+        Sin buscar vacante por vacante. Sube tu CV, revisa tus datos y quedas en la base de talento de PeopleFlow.
+        Cuando aparezca una vacante para tu perfil, podrán contactarte.
+      </p>
+    </div>
+
+    <div class="bento">
+      <article class="tb w2" style="--acc:var(--pf-brand);--acc2:var(--pf-cyan)">
+        <div><h3>Gratis para ti</h3><p>No pagas nada por estar en la base.</p></div>
+        <div class="tb-vis"><span class="tb-zero" aria-hidden="true"><span class="grad">$0</span></span></div>
+      </article>
+
+      <article class="tb w2" style="--acc:var(--pf-cyan);--acc2:var(--pf-brand)">
+        <div><h3>Rápido</h3><p>Subes tu CV y revisas tus datos en unos minutos.</p></div>
+        <div class="tb-vis" aria-hidden="true">
+          <div class="tb-bars">
+            <div class="tb-bar"><i style="--w:100%"></i></div>
+            <div class="tb-bar"><i style="--w:78%"></i></div>
+            <div class="tb-bar"><i style="--w:52%"></i></div>
+          </div>
+          <span class="tb-time">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+            Unos minutos
+          </span>
+        </div>
+      </article>
+
+      <article class="tb w2" style="--acc:var(--pf-magenta);--acc2:var(--pf-brand)">
+        <div><h3>Leemos tu CV por ti</h3><p>Llenamos el formulario con lo que encontramos. Tú corriges lo que haga falta.</p></div>
+        <div class="tb-vis" aria-hidden="true">
+          <div class="cv">
+            <div class="cv-head"><span class="cv-av"></span><span class="ln"><i style="--w:110px"></i><i style="--w:70px"></i></span></div>
+            <div class="cv-f"><span>Nombre</span><span class="cv-v"><i style="--w:62%"></i></span></div>
+            <div class="cv-f"><span>Puesto</span><span class="cv-v fix"><b>Jefe de almacén</b><em></em></span></div>
+            <div class="cv-f"><span>Experiencia</span><span class="cv-v"><i style="--w:80%"></i></span></div>
+            <div class="cv-f"><span>Ciudad</span><span class="cv-v"><i style="--w:46%"></i></span></div>
+            <span class="cursor"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l15 9-6.5 1.5L9 19z"></path></svg><span>Tú</span></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="tb w4" style="--acc:var(--pf-grass);--acc2:var(--pf-cyan)">
+        <div><h3>Así de simple</h3><p>Quedas en la base de talento de PeopleFlow.</p></div>
+        <div
+          class="tb-vis"
+          role="img"
+          aria-label="Subiste tu CV, PDF máximo 5 MB. Luego: Leemos tus datos, Revisas y corriges, Guardas tu perfil, Listo para reclutadores"
+        >
+          <div class="tb-up" aria-hidden="true"><span class="ext">PDF</span><span><b>Subiste tu CV</b><small>PDF máximo 5 MB</small></span></div>
+          <span class="tb-drop" aria-hidden="true"></span>
+          <div class="tb-flow" aria-hidden="true">
+            {
+              flow.map((step, index) => (
+                <Fragment>
+                  {index > 0 && <span class="tb-con" />}
+                  <div class:list={['tb-node', 'state' in step && step.state]}>
+                    <span class="dot" style={`--c:${step.color}`} />
+                    <span class="tb-label">{step.label}</span>
+                    <span class:list={['count', 'tone' in step && step.tone]}>{step.count}</span>
+                  </div>
+                </Fragment>
+              ))
+            }
+          </div>
+        </div>
+      </article>
+
+      <article class="tb w2" style="--acc:var(--pf-brand);--acc2:var(--pf-magenta)">
+        <div>
+          <h3>Tu contacto, protegido</h3>
+          <p>
+            Solo lo ven reclutadores de PeopleFlow y de empresas que trabajan con nosotros. Puedes pedir que borremos tus
+            datos.
+          </p>
+        </div>
+        <div class="tb-vis">
+          <span class="shield" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><rect x="9" y="11" width="6" height="5" rx="1"></rect><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"></path></svg>
+          </span>
+          <ul class="locks" aria-label="Datos de contacto protegidos">
+            {
+              ['Correo', 'Teléfono'].map((field) => (
+                <li class="lockrow">
+                  <b>{field}</b>
+                  <span class="sw" role="img" aria-label="Protegido">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" set:html={lock} />
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </article>
+
+      <article class="tb w6" style="--acc:var(--pf-cyan);--acc2:var(--pf-brand)">
+        <div><h3>Todos los perfiles cuentan</h3><p>Del almacén a la dirección general.</p></div>
+        <div class="net" role="img" aria-label="Perfiles de almacén, transporte, salud, oficina y dirección, conectados">
+          <svg viewBox="0 0 1000 180" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="tb-wave" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#8B5CF6"></stop>
+                <stop offset="1" stop-color="#22D3EE"></stop>
+              </linearGradient>
+            </defs>
+            <path d={wave} stroke="url(#tb-wave)" stroke-width="2" opacity=".6" vector-effect="non-scaling-stroke"></path>
+            <path class="flow-pulse" d={wave} stroke="#22D3EE" stroke-width="2" stroke-dasharray="6 8" vector-effect="non-scaling-stroke"></path>
+          </svg>
+          {
+            network.map((node) => (
+              <span class="net-n" style={`left:${node.left};--top:${node.top};--c:${node.color}`} aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" set:html={node.icon} />
+              </span>
+            ))
+          }
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .tb-sec {
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .tb-sec :global(.tb-aurora) {
+    inset: 8% 0 0;
+    z-index: -1;
+    opacity: 0.7;
+    -webkit-mask-image: radial-gradient(70% 60% at 50% 45%, #000 30%, transparent 80%);
+    mask-image: radial-gradient(70% 60% at 50% 45%, #000 30%, transparent 80%);
+  }
+
+  .tb-sec > .top-glow {
+    z-index: -1;
+  }
+
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .tb {
+    --acc: var(--pf-brand);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 20px;
+    padding: 28px;
+    border-radius: var(--r-3xl);
+    border: 1px solid transparent;
+    background:
+      linear-gradient(rgb(var(--pf-surface) / 0.84), rgb(var(--pf-surface) / 0.84)) padding-box,
+      linear-gradient(
+          140deg,
+          rgb(var(--acc) / 0.6),
+          rgb(var(--pf-line)) 38%,
+          rgb(var(--pf-line)) 64%,
+          rgb(var(--acc2, var(--acc)) / 0.45)
+        )
+        border-box;
+    box-shadow:
+      inset 0 1px 0 rgb(var(--pf-overlay) / 0.05),
+      0 24px 60px -36px rgb(var(--acc) / 0.55);
+  }
+
+  :global([data-theme='light']) .tb {
+    background:
+      linear-gradient(rgb(var(--pf-surface) / 0.92), rgb(var(--pf-surface) / 0.92)) padding-box,
+      linear-gradient(
+          140deg,
+          rgb(var(--acc) / 0.55),
+          rgb(var(--pf-line)) 38%,
+          rgb(var(--pf-line)) 64%,
+          rgb(var(--acc2, var(--acc)) / 0.4)
+        )
+        border-box;
+  }
+
+  .tb::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -120px;
+    right: -100px;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgb(var(--acc) / 0.3), transparent 72%);
+  }
+
+  :global([data-theme='light']) .tb::before {
+    opacity: 0.7;
+  }
+
+  .w2 {
+    grid-column: span 2;
+  }
+
+  .w4 {
+    grid-column: span 4;
+  }
+
+  .w6 {
+    grid-column: span 6;
+    grid-template-columns: minmax(0, 300px) 1fr;
+    grid-template-rows: none;
+    align-items: center;
+    gap: 32px;
+  }
+
+  h3 {
+    font: 650 20px/1.2 var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  .tb p {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: rgb(var(--pf-muted));
+  }
+
+  .tb-vis {
+    position: relative;
+    display: grid;
+    align-content: center;
+    gap: 16px;
+    min-height: 150px;
+  }
+
+  /* $0 */
+  .tb-zero {
+    position: relative;
+    justify-self: start;
+    padding: 0 8px 6px 0;
+    font: 700 104px/1 var(--font-display);
+    letter-spacing: -0.06em;
+  }
+
+  .tb-zero::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 10% -20% -10% -20%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(var(--pf-brand) / 0.45), rgb(var(--pf-cyan) / 0.12) 60%, transparent 75%);
+  }
+
+  :global([data-theme='light']) .tb-zero::before {
+    opacity: 0.6;
+  }
+
+  /* Progress bars */
+  .tb-bars {
+    display: grid;
+    gap: 12px;
+  }
+
+  .tb-bar {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: rgb(var(--pf-line));
+  }
+
+  .tb-bar i {
+    display: block;
+    width: var(--w);
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #8b5cf6, #22d3ee);
+    box-shadow: 0 0 12px rgb(34 211 238 / 0.45);
+    transform-origin: left;
+  }
+
+  .tb-time {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    border: 1px solid rgb(var(--pf-cyan) / 0.7);
+    background: rgb(var(--pf-surface2) / 0.9);
+    box-shadow:
+      0 0 0 1px rgb(34 211 238 / 0.35),
+      0 0 20px rgb(34 211 238 / 0.3);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  :global([data-theme='light']) .tb-time {
+    background: rgb(var(--pf-surface));
+  }
+
+  .tb-time svg {
+    width: 16px;
+    height: 16px;
+    color: var(--pf-text-cyan);
+  }
+
+  /* CV mock */
+  .cv {
+    position: relative;
+    display: grid;
+    gap: 9px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-base) / 0.6);
+  }
+
+  .cv-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2px;
+  }
+
+  .cv-av {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #9336ea, #d946ef);
+  }
+
+  .ln {
+    display: grid;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ln i {
+    display: block;
+    width: var(--w);
+    max-width: 100%;
+    height: 6px;
+    border-radius: 4px;
+    background: rgb(var(--pf-line));
+  }
+
+  .ln i + i {
+    height: 4px;
+    background: rgb(var(--pf-line) / 0.7);
+  }
+
+  .cv-f {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .cv-v {
+    display: flex;
+    align-items: center;
+    height: 22px;
+    overflow: hidden;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-elevated));
+  }
+
+  .cv-v i {
+    display: block;
+    width: var(--w);
+    height: 6px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, rgb(var(--pf-brand) / 0.55), rgb(var(--pf-cyan) / 0.45));
+    transform-origin: left;
+  }
+
+  .cv-v.fix {
+    border-color: rgb(var(--pf-magenta) / 0.8);
+    box-shadow: 0 0 0 3px rgb(var(--pf-magenta) / 0.15);
+    font-size: 12px;
+    font-weight: 600;
+    color: rgb(var(--pf-ink));
+    white-space: nowrap;
+  }
+
+  .cv-v.fix b {
+    font-weight: 600;
+  }
+
+  .cv-v.fix em {
+    display: inline-block;
+    width: 1.5px;
+    height: 14px;
+    margin-left: 2px;
+    background: currentColor;
+  }
+
+  .cursor {
+    position: absolute;
+    right: 22px;
+    top: 76px;
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    pointer-events: none;
+  }
+
+  .cursor svg {
+    width: 18px;
+    height: 18px;
+    color: #d946ef;
+    filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3));
+  }
+
+  .cursor span {
+    margin-top: 12px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgb(var(--pf-brand));
+    color: #fff;
+    font: 700 11px/1.4 var(--font-sans);
+  }
+
+  /* Upload → 4 nodes */
+  .tb-up {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-self: start;
+    padding: 10px 14px 10px 10px;
+    border-radius: 14px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface) / 0.9);
+  }
+
+  .tb-up b {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .tb-up small {
+    display: block;
+    font-size: 12px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .ext {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgb(var(--pf-brand) / 0.12);
+    color: var(--pf-text-brand);
+    font: 700 11px/1 var(--font-mono);
+  }
+
+  .tb-drop {
+    width: 2px;
+    height: 22px;
+    margin: -16px 0 -16px 31px;
+    background: linear-gradient(#8b5cf6, #22d3ee);
+  }
+
+  .tb-flow {
+    display: grid;
+    grid-template-columns: 1fr 28px 1fr 28px 1fr 28px 1fr;
+    align-items: stretch;
+  }
+
+  .tb-node {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface) / 0.9);
+    box-shadow: 0 14px 24px -16px rgb(0 0 0 / 0.4);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .tb-node .dot {
+    width: 18px;
+    height: 18px;
+  }
+
+  .tb-node .count {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+  }
+
+  .tb-node.on {
+    border-color: rgb(var(--pf-cyan) / 0.7);
+    box-shadow:
+      0 0 0 1.5px rgb(34 211 238 / 0.8),
+      0 0 22px rgb(34 211 238 / 0.35);
+  }
+
+  .tb-node.done {
+    border-color: rgb(var(--pf-grass) / 0.5);
+  }
+
+  .tb-con {
+    position: relative;
+    align-self: center;
+    height: 2px;
+    overflow: hidden;
+    background: repeating-linear-gradient(90deg, #22d3ee 0 6px, transparent 6px 12px);
+    opacity: 0.85;
+  }
+
+  .tb-con::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22d3ee;
+    box-shadow: 0 0 10px #22d3ee;
+    opacity: 0;
+  }
+
+  /* Shield + locked toggles */
+  .shield {
+    position: relative;
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    margin-bottom: 6px;
+    border-radius: 24px;
+    border: 1px solid rgb(var(--pf-brand) / 0.5);
+    background: rgb(var(--pf-brand) / 0.12);
+    color: var(--pf-text-brand);
+    box-shadow: 0 0 34px rgb(var(--pf-brand) / 0.45);
+  }
+
+  :global([data-theme='light']) .shield {
+    box-shadow: 0 0 30px rgb(var(--pf-brand) / 0.25);
+  }
+
+  .shield svg {
+    width: 38px;
+    height: 38px;
+  }
+
+  .shield::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 30px;
+    border: 1px solid rgb(var(--pf-brand) / 0.5);
+    opacity: 0;
+  }
+
+  .locks {
+    display: grid;
+    gap: 10px;
+  }
+
+  .lockrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-base) / 0.55);
+  }
+
+  .lockrow b {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .sw {
+    position: relative;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    border-radius: 99px;
+    background: rgb(var(--pf-brand));
+    box-shadow: 0 0 14px rgb(var(--pf-brand) / 0.5);
+  }
+
+  .sw::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .sw svg {
+    position: absolute;
+    z-index: 1;
+    top: 7px;
+    right: 7px;
+    width: 10px;
+    height: 10px;
+    color: #9336ea;
+  }
+
+  /* Icon network */
+  .net {
+    position: relative;
+    height: 180px;
+  }
+
+  .net > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .net-n {
+    position: absolute;
+    top: calc(var(--top) * 1px);
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 1.5px solid var(--c);
+    background: rgb(var(--pf-surface));
+    color: var(--c);
+    box-shadow: 0 0 22px color-mix(in srgb, var(--c) 45%, transparent);
+    transform: translate(-50%, -50%);
+  }
+
+  :global([data-theme='light']) .net-n {
+    color: color-mix(in srgb, var(--c) 70%, #1a1626);
+  }
+
+  .net-n svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .net-n::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 1px solid var(--c);
+    opacity: 0.35;
+  }
+
+  /* Motion: transform/opacity only. */
+  @media (prefers-reduced-motion: no-preference) {
+    .tb {
+      transition: transform 0.35s ease;
+    }
+
+    .tb:hover {
+      transform: translateY(-4px);
+    }
+
+    .tb-zero {
+      animation: pfFloaty 6s ease-in-out infinite;
+    }
+
+    .tb-bar i {
+      animation: tbFill 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .tb-bar:nth-child(2) i {
+      animation-delay: 0.25s;
+    }
+
+    .tb-bar:nth-child(3) i {
+      animation-delay: 0.5s;
+    }
+
+    .cv-v i {
+      animation: tbFill 4.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .cv-f:nth-of-type(4) .cv-v i {
+      animation-delay: 0.3s;
+    }
+
+    .cv-f:nth-of-type(5) .cv-v i {
+      animation-delay: 0.6s;
+    }
+
+    .cv-v.fix em {
+      animation: tbBlink 1s steps(2) infinite;
+    }
+
+    .cursor {
+      animation: tbCursor 4.5s ease-in-out infinite;
+    }
+
+    .tb-con::after {
+      animation: tbTravel 2.4s linear infinite;
+    }
+
+    .tb-node.on::after,
+    .shield::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 16px;
+      border: 1px solid rgb(34 211 238 / 0.7);
+      animation: tbRing 2.6s ease-out infinite;
+    }
+
+    .shield::after {
+      inset: -8px;
+      border-radius: 30px;
+      border-color: rgb(var(--pf-brand) / 0.6);
+    }
+
+    .net-n::after {
+      animation: tbHalo 3s ease-in-out infinite;
+    }
+
+    .net-n:nth-of-type(2)::after {
+      animation-delay: 0.6s;
+    }
+
+    .net-n:nth-of-type(3)::after {
+      animation-delay: 1.2s;
+    }
+
+    .net-n:nth-of-type(4)::after {
+      animation-delay: 1.8s;
+    }
+
+    .net-n:nth-of-type(5)::after {
+      animation-delay: 2.4s;
+    }
+  }
+
+  @keyframes tbFill {
+    0% {
+      transform: scaleX(0);
+      opacity: 0.4;
+    }
+
+    45%,
+    100% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes tbBlink {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes tbCursor {
+    0%,
+    100% {
+      transform: translate(18px, 14px);
+      opacity: 0;
+    }
+
+    25% {
+      opacity: 1;
+    }
+
+    45%,
+    80% {
+      transform: translate(0, 0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes tbTravel {
+    0% {
+      transform: translateX(-8px);
+      opacity: 0;
+    }
+
+    15%,
+    85% {
+      opacity: 1;
+    }
+
+    100% {
+      transform: translateX(28px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes tbRing {
+    0% {
+      transform: scale(0.96);
+      opacity: 0.8;
+    }
+
+    100% {
+      transform: scale(1.12);
+      opacity: 0;
+    }
+  }
+
+  @keyframes tbHalo {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.2;
+    }
+
+    50% {
+      transform: scale(1.15);
+      opacity: 0.6;
+    }
+  }
+
+  /* Tablet: two columns. */
+  @media (max-width: 1023.98px) {
+    .bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .w2 {
+      grid-column: span 1;
+    }
+
+    .w4,
+    .w6 {
+      grid-column: span 2;
+    }
+  }
+
+  /* 390 px frame (artboard `.m-tb`). */
+  @media (max-width: 639.98px) {
+    .bento {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .w2,
+    .w4,
+    .w6 {
+      grid-column: auto;
+    }
+
+    .tb {
+      padding: 22px;
+    }
+
+    .w6 {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .tb-vis {
+      min-height: 0;
+    }
+
+    .tb-zero {
+      font-size: 84px;
+    }
+
+    .tb-flow {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tb-con {
+      width: 2px;
+      height: 18px;
+      margin-left: 21px;
+      background: repeating-linear-gradient(180deg, #22d3ee 0 5px, transparent 5px 10px);
+    }
+
+    .tb-con::after {
+      display: none;
+    }
+
+    .tb-node {
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+    }
+
+    .tb-node .count {
+      position: static;
+    }
+
+    .net {
+      height: 150px;
+    }
+
+    .net-n {
+      width: 44px;
+      height: 44px;
+    }
+
+    .net-n svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+</style>

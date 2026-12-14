@@ -1,10 +1,11 @@
 /**
  * Build-time configuration for the static site. Values come from PUBLIC_ env vars (inlined by Astro/Vite at build
- * time; nothing is read at runtime in the browser). Unset or blank values fall back to the staging map agreed in
- * odd/tasks/static-marketing-site.md (L6, L8); a value that is set but malformed fails the build.
+ * time; nothing is read at runtime in the browser). In `astro build` every URL variable is required (L27); only
+ * `astro dev` falls back to the staging map agreed in odd/tasks/static-marketing-site.md (L6, L8). A value that is set
+ * but malformed always fails.
  */
 
-export interface SiteConfig {
+export interface SiteUrls {
   /** Origin of this marketing site (canonical and OG URLs). No trailing slash. */
   siteUrl: string;
   /** peopleflow-vacantes app (login, registration, /vacantes, legal). No trailing slash. */
@@ -16,6 +17,21 @@ export interface SiteConfig {
   /** Public API, used by the build-time «Vacantes abiertas» fetch (T6d). No trailing slash. */
   apiUrl: string;
 }
+
+export interface SiteConfig extends SiteUrls {
+  /** `<meta name="robots" content="noindex,nofollow">` on every page (PUBLIC_NOINDEX; L27). */
+  noindex: boolean;
+}
+
+/** `build` requires every URL variable; `dev` falls back to staging. */
+export type ConfigMode = 'build' | 'dev';
+
+export interface LoadOptions {
+  mode?: ConfigMode;
+}
+
+/** The only site URL that is indexable by default; everything else (staging, previews, localhost) is noindex. */
+export const PRODUCTION_SITE_URL = 'https://peopleflow.tech';
 
 export type EnvSource = Readonly<Record<string, string | boolean | undefined>>;
 
@@ -29,7 +45,7 @@ export class ConfigError extends Error {
   }
 }
 
-export const STAGING_DEFAULTS: Readonly<SiteConfig> = Object.freeze({
+export const STAGING_DEFAULTS: Readonly<SiteUrls> = Object.freeze({
   siteUrl: 'https://staging.peopleflow.tech',
   appUrl: 'https://app.staging.peopleflow.tech',
   talentUploadUrl: 'https://talento.staging.peopleflow.tech/sube-tu-cv/',
@@ -37,7 +53,7 @@ export const STAGING_DEFAULTS: Readonly<SiteConfig> = Object.freeze({
   apiUrl: 'https://api.staging.peopleflow.tech',
 });
 
-const VARIABLES: ReadonlyArray<readonly [keyof SiteConfig, string, UrlKind]> = [
+const VARIABLES: ReadonlyArray<readonly [keyof SiteUrls, string, UrlKind]> = [
   ['siteUrl', 'PUBLIC_SITE_URL', 'base'],
   ['appUrl', 'PUBLIC_APP_URL', 'base'],
   ['talentUploadUrl', 'PUBLIC_TALENT_UPLOAD_URL', 'page'],
@@ -76,27 +92,54 @@ export function parsePublicUrl(name: string, raw: string, kind: UrlKind): string
   return `${url.origin}${path}`;
 }
 
-/** Reads and validates every PUBLIC_ URL; collects all errors before throwing. */
-export function loadConfig(env: EnvSource): SiteConfig {
-  const config: Partial<SiteConfig> = {};
+const TRUE_VALUES = new Set(['true', '1']);
+const FALSE_VALUES = new Set(['false', '0']);
+
+/** Parses PUBLIC_NOINDEX: `true`/`1` or `false`/`0` (any case); unset or blank → `fallback`; anything else throws. */
+export function parseNoindex(raw: string | boolean | undefined, fallback: boolean): boolean {
+  if (typeof raw === 'boolean') return raw;
+  const value = (raw ?? '').trim().toLowerCase();
+  if (!value) return fallback;
+  if (TRUE_VALUES.has(value)) return true;
+  if (FALSE_VALUES.has(value)) return false;
+  throw new ConfigError(`PUBLIC_NOINDEX must be "true" or "false", got "${String(raw).trim()}".`);
+}
+
+/**
+ * Reads and validates every PUBLIC_ variable and collects all errors before throwing. In `build` mode an unset URL
+ * variable is an error (no silent staging fallback in a deployable build); in `dev` it falls back to staging.
+ */
+export function loadConfig(env: EnvSource, { mode = 'dev' }: LoadOptions = {}): SiteConfig {
+  const urls: Partial<SiteUrls> = {};
   const errors: string[] = [];
 
   for (const [key, name, kind] of VARIABLES) {
     const raw = env[name];
     const value = typeof raw === 'string' ? raw.trim() : '';
     if (!value) {
-      config[key] = STAGING_DEFAULTS[key];
+      if (mode === 'build') {
+        errors.push(`${name} is required in a build (staging fallbacks apply only in astro dev).`);
+      } else {
+        urls[key] = STAGING_DEFAULTS[key];
+      }
       continue;
     }
     try {
-      config[key] = parsePublicUrl(name, value, kind);
+      urls[key] = parsePublicUrl(name, value, kind);
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
 
+  let noindex = true;
+  try {
+    noindex = parseNoindex(env.PUBLIC_NOINDEX, urls.siteUrl !== PRODUCTION_SITE_URL);
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+
   if (errors.length > 0) {
     throw new ConfigError(`Invalid marketing site configuration:\n- ${errors.join('\n- ')}`);
   }
-  return config as SiteConfig;
+  return { ...(urls as SiteUrls), noindex };
 }

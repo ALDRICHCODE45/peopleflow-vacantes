@@ -1,28 +1,127 @@
 ---
-/** `/candidatos` — Buscar empleo con tu cuenta (L12). Skeleton: T6b fills the artboard 02 content. */
+/**
+ * `/candidatos` — Buscar empleo, con tu cuenta (L12). Artboard 02: hero (stage + stats + cross-link to /talento),
+ * «Vacantes abiertas» (T6d, OpenJobs), closing whose last node is «Explorar vacantes» and whose alt strip offers
+ * Talento PeopleFlow. Copy: vacantes inventory (candidate variant).
+ */
+import AltLine from '../components/AltLine.astro';
+import ClosingCta from '../components/ClosingCta.astro';
+import OpenJobs from '../components/OpenJobs.astro';
 import PageHero from '../components/PageHero.astro';
-import Placeholder from '../components/Placeholder.astro';
+import PipelineStage from '../components/PipelineStage.astro';
+import PreviewCard from '../components/PreviewCard.astro';
+import StatsStrip from '../components/StatsStrip.astro';
 import { config } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { appHref } from '../lib/nav';
+import type { StageNode } from '../lib/stage';
 
 const title = 'Tu siguiente paso profesional | PeopleFlow';
 const description =
   'Explora vacantes, conoce a las empresas y da tu siguiente paso profesional con PeopleFlow.';
+
+const explore = { label: 'Explorar vacantes', href: appHref(config.appUrl, '/vacantes') };
+const signIn = { label: 'Ingresar a mi perfil', href: appHref(config.appUrl, '/candidato/login') };
+const illustrative = 'Vista ilustrativa de las etapas, no son postulaciones reales.';
+const stage: [StageNode, StageNode, StageNode, StageNode] = [
+  { title: 'Explora', foot: 'A tu manera', count: '01', color: '#9336ea', avatars: ['#7c4dff', '#b266ff'] },
+  { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: '#22d3ee', tone: 'cy', avatars: ['#22d3ee'] },
+  { title: 'En revisión', foot: 'Conoce la etapa', count: '03', color: '#d946ef', avatars: ['#d946ef'] },
+  { title: 'Próximo paso', foot: 'Continúa tu camino', count: '04', color: '#22c55e', tone: 'gr', avatars: ['#22c55e'] },
+];
 ---
 
 <BaseLayout page="candidatos" title={title} description={description}>
   <PageHero
     id="candidatos-title"
+    audience="candidate"
     eyebrow="Buscar empleo · Con tu cuenta"
     lead="Encuentra oportunidades, presenta lo que sabes hacer y sigue tus postulaciones. Tu búsqueda y tu siguiente paso profesional, en un mismo lugar."
-    primary={{ label: 'Explorar vacantes', href: appHref(config.appUrl, '/vacantes') }}
-    secondary={{ label: 'Ingresar a mi perfil', href: appHref(config.appUrl, '/candidato/login') }}
+    primary={explore}
+    secondary={signIn}
   >
     <Fragment slot="title">Explora. Postúlate. <span class="grad">Avanza.</span></Fragment>
+    <AltLine slot="alt" href="/talento" title="¿No quieres crear una cuenta?">
+      Deja tu CV en Talento PeopleFlow, sin registro, y te contactan cuando aparezca una vacante para tu perfil.
+    </AltLine>
+    <PipelineStage
+      slot="stage"
+      id="candidatos"
+      nodes={stage}
+      tag="Vista ilustrativa"
+      note={illustrative}
+      label="Vista ilustrativa de las etapas de una postulación: Explora, Postúlate, En revisión, Próximo paso"
+    />
+    <StatsStrip
+      slot="stats"
+      label="Tu búsqueda en PeopleFlow"
+      stats={[
+        { value: 'Explora', label: 'oportunidades a tu manera' },
+        { value: 'Postúlate', label: 'con tu experiencia al frente' },
+        { value: 'Avanza', label: 'con tus procesos en un solo lugar' },
+      ]}
+    />
   </PageHero>
 
-  <Placeholder id="como-funciona" title="Cómo funciona" note="Con tu cuenta (T6b)." />
-  <Placeholder id="vacantes-abiertas" title="Vacantes abiertas" note="Lista generada al construir, oculta si no hay vacantes (T6d)." />
-  <Placeholder id="empezar" title="Cierre" note="Secuencia que termina en «Explorar vacantes» y la otra opción: Deja tu CV (T6b)." />
+  <OpenJobs />
+
+  <ClosingCta
+    id="cta-candidatos-title"
+    audience="candidate"
+    eyebrow="Buscar empleo · Con tu cuenta"
+    lead="Empieza por explorar. Cuando encuentres una oportunidad que te interese, conoce los detalles y muestra lo que puedes aportar."
+    proofs={[
+      { title: 'Filtros para enfocar tu búsqueda.', text: 'Modalidad y requisitos a primera vista.' },
+      { title: 'Conoce a tu próximo equipo.', text: 'Un espacio para conocer a cada empresa antes de postularte.' },
+      { title: 'Tus postulaciones, a la vista.', text: 'Consulta la etapa de cada proceso desde tu perfil.' },
+    ]}
+    steps={[
+      { title: 'Explora', foot: 'A tu manera', count: '01', color: '#9336ea' },
+      { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: '#22d3ee', tone: 'cy' },
+      { title: 'Sigue tu proceso', foot: 'Conoce la etapa', count: '03', color: '#22c55e', tone: 'gr' },
+    ]}
+    kick="Empieza aquí"
+    primary={explore}
+    alt={{
+      title: '¿No quieres crear una cuenta?',
+      text: 'Deja tu CV en Talento PeopleFlow, sin registro: te contactan cuando aparezca una vacante para tu perfil.',
+      links: [{ label: 'Conocer Talento PeopleFlow', href: '/talento' }],
+    }}
+  >
+    <Fragment slot="title">Tu siguiente paso <span class="grad">empieza aquí.</span></Fragment>
+    <PreviewCard
+      slot="preview"
+      label="Vista ilustrativa de tus postulaciones"
+      heading="Tus postulaciones"
+      tag="Ilustrativa"
+      note={illustrative}
+      rows={[
+        {
+          lead: { kind: 'avatar', initials: 'AA', color: '#7c4dff' },
+          title: 'Auxiliar de almacén',
+          sub: 'Empresa de ejemplo · León, Gto.',
+          end: { kind: 'chip', text: 'En revisión', tone: 'cyan' },
+        },
+        {
+          lead: { kind: 'avatar', initials: 'EC', color: '#155e75' },
+          title: 'Ejecutiva de atención',
+          sub: 'Empresa de ejemplo · Guadalajara',
+          end: { kind: 'chip', text: 'Postulada' },
+        },
+        {
+          lead: { kind: 'avatar', initials: 'DB', color: '#166534' },
+          title: 'Desarrollador backend',
+          sub: 'Empresa de ejemplo · Remoto',
+          end: { kind: 'chip', text: 'Próximo paso', tone: 'brand' },
+        },
+      ]}
+    />
+    <a slot="secondary" class="btn btn-ghost btn-sm cta-secondary" href={signIn.href}>{signIn.label}</a>
+  </ClosingCta>
 </BaseLayout>
+
+<style>
+  .cta-secondary {
+    width: 100%;
+  }
+</style>

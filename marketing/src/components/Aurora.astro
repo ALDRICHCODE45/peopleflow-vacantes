@@ -1,0 +1,26 @@
+---
+/**
+ * Aurora glow, static CSS fallback (two blurred gradient layers per audience palette, artboard 02 stand-in).
+ *
+ * `hero` renders the T6c mount point: `<div class="hero-aurora" data-aurora="employer|candidate|talent">`. The WebGL
+ * aurora (L18–L19) attaches to that element and fades in over these layers; until then, without WebGL or under
+ * reduced motion, the CSS layers are the final look. Section instances (closing CTA, bento) stay CSS-only.
+ */
+import type { Audience } from '../lib/stage';
+
+interface Props {
+  audience: Audience;
+  hero?: boolean;
+  class?: string;
+}
+
+const { audience, hero = false, class: className } = Astro.props;
+---
+
+<div
+  class:list={['aurora-layers', hero ? 'hero-aurora' : 'aurora-still', className]}
+  data-aurora={audience}
+  aria-hidden="true"
+>
+  <i></i><i></i>
+</div>
