@@ -192,3 +192,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   me gusta), me sigues?» → direction 02 chosen; the «Busca empleo ▾» panel = two options with title + short
   description only; `/` (para empresas) has no job-seeker content and carries today's full employer content (hero, two
   systems, bento, showcase, closing) in the v2 visual design.
+- **L23** Comment g00dfbs1 applied to 02: the «Busca empleo ▾» panel is two links with a title and one line each;
+  `/` has no job-seeker content and carries today's full employer content (hero + stage + stats, «Un ecosistema, dos
+  sistemas», «Todo el proceso, bajo tu control» bento, «Tu tablero, en acción» board, closing). Re-captured dark/light;
+  the parent reviewed the panel. Comment resolved.
