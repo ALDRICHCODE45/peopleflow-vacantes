@@ -150,3 +150,25 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   probarla, cambia la tipografia que usamos en este pryecto por la tipografia que usa peopleflow-database para ver como
   queda, subela en dev, quiero verla.» → structure of 01-tres-puertas, visual language of the current vacantes landing;
   research and optimize the hero animation; typography experiment with Geist.
+- **L18** Hero aurora measured cost and plan (2026-12-14; headless Chromium 151, RTX 3050 and SwiftShader as a weak-GPU
+  proxy; raw data /tmp/pf-anim/). Today's code already caps DPR ≤ 1 and 400 000 px, 30 fps, pauses off-screen / hidden /
+  during theme transitions, `alpha:false`, static fallback under reduced motion. Capable GPU: +0.7–3 points of main
+  thread, no idle long tasks, 60 fps. Weak/software GPU: main thread ~100 %, 25–58 long tasks per 10 s, page at 10–22 fps
+  (worse at 2×). CSS `filter` + `mix-blend-mode` on the canvas cost ~5 points at 2×. The aurora starts inside hydration
+  (+30–160 ms TBT) but is not the slow-first-paint cause on phones (that is the 851 KB of JS). Shader per frame at the
+  shipped size: 0.5 ms RTX / 46–73 ms SwiftShader; at 0.35× 0.3 ms / 31.5 ms (max diff 5/255); at 0.25× 0.2 ms / 8 ms
+  (max 7/255); 2 noise layers instead of 3: max diff 2/255; 1 layer: 13/255 (visible); `mediump`: no gain. Ranked plan:
+  (1) render at 0.25–0.35× and upscale with CSS; (2) `failIfMajorPerformanceCaveat: true` → still image, adaptive step
+  down (0.25×, then freeze) when frames > 40 ms for ~2 s; (3) bake `contrast(1.06) saturate(1.25)` into the shader, drop
+  the CSS filter, keep the blend; (4) 2 noise layers; (5) still WebP first (2–4 KB per palette/theme), start after load +
+  idle when visible, fade in; (6) port the pause logic; (7) cache the hero rect via ResizeObserver, passive pointer.
+  Rejected: `mediump`, OffscreenCanvas worker, CSS-gradient replacement (only as fallback), dropping `alpha:false`. Astro:
+  hand-written WebGL (~2 KB gz, no ogl) in a plain script; context `{alpha:false, antialias:false, depth:false,
+  stencil:false, preserveDrawingBuffer:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:true}`; render
+  CSS size × min(DPR,1) × 0.35, ≤ 150 000 px; 30 fps time-based. Acceptance: idle main thread within 1 point of the
+  WebGL-blocked run, no idle long tasks, SwiftShader ≥ 50 fps at 1× and 2×, then a real Retina Mac + Safari check.
+  Sources: MDN WebGL best practices, getContext, requestIdleCallback, Intersection Observer, Page Visibility,
+  requestAnimationFrame, addEventListener; webglfundamentals resizing; Astro directives; caniuse requestidlecallback;
+  web.dev offscreen-canvas, compositor-only properties, animations guide.
+- **L19** (user, 2026-12-14) on 2 noise layers instead of 3, after «como lo recomiendas?» and the recommendation: «Bien,
+  adelante.» → the Astro aurora uses 2 layers, validated side by side with today's look before sign-off.
