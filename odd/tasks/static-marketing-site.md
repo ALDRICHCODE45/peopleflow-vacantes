@@ -196,3 +196,6 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   `/` has no job-seeker content and carries today's full employer content (hero + stage + stats, «Un ecosistema, dos
   sistemas», «Todo el proceso, bajo tu control» bento, «Tu tablero, en acción» board, closing). Re-captured dark/light;
   the parent reviewed the panel. Comment resolved.
+- **L24** (user, 2026-12-14, screenshot of the `/talento` «Cómo funciona» bento in 02) «toda esta seccion esta muy
+  apagada.. no me gusta la vdd, muy seca.. haz que se vea peopleflow, lo demas me gusta.» → restyle that bento in the
+  PeopleFlow landing language (glow, gradient borders, node palette, connectors, real mini visual per card).
