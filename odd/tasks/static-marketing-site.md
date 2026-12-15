@@ -286,3 +286,6 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   palette is approved for rollout to `/` and `/candidatos`; the /talento hero stage drops its corner tag and caption
   (PipelineStage `tag` now optional); the accessible label stays. Similar labels remain on `/` («Vista de ejemplo») and
   `/candidatos» («Vista ilustrativa» + «…no son postulaciones reales.»), pending the user's call.
+- **L37** (user, 2026-12-15) on the other pages' illustrative labels → «Sacarlas también»: no visible illustrative
+  tags/captions on any mock (accessible labels stay). Next: roll out the tinted palette to `/` and `/candidatos` and the
+  shared header, same budget (design/system.md «Presupuesto de color»).
