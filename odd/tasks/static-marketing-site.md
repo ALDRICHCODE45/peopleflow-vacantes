@@ -302,3 +302,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   solo "sin registro" o algo asi.. que opinas?» → chosen «Con registro / Sin registro (recomendado)»: tags and eyebrows
   «Con registro»; long copy uses «Regístrate y postúlate…»; «tu cuenta» removed site-wide, guarded by copy tests; no
   «gratis» added for candidates (not an approved claim).
+- **L40** (user, 2026-12-15) asked to improve talento's /sube-tu-cv/ to match the approved UI, owned by the talento
+  session. Sent them the full UX/UI guidelines (shell with the real logo and the shared header/footer, dark default,
+  Geist rules, the color budget and state code, the talent aurora still, the upload card/dropzone/stepper states, violet
+  «Continuar», copy rules L16/L39, AA/keyboard/reduced motion) pointing to design/system.md and marketing/ sources.
