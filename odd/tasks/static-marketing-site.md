@@ -240,3 +240,9 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   #9336ea at 10–11 px 4.38–4.46 (chip-brand, Header .here, .ext). Lows: OpenJobs CSS and Geist Mono on every page, no
   og:image, theme-color fixed dark, no 404.html, Ingresar panel stays open on focus-out, aria-label on a role-less span,
   «te contactan cuando aparezca…» firmer than the L16 line «podrán contactarte».
+- **L31** L30 findings fixed (d3da356f): probe on a fixed 504×266 buffer (SwiftShader 390 DPR3 now off, within 0.1–0.4
+  point; RTX stays live), hero copy contrast ≥ 4.84 body / ≥ 3.12 large on all pages and themes (muted ink token, faded
+  backdrop, glass chips on /talento fine print), light small brand text via `--pf-text-brand-small` (axe 0 violations
+  in 16 combos), focus-out closes panels, pill label fixed, OpenJobs CSS only with jobs, og:image 1200×630, per-theme
+  theme-color, branded 404, «podrán contactarte» wording with tests. Tests 167/167, check 0, build 4 pages. Preview
+  refreshed at :4321.
