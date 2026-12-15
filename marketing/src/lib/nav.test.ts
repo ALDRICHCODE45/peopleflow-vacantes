@@ -28,7 +28,7 @@ describe('buildNav', () => {
       {
         href: '/talento',
         title: 'Deja tu CV',
-        description: 'Talento PeopleFlow, sin registro: te contactan cuando aparezca una vacante para tu perfil.',
+        description: 'Talento PeopleFlow, sin registro: podrán contactarte cuando aparezca una vacante para tu perfil.',
         current: false,
       },
     ]);
@@ -61,6 +61,15 @@ describe('buildNav', () => {
     expect(nav.jobs.current).toBe('Sin registro');
     expect(nav.jobs.options.map((o) => o.current)).toEqual([false, true]);
     expect(nav.cta).toEqual({ label: 'Subir mi CV ›', href: `${TALENT}/sube-tu-cv/` });
+  });
+
+  it('on a page outside the three (404) marks nothing current and keeps the employer CTA of the root', () => {
+    const nav = buildNav(null, cfg);
+    expect(nav.employersCurrent).toBe(false);
+    expect(nav.jobs.current).toBeNull();
+    expect(nav.jobs.options.every((o) => !o.current)).toBe(true);
+    expect(nav.cta).toEqual({ label: 'Empezar gratis', href: `${APP}/empresa/registro` });
+    expect(buildFooter(null, cfg).legal.map((l) => l.href)).toEqual([`${APP}/aviso-de-privacidad`, `${APP}/terminos`]);
   });
 
   it('follows a custom app URL with a base path', () => {

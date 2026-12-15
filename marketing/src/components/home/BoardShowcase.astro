@@ -100,8 +100,17 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
                     {card.meta && (
                       <div class="kc-meta">
                         <span class:list={{ tg: card.meta.tag }}>{card.meta.text}</span>
-                        <span class:list={['pill', card.meta.tone]} aria-label={card.meta.label}>
-                          {card.meta.score}
+                        <span class:list={['pill', card.meta.tone]}>
+                          {
+                            card.meta.label ? (
+                              <>
+                                <span aria-hidden="true">{card.meta.score}</span>
+                                <span class="sr-only">{card.meta.label}</span>
+                              </>
+                            ) : (
+                              card.meta.score
+                            )
+                          }
                         </span>
                       </div>
                     )}

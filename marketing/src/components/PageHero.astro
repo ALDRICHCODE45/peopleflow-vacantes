@@ -78,8 +78,33 @@ const { id, audience, eyebrow, lead, primary, secondary } = Astro.props;
     line-height: 1;
   }
 
+  /*
+   * Lead over the aurora: text nudged toward the ink plus a soft backdrop of the page colour right behind the
+   * paragraph, so it reaches 4.5:1 on the band (T6e) while the glow stays visible around it.
+   */
   .lead {
+    position: relative;
+    isolation: isolate;
     margin-top: 28px;
+    color: var(--pf-on-aurora-muted);
+  }
+
+  .lead::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -24px -40px;
+    pointer-events: none;
+    background: rgb(var(--pf-base) / var(--pf-aurora-scrim));
+    /* Feathered rectangle (no CSS filter): solid over the paragraph box, fading out in the 24/40 px margin. */
+    -webkit-mask-image:
+      linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent),
+      linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent),
+      linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-composite: intersect;
   }
 
   .ctas {

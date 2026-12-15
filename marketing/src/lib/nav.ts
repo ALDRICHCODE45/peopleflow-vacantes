@@ -2,6 +2,8 @@ import type { SiteUrls } from './env';
 
 /** The three marketing pages (L12): `/` employers, `/candidatos` search with an account, `/talento` CV without one. */
 export type PageKey = 'empresas' | 'candidatos' | 'talento';
+/** A page of the shell outside the three (the 404): nothing is current, the root's CTA and legal links. */
+export type ShellPage = PageKey | null;
 
 export interface Link {
   label: string;
@@ -60,12 +62,12 @@ const JOB_OPTIONS = [
     page: 'talento',
     href: '/talento',
     title: 'Deja tu CV',
-    description: 'Talento PeopleFlow, sin registro: te contactan cuando aparezca una vacante para tu perfil.',
+    description: 'Talento PeopleFlow, sin registro: podrán contactarte cuando aparezca una vacante para tu perfil.',
     tag: 'Sin registro',
   },
 ] as const;
 
-export function buildNav(page: PageKey, config: SiteUrls): NavModel {
+export function buildNav(page: ShellPage, config: SiteUrls): NavModel {
   const app = config.appUrl;
   const cta: Record<PageKey, Link> = {
     empresas: { label: 'Empezar gratis', href: appHref(app, '/empresa/registro') },
@@ -88,7 +90,7 @@ export function buildNav(page: PageKey, config: SiteUrls): NavModel {
       { label: 'Candidato', href: appHref(app, '/candidato/login') },
       { label: 'Empresa', href: appHref(app, '/empresa/login') },
     ],
-    cta: cta[page],
+    cta: cta[page ?? 'empresas'],
   };
 }
 
@@ -96,7 +98,7 @@ export function buildNav(page: PageKey, config: SiteUrls): NavModel {
  * Legal: the app's current pages until the unified notice approved by the lawyers exists (L6, L8); /talento keeps
  * talento's own documents (CV data, consent, retention), served from the talento origin.
  */
-function legalLinks(page: PageKey, config: SiteUrls): Link[] {
+function legalLinks(page: ShellPage, config: SiteUrls): Link[] {
   if (page === 'talento') {
     const talentOrigin = new URL(config.talentPanelUrl).origin;
     return [
@@ -110,7 +112,7 @@ function legalLinks(page: PageKey, config: SiteUrls): Link[] {
   ];
 }
 
-export function buildFooter(page: PageKey, config: SiteUrls): FooterModel {
+export function buildFooter(page: ShellPage, config: SiteUrls): FooterModel {
   const app = config.appUrl;
   return {
     columns: [

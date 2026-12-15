@@ -12,6 +12,7 @@ import {
   paletteFor,
   probeVerdict,
   PROBE_BUDGET_MS,
+  PROBE_SIZE,
   renderSize,
   scaleFor,
   shouldRun,
@@ -216,5 +217,11 @@ describe('probeVerdict (startup frame-cost probe)', () => {
     expect(probeVerdict([])).toBe('still');
     expect(probeVerdict([1])).toBe('still');
     expect(probeVerdict([1, Number.NaN, 1])).toBe('still');
+  });
+
+  it('is calibrated on a fixed reference buffer: the 1440 px hero at 0.35× (504×266), independent of the hero size', () => {
+    expect(PROBE_SIZE).toEqual({ width: 504, height: 266 });
+    expect(PROBE_SIZE).toEqual(renderSize(1440, 760, 1));
+    expect(PROBE_SIZE.width * PROBE_SIZE.height).toBeLessThanOrEqual(MAX_RENDER_PIXELS);
   });
 });

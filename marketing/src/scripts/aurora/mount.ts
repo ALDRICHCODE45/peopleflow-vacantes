@@ -13,6 +13,7 @@
 
 import {
   PROBE_FRAMES,
+  PROBE_SIZE,
   STILL_TIME_S,
   THEME_PAUSE_MS,
   canStart,
@@ -198,9 +199,10 @@ export function mountHeroAurora(host: HTMLElement, win: Win = window): () => voi
     const onLost = () => dispose();
     el.addEventListener('webglcontextlost', onLost);
     cleanups.push(() => el.removeEventListener('webglcontextlost', onLost));
-    applySize();
-    // Startup probe, one synced frame per task, canvas still off the DOM: a GPU too slow for the aurora (software
-    // rendering, where Chromium also reads the canvas back on every commit) keeps the still.
+    // Startup probe, one synced frame per task, canvas still off the DOM, on the fixed reference buffer (never the
+    // hero size: a small phone buffer hides a slow GPU): a GPU too slow for the aurora (software rendering, where
+    // Chromium also reads the canvas back on every commit) keeps the still.
+    renderer.setSize(PROBE_SIZE.width, PROBE_SIZE.height);
     const samples: number[] = [];
     const step = () => {
       probeTimer = null;
@@ -215,6 +217,7 @@ export function mountHeroAurora(host: HTMLElement, win: Win = window): () => voi
         return;
       }
       live = true;
+      applySize();
       host.append(el);
       drawNow();
       host.dataset.auroraState = 'live';

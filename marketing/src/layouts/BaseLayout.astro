@@ -1,6 +1,6 @@
 ---
 /**
- * Document shell: es-MX, meta + Open Graph defaults, Geist preload, theme boot (before paint), skip link, shared
+ * Document shell: es-MX, meta + Open Graph defaults (shared og:image), Geist preload, theme boot (before paint), skip link, shared
  * header and footer. Dark is the server default (`data-theme="dark"`); the inline boot script applies a stored
  * light choice before first paint.
  */
@@ -9,19 +9,24 @@ import geistUrl from '../assets/fonts/geist-variable.woff2?url';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { config } from '../config';
-import type { PageKey } from '../lib/nav';
-import { THEME_BOOT_SCRIPT } from '../scripts/theme';
+import type { ShellPage } from '../lib/nav';
+import { THEME_BOOT_SCRIPT, THEME_COLORS } from '../scripts/theme';
 
 interface Props {
-  page: PageKey;
+  page: ShellPage;
   title: string;
   description: string;
+  /** The 404 page: always noindex, no canonical or og:url (CloudFront serves it for any missing path). */
+  notFound?: boolean;
 }
 
-const { page, title, description } = Astro.props;
+const { page, title, description, notFound = false } = Astro.props;
 // Clean URLs without a trailing slash, the same form the nav links use (`/candidatos`, `/talento`).
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonical = path === '/' ? `${config.siteUrl}/` : `${config.siteUrl}${path}`;
+// Share card for every page: public/og-image.png (1200×630, generated offline from the site's aurora, logo and type).
+const ogImage = `${config.siteUrl}/og-image.png`;
+const ogImageAlt = 'PeopleFlow: Publica. Recibe. Contrata.';
 ---
 
 <!doctype html>
@@ -29,13 +34,14 @@ const canonical = path === '/' ? `${config.siteUrl}/` : `${config.siteUrl}${path
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Before the boot script, which switches it to the light page colour when light is stored. -->
+    <meta name="theme-color" content={THEME_COLORS.dark} />
     <script is:inline set:html={THEME_BOOT_SCRIPT} />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {config.noindex && <meta name="robots" content="noindex,nofollow" />}
-    <link rel="canonical" href={canonical} />
+    {(config.noindex || notFound) && <meta name="robots" content="noindex,nofollow" />}
+    {!notFound && <link rel="canonical" href={canonical} />}
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0C0912" />
 
     <link rel="preload" href={geistUrl} as="font" type="font/woff2" crossorigin />
 
@@ -48,10 +54,17 @@ const canonical = path === '/' ? `${config.siteUrl}/` : `${config.siteUrl}${path
     <meta property="og:locale" content="es_MX" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    {!notFound && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
   </head>
   <body>
     <a class="skip-link" href="#contenido">Ir al contenido</a>

@@ -88,7 +88,7 @@
 }
 
 .chip-brand {
-  color: var(--pf-text-brand);
+  color: var(--pf-text-brand-small);
   background: rgb(var(--pf-brand) / 0.12);
   border-color: rgb(var(--pf-brand) / 0.3);
 }

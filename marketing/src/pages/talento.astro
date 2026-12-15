@@ -27,7 +27,7 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
   { title: 'Sube tu CV', foot: 'PDF máximo 5 MB', count: '01', color: '#9336ea' },
   { title: 'Leemos tu CV', foot: 'Llenamos el formulario', count: '02', color: '#22d3ee', tone: 'cy' },
   { title: 'Revisas', foot: 'Corriges y guardas tu perfil', count: '03', color: '#d946ef' },
-  { title: 'Te contactan', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: '#22c55e', tone: 'gr' },
+  { title: 'Podrán contactarte', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: '#22c55e', tone: 'gr' },
 ];
 const checkIcon = '<path d="M5 12l5 5L20 7"/>';
 ---
@@ -47,7 +47,7 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
         ['Gratis · Te toma unos minutos', 'Nada se guarda hasta que lo confirmes'].map((line) => (
           <li>
             <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" set:html={checkIcon} />
-            {line}
+            <span>{line}</span>
           </li>
         ))
       }
@@ -62,7 +62,7 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
       nodes={stage}
       tag="Vista ilustrativa"
       note="Vista ilustrativa del camino de tu CV."
-      label="Vista ilustrativa del camino de tu CV: Sube tu CV, Leemos tu CV, Revisas, Te contactan"
+      label="Vista ilustrativa del camino de tu CV: Sube tu CV, Leemos tu CV, Revisas, Podrán contactarte"
     />
     <StatsStrip
       slot="stats"
@@ -93,7 +93,7 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
     steps={[
       { title: 'Sube tu CV', foot: 'Unos minutos', count: '01', color: '#9336ea' },
       { title: 'Revisas', foot: 'Tú corriges', count: '02', color: '#22d3ee', tone: 'cy' },
-      { title: 'Te contactan', foot: 'Cuando haya una vacante para ti', count: '03', color: '#22c55e', tone: 'gr' },
+      { title: 'Podrán contactarte', foot: 'Cuando haya una vacante para ti', count: '03', color: '#22c55e', tone: 'gr' },
     ]}
     kick="Empieza aquí · Sin registro"
     primary={{ label: 'Sí, quiero que me encuentren', href: config.talentUploadUrl }}
@@ -126,19 +126,24 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
 </BaseLayout>
 
 <style>
+  /* Fine print sits on the aurora band: small glass chips give it its own backdrop (≥ 4.5:1, T6e). */
   .fine {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 18px;
+    gap: 8px;
     margin-top: 20px;
     font-size: 14px;
-    color: rgb(var(--pf-muted));
+    color: var(--pf-on-aurora-muted);
   }
 
   .fine li {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    padding: 4px 10px 4px 8px;
+    border-radius: 8px;
+    background: rgb(var(--pf-base) / 0.72);
+    box-shadow: inset 0 0 0 1px rgb(var(--pf-line) / 0.8);
   }
 
   :global(.cta-talento) {

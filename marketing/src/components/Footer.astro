@@ -1,11 +1,11 @@
 ---
 /** Shared footer (artboard 02 «footer»): no «Para personas» (L14); legal per lib/nav.ts. */
 import { config } from '../config';
-import { buildFooter, type PageKey } from '../lib/nav';
+import { buildFooter, type ShellPage } from '../lib/nav';
 import Logo from './Logo.astro';
 
 interface Props {
-  page: PageKey;
+  page: ShellPage;
 }
 
 const { page } = Astro.props;

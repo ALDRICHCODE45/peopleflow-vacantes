@@ -20,7 +20,8 @@ beforeEach(() => {
     <div id="jobs-panel" hidden><a id="opt" href="/candidatos">Buscar empleo</a></div>
     <button id="signin" type="button" data-disclosure aria-expanded="false" aria-controls="signin-panel">Ingresar</button>
     <div id="signin-panel" hidden><a id="cand" href="#c">Candidato</a></div>
-    <p id="outside">fuera</p>`;
+    <p id="outside">fuera</p>
+    <a id="next" href="#n">Siguiente</a>`;
   cleanup = initDisclosures(document);
 });
 
@@ -77,6 +78,38 @@ describe('initDisclosures', () => {
     $('#signin').click();
     $('#cand').click();
     expect($('#signin').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes when keyboard focus leaves the button and its panel (Tab past the last option)', () => {
+    $('#signin').click();
+    $('#cand').focus();
+    $('#next').focus();
+    expect($('#signin').getAttribute('aria-expanded')).toBe('false');
+    expect($('#signin-panel').hidden).toBe(true);
+    expect(document.activeElement).toBe($('#next'));
+  });
+
+  it('closes when focus moves from its button to something else outside the panel', () => {
+    $('#jobs').click();
+    $('#jobs').focus();
+    $('#next').focus();
+    expect($('#jobs').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('stays open while focus moves between its button and its panel', () => {
+    $('#jobs').click();
+    $('#jobs').focus();
+    $('#opt').focus();
+    expect($('#jobs').getAttribute('aria-expanded')).toBe('true');
+    $('#jobs').focus();
+    expect($('#jobs').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('stays open when focus leaves to nowhere (tab switch, click on a non-focusable spot is handled by click)', () => {
+    $('#jobs').click();
+    $('#opt').focus();
+    $('#opt').blur();
+    expect($('#jobs').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('stops listening after cleanup', () => {

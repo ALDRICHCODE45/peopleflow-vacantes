@@ -1,7 +1,8 @@
 /**
  * Vanilla disclosure buttons (WAI-ARIA disclosure pattern, not a menu): a `button[data-disclosure]` with
  * `aria-controls` shows or hides its panel. One open at a time; Escape closes and returns focus to the button; a
- * click outside closes; following a link inside the panel closes it.
+ * click outside closes; following a link inside the panel closes it; keyboard focus moving to an element outside the
+ * button and its panel (Tab past the last option) closes it without moving focus.
  */
 
 interface Disclosure {
@@ -52,12 +53,24 @@ export function initDisclosures(root: Document = document): () => void {
     }
   };
 
+  // Focus going to nowhere (relatedTarget null: tab switch, click on a non-focusable spot) is left to the click rule.
+  const onFocusOut = (event: FocusEvent) => {
+    const next = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (!next) return;
+    for (const item of items) {
+      if (!isOpen(item) || item.button.contains(next) || item.panel.contains(next)) continue;
+      set(item, false);
+    }
+  };
+
   root.addEventListener('keydown', onKeydown);
   root.addEventListener('click', onClick);
+  root.addEventListener('focusout', onFocusOut);
 
   return () => {
     for (const [item, handler] of handlers) item.button.removeEventListener('click', handler);
     root.removeEventListener('keydown', onKeydown);
     root.removeEventListener('click', onClick);
+    root.removeEventListener('focusout', onFocusOut);
   };
 }

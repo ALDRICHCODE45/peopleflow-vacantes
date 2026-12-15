@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { THEME_BOOT_SCRIPT, THEME_STORAGE_KEY, initThemeToggle, readStoredTheme } from './theme';
+import { THEME_BOOT_SCRIPT, THEME_COLORS, THEME_STORAGE_KEY, initThemeToggle, readStoredTheme } from './theme';
+
+const themeColor = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+const withThemeColorMeta = () => {
+  document.head.innerHTML = `<meta name="theme-color" content="${THEME_COLORS.dark}">`;
+};
 
 function memoryStorage(initial: Record<string, string> = {}): Storage {
   const data = new Map(Object.entries(initial));
@@ -54,6 +59,20 @@ describe('THEME_BOOT_SCRIPT', () => {
     new Function(THEME_BOOT_SCRIPT)();
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
+
+  it('sets the browser theme-color to the page background of the stored theme', () => {
+    withThemeColorMeta();
+    localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    new Function(THEME_BOOT_SCRIPT)();
+    expect(themeColor()).toBe(THEME_COLORS.light);
+    localStorage.clear();
+    new Function(THEME_BOOT_SCRIPT)();
+    expect(themeColor()).toBe(THEME_COLORS.dark);
+  });
+
+  it('uses the token page backgrounds (tokens.css --background)', () => {
+    expect(THEME_COLORS).toEqual({ dark: '#0c0912', light: '#f7f5fb' });
+  });
 });
 
 describe('initThemeToggle', () => {
@@ -86,6 +105,14 @@ describe('initThemeToggle', () => {
     document.getElementById('b')?.click();
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(storage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('keeps the browser theme-color in step with the toggle', () => {
+    withThemeColorMeta();
+    document.getElementById('a')?.click();
+    expect(themeColor()).toBe(THEME_COLORS.light);
+    document.getElementById('a')?.click();
+    expect(themeColor()).toBe(THEME_COLORS.dark);
   });
 
   it('still switches when storage is blocked', () => {

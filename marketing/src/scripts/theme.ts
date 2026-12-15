@@ -9,10 +9,20 @@ export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'pf-theme';
 export const DEFAULT_THEME: Theme = 'dark';
 
-/** Inline, dependency-free twin of `readStoredTheme` + apply; keep both in sync (tested). */
+/** Browser UI colour (`<meta name="theme-color">`) per theme: the page background of tokens.css. */
+export const THEME_COLORS: Record<Theme, string> = { dark: '#0c0912', light: '#f7f5fb' };
+
+/**
+ * Inline, dependency-free twin of `readStoredTheme` + apply; keep both in sync (tested). Also sets the theme-color
+ * meta, which must come before this script in <head>.
+ */
 export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)});document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){}`;
+)})==="light"?"light":"dark",c=${JSON.stringify(THEME_COLORS)},m=document.querySelector('meta[name="theme-color"]');document.documentElement.dataset.theme=t;if(m)m.setAttribute("content",c[t])}catch(e){}`;
+
+function setThemeColor(doc: Document, theme: Theme) {
+  doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
+}
 
 export function readStoredTheme(storage: Pick<Storage, 'getItem'>): Theme {
   try {
@@ -42,6 +52,7 @@ export function initThemeToggle(doc: Document = document, storage: Pick<Storage,
     if (!target) return;
     const next: Theme = currentTheme(doc) === 'dark' ? 'light' : 'dark';
     doc.documentElement.dataset.theme = next;
+    setThemeColor(doc, next);
     try {
       storage.setItem(THEME_STORAGE_KEY, next);
     } catch {

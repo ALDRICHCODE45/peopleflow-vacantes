@@ -64,10 +64,10 @@ src/
   config.ts            validated build-time config
   lib/env.ts           URL validation + staging defaults (tested)
   lib/nav.ts           header/footer model per page: links, current path, CTA, legal (tested)
-  scripts/disclosure.ts  vanilla disclosure buttons: aria-expanded, Escape returns focus, click outside (tested)
-  scripts/theme.ts     theme toggle + inline boot script (tested)
+  scripts/disclosure.ts  vanilla disclosure buttons: aria-expanded, Escape returns focus, click/focus outside (tested)
+  scripts/theme.ts     theme toggle + inline boot script, both keep <meta name="theme-color"> in step (tested)
   scripts/aurora/      hero aurora: core.ts (pure parts, tested), gl.ts (WebGL), mount.ts (DOM wiring, tested)
-  layouts/BaseLayout.astro  <html lang="es-MX">, meta/OG, font preload, theme boot, skip link, header, footer
+  layouts/BaseLayout.astro  <html lang="es-MX">, meta/OG (+ og:image), font preload, theme boot, skip link, header, footer
   lib/stage.ts         shared shapes for node visuals (stage, stepper, closing track)
   lib/jobs.ts          build-time «Vacantes abiertas» fetch, decode and card formatters (tested, fixture in lib/__fixtures__)
   lib/copy.test.ts     copy guards on the page sources (L14, L16, L22)
@@ -76,7 +76,8 @@ src/
     Aurora             hero: still WebP + WebGL aurora (see «Aurora» below); sections: two CSS gradient layers
     PipelineStage      580×420 node stage (desktop) + vertical stepper (< 768 px)
     StatsStrip, AltLine, PreviewCard, ClosingCta (closing: proofs, preview, node track ending in the CTA, alt strip)
-    OpenJobs           «Vacantes abiertas» (T6d): build-time job cards; renders nothing with 0 jobs or a failed fetch
+    OpenJobs           «Vacantes abiertas» (T6d): build-time job cards; renders nothing with 0 jobs or a failed fetch;
+                       its stylesheet (styles/open-jobs.css) is linked from inside the section, so no jobs = no CSS
     home/              TwoSystems (#soluciones, #bolsa-de-trabajo, #pipeline), ValueProps, BoardShowcase (#producto)
     talento/           HowItWorks (#como-funciona, six-card bento, L24–L25)
     Placeholder        T6a skeleton slot, no longer used by any page
@@ -85,7 +86,9 @@ src/
   assets/fonts/        Geist + Geist Mono variable woff2, SIL OFL 1.1 (Geist-OFL.txt)
   assets/aurora/       hero stills: {employer,candidate,talent}-{dark,light}[-m].webp (rendered from gl.ts)
   assets/brand/        wordmark, 336×84 WebP re-exports of frontend/public/brand/peopleflow-{light,dark}.webp
-public/                favicon.ico, favicon-32.png, apple-touch-icon.png (from the dark isotype)
+public/                favicon.ico, favicon-32.png, apple-touch-icon.png (from the dark isotype); og-image.png (1200×630
+                       share card rendered offline from the dark employer aurora still, the wordmark and Geist)
+pages/404.astro        branded 404 → dist/404.html (noindex, no canonical); CloudFront custom error response in T7
 ```
 
 ## Decisions
@@ -94,7 +97,13 @@ public/                favicon.ico, favicon-32.png, apple-touch-icon.png (from t
   `pf-theme` in `localStorage`; an inline script in `<head>` applies it before first paint (no flash). The server HTML
   ships `data-theme="dark"`, so it also works without JavaScript.
 - **Fonts:** Geist and Geist Mono variable, self-hosted and fingerprinted under `/_astro/`, `font-display: swap`. Only
-  Geist is preloaded; Geist Mono downloads where it renders (eyebrows, labels).
+  Geist is preloaded; Geist Mono downloads where it renders (eyebrows, labels, footer column titles — every page, so it
+  stays in the shared stylesheet).
+- **Hero copy over the aurora:** the lead, fine print and stage notes use `--pf-on-aurora-muted` (muted nudged toward
+  the ink); the lead has a feathered page-colour backdrop (`--pf-aurora-scrim`, 0.5) and the `/talento` fine print sits
+  in small glass chips, so every hero text reaches 4.5:1 (3:1 for the headline) over the still at 1440 and 390 px.
+- **Small brand text in light:** `--pf-text-brand-small` (light = system.md `--primary-text` = `--primary`) for
+  10–11 px brand text on brand tints (`.chip-brand`, header path tag, `.ext` badges); dark keeps the landing violet.
 - **Navigation:** «Para empresas · Busca empleo ▾ (two options) · Ingresar ▾ · tema · CTA», collapsed into a menu
   below 1280 px (same breakpoint as the app navbar). Disclosure buttons, not ARIA menus.
 - **Legal:** the app's `/aviso-de-privacidad` and `/terminos` until the unified notice approved by the lawyers exists;
@@ -137,7 +146,9 @@ opaque (`alpha: false`) and blends with the page through the host's `mix-blend-m
   stencil:false, preserveDrawingBuffer:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:true}`; a
   failed context or program keeps the still.
 - **Startup probe.** Before the canvas enters the page, 5 frames are drawn and waited for with a 1-pixel `readPixels`,
-  one per task. If the median of frames 2–5 is over 4 ms (`PROBE_BUDGET_MS`), the canvas is dropped and the still stays.
+  one per task, on a fixed 504×266 buffer (`PROBE_SIZE`, the 1440 px hero at 0.35×) whatever the hero size, so a small
+  phone buffer cannot hide a slow GPU. If the median of frames 2–5 is over 4 ms (`PROBE_BUDGET_MS`), the canvas is
+  dropped and the still stays; otherwise the buffer is resized to the hero and the canvas fades in.
   Measured: capable GPU ≈ 1 ms, SwiftShader ≈ 10 ms. It catches software rendering, which `failIfMajorPerformanceCaveat`
   does not refuse in current Chromium and where Chromium reads the canvas back on every commit (~+40 points of main
   thread at a steady 60 fps, invisible to the frame-interval step-down).

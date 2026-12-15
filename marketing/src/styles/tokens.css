@@ -66,6 +66,8 @@
   --pf-overlay: 255 255 255;
   --pf-glow-text: #b266ff;
   --pf-text-brand: rgb(192 132 252);
+  /* Small (10–11 px) brand text on brand tints: dark keeps the landing violet (≥ 4.5:1 there). */
+  --pf-text-brand-small: var(--pf-text-brand);
   --pf-text-cyan: rgb(34 211 238);
   --pf-on-cyan: #22d3ee;
   --pf-on-green: #34d07a;
@@ -75,6 +77,9 @@
   --pf-grid-line-alpha: 0.035;
   --aurora-blend: screen;
   --aurora-opacity: 0.9;
+  /* Hero copy over the aurora (T6e contrast): muted nudged toward the ink, and the local backdrop alpha. */
+  --pf-on-aurora-muted: color-mix(in srgb, rgb(var(--pf-muted)) 72%, rgb(var(--pf-ink)));
+  --pf-aurora-scrim: 0.5;
 }
 
 [data-theme='light'] {
@@ -103,6 +108,9 @@
   --pf-overlay: 0 0 0;
   --pf-glow-text: #7b22c9;
   --pf-text-brand: rgb(147 54 234);
+  /* system.md light `--primary-text` (= --primary): #9336ea on a 12 % brand tint is 4.38–4.46:1 at 10–11 px (T6e). */
+  --primary-text: var(--primary);
+  --pf-text-brand-small: var(--primary-text);
   --pf-text-cyan: rgb(14 116 144);
   --pf-on-cyan: #155e75;
   --pf-on-green: #166534;
@@ -112,4 +120,6 @@
   --pf-grid-line-alpha: 0.05;
   --aurora-blend: multiply;
   --aurora-opacity: 0.85;
+  --pf-on-aurora-muted: color-mix(in srgb, rgb(var(--pf-muted)) 72%, rgb(var(--pf-ink)));
+  --pf-aurora-scrim: 0.5;
 }

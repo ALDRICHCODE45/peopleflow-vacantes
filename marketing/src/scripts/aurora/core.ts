@@ -31,6 +31,12 @@ export const PROBE_FRAMES = 5;
  * points of main thread that neither failIfMajorPerformanceCaveat nor the frame-interval step-down detects).
  */
 export const PROBE_BUDGET_MS = 4;
+/**
+ * Drawing buffer the startup probe draws into, fixed so the verdict judges the GPU and not the hero size: the 1440 px
+ * hero at 0.35× (where PROBE_BUDGET_MS was calibrated). At the 390 px hero buffer (137×302) SwiftShader read ≈2–3 ms,
+ * passed the probe and cost +12 points of idle main thread (T6e, L30); at this size it reads ≈10 ms.
+ */
+export const PROBE_SIZE: Readonly<RenderSize> = { width: 504, height: 266 };
 
 export type ProbeVerdict = 'run' | 'still';
 

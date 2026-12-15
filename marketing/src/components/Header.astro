@@ -5,13 +5,13 @@
  * that opens MobileMenu. Disclosures: scripts/disclosure.ts.
  */
 import { config } from '../config';
-import { buildNav, type PageKey } from '../lib/nav';
+import { buildNav, type ShellPage } from '../lib/nav';
 import Logo from './Logo.astro';
 import MobileMenu from './MobileMenu.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
-  page: PageKey;
+  page: ShellPage;
 }
 
 const { page } = Astro.props;
@@ -176,7 +176,7 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
     font: 600 10px/1 var(--font-mono);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--pf-text-brand);
+    color: var(--pf-text-brand-small);
   }
 
   .dd {

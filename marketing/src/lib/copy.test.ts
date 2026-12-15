@@ -28,7 +28,8 @@ const shared = ['components/PageHero.astro', 'components/ClosingCta.astro', 'com
 const employer = [read('pages/index.astro'), readDir('components/home')].join('\n');
 const candidate = read('pages/candidatos.astro');
 const talent = [read('pages/talento.astro'), readDir('components/talento')].join('\n');
-const everything = [shared, employer, candidate, talent].join('\n');
+const nav = read('lib/nav.ts');
+const everything = [shared, employer, candidate, talent, nav].join('\n');
 
 describe('copy rules', () => {
   it('never labels an audience «para personas» (L14)', () => {
@@ -48,6 +49,11 @@ describe('copy rules', () => {
   it('names who can contact talent candidates exactly as the owner chose (L16)', () => {
     expect(talent).toContain('reclutadores de PeopleFlow y de empresas que trabajan con nosotros');
     expect(talent).toContain('cuando aparezca una vacante para tu perfil');
+  });
+
+  it('says recruiters «podrán contactarte», never the firmer «te contactan» (L16, T6e)', () => {
+    expect(everything).not.toMatch(/te contactan/i);
+    for (const source of [candidate, talent, nav]) expect(source).toMatch(/podrán contactarte/i);
   });
 
   it('does not promise automatic matching on /talento (L16)', () => {
