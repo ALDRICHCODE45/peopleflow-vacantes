@@ -306,3 +306,9 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   session. Sent them the full UX/UI guidelines (shell with the real logo and the shared header/footer, dark default,
   Geist rules, the color budget and state code, the talent aurora still, the upload card/dropzone/stepper states, violet
   «Continuar», copy rules L16/L39, AA/keyboard/reduced motion) pointing to design/system.md and marketing/ sources.
+- **L41** (user, 2026-12-15) «Ya mergee, paso el test fallido» → PR #37 (social-idps foundation, flags off) merged into
+  main 21377873 after the user's full plan showed 0 destroy (only a custom-message Lambda hash drift, same code; not
+  applied). The CI failure was the flaky `draft-pipeline-state.test.tsx` «Publicada el 16 oct 2026» race (unrelated;
+  passed on re-run) — follow-up recorded. T7 starts on branch `feat/marketing-site-infra` from origin/main (worktree
+  /tmp/pf-infra): bucket + CloudFront (OAC, directory-index function, 404, security headers) + apex/www records +
+  deploy role, planned and applied by the user; the deploy workflow ships with the marketing site PR.
