@@ -280,3 +280,9 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   toggles and «$0», static violet corner glow in the closing, CTA box border violet 35%. design/system.md budget now 8
   rules incl. «neutrales teñidos (nunca gris puro)». axe 0, hero contrast ≥ 5.04, tests 171/171, check 0, build OK,
   `/`, `/candidatos`, `/404` pixel-identical. Side by sides: /tmp/pf-quiet/sbs2/. Preview :4321 refreshed.
+- **L36** (user, 2026-12-15) «Si hermano, me convence, lo que no me convence del todo son algunos textos, en la vista
+  ilustrativa tiene dos textos hasta arriba y hata abajo, el de arriba dice "vista ilustrativa" y el de abajo dice
+  "vista ilustrativa del camino de tu cv" esos dos textos creo que estan de mas, lo demas bien, me gusta.» → the tinted
+  palette is approved for rollout to `/` and `/candidatos`; the /talento hero stage drops its corner tag and caption
+  (PipelineStage `tag` now optional); the accessible label stays. Similar labels remain on `/` («Vista de ejemplo») and
+  `/candidatos» («Vista ilustrativa» + «…no son postulaciones reales.»), pending the user's call.

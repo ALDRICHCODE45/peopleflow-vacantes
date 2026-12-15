@@ -12,8 +12,8 @@ interface Props {
   nodes: [StageNode, StageNode, StageNode, StageNode];
   /** Accessible description of the illustrative data. */
   label: string;
-  /** Corner tag, e.g. «Vista de ejemplo». */
-  tag: string;
+  /** Corner tag, e.g. «Vista de ejemplo»; omit it for no tag. */
+  tag?: string;
   note?: string;
   layout?: 'branch' | 'chain';
   /** Unique per page (SVG gradient id). */
@@ -35,7 +35,7 @@ const positions = [
 ---
 
 <figure class="stage-card" aria-label={label}>
-  <span class="tag-demo stage-tag">{tag}</span>
+  {tag && <span class="tag-demo stage-tag">{tag}</span>}
   <div class="canvas-grid" aria-hidden="true"></div>
   <div class="glow-purple stage-glow" aria-hidden="true"></div>
   <div class="floaty stage-wrap">
