@@ -3,7 +3,8 @@
  * still WebP background, only:
  *   - never under `prefers-reduced-motion: reduce` (and torn down if it flips on);
  *   - after `load` + an idle callback (setTimeout fallback), and only while the hero is on screen in a visible tab;
- *   - when `getContext` succeeds with `failIfMajorPerformanceCaveat` and the program links.
+ *   - when `getContext` succeeds with `failIfMajorPerformanceCaveat` and the program links;
+ *   - when a startup probe (PROBE_FRAMES synced frames, one per task) shows a median frame cost ≤ PROBE_BUDGET_MS.
  * Any failure, a context loss or reduced motion leaves (or puts back) the still: the canvas is removed.
  * While running: 30 fps time-based, paused off-screen / hidden tab / around theme switches, pointer via a passive
  * listener over a rect cached by ResizeObserver, adaptive step-down (0.35× → 0.25× → frozen on the current frame).
@@ -11,6 +12,7 @@
  */
 
 import {
+  PROBE_FRAMES,
   STILL_TIME_S,
   THEME_PAUSE_MS,
   canStart,
@@ -19,6 +21,7 @@ import {
   isAudience,
   motionDamping,
   paletteFor,
+  probeVerdict,
   renderSize,
   scaleFor,
   shouldRun,
@@ -81,6 +84,9 @@ export function mountHeroAurora(host: HTMLElement, win: Win = window): () => voi
   let palette = paletteFor(audience, theme);
   let level: Level = 'full';
 
+  /** True once the startup probe passed and the canvas is in the hero. */
+  let live = false;
+  let probeTimer: number | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let renderer: AuroraGL | null = null;
   let frame: number | null = null;
@@ -97,7 +103,7 @@ export function mountHeroAurora(host: HTMLElement, win: Win = window): () => voi
   const cleanups: Array<() => void> = [];
 
   const running = () =>
-    !disposed && renderer !== null && shouldRun({ visible, hidden: doc.hidden, themeSwitching, level });
+    !disposed && live && renderer !== null && shouldRun({ visible, hidden: doc.hidden, themeSwitching, level });
 
   const drawNow = () => {
     if (!renderer || box.width === 0) return;
@@ -167,6 +173,8 @@ export function mountHeroAurora(host: HTMLElement, win: Win = window): () => voi
       }
     }
     if (themeTimer !== null) win.clearTimeout(themeTimer);
+    if (probeTimer !== null) win.clearTimeout(probeTimer);
+    live = false;
     renderer?.destroy();
     renderer = null;
     canvas?.remove();
@@ -190,13 +198,31 @@ export function mountHeroAurora(host: HTMLElement, win: Win = window): () => voi
     const onLost = () => dispose();
     el.addEventListener('webglcontextlost', onLost);
     cleanups.push(() => el.removeEventListener('webglcontextlost', onLost));
-    host.append(el);
     applySize();
-    drawNow();
-    host.dataset.auroraState = 'live';
-    // Fade in over the still on the next frame (the first frame is already drawn).
-    win.requestAnimationFrame(() => el.classList.add('is-live'));
-    update();
+    // Startup probe, one synced frame per task, canvas still off the DOM: a GPU too slow for the aurora (software
+    // rendering, where Chromium also reads the canvas back on every commit) keeps the still.
+    const samples: number[] = [];
+    const step = () => {
+      probeTimer = null;
+      if (disposed || !renderer) return;
+      samples.push(renderer.probeFrame({ timeS, mouse, palette, light: theme === 'light' }));
+      if (samples.length < PROBE_FRAMES) {
+        probeTimer = win.setTimeout(step, 0);
+        return;
+      }
+      if (probeVerdict(samples) === 'still') {
+        dispose();
+        return;
+      }
+      live = true;
+      host.append(el);
+      drawNow();
+      host.dataset.auroraState = 'live';
+      // Fade in over the still on the next frame (the first frame is already drawn).
+      win.requestAnimationFrame(() => el.classList.add('is-live'));
+      update();
+    };
+    step();
   };
 
   // Visibility of the hero (start gate + pause).

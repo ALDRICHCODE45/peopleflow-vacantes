@@ -109,6 +109,11 @@ export interface AuroraGL {
   /** Resize the drawing buffer (CSS size is untouched). */
   setSize(width: number, height: number): void;
   draw(frame: FrameParams): void;
+  /**
+   * Startup probe: draw one frame and wait for it with a 1-pixel readPixels; returns the elapsed ms. Only used a few
+   * times right after context creation (it stalls the pipeline by design).
+   */
+  probeFrame(frame: FrameParams): number;
   /** Free the program and buffer, then release the context. */
   destroy(): void;
 }
@@ -178,6 +183,19 @@ export function createAuroraGL(
   const uMouse = u('uMouse');
   const uLightBlend = u('uLightBlend');
 
+  const pixel = new Uint8Array(4);
+  const draw = ({ timeS, mouse, palette, light }: FrameParams) => {
+    ctx.uniform1f(uTime, timeS);
+    ctx.uniform2f(uMouse, mouse[0], mouse[1]);
+    ctx.uniform3fv(uColor1, palette.color1);
+    ctx.uniform3fv(uColor2, palette.color2);
+    ctx.uniform1f(uBrightness, palette.brightness);
+    ctx.uniform1f(uBandHeight, palette.bandHeight);
+    ctx.uniform1f(uBandSpread, palette.bandSpread);
+    ctx.uniform1f(uLightBlend, light ? 1 : 0);
+    ctx.drawArrays(ctx.TRIANGLES, 0, 3);
+  };
+
   return {
     gl: ctx,
     setSize(width, height) {
@@ -186,16 +204,12 @@ export function createAuroraGL(
       ctx.viewport(0, 0, width, height);
       ctx.uniform2f(uResolution, width, height);
     },
-    draw({ timeS, mouse, palette, light }) {
-      ctx.uniform1f(uTime, timeS);
-      ctx.uniform2f(uMouse, mouse[0], mouse[1]);
-      ctx.uniform3fv(uColor1, palette.color1);
-      ctx.uniform3fv(uColor2, palette.color2);
-      ctx.uniform1f(uBrightness, palette.brightness);
-      ctx.uniform1f(uBandHeight, palette.bandHeight);
-      ctx.uniform1f(uBandSpread, palette.bandSpread);
-      ctx.uniform1f(uLightBlend, light ? 1 : 0);
-      ctx.drawArrays(ctx.TRIANGLES, 0, 3);
+    draw,
+    probeFrame(frame) {
+      const start = performance.now();
+      draw(frame);
+      ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, pixel);
+      return performance.now() - start;
     },
     destroy() {
       if (!ctx.isContextLost()) {

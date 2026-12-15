@@ -52,12 +52,14 @@ const { id, audience, eyebrow, lead, primary, secondary } = Astro.props;
     padding: calc(var(--header-height) + 88px) 0 72px;
   }
 
+  /*
+   * Aurora box as today's hero (app.staging): from under the header to the end of the hero, no CSS mask (the shader's
+   * own vignette feathers the edges). On desktop it overhangs the clipped bottom by 80px so the band (vertical centre
+   * of the box) sits where today's does (~580px at 1440×900); below 768px it ends with the hero (~500px at 390).
+   */
   .hero :global(.hero-glow) {
-    inset: 0 0 auto;
-    height: 760px;
+    inset: var(--header-height) 0 -80px;
     z-index: -1;
-    -webkit-mask-image: radial-gradient(78% 70% at 50% 38%, #000 42%, transparent 88%);
-    mask-image: radial-gradient(78% 70% at 50% 38%, #000 42%, transparent 88%);
   }
 
   .hero-grid {
@@ -106,7 +108,7 @@ const { id, audience, eyebrow, lead, primary, secondary } = Astro.props;
     }
 
     .hero :global(.hero-glow) {
-      height: 520px;
+      bottom: 0;
     }
 
     /* Artboard 390 order: copy and CTAs, then the stepper, then the cross-link. */

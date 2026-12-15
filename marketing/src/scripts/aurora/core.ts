@@ -23,6 +23,30 @@ export const THEME_PAUSE_MS = 300;
 /** Shader time of the still WebP (≈ what today's hero shows right after load); the canvas starts here, no jump. */
 export const STILL_TIME_S = 2;
 
+/** Synced frames timed by the startup probe (the first one is warm-up and is ignored). */
+export const PROBE_FRAMES = 5;
+/**
+ * Median cost of one synced frame (draw + 1-px readPixels) above which the aurora stays on the still. Measured at
+ * 504×266: RTX 3050 ≈ 1 ms, SwiftShader ≈ 10 ms (where Chromium also reads the canvas back on every commit, ~+40
+ * points of main thread that neither failIfMajorPerformanceCaveat nor the frame-interval step-down detects).
+ */
+export const PROBE_BUDGET_MS = 4;
+
+export type ProbeVerdict = 'run' | 'still';
+
+/**
+ * Startup probe decision: median of the samples after the first (shader compile / warm-up) against the budget.
+ * Fewer than two samples or any invalid sample → 'still' (no evidence the GPU is fast enough).
+ */
+export function probeVerdict(samplesMs: readonly number[], budgetMs = PROBE_BUDGET_MS): ProbeVerdict {
+  const rest = samplesMs.slice(1);
+  if (rest.length === 0 || rest.some((x) => !Number.isFinite(x) || x < 0)) return 'still';
+  const sorted = [...rest].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  const median = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return median <= budgetMs ? 'run' : 'still';
+}
+
 export interface RenderSize {
   width: number;
   height: number;

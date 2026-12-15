@@ -66,13 +66,14 @@ src/
   lib/nav.ts           header/footer model per page: links, current path, CTA, legal (tested)
   scripts/disclosure.ts  vanilla disclosure buttons: aria-expanded, Escape returns focus, click outside (tested)
   scripts/theme.ts     theme toggle + inline boot script (tested)
+  scripts/aurora/      hero aurora: core.ts (pure parts, tested), gl.ts (WebGL), mount.ts (DOM wiring, tested)
   layouts/BaseLayout.astro  <html lang="es-MX">, meta/OG, font preload, theme boot, skip link, header, footer
   lib/stage.ts         shared shapes for node visuals (stage, stepper, closing track)
   lib/jobs.ts          build-time «Vacantes abiertas» fetch, decode and card formatters (tested, fixture in lib/__fixtures__)
   lib/copy.test.ts     copy guards on the page sources (L14, L16, L22)
   components/          Header, MobileMenu, Footer, Logo, ThemeToggle (T6a)
     PageHero           per-page hero: aurora slot, copy, CTAs, `fine`/`alt`/`stage`/`stats` slots
-    Aurora             static CSS aurora; `hero` renders the T6c mount point (see below)
+    Aurora             hero: still WebP + WebGL aurora (see «Aurora» below); sections: two CSS gradient layers
     PipelineStage      580×420 node stage (desktop) + vertical stepper (< 768 px)
     StatsStrip, AltLine, PreviewCard, ClosingCta (closing: proofs, preview, node track ending in the CTA, alt strip)
     OpenJobs           «Vacantes abiertas» (T6d): build-time job cards; renders nothing with 0 jobs or a failed fetch
@@ -82,6 +83,7 @@ src/
   styles/              fonts.css (@font-face), tokens.css (design/system.md + landing palette), primitives.css
                        (chips, glass, nodes, rails, stepper, aurora layers, motion), global.css
   assets/fonts/        Geist + Geist Mono variable woff2, SIL OFL 1.1 (Geist-OFL.txt)
+  assets/aurora/       hero stills: {employer,candidate,talent}-{dark,light}[-m].webp (rendered from gl.ts)
   assets/brand/        wordmark, 336×84 WebP re-exports of frontend/public/brand/peopleflow-{light,dark}.webp
 public/                favicon.ico, favicon-32.png, apple-touch-icon.png (from the dark isotype)
 ```
@@ -108,14 +110,44 @@ public/                favicon.ico, favicon-32.png, apple-touch-icon.png (from t
 
 Mount points for later tasks:
 
-- **T6c aurora:** `<div class="aurora-layers hero-aurora" data-aurora="employer|candidate|talent">` at the top of each
-  hero (`components/Aurora.astro` with `hero`). Its two CSS gradient layers are the static fallback and already the
-  final look without WebGL or under reduced motion; the WebGL canvas mounts inside and fades in over them.
+- **T6c aurora:** `<div class="aurora-layers hero-aurora" data-aurora="employer|candidate|talent">` in each hero
+  (`components/Aurora.astro` with `hero`). See «Aurora» below.
 - **T6d «Vacantes abiertas»:** `components/OpenJobs.astro`, placed on `/candidatos` (after the hero) and on
   `/talento` (after «Cómo funciona»). See «Vacantes abiertas» below.
 
 Motion: CSS only, `transform` and `opacity` only, all inside `prefers-reduced-motion: no-preference` (the artboard's
 `stroke-dashoffset` flow and `box-shadow` pulse are re-expressed as translated dash strips and fading glow layers).
+
+## Aurora (T6c, L18–L19)
+
+Hand-written WebGL (no library): one full-screen triangle, one program, today's app.staging shader with 2 noise
+octaves and the light theme's `contrast(1.06) saturate(1.25)` computed in the shader (no CSS filter). The output is
+opaque (`alpha: false`) and blends with the page through the host's `mix-blend-mode` (screen dark, multiply light).
+
+- **Still WebP first.** The hero has no CSS gradient layers: its background is a still frame of the same shader per
+  palette × theme, at the desktop aspect and at the ≤767px aspect (`assets/aurora/*.webp`, 2–4 KB, only one loads per
+  view). They were rendered offline from `gl.ts` at `STILL_TIME_S` with Playwright; the canvas starts at that time, so
+  the fade-in (0.8 s opacity) does not jump. Without JavaScript, under reduced motion or on any failure, the still is
+  the final look. Re-render them when the shader, the palettes or the hero box change.
+- **Box.** As today's hero: from under the header to the end of the hero (desktop overhangs the clipped bottom by 80px
+  so the band sits at ~580px at 1440×900), no CSS mask (the shader's vignette feathers the edges). The section paints
+  the page colour so the blend has a backdrop (`.hero:has(> .hero-aurora)`).
+- **Start.** Never under `prefers-reduced-motion: reduce`. After `load` + `requestIdleCallback` (setTimeout fallback),
+  only while the hero is on screen in a visible tab. Context `{alpha:false, antialias:false, depth:false,
+  stencil:false, preserveDrawingBuffer:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:true}`; a
+  failed context or program keeps the still.
+- **Startup probe.** Before the canvas enters the page, 5 frames are drawn and waited for with a 1-pixel `readPixels`,
+  one per task. If the median of frames 2–5 is over 4 ms (`PROBE_BUDGET_MS`), the canvas is dropped and the still stays.
+  Measured: capable GPU ≈ 1 ms, SwiftShader ≈ 10 ms. It catches software rendering, which `failIfMajorPerformanceCaveat`
+  does not refuse in current Chromium and where Chromium reads the canvas back on every commit (~+40 points of main
+  thread at a steady 60 fps, invisible to the frame-interval step-down).
+- **Running.** Drawing buffer = CSS size × min(DPR, 1) × 0.35, capped at 150 000 px, upscaled by CSS. 30 fps
+  time-based, pointer easing frame-rate independent (passive `pointermove`, hero box cached by ResizeObserver).
+  Paused off-screen (IntersectionObserver), in a hidden tab (`visibilitychange`) and for 300 ms around a theme switch
+  (one frame with the new palette is drawn right away). Theme follows `data-theme` on `<html>` (MutationObserver).
+- **Step-down.** If the smoothed rAF interval stays over 40 ms for ~2 s, the buffer drops to 0.25×; if it stays slow,
+  the aurora freezes on its current frame and stops. A context loss removes the canvas (the still stays).
+- **Diagnostics.** `data-aurora-state` on the host: `live`, `frozen` or `off` (nothing styles it).
 
 ## Vacantes abiertas (T6d)
 

@@ -10,6 +10,8 @@ import {
   hexToVec3,
   motionDamping,
   paletteFor,
+  probeVerdict,
+  PROBE_BUDGET_MS,
   renderSize,
   scaleFor,
   shouldRun,
@@ -186,5 +188,33 @@ describe('palettes', () => {
     expect(hexToVec3('#9336EA')).toEqual([147 / 255, 54 / 255, 234 / 255]);
     expect(paletteFor('employer', 'dark')).toMatchObject({ brightness: 0.95, bandHeight: 0.5, bandSpread: 1 });
     expect(paletteFor('talent', 'light')).toMatchObject({ brightness: 0.7, bandHeight: 0.55, bandSpread: 0.85 });
+  });
+});
+
+describe('probeVerdict (startup frame-cost probe)', () => {
+  it('runs on a capable GPU (≈1 ms per synced frame, RTX 3050 measurement)', () => {
+    expect(probeVerdict([0.7, 1, 0.9, 1.1, 1])).toBe('run');
+  });
+
+  it('stays on the still on a software GPU (≈10 ms per synced frame, SwiftShader measurement)', () => {
+    expect(probeVerdict([67.9, 10.3, 9.8, 10.9, 10.1])).toBe('still');
+  });
+
+  it('ignores the first (warm-up / shader compile) sample and uses the median of the rest', () => {
+    expect(probeVerdict([80, 1, 1, 1, 1])).toBe('run');
+    expect(probeVerdict([1, 1, 30, 1, 1])).toBe('run');
+    expect(probeVerdict([1, 5, 5, 1, 5])).toBe('still');
+  });
+
+  it('uses a 4 ms budget, inclusive', () => {
+    expect(PROBE_BUDGET_MS).toBe(4);
+    expect(probeVerdict([9, 4, 4, 4, 4])).toBe('run');
+    expect(probeVerdict([9, 4.1, 4.1, 4.1, 4.1])).toBe('still');
+  });
+
+  it('is conservative with missing or invalid samples', () => {
+    expect(probeVerdict([])).toBe('still');
+    expect(probeVerdict([1])).toBe('still');
+    expect(probeVerdict([1, Number.NaN, 1])).toBe('still');
   });
 });

@@ -209,7 +209,8 @@
 /*
  * Hero aurora (T6c, L18): an opaque still frame of the shader (Aurora.astro sets the per-palette URLs), the WebGL
  * canvas over it, both blended through the host's mix-blend-mode. The canvas renders at ~0.35× and is upscaled here;
- * it fades in once its first frame is drawn. No CSS filter (contrast/saturate are baked into the shader).
+ * it fades in once its first frame is drawn. No CSS filter (contrast/saturate are baked into the shader). The box and
+ * the absence of a CSS mask come from PageHero (fills the hero like today's app.staging hero).
  */
 .hero-aurora {
   background: var(--aurora-still-dark) 0 0 / 100% 100% no-repeat;
@@ -225,6 +226,17 @@
 
 [data-theme='light'] .hero-aurora {
   background-image: var(--aurora-still-light);
+}
+
+/* Narrow heroes are tall: their own stills (same aspect as the canvas there), so the fade-in matches. */
+@media (max-width: 767.98px) {
+  .hero-aurora {
+    background-image: var(--aurora-still-dark-m);
+  }
+
+  [data-theme='light'] .hero-aurora {
+    background-image: var(--aurora-still-light-m);
+  }
 }
 
 .hero-aurora > canvas {

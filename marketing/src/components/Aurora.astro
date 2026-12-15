@@ -3,20 +3,27 @@
  * Aurora glow.
  *
  * `hero` (T6c, L18–L19): `<div class="hero-aurora" data-aurora="employer|candidate|talent">` shows a still WebP of
- * the aurora shader (one per palette × theme, rendered offline from scripts/aurora) as its background, so the hero
- * looks final at first paint, without JavaScript and under reduced motion. The script below mounts the WebGL canvas
- * over the still after load + idle and fades it in (scripts/aurora/mount.ts); on any WebGL failure the still stays.
+ * the aurora shader (per palette × theme × desktop/≤767px aspect, rendered offline from scripts/aurora/gl.ts at
+ * STILL_TIME_S) as its background, so the hero looks final at first paint, without JavaScript and under reduced
+ * motion. The script below mounts the WebGL canvas over the still after load + idle and a startup probe, then fades
+ * it in (scripts/aurora/mount.ts); on any WebGL failure, a slow probe or a context loss the still stays.
  * The still and the canvas are opaque frames blended with the page by `mix-blend-mode` (screen dark / multiply light).
  *
  * Section instances (`aurora-still`: closing CTA, bento) stay the two blurred CSS gradient layers.
  */
 import type { Audience } from '../lib/stage';
 import candidateDark from '../assets/aurora/candidate-dark.webp';
+import candidateDarkM from '../assets/aurora/candidate-dark-m.webp';
 import candidateLight from '../assets/aurora/candidate-light.webp';
+import candidateLightM from '../assets/aurora/candidate-light-m.webp';
 import employerDark from '../assets/aurora/employer-dark.webp';
+import employerDarkM from '../assets/aurora/employer-dark-m.webp';
 import employerLight from '../assets/aurora/employer-light.webp';
+import employerLightM from '../assets/aurora/employer-light-m.webp';
 import talentDark from '../assets/aurora/talent-dark.webp';
+import talentDarkM from '../assets/aurora/talent-dark-m.webp';
 import talentLight from '../assets/aurora/talent-light.webp';
+import talentLightM from '../assets/aurora/talent-light-m.webp';
 
 interface Props {
   audience: Audience;
@@ -26,13 +33,17 @@ interface Props {
 
 const { audience, hero = false, class: className } = Astro.props;
 
+// [dark, light] at the desktop hero aspect, then the ≤767px set at the 390px hero aspect (primitives.css picks one).
 const STILLS = {
-  employer: [employerDark, employerLight],
-  candidate: [candidateDark, candidateLight],
-  talent: [talentDark, talentLight],
+  employer: [employerDark, employerLight, employerDarkM, employerLightM],
+  candidate: [candidateDark, candidateLight, candidateDarkM, candidateLightM],
+  talent: [talentDark, talentLight, talentDarkM, talentLightM],
 } as const;
-const [dark, light] = STILLS[audience];
-const style = hero ? `--aurora-still-dark:url(${dark.src});--aurora-still-light:url(${light.src})` : undefined;
+const [dark, light, darkM, lightM] = STILLS[audience];
+const style = hero
+  ? `--aurora-still-dark:url(${dark.src});--aurora-still-light:url(${light.src});` +
+    `--aurora-still-dark-m:url(${darkM.src});--aurora-still-light-m:url(${lightM.src})`
+  : undefined;
 ---
 
 <div
