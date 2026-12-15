@@ -312,3 +312,15 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   passed on re-run) — follow-up recorded. T7 starts on branch `feat/marketing-site-infra` from origin/main (worktree
   /tmp/pf-infra): bucket + CloudFront (OAC, directory-index function, 404, security headers) + apex/www records +
   deploy role, planned and applied by the user; the deploy workflow ships with the marketing site PR.
+- **L42** T7a infra on feat/marketing-site-infra (11fcfa08 + fix): modules/static-site (private bucket via
+  modules/s3-bucket with new optional `policy_documents`, CloudFront OAC sigv4, viewer-request function: slashes
+  collapsed, `/x` → `/x/index.html`, `/x/` → 301 https://apex/x, www → apex; 404 page; html 300 s / `_astro` 1 year;
+  security headers + CSP with 'unsafe-inline' scripts/styles, img-src https:); `cognito_parent_a` → alias to the
+  distribution (same address, UPSERT in-place per provider v6.74 record.go) + AAAA; bootstrap deploy role gains
+  ListBucket/Put/Delete on the site bucket and Create/GetInvalidation on the distribution, gated on
+  `staging_marketing_distribution_id`. Independent verify: all checks PASS; Medium open redirect via `//host/`
+  fixed (absolute apex Location, slash collapse, re-tested in node); README wording fixed. fmt/validate pass; tflint
+  not installed (CI runs it). Expected staging plan: 15 add, 1 change (cognito_parent_a in place), 0 destroy (+ known
+  Lambda hash drift); bootstrap: 1 change. Decisions (parent): www off; HSTS without includeSubDomains (talento is
+  another team's subdomain); scheduled rebuilds rely on s-maxage, invalidate only on deploys; deploy workflow ships
+  with the marketing PR.
