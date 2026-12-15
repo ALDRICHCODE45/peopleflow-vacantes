@@ -37,3 +37,9 @@ variable "log_retention_days" {
   type        = number
   default     = 14
 }
+
+variable "policy_json" {
+  description = "Optional IAM policy document (JSON) attached to the execution role as the inline policy \"extra\", for the AWS calls the function makes. Empty = logs only."
+  type        = string
+  default     = ""
+}

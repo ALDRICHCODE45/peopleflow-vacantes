@@ -14,8 +14,21 @@ output "issuer" {
 }
 
 output "hosted_domain_url" {
-  description = "Cognito prefix domain URL (COGNITO_DOMAIN)."
+  description = "Cognito prefix domain URL (always present; COGNITO_DOMAIN uses oauth_domain_url)."
   value       = "https://${aws_cognito_user_pool_domain.this.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
+}
+
+output "oauth_domain_url" {
+  description = "OAuth domain URL the frontend uses (COGNITO_DOMAIN): the custom domain when set, else the prefix domain."
+  value       = var.custom_domain != "" ? "https://${var.custom_domain}" : "https://${aws_cognito_user_pool_domain.this.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
+}
+
+output "custom_domain_alias_target" {
+  description = "CloudFront alias target of the custom domain ({ name, zone_id }) for a Route 53 alias record; null without custom_domain."
+  value = var.custom_domain != "" ? {
+    name    = aws_cognito_user_pool_domain.custom[0].cloudfront_distribution
+    zone_id = aws_cognito_user_pool_domain.custom[0].cloudfront_distribution_zone_id
+  } : null
 }
 
 output "web_client_id" {

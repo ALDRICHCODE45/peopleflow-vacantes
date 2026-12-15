@@ -114,8 +114,8 @@ output "cognito_issuer" {
 }
 
 output "cognito_domain_url" {
-  description = "Cognito prefix domain URL (COGNITO_DOMAIN)."
-  value       = module.cognito.hosted_domain_url
+  description = "Cognito OAuth domain URL (COGNITO_DOMAIN): auth.<domain> when cognito_custom_domain_enabled, else the prefix domain."
+  value       = module.cognito.oauth_domain_url
 }
 
 output "cognito_web_client_secret" {

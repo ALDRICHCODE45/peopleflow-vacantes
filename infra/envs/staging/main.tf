@@ -177,6 +177,12 @@ module "cognito" {
   domain_prefix = var.cognito_domain_prefix
   app_url       = local.app_url
 
+  # Custom OAuth domain auth.<domain> (cognito_custom_domain_enabled). The name
+  # goes through the parent A record so Cognito sees it before creating the
+  # domain; the wildcard certificate is in us-east-1 (aws_region).
+  custom_domain                 = var.cognito_custom_domain_enabled ? "auth.${aws_route53_record.cognito_parent_a[0].name}" : ""
+  custom_domain_certificate_arn = var.cognito_custom_domain_enabled ? module.dns.certificate_arn : ""
+
   # Verification and password-reset emails through SES (cognito_email_via_ses).
   ses_identity_arn      = var.cognito_email_via_ses ? module.ses.identity_arn : ""
   email_from            = "PeopleFlow <no-reply@${var.domain_name}>"
@@ -186,6 +192,37 @@ module "cognito" {
   # Through the permission (not the module) so the trigger is attached only
   # after Cognito may invoke the function (custom_message.tf).
   custom_message_lambda_arn = var.cognito_custom_message_enabled ? aws_lambda_permission.cognito_custom_message[0].function_name : ""
+
+  # Social account linking (cognito_pre_sign_up_enabled, pre_sign_up.tf), also
+  # through the permission so the trigger is attached only once invocable.
+  pre_sign_up_lambda_arn = var.cognito_pre_sign_up_enabled ? aws_lambda_permission.cognito_pre_sign_up[0].function_name : ""
+}
+
+# Cognito validates that the parent domain of a custom domain has an A record
+# (an SOA record is not enough); the value does not matter. TEST-NET-2
+# placeholder (RFC 5737): nothing is served on the bare environment domain.
+resource "aws_route53_record" "cognito_parent_a" {
+  count = var.cognito_custom_domain_enabled ? 1 : 0
+
+  zone_id = module.dns.zone_id
+  name    = var.domain_name
+  type    = "A"
+  ttl     = 300
+  records = ["198.51.100.1"]
+}
+
+resource "aws_route53_record" "cognito_auth" {
+  count = var.cognito_custom_domain_enabled ? 1 : 0
+
+  zone_id = module.dns.zone_id
+  name    = "auth.${var.domain_name}"
+  type    = "A"
+
+  alias {
+    name                   = module.cognito.custom_domain_alias_target.name
+    zone_id                = module.cognito.custom_domain_alias_target.zone_id
+    evaluate_target_health = false
+  }
 }
 
 # --- Load balancer -----------------------------------------------------------
@@ -326,7 +363,7 @@ locals {
     NEXTAUTH_URL             = local.app_url
     COGNITO_CLIENT_ID        = module.cognito.web_client_id
     COGNITO_ISSUER           = module.cognito.issuer
-    COGNITO_DOMAIN           = module.cognito.hosted_domain_url
+    COGNITO_DOMAIN           = module.cognito.oauth_domain_url
   }
 }
 

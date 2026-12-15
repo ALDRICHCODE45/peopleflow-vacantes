@@ -50,15 +50,19 @@ resource "aws_cognito_user_pool" "this" {
     configuration_set     = local.email_via_ses && var.ses_configuration_set != "" ? var.ses_configuration_set : null
   }
 
-  # Custom message trigger (stage 2): per-event copy with the brand design.
-  # lambda_config updates the pool in place. The Lambda returns the event
-  # unchanged on unknown triggers or errors, so Cognito falls back to the
-  # template below.
+  # Lambda triggers; lambda_config updates the pool in place and exists only
+  # when at least one trigger is set.
+  # - custom_message (stage 2): per-event copy with the brand design. The
+  #   Lambda returns the event unchanged on unknown triggers or errors, so
+  #   Cognito falls back to the template below.
+  # - pre_sign_up: links a federated sign-up to the existing verified native
+  #   account (odd/tasks/social-idps.md S1-S3, infra/README.md §9g).
   dynamic "lambda_config" {
-    for_each = var.custom_message_lambda_arn != "" ? [var.custom_message_lambda_arn] : []
+    for_each = var.custom_message_lambda_arn != "" || var.pre_sign_up_lambda_arn != "" ? [1] : []
 
     content {
-      custom_message = lambda_config.value
+      custom_message = var.custom_message_lambda_arn != "" ? var.custom_message_lambda_arn : null
+      pre_sign_up    = var.pre_sign_up_lambda_arn != "" ? var.pre_sign_up_lambda_arn : null
     }
   }
 
@@ -107,6 +111,19 @@ resource "aws_cognito_user_pool" "this" {
 resource "aws_cognito_user_pool_domain" "this" {
   domain       = var.domain_prefix
   user_pool_id = aws_cognito_user_pool.this.id
+}
+
+# Optional custom OAuth domain (e.g. auth.<domain>), next to the prefix domain:
+# a user pool holds one of each, so the prefix keeps working while the frontend
+# switches over. Identity providers redirect to <custom_domain>/oauth2/idpresponse.
+# Cognito requires an ACM certificate in us-east-1 and an A record on the parent
+# domain at creation time (the caller provides both).
+resource "aws_cognito_user_pool_domain" "custom" {
+  count = var.custom_domain != "" ? 1 : 0
+
+  domain          = var.custom_domain
+  certificate_arn = var.custom_domain_certificate_arn
+  user_pool_id    = aws_cognito_user_pool.this.id
 }
 
 resource "aws_cognito_user_pool_client" "web" {
