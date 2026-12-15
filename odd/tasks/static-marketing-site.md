@@ -226,3 +226,8 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   10 s idle): RTX 1×/2× live, idle main thread within noise of WebGL-blocked, 0 idle long tasks, 60 fps; SwiftShader
   1×/2× stays on the still, +0.36/+0.22 points. Tests 155/155, astro check 0, staging build OK. Local preview for the
   user at http://127.0.0.1:4321 (static copy of dist).
+- **L29** (user, 2026-12-14, on the implemented /talento) «no me gusta esa animacion del numero 0 y tambien el mismo numero
+  esta cortado, se ve un poco... antinatural, se mueve como a tirones, no se ve bien.» and on the bento «y esto es
+  DEMASIADO, parece arbol de navidad.» → static, unclipped «$0»; one accent (violet, cyan only for meaning), one neutral
+  border, no per-card glows, no decorative loops (balance between L24 «muy seca» and this). Parent also saw the sticky
+  header capsule letting the heading show through: make it near-opaque.
