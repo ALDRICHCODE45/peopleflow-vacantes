@@ -335,3 +335,11 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   of 3, same profile as L4): `/` mobile 4G TTFB 34 ms (first cold 34 ms; never the 7.3 s Amplify cold start), FCP/LCP
   708 ms, 243 KB, 11 KB JS, 10 requests; desktop FCP 204 ms. vs L4 app.staging `/` mobile: FCP 2 580 ms, 1 431 KB,
   851 KB JS, 31 requests.
+- **L45** (parent, 2026-12-15) T7d: `.github/workflows/deploy-marketing.yml` (push main marketing/**, dispatch, cron
+  */15; test/check/build, credentials after build, scheduled run skips publishing when the jobs fetch failed, /_astro
+  then pages, invalidation only on push/dispatch, smoke test), `marketing` job in ci.yml, README «Deploy». Independent
+  verify PASS (role has ListBucket/Put/Delete + Create/GetInvalidation; actionlint clean). Fixed inline: README sync
+  wording (every run re-uploads the build), credentials comment (job holds id-token: write like deploy-staging),
+  timeout-minutes 20. Repo is public: Actions minutes for the cron are free. CI-profile build (loopback API) passes and
+  logs the «hidden» warning the gate greps. Prerequisites before merge: bootstrap §12b apply and the three
+  MARKETING_SITE_* environment variables.

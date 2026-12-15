@@ -1,7 +1,8 @@
 # Continuous integration. No AWS access: every job runs on the GitHub runner,
 # integration tests use a disposable Postgres service container.
 # Required checks for merging into main: backend, backend-integration,
-# frontend, frontend-unit (all shards), docker-image. Playwright e2e lives in
+# frontend, frontend-unit (all shards), docker-image (add marketing once this
+# job is on main). Playwright e2e lives in
 # e2e.yml: deploy-staging waits for this whole workflow (workflow_run), so a
 # slow informational job here would delay every deploy.
 name: ci
@@ -138,6 +139,41 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --shard=${{ matrix.shard }}/5
+
+  marketing:
+    name: marketing (test, check, build)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: marketing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: marketing/package.json
+      # Astro needs Node >= 22.23.4: check-latest resolves the newest 22.x
+      # instead of an older one cached on the runner image.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: marketing/.nvmrc
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: marketing/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm check
+      # `astro build` requires every URL variable (marketing/README.md). CI uses
+      # the staging map for the links and a closed loopback port for the API, so
+      # the build-time jobs fetch fails fast and offline («Vacantes abiertas»
+      # hidden, never a build failure). This build is never deployed;
+      # deploy-marketing.yml builds with the real values.
+      - run: pnpm build
+        env:
+          PUBLIC_SITE_URL: https://staging.peopleflow.tech
+          PUBLIC_APP_URL: https://app.staging.peopleflow.tech
+          PUBLIC_TALENT_UPLOAD_URL: https://talento.staging.peopleflow.tech/sube-tu-cv/
+          PUBLIC_TALENT_PANEL_URL: https://talento.staging.peopleflow.tech/panel/
+          PUBLIC_API_URL: http://127.0.0.1:9
 
   docker-image:
     name: backend image builds (no push)

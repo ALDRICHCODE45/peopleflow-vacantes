@@ -173,22 +173,87 @@ opaque (`alpha: false`) and blends with the page through the host's `mix-blend-m
   public salary only («$18,000 – $22,000 MXN al mes»), «Publicada el 1 de diciembre» (America/Mexico_City; the year
   only when it is not the current one); the card links to `PUBLIC_APP_URL/vacantes/<id>`, the footer link to
   `PUBLIC_APP_URL/vacantes`.
-- **Freshness — scheduled rebuild (to wire in T7, not created yet):** a GitHub Actions workflow with `schedule:` cron
-  `*/15 * * * *` plus `workflow_dispatch` (manual) runs the staging build and the same `aws s3 sync` + CloudFront
-  invalidation as a deploy (invalidating only the HTML paths is enough: `/_astro/*` is content-hashed). A vacancy
-  published or closed shows up on the site within ~15 min plus the build time. Optional later: skip the sync when the
-  built HTML is unchanged, or trigger the dispatch from the backend on publish/close. GitHub may delay or skip
-  scheduled runs under load, so the cron is best-effort; a failed fetch in a scheduled run would hide the section until
-  the next successful run (consider keeping the previous deploy when the warning appears).
+- **Freshness — scheduled rebuild:** `.github/workflows/deploy-marketing.yml` runs every 15 min (cron `*/15 * * * *`),
+  rebuilds and syncs without invalidating (pages carry `s-maxage=300`), so a vacancy published or closed shows up
+  within ~15 min + build time + up to 5 min of edge cache. If the jobs fetch fails in a scheduled build (the
+  `[open-jobs] «Vacantes abiertas» hidden` warning), that run skips the sync and the previous deploy stays. GitHub may
+  delay or skip scheduled runs under load, so the cron is best-effort. Optional later: trigger the dispatch from the
+  backend on publish/close. See «Deploy».
 - **Local preview with data:** point `PUBLIC_API_URL` at any server that answers `GET /v2/jobs` with the shape above,
   e.g. one serving `src/lib/__fixtures__/jobs-v2.json` (`http://127.0.0.1:<port>` is accepted).
 
-## Deploy (later, T7)
+## Deploy
 
-Target: private S3 bucket behind CloudFront (OAC) at the environment apex (`staging.peopleflow.tech`), deployed with
-`aws s3 sync dist/` + an invalidation from a GitHub Actions OIDC role. Notes for that work:
+Private S3 bucket behind CloudFront (OAC) at the environment apex (`https://staging.peopleflow.tech`). Infra, cache
+rules, CloudFront Function (`/candidatos` → `candidatos/index.html`, `/candidatos/` → 301), 404 and security headers:
+`infra/README.md` §12. Keep the site cookie-free; never set cookies for `Domain=.staging.peopleflow.tech` (app
+sessions are host-only).
 
-- `build.format: 'directory'` emits `candidatos/index.html`; a CloudFront Function must map `/candidatos` and
-  `/candidatos/` to it (S3 REST origins have no index documents in subfolders).
-- `/_astro/*` is content-hashed: cache it as immutable; HTML short-lived.
-- Keep the site cookie-free; never set cookies for `Domain=.staging.peopleflow.tech` (app sessions are host-only).
+### Workflows
+
+- **`.github/workflows/ci.yml`, job `marketing`** (every PR and push to main): `pnpm install --frozen-lockfile`,
+  `pnpm test`, `pnpm check`, `pnpm build` with the staging link map and an unreachable loopback API (the jobs fetch
+  fails fast, the section is hidden). No AWS access; never deployed.
+- **`.github/workflows/deploy-marketing.yml`** (GitHub environment `staging`, role `gha-deploy-staging` via OIDC,
+  concurrency group `deploy-marketing-staging` without cancelling a run in progress):
+
+  | Trigger | What it does |
+  | --- | --- |
+  | push to `main` touching `marketing/**` or the workflow | test, check, build, both syncs, invalidate `/*`, smoke |
+  | `workflow_dispatch` (main) | same as push |
+  | `schedule` every 15 min («Vacantes abiertas» refresh) | test, check, build, both syncs, smoke; **no invalidation** (`s-maxage=300`); skips the sync when the jobs fetch failed |
+
+  Steps (the contract of `infra/README.md` §12c): build → `aws s3 sync dist/_astro s3://$B/_astro --cache-control
+  "public, max-age=31536000, immutable"` (hashed assets first, never deleted: cached pages may still reference them) →
+  `aws s3 sync dist s3://$B --exclude "_astro/*" --delete --cache-control "public, max-age=0, s-maxage=300,
+  must-revalidate"` → `aws cloudfront create-invalidation --paths '/*'` and wait for it → smoke test: `/`,
+  `/candidatos`, `/talento` answer 200 and `/no-existe` 404 (5 tries, 6 s apart). `s3 sync` compares size and
+  modification time, and a fresh build touches every file, so each run re-uploads the whole build (about 30 files,
+  700 KB; the bucket keeps noncurrent versions 30 days). AWS credentials are configured only after the build; the job
+  holds `id-token: write` throughout, as deploy-staging does.
+
+### Required GitHub configuration
+
+Variables in the GitHub environment **`staging`** (*Settings → Environments → staging → Environment variables*);
+no secrets are needed (OIDC):
+
+| Variable | Staging value | Source | Becomes |
+| --- | --- | --- | --- |
+| `AWS_REGION` | `us-east-1` | already set (deploy-staging) | CLI region |
+| `AWS_DEPLOY_ROLE_ARN` | `gha-deploy-staging` ARN | already set (deploy-staging) | role to assume |
+| `API_BASE_URL` | `https://api.staging.peopleflow.tech` | already set (deploy-staging) | `PUBLIC_API_URL` |
+| `MARKETING_SITE_URL` | `https://staging.peopleflow.tech` | **new**, `github_environment_variables` | `PUBLIC_SITE_URL` |
+| `MARKETING_SITE_BUCKET` | `peopleflow-staging-marketing-site-471112545308` | **new**, `github_environment_variables` | sync target |
+| `MARKETING_SITE_DISTRIBUTION_ID` | `E2HR912E3WQ5NR` | **new**, `github_environment_variables` | invalidation |
+
+The other URLs are derived from the host of `MARKETING_SITE_URL` (L8 domain map): `PUBLIC_APP_URL` =
+`https://app.<host>`, `PUBLIC_TALENT_UPLOAD_URL` = `https://talento.<host>/sube-tu-cv/`, `PUBLIC_TALENT_PANEL_URL` =
+`https://talento.<host>/panel/`. `PUBLIC_NOINDEX` stays unset (→ `noindex` everywhere but `https://peopleflow.tech`).
+
+### First-time setup
+
+1. Infra applied (`infra/README.md` §12a) and the deploy role extended (§12b: `staging_marketing_distribution_id` in
+   `bootstrap/terraform.tfvars`, plan shows 1 change, apply). Without §12b the syncs fail with `AccessDenied`.
+2. Add the three `MARKETING_SITE_*` variables above to the environment `staging`
+   (`terraform -chdir=infra/envs/staging output -json github_environment_variables`).
+3. The environment `staging` must keep «Deployment branches: `main` only» (§7). **Required reviewers** on `staging`
+   would also gate the 15-minute scheduled run (one approval per run); if they are enabled, either accept that or
+   move the marketing deploy to its own environment with the same OIDC subject rules.
+4. Run the workflow once by hand (below) and check the smoke step.
+
+### Manual deploy
+
+*Actions → deploy-marketing → Run workflow → Branch: main*, or `gh workflow run deploy-marketing.yml --ref main`.
+Use it to publish right away (e.g. after a vacancy changes, instead of waiting for the next scheduled run) or to
+retry a failed deploy.
+
+### Rollback
+
+- **Re-deploy a previous version:** revert the bad commit on `main` (the push deploys it), or check out the last good
+  commit locally, build with the same variables and run the two syncs + the invalidation of `infra/README.md` §12c by
+  hand (needs credentials with the deploy permissions). *Re-run all jobs* on an older run of `deploy-marketing`
+  re-deploys that run's commit, but the next push or scheduled run (≤ 15 min, from `main`) overwrites it; disable the
+  workflow first (*Actions → deploy-marketing → ⋯ → Disable workflow*) if `main` is still bad.
+- **Restore objects:** the bucket is versioned (noncurrent versions kept 30 days); restore the previous versions of the
+  changed objects, then invalidate `/*`.
+- **DNS or everything:** `infra/README.md` §12d.

@@ -1,0 +1,201 @@
+# Continuous deployment of the static marketing site (marketing/, Astro) to
+# staging: private S3 bucket behind CloudFront (infra/README.md §12,
+# odd/tasks/static-marketing-site.md T7). Authenticates to AWS through GitHub
+# OIDC with the gha-deploy-staging role (no stored AWS keys).
+#
+# Triggers:
+#   push to main touching marketing/** or this file  → deploy + invalidate /*
+#   workflow_dispatch (manual, main only)             → deploy + invalidate /*
+#   schedule every 15 min                             → «Vacantes abiertas» refresh:
+#     rebuild (jobs are fetched from the API at build time) and sync. No
+#     invalidation: pages carry s-maxage=300, so the edge picks up the new
+#     HTML within 5 min (infra/README.md §12c, L42). If the jobs fetch failed
+#     in a scheduled build, the sync is skipped and the previous deploy stays.
+#     GitHub may delay or drop scheduled runs under load (best effort).
+#
+# Configuration lives in the GitHub environment "staging" as variables
+# (values from `terraform output -json github_environment_variables` in
+# infra/envs/staging, plus AWS_DEPLOY_ROLE_ARN from infra/bootstrap):
+#   AWS_REGION                      us-east-1
+#   AWS_DEPLOY_ROLE_ARN             gha-deploy-staging role ARN
+#   API_BASE_URL                    https://api.<domain>          → PUBLIC_API_URL
+#   MARKETING_SITE_URL              https://<domain> (no slash)   → PUBLIC_SITE_URL
+#   MARKETING_SITE_BUCKET           site bucket name
+#   MARKETING_SITE_DISTRIBUTION_ID  CloudFront distribution id
+# The app and talento URLs are derived from the site host (L8 domain map):
+#   PUBLIC_APP_URL            https://app.<host>
+#   PUBLIC_TALENT_UPLOAD_URL  https://talento.<host>/sube-tu-cv/
+#   PUBLIC_TALENT_PANEL_URL   https://talento.<host>/panel/
+#
+# Deploy contract (infra/README.md §12c): hashed /_astro/* first (immutable,
+# never deleted: cached pages may still reference old assets), then the pages
+# with --delete and short edge caching, then the invalidation, then a smoke test.
+name: deploy-marketing
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "marketing/**"
+      - ".github/workflows/deploy-marketing.yml"
+  workflow_dispatch:
+  schedule:
+    # «Vacantes abiertas» refresh (T6d): rebuild with the current public jobs.
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-marketing-staging
+  # Never cancel a run in the middle of the two syncs; a newer run waits.
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: marketing site → staging (build, sync, invalidate, smoke)
+    # Only from main (the "staging" environment also restricts deployments to main).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    defaults:
+      run:
+        working-directory: marketing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: marketing/package.json
+      # Astro needs Node ≥ 22.23.4: check-latest resolves the newest 22.x
+      # instead of an older one cached on the runner image.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: marketing/.nvmrc
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: marketing/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm check
+
+      - name: Resolve build URLs
+        id: urls
+        env:
+          SITE_URL: ${{ vars.MARKETING_SITE_URL }}
+        run: |
+          set -euo pipefail
+          # The host is reused to derive the app and talento subdomains.
+          if ! [[ "$SITE_URL" =~ ^https://([a-z0-9-]+(\.[a-z0-9-]+)+)$ ]]; then
+            echo "MARKETING_SITE_URL must be https://<host> without path or trailing slash" >&2
+            exit 1
+          fi
+          host="${BASH_REMATCH[1]}"
+          {
+            echo "app=https://app.$host"
+            echo "talent_upload=https://talento.$host/sube-tu-cv/"
+            echo "talent_panel=https://talento.$host/panel/"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        id: build
+        env:
+          PUBLIC_SITE_URL: ${{ vars.MARKETING_SITE_URL }}
+          PUBLIC_APP_URL: ${{ steps.urls.outputs.app }}
+          PUBLIC_TALENT_UPLOAD_URL: ${{ steps.urls.outputs.talent_upload }}
+          PUBLIC_TALENT_PANEL_URL: ${{ steps.urls.outputs.talent_panel }}
+          PUBLIC_API_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          pnpm build 2>&1 | tee build.log
+          # The jobs fetch never fails the build: it hides «Vacantes abiertas»
+          # and logs a warning (src/lib/jobs.ts). A scheduled refresh must not
+          # replace a good deploy with that, so it skips the sync instead.
+          if grep -q '\[open-jobs\] «Vacantes abiertas» hidden' build.log; then
+            echo "jobs_ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Vacantes abiertas::the build could not fetch the public jobs (see the build log)"
+          else
+            echo "jobs_ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Decide whether to publish
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          JOBS_OK: ${{ steps.build.outputs.jobs_ok }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "schedule" ] && [ "$JOBS_OK" != "true" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::scheduled refresh skipped: keeping the deployed site until the jobs fetch works again"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # AWS credentials are configured only after install/build, so they are not in
+      # the environment of dependency scripts. The job still holds id-token: write
+      # (as deploy-staging does): any step could request an OIDC token itself.
+      - if: steps.gate.outputs.publish == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Sync hashed assets (/_astro, immutable)
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          BUCKET: ${{ vars.MARKETING_SITE_BUCKET }}
+        run: |
+          set -euo pipefail
+          test -n "$BUCKET"
+          aws s3 sync dist/_astro "s3://$BUCKET/_astro" \
+            --cache-control "public, max-age=31536000, immutable"
+
+      - name: Sync pages and the rest (--delete, short edge cache)
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          BUCKET: ${{ vars.MARKETING_SITE_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 sync dist "s3://$BUCKET" --exclude "_astro/*" --delete \
+            --cache-control "public, max-age=0, s-maxage=300, must-revalidate"
+
+      # Deploys only; scheduled refreshes rely on s-maxage=300 (each /* counts
+      # as one paid path past 1,000 per month).
+      - name: Invalidate CloudFront (/*)
+        if: steps.gate.outputs.publish == 'true' && github.event_name != 'schedule'
+        env:
+          DISTRIBUTION_ID: ${{ vars.MARKETING_SITE_DISTRIBUTION_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$DISTRIBUTION_ID"
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" \
+            --paths '/*' --query Invalidation.Id --output text)
+          echo "invalidation: $id"
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+
+      - name: Smoke test
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          SITE_URL: ${{ vars.MARKETING_SITE_URL }}
+        run: |
+          set -euo pipefail
+          check() {
+            local path="$1" want="$2" code
+            for _ in $(seq 1 5); do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$SITE_URL$path" || true)
+              if [ "$code" = "$want" ]; then echo "$path → $code"; return 0; fi
+              sleep 6
+            done
+            echo "$path answered $code, expected $want" >&2
+            return 1
+          }
+          check / 200
+          check /candidatos 200
+          check /talento 200
+          check /no-existe 404
