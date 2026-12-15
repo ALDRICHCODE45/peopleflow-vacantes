@@ -231,3 +231,12 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   DEMASIADO, parece arbol de navidad.» → static, unclipped «$0»; one accent (violet, cyan only for meaning), one neutral
   border, no per-card glows, no decorative loops (balance between L24 «muy seca» and this). Parent also saw the sticky
   header capsule letting the heading show through: make it near-opaque.
+- **L30** T6e independent verify (b4d5f4f6..2d2044e4): spec fidelity PASS (L12, L14, L16 with a wording note, L22,
+  L20/L25, L26 side by side), links PASS (all targets 200, noindex, canonical), keyboard and reduced motion PASS,
+  performance vs L4 PASS (mobile FCP ~630–670 ms vs 2 580 ms; JS 10.8 KB vs 851 KB; ~175 KB gzip). Failures: (high) at
+  390 px SwiftShader passes the startup probe (small buffer) and the aurora runs live, idle main thread 2.05 → 14.6 %
+  (25 % with CPU ×4); (medium) unprefixed backdrop-filter dropped — already fixed in f6f4ec1e; (medium) hero fine print
+  over the aurora fails contrast (dark /talento 390: 1.06–1.37; light leads 1440: 3.3–3.7); (medium) light brand text
+  #9336ea at 10–11 px 4.38–4.46 (chip-brand, Header .here, .ext). Lows: OpenJobs CSS and Geist Mono on every page, no
+  og:image, theme-color fixed dark, no 404.html, Ingresar panel stays open on focus-out, aria-label on a role-less span,
+  «te contactan cuando aparezca…» firmer than the L16 line «podrán contactarte».
