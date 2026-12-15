@@ -2,6 +2,7 @@
 /**
  * Hero node stage (EmployerLanding.tsx PipelineStage, 580×420): node 1 → node 2 (active, cyan) → branches to nodes 3
  * and 4 (`branch`), or → node 3 → node 4 in a chain (`chain`, /talento). Connectors: violet→cyan rail + cyan dashes
+ * (token colours: --pf-rail-violet, --pf-cyan; neutral under data-palette="quiet")
  * that pulse (opacity). From 768 px down it becomes the vertical stepper with the same nodes and active step.
  * The desktop figure and the stepper carry the same label; only one is displayed at a time.
  */
@@ -42,8 +43,8 @@ const positions = [
       <svg viewBox="0 0 580 420" fill="none">
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#8B5CF6"></stop>
-            <stop offset="1" stop-color="#22D3EE"></stop>
+            <stop offset="0" style="stop-color:rgb(var(--pf-rail-violet))"></stop>
+            <stop offset="1" style="stop-color:rgb(var(--pf-cyan))"></stop>
           </linearGradient>
         </defs>
         {paths.map((d) => <path d={d} stroke={`url(#${gradient})`} stroke-width="2" opacity=".55" />)}
@@ -52,7 +53,6 @@ const positions = [
             <path
               class="flow-pulse"
               d={d}
-              stroke="#22D3EE"
               stroke-width="2"
               stroke-dasharray="6 8"
               style={`animation-delay:${index * 0.4}s`}
@@ -171,6 +171,11 @@ const positions = [
   .stage-node :global(.node-title) {
     gap: 7px;
     font-size: 13px;
+  }
+
+  /* Pulsing dashes over the rail (cyan by default; a token, so quiet pages remap it). */
+  .stage :global(.flow-pulse) {
+    stroke: rgb(var(--pf-cyan));
   }
 
   .stage-node :global(.dot) {

@@ -173,6 +173,44 @@
   text-align: center;
 }
 
+/*
+ * Quiet palette (design/system.md «Presupuesto de color»; /talento): one neutral border, no gradient border, no
+ * corner glow or coloured shadow, neutral initials, the hover arrow in ink. The card accents are already neutral
+ * there (tokens), these rules only drop the shapes that would still read as glows.
+ */
+main[data-palette='quiet'] .jobs-sec .job {
+  border-color: rgb(var(--pf-line));
+  background: rgb(var(--pf-surface) / 0.84);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--pf-overlay) / 0.05),
+    0 24px 60px -40px rgb(0 0 0 / 0.45);
+}
+
+[data-theme='light'] main[data-palette='quiet'] .jobs-sec .job {
+  background: rgb(var(--pf-surface) / 0.94);
+}
+
+main[data-palette='quiet'] .jobs-sec .job::before {
+  display: none;
+}
+
+main[data-palette='quiet'] .jobs-sec .job-initials {
+  background: rgb(var(--pf-overlay) / 0.08);
+  border-color: rgb(var(--pf-line));
+  color: rgb(var(--pf-ink));
+}
+
+main[data-palette='quiet'] .jobs-sec .job:hover {
+  box-shadow:
+    inset 0 1px 0 rgb(var(--pf-overlay) / 0.06),
+    0 28px 64px -34px rgb(0 0 0 / 0.5);
+}
+
+main[data-palette='quiet'] .jobs-sec .job:hover .job-go,
+main[data-palette='quiet'] .jobs-sec .job:focus-visible .job-go {
+  color: rgb(var(--pf-ink));
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .jobs-sec .job,
   .jobs-sec .job-go {

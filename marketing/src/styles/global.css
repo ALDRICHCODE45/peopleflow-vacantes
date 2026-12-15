@@ -1,6 +1,7 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './primitives.css';
+@import './palette-quiet.css';
 
 /* ===== Base ===== */
 *,

@@ -5,6 +5,8 @@
  * node is the upload CTA. Upload and legal live on the talento app (PUBLIC_TALENT_UPLOAD_URL; L6, L8).
  * Copy rules (L16): «reclutadores de PeopleFlow y de empresas que trabajan con nosotros»; no automatic matching;
  * never imply a shared account with /candidatos.
+ * Colour (L32, design/system.md «Presupuesto de color»): `palette="quiet"` — neutrals, the hero aurora as the only
+ * gradient, violet for the primary actions and the one solid H1 phrase, cyan only on the bento's current step.
  */
 import AltLine from '../components/AltLine.astro';
 import ClosingCta from '../components/ClosingCta.astro';
@@ -32,7 +34,7 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
 const checkIcon = '<path d="M5 12l5 5L20 7"/>';
 ---
 
-<BaseLayout page="talento" title={title} description={description}>
+<BaseLayout page="talento" title={title} description={description} palette="quiet">
   <PageHero
     id="talento-title"
     audience="talent"

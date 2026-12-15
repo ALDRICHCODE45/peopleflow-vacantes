@@ -77,7 +77,7 @@ const { label, heading, tag, rows, note } = Astro.props;
 
   :global([data-theme='light']) .pcard {
     background: rgb(var(--pf-surface));
-    box-shadow: 0 30px 60px -34px rgb(var(--pf-brand) / 0.4);
+    box-shadow: 0 30px 60px -34px rgb(var(--pf-accent) / 0.4);
   }
 
   .pcard-head {
@@ -128,8 +128,8 @@ const { label, heading, tag, rows, note } = Astro.props;
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: rgb(var(--pf-brand) / 0.12);
-    color: var(--pf-text-brand-small);
+    background: rgb(var(--pf-accent) / 0.12);
+    color: var(--pf-text-accent-small, var(--pf-text-brand-small));
     font: 700 11px/1 var(--font-mono);
   }
 
@@ -141,7 +141,7 @@ const { label, heading, tag, rows, note } = Astro.props;
     width: 18px;
     height: 18px;
     flex: none;
-    color: var(--pf-text-brand);
+    color: var(--pf-text-accent);
   }
 
   .txt {

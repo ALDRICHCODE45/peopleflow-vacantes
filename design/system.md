@@ -292,6 +292,34 @@ Recipes over existing tokens (no new hue) for the public vacancy detail, the wor
   46 %, transparent 72 %)`; `.pf-dot-grid` = 1 px `--primary` dots at `--pf-grid-dot-alpha`, `34px` grid, masked by
   `radial-gradient(74% 56% at 50% 0%, … 28%, transparent 78%)`. Both static.
 
+## Presupuesto de color (sitio de marketing)
+
+Adopted 2026-12-15 (`odd/tasks/static-marketing-site.md` L32: the user found the `/talento` closing «saturado de morado,
+verde, azul […] en TODOOS lados» and asked for balance). Binding for `marketing/`; applied first on `/talento`
+(`data-palette="quiet"` on `<main>`, tokens in `marketing/src/styles/palette-quiet.css`), then on `/` and `/candidatos`
+once approved. The tokens above stay; this section limits where their hues may appear.
+
+1. **Neutrals for almost everything.** Text, labels and eyebrows, checks, node dots, counts, connectors, icons, chips,
+   borders and illustrative product mocks are ink / muted / line / overlay tints (grayscale mocks).
+2. **Violet** (`--pf-brand`, `--pf-text-brand`) only for: the brand (logo), the one primary action per view
+   (`.btn-primary` stays violet), and at most one highlighted phrase per page, in solid violet. No gradient text.
+3. **The hero aurora is the only light source and the only gradient.** No glows or coloured shadows on cards, buttons,
+   nodes or borders; no gradient borders, gradient rails or section washes; no second aurora (the closing still aurora
+   and `.glow-purple` are off).
+4. **Cyan only for «current / live»**: at most one element per mock (e.g. the active node: a 1 px border and its
+   count), or none. Never as decoration (icons, labels, connectors, dashes).
+5. **Green only for real success inside a mock** (a saved / passed state shown by the product), never for marketing
+   checks or proof points.
+6. **No magenta.**
+7. **Per viewport at most two coloured focal points**: the aurora and the primary CTA. Product mocks may add one violet
+   highlight and one cyan «current» mark only when they do not push the viewport past that budget.
+
+Contrast stays WCAG AA (text ≥ 4.5:1, large ≥ 3:1, axe clean in both themes). Sources: strictthemes.com
+(`/guides/ai-slop-ui-tells`: purple-blue gradient headlines, glow borders and rainbow status dots as «AI slop» tells),
+communicode.com on AI web design, Y Combinator «How to avoid AI design slop»; Stripe / Linear / Vercel (monochrome base,
+one accent used sparingly); 60-30-10 with one accent and a second colour only for a distinct job (skills.sh
+`taste-color`, vetd.dev «one accent color»).
+
 ## Typography (`frontend/src/app/globals.css` `@theme inline`, `frontend/src/components/ui/**`)
 
 - Family: Inter through `--font-sans`, loaded by `next/font` (`globals.css` header comment: «see app/layout.tsx»); it is

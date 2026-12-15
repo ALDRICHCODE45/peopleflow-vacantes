@@ -3,13 +3,16 @@
  * /talento «Cómo funciona» (talento inventory §2, restyled per L24–L25, calmed per L29): one soft violet glow behind
  * six neutral glass cards (one shared border) with one mini visual each — static gradient «$0»; bars + «Unos minutos»
  * chip; CV mock with the «Tú» cursor; upload card → 4 connected nodes; shield + locked toggles; 5 icon nodes on a wave.
- * One accent (PeopleFlow violet); cyan only marks the current step. Motion: one fade-up of the cards and the «Tú»
+ * One accent (PeopleFlow violet); cyan only marks the current step. Colours go through the colour-budget tokens
+ * (--pf-accent, --pf-text-accent, --pf-section-wash, --pf-text-gradient, --pf-fill-gradient), so /talento's
+ * data-palette="quiet" (palette-quiet.css, system.md «Presupuesto de color») turns them neutral; the «Tú» cursor
+ * stays violet and the current step (`.live`) stays cyan. Motion: one fade-up of the cards and the «Tú»
  * cursor correcting once, both on first scroll-in; nothing loops and nothing moves under reduced motion.
  * Grid: 6 columns (2+2+2 / 4+2 / 6) from 1024 px, 2 columns from 640 px, 1 column below.
  */
 const flow = [
   { label: 'Leemos tus datos', count: '01', tone: 'acc' },
-  { label: 'Revisas y corriges', count: '02', tone: 'acc', countTone: 'cy', state: 'on' },
+  { label: 'Revisas y corriges', count: '02', tone: 'acc', countTone: 'cy', state: 'on live' },
   { label: 'Guardas tu perfil', count: '03' },
   { label: 'Listo para reclutadores', count: '04', countTone: 'gr' },
 ] as const;
@@ -175,11 +178,11 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     z-index: -1;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(60% 48% at 50% 52%, rgb(var(--pf-brand) / 0.18), transparent 72%);
+    background: var(--pf-section-wash, radial-gradient(60% 48% at 50% 52%, rgb(var(--pf-brand) / 0.18), transparent 72%));
   }
 
   :global([data-theme='light']) .tb-glow {
-    background: radial-gradient(60% 48% at 50% 52%, rgb(var(--pf-brand) / 0.07), transparent 72%);
+    background: var(--pf-section-wash, radial-gradient(60% 48% at 50% 52%, rgb(var(--pf-brand) / 0.07), transparent 72%));
   }
 
   .bento {
@@ -252,10 +255,10 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     padding: 0.04em 0.14em 0.08em 0.02em;
     font: 700 104px/1 var(--font-display);
     letter-spacing: -0.04em;
-    background: linear-gradient(100deg, var(--pf-text-brand), var(--pf-glow-text));
+    background: var(--pf-text-gradient, linear-gradient(100deg, var(--pf-text-brand), var(--pf-glow-text)));
     -webkit-background-clip: text;
     background-clip: text;
-    color: transparent;
+    color: var(--pf-text-gradient-fill, transparent);
   }
 
   /* Progress bars */
@@ -276,7 +279,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     width: var(--w);
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, rgb(var(--pf-brand)), rgb(var(--pf-glow)));
+    background: var(--pf-fill-gradient, linear-gradient(90deg, rgb(var(--pf-brand)), rgb(var(--pf-glow))));
   }
 
   .tb-time {
@@ -300,7 +303,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
   .tb-time svg {
     width: 16px;
     height: 16px;
-    color: var(--pf-text-brand);
+    color: var(--pf-text-accent);
   }
 
   /* CV mock */
@@ -326,7 +329,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: rgb(var(--pf-brand) / 0.35);
+    background: rgb(var(--pf-accent) / 0.35);
   }
 
   .ln {
@@ -379,8 +382,8 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
   }
 
   .cv-v.fix {
-    border-color: rgb(var(--pf-brand) / 0.7);
-    box-shadow: 0 0 0 3px rgb(var(--pf-brand) / 0.12);
+    border-color: rgb(var(--pf-accent) / 0.7);
+    box-shadow: 0 0 0 3px rgb(var(--pf-accent) / 0.12);
     font-size: 12px;
     font-weight: 600;
     color: rgb(var(--pf-ink));
@@ -455,8 +458,8 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: rgb(var(--pf-brand) / 0.12);
-    color: var(--pf-text-brand-small);
+    background: rgb(var(--pf-accent) / 0.12);
+    color: var(--pf-text-accent-small, var(--pf-text-brand-small));
     font: 700 11px/1 var(--font-mono);
   }
 
@@ -464,7 +467,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     width: 2px;
     height: 22px;
     margin: -16px 0 -16px 31px;
-    background: rgb(var(--pf-brand) / 0.5);
+    background: rgb(var(--pf-accent) / 0.5);
   }
 
   .tb-flow {
@@ -496,7 +499,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
   }
 
   .tb-dot.acc {
-    background: rgb(var(--pf-brand));
+    background: rgb(var(--pf-accent));
   }
 
   .tb-node .count {
@@ -529,9 +532,9 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     height: 76px;
     margin-bottom: 6px;
     border-radius: 24px;
-    border: 1px solid rgb(var(--pf-brand) / 0.35);
-    background: rgb(var(--pf-brand) / 0.1);
-    color: var(--pf-text-brand);
+    border: 1px solid rgb(var(--pf-accent) / 0.35);
+    background: rgb(var(--pf-accent) / 0.1);
+    color: var(--pf-text-accent);
   }
 
   .shield svg {
@@ -566,7 +569,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     width: 42px;
     height: 24px;
     border-radius: 99px;
-    background: rgb(var(--pf-brand));
+    background: rgb(var(--pf-accent));
   }
 
   .sw::after {
@@ -587,14 +590,14 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     right: 7px;
     width: 10px;
     height: 10px;
-    color: #9336ea;
+    color: rgb(var(--pf-accent));
   }
 
   /* Icon network: neutral rings, violet icons, one quiet line. */
   .net {
     position: relative;
     height: 180px;
-    color: rgb(var(--pf-brand) / 0.4);
+    color: rgb(var(--pf-accent) / 0.4);
   }
 
   .net > svg {
@@ -615,7 +618,7 @@ const lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
     border-radius: 50%;
     border: 1px solid rgb(var(--pf-line));
     background: rgb(var(--pf-surface));
-    color: var(--pf-text-brand);
+    color: var(--pf-text-accent);
     box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.5);
     transform: translate(-50%, -50%);
   }

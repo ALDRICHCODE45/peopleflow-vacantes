@@ -14,7 +14,8 @@ import { appHref } from '../lib/nav';
 import openJobsCss from '../styles/open-jobs.css?url';
 
 const jobs = await getOpenJobs(config.apiUrl, config.appUrl, { memoize: !import.meta.env.DEV });
-const accents = ['var(--pf-brand)', 'var(--pf-cyan)', 'var(--pf-magenta)', 'var(--pf-grass)'];
+// Colour-budget tokens: neutral under data-palette="quiet" (palette-quiet.css; open-jobs.css drops the glows there).
+const accents = ['var(--pf-accent)', 'var(--pf-cyan)', 'var(--pf-magenta)', 'var(--pf-grass)'];
 const allJobs = appHref(config.appUrl, '/vacantes');
 ---
 

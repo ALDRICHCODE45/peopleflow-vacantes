@@ -1,0 +1,134 @@
+/*
+ * Quiet palette: design/system.md «Presupuesto de color (sitio de marketing)» (odd/tasks/static-marketing-site.md
+ * L32). Opt-in per page with `<BaseLayout palette="quiet">`, which sets `data-palette="quiet"` on <main> (header and
+ * footer keep their look). Applied to /talento first; / and /candidatos keep the default palette until approved.
+ *
+ * 1. Tokens: decorative cyan / green / magenta and the decorative violet (`--pf-accent`) become neutrals, so every
+ *    component that colours through them turns grayscale without its own override.
+ * 2. Modifiers (prefixed with `main[data-palette='quiet']` so they outrank the theme rules and Astro's scoped
+ *    selectors): no gradient text, no glows or coloured shadows, no second aurora, neutral dots, checks and labels.
+ * Kept: the hero aurora (the only light source and gradient), `.btn-primary` (violet), one solid violet phrase in the
+ * hero H1, one `.live` element per mock in cyan («current»).
+ */
+
+main[data-palette='quiet'] {
+  --pf-cyan: var(--pf-muted);
+  --pf-grass: var(--pf-muted);
+  --pf-magenta: var(--pf-muted);
+  --pf-rail-violet: var(--pf-muted);
+  --pf-accent: var(--pf-muted);
+  --pf-text-accent: rgb(var(--pf-muted));
+  --pf-text-accent-small: rgb(var(--pf-muted));
+  --pf-text-cyan: rgb(var(--pf-muted));
+  --pf-on-cyan: rgb(var(--pf-muted));
+  --pf-on-green: rgb(var(--pf-muted));
+  /* Section washes and gradient fills off; gradient text becomes solid ink. */
+  --pf-section-wash: none;
+  --pf-text-gradient: none;
+  --pf-text-gradient-fill: rgb(var(--pf-ink));
+  --pf-fill-gradient: rgb(var(--pf-muted) / 0.7);
+  /* Closing step connectors stop pulsing (ClosingCta). */
+  --pf-connector-motion: none;
+  /* Connector dashes, rails and the mobile stepper line (literal cyan / violet→cyan by default, so the default
+   * pages render byte-for-byte as before). */
+  --pf-dash: rgb(var(--pf-muted));
+  --pf-rail-h: linear-gradient(rgb(var(--pf-muted) / 0.55), rgb(var(--pf-muted) / 0.55));
+  --pf-rail-v: var(--pf-rail-h);
+  --pf-stepper-line: rgb(var(--pf-line));
+}
+
+/* The one «current / live» mark of a mock keeps the real cyan (rule 4). */
+main[data-palette='quiet'] .live {
+  --pf-cyan: var(--pf-cyan-hue);
+  --pf-text-cyan: var(--pf-text-cyan-hue);
+  --pf-on-cyan: var(--pf-on-cyan-hue);
+}
+
+/* ===== Type: neutral labels, one solid violet phrase (the hero H1), plain links ===== */
+main[data-palette='quiet'] .eyebrow {
+  color: var(--pf-on-aurora-muted);
+}
+
+main[data-palette='quiet'] .grad {
+  background: none;
+  color: var(--pf-text-brand);
+}
+
+/* Only the hero's phrase is highlighted; every other `.grad` is plain heading ink. */
+main[data-palette='quiet'] .grad:not(.hero .grad) {
+  color: inherit;
+}
+
+main[data-palette='quiet'] .link {
+  color: rgb(var(--pf-ink));
+}
+
+/* ===== No glows, no coloured shadows, no second aurora (rule 3) ===== */
+main[data-palette='quiet'] .glow-purple,
+main[data-palette='quiet'] .aurora-still,
+main[data-palette='quiet'] .top-glow,
+main[data-palette='quiet'] .pulse::after {
+  display: none;
+}
+
+main[data-palette='quiet'] .btn-primary:hover {
+  box-shadow: none;
+}
+
+main[data-palette='quiet'] .node.active,
+main[data-palette='quiet'] .cta-node {
+  border-color: rgb(var(--pf-ink) / 0.32);
+  box-shadow: none;
+}
+
+main[data-palette='quiet'] .node.active {
+  box-shadow:
+    0 20px 25px -5px rgb(0 0 0 / 0.12),
+    0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+/* ===== Neutral nodes, dots and connectors (rule 1) ===== */
+main[data-palette='quiet'] .dot {
+  background: rgb(var(--pf-muted) / 0.45);
+  box-shadow: none;
+}
+
+main[data-palette='quiet'] .node.active .dot,
+main[data-palette='quiet'] .stepper li.on .ring i {
+  background: rgb(var(--pf-ink));
+}
+
+main[data-palette='quiet'] .stepper .ring {
+  border-color: rgb(var(--pf-line));
+}
+
+main[data-palette='quiet'] .stepper .ring i {
+  background: rgb(var(--pf-muted) / 0.45);
+  box-shadow: none;
+}
+
+main[data-palette='quiet'] .stepper li.on {
+  border-color: rgb(var(--pf-ink) / 0.32);
+  background: rgb(var(--pf-overlay) / 0.04);
+}
+
+/* Connectors: one quiet line, still (no travelling or pulsing dashes). */
+main[data-palette='quiet'] .rail::after,
+main[data-palette='quiet'] .flow-pulse {
+  animation: none;
+}
+
+main[data-palette='quiet'] .flow-pulse {
+  opacity: 0.6;
+}
+
+/* Toned counts read as the plain neutral count (the muted tint would drop light text under 4.5:1); the `.live` one
+ * keeps its cyan tint. */
+main[data-palette='quiet'] .count.cy,
+main[data-palette='quiet'] .count.gr {
+  background: rgb(var(--pf-overlay) / 0.05);
+}
+
+main[data-palette='quiet'] .live .count.cy {
+  background: rgb(var(--pf-cyan) / 0.16);
+}

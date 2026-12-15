@@ -123,7 +123,7 @@ const icons = {
 
   :global([data-theme='light']) .cta-shell {
     background: rgb(var(--pf-surface) / 0.78);
-    box-shadow: 0 40px 80px -60px rgb(var(--pf-brand) / 0.45);
+    box-shadow: 0 40px 80px -60px rgb(var(--pf-accent) / 0.45);
   }
 
   .cta-shell :global(.cta-aurora) {
@@ -227,13 +227,14 @@ const icons = {
     width: 40px;
     height: 2px;
     background:
-      repeating-linear-gradient(90deg, #22d3ee 0 6px, transparent 6px 12px),
-      linear-gradient(90deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55));
+      repeating-linear-gradient(90deg, var(--pf-dash, #22d3ee) 0 6px, transparent 6px 12px),
+      var(--pf-rail-h, linear-gradient(90deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55)));
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    /* --pf-connector-motion: `none` on quiet pages (palette-quiet.css). */
     .track-steps > li + li::before {
-      animation: pfFlowPulse 2.4s ease-in-out infinite;
+      animation: var(--pf-connector-motion, pfFlowPulse 2.4s ease-in-out infinite);
     }
 
     .track-steps > li:nth-child(3)::before {
@@ -338,19 +339,19 @@ const icons = {
       bottom: 100%;
       width: 2px;
       height: 18px;
-      background: repeating-linear-gradient(180deg, #22d3ee 0 5px, transparent 5px 10px);
+      background: repeating-linear-gradient(180deg, var(--pf-dash, #22d3ee) 0 5px, transparent 5px 10px);
     }
 
     .track-rail {
       width: 2px;
       height: 28px;
       margin-left: 26px;
-      background: linear-gradient(180deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55));
+      background: var(--pf-rail-v, linear-gradient(180deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55)));
     }
 
     .track-rail::after {
       inset: -10px 0;
-      background: repeating-linear-gradient(180deg, #22d3ee 0 5px, transparent 5px 10px);
+      background: repeating-linear-gradient(180deg, var(--pf-dash, #22d3ee) 0 5px, transparent 5px 10px);
       animation-name: pfRailY;
     }
 

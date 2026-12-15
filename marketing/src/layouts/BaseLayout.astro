@@ -18,9 +18,14 @@ interface Props {
   description: string;
   /** The 404 page: always noindex, no canonical or og:url (CloudFront serves it for any missing path). */
   notFound?: boolean;
+  /**
+   * Colour budget of the page content (design/system.md «Presupuesto de color»): `quiet` sets
+   * `data-palette="quiet"` on <main> (styles/palette-quiet.css). Header and footer are outside it.
+   */
+  palette?: 'quiet';
 }
 
-const { page, title, description, notFound = false } = Astro.props;
+const { page, title, description, notFound = false, palette } = Astro.props;
 // Clean URLs without a trailing slash, the same form the nav links use (`/candidatos`, `/talento`).
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonical = path === '/' ? `${config.siteUrl}/` : `${config.siteUrl}${path}`;
@@ -69,7 +74,7 @@ const ogImageAlt = 'PeopleFlow: Publica. Recibe. Contrata.';
   <body>
     <a class="skip-link" href="#contenido">Ir al contenido</a>
     <Header page={page} />
-    <main id="contenido" tabindex="-1">
+    <main id="contenido" tabindex="-1" data-palette={palette}>
       <slot />
     </main>
     <Footer page={page} />

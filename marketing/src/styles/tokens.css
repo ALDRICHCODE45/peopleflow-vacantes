@@ -17,6 +17,20 @@
   --pf-grass: 34 197 94;
   --pf-magenta: 217 70 239;
 
+  /*
+   * Colour-budget roles (design/system.md «Presupuesto de color»). The defaults reproduce today's look;
+   * `main[data-palette='quiet']` (palette-quiet.css) remaps them, plus cyan/green/magenta, to neutrals.
+   * - `--pf-cyan-hue`: the untouched cyan, restored on the one «current» element (`.live`) of a quiet mock.
+   * - `--pf-accent` / `--pf-text-accent`: decorative violet (tints, borders, icons), as opposed to the brand and the
+   *   primary action, which keep `--pf-brand`.
+   * - `--pf-rail-violet`: the violet end of the hero stage's SVG connectors (violet-500). The CSS rails and dashes use
+   *   `var(--pf-rail-h | --pf-rail-v | --pf-dash | --pf-stepper-line, <literal>)` instead (same pixels by default).
+   */
+  --pf-cyan-hue: 34 211 238;
+  --pf-accent: var(--pf-brand);
+  --pf-text-accent: var(--pf-text-brand);
+  --pf-rail-violet: 139 92 246;
+
   --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font-sans);
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -70,6 +84,8 @@
   --pf-text-brand-small: var(--pf-text-brand);
   --pf-text-cyan: rgb(34 211 238);
   --pf-on-cyan: #22d3ee;
+  --pf-text-cyan-hue: rgb(34 211 238);
+  --pf-on-cyan-hue: #22d3ee;
   --pf-on-green: #34d07a;
   --pf-on-amber: #e0a83e;
   --pf-top-glow-alpha: 0.22;
@@ -113,6 +129,8 @@
   --pf-text-brand-small: var(--primary-text);
   --pf-text-cyan: rgb(14 116 144);
   --pf-on-cyan: #155e75;
+  --pf-text-cyan-hue: rgb(14 116 144);
+  --pf-on-cyan-hue: #155e75;
   --pf-on-green: #166534;
   --pf-on-amber: #92400e;
   --pf-top-glow-alpha: 0.12;
