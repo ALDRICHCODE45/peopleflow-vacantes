@@ -262,3 +262,10 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   no magenta; per viewport at most two colored focal points (aurora + primary CTA). Decision: «Aplicalo en /talento y
   mostrame antes/después» → rules into design/system.md, applied to /talento first, before/after shown, then / and
   /candidatos if approved.
+- **L33** Color budget applied (057824ba): rules section «Presupuesto de color (sitio de marketing)» in design/system.md;
+  `/talento` opts in via `data-palette="quiet"` on <main> (styles/palette-quiet.css); `/`, `/candidatos`, `/404`
+  pixel-identical to before. Kept on /talento: aurora, violet primary buttons, solid violet H1 phrase, one violet mark in
+  the CV mock, one cyan «current» mark in «Así de simple». axe 0 violations; hero contrast ≥ 5.19 body; tests 170/170;
+  check 0; build OK. Before/after side by sides: /tmp/pf-quiet/sbs/ (20 files). Open point (rule 7): the hero shows 3
+  colored focal points (aurora, violet phrase, button) and the shared header keeps the violet «Subir mi CV» and «SIN
+  REGISTRO» tag. Preview :4321 refreshed with the quiet /talento.
