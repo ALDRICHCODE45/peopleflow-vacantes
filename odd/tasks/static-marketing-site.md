@@ -219,3 +219,10 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   worker's open questions: staging gets `noindex` (derived from a PUBLIC_NOINDEX flag defaulting to true unless the site
   URL is the production root); a production build (`astro build`) fails when a URL variable is unset — staging fallbacks
   only in `astro dev`; `/talento` keeps talento's own legal pages (L8), the other pages link the app's legal drafts.
+- **L28** T6b (a5a3fa07) pages; T6d (26a6b6df) build-time «Vacantes abiertas» from `GET /v2/jobs?limit=10` (shape from
+  `frontend/src/features/jobs/schemas.ts` publicJobsListSchema; failure or 0 → hidden; one fetch per build); T6c
+  (92bf8cc8, 2d2044e4) hand-written WebGL aurora (4.5 KB gz) with a startup probe (5 frames + 1-px readPixels, median
+  > 4 ms → still), hero box matching today's landing, 12 stills (desktop + ≤767px). Acceptance (1440×900, median of 3,
+  10 s idle): RTX 1×/2× live, idle main thread within noise of WebGL-blocked, 0 idle long tasks, 60 fps; SwiftShader
+  1×/2× stays on the still, +0.36/+0.22 points. Tests 155/155, astro check 0, staging build OK. Local preview for the
+  user at http://127.0.0.1:4321 (static copy of dist).
