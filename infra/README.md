@@ -577,9 +577,10 @@ What it creates:
   `www.staging.peopleflow.tech` with `marketing_site_www_enabled = true`), the existing us-east-1 wildcard
   certificate of `module.dns` (no new certificate), TLS 1.2_2021, HTTP/2 + HTTP/3, IPv6, compression,
   `PriceClass_100`, default root object `index.html`, GET/HEAD only.
-- **CloudFront Function** (viewer request): `/candidatos` and `/candidatos/` → `/candidatos/index.html` (any
-  extensionless path gets `/index.html`; the query string is untouched) and, for `www.`, a 301 to the apex with the
-  same path and query.
+- **CloudFront Function** (viewer request): repeated slashes collapse first; `/` → `/index.html`; `/candidatos` →
+  `/candidatos/index.html` (any extensionless path gets `/index.html`); a trailing slash (`/candidatos/`) gets a 301
+  to `https://<apex>/candidatos` so each page has the one URL of its canonical (query kept); for `www.`, a 301 to the
+  apex with the same path and query. `/candidatos/index.html` itself still answers 200 (the canonical tag covers it).
 - **Errors**: S3 answers 403 for a missing key (CloudFront cannot list the bucket); 403 and 404 both serve
   `/404.html` with status 404 (cached 60 s).
 - **Caching**: pages and other un-fingerprinted files (`/`, `og-image.png`, favicons) 300 s at the edge by default
@@ -588,7 +589,7 @@ What it creates:
   headers or query strings in the cache key or to the origin.
 - **Security headers** on every response: HSTS 1 year (no `includeSubDomains`, no preload), `X-Content-Type-Options:
   nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
-  denying camera/microphone/geolocation/payment/usb, and the CSP below.
+  denying camera/microphone/geolocation/payment/usb/interest-cohort, and the CSP below.
 - **DNS**: the apex A record `aws_route53_record.cognito_parent_a` changes **in place** from the placeholder
   `198.51.100.1` to an alias of the distribution (same address, same state, one apply), plus a new AAAA alias
   (and www A/AAAA when enabled).
@@ -640,6 +641,8 @@ Expected plan (defaults, `marketing_site_www_enabled = false`, `cognito_custom_d
   `aws_cloudfront_cache_policy.html` and `.immutable`, `aws_cloudfront_response_headers_policy.this["site"]` and
   `["assets"]`, `aws_cloudfront_distribution.this`; and `aws_route53_record.marketing_site_apex_aaaa[0]`;
 - change: `aws_route53_record.cognito_parent_a[0]` **update in place** (`records`/`ttl` removed, `alias` added).
+- «Changes to Outputs»: the four new `marketing_site_*` outputs and `github_environment_variables` (three new
+  `MARKETING_SITE_*` keys) — expected.
 
 With `marketing_site_www_enabled = true`: 17 to add (`aws_route53_record.marketing_site_www["A"]` and `["AAAA"]`).
 A drift you already know (e.g. the custom-message Lambda `source_code_hash`, L41) may appear on top; anything else

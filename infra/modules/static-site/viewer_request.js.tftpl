@@ -45,7 +45,9 @@ function handler(event) {
     };
   }
 
-  var uri = request.uri;
+  // Collapse repeated slashes first: a path like //evil.example/ must never turn
+  // into a protocol-relative Location header.
+  var uri = request.uri.replace(/\/{2,}/g, '/');
   if (uri === '/') {
     request.uri = '/index.html';
   } else if (uri.charAt(uri.length - 1) === '/') {
@@ -53,12 +55,14 @@ function handler(event) {
       statusCode: 301,
       statusDescription: 'Moved Permanently',
       headers: {
-        location: { value: uri.replace(/\/+$/, '') + queryString(request.querystring) },
+        location: { value: 'https://' + APEX + uri.replace(/\/+$/, '') + queryString(request.querystring) },
         'cache-control': { value: 'public, max-age=3600' },
       },
     };
   } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
     request.uri = uri + '/index.html';
+  } else {
+    request.uri = uri;
   }
   return request;
 }
