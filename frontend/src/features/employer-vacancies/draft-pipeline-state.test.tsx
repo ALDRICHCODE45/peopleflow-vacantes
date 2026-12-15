@@ -100,7 +100,9 @@ it("published state renders current column cards and hides publish", async () =>
   expect(screen.getByRole("heading", { name: "Prueba actual" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Fuera actual" })).toBeVisible();
   expect(screen.getByText("Activa")).toHaveAttribute("data-dot");
-  expect(screen.getByText("16 oct 2026").closest("p")).toHaveTextContent("Publicada el 16 oct 2026");
+  // The frame shows the seed lifecycle (published 20 oct) until the board reports its live one (16 oct) in a later
+  // render: wait for it instead of reading the first board render (flaky on slower CI runners).
+  expect((await screen.findByText("16 oct 2026")).closest("p")).toHaveTextContent("Publicada el 16 oct 2026");
   expect(screen.getAllByText("Sin candidatos en esta etapa")).toHaveLength(3);
   expect(screen.getByText(/candidatos en el pipeline/)).toHaveTextContent("0 candidatos en el pipeline");
   expect(screen.queryByRole("button", { name: "Publicar vacante" })).not.toBeInTheDocument();
