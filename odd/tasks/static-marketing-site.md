@@ -289,3 +289,10 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
 - **L37** (user, 2026-12-15) on the other pages' illustrative labels → «Sacarlas también»: no visible illustrative
   tags/captions on any mock (accessible labels stay). Next: roll out the tinted palette to `/` and `/candidatos` and the
   shared header, same budget (design/system.md «Presupuesto de color»).
+- **L38** L37 applied: tinted budget is the site default (tokens `--pf-tint`, `--pf-tonal-*`, `--pf-pending`,
+  `--pf-avatar*`; `STATE` in lib/stage.ts; no per-page opt-in; palette-quiet.css removed); `/` stage Nueva vacante done,
+  Screening current cyan, Contratado green; board: one cyan current card, green only for «Oferta aceptada»;
+  `/candidatos` Explora done, Postúlate current; header path tag neutral; all visible illustrative labels removed.
+  palette.test.ts enforces the budget site-wide. axe 0 on 4 pages, hero contrast ≥ 4.86, tests 174/174, check 0, build
+  OK. Side by sides /tmp/pf-quiet/sbs3/ (52). Watch: the `/` board and value-props mocks read mostly tinted gray
+  (avatars), pending dots dim in dark. Preview :4321 refreshed.
