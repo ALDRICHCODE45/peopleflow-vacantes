@@ -246,3 +246,19 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   in 16 combos), focus-out closes panels, pill label fixed, OpenJobs CSS only with jobs, og:image 1200×630, per-theme
   theme-color, branded 404, «podrán contactarte» wording with tests. Tests 167/167, check 0, build 4 pages. Preview
   refreshed at :4321.
+- **L32** (user, 2026-12-15, verbatim, comparing talento's /sube-tu-cv/ with our /talento hero and closing) «a la
+  primera le falta un pocooo de color, no mucho, le falta algo de color, solo un poco, inteligentemente posicionado..
+  pero esto: [closing] esto parece AI SLOP, con mucho respeto.. esta tann saturado de morado, verde, azul, demasiado uso
+  de esos colores en TODOOS lados, que realmente parece ai slop. Me gustaria encontrar un equilibrio.. investiga por
+  favor a fondo que podemos hacer, dime que pienas.» Parent research: purple-blue gradient headlines, glow borders and
+  rainbow status dots are the documented «AI slop» tells (strictthemes.com/guides/ai-slop-ui-tells,
+  communicode.com AI web design, YC «How to avoid AI design slop»); Stripe/Linear/Vercel use a monochrome base with one
+  accent used sparingly; 60-30-10 with one accent, a second color only for a distinct job (skills.sh taste-color,
+  vetd.dev one-accent-color). Count in marketing/src: cyan 67 hits/14 files, gradients 57, glows 41, green and magenta
+  in 16 files. Proposed color budget (accepted to try): neutrals for almost everything (checks, node dots, labels,
+  product mocks in grayscale); violet = brand + the one primary action per view + at most one solid (no gradient)
+  highlighted phrase per page; the hero aurora is the only light source and the only gradient (no card/button/border
+  glows); cyan only for «current/live» on one element per mock, or none; green only for real success inside a mock;
+  no magenta; per viewport at most two colored focal points (aurora + primary CTA). Decision: «Aplicalo en /talento y
+  mostrame antes/después» → rules into design/system.md, applied to /talento first, before/after shown, then / and
+  /candidatos if approved.
