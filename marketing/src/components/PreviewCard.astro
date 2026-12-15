@@ -9,7 +9,7 @@ interface Row {
   /** Leading visual: initials avatar, a check, a lock, or a file badge. */
   lead: { kind: 'avatar'; initials: string; color: string } | { kind: 'check' | 'lock' } | { kind: 'file'; label: string };
   /** Trailing visual: a score or a chip. */
-  end?: { kind: 'score'; text: string } | { kind: 'chip'; text: string; tone?: 'brand' | 'cyan' };
+  end?: { kind: 'score'; text: string } | { kind: 'chip'; text: string; tone?: 'brand' | 'cyan' | 'success' };
 }
 
 interface Props {

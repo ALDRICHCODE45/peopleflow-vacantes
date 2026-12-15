@@ -99,6 +99,13 @@
   border-color: rgb(var(--pf-cyan) / 0.3);
 }
 
+/* A real success state inside a product mock (design/system.md «Presupuesto de color»). */
+.chip-success {
+  color: var(--pf-on-green);
+  background: rgb(var(--pf-grass) / 0.1);
+  border-color: rgb(var(--pf-grass) / 0.3);
+}
+
 /* «Vista de ejemplo» tags: honest labels on illustrative data. */
 .tag-demo {
   display: inline-block;

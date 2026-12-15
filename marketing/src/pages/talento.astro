@@ -25,11 +25,15 @@ const description =
   'Deja tu CV una vez, sin crear una cuenta. Reclutadores de PeopleFlow y de empresas que trabajan con nosotros podrán contactarte cuando aparezca una vacante para tu perfil.';
 
 const upload = { label: 'Sí, quiero que me encuentren ›', href: config.talentUploadUrl };
+// Dot colour = state (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal.
+const done = 'rgb(var(--pf-brand))';
+const current = 'rgb(var(--pf-cyan-hue))';
+const pending = 'rgb(var(--pf-brand) / 0.32)';
 const stage: [StageNode, StageNode, StageNode, StageNode] = [
-  { title: 'Sube tu CV', foot: 'PDF máximo 5 MB', count: '01', color: '#9336ea' },
-  { title: 'Leemos tu CV', foot: 'Llenamos el formulario', count: '02', color: '#22d3ee', tone: 'cy' },
-  { title: 'Revisas', foot: 'Corriges y guardas tu perfil', count: '03', color: '#d946ef' },
-  { title: 'Podrán contactarte', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: '#22c55e', tone: 'gr' },
+  { title: 'Sube tu CV', foot: 'PDF máximo 5 MB', count: '01', color: done },
+  { title: 'Leemos tu CV', foot: 'Llenamos el formulario', count: '02', color: current, tone: 'cy' },
+  { title: 'Revisas', foot: 'Corriges y guardas tu perfil', count: '03', color: pending },
+  { title: 'Podrán contactarte', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: pending, tone: 'gr' },
 ];
 const checkIcon = '<path d="M5 12l5 5L20 7"/>';
 ---
@@ -93,9 +97,9 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
       { title: 'Tu contacto, protegido.', text: 'Puedes pedir que borremos tus datos.' },
     ]}
     steps={[
-      { title: 'Sube tu CV', foot: 'Unos minutos', count: '01', color: '#9336ea' },
-      { title: 'Revisas', foot: 'Tú corriges', count: '02', color: '#22d3ee', tone: 'cy' },
-      { title: 'Podrán contactarte', foot: 'Cuando haya una vacante para ti', count: '03', color: '#22c55e', tone: 'gr' },
+      { title: 'Sube tu CV', foot: 'Unos minutos', count: '01', color: pending },
+      { title: 'Revisas', foot: 'Tú corriges', count: '02', color: pending, tone: 'cy' },
+      { title: 'Podrán contactarte', foot: 'Cuando haya una vacante para ti', count: '03', color: pending, tone: 'gr' },
     ]}
     kick="Empieza aquí · Sin registro"
     primary={{ label: 'Sí, quiero que me encuentren', href: config.talentUploadUrl }}
@@ -119,7 +123,7 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
           lead: { kind: 'lock' },
           title: 'Correo y teléfono',
           sub: 'Solo reclutadores con acceso',
-          end: { kind: 'chip', text: 'Listo', tone: 'cyan' },
+          end: { kind: 'chip', text: 'Listo', tone: 'success' },
         },
       ]}
     />

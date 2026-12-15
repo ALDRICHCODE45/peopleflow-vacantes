@@ -297,22 +297,29 @@ Recipes over existing tokens (no new hue) for the public vacancy detail, the wor
 Adopted 2026-12-15 (`odd/tasks/static-marketing-site.md` L32: the user found the `/talento` closing «saturado de morado,
 verde, azul […] en TODOOS lados» and asked for balance). Binding for `marketing/`; applied first on `/talento`
 (`data-palette="quiet"` on `<main>`, tokens in `marketing/src/styles/palette-quiet.css`), then on `/` and `/candidatos`
-once approved. The tokens above stay; this section limits where their hues may appear.
+once approved. The tokens above stay; this section limits where their hues may appear. Refined 2026-12-15 (L34: the
+first pass left mocks and icons «en blanco y negro»): colour is placed with intent, never pure grayscale.
 
-1. **Neutrals for almost everything.** Text, labels and eyebrows, checks, node dots, counts, connectors, icons, chips,
-   borders and illustrative product mocks are ink / muted / line / overlay tints (grayscale mocks).
-2. **Violet** (`--pf-brand`, `--pf-text-brand`) only for: the brand (logo), the one primary action per view
-   (`.btn-primary` stays violet), and at most one highlighted phrase per page, in solid violet. No gradient text.
-3. **The hero aurora is the only light source and the only gradient.** No glows or coloured shadows on cards, buttons,
-   nodes or borders; no gradient borders, gradient rails or section washes; no second aurora (the closing still aurora
-   and `.glow-purple` are off).
-4. **Cyan only for «current / live»**: at most one element per mock (e.g. the active node: a 1 px border and its
-   count), or none. Never as decoration (icons, labels, connectors, dashes).
-5. **Green only for real success inside a mock** (a saved / passed state shown by the product), never for marketing
-   checks or proof points.
-6. **No magenta.**
-7. **Per viewport at most two coloured focal points**: the aurora and the primary CTA. Product mocks may add one violet
-   highlight and one cyan «current» mark only when they do not push the viewport past that budget.
+1. **Neutrales teñidos (nunca gris puro).** Text, labels and eyebrows, counts, connectors, rails, borders and chips use
+   neutrals that lean toward the brand violet at low chroma (`--pf-tint`, `--pf-muted`, `--pf-line`); no pure gray or
+   white-alpha gray in mocks and icons.
+2. **Violet** (`--pf-brand`, `--pf-text-brand`) for: the brand (logo); the one primary action per view (`.btn-primary`);
+   at most one highlighted phrase per page (the hero H1), in solid violet; meaningful values and states: progress bars,
+   «on / protected» toggles, the «$0» value (solid, no gradient, no glow). **Violet tonal** (soft violet fill + violet
+   glyph, `--pf-tonal-fill` / `--pf-tonal-glyph`) for list checks (hero fine print, closing proofs), the
+   alternative-path icon, the shield, PDF badges, small chip icons and the network icons.
+3. **State in product mocks**, the same on every mock (hero stage, «Así de simple», closing step track): done = violet
+   solid; current = cyan (one element per mock: border, dot and count, no glow); pending = violet tonal (low-alpha
+   violet); a real completed / success item may be green (the preview's done checks and «Listo» chip).
+4. **The hero aurora is the main light source.** The only other gradient allowed is one soft, static, low-intensity
+   violet wash in a corner of the closing card. No glows or coloured shadows on cards, buttons, nodes or borders; no
+   gradient borders, gradient rails or gradient text; no second aurora layer (`.aurora-still`, `.glow-purple` off). The
+   closing CTA box keeps a low-alpha violet border.
+5. **Cyan only for «current / live»** (rule 3), never as decoration (icons, labels, connectors, dashes).
+6. **Green only for real success inside a mock**, never for marketing checks or proof points (those are violet tonal).
+7. **No magenta. No decorative loops** (no pulsing dashes or glows).
+8. **Per viewport, few coloured focal points**: the aurora and the primary CTA lead; mock states and tonal icons stay
+   small and low-alpha so they read as information, not decoration.
 
 Contrast stays WCAG AA (text ≥ 4.5:1, large ≥ 3:1, axe clean in both themes). Sources: strictthemes.com
 (`/guides/ai-slop-ui-tells`: purple-blue gradient headlines, glow borders and rainbow status dots as «AI slop» tells),

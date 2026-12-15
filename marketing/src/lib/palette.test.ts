@@ -22,15 +22,26 @@ describe('quiet palette', () => {
     expect(read('styles/global.css')).toContain("@import './palette-quiet.css';");
   });
 
-  it('only remaps to neutrals: no literal colours, no glows, no new gradients', () => {
+  it('keeps the rules: no literal colours, no glows, gradients only for rails and the closing corner wash', () => {
     const css = read('styles/palette-quiet.css').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     // Literal channels only for neutral black shadows.
     expect(css).not.toMatch(/rgb\(\s*(?!0 0 0 \/)\d/);
-    expect(css).not.toMatch(/radial-gradient|text-shadow|drop-shadow/);
-    // The only gradients are the solid (single-colour) connector rails.
+    expect(css).not.toMatch(/text-shadow|drop-shadow|conic-gradient/);
+    // Linear gradients: only the single-colour (solid) connector rails.
     for (const gradient of css.match(/linear-gradient\([^;]*\)/g) ?? []) {
-      expect(gradient).toMatch(/^linear-gradient\(rgb\(var\(--pf-muted\) \/ 0\.55\), rgb\(var\(--pf-muted\) \/ 0\.55\)\)$/);
+      expect(gradient).toBe('linear-gradient(rgb(var(--pf-tint) / 0.5), rgb(var(--pf-tint) / 0.5))');
     }
+    // Radial gradients: only the closing card's corner wash.
+    const radials = css.match(/^.*radial-gradient.*$/gm) ?? [];
+    expect(radials.length).toBe(2);
+    const blocks = css.split('}').filter((block) => block.includes('radial-gradient'));
+    for (const block of blocks) expect(block).toMatch(/\.cta-shell::before\s*\{/);
+  });
+
+  it('has no gradient text and no magenta hue', () => {
+    const css = read('styles/palette-quiet.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/--pf-text-gradient:\s*none;/);
+    expect(css).toMatch(/--pf-magenta:\s*var\(--pf-tint\);/);
   });
 });
