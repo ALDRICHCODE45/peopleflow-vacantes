@@ -296,3 +296,9 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   palette.test.ts enforces the budget site-wide. axe 0 on 4 pages, hero contrast ≥ 4.86, tests 174/174, check 0, build
   OK. Side by sides /tmp/pf-quiet/sbs3/ (52). Watch: the `/` board and value-props mocks read mostly tinted gray
   (avatars), pending dots dim in dark. Preview :4321 refreshed.
+- **L39** (user, 2026-12-15, verbatim) «el unico problema es esa palabra "Con tu cuenta".. imagina que eres un usuario que
+  nunca ha escuchado de peopleflow y no sabe nada, cuando ve ese "Con tu cuenta", se pregunta: ?Con mi cuenta de que?...
+  creo que se puede poner algo mucho mejor, algo como "registrate" o algo asi.. que lo deje mas claro.. y del otro lado
+  solo "sin registro" o algo asi.. que opinas?» → chosen «Con registro / Sin registro (recomendado)»: tags and eyebrows
+  «Con registro»; long copy uses «Regístrate y postúlate…»; «tu cuenta» removed site-wide, guarded by copy tests; no
+  «gratis» added for candidates (not an approved claim).

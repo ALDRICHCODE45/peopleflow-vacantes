@@ -55,8 +55,8 @@ const JOB_OPTIONS = [
     page: 'candidatos',
     href: '/candidatos',
     title: 'Buscar empleo',
-    description: 'Con tu cuenta: explora vacantes y postúlate.',
-    tag: 'Con tu cuenta',
+    description: 'Con registro: regístrate y postúlate a las vacantes que elijas.',
+    tag: 'Con registro',
   },
   {
     page: 'talento',
@@ -130,7 +130,7 @@ export function buildFooter(page: ShellPage, config: SiteUrls): FooterModel {
       {
         title: 'Buscar empleo',
         links: [
-          { label: 'Cómo funciona', href: '/candidatos', note: 'Con tu cuenta' },
+          { label: 'Cómo funciona', href: '/candidatos', note: 'Con registro' },
           { label: 'Vacantes', href: appHref(app, '/vacantes') },
           { label: 'Ingresar a mi perfil', href: appHref(app, '/candidato/login') },
         ],

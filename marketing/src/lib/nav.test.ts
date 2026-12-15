@@ -24,7 +24,7 @@ describe('buildNav', () => {
   it('offers exactly the two «Busca empleo» options with title and one line', () => {
     const nav = buildNav('empresas', cfg);
     expect(nav.jobs.options).toEqual([
-      { href: '/candidatos', title: 'Buscar empleo', description: 'Con tu cuenta: explora vacantes y postúlate.', current: false },
+      { href: '/candidatos', title: 'Buscar empleo', description: 'Con registro: regístrate y postúlate a las vacantes que elijas.', current: false },
       {
         href: '/talento',
         title: 'Deja tu CV',
@@ -51,7 +51,7 @@ describe('buildNav', () => {
   it('on /candidatos shows the current path on the button and «Explorar vacantes» → app vacancies', () => {
     const nav = buildNav('candidatos', cfg);
     expect(nav.employersCurrent).toBe(false);
-    expect(nav.jobs.current).toBe('Con tu cuenta');
+    expect(nav.jobs.current).toBe('Con registro');
     expect(nav.jobs.options.map((o) => o.current)).toEqual([true, false]);
     expect(nav.cta).toEqual({ label: 'Explorar vacantes', href: `${APP}/vacantes` });
   });

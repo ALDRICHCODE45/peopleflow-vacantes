@@ -74,3 +74,21 @@ describe('copy rules', () => {
     expect(talent).toContain('config.talentUploadUrl');
   });
 });
+
+describe('L39: job paths are labelled «Con registro» / «Sin registro», never «tu cuenta»', () => {
+  it('no page or nav copy says «tu cuenta»', async () => {
+    const { readFileSync } = await import('node:fs');
+    const files = ['src/lib/nav.ts', 'src/pages/index.astro', 'src/pages/candidatos.astro', 'src/pages/talento.astro', 'src/pages/404.astro'];
+    for (const file of files) {
+      const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/^\s*\*.*$/gm, '');
+      expect(code, file).not.toMatch(/tu cuenta/i);
+    }
+  });
+  it('the two paths carry symmetric labels', async () => {
+    const { readFileSync } = await import('node:fs');
+    const nav = readFileSync('src/lib/nav.ts', 'utf8');
+    expect(nav).toContain("tag: 'Con registro'");
+    expect(nav).toContain("tag: 'Sin registro'");
+  });
+});
+
