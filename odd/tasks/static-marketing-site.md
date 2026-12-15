@@ -328,3 +328,10 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   hash drift) / 0 destroy, applied: «Apply complete! Resources: 15 added, 2 changed, 0 destroyed.» Distribution
   E2HR912E3WQ5NR (d220h5sk8gsigm.cloudfront.net), bucket peopleflow-staging-marketing-site-471112545308. Parent check:
   apex A/AAAA resolve to CloudFront, the empty bucket answers 403 until the first deploy, auth.staging still answers 200.
+- **L44** (user, 2026-12-15) first manual deploy done. Parent live check of https://staging.peopleflow.tech: `/`,
+  `/candidatos`, `/talento` 200 text/html; `/candidatos/` 301 → `/candidatos`; unknown path 404 with the branded page;
+  `_astro` CSS/JS/fonts/webp with correct content types and `max-age=31536000, immutable`; pages `s-maxage=300`;
+  security headers present (CSP, HSTS, nosniff, DENY, referrer, permissions); brotli; robots noindex. Live perf (median
+  of 3, same profile as L4): `/` mobile 4G TTFB 34 ms (first cold 34 ms; never the 7.3 s Amplify cold start), FCP/LCP
+  708 ms, 243 KB, 11 KB JS, 10 requests; desktop FCP 204 ms. vs L4 app.staging `/` mobile: FCP 2 580 ms, 1 431 KB,
+  851 KB JS, 31 requests.
