@@ -275,3 +275,8 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   violet solid or green for a real success, current = cyan, pending = violet tonal), list checks and icons in violet
   tonal (soft violet fill + violet glyph), «on/protected» toggles violet; a soft, low aurora corner may return in the
   closing; still no gradient text except none, no glows on cards/buttons/borders, no magenta.
+- **L35** L34 applied on /talento: `--pf-tint` tinted neutrals, state code in mocks (done violet, current cyan, pending
+  soft violet, success green for «Listo»/done checks in the preview), soft-violet icons/checks, violet progress bars,
+  toggles and «$0», static violet corner glow in the closing, CTA box border violet 35%. design/system.md budget now 8
+  rules incl. «neutrales teñidos (nunca gris puro)». axe 0, hero contrast ≥ 5.04, tests 171/171, check 0, build OK,
+  `/`, `/candidatos`, `/404` pixel-identical. Side by sides: /tmp/pf-quiet/sbs2/. Preview :4321 refreshed.
