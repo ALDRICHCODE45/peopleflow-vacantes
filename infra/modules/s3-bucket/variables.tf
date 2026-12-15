@@ -21,6 +21,12 @@ variable "cors_rules" {
   default = []
 }
 
+variable "policy_documents" {
+  description = "Extra bucket policy JSON documents merged with the TLS-only deny (none by default). Statement sids must not be DenyInsecureTransport."
+  type        = list(string)
+  default     = []
+}
+
 variable "expiring_prefixes" {
   description = "Key prefixes whose objects (current and noncurrent versions, incomplete multipart uploads) expire after `days` (none by default)."
   type = list(object({

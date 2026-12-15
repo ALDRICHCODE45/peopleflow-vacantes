@@ -58,6 +58,17 @@ variable "staging_amplify_app_id" {
   default     = "*"
 }
 
+variable "staging_marketing_distribution_id" {
+  description = "Staging marketing site CloudFront distribution id (terraform output marketing_site_distribution_id in infra/envs/staging). Empty (default) = gha-deploy-staging gets no marketing site permissions; set it to grant s3 sync on the site bucket and invalidations on that distribution only."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.staging_marketing_distribution_id == "" || can(regex("^E[A-Z0-9]{4,}$", var.staging_marketing_distribution_id))
+    error_message = "staging_marketing_distribution_id must be empty or a CloudFront distribution id (E...)."
+  }
+}
+
 variable "create_ci_plan_role" {
   description = "Create gha-ci-plan (terraform plan in CI). Off by default: it can read the staging state, which contains the Cognito web client secret."
   type        = bool
