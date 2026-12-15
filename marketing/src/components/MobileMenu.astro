@@ -101,8 +101,10 @@ const { nav } = Astro.props;
     text-decoration: none;
   }
 
+  /* Current page: a tinted-neutral border (the violet stays on the primary action). */
   .m-opt[aria-current='page'] {
-    border-color: rgb(var(--pf-brand) / 0.55);
+    border-color: rgb(var(--pf-tint) / 0.7);
+    background: rgb(var(--pf-tint) / 0.08);
   }
 
   .m-opt b {

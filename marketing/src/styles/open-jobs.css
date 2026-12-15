@@ -1,15 +1,12 @@
 /*
  * «Vacantes abiertas» (components/OpenJobs.astro). A separate stylesheet linked from inside the section, so the
  * pages only download it when the build fetched at least one job (staging today: 0 → no request, no bytes).
- * Every selector is scoped under .jobs-sec by hand (no Astro scoping here).
+ * Every selector is scoped under .jobs-sec by hand (no Astro scoping here). Colour (design/system.md «Presupuesto de
+ * color»): one tinted-neutral border, no gradient border, no corner glow or coloured shadow, violet tonal initials.
  */
 
 .jobs-sec {
   isolation: isolate;
-}
-
-.jobs-sec > .top-glow {
-  z-index: -1;
 }
 
 .jobs-sec .jobs {
@@ -26,7 +23,6 @@
 }
 
 .jobs-sec .job {
-  --acc: var(--pf-brand);
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -36,35 +32,17 @@
   gap: 14px;
   padding: 24px;
   border-radius: var(--r-3xl);
-  border: 1px solid transparent;
+  border: 1px solid rgb(var(--pf-line));
   color: rgb(var(--pf-ink));
   text-decoration: none;
-  background:
-    linear-gradient(rgb(var(--pf-surface) / 0.84), rgb(var(--pf-surface) / 0.84)) padding-box,
-    linear-gradient(140deg, rgb(var(--acc) / 0.55), rgb(var(--pf-line)) 40%, rgb(var(--pf-line)) 100%) border-box;
+  background: rgb(var(--pf-surface) / 0.84);
   box-shadow:
     inset 0 1px 0 rgb(var(--pf-overlay) / 0.05),
-    0 24px 60px -40px rgb(var(--acc) / 0.55);
+    0 24px 60px -40px rgb(0 0 0 / 0.45);
 }
 
 [data-theme='light'] .jobs-sec .job {
-  background:
-    linear-gradient(rgb(var(--pf-surface) / 0.94), rgb(var(--pf-surface) / 0.94)) padding-box,
-    linear-gradient(140deg, rgb(var(--acc) / 0.5), rgb(var(--pf-line)) 40%, rgb(var(--pf-line)) 100%) border-box;
-}
-
-.jobs-sec .job::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: -110px;
-  right: -90px;
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgb(var(--acc) / 0.22), transparent 72%);
-  opacity: 0.8;
+  background: rgb(var(--pf-surface) / 0.94);
 }
 
 .jobs-sec .job-co {
@@ -87,9 +65,9 @@
 .jobs-sec .job-initials {
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, rgb(var(--acc) / 0.9), rgb(var(--pf-brand) / 0.75));
-  border-color: transparent;
-  color: #fff;
+  background: var(--pf-tonal-fill);
+  border-color: rgb(var(--pf-brand) / 0.2);
+  color: var(--pf-text-brand-small);
   font: 700 13px/1 var(--font-sans);
   letter-spacing: 0.02em;
 }
@@ -159,56 +137,19 @@
 
 .jobs-sec .job:hover .job-go,
 .jobs-sec .job:focus-visible .job-go {
-  color: var(--pf-text-brand);
-}
-
-.jobs-sec .job:hover {
-  box-shadow:
-    inset 0 1px 0 rgb(var(--pf-overlay) / 0.06),
-    0 28px 64px -34px rgb(var(--acc) / 0.75);
-}
-
-.jobs-sec .jobs-all {
-  margin-top: 32px;
-  text-align: center;
-}
-
-/*
- * Quiet palette (design/system.md «Presupuesto de color»; /talento): one neutral border, no gradient border, no
- * corner glow or coloured shadow, neutral initials, the hover arrow in ink. The card accents are already neutral
- * there (tokens), these rules only drop the shapes that would still read as glows.
- */
-main[data-palette='quiet'] .jobs-sec .job {
-  border-color: rgb(var(--pf-line));
-  background: rgb(var(--pf-surface) / 0.84);
-  box-shadow:
-    inset 0 1px 0 rgb(var(--pf-overlay) / 0.05),
-    0 24px 60px -40px rgb(0 0 0 / 0.45);
-}
-
-[data-theme='light'] main[data-palette='quiet'] .jobs-sec .job {
-  background: rgb(var(--pf-surface) / 0.94);
-}
-
-main[data-palette='quiet'] .jobs-sec .job::before {
-  display: none;
-}
-
-main[data-palette='quiet'] .jobs-sec .job-initials {
-  background: rgb(var(--pf-overlay) / 0.08);
-  border-color: rgb(var(--pf-line));
   color: rgb(var(--pf-ink));
 }
 
-main[data-palette='quiet'] .jobs-sec .job:hover {
+.jobs-sec .job:hover {
+  border-color: rgb(var(--pf-tint) / 0.6);
   box-shadow:
     inset 0 1px 0 rgb(var(--pf-overlay) / 0.06),
     0 28px 64px -34px rgb(0 0 0 / 0.5);
 }
 
-main[data-palette='quiet'] .jobs-sec .job:hover .job-go,
-main[data-palette='quiet'] .jobs-sec .job:focus-visible .job-go {
-  color: rgb(var(--pf-ink));
+.jobs-sec .jobs-all {
+  margin-top: 32px;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {

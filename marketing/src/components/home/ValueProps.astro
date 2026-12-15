@@ -2,18 +2,23 @@
 /**
  * «Todo el proceso, bajo tu control» bento (EmployerLanding.tsx ValuePropsSection; copy: vacantes inventory §3).
  * Three cards with CSS-only mini visuals: mini board, scored list, team stack. Visuals are decorative (aria-hidden).
+ * Colour (design/system.md «Presupuesto de color»): column dots carry the state (pending violet tonal, current cyan,
+ * hired green); people are tinted neutrals; scores are tinted pills with one violet tonal highlight (the best match).
  */
+import { STATE } from '../../lib/stage';
+
+const { pending, current, success, avatar, tint, tintSoft } = STATE;
 const board = [
-  { title: 'Nueva vacante', color: '#9336ea', rows: [['#7c4dff', 64, 40], ['#b266ff', 56, 40], ['#9b6bff', 64, 36], ['#6d3fe0', 48, 44]] },
-  { title: 'Screening', color: '#22d3ee', rows: [['#22d3ee', 64, 36], ['#1fc4de', 56, 36]] },
-  { title: 'Contratado', color: '#22c55e', rows: [['#22c55e', 56, 40]] },
+  { title: 'Nueva vacante', color: pending, rows: [[tint, 64, 40], [tintSoft, 56, 40], [tint, 64, 36], [tintSoft, 48, 44]] },
+  { title: 'Screening', color: current, rows: [[tint, 64, 36], [tintSoft, 56, 36]] },
+  { title: 'Contratado', color: success, rows: [[tint, 56, 40]] },
 ] as const;
 const scored = [
-  { color: '#7c4dff', widths: [96, 56], score: '94%', tone: 'gr' },
-  { color: '#22d3ee', widths: [80, 48], score: '88%', tone: 'cy' },
-  { color: '#b266ff', widths: [96, 44], score: '76%', tone: 'am' },
+  { color: tint, widths: [96, 56], score: '94%', top: true },
+  { color: tintSoft, widths: [80, 48], score: '88%', top: false },
+  { color: tint, widths: [96, 44], score: '76%', top: false },
 ] as const;
-const team = ['#7c4dff', '#22d3ee', '#d946ef', '#22c55e'];
+const team = [avatar, tint, tintSoft, tint];
 ---
 
 <section class="section vp-section" aria-labelledby="vp-title">
@@ -67,7 +72,7 @@ const team = ['#7c4dff', '#22d3ee', '#d946ef', '#22c55e'];
                     <i style={`--w:${row.widths[0]}px`} />
                     <i style={`--w:${row.widths[1]}px`} />
                   </span>
-                  <span class:list={['pill', row.tone]}>{row.score}</span>
+                  <span class:list={['pill', { top: row.top }]}>{row.score}</span>
                 </div>
               ))
             }
@@ -250,21 +255,13 @@ const team = ['#7c4dff', '#22d3ee', '#d946ef', '#22c55e'];
     border-radius: 99px;
     font-size: 12px;
     font-weight: 700;
+    background: rgb(var(--pf-tint) / 0.14);
+    color: rgb(var(--pf-ink));
   }
 
-  .pill.gr {
-    background: rgb(34 197 94 / 0.16);
-    color: var(--pf-on-green);
-  }
-
-  .pill.cy {
-    background: rgb(34 211 238 / 0.16);
-    color: var(--pf-on-cyan);
-  }
-
-  .pill.am {
-    background: rgb(224 168 62 / 0.16);
-    color: var(--pf-on-amber);
+  .pill.top {
+    background: var(--pf-tonal-fill);
+    color: var(--pf-text-brand-small);
   }
 
   .team {

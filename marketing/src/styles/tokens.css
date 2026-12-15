@@ -3,35 +3,26 @@
  * - App tokens: design/system.md «Colors — dark» / «Colors — light» (frontend globals.css), «Radius», «Shadows».
  * - Landing channels (space-separated RGB for `rgb(var(--x) / a)`): origin/main
  *   frontend/src/components/marketing/reference-landing.css §2; same values as the system tokens for
- *   base/surface/line/ink/muted, plus the landing accents (brand/glow/cyan/grass/magenta).
+ *   base/surface/line/ink/muted, plus the landing accents (brand/glow/cyan/grass).
  * - Light `--brand-decorative-strong` and `--status-success`: chosen artboard
  *   design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html.
  * Dark is the default: the server HTML ships data-theme="dark" (no prefers-color-scheme switch on first visit).
  */
 
 :root {
-  /* Accent identity, fixed across themes (reference-landing.css §2). */
+  /*
+   * Accent identity, fixed across themes (reference-landing.css §2), used under the colour budget
+   * (design/system.md «Presupuesto de color»): violet = brand, primary action, progress / on, done, tonal icons;
+   * cyan = «current / live» only (one element per mock); green = real success inside a mock only. No magenta.
+   */
   --pf-brand: 147 54 234;
   --pf-glow: 178 102 255;
   --pf-cyan: 34 211 238;
   --pf-grass: 34 197 94;
-  --pf-magenta: 217 70 239;
-
-  /*
-   * Colour-budget roles (design/system.md «Presupuesto de color»). The defaults reproduce today's look;
-   * `main[data-palette='quiet']` (palette-quiet.css) remaps them, plus cyan/green/magenta, to neutrals.
-   * - `--pf-cyan-hue` / `--pf-grass-hue` (+ `--pf-on-*-hue`): the untouched cyan and green, restored on a quiet mock's
-   *   «current» element (cyan) and on its real success marks (green).
-   * - `--pf-accent` / `--pf-text-accent`: decorative violet (tints, borders, icons), as opposed to the brand and the
-   *   primary action, which keep `--pf-brand`.
-   * - `--pf-rail-violet`: the violet end of the hero stage's SVG connectors (violet-500). The CSS rails and dashes use
-   *   `var(--pf-rail-h | --pf-rail-v | --pf-dash | --pf-stepper-line, <literal>)` instead (same pixels by default).
-   */
-  --pf-cyan-hue: 34 211 238;
-  --pf-grass-hue: 34 197 94;
-  --pf-accent: var(--pf-brand);
-  --pf-text-accent: var(--pf-text-brand);
-  --pf-rail-violet: 139 92 246;
+  /* Initials avatars in mocks: a violet-leaning neutral that keeps white initials ≥ 4.5:1 in both themes. */
+  --pf-avatar: 108 92 150;
+  /* The hired person in a mock (a real success): deep green, white initials ≥ 4.5:1. */
+  --pf-avatar-success: 22 101 52;
 
   --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font-sans);
@@ -80,19 +71,18 @@
   --pf-ink: 246 242 255;
   --pf-muted: 167 159 191;
   --pf-overlay: 255 255 255;
-  --pf-glow-text: #b266ff;
   --pf-text-brand: rgb(192 132 252);
   /* Small (10–11 px) brand text on brand tints: dark keeps the landing violet (≥ 4.5:1 there). */
   --pf-text-brand-small: var(--pf-text-brand);
   --pf-text-cyan: rgb(34 211 238);
   --pf-on-cyan: #22d3ee;
-  --pf-text-cyan-hue: rgb(34 211 238);
-  --pf-on-cyan-hue: #22d3ee;
-  --pf-on-green-hue: #34d07a;
   --pf-on-green: #34d07a;
-  --pf-on-amber: #e0a83e;
-  --pf-top-glow-alpha: 0.22;
-  --pf-grid-dot-alpha: 0.11;
+  /* Tinted neutral (never pure gray): a low-chroma violet gray for connectors, rails, mock avatars and pills. */
+  --pf-tint: 150 132 200;
+  /* Violet tonal: soft violet fill + violet glyph (checks, icons, badges). Pending states: violet at low alpha. */
+  --pf-tonal-fill: rgb(var(--pf-brand) / 0.14);
+  --pf-tonal-glyph: var(--pf-text-brand);
+  --pf-pending: rgb(var(--pf-brand) / 0.32);
   --pf-grid-line-alpha: 0.035;
   --aurora-blend: screen;
   --aurora-opacity: 0.9;
@@ -125,20 +115,17 @@
   --pf-ink: 26 22 38;
   --pf-muted: 107 100 128;
   --pf-overlay: 0 0 0;
-  --pf-glow-text: #7b22c9;
   --pf-text-brand: rgb(147 54 234);
   /* system.md light `--primary-text` (= --primary): #9336ea on a 12 % brand tint is 4.38–4.46:1 at 10–11 px (T6e). */
   --primary-text: var(--primary);
   --pf-text-brand-small: var(--primary-text);
   --pf-text-cyan: rgb(14 116 144);
   --pf-on-cyan: #155e75;
-  --pf-text-cyan-hue: rgb(14 116 144);
-  --pf-on-cyan-hue: #155e75;
-  --pf-on-green-hue: #166534;
   --pf-on-green: #166534;
-  --pf-on-amber: #92400e;
-  --pf-top-glow-alpha: 0.12;
-  --pf-grid-dot-alpha: 0.07;
+  --pf-tint: 128 110 178;
+  --pf-tonal-fill: rgb(var(--pf-brand) / 0.1);
+  --pf-tonal-glyph: var(--pf-text-brand);
+  --pf-pending: rgb(var(--pf-brand) / 0.32);
   --pf-grid-line-alpha: 0.05;
   --aurora-blend: multiply;
   --aurora-opacity: 0.85;

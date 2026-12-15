@@ -1,6 +1,6 @@
 ---
 /**
- * Per-page hero (artboard 02): aurora slot (T6c) · eyebrow · h1 (`title` slot, allows `.grad`) · lead · CTAs ·
+ * Per-page hero (artboard 02): aurora slot (T6c) · eyebrow · h1 (`title` slot, allows one `.hl` phrase) · lead · CTAs ·
  * optional `fine` line and `alt` cross-link · node stage (`stage` slot) · stats strip (`stats` slot).
  * Two columns from 1180 px; below, the stage moves under the copy; below 768 px PipelineStage shows its stepper.
  */
@@ -21,7 +21,7 @@ const { id, audience, eyebrow, lead, primary, secondary } = Astro.props;
 ---
 
 <section class="hero" aria-labelledby={id}>
-  <Aurora audience={audience} hero class="hero-glow" />
+  <Aurora audience={audience} class="hero-glow" />
   <div class="container">
     <div class="hero-grid">
       <div class="hero-copy">

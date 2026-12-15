@@ -1,10 +1,11 @@
 ---
 /**
- * Hero node stage (EmployerLanding.tsx PipelineStage, 580×420): node 1 → node 2 (active, cyan) → branches to nodes 3
- * and 4 (`branch`), or → node 3 → node 4 in a chain (`chain`, /talento). Connectors: violet→cyan rail + cyan dashes
- * (token colours: --pf-rail-violet, --pf-cyan; neutral under data-palette="quiet")
- * that pulse (opacity). From 768 px down it becomes the vertical stepper with the same nodes and active step.
- * The desktop figure and the stepper carry the same label; only one is displayed at a time.
+ * Hero node stage (EmployerLanding.tsx PipelineStage, 580×420): node 1 → node 2 (current) → branches to nodes 3
+ * and 4 (`branch`), or → node 3 → node 4 in a chain (`chain`, /talento). Colour = state (design/system.md
+ * «Presupuesto de color»): each node's dot colour comes from the page (done violet, current cyan, pending violet
+ * tonal, real success green); node 2 is the current one (cyan border, no glow). Connectors: still tinted dashes. From 768 px down it becomes the vertical stepper with the same nodes and current step.
+ * No visible illustrative tag or caption (L36–L37): the figure and the stepper carry the same accessible label; only
+ * one is displayed at a time.
  */
 import type { StageNode } from '../lib/stage';
 
@@ -12,16 +13,10 @@ interface Props {
   nodes: [StageNode, StageNode, StageNode, StageNode];
   /** Accessible description of the illustrative data. */
   label: string;
-  /** Corner tag, e.g. «Vista de ejemplo»; omit it for no tag. */
-  tag?: string;
-  note?: string;
   layout?: 'branch' | 'chain';
-  /** Unique per page (SVG gradient id). */
-  id: string;
 }
 
-const { nodes, label, tag, note, layout = 'branch', id } = Astro.props;
-const gradient = `stage-grad-${id}`;
+const { nodes, label, layout = 'branch' } = Astro.props;
 const paths =
   layout === 'branch'
     ? ['M170 210 H205', 'M375 210 C 398 210, 410 160, 410 108', 'M375 210 C 398 210, 410 262, 410 312']
@@ -35,35 +30,16 @@ const positions = [
 ---
 
 <figure class="stage-card" aria-label={label}>
-  {tag && <span class="tag-demo stage-tag">{tag}</span>}
   <div class="canvas-grid" aria-hidden="true"></div>
-  <div class="glow-purple stage-glow" aria-hidden="true"></div>
   <div class="floaty stage-wrap">
     <div class="stage" aria-hidden="true">
       <svg viewBox="0 0 580 420" fill="none">
-        <defs>
-          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" style="stop-color:rgb(var(--pf-rail-violet))"></stop>
-            <stop offset="1" style="stop-color:rgb(var(--pf-cyan))"></stop>
-          </linearGradient>
-        </defs>
-        {paths.map((d) => <path d={d} stroke={`url(#${gradient})`} stroke-width="2" opacity=".55" />)}
-        {
-          paths.map((d, index) => (
-            <path
-              class="flow-pulse"
-              d={d}
-              stroke-width="2"
-              stroke-dasharray="6 8"
-              style={`animation-delay:${index * 0.4}s`}
-            />
-          ))
-        }
+        {paths.map((d) => <path class="rail-dash" d={d} stroke-width="2" stroke-dasharray="6 8" opacity=".6" />)}
       </svg>
       {
         nodes.map((node, index) => (
           <div
-            class:list={['node', 'stage-node', { active: index === 1, pulse: index === 1 }]}
+            class:list={['node', 'stage-node', { active: index === 1 }]}
             style={`left:${positions[index]?.left}px;top:${positions[index]?.top}px`}
           >
             <div class="node-head">
@@ -88,7 +64,6 @@ const positions = [
       }
     </div>
   </div>
-  {note && <figcaption class="stage-note">{note}</figcaption>}
 </figure>
 
 <ol class="stepper stage-stepper" aria-label={label}>
@@ -107,7 +82,6 @@ const positions = [
     ))
   }
 </ol>
-{note && <p class="stepper-note">{note}</p>}
 
 <style>
   .stage-card {
@@ -125,22 +99,6 @@ const positions = [
 
   :global([data-theme='light']) .stage-card {
     background: rgb(var(--pf-surface) / 0.7);
-  }
-
-  .stage-tag {
-    position: absolute;
-    left: 20px;
-    top: 18px;
-    z-index: 2;
-  }
-
-  .stage-glow {
-    left: 50%;
-    top: 50%;
-    width: 470px;
-    height: 470px;
-    transform: translate(-50%, -50%);
-    z-index: -1;
   }
 
   .stage-wrap {
@@ -173,9 +131,8 @@ const positions = [
     font-size: 13px;
   }
 
-  /* Pulsing dashes over the rail (cyan by default; a token, so quiet pages remap it). */
-  .stage :global(.flow-pulse) {
-    stroke: rgb(var(--pf-cyan));
+  .rail-dash {
+    stroke: rgb(var(--pf-tint));
   }
 
   .stage-node :global(.dot) {
@@ -183,18 +140,7 @@ const positions = [
     height: 20px;
   }
 
-  .stage-note {
-    position: absolute;
-    left: 20px;
-    right: 20px;
-    bottom: 16px;
-    font-size: 12px;
-    color: var(--pf-on-aurora-muted);
-    text-align: center;
-  }
-
-  .stage-stepper,
-  .stepper-note {
+  .stage-stepper {
     display: none;
   }
 
@@ -205,13 +151,6 @@ const positions = [
 
     .stage-stepper {
       display: block;
-    }
-
-    .stepper-note {
-      display: block;
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--pf-on-aurora-muted);
     }
   }
 </style>

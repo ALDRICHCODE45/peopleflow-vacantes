@@ -5,8 +5,7 @@
  * node is the upload CTA. Upload and legal live on the talento app (PUBLIC_TALENT_UPLOAD_URL; L6, L8).
  * Copy rules (L16): «reclutadores de PeopleFlow y de empresas que trabajan con nosotros»; no automatic matching;
  * never imply a shared account with /candidatos.
- * Colour (L32, design/system.md «Presupuesto de color»): `palette="quiet"` — neutrals, the hero aurora as the only
- * gradient, violet for the primary actions and the one solid H1 phrase, cyan only on the bento's current step.
+ * Colour: design/system.md «Presupuesto de color» (site default; L32–L37).
  */
 import AltLine from '../components/AltLine.astro';
 import ClosingCta from '../components/ClosingCta.astro';
@@ -18,27 +17,24 @@ import StatsStrip from '../components/StatsStrip.astro';
 import HowItWorks from '../components/talento/HowItWorks.astro';
 import { config } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import type { StageNode } from '../lib/stage';
+import { STATE, type StageNode } from '../lib/stage';
 
 const title = 'Deja tu CV sin registro | Talento PeopleFlow';
 const description =
   'Deja tu CV una vez, sin crear una cuenta. Reclutadores de PeopleFlow y de empresas que trabajan con nosotros podrán contactarte cuando aparezca una vacante para tu perfil.';
 
 const upload = { label: 'Sí, quiero que me encuentren ›', href: config.talentUploadUrl };
-// Dot colour = state (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal.
-const done = 'rgb(var(--pf-brand))';
-const current = 'rgb(var(--pf-cyan-hue))';
-const pending = 'rgb(var(--pf-brand) / 0.32)';
+const { done, current, pending } = STATE;
 const stage: [StageNode, StageNode, StageNode, StageNode] = [
   { title: 'Sube tu CV', foot: 'PDF máximo 5 MB', count: '01', color: done },
   { title: 'Leemos tu CV', foot: 'Llenamos el formulario', count: '02', color: current, tone: 'cy' },
   { title: 'Revisas', foot: 'Corriges y guardas tu perfil', count: '03', color: pending },
-  { title: 'Podrán contactarte', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: pending, tone: 'gr' },
+  { title: 'Podrán contactarte', foot: 'Cuando aparezca una vacante para tu perfil', count: '04', color: pending },
 ];
 const checkIcon = '<path d="M5 12l5 5L20 7"/>';
 ---
 
-<BaseLayout page="talento" title={title} description={description} palette="quiet">
+<BaseLayout page="talento" title={title} description={description}>
   <PageHero
     id="talento-title"
     audience="talent"
@@ -47,7 +43,7 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
     primary={upload}
     secondary={{ label: 'Cómo funciona', href: '#como-funciona' }}
   >
-    <Fragment slot="title">Mereces un gran empleo. <span class="grad">Mereces ser encontrado.</span></Fragment>
+    <Fragment slot="title">Mereces un gran empleo. <span class="hl">Mereces ser encontrado.</span></Fragment>
     <ul slot="fine" class="fine">
       {
         ['Gratis · Te toma unos minutos', 'Nada se guarda hasta que lo confirmes'].map((line) => (
@@ -63,7 +59,6 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
     </AltLine>
     <PipelineStage
       slot="stage"
-      id="talento"
       layout="chain"
       nodes={stage}
       label="Vista ilustrativa del camino de tu CV: Sube tu CV, Leemos tu CV, Revisas, Podrán contactarte"
@@ -86,7 +81,6 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
   <ClosingCta
     id="cta-talento-title"
     class="cta-talento"
-    audience="talent"
     eyebrow="Talento PeopleFlow · Sin registro"
     lead="Sube tu CV una vez y revisa tus datos. Cuando aparezca una vacante para tu perfil, reclutadores de PeopleFlow y de empresas que trabajan con nosotros podrán contactarte."
     proofs={[
@@ -96,8 +90,8 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
     ]}
     steps={[
       { title: 'Sube tu CV', foot: 'Unos minutos', count: '01', color: pending },
-      { title: 'Revisas', foot: 'Tú corriges', count: '02', color: pending, tone: 'cy' },
-      { title: 'Podrán contactarte', foot: 'Cuando haya una vacante para ti', count: '03', color: pending, tone: 'gr' },
+      { title: 'Revisas', foot: 'Tú corriges', count: '02', color: pending },
+      { title: 'Podrán contactarte', foot: 'Cuando haya una vacante para ti', count: '03', color: pending },
     ]}
     kick="Empieza aquí · Sin registro"
     primary={{ label: 'Sí, quiero que me encuentren', href: config.talentUploadUrl }}
@@ -107,12 +101,11 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
       links: [{ label: 'Buscar empleo', href: '/candidatos' }],
     }}
   >
-    <Fragment slot="title">Tu lugar en la base de talento <span class="grad">te está esperando.</span></Fragment>
+    <Fragment slot="title">Tu lugar en la base de talento te está esperando.</Fragment>
     <PreviewCard
       slot="preview"
       label="Vista ilustrativa de tu perfil en Talento PeopleFlow"
       heading="Tu perfil · Talento PeopleFlow"
-      tag="Ilustrativa"
       rows={[
         { lead: { kind: 'file', label: 'PDF' }, title: 'Subiste tu CV', sub: 'PDF máximo 5 MB' },
         { lead: { kind: 'check' }, title: 'Experiencia y formación', sub: 'Leídas de tu CV' },
@@ -148,6 +141,15 @@ const checkIcon = '<path d="M5 12l5 5L20 7"/>';
     border-radius: 8px;
     background: rgb(var(--pf-base) / 0.72);
     box-shadow: inset 0 0 0 1px rgb(var(--pf-line) / 0.8);
+  }
+
+  /* Violet tonal list checks (design/system.md «Presupuesto de color»). */
+  .fine :global(.check) {
+    box-sizing: border-box;
+    padding: 3px;
+    border-radius: 50%;
+    background: var(--pf-tonal-fill);
+    color: var(--pf-tonal-glyph);
   }
 
   :global(.cta-talento) {

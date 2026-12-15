@@ -1,7 +1,10 @@
 /*
  * Shared visual primitives of artboard 02 (design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html):
- * section heads, chips, glass cards, pipeline nodes, connectors, stepper, aurora fallback.
- * Motion: only transform and opacity, only under prefers-reduced-motion: no-preference (every frame still otherwise).
+ * section heads, chips, glass cards, pipeline nodes, connectors, stepper, hero aurora host.
+ * Colour follows design/system.md «Presupuesto de color»: tinted neutrals, violet / violet tonal, cyan only for the
+ * current state, green only for real success, no gradient text, no glows (the hero aurora and the closing corner wash
+ * are the only light). Motion: only transform and opacity, only under prefers-reduced-motion: no-preference; no
+ * decorative loops besides the gentle float of the mocks.
  */
 
 /* ===== Type ===== */
@@ -16,15 +19,13 @@
   letter-spacing: -0.025em;
 }
 
-.grad {
-  background: linear-gradient(92deg, var(--pf-text-brand), var(--pf-glow-text) 55%, var(--pf-text-cyan));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* The one highlighted phrase of a page (its hero H1): solid violet, never a gradient. */
+.hl {
+  color: var(--pf-text-brand);
 }
 
 .link {
-  color: var(--pf-text-brand);
+  color: rgb(var(--pf-ink));
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -106,20 +107,6 @@
   border-color: rgb(var(--pf-grass) / 0.3);
 }
 
-/* «Vista de ejemplo» tags: honest labels on illustrative data. */
-.tag-demo {
-  display: inline-block;
-  padding: 5px 9px;
-  border-radius: 999px;
-  border: 1px dashed rgb(var(--pf-line));
-  background: rgb(var(--pf-base) / 0.7);
-  color: rgb(var(--pf-muted));
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .glass {
   border: 1px solid rgb(var(--pf-line));
   border-radius: var(--r-3xl);
@@ -133,14 +120,15 @@
   background: rgb(var(--pf-surface) / 0.82);
   box-shadow:
     inset 0 1px 0 rgb(var(--pf-overlay) / 0.02),
-    0 18px 40px -32px rgb(var(--pf-brand) / 0.35);
+    0 18px 40px -32px rgb(0 0 0 / 0.2);
 }
 
+/* List check: violet glyph (PreviewCard paints its done checks green, a real success inside the mock). */
 .check {
   width: 18px;
   height: 18px;
   flex: none;
-  color: var(--pf-on-green);
+  color: var(--pf-tonal-glyph);
 }
 
 /* ===== Ambient ===== */
@@ -156,61 +144,12 @@
   mask-image: radial-gradient(80% 80% at 50% 50%, #000 40%, transparent 85%);
 }
 
-.glow-purple {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(147 54 234 / 0.42), rgb(147 54 234 / 0.1) 55%, transparent 78%);
-}
-
-[data-theme='light'] .glow-purple {
-  opacity: 0.6;
-}
-
-/*
- * Aurora (static CSS fallback). The hero instance is the T6c mount point (`.hero-aurora[data-aurora]`); section
- * instances (`.aurora-still`) stay CSS. Two blurred gradient layers per audience palette, as in the artboard stand-in.
- */
+/* Hero aurora host (T6c): blended with the page; the hero is the only aurora on the site. */
 .aurora-layers {
   position: absolute;
   pointer-events: none;
   mix-blend-mode: var(--aurora-blend);
   opacity: var(--aurora-opacity);
-}
-
-.aurora-layers > i {
-  position: absolute;
-  inset: -10%;
-  display: block;
-  filter: blur(30px);
-}
-
-.aurora-layers > i:nth-child(1) {
-  background:
-    radial-gradient(38% 26% at 28% 22%, rgb(147 54 234 / 0.62), transparent 70%),
-    radial-gradient(30% 22% at 74% 14%, rgb(178 102 255 / 0.45), transparent 72%);
-}
-
-.aurora-layers > i:nth-child(2) {
-  background:
-    radial-gradient(34% 22% at 60% 30%, rgb(217 70 239 / 0.28), transparent 70%),
-    radial-gradient(26% 20% at 88% 34%, rgb(34 211 238 / 0.22), transparent 72%);
-}
-
-.aurora-layers[data-aurora='candidate'] > i:nth-child(2) {
-  background:
-    radial-gradient(36% 24% at 58% 28%, rgb(34 211 238 / 0.38), transparent 70%),
-    radial-gradient(26% 20% at 86% 36%, rgb(147 54 234 / 0.3), transparent 72%);
-}
-
-.aurora-layers[data-aurora='talent'] > i:nth-child(1) {
-  background:
-    radial-gradient(40% 28% at 70% 16%, rgb(147 54 234 / 0.62), transparent 70%),
-    radial-gradient(30% 22% at 30% 24%, rgb(178 102 255 / 0.4), transparent 72%);
-}
-
-[data-theme='light'] .aurora-layers > i {
-  filter: blur(36px) saturate(1.1);
 }
 
 /*
@@ -277,32 +216,23 @@
     0 8px 10px -6px rgb(0 0 0 / 0.1);
 }
 
+/* The current node of a mock: a cyan border, no glow. The closing CTA box: a low-alpha violet border. */
 .node.active,
 .cta-node {
-  border-color: rgb(var(--pf-cyan) / 0.7);
   background: rgb(var(--pf-surface2) / 0.95);
-  box-shadow:
-    0 0 0 1.5px rgb(var(--pf-cyan) / 0.9),
-    0 0 22px 2px rgb(var(--pf-cyan) / 0.45);
+}
+
+.node.active {
+  border-color: rgb(var(--pf-cyan) / 0.7);
+}
+
+.cta-node {
+  border-color: rgb(var(--pf-brand) / 0.35);
 }
 
 [data-theme='light'] .node.active,
 [data-theme='light'] .cta-node {
   background: rgb(var(--pf-surface));
-  box-shadow:
-    0 0 0 1.5px rgb(var(--pf-cyan) / 0.9),
-    0 0 22px 2px rgb(var(--pf-cyan) / 0.3);
-}
-
-/* Pulse: a stronger glow layer that fades in and out (opacity only). */
-.pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: 0 0 34px 6px rgb(var(--pf-cyan) / 0.55);
-  opacity: 0;
 }
 
 .node-head {
@@ -330,7 +260,6 @@
   flex: none;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--c) 60%, transparent);
 }
 
 .count {
@@ -380,31 +309,30 @@
   margin-left: -10px;
 }
 
-/* Straight connector: gradient rail + cyan dashes that travel (translateX inside a clipped strip). */
+/* Straight connector: one still, tinted line with tinted dashes. */
 .rail {
   position: relative;
   height: 2px;
   overflow: hidden;
-  background: var(--pf-rail-h, linear-gradient(90deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55)));
+  background: rgb(var(--pf-tint) / 0.5);
 }
 
 .rail::after {
   content: '';
   position: absolute;
   inset: 0 -12px 0 -12px;
-  background: repeating-linear-gradient(90deg, var(--pf-dash, #22d3ee) 0 6px, transparent 6px 12px);
+  background: repeating-linear-gradient(90deg, rgb(var(--pf-tint) / 0.8) 0 6px, transparent 6px 12px);
 }
 
 /* Vertical variant (stepper, mobile closing). */
 .rail.v {
   width: 2px;
   height: auto;
-  background: var(--pf-rail-v, linear-gradient(180deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55)));
 }
 
 .rail.v::after {
   inset: -10px 0 -10px 0;
-  background: repeating-linear-gradient(180deg, var(--pf-dash, #22d3ee) 0 5px, transparent 5px 10px);
+  background: repeating-linear-gradient(180deg, rgb(var(--pf-tint) / 0.8) 0 5px, transparent 5px 10px);
 }
 
 /* ===== Mobile stepper (EmployerLanding.tsx mobile pipeline) ===== */
@@ -424,7 +352,7 @@
   left: 38px;
   width: 2px;
   border-radius: 2px;
-  background: var(--pf-stepper-line, linear-gradient(#8b5cf6, #22d3ee));
+  background: rgb(var(--pf-tint) / 0.4);
 }
 
 .stepper li {
@@ -440,7 +368,7 @@
   padding: 9px 10px;
   border-radius: 16px;
   border: 1px solid rgb(var(--pf-cyan) / 0.7);
-  background: rgb(var(--pf-cyan) / 0.1);
+  background: rgb(var(--pf-cyan) / 0.06);
 }
 
 .stepper .ring {
@@ -459,7 +387,6 @@
   height: 14px;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: 0 0 12px 1px var(--c);
 }
 
 .stepper b {
@@ -491,30 +418,14 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: rgb(var(--pf-cyan) / 0.1);
-  color: var(--pf-text-cyan);
+  background: var(--pf-tonal-fill);
+  color: var(--pf-tonal-glyph);
 }
 
 /* ===== Motion ===== */
 @media (prefers-reduced-motion: no-preference) {
   .floaty {
     animation: pfFloaty 7s ease-in-out infinite;
-  }
-
-  .pulse::after {
-    animation: pfGlow 2.6s ease-in-out infinite;
-  }
-
-  .rail::after {
-    animation: pfRailX 1.2s linear infinite;
-  }
-
-  .rail.v::after {
-    animation-name: pfRailY;
-  }
-
-  .flow-pulse {
-    animation: pfFlowPulse 2.4s ease-in-out infinite;
   }
 
   .glass {
@@ -535,39 +446,5 @@
 
   50% {
     transform: translateY(-8px);
-  }
-}
-
-@keyframes pfGlow {
-  0%,
-  100% {
-    opacity: 0;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes pfRailX {
-  to {
-    transform: translateX(12px);
-  }
-}
-
-@keyframes pfRailY {
-  to {
-    transform: translateY(10px);
-  }
-}
-
-@keyframes pfFlowPulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-
-  50% {
-    opacity: 1;
   }
 }

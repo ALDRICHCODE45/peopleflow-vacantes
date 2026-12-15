@@ -39,12 +39,12 @@ const { href, title } = Astro.props;
   }
 
   :global([data-theme='light']) .alt-line {
-    border-color: rgb(var(--pf-accent) / 0.28);
+    border-color: rgb(var(--pf-brand) / 0.28);
     background: rgb(var(--pf-surface) / 0.75);
   }
 
   .alt-line:hover {
-    border-color: rgb(var(--pf-cyan) / 0.6);
+    border-color: rgb(var(--pf-tint) / 0.6);
   }
 
   b {
@@ -54,7 +54,7 @@ const { href, title } = Astro.props;
 
   .chev {
     margin-left: auto;
-    color: var(--pf-text-accent);
+    color: var(--pf-text-brand);
     font-weight: 700;
   }
 </style>

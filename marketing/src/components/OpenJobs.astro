@@ -5,7 +5,7 @@
  * public salary and publication date; each card is a plain link to the vacancy detail on the app, plus
  * «Ver todas las vacantes». With 0 jobs or a failed fetch nothing is rendered, so the next section moves up without
  * a gap. Data is baked at build time; a scheduled rebuild keeps it fresh (README «Vacantes abiertas»).
- * Grid: 3 columns from 1024 px, 2 from 640 px, 1 below. Glassy cards with an accent gradient border, as the bento.
+ * Grid: 3 columns from 1024 px, 2 from 640 px, 1 below. Glassy cards with one tinted-neutral border.
  * Styles: src/styles/open-jobs.css, linked only when the section renders.
  */
 import { config } from '../config';
@@ -14,15 +14,12 @@ import { appHref } from '../lib/nav';
 import openJobsCss from '../styles/open-jobs.css?url';
 
 const jobs = await getOpenJobs(config.apiUrl, config.appUrl, { memoize: !import.meta.env.DEV });
-// Colour-budget tokens: neutral under data-palette="quiet" (palette-quiet.css; open-jobs.css drops the glows there).
-const accents = ['var(--pf-accent)', 'var(--pf-cyan)', 'var(--pf-magenta)', 'var(--pf-grass)'];
 const allJobs = appHref(config.appUrl, '/vacantes');
 ---
 
 {jobs.length > 0 && (
   <section class="section jobs-sec" id="vacantes-abiertas" aria-labelledby="vacantes-title">
     <link rel="stylesheet" href={openJobsCss} />
-    <div class="top-glow" aria-hidden="true"></div>
     <div class="container">
       <div class="sec-head">
         <p class="eyebrow">Vacantes abiertas</p>
@@ -31,12 +28,11 @@ const allJobs = appHref(config.appUrl, '/vacantes');
       </div>
 
       <ul class="jobs" role="list">
-        {jobs.map((job, index) => (
+        {jobs.map((job) => (
           <li>
             <a
               class="job"
               href={job.href}
-              style={`--acc:${accents[index % accents.length]}`}
               aria-labelledby={`job-${job.id}-t`}
               aria-describedby={`job-${job.id}-d`}
             >

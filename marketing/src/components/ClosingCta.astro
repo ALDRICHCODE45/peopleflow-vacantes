@@ -1,17 +1,16 @@
 ---
 /**
- * Closing section (L20, artboard 02 «tu siguiente paso es el último nodo»): glass shell with a still aurora, eyebrow,
+ * Closing section (L20, artboard 02 «tu siguiente paso es el último nodo»): glass shell with one soft, static violet
+ * wash in its top-right corner (design/system.md «Presupuesto de color»; no aurora, no glows), eyebrow,
  * h2 (`title` slot), lead, proof points, an illustrative preview card (`preview` slot), then the page's three-node
  * sequence whose last step is the primary button (`cta-node`), and a bottom strip with the other option (`alt`).
  * From 1100 px down the sequence becomes a vertical stepper that drops into the button; below 768 px the preview hides.
  */
 import type { Link } from '../lib/nav';
-import type { Audience, Proof, StageNode } from '../lib/stage';
-import Aurora from './Aurora.astro';
+import type { Proof, StageNode } from '../lib/stage';
 
 interface Props {
   id: string;
-  audience: Audience;
   eyebrow: string;
   lead: string;
   proofs: Proof[];
@@ -23,7 +22,7 @@ interface Props {
   class?: string;
 }
 
-const { id, audience, eyebrow, lead, proofs, steps, kick, primary, alt, class: className } = Astro.props;
+const { id, eyebrow, lead, proofs, steps, kick, primary, alt, class: className } = Astro.props;
 const icons = {
   fork: '<path d="M12 3v7M12 10c0 4-6 4-6 9M12 10c0 4 6 4 6 9"/>',
   board: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
@@ -33,8 +32,6 @@ const icons = {
 <section class:list={['cta', className]} id="empezar" aria-labelledby={id}>
   <div class="container">
     <div class="cta-shell">
-      <Aurora audience={audience} class="cta-aurora" />
-      <div class="glow-purple cta-glow" aria-hidden="true"></div>
       <div class="canvas-grid" aria-hidden="true"></div>
 
       <div class="cta-top">
@@ -83,7 +80,7 @@ const icons = {
           }
         </ol>
         <span class="rail track-rail" aria-hidden="true"></span>
-        <div class="cta-node pulse">
+        <div class="cta-node">
           <span class="kick">{kick}</span>
           <a class="btn btn-primary" href={primary.href}>
             {primary.label}
@@ -123,24 +120,21 @@ const icons = {
 
   :global([data-theme='light']) .cta-shell {
     background: rgb(var(--pf-surface) / 0.78);
-    box-shadow: 0 40px 80px -60px rgb(var(--pf-accent) / 0.45);
+    box-shadow: 0 40px 80px -60px rgb(0 0 0 / 0.25);
   }
 
-  .cta-shell :global(.cta-aurora) {
+  /* One soft, static violet wash in the top-right corner, behind the content (no border glow). */
+  .cta-shell::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
     inset: 0;
-    z-index: -1;
-    opacity: 0.55;
-    -webkit-mask-image: radial-gradient(70% 80% at 70% 30%, #000 30%, transparent 80%);
-    mask-image: radial-gradient(70% 80% at 70% 30%, #000 30%, transparent 80%);
+    pointer-events: none;
+    background: radial-gradient(55% 65% at 100% 0%, rgb(var(--pf-brand) / 0.16), transparent 72%);
   }
 
-  .cta-glow {
-    left: 62%;
-    top: 58%;
-    width: 900px;
-    height: 560px;
-    transform: translate(-50%, -50%);
-    z-index: -1;
+  :global([data-theme='light']) .cta-shell::before {
+    background: radial-gradient(55% 65% at 100% 0%, rgb(var(--pf-brand) / 0.08), transparent 72%);
   }
 
   .cta-shell > .canvas-grid {
@@ -193,8 +187,8 @@ const icons = {
     height: 28px;
     margin-top: -2px;
     border-radius: 9px;
-    background: rgb(var(--pf-grass) / 0.12);
-    color: var(--pf-on-green);
+    background: var(--pf-tonal-fill);
+    color: var(--pf-tonal-glyph);
   }
 
   .pi svg {
@@ -218,7 +212,7 @@ const icons = {
     align-items: stretch;
   }
 
-  /* Connector between steps: violet→cyan rail with cyan dashes (static; pulses in opacity). */
+  /* Connector between steps: one still tinted line with tinted dashes. */
   .track-steps > li + li::before {
     content: '';
     position: absolute;
@@ -227,19 +221,8 @@ const icons = {
     width: 40px;
     height: 2px;
     background:
-      repeating-linear-gradient(90deg, var(--pf-dash, #22d3ee) 0 6px, transparent 6px 12px),
-      var(--pf-rail-h, linear-gradient(90deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55)));
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    /* --pf-connector-motion: `none` on quiet pages (palette-quiet.css). */
-    .track-steps > li + li::before {
-      animation: var(--pf-connector-motion, pfFlowPulse 2.4s ease-in-out infinite);
-    }
-
-    .track-steps > li:nth-child(3)::before {
-      animation-delay: 0.4s;
-    }
+      repeating-linear-gradient(90deg, rgb(var(--pf-tint) / 0.8) 0 6px, transparent 6px 12px),
+      rgb(var(--pf-tint) / 0.5);
   }
 
   .track-node .node-title {
@@ -253,14 +236,14 @@ const icons = {
     justify-items: start;
     padding: 18px;
     border-radius: 18px;
-    border: 1px solid rgb(var(--pf-cyan) / 0.7);
+    border: 1px solid rgb(var(--pf-brand) / 0.35);
   }
 
   .kick {
     font: 600 11px/1 var(--font-mono);
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--pf-text-cyan);
+    color: rgb(var(--pf-muted));
   }
 
   .cta-node .btn {
@@ -339,20 +322,18 @@ const icons = {
       bottom: 100%;
       width: 2px;
       height: 18px;
-      background: repeating-linear-gradient(180deg, var(--pf-dash, #22d3ee) 0 5px, transparent 5px 10px);
+      background: repeating-linear-gradient(180deg, rgb(var(--pf-tint) / 0.8) 0 5px, transparent 5px 10px);
     }
 
     .track-rail {
       width: 2px;
       height: 28px;
       margin-left: 26px;
-      background: var(--pf-rail-v, linear-gradient(180deg, rgb(139 92 246 / 0.55), rgb(34 211 238 / 0.55)));
     }
 
     .track-rail::after {
       inset: -10px 0;
-      background: repeating-linear-gradient(180deg, var(--pf-dash, #22d3ee) 0 5px, transparent 5px 10px);
-      animation-name: pfRailY;
+      background: repeating-linear-gradient(180deg, rgb(var(--pf-tint) / 0.8) 0 5px, transparent 5px 10px);
     }
 
     .cta-node {

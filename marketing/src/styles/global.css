@@ -1,7 +1,6 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './primitives.css';
-@import './palette-quiet.css';
 
 /* ===== Base ===== */
 *,
@@ -139,7 +138,8 @@ button {
   font: 600 12px/1.4 var(--font-mono);
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--pf-text-brand);
+  /* Tinted neutral label (design/system.md «Presupuesto de color»); also ≥ 4.5:1 over the hero aurora. */
+  color: var(--pf-on-aurora-muted);
 }
 
 .display {
@@ -222,19 +222,6 @@ button {
   height: 18px;
 }
 
-/* ===== Ambient ===== */
-.top-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    56% 44% at 50% -6%,
-    rgb(147 54 234 / var(--pf-top-glow-alpha)),
-    rgb(147 54 234 / calc(var(--pf-top-glow-alpha) * 0.23)) 46%,
-    transparent 72%
-  );
-}
-
 /* ===== Motion (only with no-preference) ===== */
 @media (prefers-reduced-motion: no-preference) {
   .btn {
@@ -245,9 +232,9 @@ button {
       border-color 0.3s ease;
   }
 
+  /* Lift only: no glow on buttons (design/system.md «Presupuesto de color»). */
   .btn-primary:hover {
     transform: translateY(-2px);
-    box-shadow: 0 14px 40px -12px rgb(147 54 234 / 0.75);
   }
 
   .btn-ghost:hover {

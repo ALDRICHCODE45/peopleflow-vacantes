@@ -295,10 +295,15 @@ Recipes over existing tokens (no new hue) for the public vacancy detail, the wor
 ## Presupuesto de color (sitio de marketing)
 
 Adopted 2026-12-15 (`odd/tasks/static-marketing-site.md` L32: the user found the `/talento` closing «saturado de morado,
-verde, azul […] en TODOOS lados» and asked for balance). Binding for `marketing/`; applied first on `/talento`
-(`data-palette="quiet"` on `<main>`, tokens in `marketing/src/styles/palette-quiet.css`), then on `/` and `/candidatos`
-once approved. The tokens above stay; this section limits where their hues may appear. Refined 2026-12-15 (L34: the
-first pass left mocks and icons «en blanco y negro»): colour is placed with intent, never pure grayscale.
+verde, azul […] en TODOOS lados» and asked for balance). Refined 2026-12-15 (L34: the first pass left mocks and icons
+«en blanco y negro»): colour is placed with intent, never pure grayscale. Approved on `/talento` (L36) and rolled out
+as the site default (L37): every page, the shared header, footer and mobile menu; no per-page opt-in. Implementation:
+`marketing/src/styles/tokens.css` (`--pf-tint`, `--pf-tonal-fill`, `--pf-tonal-glyph`, `--pf-pending`,
+`--pf-avatar`, `--pf-avatar-success`; `--pf-cyan` and `--pf-grass` keep their hue for «current» and «success» only),
+`primitives.css`, the components, and `STATE` in `marketing/src/lib/stage.ts` for node dots and mock people; guarded
+site-wide by `marketing/src/lib/palette.test.ts`. The header's current-path tag («SIN REGISTRO» / «CON TU CUENTA») is
+a tinted neutral; its primary CTA stays violet. Mocks carry no visible illustrative tag or caption (L36–L37); their
+accessible labels say they are examples.
 
 1. **Neutrales teñidos (nunca gris puro).** Text, labels and eyebrows, counts, connectors, rails, borders and chips use
    neutrals that lean toward the brand violet at low chroma (`--pf-tint`, `--pf-muted`, `--pf-line`); no pure gray or

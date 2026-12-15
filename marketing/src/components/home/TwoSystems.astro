@@ -2,13 +2,13 @@
 /**
  * «Un ecosistema, dos sistemas» (EmployerLanding.tsx #soluciones; copy: vacantes inventory §2). The two cards carry
  * the footer anchors `#bolsa-de-trabajo` and `#pipeline`. The bridge (fluye a → en tiempo real) turns vertical on
- * narrow screens.
+ * narrow screens. Colour (design/system.md «Presupuesto de color»): both systems share the violet tonal icon and
+ * checks and a tinted-neutral badge; no corner glows, no glow on the bridge orb.
  */
 const check = '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>';
 const systems = [
   {
     id: 'bolsa-de-trabajo',
-    tone: 'brand',
     badge: 'Sistema A',
     title: 'Bolsa de trabajo',
     text: 'Publica vacantes y llega a candidatos. Ellos buscan, filtran y se postulan desde tu bolsa pública.',
@@ -17,7 +17,6 @@ const systems = [
   },
   {
     id: 'pipeline',
-    tone: 'cyan',
     badge: 'Sistema B',
     title: 'ATS · Pipeline',
     text: 'Cada postulación entra directo a tu pipeline. Screening con IA, scoring, entrevistas y decisiones del equipo, todo en un solo lugar.',
@@ -47,13 +46,12 @@ const [bolsa, ats] = systems;
       {
         [bolsa, null, ats].map((system) =>
           system ? (
-            <article class:list={['glass', 'sys', system.tone]} id={system.id} aria-labelledby={`${system.id}-title`}>
-              <span class="corner" aria-hidden="true" />
+            <article class="glass sys" id={system.id} aria-labelledby={`${system.id}-title`}>
               <div class="sys-top">
                 <span class="ico" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" set:html={system.icon} />
                 </span>
-                <span class:list={['chip', system.tone === 'brand' ? 'chip-brand' : 'chip-cyan']}>{system.badge}</span>
+                <span class="chip">{system.badge}</span>
               </div>
               <div>
                 <h3 class="display h3" id={`${system.id}-title`}>{system.title}</h3>
@@ -104,23 +102,6 @@ const [bolsa, ats] = systems;
     scroll-margin-top: calc(var(--header-height) + 24px);
   }
 
-  .corner {
-    position: absolute;
-    top: -96px;
-    left: -96px;
-    width: 256px;
-    height: 256px;
-    border-radius: 50%;
-    pointer-events: none;
-    background: radial-gradient(closest-side, rgb(147 54 234 / 0.22), transparent 70%);
-  }
-
-  .sys.cyan .corner {
-    left: auto;
-    right: -96px;
-    background: radial-gradient(closest-side, rgb(34 211 238 / 0.18), transparent 70%);
-  }
-
   .sys-top {
     display: flex;
     align-items: center;
@@ -133,13 +114,8 @@ const [bolsa, ats] = systems;
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: rgb(var(--pf-brand) / 0.12);
-    color: var(--pf-text-brand);
-  }
-
-  .sys.cyan .ico {
-    background: rgb(var(--pf-cyan) / 0.1);
-    color: var(--pf-text-cyan);
+    background: var(--pf-tonal-fill);
+    color: var(--pf-tonal-glyph);
   }
 
   .sys-text {
@@ -162,11 +138,7 @@ const [bolsa, ats] = systems;
   .sys li svg {
     flex: none;
     margin-top: 4px;
-    color: var(--pf-text-brand);
-  }
-
-  .sys.cyan li svg {
-    color: var(--pf-text-cyan);
+    color: var(--pf-tonal-glyph);
   }
 
   .bridge {
@@ -185,13 +157,11 @@ const [bolsa, ats] = systems;
     border-radius: 50%;
     border: 1px solid rgb(var(--pf-brand) / 0.4);
     background: rgb(var(--pf-base) / 0.7);
-    color: var(--pf-text-brand);
-    box-shadow: 0 0 28px 0 rgb(147 54 234 / 0.45);
+    color: var(--pf-tonal-glyph);
   }
 
   :global([data-theme='light']) .orb {
     background: rgb(var(--pf-surface));
-    box-shadow: 0 0 28px 0 rgb(147 54 234 / 0.25);
   }
 
   .bridge small {

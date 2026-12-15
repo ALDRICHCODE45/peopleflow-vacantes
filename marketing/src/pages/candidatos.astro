@@ -14,7 +14,7 @@ import StatsStrip from '../components/StatsStrip.astro';
 import { config } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { appHref } from '../lib/nav';
-import type { StageNode } from '../lib/stage';
+import { STATE, type StageNode } from '../lib/stage';
 
 const title = 'Tu siguiente paso profesional | PeopleFlow';
 const description =
@@ -22,12 +22,13 @@ const description =
 
 const explore = { label: 'Explorar vacantes', href: appHref(config.appUrl, '/vacantes') };
 const signIn = { label: 'Ingresar a mi perfil', href: appHref(config.appUrl, '/candidato/login') };
-const illustrative = 'Vista ilustrativa de las etapas, no son postulaciones reales.';
+// State (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal.
+const { done, current, pending, tint, tintSoft } = STATE;
 const stage: [StageNode, StageNode, StageNode, StageNode] = [
-  { title: 'Explora', foot: 'A tu manera', count: '01', color: '#9336ea', avatars: ['#7c4dff', '#b266ff'] },
-  { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: '#22d3ee', tone: 'cy', avatars: ['#22d3ee'] },
-  { title: 'En revisión', foot: 'Conoce la etapa', count: '03', color: '#d946ef', avatars: ['#d946ef'] },
-  { title: 'Próximo paso', foot: 'Continúa tu camino', count: '04', color: '#22c55e', tone: 'gr', avatars: ['#22c55e'] },
+  { title: 'Explora', foot: 'A tu manera', count: '01', color: done, avatars: [tint, tintSoft] },
+  { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: current, tone: 'cy', avatars: [tint] },
+  { title: 'En revisión', foot: 'Conoce la etapa', count: '03', color: pending, avatars: [tintSoft] },
+  { title: 'Próximo paso', foot: 'Continúa tu camino', count: '04', color: pending, avatars: [tintSoft] },
 ];
 ---
 
@@ -40,16 +41,13 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     primary={explore}
     secondary={signIn}
   >
-    <Fragment slot="title">Explora. Postúlate. <span class="grad">Avanza.</span></Fragment>
+    <Fragment slot="title">Explora. Postúlate. <span class="hl">Avanza.</span></Fragment>
     <AltLine slot="alt" href="/talento" title="¿No quieres crear una cuenta?">
       Deja tu CV en Talento PeopleFlow, sin registro, y podrán contactarte cuando aparezca una vacante para tu perfil.
     </AltLine>
     <PipelineStage
       slot="stage"
-      id="candidatos"
       nodes={stage}
-      tag="Vista ilustrativa"
-      note={illustrative}
       label="Vista ilustrativa de las etapas de una postulación: Explora, Postúlate, En revisión, Próximo paso"
     />
     <StatsStrip
@@ -67,7 +65,6 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
 
   <ClosingCta
     id="cta-candidatos-title"
-    audience="candidate"
     eyebrow="Buscar empleo · Con tu cuenta"
     lead="Empieza por explorar. Cuando encuentres una oportunidad que te interese, conoce los detalles y muestra lo que puedes aportar."
     proofs={[
@@ -76,9 +73,9 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
       { title: 'Tus postulaciones, a la vista.', text: 'Consulta la etapa de cada proceso desde tu perfil.' },
     ]}
     steps={[
-      { title: 'Explora', foot: 'A tu manera', count: '01', color: '#9336ea' },
-      { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: '#22d3ee', tone: 'cy' },
-      { title: 'Sigue tu proceso', foot: 'Conoce la etapa', count: '03', color: '#22c55e', tone: 'gr' },
+      { title: 'Explora', foot: 'A tu manera', count: '01', color: pending },
+      { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: pending },
+      { title: 'Sigue tu proceso', foot: 'Conoce la etapa', count: '03', color: pending },
     ]}
     kick="Empieza aquí"
     primary={explore}
@@ -88,28 +85,26 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
       links: [{ label: 'Conocer Talento PeopleFlow', href: '/talento' }],
     }}
   >
-    <Fragment slot="title">Tu siguiente paso <span class="grad">empieza aquí.</span></Fragment>
+    <Fragment slot="title">Tu siguiente paso empieza aquí.</Fragment>
     <PreviewCard
       slot="preview"
       label="Vista ilustrativa de tus postulaciones"
       heading="Tus postulaciones"
-      tag="Ilustrativa"
-      note={illustrative}
       rows={[
         {
-          lead: { kind: 'avatar', initials: 'AA', color: '#7c4dff' },
+          lead: { kind: 'avatar', initials: 'AA', color: STATE.avatar },
           title: 'Auxiliar de almacén',
           sub: 'Empresa de ejemplo · León, Gto.',
           end: { kind: 'chip', text: 'En revisión', tone: 'cyan' },
         },
         {
-          lead: { kind: 'avatar', initials: 'EC', color: '#155e75' },
+          lead: { kind: 'avatar', initials: 'EC', color: STATE.avatar },
           title: 'Ejecutiva de atención',
           sub: 'Empresa de ejemplo · Guadalajara',
           end: { kind: 'chip', text: 'Postulada' },
         },
         {
-          lead: { kind: 'avatar', initials: 'DB', color: '#166534' },
+          lead: { kind: 'avatar', initials: 'DB', color: STATE.avatar },
           title: 'Desarrollador backend',
           sub: 'Empresa de ejemplo · Remoto',
           end: { kind: 'chip', text: 'Próximo paso', tone: 'brand' },

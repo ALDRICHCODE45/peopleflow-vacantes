@@ -15,18 +15,20 @@ import ValueProps from '../components/home/ValueProps.astro';
 import { config } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { appHref } from '../lib/nav';
-import type { StageNode } from '../lib/stage';
+import { STATE, type StageNode } from '../lib/stage';
 
 const title = 'PeopleFlow para empresas';
 const description =
   'Publica vacantes y llega a candidatos. Cada postulación entra directo a tu pipeline: screening con IA, scoring, entrevistas y decisiones del equipo en un solo lugar.';
 
 const signUp = { label: 'Empezar gratis', href: appHref(config.appUrl, '/empresa/registro') };
+// State (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal, hired green.
+const { done, current, pending, success, tint, tintSoft } = STATE;
 const stage: [StageNode, StageNode, StageNode, StageNode] = [
-  { title: 'Nueva vacante', foot: '+21', count: '24', color: '#9336ea', avatars: ['#7c4dff', '#b266ff', '#9b6bff'] },
-  { title: 'Screening', foot: 'IA + filtros', count: '8', color: '#22d3ee', tone: 'cy', avatars: ['#22d3ee', '#7c4dff', '#1fc4de'] },
-  { title: 'Entrevista', foot: 'Agendadas', count: '3', color: '#d946ef', avatars: ['#d946ef', '#b266ff', '#e879f9'] },
-  { title: 'Contratado', foot: 'Oferta enviada', count: '1', color: '#22c55e', tone: 'gr', avatars: ['#22c55e'] },
+  { title: 'Nueva vacante', foot: '+21', count: '24', color: done, avatars: [tint, tintSoft, tint] },
+  { title: 'Screening', foot: 'IA + filtros', count: '8', color: current, tone: 'cy', avatars: [tint, tintSoft, tint] },
+  { title: 'Entrevista', foot: 'Agendadas', count: '3', color: pending, avatars: [tintSoft, tint, tintSoft] },
+  { title: 'Contratado', foot: 'Oferta enviada', count: '1', color: success, tone: 'gr', avatars: [tint] },
 ];
 ---
 
@@ -39,12 +41,10 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     primary={signUp}
     secondary={{ label: 'Ver cómo funciona', href: '#soluciones' }}
   >
-    <Fragment slot="title">Publica. Recibe. <span class="grad">Contrata.</span></Fragment>
+    <Fragment slot="title">Publica. Recibe. <span class="hl">Contrata.</span></Fragment>
     <PipelineStage
       slot="stage"
-      id="home"
       nodes={stage}
-      tag="Vista de ejemplo"
       label="Ejemplo ilustrativo de un pipeline: Nueva vacante 24, Screening 8, Entrevista 3, Contratado 1"
     />
     <StatsStrip
@@ -64,7 +64,6 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
 
   <ClosingCta
     id="cta-home-title"
-    audience="employer"
     eyebrow="Tu siguiente paso"
     lead="Publica tu primera vacante en la bolsa y sigue cada postulación en tu pipeline. Sin tarjeta, sin fricción."
     proofs={[
@@ -73,9 +72,9 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
       { title: 'Tu equipo, coordinado.', text: 'Comentarios, evaluaciones y decisiones en un solo lugar.' },
     ]}
     steps={[
-      { title: 'Publica', foot: 'En la bolsa de trabajo', count: '01', color: '#9336ea' },
-      { title: 'Recibe', foot: 'Directo a tu pipeline', count: '02', color: '#22d3ee', tone: 'cy' },
-      { title: 'Contrata', foot: 'Decide en equipo', count: '03', color: '#22c55e', tone: 'gr' },
+      { title: 'Publica', foot: 'En la bolsa de trabajo', count: '01', color: pending },
+      { title: 'Recibe', foot: 'Directo a tu pipeline', count: '02', color: pending },
+      { title: 'Contrata', foot: 'Decide en equipo', count: '03', color: pending },
     ]}
     kick="Empieza aquí"
     primary={signUp}
@@ -89,17 +88,16 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
       ],
     }}
   >
-    <Fragment slot="title">Empieza a ver <span class="grad">todo tu proceso.</span></Fragment>
+    <Fragment slot="title">Empieza a ver todo tu proceso.</Fragment>
     <PreviewCard
       slot="preview"
       label="Ejemplo ilustrativo del tablero: candidatos por etapa"
       heading="Tu tablero · Screening"
-      tag="Ejemplo"
       rows={[
-        { lead: { kind: 'avatar', initials: 'MG', color: '#7c4dff' }, title: 'Mateo Gómez', sub: 'Screening con IA', end: { kind: 'score', text: '92%' } },
-        { lead: { kind: 'avatar', initials: 'CR', color: '#155e75' }, title: 'Camila Ríos', sub: 'Screening con IA', end: { kind: 'score', text: '87%' } },
-        { lead: { kind: 'avatar', initials: 'AV', color: '#9336ea' }, title: 'Andrés Vega', sub: 'Entrevista · Mié · 15:00' },
-        { lead: { kind: 'avatar', initials: 'JS', color: '#166534' }, title: 'Javier Solís', sub: 'Contratado · Oferta aceptada' },
+        { lead: { kind: 'avatar', initials: 'MG', color: STATE.avatar }, title: 'Mateo Gómez', sub: 'Screening con IA', end: { kind: 'score', text: '92%' } },
+        { lead: { kind: 'avatar', initials: 'CR', color: STATE.avatar }, title: 'Camila Ríos', sub: 'Screening con IA', end: { kind: 'score', text: '87%' } },
+        { lead: { kind: 'avatar', initials: 'AV', color: STATE.avatar }, title: 'Andrés Vega', sub: 'Entrevista · Mié · 15:00' },
+        { lead: { kind: 'avatar', initials: 'JS', color: STATE.avatarSuccess }, title: 'Javier Solís', sub: 'Contratado · Oferta aceptada' },
       ]}
     />
     <span slot="secondary" class="sec">

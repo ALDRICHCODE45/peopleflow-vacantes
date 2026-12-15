@@ -2,52 +2,60 @@
 /**
  * «Tu tablero, en acción» (EmployerLanding.tsx ShowcaseSection #producto; example people from the vacantes inventory
  * §4). A window mock with a 4-column board; below 900 px the board scrolls horizontally inside a focusable region.
+ * Colour (design/system.md «Presupuesto de color»): tinted people and score pills, pending columns in violet tonal,
+ * one cyan «current» card (Mateo, in screening) and green only for the hire (Javier, «Oferta aceptada»).
  */
+import { STATE } from '../../lib/stage';
+
 interface Card {
   name: string;
   role: string;
   color: string;
   tags?: string[];
-  meta?: { text: string; score: string; tone: 'gr' | 'cy'; label?: string; tag?: boolean };
-  edge?: 'cy' | 'gr';
+  /** `success` = the real success pill (green); others are tinted. */
+  meta?: { text: string; score: string; success?: boolean; label?: string; tag?: boolean };
+  /** `current` = the one cyan card; `success` = the hired card. */
+  edge?: 'current' | 'success';
 }
+
+const { pending, success, tint, tintSoft } = STATE;
 
 const columns: Array<{ title: string; color: string; cards: Card[] }> = [
   {
     title: 'Nueva vacante',
-    color: '#9336ea',
+    color: pending,
     cards: [
-      { name: 'Sofía Ramírez', role: 'Frontend Engineer', color: '#7c4dff', tags: ['React', 'Remoto'] },
-      { name: 'Diego Herrera', role: 'Backend Engineer', color: '#b266ff', tags: ['Go', 'Senior'] },
-      { name: 'Valeria Cruz', role: 'Fullstack', color: '#9b6bff', tags: ['Node'] },
+      { name: 'Sofía Ramírez', role: 'Frontend Engineer', color: tint, tags: ['React', 'Remoto'] },
+      { name: 'Diego Herrera', role: 'Backend Engineer', color: tintSoft, tags: ['Go', 'Senior'] },
+      { name: 'Valeria Cruz', role: 'Fullstack', color: tint, tags: ['Node'] },
     ],
   },
   {
     title: 'Screening',
-    color: '#22d3ee',
+    color: pending,
     cards: [
-      { name: 'Mateo Gómez', role: 'Backend Engineer', color: '#22d3ee', edge: 'cy', meta: { text: 'Go · K8s', score: '92%', tone: 'gr', tag: true } },
-      { name: 'Camila Ríos', role: 'DevOps', color: '#1fc4de', meta: { text: 'AWS', score: '87%', tone: 'cy', tag: true } },
+      { name: 'Mateo Gómez', role: 'Backend Engineer', color: tint, edge: 'current', meta: { text: 'Go · K8s', score: '92%', tag: true } },
+      { name: 'Camila Ríos', role: 'DevOps', color: tintSoft, meta: { text: 'AWS', score: '87%', tag: true } },
     ],
   },
   {
     title: 'Entrevista',
-    color: '#d946ef',
+    color: pending,
     cards: [
-      { name: 'Andrés Vega', role: 'Backend Engineer', color: '#d946ef', meta: { text: 'Mié · 15:00', score: '90%', tone: 'gr' } },
-      { name: 'Lucía Peña', role: 'Frontend Engineer', color: '#e879f9', meta: { text: 'Jue · 11:30', score: '88%', tone: 'cy' } },
+      { name: 'Andrés Vega', role: 'Backend Engineer', color: tint, meta: { text: 'Mié · 15:00', score: '90%' } },
+      { name: 'Lucía Peña', role: 'Frontend Engineer', color: tintSoft, meta: { text: 'Jue · 11:30', score: '88%' } },
     ],
   },
   {
     title: 'Contratado',
-    color: '#22c55e',
+    color: success,
     cards: [
       {
         name: 'Javier Solís',
         role: 'Backend Engineer',
-        color: '#22c55e',
-        edge: 'gr',
-        meta: { text: 'Oferta aceptada', score: '✓', tone: 'gr', label: 'Contratado' },
+        color: tint,
+        edge: 'success',
+        meta: { text: 'Oferta aceptada', score: '✓', success: true, label: 'Contratado' },
       },
     ],
   },
@@ -65,7 +73,7 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
 
     <figure class="win" aria-label={`Ejemplo del tablero de una vacante: ${summary}`}>
       <div class="win-bar" aria-hidden="true">
-        <span class="lights"><i style="--c:#ff5f57"></i><i style="--c:#febc2e"></i><i style="--c:#28c840"></i></span>
+        <span class="lights"><i></i><i></i><i></i></span>
         <span class="url"><i></i>Vacante · Backend Developer (Senior)</span>
         <span class="win-actions"><span class="soft">Filtrar</span><span class="soft solid">+ Candidato</span></span>
       </div>
@@ -100,7 +108,7 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
                     {card.meta && (
                       <div class="kc-meta">
                         <span class:list={{ tg: card.meta.tag }}>{card.meta.text}</span>
-                        <span class:list={['pill', card.meta.tone]}>
+                        <span class:list={['pill', { success: card.meta.success }]}>
                           {
                             card.meta.label ? (
                               <>
@@ -141,7 +149,7 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
 
   :global([data-theme='light']) .win {
     background: rgb(var(--pf-surface) / 0.9);
-    box-shadow: 0 30px 60px -30px rgb(var(--pf-brand) / 0.3);
+    box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.2);
   }
 
   .win-bar {
@@ -161,7 +169,7 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: var(--c);
+    background: rgb(var(--pf-tint) / 0.45);
   }
 
   .url {
@@ -272,11 +280,11 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
     background: rgb(var(--pf-surface));
   }
 
-  .kc.cy {
-    border-color: rgb(var(--pf-cyan) / 0.3);
+  .kc.current {
+    border-color: rgb(var(--pf-cyan) / 0.6);
   }
 
-  .kc.gr {
+  .kc.success {
     border-color: rgb(var(--pf-grass) / 0.3);
   }
 
@@ -337,16 +345,13 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
     border-radius: 99px;
     font-size: 11px;
     font-weight: 700;
+    background: rgb(var(--pf-tint) / 0.14);
+    color: rgb(var(--pf-ink));
   }
 
-  .pill.gr {
-    background: rgb(34 197 94 / 0.16);
+  .pill.success {
+    background: rgb(var(--pf-grass) / 0.16);
     color: var(--pf-on-green);
-  }
-
-  .pill.cy {
-    background: rgb(34 211 238 / 0.16);
-    color: var(--pf-on-cyan);
   }
 
   .hint {

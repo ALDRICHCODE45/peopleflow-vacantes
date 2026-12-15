@@ -26,7 +26,7 @@ const doors = [
     lead="Puede que el enlace esté mal escrito o que la página se haya movido. Elige a dónde quieres ir."
     primary={{ label: 'Ir al inicio', href: '/' }}
   >
-    <Fragment slot="title">Esta página <span class="grad">no existe.</span></Fragment>
+    <Fragment slot="title">Esta página <span class="hl">no existe.</span></Fragment>
     <nav slot="stage" class="doors" aria-label="Páginas de PeopleFlow">
       <ul role="list">
         {
@@ -88,6 +88,6 @@ const doors = [
   }
 
   .door:hover {
-    border-color: rgb(var(--pf-brand) / 0.5);
+    border-color: rgb(var(--pf-tint) / 0.6);
   }
 </style>
