@@ -269,3 +269,9 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   check 0; build OK. Before/after side by sides: /tmp/pf-quiet/sbs/ (20 files). Open point (rule 7): the hero shows 3
   colored focal points (aurora, violet phrase, button) and the shared header keeps the violet «Subir mi CV» and «SIN
   REGISTRO» tag. Preview :4321 refreshed with the quiet /talento.
+- **L34** (user, 2026-12-15, screenshots of the quiet /talento) «Si y no: me gusta pero literalmente dejaste algunas
+  partes en blanco y negro.. y eso tampoco se ve bien..» → refine the budget: no pure grayscale; neutrals tinted toward
+  the brand violet; color returns where it encodes something — brand/action (violet), state in product mocks (done =
+  violet solid or green for a real success, current = cyan, pending = violet tonal), list checks and icons in violet
+  tonal (soft violet fill + violet glyph), «on/protected» toggles violet; a soft, low aurora corner may return in the
+  closing; still no gradient text except none, no glows on cards/buttons/borders, no magenta.
