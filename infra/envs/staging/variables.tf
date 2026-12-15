@@ -251,6 +251,32 @@ variable "amplify_github_access_token" {
   sensitive   = true
 }
 
+# --- Static marketing site ------------------------------------------------------
+
+variable "marketing_site_enabled" {
+  description = "Static marketing site (Astro build of marketing/) at https://<domain_name>: private S3 bucket + CloudFront (OAC) and the apex A/AAAA aliases. The apex A record also satisfies Cognito's parent-domain check (replaces the placeholder). infra/README.md «Static marketing site»."
+  type        = bool
+  default     = true
+}
+
+variable "marketing_site_dns_enabled" {
+  description = "Point the apex (and www) records at the marketing site's distribution. false = DNS rollback: the apex A returns to the placeholder Cognito needs and the AAAA/www records go away; bucket and distribution stay. Ignored when marketing_site_enabled = false."
+  type        = bool
+  default     = true
+}
+
+variable "marketing_site_www_enabled" {
+  description = "Also serve www.<domain_name> (A/AAAA alias to the same distribution) and 301 it to https://<domain_name>. The wildcard certificate covers it."
+  type        = bool
+  default     = false
+}
+
+variable "marketing_site_content_security_policy" {
+  description = "Content-Security-Policy of the marketing site. Empty uses the default in marketing_site.tf (self-hosted assets, inline Astro scripts/styles, https images). infra/README.md «Static marketing site», CSP."
+  type        = string
+  default     = ""
+}
+
 # --- Jobs and observability --------------------------------------------------
 
 variable "jobs_schedule_timezone" {

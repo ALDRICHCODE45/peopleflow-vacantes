@@ -22,6 +22,11 @@ api_image_tag     = "bootstrap"
 cognito_domain_prefix = "peopleflow-staging"
 # cognito_custom_domain_enabled = true   # OAuth domain auth.staging.peopleflow.tech (social sign-in redirect URI)
 
+# Static marketing site at https://<domain_name> (on by default; infra/README.md
+# «Static marketing site»). The apex A record becomes its CloudFront alias.
+# marketing_site_enabled     = true
+# marketing_site_www_enabled = true   # www.<domain_name> → 301 to the apex
+
 # true once you export TF_VAR_amplify_github_access_token for the creating apply.
 enable_amplify = false
 

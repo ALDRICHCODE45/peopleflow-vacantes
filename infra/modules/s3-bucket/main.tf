@@ -130,7 +130,12 @@ resource "aws_s3_bucket_cors_configuration" "this" {
   }
 }
 
+# TLS-only deny plus optional caller statements (policy_documents, e.g. read
+# access for one CloudFront distribution through Origin Access Control). The
+# bucket has a single policy, so callers must not attach another one.
 data "aws_iam_policy_document" "tls_only" {
+  source_policy_documents = var.policy_documents
+
   statement {
     sid     = "DenyInsecureTransport"
     effect  = "Deny"

@@ -198,17 +198,35 @@ module "cognito" {
   pre_sign_up_lambda_arn = var.cognito_pre_sign_up_enabled ? aws_lambda_permission.cognito_pre_sign_up[0].function_name : ""
 }
 
-# Cognito validates that the parent domain of a custom domain has an A record
-# (an SOA record is not enough); the value does not matter. TEST-NET-2
-# placeholder (RFC 5737): nothing is served on the bare environment domain.
+# Apex A record of domain_name. Two jobs, one record (keep the address: the
+# Cognito domain reads its name, and moving it would delete and recreate it):
+# - Cognito validates that the parent domain of a custom domain (auth.<domain>)
+#   has an A record (an SOA record is not enough); any value works. Keep an A
+#   record here as long as cognito_custom_domain_enabled is true.
+# - With marketing_site_enabled and marketing_site_dns_enabled it is the alias
+#   to the marketing site's CloudFront distribution (marketing_site.tf, which
+#   also adds the AAAA). Otherwise it is a TEST-NET-2 placeholder (RFC 5737).
+# Never let it disappear while cognito_custom_domain_enabled is true.
+# Switching between the two is an in-place update (one atomic Route 53 change
+# batch), so the apex never stops resolving and Cognito keeps working.
 resource "aws_route53_record" "cognito_parent_a" {
-  count = var.cognito_custom_domain_enabled ? 1 : 0
+  count = var.cognito_custom_domain_enabled || local.marketing_site_dns ? 1 : 0
 
   zone_id = module.dns.zone_id
   name    = var.domain_name
   type    = "A"
-  ttl     = 300
-  records = ["198.51.100.1"]
+  ttl     = local.marketing_site_dns ? null : 300
+  records = local.marketing_site_dns ? null : ["198.51.100.1"]
+
+  dynamic "alias" {
+    for_each = local.marketing_site_dns ? [module.marketing_site[0]] : []
+
+    content {
+      name                   = alias.value.distribution_domain_name
+      zone_id                = alias.value.distribution_hosted_zone_id
+      evaluate_target_health = false
+    }
+  }
 }
 
 resource "aws_route53_record" "cognito_auth" {

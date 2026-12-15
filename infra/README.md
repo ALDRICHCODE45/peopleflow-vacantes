@@ -9,7 +9,7 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 | Root | What it does | State |
 |---|---|---|
 | `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default), root Route 53 zone `peopleflow.tech` (`prevent_destroy`) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
-| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms, SES domain identity (§9) | S3 `envs/staging/terraform.tfstate` |
+| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms, SES domain identity (§9), static marketing site on S3 + CloudFront at the apex (§12) | S3 `envs/staging/terraform.tfstate` |
 | `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
 
 Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
@@ -561,3 +561,142 @@ Then, signed in to `https://app.<domain_name>` as a recruiter, upload a hero vid
 …/site/media/uploads` 201, a `PUT` to the bucket 200 with progress, then `POST …/uploads/{id}/complete`
 201; the video plays in the preview from `/v2/company-sites/media/{id}`, and `aws s3 ls "s3://$B/pending/"`
 no longer lists that key.
+
+## 12. Static marketing site
+
+The unified marketing site (Astro build of `marketing/`, `odd/tasks/static-marketing-site.md` T7) is served at the
+environment apex, `https://staging.peopleflow.tech`; the apps keep their subdomains (`app.`, `talento.`). Code:
+`envs/staging/marketing_site.tf` and `modules/static-site`, flag `marketing_site_enabled` (default `true`).
+
+What it creates:
+
+- **Bucket** `peopleflow-staging-marketing-site-<account id>` (`modules/s3-bucket`: SSE-S3, versioning, public
+  access blocked, TLS-only; noncurrent versions kept 30 days). Its policy adds one statement: `s3:GetObject` for
+  `cloudfront.amazonaws.com` only when `AWS:SourceArn` is this distribution. Nothing is public on S3.
+- **CloudFront distribution** with Origin Access Control (SigV4), aliases `staging.peopleflow.tech` (+
+  `www.staging.peopleflow.tech` with `marketing_site_www_enabled = true`), the existing us-east-1 wildcard
+  certificate of `module.dns` (no new certificate), TLS 1.2_2021, HTTP/2 + HTTP/3, IPv6, compression,
+  `PriceClass_100`, default root object `index.html`, GET/HEAD only.
+- **CloudFront Function** (viewer request): repeated slashes collapse first; `/` → `/index.html`; `/candidatos` →
+  `/candidatos/index.html` (any extensionless path gets `/index.html`); a trailing slash (`/candidatos/`) gets a 301
+  to `https://<apex>/candidatos` so each page has the one URL of its canonical (query kept); for `www.`, a 301 to the
+  apex with the same path and query. `/candidatos/index.html` itself still answers 200 (the canonical tag covers it).
+- **Errors**: S3 answers 403 for a missing key (CloudFront cannot list the bucket); 403 and 404 both serve
+  `/404.html` with status 404 (cached 60 s).
+- **Caching**: pages and other un-fingerprinted files (`/`, `og-image.png`, favicons) 300 s at the edge by default
+  (max 3600 s, the object's `s-maxage`/`max-age` wins inside that range); `/_astro/*` one year (content-hashed), and
+  the browser gets `Cache-Control: public, max-age=31536000, immutable` there when the object has none. No cookies,
+  headers or query strings in the cache key or to the origin.
+- **Security headers** on every response: HSTS 1 year (no `includeSubDomains`, no preload), `X-Content-Type-Options:
+  nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
+  denying camera/microphone/geolocation/payment/usb/interest-cohort, and the CSP below.
+- **DNS**: the apex A record `aws_route53_record.cognito_parent_a` changes **in place** from the placeholder
+  `198.51.100.1` to an alias of the distribution (same address, same state, one apply), plus a new AAAA alias
+  (and www A/AAAA when enabled).
+
+**Cognito**: the custom OAuth domain `auth.staging.peopleflow.tech` (§9f) requires an A record on its parent
+domain; any value works and Cognito only checks it when the domain is created or updated. The alias A satisfies it,
+and Route 53 swaps the value atomically (one change batch), so the apex never stops resolving. Never delete that
+record while `cognito_custom_domain_enabled = true`; turning the site off puts the placeholder back.
+
+**CSP** (default in `marketing_site.tf`, override with `marketing_site_content_security_policy`):
+
+```text
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;
+font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';
+frame-ancestors 'none'; upgrade-insecure-requests
+```
+
+`script-src 'unsafe-inline'` is deliberate: the build has an inline theme boot script (runs before first paint) and
+Astro inlines its small module scripts (header panel, theme toggle, `/talento` reveal); their hashes change with
+every code change, and pinning them here would make every marketing release need a Terraform apply (a stale hash
+silently breaks the theme and the menus). The site is static, cookie-free, takes no user input and loads no
+third-party script, so the residual XSS risk is low. Tightening later (marketing side, no infra change): enable
+Astro's CSP support so each build emits its own `<meta http-equiv="Content-Security-Policy">` with script hashes;
+browsers enforce both policies, so the meta tag removes the effect of `'unsafe-inline'` while this header keeps
+`frame-ancestors` and the rest. `style-src 'unsafe-inline'` covers the per-element `style="--c: …"` attributes.
+`img-src https:` allows the company logos of «Vacantes abiertas» (absolute https URLs); the jobs are fetched at build
+time, so the browser makes no API calls (`connect-src 'self'`).
+
+### 12a. Plan and apply (envs/staging)
+
+From a fresh checkout or worktree, copy your git-ignored files first (they never live in git), and build the two
+Lambda zips the plan reads (§9e, §9g; skip a zip only if its flag is false in your `staging.tfvars`):
+
+```sh
+cp <your main checkout>/infra/envs/staging/staging.tfvars infra/envs/staging/
+cp <your main checkout>/infra/envs/staging/backend.hcl    infra/envs/staging/
+(cd backend && make lambda-custommessage lambda-presignup)
+cd infra/envs/staging
+terraform init -backend-config=backend.hcl
+terraform plan -var-file=staging.tfvars -out=staging.tfplan
+```
+
+Expected plan (defaults, `marketing_site_www_enabled = false`, `cognito_custom_domain_enabled = true`):
+**15 to add, 1 to change, 0 to destroy**:
+
+- add, in `module.marketing_site[0]`: the bucket and its 6 settings resources in `module.bucket`
+  (`aws_s3_bucket`, ownership controls, public access block, versioning, encryption, lifecycle, policy),
+  `aws_cloudfront_origin_access_control.this`, `aws_cloudfront_function.viewer_request`,
+  `aws_cloudfront_cache_policy.html` and `.immutable`, `aws_cloudfront_response_headers_policy.this["site"]` and
+  `["assets"]`, `aws_cloudfront_distribution.this`; and `aws_route53_record.marketing_site_apex_aaaa[0]`;
+- change: `aws_route53_record.cognito_parent_a[0]` **update in place** (`records`/`ttl` removed, `alias` added).
+- «Changes to Outputs»: the four new `marketing_site_*` outputs and `github_environment_variables` (three new
+  `MARKETING_SITE_*` keys) — expected.
+
+With `marketing_site_www_enabled = true`: 17 to add (`aws_route53_record.marketing_site_www["A"]` and `["AAAA"]`).
+A drift you already know (e.g. the custom-message Lambda `source_code_hash`, L41) may appear on top; anything else
+(another bucket policy, the user pool, `-/+` on `cognito_parent_a`) means stop and check. Then:
+
+```sh
+terraform apply staging.tfplan            # the distribution takes ~5-15 min to deploy
+terraform output marketing_site_bucket_name marketing_site_distribution_id marketing_site_distribution_domain_name
+```
+
+Until the first upload the apex answers 403/404 (empty bucket): do the first deploy right after the apply. Check
+Cognito afterwards: `dig A staging.peopleflow.tech +short` returns CloudFront addresses and
+`https://auth.staging.peopleflow.tech/oauth2/authorize?...` still answers as before.
+
+### 12b. Deploy role (bootstrap)
+
+`gha-deploy-staging` gets the marketing permissions only when the distribution id is known. In
+`bootstrap/terraform.tfvars` set `staging_marketing_distribution_id = "<marketing_site_distribution_id>"`, then from
+`infra/bootstrap`: `terraform plan` (expect **1 to change**: `aws_iam_role_policy.deploy_staging` in place, statements
+`MarketingSiteList` `s3:ListBucket` on the site bucket, `MarketingSiteObjects` `s3:PutObject`/`s3:DeleteObject` on its
+objects, `MarketingSiteInvalidate` `cloudfront:CreateInvalidation`/`GetInvalidation` on that distribution) and
+`terraform apply`. No object reads, no other bucket or distribution. Add `MARKETING_SITE_URL`,
+`MARKETING_SITE_BUCKET` and `MARKETING_SITE_DISTRIBUTION_ID` from `terraform output -json github_environment_variables`
+to the GitHub environment `staging` (§7) for the marketing deploy workflow.
+
+### 12c. First deploy (by hand) and the deploy contract
+
+```sh
+B=$(terraform output -raw marketing_site_bucket_name)
+D=$(terraform output -raw marketing_site_distribution_id)
+cd ../../../marketing
+PUBLIC_SITE_URL=https://staging.peopleflow.tech PUBLIC_APP_URL=https://app.staging.peopleflow.tech \
+PUBLIC_TALENT_UPLOAD_URL=https://talento.staging.peopleflow.tech/sube-tu-cv/ \
+PUBLIC_TALENT_PANEL_URL=https://talento.staging.peopleflow.tech/panel/ \
+PUBLIC_API_URL=https://api.staging.peopleflow.tech pnpm build
+# 1) hashed assets first (never deleted here: old pages still cached may reference them)
+aws s3 sync dist/_astro "s3://$B/_astro" --cache-control "public, max-age=31536000, immutable"
+# 2) pages and the rest; --delete removes pages that no longer exist (the _astro/ prefix is excluded)
+aws s3 sync dist "s3://$B" --exclude "_astro/*" --delete --cache-control "public, max-age=0, s-maxage=300, must-revalidate"
+aws cloudfront create-invalidation --distribution-id "$D" --paths '/*' --query Invalidation.Id --output text
+curl -sI https://staging.peopleflow.tech/candidatos | grep -iE '^(HTTP|content-type|cache-control|content-security)'
+```
+
+Check `content-type` of `.css`/`.js` (`nosniff` blocks a wrong one) and that `/nope` returns 404 with the branded page.
+The GitHub Actions workflow (ships with the marketing site PR) does the same with `gha-deploy-staging`. Each `/*`
+invalidation counts as one path (first 1,000 paths per month free, then USD 0.005 each); a 15-minute scheduled
+rebuild could skip the invalidation and rely on `s-maxage=300` instead.
+
+### 12d. Rollback
+
+- **Content**: rebuild and sync the previous commit (step 12c), or restore objects from their noncurrent versions
+  (kept 30 days), then invalidate `/*`.
+- **DNS**: `marketing_site_dns_enabled = false` + apply: the apex A goes back to the `198.51.100.1` placeholder in
+  place (Cognito keeps its A record), the AAAA/www records are deleted; bucket and distribution stay for a later
+  switch back.
+- **Everything**: `marketing_site_enabled = false` destroys the distribution and records; the bucket is not
+  `force_destroy`, so empty it first (`aws s3 rm "s3://$B" --recursive` plus its object versions) or the apply fails.
