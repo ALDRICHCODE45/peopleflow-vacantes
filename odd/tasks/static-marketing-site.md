@@ -324,3 +324,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   Lambda hash drift); bootstrap: 1 change. Decisions (parent): www off; HSTS without includeSubDomains (talento is
   another team's subdomain); scheduled rebuilds rely on s-maxage, invalidate only on deploys; deploy workflow ships
   with the marketing PR.
+- **L43** (user, 2026-12-15) staging plan 15 add / 2 change (cognito_parent_a in place + the known custom-message Lambda
+  hash drift) / 0 destroy, applied: «Apply complete! Resources: 15 added, 2 changed, 0 destroyed.» Distribution
+  E2HR912E3WQ5NR (d220h5sk8gsigm.cloudfront.net), bucket peopleflow-staging-marketing-site-471112545308. Parent check:
+  apex A/AAAA resolve to CloudFront, the empty bucket answers 403 until the first deploy, auth.staging still answers 200.
