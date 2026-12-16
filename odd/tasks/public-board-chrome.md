@@ -82,3 +82,8 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   fields ids/too_many (>50); 401 `unauthenticated`; 403 `forbidden` / `company_inactive` / `company_not_active`; 500. Wiring: only
   `source:"vacancy"` ids, lowercase, batches of ≤50, only when `/v2/me` role is recruiter; on 401/403 hide shortcuts. The backend
   PR merges before the frontend one.
+- **L9** (parent) T5 on feat/apply-gate-return (a41376b2, 30f2f076, f47e5ed4, 7e92bc46): related 71 files / 1266 tests,
+  typecheck 0, lint 0 errors, e2e apply-gate 1/1. Independent verify PASS (risk item 2: every candidate return path through
+  `safeReturnTo`, malicious values rejected, employer validator byte-identical). Open: tests/e2e/vacante-postular.spec.ts fails
+  2/2 (old gate copy from T5; «Datos» h2 already stale on main) → fix after merging T2-T4; markers in sessionStorage don't expire
+  (one-shot, same-origin); closed-vacancy copy says «mientras creabas tu perfil» also for login.
