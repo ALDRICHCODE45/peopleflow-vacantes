@@ -13,6 +13,7 @@ import { IdentityContext, type IdentityState } from "@/features/identity/identit
 import { CompanyMembershipProvider } from "@/features/employer-company/company-membership-context";
 import { AcceptInvitationPage, AcceptOutcomePage, MEMBERSHIP_WAIT_MS } from "./accept-page";
 import { companyId, memberId, urlToken } from "./test-fixtures";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 const company = { id: companyId, name: "Talentia Consultores", rfc: "R", industry_id: "i", status: "active" as const, location: null, updated_at: "2026-10-20T12:00:00Z" };
 const signedIn: IdentityState = { status: "ready", email: "j@example.test", retry() {}, update() {}, result: { ok: true, data: { role: "recruiter", user: { id: "u1", full_name: "Jorge Treviño", email: "j@example.test" } } } };
@@ -170,6 +171,11 @@ it.each([
   expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
   expect(screen.getByText(description)).toBeInTheDocument();
   for (const name of actions) expect(screen.getAllByRole(name === "Cerrar sesión" ? "button" : "link", { name }).length).toBe(1);
+});
+
+it.each(["invalida", null] as const)("sends «Ir al inicio» on the %s outcome to the marketing site", (outcome) => {
+  mount(<AcceptOutcomePage outcome={outcome} />);
+  expect(screen.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
 });
 
 it("lines «Cerrar sesión» up under the primary action at full width on phones", () => {

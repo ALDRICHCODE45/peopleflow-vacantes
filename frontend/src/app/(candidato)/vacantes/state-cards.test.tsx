@@ -6,8 +6,9 @@ vi.mock("@/features/jobs/components/reload-page", () => reload);
 import DetailError from "./[jobId]/error";
 import ListingError from "./error";
 import NotFound from "./[jobId]/not-found";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 afterEach(cleanup);
-it.each([[DetailError, "Ver vacantes", "/vacantes"], [ListingError, "Volver al inicio", "/"]] as const)("composes a recovery card whose retry reloads the page: %s", (Component, label, href) => {
+it.each([[DetailError, "Ver vacantes", "/vacantes"], [ListingError, "Volver al inicio", MARKETING_SITE_URL]] as const)("composes a recovery card whose retry reloads the page: %s", (Component, label, href) => {
   reload.reloadPage.mockClear();
   const reset = vi.fn();
   const { container } = render(<Component error={new Error("private")} reset={reset} />);
@@ -29,5 +30,5 @@ it("offers other vacancies inside the not-found card", () => {
   const heading = screen.getByRole("heading", { name: "Esta vacante no está disponible" });
   expect(heading.closest('[data-slot="card"]')).not.toBeNull();
   expect(screen.getByRole("link", { name: "Explorar vacantes" })).toHaveAttribute("href", "/vacantes");
-  expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/");
+  expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
 });

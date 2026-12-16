@@ -50,6 +50,8 @@ const e2eStack: NonNullable<PlaywrightTestConfig["webServer"]> = [
       AUTH_SOCIAL_GOOGLE: "off",
       AUTH_SOCIAL_MICROSOFT: "off",
       AUTH_SOCIAL_LINKEDIN: "off",
+      // Links to the marketing site (src/lib/marketing-site.ts): a fixed value so a local `.env` cannot change them.
+      NEXT_PUBLIC_MARKETING_SITE_URL: "http://127.0.0.1:4321",
     },
     reuseExistingServer,
     // First compile of the login route in dev mode.

@@ -1106,6 +1106,6 @@ dark brand. Treat it as a scarce resource.
 | `/empresa/dashboard` | «Candidatos en proceso» hero KPI (4 of 12, 2 rows) | Headline figure | `features/employer-dashboard/sections/summary-section.tsx` → `kpi.tsx` `KpiCard hero` |
 | `/empresa/metricas` | «Entregas a tiempo» hero KPI (4 of 12, 2 rows) | Headline figure | `features/company-metrics/sections/summary-strip.tsx` |
 
-Not dark surfaces: modal scrims (`bg-black/30` in `dialog.tsx`, `sheet.tsx`, `drawer.tsx`); the marketing landing and
-public careers sites keep their own art direction and are outside this rule. The candidate Postulaciones, CVs and
+Not dark surfaces: modal scrims (`bg-black/30` in `dialog.tsx`, `sheet.tsx`, `drawer.tsx`); the marketing site
+(`marketing/`, a separate project) and public careers sites keep their own art direction and are outside this rule. The candidate Postulaciones, CVs and
 Perfil screens have none (`design/candidate-align/`).

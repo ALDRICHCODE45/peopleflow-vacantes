@@ -23,6 +23,7 @@ import SignUpPage, { generateMetadata as signUpMetadataFor } from "./registro/pa
 import RecoverPage from "./recuperar/page";
 import VerifyPage, { metadata as verifyMetadata } from "./verificar/page";
 import CompanyStepPage, { metadata as companyMetadata } from "./registro/empresa/page";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 const token = "q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
 const invitation = `/empresa/invitacion/${token}`;
@@ -51,7 +52,7 @@ describe("/empresa/registro (Tu cuenta · Paso 1 de 3)", () => {
     render(await SignUpPage(params()));
     expect(screen.getByRole("link", { name: "Ingresa" })).toHaveAttribute("href", "/empresa/login");
     expect(screen.getByRole("link", { name: "Crea tu perfil de candidato" })).toHaveAttribute("href", "/candidato/registro");
-    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
   });
 });
 

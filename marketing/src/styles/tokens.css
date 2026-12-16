@@ -1,8 +1,8 @@
 /*
  * Design tokens. Sources (no value invented):
  * - App tokens: design/system.md «Colors — dark» / «Colors — light» (frontend globals.css), «Radius», «Shadows».
- * - Landing channels (space-separated RGB for `rgb(var(--x) / a)`): origin/main
- *   frontend/src/components/marketing/reference-landing.css §2; same values as the system tokens for
+ * - Landing channels (space-separated RGB for `rgb(var(--x) / a)`): the former app landing
+ *   (frontend/src/components/marketing/reference-landing.css §2, deleted in T8; see git history); same values as the system tokens for
  *   base/surface/line/ink/muted, plus the landing accents (brand/glow/cyan/grass).
  * - Light `--brand-decorative-strong` and `--status-success`: chosen artboard
  *   design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html.

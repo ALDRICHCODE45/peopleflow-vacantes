@@ -23,7 +23,7 @@ export const FLOATING_LINES_VERTEX_SHADER =
  * the attributes it feeds from an ogl `Triangle` (`position`, `uv`) are declared
  * here and the clip-space vertex is written directly, reproducing exactly what
  * the reference plane geometry produces. `uv` is passed through so the driver
- * keeps the attribute active, matching the proven HeroAurora convention.
+ * keeps the attribute active.
  */
 export const FLOATING_LINES_OGL_VERTEX_SHADER = `attribute vec2 position;
 attribute vec2 uv;

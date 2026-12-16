@@ -12,6 +12,8 @@ PEOPLEFLOW_LOCAL_PREVIEW=true
 PEOPLEFLOW_API_BASE_URL=http://127.0.0.1:4110
 PEOPLEFLOW_SITE_URL=http://localhost:3000
 NEXTAUTH_URL=http://localhost:3000
+# Optional, https origin only in a production build («Volver al inicio» and brand
+# links): NEXT_PUBLIC_MARKETING_SITE_URL=https://staging.peopleflow.tech; unset → app root
 PEOPLEFLOW_API_TIMEOUT_MS=8000
 ```
 

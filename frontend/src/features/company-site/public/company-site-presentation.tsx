@@ -29,6 +29,7 @@ import { EditorPlaceholderContext, hasDraftContent } from "./editor-placeholder"
 import { usePrefersReducedMotion } from "./use-reduced-motion";
 import styles from "./site-theme.module.css";
 import editorStyles from "./editor-affordances.module.css";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 const anchor = (block: SiteBlock | SiteBlockV2) => `bloque-${block.id}`;
 const blockIcons = { hero: LayoutTemplate, story: BookOpen, values: Compass, benefits: Gift, stats: ChartNoAxesColumn, process: SlidersHorizontal, gallery: Images, testimonials: MessageSquareQuote, video: Video, offices: MapPin, jobs: Briefcase, faq: HelpCircle, closing: LayoutTemplate, team: Users, logos: Award, areas: LayoutGrid, talent_cta: FileUser };
@@ -194,7 +195,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
     <footer className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-8 sm:px-10 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-16">
       <div className="flex flex-col gap-2"><p className="text-lg font-semibold">{company.name}</p>{company.description && <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{company.description}</p>}</div>
       <SocialLinks company={company} />
-      <p className="w-full basis-full text-xs text-muted-foreground">Impulsado por <Link href="/" aria-label="PeopleFlow para empresas" className="inline-flex min-h-10 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">PeopleFlow</Link></p>
+      <p className="w-full basis-full text-xs text-muted-foreground">Impulsado por <Link href={MARKETING_SITE_URL} aria-label="PeopleFlow para empresas" className="inline-flex min-h-10 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">PeopleFlow</Link></p>
     </footer>
   </div>
     {/* The preview viewport is a body sibling, not a descendant of the page.

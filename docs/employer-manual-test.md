@@ -367,7 +367,7 @@ corepack pnpm dev
 ### Pulido de UI (rama `feat/ui-polish`, sin cambios de backend)
 
 54. **Tipografía.** Recorré la app de empresa y de candidato. **Esperado:** todos los
-    títulos en Inter (la misma letra del texto); la landing conserva su tipografía propia.
+    títulos en Inter (la misma letra del texto); la app no tiene landing (`/` lleva al login o al panel).
 55. **Tablero y ficha.** En el pipeline: columnas teñidas por etapa que llegan hasta abajo
     con scroll propio, encabezado con «X de Y plazas cubiertas» compacto, tarjetas con
     iniciales, fechas cortas y chip del CV; la manija aparece al pasar el mouse o con el

@@ -204,7 +204,7 @@ describe("pipeline reference presentation", () => {
 });
 
 describe("app typography", () => {
-  it("uses Inter for headings too; Clash Display stays scoped to the marketing landing", () => {
+  it("uses Inter for headings too, never Clash Display", () => {
     expect(css).toContain("--font-heading: var(--font-sans)");
     expect(css).not.toContain("Clash Display");
     expect(fontFaceBlocks).toHaveLength(0);
