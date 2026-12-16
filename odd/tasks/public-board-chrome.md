@@ -73,3 +73,12 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   ~350 lines). Applying as recruiter → 403 `wrong_role`; one role per email (`users.email` unique).
 - **L6** (user, ask) list: «Endpoint nuevo + «Editar» en la tarjeta»; apply flow: «Solo etapa 1».
 - **L7** (parent) apply-gate research `design/public-board-chrome/research-apply-gate.md` (today's gaps with path:line).
+- **L8** (backend session) T1 committed 28545b17 on feat/vacancy-permissions (from 82dafbea, not pushed); independent verify
+  PASS; contract docs/contracts/vacancy-permissions-v1.md. `GET /v2/me/company/vacancy-permissions?ids=<uuid>,…`: recruiter or
+  owner; no-store on every answer; only key `ids`, once; lowercase canonical UUIDs (any uppercase rejects the request); comma or
+  %2C; duplicates collapse; ≤50 distinct. 200 `{"items":[{"id","allowed_actions":[…]}]}` in first-appearance order, `{"items":[]}`
+  when none; `allowed_actions` = the lifecycle one. Foreign, missing, legacy, schema-1 drafts and ended tramos omitted (no 404).
+  400 `invalid_request` (missing/empty/repeated ids, other key, bad escape or `;`, malformed element); 400 `validation_error`
+  fields ids/too_many (>50); 401 `unauthenticated`; 403 `forbidden` / `company_inactive` / `company_not_active`; 500. Wiring: only
+  `source:"vacancy"` ids, lowercase, batches of ≤50, only when `/v2/me` role is recruiter; on 401/403 hide shortcuts. The backend
+  PR merges before the frontend one.
