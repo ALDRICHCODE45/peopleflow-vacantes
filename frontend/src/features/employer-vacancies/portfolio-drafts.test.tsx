@@ -160,7 +160,7 @@ it("composes only honest draft rows, newest first, with both real actions", asyn
  expect(trigger).toHaveAttribute("aria-haspopup", "menu");
  expect(trigger).toHaveTextContent("Acciones");
  expect(trigger).toHaveClass("h-10");
- // Same boundary as IngresarMenu: jsdom cannot drive the floating-ui portal.
+ // jsdom cannot drive the floating-ui portal.
  const source = readFileSync("src/features/employer-vacancies/vacancy-portfolio.tsx", "utf8");
  expect(source).toContain("<DropdownMenuGroup>");
  expect(portfolioRowActions(id, "draft").map(item => item.label)).toEqual(["Continuar editando", "Publicar", "Ver pipeline"]);

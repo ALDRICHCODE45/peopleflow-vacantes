@@ -1,6 +1,7 @@
 /**
  * Hero aurora, WebGL part: one full-screen triangle, one program, no library (L18). The fragment shader is today's
- * HeroAurora shader (origin/main frontend/src/components/marketing/HeroAurora.tsx) with three changes:
+ * HeroAurora shader of the former app landing (frontend/src/components/marketing/HeroAurora.tsx, deleted in T8;
+ * see git history) with three changes:
  *   1. 2 noise octaves instead of 3 (L19; measured max diff 2/255);
  *   2. the light theme's CSS `filter: contrast(1.06) saturate(1.25)` is applied in the shader (the CSS filter is
  *      gone; dark had `filter: none` and stays unfiltered);

@@ -217,8 +217,7 @@ it("renames, previews unsaved changes, and discards back to baseline", () => {
   fireEvent.click(screen.getByRole("button", { name: "Descartar cambios" }));
   expect(field(2)).toHaveValue("Screening"); expect(save()).toBeDisabled();
 });
-// jsdom cannot drive the floating-ui menu portal (same boundary as IngresarMenu and the
-// vacancy row menu), so the menu items are pinned through stageRowActions.
+// jsdom cannot drive the floating-ui menu portal (same boundary as the vacancy row menu), so the menu items are pinned through stageRowActions.
 it("offers move actions in a row menu that never cross fixed columns, and remove only for custom", () => {
   const state = addCustomStage(editorFromPipeline(pipelineFixture()));
   const [, screening, , inProcess, custom] = state.stages;

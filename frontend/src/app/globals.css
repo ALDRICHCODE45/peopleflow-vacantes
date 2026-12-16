@@ -114,9 +114,7 @@
 }
 
 
-/* App typography: Inter (next/font, see app/layout.tsx) for body and headings.
-   The landing display face is registered under its own family in
-   components/marketing/reference-landing.css. */
+/* App typography: Inter (next/font, see app/layout.tsx) for body and headings. */
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: var(--font-sans);
