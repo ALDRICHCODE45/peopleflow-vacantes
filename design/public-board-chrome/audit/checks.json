@@ -1,0 +1,239 @@
+{
+  "01-barra-de-bolsa.html": {
+    "externalUrls": [],
+    "hex": [
+      "#0C0912",
+      "#15121F",
+      "#171226",
+      "#1A1626",
+      "#262233",
+      "#6B6480",
+      "#A79FBF",
+      "#E4DFF0",
+      "#F1EEF7",
+      "#F6F2FF",
+      "#F7F5FB",
+      "#FFFFFF"
+    ],
+    "rgb": [
+      "rgb(0 0 0 / .1)",
+      "rgb(26 22 38 / .45)",
+      "rgb(var(--overlay)",
+      "rgb(0 0 0 / .3)"
+    ],
+    "oklch": [
+      "oklch(0.491 0.27 292.581)",
+      "oklch(0.969 0.016 293.756)",
+      "oklch(0.54 0.15 292.581)",
+      "oklch(0.432 0.232 292.759)",
+      "oklch(0.70 0.14 292.759)"
+    ],
+    "fonts": [
+      "\"Geist\"",
+      "\"Geist Mono\""
+    ],
+    "gradients": 5,
+    "animations": 0,
+    "scripts": [
+      "ok"
+    ],
+    "dom": {
+      "dupIds": [],
+      "unnamed": [],
+      "brokenRefs": [],
+      "forbidden": [],
+      "phoneOverflow": [],
+      "smallTargets": [
+        "phone 0: Todas 87×38",
+        "phone 0: Presencial 87×38",
+        "phone 0: Híbrido 87×38",
+        "phone 0: Remoto 87×38",
+        "phone 1: Todas 87×38",
+        "phone 1: Presencial 87×38",
+        "phone 1: Híbrido 87×38",
+        "phone 1: Remoto 87×38",
+        "phone 3: Todas 87×38",
+        "phone 3: Presencial 87×38",
+        "phone 3: Híbrido 87×38",
+        "phone 3: Remoto 87×38",
+        "phone 4: Todas 87×38",
+        "phone 4: Presencial 87×38",
+        "phone 4: Híbrido 87×38",
+        "phone 4: Remoto 87×38",
+        "phone 5: Todas 87×38",
+        "phone 5: Presencial 87×38",
+        "phone 5: Híbrido 87×38",
+        "phone 5: Remoto 87×38"
+      ],
+      "phones": 9,
+      "frames": 9,
+      "height": 13572
+    },
+    "escape": {
+      "opened": "true",
+      "shown": true,
+      "closed": true,
+      "focusBack": true
+    },
+    "errors": []
+  },
+  "02-busqueda-en-la-barra.html": {
+    "externalUrls": [],
+    "hex": [
+      "#0C0912",
+      "#15121F",
+      "#171226",
+      "#1A1626",
+      "#262233",
+      "#6B6480",
+      "#A79FBF",
+      "#E4DFF0",
+      "#F1EEF7",
+      "#F6F2FF",
+      "#F7F5FB",
+      "#FFFFFF"
+    ],
+    "rgb": [
+      "rgb(0 0 0 / .1)",
+      "rgb(26 22 38 / .45)",
+      "rgb(var(--overlay)",
+      "rgb(0 0 0 / .3)"
+    ],
+    "oklch": [
+      "oklch(0.491 0.27 292.581)",
+      "oklch(0.969 0.016 293.756)",
+      "oklch(0.54 0.15 292.581)",
+      "oklch(0.432 0.232 292.759)",
+      "oklch(0.70 0.14 292.759)"
+    ],
+    "fonts": [
+      "\"Geist\"",
+      "\"Geist Mono\""
+    ],
+    "gradients": 5,
+    "animations": 0,
+    "scripts": [
+      "ok"
+    ],
+    "dom": {
+      "dupIds": [],
+      "unnamed": [],
+      "brokenRefs": [],
+      "forbidden": [],
+      "phoneOverflow": [],
+      "smallTargets": [
+        "phone 0: Todas 87×38",
+        "phone 0: Presencial 87×38",
+        "phone 0: Híbrido 87×38",
+        "phone 0: Remoto 87×38",
+        "phone 1:  208×24",
+        "phone 2:  208×24",
+        "phone 3: Todas 87×38",
+        "phone 3: Presencial 87×38",
+        "phone 3: Híbrido 87×38",
+        "phone 3: Remoto 87×38",
+        "phone 4: Todas 87×38",
+        "phone 4: Presencial 87×38",
+        "phone 4: Híbrido 87×38",
+        "phone 4: Remoto 87×38",
+        "phone 5: Todas 87×38",
+        "phone 5: Presencial 87×38",
+        "phone 5: Híbrido 87×38",
+        "phone 5: Remoto 87×38",
+        "phone 9:  230×24"
+      ],
+      "phones": 11,
+      "frames": 10,
+      "height": 15335
+    },
+    "escape": {
+      "opened": "true",
+      "shown": true,
+      "closed": true,
+      "focusBack": true
+    },
+    "errors": []
+  },
+  "03-marca-minima.html": {
+    "externalUrls": [],
+    "hex": [
+      "#0C0912",
+      "#15121F",
+      "#171226",
+      "#1A1626",
+      "#262233",
+      "#6B6480",
+      "#A79FBF",
+      "#E4DFF0",
+      "#F1EEF7",
+      "#F6F2FF",
+      "#F7F5FB",
+      "#FFFFFF"
+    ],
+    "rgb": [
+      "rgb(0 0 0 / .1)",
+      "rgb(26 22 38 / .45)",
+      "rgb(var(--overlay)",
+      "rgb(0 0 0 / .3)"
+    ],
+    "oklch": [
+      "oklch(0.491 0.27 292.581)",
+      "oklch(0.969 0.016 293.756)",
+      "oklch(0.54 0.15 292.581)",
+      "oklch(0.432 0.232 292.759)",
+      "oklch(0.70 0.14 292.759)"
+    ],
+    "fonts": [
+      "\"Geist\"",
+      "\"Geist Mono\""
+    ],
+    "gradients": 5,
+    "animations": 0,
+    "scripts": [
+      "ok"
+    ],
+    "dom": {
+      "dupIds": [],
+      "unnamed": [],
+      "brokenRefs": [],
+      "forbidden": [],
+      "phoneOverflow": [],
+      "smallTargets": [
+        "phone 0: Todas 87×38",
+        "phone 0: Presencial 87×38",
+        "phone 0: Híbrido 87×38",
+        "phone 0: Remoto 87×38",
+        "phone 1: Todas 87×38",
+        "phone 1: Presencial 87×38",
+        "phone 1: Híbrido 87×38",
+        "phone 1: Remoto 87×38",
+        "phone 2: Todas 87×38",
+        "phone 2: Presencial 87×38",
+        "phone 2: Híbrido 87×38",
+        "phone 2: Remoto 87×38",
+        "phone 3: Todas 87×38",
+        "phone 3: Presencial 87×38",
+        "phone 3: Híbrido 87×38",
+        "phone 3: Remoto 87×38",
+        "phone 4: Todas 87×38",
+        "phone 4: Presencial 87×38",
+        "phone 4: Híbrido 87×38",
+        "phone 4: Remoto 87×38",
+        "phone 5: Todas 87×38",
+        "phone 5: Presencial 87×38",
+        "phone 5: Híbrido 87×38",
+        "phone 5: Remoto 87×38"
+      ],
+      "phones": 11,
+      "frames": 9,
+      "height": 14521
+    },
+    "escape": {
+      "opened": "true",
+      "shown": true,
+      "closed": true,
+      "focusBack": true
+    },
+    "errors": []
+  }
+}
