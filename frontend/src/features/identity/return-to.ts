@@ -1,5 +1,9 @@
 const MAX_RETURN_TO_LENGTH = 4096;
 const INTERNAL_ORIGIN = "https://return-to.invalid";
+/** Every candidate auth screen: returning to one of them is a loop. */
+const CANDIDATE_AUTH_PAGE = /^\/candidato\/(?:login|ingresar|registro|verificar|recuperar)(?:\/|$)/i;
+/** `/vacantes/<uuid>/postular`, optionally with the careers-site origin; nothing else. */
+const APPLICATION_RETURN = /^\/vacantes\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/postular(?:\?origen=sitio)?$/i;
 
 /** Decodes every `%XX` run and leaves a stray `%` as text. Throws when a run is
     not valid UTF-8, so an undecodable run can never shield the separators in it. */
@@ -21,7 +25,7 @@ export function safeReturnTo(value: string | null | undefined): string | null {
     const url = new URL(decoded, INTERNAL_ORIGIN);
     // `/..//host` normalizes to an authority-like `//host` pathname.
     if (url.origin !== INTERNAL_ORIGIN || url.pathname.startsWith("//") || /^\/api(?:\/|$)/i.test(url.pathname)
-      || /^\/candidato\/(?:login|ingresar)(?:\/|$)/i.test(url.pathname)) return null;
+      || CANDIDATE_AUTH_PAGE.test(url.pathname)) return null;
     let next: string;
     try {
       next = decodeURIComponent(decoded);
@@ -38,8 +42,14 @@ export function safeReturnTo(value: string | null | undefined): string | null {
   return null;
 }
 
+/** The vacancy a candidate `next` returns to when it is its application step (S5 apply gate), else `null`. */
+export function applicationReturnJobId(next: string | null | undefined): string | null {
+  const safe = safeReturnTo(next);
+  return safe ? APPLICATION_RETURN.exec(safe)?.[1] ?? null : null;
+}
+
 /** Auth routes themselves are trusted constants; only `next` is untrusted. */
-export function candidateAuthHref(route: "login" | "ingresar", next: string | null | undefined): string {
+export function candidateAuthHref(route: "login" | "ingresar" | "registro" | "verificar" | "recuperar", next: string | null | undefined): string {
   const safe = safeReturnTo(next);
   return `/candidato/${route}${safe ? `?next=${encodeURIComponent(safe)}` : ""}`;
 }

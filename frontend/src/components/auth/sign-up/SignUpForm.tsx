@@ -16,7 +16,7 @@ import { AUTH_FOCUS_RING, AUTH_LINK_CLASS, AuthAlert } from "../auth-alert";
 import styles from "../login-screen.module.css";
 import { navigateTo } from "../sign-in/navigate";
 import { rememberPendingEmail, rememberVerifiedEmail } from "../sign-in/pending-email";
-import { withCallback } from "../sign-in/return-path";
+import { withReturnPath } from "../sign-in/return-path";
 import { AUTH_PATHS, type SignInAudience } from "../sign-in/routes";
 import { FIELD_ERRORS, LEGAL_COPY, SIGN_UP_ALERTS, SIGN_UP_FIELD_COPY, TERMS_LABEL, type SignUpAlertKind } from "./copy";
 import { PasswordRequirements } from "./PasswordRequirements";
@@ -42,11 +42,12 @@ function ErrorText({ id, children }: { id: string; children: React.ReactNode }) 
  * password with live requirements and the terms consent. On success the email
  * (never the password) goes to «Verifica tu correo» in session storage, never
  * in the URL. Validation mirrors the server action, which validates again.
- * An employer `callbackUrl` (an invitation link, S6f) rides on every way on to verify and sign in.
+ * The audience's return path rides on every way on to verify and sign in: an employer `callbackUrl` (an invitation
+ * link, S6f) or a candidate `next` (the vacancy behind «Postularme», S5), each through its own validator.
  */
 export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience; callbackUrl?: string }) {
   const paths = AUTH_PATHS[audience];
-  const loginHref = withCallback(paths.login, callbackUrl);
+  const loginHref = withReturnPath(audience, paths.login, callbackUrl);
   const copy = SIGN_UP_FIELD_COPY[audience];
   const idBase = `${audience}-sign-up`;
   const ids = {
@@ -134,7 +135,7 @@ export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience
       rememberPendingEmail(typedEmail, "sign-up");
       // Committed before the browser leaves, so no password is held past here.
       flushSync(() => setPassword(""));
-      return navigateTo(withCallback(paths.verify, callbackUrl));
+      return navigateTo(withReturnPath(audience, paths.verify, callbackUrl));
     }
 
     switch (result.reason) {
@@ -171,7 +172,7 @@ export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience
           {alertKind === "email_taken" && (
             <p className="flex flex-wrap gap-x-4">
               <Link href={loginHref} className={AUTH_LINK_CLASS}>Ingresa</Link>
-              <Link href={withCallback(paths.forgot, callbackUrl)} className={AUTH_LINK_CLASS}>Restablecer contraseña</Link>
+              <Link href={withReturnPath(audience, paths.forgot, callbackUrl)} className={AUTH_LINK_CLASS}>Restablecer contraseña</Link>
             </p>
           )}
         </AuthAlert>
