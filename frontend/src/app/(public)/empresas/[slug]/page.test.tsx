@@ -6,6 +6,7 @@ import { CompanySitePage } from "@/features/company-site/public/company-site-pag
 import NotFound from "@/app/(public)/empresas/[slug]/not-found";
 import ErrorBoundary from "@/app/(public)/empresas/[slug]/error";
 import { publishedFixture, mediaId } from "@/features/company-site/public/fixtures.test-support";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "__variable_fraunces" }), Plus_Jakarta_Sans: () => ({ variable: "__variable_jakarta" }) }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080", apiTimeoutMs: 8000, siteUrl: "https://peopleflow.example" } }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); }, permanentRedirect: (href: string) => { throw new Error(`NEXT_REDIRECT_308:${href}`); } }));
@@ -60,7 +61,7 @@ it.each([
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   expect(heading.closest('[data-slot="empty"]')).not.toBeNull();
   const brand = within(main).getByRole("link", { name: "PeopleFlow" });
-  expect(brand).toHaveAttribute("href", "/");
+  expect(brand).toHaveAttribute("href", MARKETING_SITE_URL);
   expect(brand.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(main).getByRole("link", { name: "Explorar vacantes" })).toHaveAttribute("href", "/vacantes");
   expect(document.querySelector("[data-pf-public-navbar]")).toBeNull();

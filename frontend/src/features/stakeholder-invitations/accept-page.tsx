@@ -15,6 +15,7 @@ import { normalizedName, validName } from "@/features/identity/model";
 import { STAKEHOLDER_HOME } from "@/features/identity/stakeholder-routes";
 import { acceptInvitationAsNewEmployerAction, acceptStakeholderInvitationAction } from "./actions";
 import { INVITATION_PATH, outcomeFor, type AcceptInvitationResult, type AcceptOutcome } from "./model";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 /** «Cerrar sesión» sits under the primary action at the same width on phones and centred beside it from `sm`. */
 function SignOut({ area }: { area: "candidate" | "employer" }) {
@@ -165,7 +166,7 @@ export function AcceptOutcomePage({ outcome }: { outcome: AcceptOutcome | null }
   }
   if (outcome === "invalida") return <StateCard icon={Hourglass} tone="empty" title="Este enlace ya no es válido"
     description="Puede haber vencido, haberse revocado o ya se usó. Pide a quien te invitó un enlace nuevo."
-    primaryAction={{ label: "Ir al inicio", href: "/" }} />;
+    primaryAction={{ label: "Ir al inicio", href: MARKETING_SITE_URL }} />;
   if (outcome === "cuenta-candidato") return <StateCard icon={ShieldLock} tone="forbidden" title="Este enlace es para cuentas de empresa"
     description="Entraste con una cuenta de candidato. Cierra sesión, entra con una cuenta de empresa (o crea una) y vuelve a abrir el enlace que te enviaron.">
     <SignOut area="candidate" />
@@ -181,5 +182,5 @@ export function AcceptOutcomePage({ outcome }: { outcome: AcceptOutcome | null }
   </StateCard>;
   return <StateCard icon={Link2} tone="empty" title="Abre tu enlace de invitación"
     description="Para unirte a una empresa necesitas el enlace que te envió la persona dueña de la cuenta."
-    primaryAction={{ label: "Ir al inicio", href: "/" }} />;
+    primaryAction={{ label: "Ir al inicio", href: MARKETING_SITE_URL }} />;
 }

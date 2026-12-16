@@ -8,6 +8,7 @@ import { FloatingLines } from "./FloatingLines";
 import styles from "./login-screen.module.css";
 import { isInvitationReturn, withCallback } from "./sign-in/return-path";
 import { AUTH_PATHS } from "./sign-in/routes";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 // LOGIN-01 / A4.3 / A4.4 / A4.6: shared shell for the login, sign-up,
 // verify-code and password-recovery routes (`screen`); a server component
@@ -125,8 +126,8 @@ export function LoginScreen({ variant, authControls, screen = "signIn", callback
         <ThemeToggle className="absolute right-5 top-5 z-10 size-11 rounded-lg" />
 
         <div className="w-full max-w-[400px]">
-          {/* The mobile wordmark keeps genuine root navigation reachable. */}
-          <Link href="/" className={`mb-8 inline-flex min-h-11 items-center lg:hidden ${FOCUS_RING}`}>
+          {/* The mobile wordmark leads back to the marketing site. */}
+          <Link href={MARKETING_SITE_URL} className={`mb-8 inline-flex min-h-11 items-center lg:hidden ${FOCUS_RING}`}>
             <PeopleFlowLogo className="h-7 w-auto" />
           </Link>
 
@@ -144,7 +145,7 @@ export function LoginScreen({ variant, authControls, screen = "signIn", callback
               <Link href={copy.reciprocalHref} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center px-1 font-semibold ${FOCUS_RING}`}>{copy.reciprocalAction}</Link>
             </p>
             <p className="mt-3 text-center text-[13px] text-muted-foreground">
-              <Link href="/" className={`inline-flex min-h-11 items-center px-1 font-medium text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}>Volver al inicio</Link>
+              <Link href={MARKETING_SITE_URL} className={`inline-flex min-h-11 items-center px-1 font-medium text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}>Volver al inicio</Link>
             </p>
           </>}
         </div>

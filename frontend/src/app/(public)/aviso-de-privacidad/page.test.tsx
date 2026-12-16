@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import PrivacyPage, { metadata } from "./page";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 afterEach(cleanup);
 
@@ -25,6 +26,6 @@ describe("/aviso-de-privacidad (provisional, L23)", () => {
   it("links home and to the other provisional page", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("link", { name: "Términos y condiciones" })).toHaveAttribute("href", "/terminos");
-    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
   });
 });

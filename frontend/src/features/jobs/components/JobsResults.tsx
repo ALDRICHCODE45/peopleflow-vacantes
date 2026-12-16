@@ -12,6 +12,7 @@ import { JobsLoadError } from "./jobs-load-error";
 import { JobsPagePosition, JobsPageResetNotice } from "./JobsPagePosition";
 import { JobsPerPageSelect } from "./JobsPerPageSelect";
 import { VacancyCard } from "./VacancyCard";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 type ListJobsResult = Awaited<ReturnType<typeof listJobs>>;
 
@@ -67,7 +68,7 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
     }).join(" y ");
     if (!active.q && !filters) return <StateCard icon={Briefcase} tone="empty" title="Todavía no hay vacantes publicadas"
       description="Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow."
-      primaryAction={{ href: "/", label: "Ir al inicio" }} />;
+      primaryAction={{ href: MARKETING_SITE_URL, label: "Ir al inicio" }} />;
     const description = `${active.q ? `No encontramos vacantes para «${active.q}»${filters ? ` con ${filters}` : ""}` : `No hay vacantes que coincidan con ${filters}`}. Limpia los filtros para consultar el catálogo.`;
     return <StateCard icon={SearchXIcon} tone="empty" title="Sin resultados" description={description}
       primaryAction={{ href: "/vacantes", label: "Limpiar filtros" }} />;

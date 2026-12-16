@@ -382,6 +382,9 @@ locals {
     COGNITO_CLIENT_ID        = module.cognito.web_client_id
     COGNITO_ISSUER           = module.cognito.issuer
     COGNITO_DOMAIN           = module.cognito.oauth_domain_url
+    # Build-time (inlined in client bundles): «Volver al inicio» and brand links
+    # go to the marketing site; empty falls back to the app root.
+    NEXT_PUBLIC_MARKETING_SITE_URL = var.marketing_site_enabled ? local.marketing_site_url : ""
   }
 }
 

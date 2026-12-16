@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { legacyDetail, listItem, vacancyDetail } from "../api/public-fixtures";
 import type { PublicJobItem } from "../types";
 import { JobsResults } from "./JobsResults";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 const listOf = (items: PublicJobItem[]) => ({ ok: true as const, data: { items, next_cursor: null } });
 afterEach(cleanup);
 
@@ -52,7 +53,7 @@ describe("JobsResults v2 composition", () => {
     const { container } = render(<JobsResults result={listOf([])} query={query} />);
     expect(screen.getByRole("heading", { name: "Todavía no hay vacantes publicadas", level: 2 })).toBeVisible();
     expect(screen.getByText("Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
     expect(screen.queryByRole("link", { name: /filtros/i })).toBeNull();
     expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
     expect(container.querySelector('.lucide-briefcase')).not.toBeNull();

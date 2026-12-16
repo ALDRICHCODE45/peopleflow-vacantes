@@ -8,6 +8,7 @@ import { join } from "node:path";
 import CandidateLoginPage, { dynamic as candidateDynamic, metadata as candidateMetadata } from "../../app/(auth)/candidato/login/page";
 import EmployerLoginPage, { dynamic as employerDynamic, metadata as employerMetadata } from "../../app/(auth)/empresa/login/page";
 import { LoginScreen } from "./LoginScreen";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 // UISC-02: no rendered implementation-status vocabulary may survive. Sales copy
 // such as a date picker or the audit trail is out of scope; these are the exact
@@ -112,10 +113,11 @@ describe("LoginScreen navigation and theme control", () => {
     expect(screen.getByRole("link", { name: "Crea tu perfil" })).toHaveAttribute("href", "/candidato/registro");
   });
 
-  it("links each variant to its genuine reciprocal route and back to the root", () => {
+  it("links each variant to its genuine reciprocal route and back to the marketing site", () => {
     const employer = render(<LoginScreen variant="employer" authControls={controls} />);
     expect(screen.getByRole("link", { name: /ingresa aquí/i })).toHaveAttribute("href", "/candidato/login");
-    expect(document.querySelectorAll('a[href="/"]').length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
+    expect(document.querySelectorAll('a[href="/"]')).toHaveLength(0);
     employer.unmount();
     render(<LoginScreen variant="candidate" authControls={controls} />);
     expect(screen.getByRole("link", { name: /ingresa aquí/i })).toHaveAttribute("href", "/empresa/login");
@@ -151,7 +153,7 @@ describe("LoginScreen static visual panel", () => {
     expect(marks[0]!.className).not.toMatch(/brand-mark-(light|dark)/);
     expect(marks[0]!.closest("[aria-hidden='true']")).not.toBeNull();
     // The mobile wordmark outside the panel keeps following the theme.
-    const mobile = Array.from(container.querySelectorAll("a[href='/'] img"));
+    const mobile = Array.from(container.querySelectorAll(`a[href="${MARKETING_SITE_URL}"] img`));
     expect(mobile.map(mark => mark.className.match(/brand-mark-(light|dark)/)?.[0])).toEqual(["brand-mark-light", "brand-mark-dark"]);
   });
 
@@ -173,7 +175,7 @@ describe("LoginScreen static visual panel", () => {
   it("keeps one main landmark and the mobile brand link", () => {
     const { container } = render(<LoginScreen variant="candidate" authControls={controls} />);
     expect(container.querySelectorAll("main")).toHaveLength(1);
-    const brandLink = container.querySelector('a[href="/"]');
+    const brandLink = container.querySelector(`a[href="${MARKETING_SITE_URL}"]:has(img)`);
     expect(brandLink).not.toBeNull();
     expect(brandLink!.querySelectorAll("img").length).toBeGreaterThan(0);
   });
