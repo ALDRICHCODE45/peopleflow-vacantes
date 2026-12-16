@@ -347,3 +347,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   no existe no?? y tambien talento.staging.../ tampoco existe, es decir, recuerda que no hay nadie que ocupe ahora el
   sistema, estamos en staging, nadie lo ocupa, solo yo y mis socios por ahora». Decision (ask): app root → «Login o
   panel»: without a session `/login`, with one the user's panel. The old landings are deleted, not redirected.
+- **L47** (parent, 2026-12-15, on L46) the app has no `/login`: the logins are `/empresa/login` and `/candidato/login`,
+  each linking the other. App root `/` without a session → `/empresa/login` (employers first, L12); with a session →
+  candidate `/candidato/dashboard`, recruiter `/empresa/dashboard` (its guards route onboarding and stakeholders); a
+  session without a role or an unreadable `/v2/me` → `/empresa/login` too. No new chooser page.
