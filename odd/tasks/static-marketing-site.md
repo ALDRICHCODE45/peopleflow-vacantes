@@ -36,7 +36,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
 | T6d «Vacantes abiertas» build-time fetch of `GET /v2/jobs` (hidden when 0 or on failure) + scheduled rebuild plan | L4, L16 | worker | |
 | T6e Real-browser check (Playwright) + performance budget vs L4/L18 acceptance | S3, L18 | verify | |
 | T7 Infra: bucket + CloudFront (OAC) + apex alias + deploy role/workflow, after the social-idps plan is clean | S2, S3, L2, L13 | backend coordination + user apply | |
-| T8 Redirects: app `/` and `/candidatos` → marketing; talento `/` 301 (their side) | S2, L8 | after T7 | |
+| T8 Remove the old landings (no redirects, L46): delete the app's landing `/` and `/candidatos`; app `/` → `/login` without a session, the user's panel with one; links to the old landing (logo, «Ir al inicio») → marketing site; talento deletes its `/` landing (their side) | S2, L8, L46 | after T7 | |
 
 ## Log
 
@@ -343,3 +343,7 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   timeout-minutes 20. Repo is public: Actions minutes for the cron are free. CI-profile build (loopback API) passes and
   logs the «hidden» warning the gate greps. Prerequisites before merge: bootstrap §12b apply and the three
   MARKETING_SITE_* environment variables.
+- **L46** (user, 2026-12-15) «No pero no debe de haber redirecciones, por que redirecciones??? app.staging.../ simplemente
+  no existe no?? y tambien talento.staging.../ tampoco existe, es decir, recuerda que no hay nadie que ocupe ahora el
+  sistema, estamos en staging, nadie lo ocupa, solo yo y mis socios por ahora». Decision (ask): app root → «Login o
+  panel»: without a session `/login`, with one the user's panel. The old landings are deleted, not redirected.
