@@ -342,7 +342,7 @@ func TestCandidateIdentityFlowLegacyAndCompanyGates(t *testing.T) {
 	identityAssertCounts(t, h, unknownSub, 0, 0)
 	identityAssertCounts(t, h, candidateSub, 1, 0)
 	// These company routes fail in the unchanged membership gate before a handler.
-	for _, path := range []string{"/me/company/members", "/v2/me/company/job-drafts"} {
+	for _, path := range []string{"/me/company/members", "/v2/me/company/job-drafts", "/v2/me/company/vacancy-permissions?ids=" + uuid.NewString()} {
 		for _, actor := range []struct {
 			sub, code string
 			status    int
