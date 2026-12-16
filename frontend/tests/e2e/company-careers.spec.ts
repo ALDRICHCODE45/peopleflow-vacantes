@@ -49,7 +49,7 @@ test("public site renders its hero, own navigation, all jobs and working filters
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(jobs.getByRole("link")).toHaveCount(2);
   await page.getByRole("button", { name: "Filtros (1)", exact: true }).click();
-  await page.getByRole("combobox", { name: "Estado", exact: true }).click();
+  await page.getByRole("combobox", { name: "Ubicación", exact: true }).click();
   await page.getByRole("option", { name: "Nuevo León", exact: true }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
