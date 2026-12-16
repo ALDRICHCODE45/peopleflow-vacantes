@@ -38,6 +38,14 @@ describe("return to origin", () => {
     fireEvent.change(input, { target: { value: "Ana Pérez" } }); fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(next));
   });
+  it("S5: completing the account (no role) lands back on the vacancy's application step", async () => {
+    const apply = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+    mocks.query.set("next", apply); mocks.create.mockResolvedValue(result("candidate"));
+    render(<CandidateEntryPage />);
+    const input = await screen.findByLabelText("Nombre completo");
+    fireEvent.change(input, { target: { value: "Ana Pérez" } }); fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(apply));
+  });
   it("entry preserves next when the session needs login again", async () => {
     mocks.query.set("next", next); mocks.session = { status: "unauthenticated", data: null };
     render(<CandidateEntryPage />);
