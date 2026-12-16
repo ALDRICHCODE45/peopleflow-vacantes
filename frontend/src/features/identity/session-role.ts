@@ -8,7 +8,8 @@ import { loadMe } from "./me-client";
  * the access token never reaches the browser. Only the role leaves this action
  * (no user data, no failure detail). Any failure is `null`, so the caller falls
  * back to its neutral signed-in state; it never throws. Invoked by a client
- * hook, not an RSC render: refreshed cookies must persist.
+ * hook and by the app root route handler (src/app/route.ts), never an RSC render:
+ * refreshed cookies must persist.
  */
 export async function loadSessionRoleAction(): Promise<"candidate" | "recruiter" | null> {
   try {

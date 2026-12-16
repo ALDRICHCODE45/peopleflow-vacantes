@@ -131,6 +131,9 @@ test("candidate: sign-up → code → login notice → sign-in → onboarding", 
   await page.getByRole("button", { name: "Crear mi cuenta de candidato" }).click();
   await page.waitForURL("**/candidato/dashboard**");
   expect(await sessionUser(page)).toMatchObject({ email });
+  // The app root sends a signed-in candidate to their panel (static-marketing-site L47).
+  await page.goto("/");
+  await page.waitForURL("**/candidato/dashboard");
   expectNoSecretInUrls(urls, [PASSWORD, code]);
 });
 
@@ -164,6 +167,9 @@ test("employer: sign-up → code → login → «Tu empresa» → dashboard", as
 
   await page.waitForURL("**/empresa/dashboard**");
   expect(await sessionUser(page)).toMatchObject({ email });
+  // The app root sends a signed-in employer to their panel (static-marketing-site L47).
+  await page.goto("/");
+  await page.waitForURL("**/empresa/dashboard");
   expectNoSecretInUrls(urls, [PASSWORD, code]);
 });
 

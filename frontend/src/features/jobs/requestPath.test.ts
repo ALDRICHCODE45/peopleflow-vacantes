@@ -455,6 +455,7 @@ describe("single application-facing request path", () => {
       "app/api/geo/countries/route.ts",
       "app/api/notificaciones/baja/route.ts",
       "app/media/sitios/[id]/route.ts",
+      "app/route.ts",
     ]);
     for (const handler of handlers) {
       expect(source(handler)).not.toMatch(/lib\/api\/(?:server|requestJson)/);
