@@ -178,10 +178,13 @@ it.each([
   expect(screen.getByRole("link", { name: action }).closest('[data-slot="empty-content"]')).not.toBeNull();
   expect(screen.getByRole("link", { name: action })).toHaveClass("bg-primary", "w-full", "sm:w-auto");
 });
-it("shows the Datos sign-in card without a form and preserves the callback URL", async () => {
+it("shows the sign-in gate without a form; «Ya tengo perfil · Ingresar» goes through the candidate login keeping the vacancy (S5)", async () => {
   vi.mocked(loadMeAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount();
-  await user().click(await screen.findByRole("button", { name: "Ingresar como candidato" }));
-  expect(signIn).toHaveBeenCalledWith("cognito", { callbackUrl: `/vacantes/${id}/postular` });
+  const login = await screen.findByRole("link", { name: "Ya tengo perfil · Ingresar" });
+  expect(login).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
+  // Never straight to Cognito: that skipped /candidato/ingresar (account completion) and the embedded sign-up.
+  expect(screen.queryByRole("button", { name: "Ingresar como candidato" })).toBeNull();
+  expect(signIn).not.toHaveBeenCalled();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 it("answers single-choice screening questions through a ChoiceList radiogroup", async () => {
@@ -191,14 +194,24 @@ it("answers single-choice screening questions through a ChoiceList radiogroup", 
   await user().click(screen.getByRole("radio", { name: "Inmediata" }));
   expect(screen.getByRole("radio", { name: "Inmediata" })).toBeChecked();
 });
-it("titles the anonymous card «Ingresa para postularte» and offers «Crear cuenta» back to the wizard", async () => {
+it("S5 gate: «Crea tu perfil para postularte» says why, and «Crear perfil y continuar» opens the SIGN-UP keeping the vacancy", async () => {
   vi.mocked(loadMeAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount();
-  expect(await screen.findByRole("heading", { name: "Ingresa para postularte" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Crea tu perfil para postularte" })).toBeVisible();
+  expect(screen.getByText("Así sigues el estado de tu postulación y reutilizas tu CV en otras vacantes. Te traemos de vuelta aquí al terminar.")).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Datos" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Ingresar como candidato" })).toBeVisible();
-  const signUp = screen.getByRole("link", { name: "Crear cuenta" });
-  expect(signUp).toHaveAttribute("href", `/candidato/ingresar?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
-  expect(signUp).toHaveClass("border-border", "w-full", "sm:w-auto");
+  const signUp = screen.getByRole("link", { name: "Crear perfil y continuar" });
+  expect(signUp).toHaveAttribute("href", `/candidato/registro?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
+  expect(signUp).toHaveClass("bg-primary", "w-full", "sm:w-auto");
+  const login = screen.getByRole("link", { name: "Ya tengo perfil · Ingresar" });
+  expect(login).toHaveClass("border-border", "w-full", "sm:w-auto");
+  expect(screen.queryByRole("link", { name: "Crear cuenta" })).toBeNull();
+});
+it("S5 gate: a careers-site application keeps its origin through sign-up and login", async () => {
+  vi.mocked(loadMeAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} });
+  render(<CandidateApplicationWizard job={{ id, title: "Backend Go", company: { name: "Acme" } }} channel="careers_site" />);
+  const next = encodeURIComponent(`/vacantes/${id}/postular?origen=sitio`);
+  expect(await screen.findByRole("link", { name: "Crear perfil y continuar" })).toHaveAttribute("href", `/candidato/registro?next=${next}`);
+  expect(screen.getByRole("link", { name: "Ya tengo perfil · Ingresar" })).toHaveAttribute("href", `/candidato/login?next=${next}`);
 });
 it("titles the pending-account card by what to do, not «Datos»", async () => {
   vi.mocked(loadMeAction).mockResolvedValue({ ok: true, data: { role: null, user: null } }); mount();
@@ -212,13 +225,14 @@ it("does not toast a success when a read retry loads the application, and clears
   expect(notifyActionResult).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success", title: "Postulación cargada" }));
   expect(dismissActionResult).toHaveBeenCalledWith("application-load");
 });
-it("blocks recruiter and unregistered identities", async () => {
+it("blocks recruiter and unregistered identities, each with a way on that keeps the vacancy", async () => {
   vi.mocked(loadMeAction).mockResolvedValue({ ok: true, data: { role: "recruiter", user: { id, full_name: "Empresa", email: "e@example.test" } } });
-  mount(); expect(await screen.findByText("Las postulaciones son para cuentas de candidato")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard");
+  mount(); expect(await screen.findByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Ir a mi panel de empresa" })).toHaveAttribute("href", "/empresa/dashboard");
   expect(loadCvsAction).not.toHaveBeenCalled();
   cleanup(); vi.mocked(loadMeAction).mockResolvedValue({ ok: true, data: { role: null, user: null } }); mount();
-  expect(await screen.findByRole("link", { name: "Completar mi cuenta de candidato" })).toHaveAttribute("href", "/candidato/ingresar");
+  expect(await screen.findByRole("link", { name: "Completar y continuar" })).toHaveAttribute("href", `/candidato/ingresar?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
+  expect(screen.getByText("Solo falta confirmar tu nombre; después sigues con Backend Go.")).toBeVisible();
 });
 it("renders readonly identity, mandatory CV, required answers, counter and exact summary/submit", async () => {
   mount(); await identityShown(); expect(within(stepCard()).getByText("Ana Pérez").tagName).toBe("DD"); expect(within(stepCard()).getByText("ana@example.test").tagName).toBe("DD"); expect(within(stepCard()).queryByRole("textbox")).toBeNull();
@@ -331,7 +345,7 @@ it("keeps written answers across unavailable CV reloads after a stale-CV rejecti
   expect(screen.getByRole("radio", { name: "Inmediata" })).toHaveAttribute("aria-checked", "true");
   expect(loadScreeningAction).toHaveBeenCalledTimes(1); expect(submitApplicationAction).toHaveBeenCalledTimes(1);
 });
-it.each(["cvs", "upload", "apply"] as const)("shows the existing company-account state on %s wrong_role", async source => {
+it.each(["cvs", "upload", "apply"] as const)("shows the S4 company-session state on %s wrong_role", async source => {
   const failure = { ok: false, reason: "wrong_role", reference: { status: 403, code: "wrong_role" } } as const;
   if (source === "cvs") vi.mocked(loadCvsAction).mockResolvedValue(failure);
   mount();
@@ -340,8 +354,8 @@ it.each(["cvs", "upload", "apply"] as const)("shows the existing company-account
     fireEvent.change(screen.getByLabelText("Subir un CV nuevo"), { target: { files: [new File(["pdf"], "cv.pdf", { type: "application/pdf" })] } });
   }
   if (source === "apply") { vi.mocked(submitApplicationAction).mockResolvedValue(failure); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" })); }
-  expect(await screen.findByRole("heading", { name: "Las postulaciones son para cuentas de candidato" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard"); expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Ir a mi panel de empresa" })).toHaveAttribute("href", "/empresa/dashboard"); expect(screen.getByRole("button", { name: "Cerrar sesión y postularme como candidato" })).toBeVisible();
 });
 it("keeps the actual vacancy and company next to the final submission, not just above long answers", async () => {
   const { container } = mount(); await toSummary();
@@ -384,7 +398,7 @@ it.each(["invalid_request", "idempotency_conflict", "invalid_idempotency_key", "
   expect(submitApplicationAction).toHaveBeenCalledTimes(1); expect(screen.getByRole("status")).toBeVisible(); expect(screen.getByRole("heading", { name: "Revisa y envía" })).toBeVisible(); expect(screen.getByText("Experiencia Go")).toBeVisible();
 });
 it("offers sign-in after a submit session expires", async () => {
-  vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount(); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" })); expect(await screen.findByRole("button", { name: "Ingresar como candidato" })).toBeVisible();
+  vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount(); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" })); expect(await screen.findByRole("link", { name: "Ya tengo perfil · Ingresar" })).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
 });
 it("maps invalid answer details and focuses first visually invalid question", async () => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "invalid_answers", reference: {}, details: [{ question_id: questionId, reason: "unknown_option" }, { question_id: id, reason: "too_long" }] });
@@ -412,10 +426,10 @@ it("sends the portal channel from /vacantes", async () => {
   await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
   expect(submitApplicationAction).toHaveBeenCalledWith(id, expect.any(String), expect.objectContaining({ channel: "portal" }));
 });
-it.each([["careers_site", `/vacantes/${id}/postular?origen=sitio`], ["portal", `/vacantes/${id}/postular`]] as const)("keeps the %s origin through sign-in back to the wizard", async (channel, callbackUrl) => {
+it.each([["careers_site", `/vacantes/${id}/postular?origen=sitio`], ["portal", `/vacantes/${id}/postular`]] as const)("keeps the %s origin through sign-in back to the wizard", async (channel, next) => {
   vi.mocked(loadMeAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} });
   render(<CandidateApplicationWizard job={{ id, title: "Backend Go", company: { name: "Acme" } }} channel={channel} />);
-  await user().click(await screen.findByRole("button", { name: "Ingresar como candidato" }));
-  expect(signIn).toHaveBeenCalledExactlyOnceWith("cognito", { callbackUrl });
+  expect(await screen.findByRole("link", { name: "Ya tengo perfil · Ingresar" })).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(next)}`);
+  expect(signIn).not.toHaveBeenCalled();
 });
 

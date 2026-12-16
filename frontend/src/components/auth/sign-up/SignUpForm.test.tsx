@@ -311,3 +311,50 @@ describe("S6f: from an invitation link", () => {
     await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith("/empresa/login"));
   });
 });
+
+describe("S5: from «Postularme» (candidate next)", () => {
+  const APPLY = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+  const NEXT = (path: string) => `${path}?next=${encodeURIComponent(APPLY)}`;
+
+  it("goes on to verify with the vacancy kept", async () => {
+    render(<SignUpForm audience="candidate" callbackUrl={APPLY} />);
+    fill();
+    submit();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith(NEXT("/candidato/verificar")));
+  });
+
+  it("an auto-confirmed account goes to «Ingresar» with the vacancy kept", async () => {
+    deps.signUp.mockResolvedValue({ ok: true, confirmed: true });
+    render(<SignUpForm audience="candidate" callbackUrl={APPLY} />);
+    fill();
+    submit();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith(NEXT("/candidato/login")));
+  });
+
+  it("the email-taken «Ingresa» and «Restablecer contraseña» links keep the vacancy", async () => {
+    deps.signUp.mockResolvedValue({ ok: false, reason: "email_taken" });
+    render(<SignUpForm audience="candidate" callbackUrl={APPLY} />);
+    fill();
+    submit();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("link", { name: "Ingresa" })).toHaveAttribute("href", NEXT("/candidato/login"));
+    expect(within(alert).getByRole("link", { name: "Restablecer contraseña" })).toHaveAttribute("href", NEXT("/candidato/recuperar"));
+  });
+
+  it.each(["https://evil.example/vacantes", "//evil.example", "/api/auth/signout", "/candidato/login"])("never carries the unsafe candidate next %j", async value => {
+    render(<SignUpForm audience="candidate" callbackUrl={value} />);
+    fill();
+    submit();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith("/candidato/verificar"));
+  });
+
+  it("an employer sign-up never takes a candidate path as its callback (employer behavior unchanged)", async () => {
+    render(<SignUpForm audience="employer" callbackUrl={APPLY} />);
+    fireEvent.change(screen.getByLabelText("Nombre completo"), { target: { value: "Ximena Ruiz" } });
+    fireEvent.change(screen.getByLabelText(/Correo/), { target: { value: "ximena@altavista.mx" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: PASSWORD } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Acepto los Términos y el Aviso de privacidad/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith("/empresa/verificar"));
+  });
+});

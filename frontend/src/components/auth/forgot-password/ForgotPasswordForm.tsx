@@ -19,7 +19,7 @@ import styles from "../login-screen.module.css";
 import { FIELD_COPY } from "../sign-in/copy";
 import { navigateTo } from "../sign-in/navigate";
 import { forgetRecoveryEmail, readRecoveryEmail, rememberPasswordResetEmail, rememberRecoveryEmail } from "../sign-in/pending-email";
-import { withCallback } from "../sign-in/return-path";
+import { withReturnPath } from "../sign-in/return-path";
 import { AUTH_PATHS, type SignInAudience } from "../sign-in/routes";
 import { PasswordRequirements } from "../sign-up/PasswordRequirements";
 import { CodeInput, emptyCode, type CodeInputHandle } from "../verify/CodeInput";
@@ -66,8 +66,8 @@ function ErrorText({ id, children }: { id: string; children: React.ReactNode }) 
  */
 export function ForgotPasswordForm({ audience, callbackUrl }: { audience: SignInAudience; callbackUrl?: string }) {
   const paths = AUTH_PATHS[audience];
-  // An employer return path (an invitation link, S6f) rides on every way back to «Ingresar».
-  const loginHref = withCallback(paths.login, callbackUrl);
+  // The audience's return path (an employer invitation, S6f; a candidate's vacancy, S5) rides on every way back to «Ingresar».
+  const loginHref = withReturnPath(audience, paths.login, callbackUrl);
   const idBase = `${audience}-recover`;
   const ids = {
     alert: `${idBase}-alert`, email: `${idBase}-email`, emailError: `${idBase}-email-error`,

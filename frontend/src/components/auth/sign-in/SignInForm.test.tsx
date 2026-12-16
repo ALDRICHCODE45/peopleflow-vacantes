@@ -521,3 +521,36 @@ describe("disabled while the session is loading", () => {
     expect(auth.signIn).not.toHaveBeenCalled();
   });
 });
+
+describe("S5: from «Postularme» (candidate returnTo)", () => {
+  const APPLY = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+  const NEXT = (path: string) => `${path}?next=${encodeURIComponent(APPLY)}`;
+  const CALLBACK = NEXT("/candidato/ingresar");
+
+  it("«¿Olvidaste tu contraseña?» keeps the vacancy", () => {
+    renderForm({ audience: "candidate", callbackUrl: CALLBACK, returnTo: APPLY });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", NEXT("/candidato/recuperar"));
+  });
+
+  it("an unconfirmed account goes to verify with the vacancy kept", async () => {
+    auth.signIn.mockResolvedValue({ ok: false, error: "not_confirmed", status: 401, url: null });
+    renderForm({ audience: "candidate", callbackUrl: CALLBACK, returnTo: APPLY });
+    fill("ximena@correo.com");
+    submit();
+    await waitFor(() => expect(auth.assign).toHaveBeenCalledExactlyOnceWith(NEXT("/candidato/verificar")));
+  });
+
+  it.each(["https://evil.example", "//evil.example", "/api/auth/signout", "/candidato/login"])("never carries the unsafe returnTo %j", value => {
+    renderForm({ audience: "candidate", callbackUrl: "/candidato/ingresar", returnTo: value });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/candidato/recuperar");
+  });
+
+  it("employer links ignore a candidate returnTo (employer behavior unchanged)", async () => {
+    auth.signIn.mockResolvedValue({ ok: false, error: "not_confirmed", status: 401, url: null });
+    renderForm({ audience: "employer", callbackUrl: "/empresa/dashboard", returnTo: APPLY });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/empresa/recuperar");
+    fill();
+    submit();
+    await waitFor(() => expect(auth.assign).toHaveBeenCalledExactlyOnceWith("/empresa/verificar"));
+  });
+});
