@@ -140,10 +140,11 @@ describe("candidate shell frame", () => {
 
 describe("candidate navigation", () => {
   it.each([true, false])("offers Vacantes as the first real destination (open=%s)", (defaultOpen) => {
-    renderShell("/vacantes/abc", defaultOpen);
+    // The board itself has no candidate frame (public-board-chrome S1): the link leads out of the candidate area to it.
+    renderShell("/candidato/dashboard", defaultOpen);
     const action = screen.getByRole("link", { name: "Vacantes" });
     expect(action).toHaveAttribute("href", "/vacantes");
-    expect(action).toHaveAttribute("data-active");
+    expect(action).not.toHaveAttribute("data-active");
     expect(action).toHaveAttribute("data-base-ui-tooltip-trigger");
     expect(document.querySelector("[data-slot='sidebar-content'] [data-slot='sidebar-menu-button']")).toBe(action);
     expect(navLinks()).toHaveLength(7);
@@ -190,6 +191,13 @@ describe("candidate navigation", () => {
     expect(isActiveCandidateDestination("/candidato/cvs", "/candidato/cvs/")).toBe(true);
     expect(isActiveCandidateDestination("/candidato/perfil", "/candidato/perfiles")).toBe(false);
     expect(isActiveCandidateDestination("/candidato/perfil", null)).toBe(false);
+  });
+
+  it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular"])("%s renders without the candidate frame (public-board-chrome S1)", (pathname) => {
+    pathnameMock.mockReturnValue(pathname); stubBrowserApis(1280);
+    render(<CandidateShell><p>contenido de la ruta</p></CandidateShell>);
+    expect(document.querySelector("[data-slot=sidebar-wrapper], [data-slot=sidebar]")).toBeNull();
+    expect(document.querySelector("[data-pf-public-board]")).not.toBeNull();
   });
 
   it.each([
