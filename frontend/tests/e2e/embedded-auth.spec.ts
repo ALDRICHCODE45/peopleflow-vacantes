@@ -162,7 +162,10 @@ test("employer: sign-up → code → login → «Tu empresa» → dashboard", as
   await expectFloatingLines(page);
   await page.getByLabel("Nombre comercial").fill("Andamios del Norte");
   await page.getByLabel("RFC").fill("ADN200101AB1");
-  await page.getByLabel("Industria").selectOption("tecnologia");
+  const industry = page.getByRole("combobox", { name: "Industria", exact: true });
+  await industry.click();
+  await page.getByRole("option", { name: "Tecnología", exact: true }).click();
+  await expect(industry).toHaveValue("Tecnología");
   await page.getByRole("button", { name: "Crear empresa" }).click();
 
   await page.waitForURL("**/empresa/dashboard**");
