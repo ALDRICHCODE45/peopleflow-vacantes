@@ -1,0 +1,177 @@
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import type { IdentityState } from "@/features/identity/identity-session";
+import type { Lifecycle, LifecycleAction } from "@/features/vacancy-lifecycle/model";
+
+const { session, getLifecycleAction, signOut } = vi.hoisted(() => ({
+  session: { current: { status: "loading" } as Partial<IdentityState> },
+  getLifecycleAction: vi.fn(),
+  signOut: vi.fn<(url: string) => Promise<void>>(async () => {}),
+}));
+vi.mock("@/features/identity/identity-session", () => ({ useIdentity: () => session.current }));
+vi.mock("@/features/vacancy-lifecycle/actions", () => ({ getLifecycleAction, transitionLifecycleAction: vi.fn() }));
+vi.mock("@/features/candidate-applications/actions", () => ({ loadApplicationsAction: vi.fn(() => new Promise(() => {})) }));
+vi.mock("@/features/saved-vacancies/actions", () => ({ loadSavedJobIdsAction: vi.fn(() => new Promise(() => {})), saveJobAction: vi.fn(), removeSavedJobAction: vi.fn() }));
+vi.mock("@/lib/audit/sign-out", () => ({ signOutWithAudit: signOut }));
+// Base UI positioning cannot settle in jsdom (design rules §13.7); the real menu runs in tests/e2e/public-board-chrome.spec.ts.
+vi.mock("@/components/ui/dropdown-menu", async () => (await import("@/components/data-table/test-menu")).menuDouble);
+// The confirmation dialog is the panel's own (features/vacancy-lifecycle); here only its hand-off is observed.
+vi.mock("@/features/vacancy-lifecycle/ui/lifecycle-action-dialog", () => ({
+  LifecycleActionDialog: ({ action, snapshot, open }: { action: string; snapshot: { etag: string }; open: boolean }) => open ? <div role="dialog" aria-label={`dialog:${action}`} data-etag={snapshot.etag} /> : null,
+}));
+import { legacyDetail, vacancyDetail } from "../api/public-fixtures";
+import type { PublicJobDetail } from "../types";
+import { PublicJobDetailView } from "./PublicJobDetailView";
+import { MobileApplyBar } from "../related/ui";
+
+const id = vacancyDetail.id;
+const title = vacancyDetail.title;
+const user = { id: "user-1", full_name: "Mariana Ortiz", email: "mariana@example.test" };
+// A fresh account per test: the per-account permission cache never leaks a read between tests.
+let account = 0;
+const as = (role: "candidate" | "recruiter" | null) => {
+  session.current = { status: "ready", result: { ok: true, data: role === null ? { role: null, user: null } : { role, user: { ...user, id: `user-${++account}` } } } } as Partial<IdentityState>;
+};
+function lifecycle(allowed: LifecycleAction[]): { ok: true; data: Lifecycle; etag: string } {
+  return { ok: true, etag: `"vl-${id}-v3"`, data: { publication: "published", process: "active", version: "3", published_at: "2026-12-01T12:00:00Z", paused_at: null, closed_at: null, close_reason: null, close_reason_note: null, process_finished_at: null, allowed_actions: allowed } };
+}
+const failure = (reason: string, status?: number) => ({ ok: false, reason, message: "x", reference: status ? { status } : {} });
+function detail(job: PublicJobDetail = vacancyDetail as PublicJobDetail) {
+  return render(<><PublicJobDetailView job={job} /><MobileApplyBar job={job} /></>);
+}
+const hero = () => screen.getByRole("article").querySelector("[data-slot=card-header]") as HTMLElement;
+const aside = () => screen.getByRole("complementary", { name: "Compensación y postulación" });
+const ownerVerbs = () => ({
+  edit: screen.queryByRole("link", { name: `Editar vacante ${title}` }),
+  more: screen.queryByRole("button", { name: `Más acciones para ${title}` }),
+  applicants: screen.queryAllByRole("link", { name: "Ver postulantes" }),
+});
+
+beforeEach(() => { getLifecycleAction.mockReset(); signOut.mockClear(); session.current = { status: "loading" }; });
+afterEach(cleanup);
+
+describe("S2 owner actions on the detail", () => {
+  it("lifecycle 200: «Editar vacante» and «⋯» in the title row, «Ver postulantes» in place of «Postularme», one read", async () => {
+    as("recruiter"); getLifecycleAction.mockResolvedValue(lifecycle(["pause", "close"]));
+    detail();
+    const edit = await within(hero()).findByRole("link", { name: `Editar vacante ${title}` });
+    expect(edit).toHaveTextContent("Editar vacante");
+    expect(edit).toHaveAttribute("href", `/empresa/vacantes/borradores/${id}`);
+    expect(within(hero()).getByRole("button", { name: `Más acciones para ${title}` })).toHaveAttribute("aria-haspopup", "menu");
+    const applicants = within(aside()).getByRole("link", { name: "Ver postulantes" });
+    expect(applicants).toHaveAttribute("href", `/empresa/vacantes/${id}/pipeline`);
+    expect(within(screen.getByRole("region", { name: "Postulación móvil" })).getByRole("link", { name: "Ver postulantes" })).toHaveAttribute("href", `/empresa/vacantes/${id}/pipeline`);
+    expect(screen.queryByRole("link", { name: /Postularme/ })).toBeNull();
+    expect(screen.queryByText("Tu sesión es de empresa")).toBeNull();
+    // The title row, the side card and the phone bar share one permission read.
+    expect(getLifecycleAction).toHaveBeenCalledTimes(1);
+    expect(getLifecycleAction).toHaveBeenCalledWith(id);
+  });
+
+  it.each([
+    [["pause", "close"], ["Pausar publicación", "Abrir en mi panel"]],
+    [["resume", "close"], ["Reanudar publicación", "Abrir en mi panel"]],
+    [["close"], ["Abrir en mi panel"]],
+    [[], ["Abrir en mi panel"]],
+  ] as const)("«⋯» offers Pausar/Reanudar only from allowed_actions %j, never «Duplicar vacante»", async (allowed, items) => {
+    as("recruiter"); getLifecycleAction.mockResolvedValue(lifecycle([...allowed]));
+    detail();
+    fireEvent.click(await screen.findByRole("button", { name: `Más acciones para ${title}` }));
+    const menu = await screen.findByRole("menu");
+    await waitFor(() => expect(within(menu).getAllByRole("menuitem").map(item => item.textContent)).toEqual(items));
+    expect(within(menu).getByRole("menuitem", { name: "Abrir en mi panel" })).toHaveAttribute("href", `/empresa/vacantes/${id}/pipeline`);
+    expect(document.body).not.toHaveTextContent("Duplicar");
+  });
+
+  it("opening «⋯» reads the lifecycle again (no local transition table) and «Pausar publicación» hands that snapshot to the panel's dialog", async () => {
+    as("recruiter"); getLifecycleAction.mockResolvedValue(lifecycle(["pause"]));
+    detail();
+    fireEvent.click(await screen.findByRole("button", { name: `Más acciones para ${title}` }));
+    await waitFor(() => expect(getLifecycleAction).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Pausar publicación" }));
+    const dialog = await screen.findByRole("dialog", { name: "dialog:pause" });
+    expect(dialog).toHaveAttribute("data-etag", `"vl-${id}-v3"`);
+  });
+
+  it.each([
+    ["404", () => Promise.resolve(failure("not_found", 404))],
+    ["403", () => Promise.resolve(failure("forbidden", 403))],
+    ["team_access_ended", () => Promise.resolve(failure("forbidden", 403))],
+    ["a server error", () => Promise.resolve(failure("server_error", 500))],
+    ["a thrown action", () => Promise.reject(new Error("network"))],
+  ])("lifecycle %s: nothing extra in the title row and no «Ver postulantes»", async (_, outcome) => {
+    as("recruiter"); getLifecycleAction.mockImplementation(outcome);
+    detail();
+    await within(aside()).findByText("Tu sesión es de empresa");
+    const verbs = ownerVerbs();
+    expect(verbs.edit).toBeNull(); expect(verbs.more).toBeNull(); expect(verbs.applicants).toHaveLength(0);
+    expect(hero().querySelector("[data-owner-actions]")).toBeNull();
+  });
+
+  it("a legacy item is never asked about and gets nothing extra", () => {
+    as("recruiter");
+    detail(legacyDetail as PublicJobDetail);
+    expect(getLifecycleAction).not.toHaveBeenCalled();
+    const verbs = ownerVerbs();
+    expect(verbs.edit).toBeNull(); expect(verbs.more).toBeNull(); expect(verbs.applicants).toHaveLength(0);
+  });
+
+  it.each([
+    ["a visitor", () => { session.current = { status: "unauthenticated" }; }],
+    ["a candidate", () => as("candidate")],
+    ["an account without a role", () => as(null)],
+    ["an unresolved session", () => { session.current = { status: "loading" }; }],
+  ])("%s: no permission read, no owner verbs, «Postularme» kept", (_, arrange) => {
+    arrange();
+    detail();
+    expect(getLifecycleAction).not.toHaveBeenCalled();
+    const verbs = ownerVerbs();
+    expect(verbs.edit).toBeNull(); expect(verbs.more).toBeNull(); expect(verbs.applicants).toHaveLength(0);
+    expect(within(aside()).getByRole("link", { name: /Postularme/ })).toHaveAttribute("href", `/vacantes/${id}/postular`);
+  });
+
+  it("while the permission resolves the title row and both apply slots hold their place, then fill without a swap of «Postularme»", async () => {
+    as("recruiter");
+    let resolve!: (value: unknown) => void;
+    getLifecycleAction.mockReturnValue(new Promise(done => { resolve = done; }));
+    detail();
+    const slot = hero().querySelector("[data-owner-actions]") as HTMLElement;
+    expect(slot).toHaveAttribute("aria-busy", "true");
+    // Same footprint as the final pair: a 40 px «Editar vacante» and a 40 px «⋯».
+    expect(Array.from(slot.querySelectorAll("[data-slot=skeleton]")).map(node => node.className)).toEqual([expect.stringContaining("h-10"), expect.stringContaining("size-10")]);
+    const placeholders = screen.getAllByTestId("apply-slot-pending");
+    expect(placeholders).toHaveLength(2);
+    placeholders.forEach(node => expect(node).toHaveClass("h-12"));
+    expect(screen.queryByRole("link", { name: /Postularme/ })).toBeNull();
+    expect(screen.queryByText("Tu sesión es de empresa")).toBeNull();
+    await act(async () => resolve(lifecycle(["pause"])));
+    await waitFor(() => expect(slot).not.toHaveAttribute("aria-busy"));
+    expect(hero().querySelector("[data-owner-actions]")).toBe(slot);
+    expect(screen.queryAllByTestId("apply-slot-pending")).toHaveLength(0);
+    expect(within(slot).getByRole("link", { name: `Editar vacante ${title}` })).toBeVisible();
+  });
+
+  it("the preview never asks for permissions", () => {
+    as("recruiter");
+    render(<PublicJobDetailView job={{ ...vacancyDetail, company: null } as never} preview />);
+    expect(getLifecycleAction).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-owner-actions]")).toBeNull();
+  });
+});
+
+describe("S4 recruiter on another company's vacancy", () => {
+  it("the side card explains the company session, logs out keeping the vacancy, and leads to the panel; the phone bar steps aside", async () => {
+    as("recruiter"); getLifecycleAction.mockResolvedValue(failure("not_found", 404));
+    detail();
+    const card = aside();
+    expect(await within(card).findByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+    expect(card).toHaveTextContent("Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede postularse a vacantes.");
+    expect(within(card).getByRole("link", { name: "Ir a mi panel de empresa" })).toHaveAttribute("href", "/empresa/dashboard");
+    expect(screen.queryByRole("link", { name: /Postularme/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Postulación móvil" })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Cerrar sesión y postularme como candidato" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith(`/candidato/login?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`));
+  });
+});

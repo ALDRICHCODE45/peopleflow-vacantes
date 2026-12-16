@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { legacyDetail, listItem, vacancyDetail } from "../api/public-fixtures";
 import { PublicJobDetailView } from "../components/PublicJobDetailView";
@@ -7,6 +7,8 @@ import { CompanySection, CompanySkeleton, SimilarSection, SimilarSkeleton, Relat
 import type { RelatedCompany, RelatedResult } from "./read";
 import type { PublicJobItem } from "../types";
 const identity = vi.hoisted(() => ({ role: "candidate" }));
+// The recruiter's permission read (S2): a vacancy of another company answers 404.
+vi.mock("@/features/vacancy-lifecycle/actions", () => ({ getLifecycleAction: vi.fn(async () => ({ ok: false, reason: "not_found", message: "x", reference: { status: 404 } })), transitionLifecycleAction: vi.fn() }));
 vi.mock("@/features/identity/identity-session", () => ({ useIdentity: () => ({ status: "authenticated", result: { ok: true, data: { role: identity.role } } }) }));
 afterEach(() => { cleanup(); identity.role = "candidate"; });
 const company: RelatedCompany = { ...vacancyDetail.company, description: null, careersHref: null, sector: null, size: null };
@@ -131,10 +133,10 @@ describe("detail exploration", () => {
     expect(bar).not.toHaveTextContent(/MXN|Salario no publicado|30,000/);
     expect(within(bar).getByRole("link", { name: "Postularme" })).toHaveAttribute("href", `/vacantes/${vacancyDetail.id}/postular`);
   });
-  it("shows the company session note instead of an apply link", () => {
+  it("a recruiter on another company's vacancy gets no phone bar (the side card carries the S4 notice) and never «Postularme»", async () => {
     identity.role = "recruiter";
     render(<MobileApplyBar job={vacancyDetail} />);
-    expect(screen.getByText("Las postulaciones son para cuentas de candidato")).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Postulación móvil" })).toBeNull());
     expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
   });
   it("has no mobile bar for legacy rows or preview", () => {

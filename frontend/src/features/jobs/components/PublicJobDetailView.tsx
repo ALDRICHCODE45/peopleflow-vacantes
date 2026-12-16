@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { DraftRichDescriptionContent } from "../drafts/ui/draft-rich-description";
 import { PublicApplyLink } from "./public-apply-link";
+import { PublicOwnerActions } from "./public-owner-actions";
 import { formatPublishedDate } from "../formatters";
 import type { PublicJobDetail } from "../types";
 import type { DraftPublicDetail } from "./public-detail-presentation";
@@ -46,11 +47,13 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
   return <article data-slot="public-job-detail" className="flex w-full flex-col gap-6">
     {companyLoading && <span role="status" className="sr-only">Cargando empresa</span>}
     <Card className={PUBLIC_DETAIL_HERO}>
-      <CardHeader className={hasCompanySlot ? PUBLIC_DETAIL_HEADER : undefined}>
+      {/* The owner verbs' third column exists only while their slot is in the DOM (S2): every other viewer keeps the full title width. */}
+      <CardHeader className={cn(hasCompanySlot && PUBLIC_DETAIL_HEADER, hasCompanySlot && "sm:has-[[data-owner-actions]]:grid-cols-[4rem_minmax(0,1fr)_auto]")}>
         {hasCompanySlot && <div className="col-start-1 row-span-3 row-start-1">{companyLoading ? <Skeleton aria-hidden="true" className="size-16 rounded-2xl" /> : company && <PublicCompanyAvatar company={company} detail />}</div>}
         {hasCompanySlot && <CardDescription className="col-start-2 row-start-1">{companyLoading ? <Skeleton aria-hidden="true" className="h-5 w-36 max-w-full" /> : company?.name}</CardDescription>}
         <CardTitle className={cn("min-w-0", hasCompanySlot && "col-start-2 row-start-2")}><h1 className="font-heading text-2xl font-semibold tracking-tight text-balance break-words sm:text-4xl">{job.title}</h1></CardTitle>
         <div className={cn("flex min-w-0 flex-wrap gap-2", hasCompanySlot && "col-start-2 row-start-3")}>{publicJobHeroFacts(job).map(({ key, value, Icon }) => <Badge key={key} variant="secondary">{key === "work_mode" && <Icon aria-hidden="true" />}{value}</Badge>)}</div>
+        {!preview && job.source === "vacancy" && <PublicOwnerActions jobId={job.id} title={job.title} className={hasCompanySlot ? "col-span-full row-start-4 mt-2 sm:col-span-1 sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:mt-0 sm:self-start" : "mt-2"} />}
       </CardHeader>
       {!preview && job.published_at && <CardContent><p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDaysIcon aria-hidden="true" className="size-4 shrink-0" /><span>Publicada el <time dateTime={job.published_at}>{formatPublishedDate(job.published_at)}</time></span></p></CardContent>}
     </Card>
