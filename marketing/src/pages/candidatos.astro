@@ -1,0 +1,122 @@
+---
+/**
+ * `/candidatos` — Buscar empleo, con registro (L12, L39). Artboard 02: hero (stage + stats + cross-link to /talento),
+ * «Vacantes abiertas» (T6d, OpenJobs), closing whose last node is «Explorar vacantes» and whose alt strip offers
+ * Talento PeopleFlow. Copy: vacantes inventory (candidate variant).
+ */
+import AltLine from '../components/AltLine.astro';
+import ClosingCta from '../components/ClosingCta.astro';
+import OpenJobs from '../components/OpenJobs.astro';
+import PageHero from '../components/PageHero.astro';
+import PipelineStage from '../components/PipelineStage.astro';
+import PreviewCard from '../components/PreviewCard.astro';
+import StatsStrip from '../components/StatsStrip.astro';
+import { config } from '../config';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { appHref } from '../lib/nav';
+import { STATE, type StageNode } from '../lib/stage';
+
+const title = 'Tu siguiente paso profesional | PeopleFlow';
+const description =
+  'Explora vacantes, conoce a las empresas y da tu siguiente paso profesional con PeopleFlow.';
+
+const explore = { label: 'Explorar vacantes', href: appHref(config.appUrl, '/vacantes') };
+const signIn = { label: 'Ingresar a mi perfil', href: appHref(config.appUrl, '/candidato/login') };
+// State (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal.
+const { done, current, pending, tint, tintSoft } = STATE;
+const stage: [StageNode, StageNode, StageNode, StageNode] = [
+  { title: 'Explora', foot: 'A tu manera', count: '01', color: done, avatars: [tint, tintSoft] },
+  { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: current, tone: 'cy', avatars: [tint] },
+  { title: 'En revisión', foot: 'Conoce la etapa', count: '03', color: pending, avatars: [tintSoft] },
+  { title: 'Próximo paso', foot: 'Continúa tu camino', count: '04', color: pending, avatars: [tintSoft] },
+];
+---
+
+<BaseLayout page="candidatos" title={title} description={description}>
+  <PageHero
+    id="candidatos-title"
+    audience="candidate"
+    eyebrow="Buscar empleo · Con registro"
+    lead="Encuentra oportunidades, presenta lo que sabes hacer y sigue tus postulaciones. Tu búsqueda y tu siguiente paso profesional, en un mismo lugar."
+    primary={explore}
+    secondary={signIn}
+  >
+    <Fragment slot="title">Explora. Postúlate. <span class="hl">Avanza.</span></Fragment>
+    <AltLine slot="alt" href="/talento" title="¿No quieres crear una cuenta?">
+      Deja tu CV en Talento PeopleFlow, sin registro, y podrán contactarte cuando aparezca una vacante para tu perfil.
+    </AltLine>
+    <PipelineStage
+      slot="stage"
+      nodes={stage}
+      label="Vista ilustrativa de las etapas de una postulación: Explora, Postúlate, En revisión, Próximo paso"
+    />
+    <StatsStrip
+      slot="stats"
+      label="Tu búsqueda en PeopleFlow"
+      stats={[
+        { value: 'Explora', label: 'oportunidades a tu manera' },
+        { value: 'Postúlate', label: 'con tu experiencia al frente' },
+        { value: 'Avanza', label: 'con tus procesos en un solo lugar' },
+      ]}
+    />
+  </PageHero>
+
+  <OpenJobs />
+
+  <ClosingCta
+    id="cta-candidatos-title"
+    eyebrow="Buscar empleo · Con registro"
+    lead="Empieza por explorar. Cuando encuentres una oportunidad que te interese, conoce los detalles y muestra lo que puedes aportar."
+    proofs={[
+      { title: 'Filtros para enfocar tu búsqueda.', text: 'Modalidad y requisitos a primera vista.' },
+      { title: 'Conoce a tu próximo equipo.', text: 'Un espacio para conocer a cada empresa antes de postularte.' },
+      { title: 'Tus postulaciones, a la vista.', text: 'Consulta la etapa de cada proceso desde tu perfil.' },
+    ]}
+    steps={[
+      { title: 'Explora', foot: 'A tu manera', count: '01', color: pending },
+      { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: pending },
+      { title: 'Sigue tu proceso', foot: 'Conoce la etapa', count: '03', color: pending },
+    ]}
+    kick="Empieza aquí"
+    primary={explore}
+    alt={{
+      title: '¿No quieres crear una cuenta?',
+      text: 'Deja tu CV en Talento PeopleFlow, sin registro: podrán contactarte cuando aparezca una vacante para tu perfil.',
+      links: [{ label: 'Conocer Talento PeopleFlow', href: '/talento' }],
+    }}
+  >
+    <Fragment slot="title">Tu siguiente paso empieza aquí.</Fragment>
+    <PreviewCard
+      slot="preview"
+      label="Vista ilustrativa de tus postulaciones"
+      heading="Tus postulaciones"
+      rows={[
+        {
+          lead: { kind: 'avatar', initials: 'AA', color: STATE.avatar },
+          title: 'Auxiliar de almacén',
+          sub: 'Empresa de ejemplo · León, Gto.',
+          end: { kind: 'chip', text: 'En revisión', tone: 'cyan' },
+        },
+        {
+          lead: { kind: 'avatar', initials: 'EC', color: STATE.avatar },
+          title: 'Ejecutiva de atención',
+          sub: 'Empresa de ejemplo · Guadalajara',
+          end: { kind: 'chip', text: 'Postulada' },
+        },
+        {
+          lead: { kind: 'avatar', initials: 'DB', color: STATE.avatar },
+          title: 'Desarrollador backend',
+          sub: 'Empresa de ejemplo · Remoto',
+          end: { kind: 'chip', text: 'Próximo paso', tone: 'brand' },
+        },
+      ]}
+    />
+    <a slot="secondary" class="btn btn-ghost btn-sm cta-secondary" href={signIn.href}>{signIn.label}</a>
+  </ClosingCta>
+</BaseLayout>
+
+<style>
+  .cta-secondary {
+    width: 100%;
+  }
+</style>

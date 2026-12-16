@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "g00dfbs1",
+      "file": "02-busca-empleo-se-divide.html",
+      "selector": "body > main",
+      "excerpt": "nav Cápsula flotante compartida · «Para empresas · Busca empleo ▾» · panel de dos opciones abierto (en / ) Para empresas Busca empleo CON TU CUENTA Buscar empleo Tú eliges la vacante: explora, postúlate y sigue la etapa de cada proceso desde tu perfil. EXPLORA → POSTÚLATE → SIGUE TU PROCESO Ver vaca",
+      "comment": "Me convence mas este tipo de diseno, el navbar esta muy bien, pero las opciones que aparecen al presionar \"Busca empleo\" no me gustan, tienen badges, ocupan mucho espacio, tienen enlaces, tienen un diagrama, eso parece un espectaculo de querer llamar la atencion\" lo puedes ver? lo haria mucho mas simple, tal vez solo con el titulo y una breve descripcion. Y tambien algo importante, no me gusta que en la pagina /para empresas o la pagina raiz que es para empresas, hagas referencia a encontrar empleo para candidatos, no los juntes, no juntes las explicaciones, lo cual, dejaria a la ruta para empresas un poco muy pobre de contenido, como esta ahora en el diseno real me gusta (el contenido, el diseno que propones aqui me gusta), me sigues?",
+      "createdAt": "2026-12-14T22:18:07.301Z",
+      "status": "resolved",
+      "sentAt": "2026-12-14T22:18:07.345Z",
+      "resolvedAt": "2026-12-14T22:25:01.333Z",
+      "screenshot": ".screenshots/g00dfbs1.png",
+      "resolution": "Panel «Busca empleo» reducido a dos opciones (título + una línea, sin badges, diagrama ni enlaces extra); / habla solo a empresas con todo el contenido actual (hero, dos sistemas, bento, tablero, cierre) en estilo v2."
+    }
+  ]
+}

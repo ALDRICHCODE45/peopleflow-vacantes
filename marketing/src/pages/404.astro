@@ -1,0 +1,93 @@
+---
+/**
+ * Branded 404 (T6e). Built as dist/404.html; CloudFront serves it for missing paths (custom error response, T7).
+ * Same shell and hero language as the three pages; nothing in the nav is current; the visual offers the three doors
+ * with the nav's own titles and lines. Always noindex, no canonical.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import { config } from '../config';
+import { buildNav } from '../lib/nav';
+
+const title = 'Página no encontrada · PeopleFlow';
+const description = 'Esta página no existe. Vuelve al inicio de PeopleFlow o elige a dónde quieres ir.';
+const nav = buildNav(null, config);
+const doors = [
+  { href: '/', title: 'Para empresas', description: 'Publica vacantes, recibe postulaciones y contrata.' },
+  ...nav.jobs.options.map(({ href, title, description }) => ({ href, title, description })),
+];
+---
+
+<BaseLayout page={null} title={title} description={description} notFound>
+  <PageHero
+    id="notfound-title"
+    audience="employer"
+    eyebrow="Error 404"
+    lead="Puede que el enlace esté mal escrito o que la página se haya movido. Elige a dónde quieres ir."
+    primary={{ label: 'Ir al inicio', href: '/' }}
+  >
+    <Fragment slot="title">Esta página <span class="hl">no existe.</span></Fragment>
+    <nav slot="stage" class="doors" aria-label="Páginas de PeopleFlow">
+      <ul role="list">
+        {
+          doors.map((door) => (
+            <li>
+              <a class="door" href={door.href}>
+                <b>{door.title}</b>
+                <span>{door.description}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </PageHero>
+</BaseLayout>
+
+<style>
+  .doors ul {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .door {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: 18px 52px 18px 20px;
+    border: 1px solid rgb(var(--pf-line));
+    border-radius: var(--r-2xl);
+    background: rgb(var(--pf-surface) / 0.88);
+    color: rgb(var(--pf-ink));
+    text-decoration: none;
+  }
+
+  .door b {
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .door span {
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgb(var(--pf-muted));
+  }
+
+  .door svg {
+    position: absolute;
+    top: 50%;
+    right: 20px;
+    width: 18px;
+    height: 18px;
+    translate: 0 -50%;
+    color: var(--pf-text-brand);
+  }
+
+  .door:hover {
+    border-color: rgb(var(--pf-tint) / 0.6);
+  }
+</style>

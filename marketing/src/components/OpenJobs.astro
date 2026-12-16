@@ -1,0 +1,83 @@
+---
+/**
+ * «Vacantes abiertas» (T6d; talento inventory §3; artboard 02 `.jobs`). Up to 10 cards from the build-time
+ * `GET /v2/jobs?limit=10` (src/lib/jobs.ts; L2, L5): title, company (logo only from https), location, modality,
+ * public salary and publication date; each card is a plain link to the vacancy detail on the app, plus
+ * «Ver todas las vacantes». With 0 jobs or a failed fetch nothing is rendered, so the next section moves up without
+ * a gap. Data is baked at build time; a scheduled rebuild keeps it fresh (README «Vacantes abiertas»).
+ * Grid: 3 columns from 1024 px, 2 from 640 px, 1 below. Glassy cards with one tinted-neutral border.
+ * Styles: src/styles/open-jobs.css, linked only when the section renders.
+ */
+import { config } from '../config';
+import { getOpenJobs } from '../lib/jobs';
+import { appHref } from '../lib/nav';
+import openJobsCss from '../styles/open-jobs.css?url';
+
+const jobs = await getOpenJobs(config.apiUrl, config.appUrl, { memoize: !import.meta.env.DEV });
+const allJobs = appHref(config.appUrl, '/vacantes');
+---
+
+{jobs.length > 0 && (
+  <section class="section jobs-sec" id="vacantes-abiertas" aria-labelledby="vacantes-title">
+    <link rel="stylesheet" href={openJobsCss} />
+    <div class="container">
+      <div class="sec-head">
+        <p class="eyebrow">Vacantes abiertas</p>
+        <h2 class="display h2" id="vacantes-title">Empleos que te están esperando</h2>
+        <p class="lead">Algunas vacantes publicadas en PeopleFlow. Elige una y postúlate.</p>
+      </div>
+
+      <ul class="jobs" role="list">
+        {jobs.map((job) => (
+          <li>
+            <a
+              class="job"
+              href={job.href}
+              aria-labelledby={`job-${job.id}-t`}
+              aria-describedby={`job-${job.id}-d`}
+            >
+              <span class="job-co">
+                {job.logoUrl ? (
+                  <img
+                    class="job-logo"
+                    src={job.logoUrl}
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                ) : (
+                  <span class="job-logo job-initials" aria-hidden="true">{job.initials}</span>
+                )}
+              </span>
+              <h3 id={`job-${job.id}-t`}>{job.title}</h3>
+              <span class="job-body" id={`job-${job.id}-d`}>
+                <span class="job-company">{job.company}</span>
+                {job.location && (
+                  <span class="job-loc">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>
+                    {job.location}
+                  </span>
+                )}
+                <span class="job-tags"><span class="chip">{job.modality}</span></span>
+                {job.salary && <span class="job-sal">{job.salary}</span>}
+                <span class="job-date"><time datetime={job.publishedAt}>{job.published}</time></span>
+              </span>
+              <svg class="job-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <p class="jobs-all">
+        <a class="btn btn-ghost" href={allJobs}>
+          Ver todas las vacantes
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        </a>
+      </p>
+    </div>
+
+  </section>
+)}

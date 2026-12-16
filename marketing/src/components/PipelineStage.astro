@@ -1,0 +1,156 @@
+---
+/**
+ * Hero node stage (EmployerLanding.tsx PipelineStage, 580×420): node 1 → node 2 (current) → branches to nodes 3
+ * and 4 (`branch`), or → node 3 → node 4 in a chain (`chain`, /talento). Colour = state (design/system.md
+ * «Presupuesto de color»): each node's dot colour comes from the page (done violet, current cyan, pending violet
+ * tonal, real success green); node 2 is the current one (cyan border, no glow). Connectors: still tinted dashes. From 768 px down it becomes the vertical stepper with the same nodes and current step.
+ * No visible illustrative tag or caption (L36–L37): the figure and the stepper carry the same accessible label; only
+ * one is displayed at a time.
+ */
+import type { StageNode } from '../lib/stage';
+
+interface Props {
+  nodes: [StageNode, StageNode, StageNode, StageNode];
+  /** Accessible description of the illustrative data. */
+  label: string;
+  layout?: 'branch' | 'chain';
+}
+
+const { nodes, label, layout = 'branch' } = Astro.props;
+const paths =
+  layout === 'branch'
+    ? ['M170 210 H205', 'M375 210 C 398 210, 410 160, 410 108', 'M375 210 C 398 210, 410 262, 410 312']
+    : ['M170 210 H205', 'M375 210 C 398 210, 410 160, 410 108', 'M495 160 V 276'];
+const positions = [
+  { left: 0, top: 171 },
+  { left: 205, top: 171 },
+  { left: 410, top: 66 },
+  { left: 410, top: 276 },
+];
+---
+
+<figure class="stage-card" aria-label={label}>
+  <div class="canvas-grid" aria-hidden="true"></div>
+  <div class="floaty stage-wrap">
+    <div class="stage" aria-hidden="true">
+      <svg viewBox="0 0 580 420" fill="none">
+        {paths.map((d) => <path class="rail-dash" d={d} stroke-width="2" stroke-dasharray="6 8" opacity=".6" />)}
+      </svg>
+      {
+        nodes.map((node, index) => (
+          <div
+            class:list={['node', 'stage-node', { active: index === 1 }]}
+            style={`left:${positions[index]?.left}px;top:${positions[index]?.top}px`}
+          >
+            <div class="node-head">
+              <span class="node-title">
+                <span class="dot" style={`--c:${node.color}`} />
+                {node.title}
+              </span>
+              <span class:list={['count', node.tone]}>{node.count}</span>
+            </div>
+            <div class="node-foot">
+              {node.avatars && (
+                <span class="avs">
+                  {node.avatars.map((color) => (
+                    <i style={`--c:${color}`} />
+                  ))}
+                </span>
+              )}
+              {node.foot}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</figure>
+
+<ol class="stepper stage-stepper" aria-label={label}>
+  {
+    nodes.map((node, index) => (
+      <li class:list={{ on: index === 1 }}>
+        <span class="ring" style={`--c:${node.color}`} aria-hidden="true">
+          <i />
+        </span>
+        <span>
+          <b>{node.title}</b>
+          <small>{node.foot}</small>
+        </span>
+        <span class:list={['count', node.tone]}>{node.count}</span>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .stage-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-height: 540px;
+    padding: 32px 24px;
+    overflow: hidden;
+    border-radius: var(--r-3xl);
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface) / 0.4);
+  }
+
+  :global([data-theme='light']) .stage-card {
+    background: rgb(var(--pf-surface) / 0.7);
+  }
+
+  .stage-wrap {
+    width: 100%;
+  }
+
+  .stage {
+    position: relative;
+    width: 580px;
+    height: 420px;
+    margin: 0 auto;
+  }
+
+  .stage > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .stage-node {
+    position: absolute;
+    width: 170px;
+    padding: 12px;
+  }
+
+  .stage-node :global(.node-title) {
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  .rail-dash {
+    stroke: rgb(var(--pf-tint));
+  }
+
+  .stage-node :global(.dot) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .stage-stepper {
+    display: none;
+  }
+
+  @media (max-width: 767.98px) {
+    .stage-card {
+      display: none;
+    }
+
+    .stage-stepper {
+      display: block;
+    }
+  }
+</style>

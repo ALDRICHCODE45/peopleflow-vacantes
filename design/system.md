@@ -292,6 +292,46 @@ Recipes over existing tokens (no new hue) for the public vacancy detail, the wor
   46 %, transparent 72 %)`; `.pf-dot-grid` = 1 px `--primary` dots at `--pf-grid-dot-alpha`, `34px` grid, masked by
   `radial-gradient(74% 56% at 50% 0%, … 28%, transparent 78%)`. Both static.
 
+## Presupuesto de color (sitio de marketing)
+
+Adopted 2026-12-15 (`odd/tasks/static-marketing-site.md` L32: the user found the `/talento` closing «saturado de morado,
+verde, azul […] en TODOOS lados» and asked for balance). Refined 2026-12-15 (L34: the first pass left mocks and icons
+«en blanco y negro»): colour is placed with intent, never pure grayscale. Approved on `/talento` (L36) and rolled out
+as the site default (L37): every page, the shared header, footer and mobile menu; no per-page opt-in. Implementation:
+`marketing/src/styles/tokens.css` (`--pf-tint`, `--pf-tonal-fill`, `--pf-tonal-glyph`, `--pf-pending`,
+`--pf-avatar`, `--pf-avatar-success`; `--pf-cyan` and `--pf-grass` keep their hue for «current» and «success» only),
+`primitives.css`, the components, and `STATE` in `marketing/src/lib/stage.ts` for node dots and mock people; guarded
+site-wide by `marketing/src/lib/palette.test.ts`. The header's current-path tag («SIN REGISTRO» / «CON TU CUENTA») is
+a tinted neutral; its primary CTA stays violet. Mocks carry no visible illustrative tag or caption (L36–L37); their
+accessible labels say they are examples.
+
+1. **Neutrales teñidos (nunca gris puro).** Text, labels and eyebrows, counts, connectors, rails, borders and chips use
+   neutrals that lean toward the brand violet at low chroma (`--pf-tint`, `--pf-muted`, `--pf-line`); no pure gray or
+   white-alpha gray in mocks and icons.
+2. **Violet** (`--pf-brand`, `--pf-text-brand`) for: the brand (logo); the one primary action per view (`.btn-primary`);
+   at most one highlighted phrase per page (the hero H1), in solid violet; meaningful values and states: progress bars,
+   «on / protected» toggles, the «$0» value (solid, no gradient, no glow). **Violet tonal** (soft violet fill + violet
+   glyph, `--pf-tonal-fill` / `--pf-tonal-glyph`) for list checks (hero fine print, closing proofs), the
+   alternative-path icon, the shield, PDF badges, small chip icons and the network icons.
+3. **State in product mocks**, the same on every mock (hero stage, «Así de simple», closing step track): done = violet
+   solid; current = cyan (one element per mock: border, dot and count, no glow); pending = violet tonal (low-alpha
+   violet); a real completed / success item may be green (the preview's done checks and «Listo» chip).
+4. **The hero aurora is the main light source.** The only other gradient allowed is one soft, static, low-intensity
+   violet wash in a corner of the closing card. No glows or coloured shadows on cards, buttons, nodes or borders; no
+   gradient borders, gradient rails or gradient text; no second aurora layer (`.aurora-still`, `.glow-purple` off). The
+   closing CTA box keeps a low-alpha violet border.
+5. **Cyan only for «current / live»** (rule 3), never as decoration (icons, labels, connectors, dashes).
+6. **Green only for real success inside a mock**, never for marketing checks or proof points (those are violet tonal).
+7. **No magenta. No decorative loops** (no pulsing dashes or glows).
+8. **Per viewport, few coloured focal points**: the aurora and the primary CTA lead; mock states and tonal icons stay
+   small and low-alpha so they read as information, not decoration.
+
+Contrast stays WCAG AA (text ≥ 4.5:1, large ≥ 3:1, axe clean in both themes). Sources: strictthemes.com
+(`/guides/ai-slop-ui-tells`: purple-blue gradient headlines, glow borders and rainbow status dots as «AI slop» tells),
+communicode.com on AI web design, Y Combinator «How to avoid AI design slop»; Stripe / Linear / Vercel (monochrome base,
+one accent used sparingly); 60-30-10 with one accent and a second colour only for a distinct job (skills.sh
+`taste-color`, vetd.dev «one accent color»).
+
 ## Typography (`frontend/src/app/globals.css` `@theme inline`, `frontend/src/components/ui/**`)
 
 - Family: Inter through `--font-sans`, loaded by `next/font` (`globals.css` header comment: «see app/layout.tsx»); it is

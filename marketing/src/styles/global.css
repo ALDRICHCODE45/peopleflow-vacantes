@@ -1,0 +1,244 @@
+@import './fonts.css';
+@import './tokens.css';
+@import './primitives.css';
+
+/* ===== Base ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: rgb(var(--pf-base));
+  color: rgb(var(--pf-ink));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-height) + 16px);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+main {
+  flex: 1;
+}
+
+/* Skip-link target: focus lands here programmatically, no ring needed. */
+main:focus {
+  outline: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--pf-brand));
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+[data-theme='dark'] :focus-visible {
+  outline-color: rgb(var(--pf-glow));
+}
+
+::selection {
+  background: rgb(147 54 234 / 0.4);
+  color: #fff;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ===== Utilities ===== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--r-lg);
+  background: rgb(var(--pf-brand));
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+@media (max-width: 639.98px) {
+  .container {
+    padding: 0 20px;
+  }
+}
+
+/* ===== Type ===== */
+.eyebrow {
+  font: 600 12px/1.4 var(--font-mono);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  /* Tinted neutral label (design/system.md «Presupuesto de color»); also ≥ 4.5:1 over the hero aurora. */
+  color: var(--pf-on-aurora-muted);
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  color: rgb(var(--pf-ink));
+  text-wrap: balance;
+}
+
+.lead {
+  font-size: 18px;
+  line-height: 1.65;
+  color: rgb(var(--pf-muted));
+  max-width: 54ch;
+}
+
+.muted {
+  color: rgb(var(--pf-muted));
+}
+
+/* ===== Buttons ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: var(--r-lg);
+  border: 1px solid transparent;
+  font: 600 15px/1.2 var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn-sm {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.btn-primary {
+  background: rgb(var(--pf-brand));
+  color: #fff;
+}
+
+.btn-ghost {
+  background: rgb(var(--pf-surface));
+  border-color: rgb(var(--pf-line));
+  color: rgb(var(--pf-ink));
+}
+
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgb(var(--pf-line));
+  background: rgb(var(--pf-surface) / 0.4);
+  color: rgb(var(--pf-muted));
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  color: rgb(var(--pf-ink));
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ===== Motion (only with no-preference) ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.3s ease,
+      background-color 0.25s ease,
+      border-color 0.3s ease;
+  }
+
+  /* Lift only: no glow on buttons (design/system.md «Presupuesto de color»). */
+  .btn-primary:hover {
+    transform: translateY(-2px);
+  }
+
+  .btn-ghost:hover {
+    transform: translateY(-2px);
+    border-color: rgb(var(--pf-ink) / 0.35);
+  }
+}
