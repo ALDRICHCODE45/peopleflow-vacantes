@@ -18,6 +18,16 @@ const NATIVE_BUTTON_DIAGNOSTIC = /nativeButton|expected a native <button>/u;
 const overflowPx = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 // The navigation island's paragraph live region; prototype feedback statuses are spans.
 const navStatus = (page: Page) => page.locator("p[role='status']");
+/** The public board's one top bar (S1 «Marca mínima»). */
+const boardHeader = (page: Page) => page.locator("header[data-pf-board-header]");
+/** The theme is a row of the bar's menu: open it, flip, close (Escape returns focus to the trigger). */
+async function toggleBoardTheme(page: Page) {
+  const trigger = boardHeader(page).getByRole("button", { name: "Ingresar", exact: true });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: /^Tema (oscuro|claro)$/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+}
 const searchField = (page: Page) => page.getByLabel("Buscar vacantes");
 const modality = (page: Page) => page.getByRole("radiogroup", { name: "Modalidad" });
 const appliedChips = (page: Page) => page.getByRole("group", { name: "Filtros activos" });
@@ -241,27 +251,24 @@ test("renders the approved hero and supported quick chips with honest state", as
     page.getByRole("heading", { level: 2, name: "Vacantes disponibles" }),
   ).toBeVisible();
 
-  const header = page.locator("main > header");
-  await expect(header.getByText("Vacantes", { exact: true })).toBeVisible();
-  await expect(header.getByRole("button", { name: /toggle sidebar/i })).toBeVisible();
-  await expect(header.getByRole("button", { name: /cambiar tema/i })).toHaveCount(1);
+  // S1 (T2, odd/tasks/public-board-chrome.md): one «Marca mínima» bar and no sidebar; the theme lives in its menu.
+  const header = boardHeader(page);
+  await expect(header).toHaveCount(1);
+  await expect(header.getByRole("button", { name: "Ingresar", exact: true })).toBeVisible();
+  await expect(page.locator("[data-slot=sidebar], [data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("[data-pf-public-navbar], [data-pf-nav-floating]")).toHaveCount(0);
   await expect(page.locator("footer")).toHaveCount(0);
-  const sidebar = page.locator("[data-slot=sidebar-content]");
-  await expect(sidebar.getByRole("link", { name: "Vacantes", exact: true })).toHaveAttribute("href", "/vacantes");
-  await expect(sidebar.getByRole("link")).toHaveCount(1);
 
-  // The visible control really flips and persists the document theme: a clean
+  // The menu's theme row really flips and persists the document theme: a clean
   // page owns no explicit choice, one click stores the opposite of the resolved
   // system theme, and the pre-paint bootstrap re-applies it after a reload.
-  const themeToggle = header.getByRole("button", { name: /cambiar tema/i });
   const html = page.locator("html");
   expect(await page.evaluate(() => localStorage.getItem("pf-theme"))).toBeNull();
   const startedDark = await html.evaluate((el) =>
     el.classList.contains("dark"),
   );
   const flipped = startedDark ? "light" : "dark";
-  await themeToggle.click();
+  await toggleBoardTheme(page);
   await expect(html).toHaveAttribute("data-theme", flipped);
   expect(await html.evaluate((el) => el.classList.contains("dark"))).toBe(
     flipped === "dark",
@@ -313,113 +320,78 @@ test("renders the approved hero and supported quick chips with honest state", as
   await expect(page).toHaveURL("/vacantes");
   await expect(todas).toHaveAttribute("aria-checked", "true");
 
-  // Real pointer targets, measured in the browser at the reference widths
-  // instead of inferred from classes.
+  // Real pointer targets of the bar, measured in the browser at the reference
+  // widths instead of inferred from classes.
   const measureHeader = async (viewport: { width: number; height: number }) => {
     await page.setViewportSize(viewport);
     await page.goto("/vacantes");
-    // The visitor sign-in link exists once the session resolves; md:hidden keeps
-    // it out of the desktop header, so assert what the user sees, not DOM count.
-    const headerLogin = page.locator('main > header a[href^="/candidato/login"]');
-    if (viewport.width < 768) await expect(headerLogin).toBeVisible();
-    else await expect(headerLogin).toBeHidden();
-    return page.evaluate(() => {
-      const header = document.querySelector("main > header")!;
-      const linkByName = (name: string) =>
-        [...header.querySelectorAll("a")].find(
-          (a) => a.textContent?.trim() === name,
-        ) ?? null;
-      const login = linkByName("Ingresar");
-      const rectOf = (element: Element | null) => {
-        if (!element) return null;
-        const { width, height } = element.getBoundingClientRect();
-        return { width: Math.round(width), height: Math.round(height) };
-      };
-      return {
-        sidebarTrigger: rectOf(header.querySelector("[data-slot=sidebar-trigger]")),
-        login: rectOf(login),
-        themeToggle: rectOf(header.querySelector("[data-pf-theme-toggle]")),
-        overflow:
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      };
-    });
+    const trigger = boardHeader(page).getByRole("button", { name: "Ingresar", exact: true });
+    await expect(trigger).toBeVisible();
+    const size = async (box: Promise<{ width: number; height: number } | null>) => {
+      const { width, height } = (await box)!;
+      return { width: Math.round(width), height: Math.round(height) };
+    };
+    return {
+      account: await size(trigger.boundingBox()),
+      brand: await size(boardHeader(page).getByRole("link", { name: /^PeopleFlow/ }).boundingBox()),
+      overflow: await overflowPx(page),
+    };
   };
 
   const desktop = await measureHeader({ width: 1440, height: 900 });
   test
     .info()
     .annotations.push({ type: "header targets @1440", description: JSON.stringify(desktop) });
-  for (const name of ["sidebarTrigger", "themeToggle"] as const) {
-    expect(desktop[name], `${name} exists @1440`).not.toBeNull();
-    expect(
-      desktop[name]!.height,
-      `${name} target height @1440`,
-    ).toBeGreaterThanOrEqual(40);
-  }
-  expect(desktop.themeToggle!.width).toBeGreaterThanOrEqual(40);
-  expect(desktop.sidebarTrigger!.width).toBeGreaterThanOrEqual(40);
+  expect(desktop.account.height, "account control target height @1440").toBeGreaterThanOrEqual(40);
+  expect(desktop.account.width).toBeGreaterThanOrEqual(40);
+  expect(desktop.brand.height, "brand link target height @1440").toBeGreaterThanOrEqual(40);
   expect(desktop.overflow).toBeLessThanOrEqual(0);
 
   const mobile = await measureHeader({ width: 375, height: 812 });
   test
     .info()
     .annotations.push({ type: "header targets @375", description: JSON.stringify(mobile) });
-  for (const name of ["sidebarTrigger", "themeToggle", "login"] as const) {
-    expect(
-      mobile[name]!.height,
-      `${name} target height @375`,
-    ).toBeGreaterThanOrEqual(40);
-  }
-  expect(mobile.login!.width).toBeGreaterThanOrEqual(40);
-  expect(mobile.sidebarTrigger!.width).toBeGreaterThanOrEqual(40);
+  expect(mobile.account.height, "account control target height @375").toBeGreaterThanOrEqual(44);
+  expect(mobile.account.width).toBeGreaterThanOrEqual(44);
+  expect(mobile.brand.height, "brand link target height @375").toBeGreaterThanOrEqual(44);
   expect(mobile.overflow).toBeLessThanOrEqual(0);
 });
 
-test("public vacancies use the app shell, visitor card and mobile login instead of floating chrome", async ({ page }) => {
+test("public vacancies use the «Marca mínima» bar with one «Ingresar» menu instead of a sidebar or floating chrome", async ({ page }) => {
+  // S1 (T2, odd/tasks/public-board-chrome.md): the sidebar, its visitor card and the mobile drawer were replaced by the bar.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/vacantes?q=frontend");
-  const header = page.locator("main > header");
-  await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
+  const header = boardHeader(page);
+  await expect(header).toHaveCount(1);
+  await expect(page.locator("[data-slot=sidebar], [data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("[data-pf-public-navbar], [data-pf-nav-floating]")).toHaveCount(0);
   await expect(page.locator("footer")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  const nav = page.locator("[data-slot=sidebar-content]");
-  await expect(nav.getByRole("link")).toHaveCount(1);
-  await expect(nav.locator("a[data-active]")).toHaveText("Vacantes");
-  const footer = page.locator("[data-slot=sidebar-footer]");
-  await expect(footer).toContainText("Guarda tu búsqueda y sigue tus postulaciones");
-  const loginHref = "/candidato/login?next=%2Fvacantes%3Fq%3Dfrontend";
-  for (const name of ["Crear cuenta", "Iniciar sesión"]) await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", loginHref);
-  await expect(footer.getByRole("link", { name: "¿Eres empresa? Publica vacantes" })).toHaveAttribute("href", "/empresa/login");
+  await expect(page.locator("body")).not.toContainText(/Vista de candidato|Estás viendo/i);
+  const next = "%2Fvacantes%3Fq%3Dfrontend";
 
-  await header.getByRole("button", { name: /toggle sidebar/i }).click();
-  await expect(footer.getByRole("link")).toHaveCount(1);
-  const railLogin = footer.getByRole("link", { name: "Iniciar sesión" });
-  await expect(railLogin).toHaveAttribute("href", loginHref);
-  const railBox = await railLogin.boundingBox();
-  expect(railBox!.width).toBe(40); expect(railBox!.height).toBe(40);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/vacantes?q=frontend");
+    const trigger = header.getByRole("button", { name: "Ingresar", exact: true });
+    await trigger.click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem", { name: "Ingresar", exact: true })).toHaveAttribute("href", `/candidato/login?next=${next}`);
+    await expect(menu.getByRole("menuitem", { name: "Crear cuenta", exact: true })).toHaveAttribute("href", `/candidato/registro?next=${next}`);
+    await expect(menu.getByRole("menuitem", { name: /^Para empresas/ })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /^Tema (oscuro|claro)$/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await overflowPx(page)).toBeLessThanOrEqual(0);
+  }
 
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/vacantes?q=frontend");
-  await expect(header.getByRole("link", { name: "Ingresar", exact: true })).toHaveAttribute("href", loginHref);
-  const trigger = header.getByRole("button", { name: /toggle sidebar/i });
-  await trigger.click();
-  const drawer = page.getByRole("dialog", { name: "Navegación" });
-  await expect(drawer.getByRole("link", { name: "Vacantes", exact: true })).toBeVisible();
-  await expect(drawer.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", loginHref);
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
-  await expect(trigger).toBeFocused();
-  expect(await overflowPx(page)).toBeLessThanOrEqual(0);
-
-  // Theme persistence is not regressed by the reuse.
-  const themeToggle = header.getByRole("button", { name: /cambiar tema/i });
+  // Theme persistence is not regressed by the menu.
   const html = page.locator("html");
   const startedDark = await html.evaluate((el) =>
     el.classList.contains("dark"),
   );
-  await themeToggle.click();
+  await toggleBoardTheme(page);
   await expect(html).toHaveAttribute("data-theme", startedDark ? "light" : "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", startedDark ? "light" : "dark");

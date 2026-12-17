@@ -135,16 +135,22 @@ const seriousAxe = (page: Page) =>
     .analyze()
     .then((results) => results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical").map((violation) => violation.id));
 
-/** The current v2 wizard stops visitors before any candidate-only input. */
+/**
+ * The v2 wizard stops visitors before any candidate-only input with the S5 gate (T5, odd/tasks/public-board-chrome.md):
+ * sign-up first, login second, both carrying this application step as the safe `next`. (The «Datos» step heading is not
+ * part of the gate.)
+ */
 async function expectVisitorGate(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Postularme" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Datos", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Crea tu perfil para postularte", exact: true })).toBeVisible();
   await expect(page.getByText("Sesión requerida", { exact: true })).toBeVisible();
-  await expect(page.getByText("Ingresa con tu cuenta de candidato para postularte.", { exact: true })).toBeVisible();
-  const login = page.getByRole("button", { name: "Ingresar como candidato", exact: true });
-  await expect(login).toBeVisible();
-  await expect(login).toBeEnabled();
-  expect(await heightPx(login)).toBeGreaterThanOrEqual(40);
+  await expect(page.getByText("Así sigues el estado de tu postulación y reutilizas tu CV en otras vacantes. Te traemos de vuelta aquí al terminar.", { exact: true })).toBeVisible();
+  const next = encodeURIComponent(APPLICATION_PATH);
+  const signUp = page.getByRole("link", { name: "Crear perfil y continuar", exact: true });
+  const login = page.getByRole("link", { name: "Ya tengo perfil · Ingresar", exact: true });
+  await expect(signUp).toHaveAttribute("href", `/candidato/registro?next=${next}`);
+  await expect(login).toHaveAttribute("href", `/candidato/login?next=${next}`);
+  for (const link of [signUp, login]) expect(await heightPx(link)).toBeGreaterThanOrEqual(40);
   await expect(page.locator('input, textarea, [data-pf-application-step]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Continuar|Enviar postulación/ })).toHaveCount(0);
 }
@@ -167,14 +173,17 @@ test("visitor detail apply link opens the sign-in gate with shell, metadata and 
   await expect(page).toHaveURL(APPLICATION_PATH);
   await expectVisitorGate(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
+  // S1 (T2): the «Marca mínima» bar, no sidebar.
+  await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
+  await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("[data-pf-public-navbar], footer")).toHaveCount(0);
   await expect(page.locator(HEADER)).toContainText("Ingeniera Frontend");
   await expect(page.locator(HEADER)).toContainText("Acme");
   await expect(page.locator(HEADER)).not.toContainText(PROHIBITED_STATUS_COPY);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${baseURL}${APPLICATION_PATH}`);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/i);
-  const breadcrumb = page.locator("main > header").getByRole("navigation", { name: "Ruta de navegación" });
+  // S1 (T2): the breadcrumb is content under the bar, no longer inside a page header.
+  const breadcrumb = page.getByRole("main").getByRole("navigation", { name: "Ruta de navegación" });
   const back = breadcrumb.getByRole("link", { name: "Detalle de la vacante", exact: true });
   await expect(back).toHaveAttribute("href", `/vacantes/${MAIN_ID}`);
   await expect(breadcrumb.getByText("Postulación", { exact: true })).toHaveAttribute("aria-current", "page");
@@ -214,7 +223,8 @@ test("responsive/theme matrix: desktop light and mobile dark stay overflow-free,
     await expectVisitorGate(page);
     await setTheme(page, dark);
 
-    await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
+    await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
+    await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
     await expect(page.locator(HEADER)).toBeVisible();
     await expect(page.locator(HEADER)).toContainText("Ingeniera Frontend");
     await expect(page.locator(HEADER)).toContainText("Acme");
