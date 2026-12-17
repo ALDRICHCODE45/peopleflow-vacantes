@@ -129,3 +129,12 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   Signed-in candidates and recruiters replace «Ingresar ▾» with their account menu (S1 contents + L11 «Configuración»). The
   marketing footer (Footer.astro columns, links, legal row) renders under the board. Empty state: «Ir al inicio» + secondary
   «Deja tu CV» (→ Talento PeopleFlow upload URL).
+- **L15** (parent) research `design/public-board-chrome/research-amplify-speed.md`. (user, ask) «Velocidad: Caché de Amplify para
+  /vacantes (recomendado)»; «Frescura: Hasta 1 minuto».
+- **S7 CDN cache for the public board** (L15). `/vacantes` (any query) and `/vacantes/<id>` HTML and RSC responses are cacheable
+  at Amplify's CDN: `Cache-Control: public, s-maxage=60, stale-while-revalidate=86400` (a change shows within 1 minute while the
+  page gets visits; after idle the first visitor may get the previous copy once while it refreshes in the background — no cold
+  start on a hit). `/vacantes/<id>/postular`, auth and panel routes stay uncached. Cached HTML is identical for every viewer:
+  no cookie, header or session read on the server for these pages (remove the `sidebar_state` cookie read from the path, move
+  the L11 role hint to the client without reintroducing the title shift where possible, keep `/v2/jobs` calls anonymous). 404 /
+  410 / errors are not cached for long. Verify on staging: `x-cache: Hit` and `age` on repeat, RSC navigations work.
