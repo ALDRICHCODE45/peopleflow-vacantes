@@ -93,3 +93,7 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   6/6). Full suite 14364 passed / 2 skipped, typecheck 0. Open questions to the user: candidate one-time shift on the detail,
   empty slot for a recruiter on another vacancy at 390, «Configuración» in the menu, «Abrir en mi panel» target. Follow-up:
   older e2e failures not caused here (timeouts vs 8000 ms API timeout, empty-state copy before 3fabb4a5, filter «Todas»).
+- **L11** (user, ask) «Salto candidato: Sí, eliminarlo» (role hint for layout only, never authorization); «Hueco 390: Achicarlo
+  en celular» (no reserved owner slot for a recruiter on another company's vacancy at phone widths; desktop unchanged);
+  «Menú cuenta: Sí, agregarla» («Configuración» in the account menu: candidate → their settings, recruiter → company settings);
+  «Abrir en panel: Configuración de la vacante» («Abrir en mi panel» → the vacancy's configuration in the panel).
