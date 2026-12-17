@@ -224,7 +224,7 @@ describe("login routes", () => {
     expect(screen.getByTestId("employer-controls")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cognito/ })).not.toBeInTheDocument();
     employer.unmount();
-    render(<CandidateLoginPage />);
+    render(await CandidateLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ingresa a tu perfil");
     expect(screen.getByTestId("candidate-controls")).toBeInTheDocument();
   });
@@ -236,7 +236,7 @@ describe("login routes", () => {
     const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("employer-controls")).toHaveAttribute("data-providers", "google,linkedin");
     employer.unmount();
-    render(<CandidateLoginPage />);
+    render(await CandidateLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("candidate-controls")).toHaveAttribute("data-providers", "google,linkedin");
   });
 
@@ -246,7 +246,7 @@ describe("login routes", () => {
     const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("employer-controls")).toHaveAttribute("data-providers", "");
     employer.unmount();
-    render(<CandidateLoginPage />);
+    render(await CandidateLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("candidate-controls")).toHaveAttribute("data-providers", "");
   });
 
@@ -256,6 +256,27 @@ describe("login routes", () => {
     expect(screen.getByRole("link", { name: "Crea tu cuenta" })).toHaveAttribute("href", `/empresa/registro?callbackUrl=${encodeURIComponent(invitation)}`);
     view.unmount();
     render(await EmployerLoginPage({ searchParams: Promise.resolve({ callbackUrl: "https://evil.example/empresa" }) }));
+    expect(screen.getByRole("link", { name: "Registra tu empresa" })).toHaveAttribute("href", "/empresa/registro");
+  });
+
+  it("S5: carries a safe candidate next into «Crea tu perfil» and drops an unsafe one", async () => {
+    const apply = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+    const view = render(await CandidateLoginPage({ searchParams: Promise.resolve({ next: apply }) }));
+    expect(screen.getByRole("link", { name: "Crea tu perfil" })).toHaveAttribute("href", `/candidato/registro?next=${encodeURIComponent(apply)}`);
+    view.unmount();
+    for (const unsafe of ["https://evil.example/vacantes", "//evil.example", "/api/auth/signout", "/candidato/login"]) {
+      const again = render(await CandidateLoginPage({ searchParams: Promise.resolve({ next: unsafe }) }));
+      expect(screen.getByRole("link", { name: "Crea tu perfil" })).toHaveAttribute("href", "/candidato/registro");
+      again.unmount();
+    }
+  });
+
+  it("S5: the candidate sign-up shell keeps the next on «Ingresa»; the employer shell never takes a candidate path", () => {
+    const apply = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+    const candidate = render(<LoginScreen variant="candidate" screen="signUp" callbackUrl={apply} authControls={null} />);
+    expect(screen.getByRole("link", { name: "Ingresa" })).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(apply)}`);
+    candidate.unmount();
+    render(<LoginScreen variant="employer" screen="signIn" callbackUrl={apply} authControls={null} />);
     expect(screen.getByRole("link", { name: "Registra tu empresa" })).toHaveAttribute("href", "/empresa/registro");
   });
 

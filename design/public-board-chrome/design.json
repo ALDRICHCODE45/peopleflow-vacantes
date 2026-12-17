@@ -1,0 +1,27 @@
+{
+  "title": "Barra de la bolsa pública · misma vacante para todos",
+  "brief": "Rehacer la barra de /vacantes y /vacantes/[id] a partir de design/public-board-chrome/research.md: una vacante pública se ve igual para todos; solo cambian el grupo de cuenta y, si la vacante es tuya, sus verbos («Editar vacante», «Ver postulantes»). Sin «Vista de candidato», sin insignias ni franjas de modo, sin barra lateral para nadie. Cada artboard: visitante, candidato con sesión y reclutadora con sesión a 1440 (claro + un marco oscuro) y 390 (menú cerrado y abierto), la tarjeta propia en el listado y el detalle propio y ajeno.",
+  "artboards": [
+    {
+      "file": "01-barra-de-bolsa.html",
+      "title": "01 · Barra de bolsa",
+      "tradeoff": "Barra fija de 64 px con los destinos a la vista según la sesión (visitante: Vacantes · Para empresas · Ingresar · Crear cuenta; candidato: Vacantes · Mis postulaciones · Guardadas; reclutadora: Vacantes · Mi panel) y los verbos del dueño en el objeto. Lo más descubrible y lo más cercano a OCC/Indeed. A cambio, tres juegos de enlaces que hay que resolver antes del primer pintado y una barra que en teléfono debe esconderse al bajar.",
+      "width": 1520,
+      "height": 13572
+    },
+    {
+      "file": "02-busqueda-en-la-barra.html",
+      "title": "02 · Búsqueda en la barra",
+      "tradeoff": "La barra de 01 y, al bajar, la búsqueda sube a la barra con tus términos; en teléfono barra y búsqueda pegada se funden en una franja de 56 px. Lo que más ayuda a buscar sin regresar arriba. A cambio, dos lugares sincronizados para la misma búsqueda, un cambio ligado al scroll y, en teléfono, el logo cede su lugar mientras bajas.",
+      "width": 1520,
+      "height": 15335
+    },
+    {
+      "file": "03-marca-minima.html",
+      "title": "03 · Marca mínima",
+      "tradeoff": "Solo el logo (→ peopleflow.tech) y un control a la derecha: «Ingresar ▾» (el mismo del sitio) o tu menú de cuenta, que abre con tu espacio. La más tranquila, la más barata y la que menos compite con el hero. A cambio, esconde destinos: Mis postulaciones, Guardadas, Crear cuenta y Para empresas quedan a dos clics, y la barra no se pega.",
+      "width": 1520,
+      "height": 14521
+    }
+  ]
+}

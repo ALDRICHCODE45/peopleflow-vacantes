@@ -6,7 +6,7 @@ import { ThemeToggle } from "../theme/theme-toggle";
 import { AuthHeading } from "./auth-heading";
 import { FloatingLines } from "./FloatingLines";
 import styles from "./login-screen.module.css";
-import { isInvitationReturn, withCallback } from "./sign-in/return-path";
+import { isInvitationReturn, withCallback, withCandidateNext } from "./sign-in/return-path";
 import { AUTH_PATHS } from "./sign-in/routes";
 import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
@@ -85,11 +85,16 @@ const accentClass = { employer: styles.accentEmployer, candidate: styles.accentC
 const INVITEE_SIGN_UP = { eyebrow: "Acceso empresas", heading: "Crea tu cuenta", subheading: "Después volverás a tu invitación." } as const;
 const INVITEE_SIGN_UP_ACTION = "Crea tu cuenta";
 
-/** The shell copy for this screen; an employer return path (already validated) rides on the login ↔ sign-up link. */
+/**
+ * The shell copy for this screen. The audience's return path rides on the login ↔ sign-up link, validated again by
+ * its own validator: an employer `callbackUrl` (an invitation, S6f) or a candidate `next` (the vacancy behind
+ * «Postularme», S5). The reciprocal link (the other audience) never carries it.
+ */
 function shellCopy(screen: AuthScreen, variant: LoginVariant, callbackUrl: string | undefined): ShellCopy | null {
   if (screen !== "signIn" && screen !== "signUp") return null;
   const base = COPY[screen][variant];
-  if (variant !== "employer" || !callbackUrl) return base;
+  if (variant === "candidate") return { ...base, primaryHref: withCandidateNext(base.primaryHref, callbackUrl) };
+  if (!callbackUrl) return base;
   const copy = { ...base, primaryHref: withCallback(base.primaryHref, callbackUrl) };
   if (!isInvitationReturn(callbackUrl)) return copy;
   return screen === "signUp" ? { ...copy, ...INVITEE_SIGN_UP } : { ...copy, primaryAction: INVITEE_SIGN_UP_ACTION };

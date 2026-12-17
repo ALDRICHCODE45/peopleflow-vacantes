@@ -10,6 +10,8 @@ import { applicationChannel } from "../../../../features/jobs/application/applic
 import { jobSocialMetadata } from "../../../../features/jobs/seo/job-posting";
 import { JobPostingScript } from "../../../../features/jobs/seo/job-posting-script";
 import { ApplicationChannelProvider } from "../../../../features/jobs/application/application-channel";
+import { SessionHintProvider } from "../../../../features/identity/session-hint";
+import { readSessionHint } from "../../../../features/identity/session-cookie";
 
 // The detail read is request-scoped: it must run on the Node server on every
 // request with live route params, never prerendered or cached.
@@ -91,5 +93,7 @@ export default async function VacanteDetailPage({
   const { serverEnv } = await import("../../../../lib/env/server");
   // One company read feeds the «Sobre la empresa» card and the JSON-LD careers URL.
   const company = readRelatedCompany(result.job);
-  return <ApplicationChannelProvider channel={channel}><JobPostingScript job={result.job} company={company} siteUrl={serverEnv.siteUrl} /><ExploreDetail job={result.job} company={company} companyVacancies={readCompanyVacancies(result.job)} similar={readSimilarVacancies(result.job)} /></ApplicationChannelProvider>;
+  // Layout only: a request without a session cookie is certainly a visitor, so the owner slot is not reserved (S2).
+  const sessionHint = await readSessionHint();
+  return <SessionHintProvider hint={sessionHint}><ApplicationChannelProvider channel={channel}><JobPostingScript job={result.job} company={company} siteUrl={serverEnv.siteUrl} /><ExploreDetail job={result.job} company={company} companyVacancies={readCompanyVacancies(result.job)} similar={readSimilarVacancies(result.job)} /></ApplicationChannelProvider></SessionHintProvider>;
 }

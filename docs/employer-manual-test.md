@@ -310,7 +310,9 @@ corepack pnpm dev
     de 5 MB: mensajes junto al campo). Renombrá uno y descargalo. Eliminar pide
     confirmación.
 42. **Postularse.** Sin sesión, abrí tu vacante publicada en `/vacantes/{id}` y tocá
-    «Postularme». **Esperado:** «Ingresar como candidato»; al entrar volvés a la
+    «Postularme». **Esperado:** «Crea tu perfil para postularte» con «Crear perfil y
+    continuar» (registro) y «Ya tengo perfil · Ingresar»; tras registrarte, verificar el
+    correo («Último paso para postularte a {puesto}») e ingresar, vuelves a la
     postulación. Pasos: datos (tu nombre y email), CV (elegí uno o subí otro), preguntas
     (todas obligatorias, las abiertas con contador) y resumen. «Enviar postulación».
     **Esperado:** «Postulación enviada» con enlace a «Mis postulaciones».

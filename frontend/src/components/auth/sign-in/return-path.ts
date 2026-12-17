@@ -1,3 +1,6 @@
+import { safeReturnTo } from "@/features/identity/return-to";
+import type { SignInAudience } from "./routes";
+
 /** Where an employer lands when no safe return path is given; its guard routes each role. */
 export const EMPLOYER_HOME = "/empresa/dashboard";
 const EMPLOYER_PAGE = /^\/empresa(\/[A-Za-z0-9_-]+)*\/?$/u;
@@ -39,4 +42,27 @@ export function withCallback(path: string, callbackUrl: string | null | undefine
 export async function callbackFromSearchParams(searchParams: Promise<Record<string, string | string[] | undefined>> | undefined): Promise<string | undefined> {
   const params = searchParams ? await searchParams : {};
   return safeEmployerReturnPath(firstParam(params.callbackUrl)) ?? undefined;
+}
+
+/**
+ * Candidate twin of `withCallback` (S5 apply gate): `path?next=` when `next` passes the candidate validator
+ * (`safeReturnTo`, features/identity/return-to.ts); otherwise `path` unchanged. Never the employer validator.
+ */
+export function withCandidateNext(path: string, next: string | null | undefined): string {
+  const safe = safeReturnTo(next);
+  return safe ? `${path}?next=${encodeURIComponent(safe)}` : path;
+}
+
+/**
+ * One return path per audience, each with its own validator and parameter: an employer `callbackUrl`
+ * (`withCallback`, unchanged) or a candidate `next` (`withCandidateNext`).
+ */
+export function withReturnPath(audience: SignInAudience, path: string, value: string | null | undefined): string {
+  return audience === "employer" ? withCallback(path, value) : withCandidateNext(path, value);
+}
+
+/** Reads, validates (candidate validator) and returns the page's `next`, or `undefined`. */
+export async function candidateNextFromSearchParams(searchParams: Promise<Record<string, string | string[] | undefined>> | undefined): Promise<string | undefined> {
+  const params = searchParams ? await searchParams : {};
+  return safeReturnTo(firstParam(params.next)) ?? undefined;
 }

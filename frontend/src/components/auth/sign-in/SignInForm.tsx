@@ -17,7 +17,7 @@ import { navigateTo } from "./navigate";
 import { classifySignInResult } from "./outcome";
 import { forgetPendingEmail, rememberPendingEmail, takeSignInHandoff, type SignInHandoff } from "./pending-email";
 import { ProviderIcon } from "./provider-icons";
-import { EMPLOYER_HOME, withCallback } from "./return-path";
+import { EMPLOYER_HOME, withCallback, withCandidateNext } from "./return-path";
 import { AUTH_PATHS, type SignInAudience } from "./routes";
 
 /** Notices the page derives from the session or the URL (never reflected text). */
@@ -27,6 +27,8 @@ export type SignInFormProps = {
   audience: SignInAudience;
   /** Already validated by the caller (employerReturnPath / candidateAuthHref). */
   callbackUrl: string;
+  /** Candidates only: the `next` behind `callbackUrl` (S5), kept on «¿Olvidaste tu contraseña?» and the verify handoff. */
+  returnTo?: string | null;
   /** Enabled on the server (resolveSocialProviders); filtered per audience here. */
   socialProviders: readonly SocialProvider[];
   notice?: SignInNotice | null;
@@ -53,10 +55,14 @@ const TONE_ICON = { danger: CircleAlertIcon, review: HourglassIcon, info: InfoIc
 type FieldErrors = { email?: boolean; password?: boolean };
 type FocusTarget = "alert" | "email" | "password";
 
-export function SignInForm({ audience, callbackUrl, socialProviders, notice = null, disabled = false }: SignInFormProps) {
+export function SignInForm({ audience, callbackUrl, returnTo = null, socialProviders, notice = null, disabled = false }: SignInFormProps) {
   const paths = AUTH_PATHS[audience];
   // A return path other than the default (an invitation link, S6f) rides through the password reset back here.
-  const forgotHref = audience === "employer" && callbackUrl !== EMPLOYER_HOME ? withCallback(paths.forgot, callbackUrl) : paths.forgot;
+  // A candidate's `next` (the vacancy behind «Postularme», S5) rides the same way, through the candidate validator.
+  const forgotHref = audience === "employer"
+    ? callbackUrl !== EMPLOYER_HOME ? withCallback(paths.forgot, callbackUrl) : paths.forgot
+    : withCandidateNext(paths.forgot, returnTo);
+  const verifyHref = audience === "employer" ? paths.verify : withCandidateNext(paths.verify, returnTo);
   const copy = FIELD_COPY[audience];
   const idBase = `${audience}-sign-in`;
   const ids = {
@@ -195,7 +201,7 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
         rememberPendingEmail(typedEmail, "sign-in");
         // Committed before the browser leaves, so no password is held past here.
         flushSync(() => setPassword(""));
-        return navigateTo(paths.verify);
+        return navigateTo(verifyHref);
       case "invalid_credentials":
         setPassword("");
         return endAttempt("invalid_credentials", "alert");

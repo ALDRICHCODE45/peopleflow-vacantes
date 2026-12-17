@@ -6,8 +6,6 @@ import { usePathname } from "next/navigation"
 import { PeopleFlowSidebarLogo } from "@/components/brand/logo"
 import { useCandidateViewer } from "./candidate-viewer"
 import { CandidateFooterSkeleton, CandidateVisitorFooter } from "./candidate-visitor"
-import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
-import { buttonVariants } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { CandidateNavUser } from "./candidate-nav-user"
@@ -101,15 +99,9 @@ export function CandidateSidebar({ ...props }: React.ComponentProps<typeof Sideb
         ))}
       </SidebarContent>
       <SidebarFooter>
-        {viewer === "loading" ? <CandidateFooterSkeleton /> : viewer === "visitor" || viewer === "pending" ? <CandidateVisitorFooter pending={viewer === "pending"} /> : <>
-          {viewer === "recruiter" && (state === "collapsed" && !isMobile ? <SidebarMenu><SidebarMenuItem>
-            <SidebarMenuButton tooltip="Ir a mi panel" render={<Link href="/empresa/dashboard" aria-label="Ir a mi panel" />}><IconLayoutDashboard aria-hidden="true" /></SidebarMenuButton>
-          </SidebarMenuItem></SidebarMenu> : <Card size="sm">
-            <CardHeader><CardTitle><h2 className="text-sm font-semibold leading-snug">Estás viendo las vacantes como las ve un candidato</h2></CardTitle></CardHeader>
-            <CardFooter><Link href="/empresa/dashboard" className={buttonVariants({ className: "min-h-10 w-full" })}>Ir a mi panel</Link></CardFooter>
-          </Card>)}
-          <CandidateNavUser />
-        </>}
+        {/* The public board has its own bar (odd/tasks/public-board-chrome.md S1): this frame only serves the candidate
+            area, so a recruiter here gets their account and no viewing-mode card. */}
+        {viewer === "loading" ? <CandidateFooterSkeleton /> : viewer === "visitor" || viewer === "pending" ? <CandidateVisitorFooter pending={viewer === "pending"} /> : <CandidateNavUser />}
       </SidebarFooter>
     </Sidebar>
   )

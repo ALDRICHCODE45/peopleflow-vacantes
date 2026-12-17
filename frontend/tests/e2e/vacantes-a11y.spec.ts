@@ -76,10 +76,12 @@ test.describe("vacancy list axe WCAG A/AA matrix", () => {
         }) => {
           await page.goto("/vacantes");
           expect(page.viewportSize()).toEqual(viewport);
-          await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
+          // S1 (T2): the «Marca mínima» bar replaced the sidebar; its one «Ingresar» menu is the visitor's control at every width.
+          await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
+          await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
           await expect(page.locator("[data-pf-public-navbar]")).toHaveCount(0);
           await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-          if (label === "mobile") await expect(page.locator("main > header").getByRole("link", { name: "Ingresar" })).toBeVisible();
+          await expect(page.locator("header[data-pf-board-header]").getByRole("button", { name: "Ingresar", exact: true })).toBeVisible();
           const results = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa"])
             .analyze();
@@ -640,7 +642,8 @@ test.describe("reduced motion on vacancy controls", () => {
   }) => {
     await page.goto("/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e");
     await expectReducedMotionMatches(page);
-    const link = page.locator("main > header").getByRole("navigation", { name: "Ruta de navegación" }).getByRole("link", { name: "Vacantes", exact: true });
+    // S1 (T2): the breadcrumb is content under the bar (design 03 «← Vacantes / …»), no longer inside a page header.
+    const link = page.getByRole("main").getByRole("navigation", { name: "Ruta de navegación" }).getByRole("link", { name: "Vacantes", exact: true });
     assertMotionCollapsed(await motionOf(link), "detail return link");
     await link.focus();
     await page.keyboard.press("Enter");

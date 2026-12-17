@@ -610,7 +610,7 @@ migración masiva ni conectar prototipos a persistencia inexistente.
   filtros, los resultados se atenúan y el `Spinner` queda centrado sobre ellos (sticky,
   sin bloquear clics) con un único estado accesible «Cargando vacantes»; la paginación
   lo muestra dentro de su propio botón, sin overlay. Sin texto visible de carga.
-  Al entrar desde otra pantalla, el link «Vacantes» del menú lateral cambia su ícono por
+  Al entrar desde el área del candidato, el link «Vacantes» del menú lateral cambia su ícono por
   el `Spinner` con `useLinkStatus` (mismo slot, sin mover el layout, visible tras 100 ms).
 - Cuando la estructura es observable, un test compara la secuencia de `data-slot` del
   skeleton con la del componente cargado.
@@ -1192,27 +1192,56 @@ Referencia: `docs/design/v0/reference-lqiGtbQJqJc/` y capturas de L5 en
   ofrecer solo actualización de lectura. Toast real y estado persistente en el slot
   reservado de la barra del tablero, sin alterar el editor de configuración.
 
-### 14.7 Vacantes públicas dentro del shell del candidato
+### 14.7 Bolsa pública: barra «Marca mínima», sin sidebar
 
-- `/vacantes`, el detalle y postular viven en el grupo `(candidato)` y comparten el shell
-  (sidebar y header) sin guard; `CandidateGuard` solo envuelve `/candidato/*`. El shell queda
-  montado al ir y volver entre Vacantes y el área privada. `/empresas/[id]` conserva
-  `PublicShell`.
-- El sidebar se adapta a la sesión, que se resuelve en el cliente; el contenido sigue
-  renderizándose en el servidor (SEO y metadata intactos):
-  - **Cargando:** solo «Vacantes» y skeleton en el pie; nunca aparece un ítem privado.
-  - **Visitante** (o error de sesión): solo «Vacantes» y la tarjeta «Guarda tu búsqueda y
-    sigue tus postulaciones» con «Crear cuenta» (principal), «Iniciar sesión» y
-    «¿Eres empresa? Publica vacantes». En móvil el header muestra «Ingresar».
-  - **Candidato:** «Vacantes» más su menú y su cuenta de siempre.
-  - **Empresa:** la vista del candidato con solo «Vacantes», el aviso «Estás viendo las
-    vacantes como las ve un candidato», «Ir a mi panel» y su cuenta de empresa. En el
-    detalle, «Postularme» se reemplaza por «Las postulaciones son para cuentas de candidato».
-- Los enlaces de sesión llevan `next` con la ruta actual (`candidateAuthHref`); solo se
-  aceptan rutas internas y el login devuelve a la misma página con sus filtros.
-- La ruta de navegación vive en el header («Vacantes / Detalle de la vacante»,
-  «Detalle de la vacante / Postulación»); el contenido no la repite y cada página tiene un
-  solo `h1`.
+`/vacantes`, el detalle y postular viven en el grupo `(candidato)` pero **no** usan el shell
+del candidato (odd/tasks/public-board-chrome.md S1, artboard
+`design/public-board-chrome/03-marca-minima.html`): la vacante es pública y todo el mundo la ve
+igual. `CandidateShell` se aparta en `/vacantes*` y el layout de la bolsa monta
+`PublicBoardHeader` (`components/public-board/board-header.tsx`). `CandidateGuard` solo envuelve
+`/candidato/*`, que conserva su sidebar. `/empresas/[id]` conserva `PublicShell`.
+
+- **Barra:** una sola, 64 px (56 en teléfono), borde inferior, no fija; la marca a la izquierda y,
+  a la derecha, un único control que depende de la sesión. Sin enlaces de contenido, sin sidebar
+  y sin etiqueta de modo: nunca «Vista de candidato» ni «Estás viendo las vacantes como las ve un
+  candidato».
+  - **Cargando:** el control reserva su ancho (skeleton 112 × 40) con el estado «Cargando tu sesión».
+  - **Visitante** (o error de sesión): logo → sitio de marketing (`MARKETING_SITE_URL`);
+    «Ingresar ▾» con Ingresar, Crear cuenta, Para empresas (→ sitio) y el tema.
+  - **Candidato:** logo → `/vacantes`; «iniciales + nombre ▾» con Mi panel, Mis postulaciones,
+    Guardadas, Mi perfil, Mis CV, Configuración (→ `/candidato/configuracion`), el tema y Cerrar sesión.
+  - **Empresa:** logo → `/vacantes`; Mi panel, Vacantes de mi empresa, Publicar vacante, Configuración
+    (→ `/empresa/configuracion`), el tema y Cerrar sesión.
+  - **Cuenta sin rol:** «Tu cuenta ▾» con Completa tu cuenta, el tema y Cerrar sesión.
+  - En 390 px el mismo control (solo avatar y chevron con sesión); los menús cierran con Escape y
+    devuelven el foco a su disparador.
+- Los enlaces de sesión llevan `next` con la ruta actual, validada con `safeReturnTo`
+  (`candidateAuthHref`); solo se aceptan rutas internas.
+- La ruta de navegación vive en el contenido, bajo la barra («← Vacantes / Detalle de la vacante»,
+  «← Detalle de la vacante / Postulación»; en teléfono solo el enlace de regreso). La bolsa no
+  lleva ruta: su hero abre la página. Cada página tiene un solo `h1`.
+- **Verbos del dueño en el detalle** (S2): si quien mira es reclutador y la vacante es
+  `source:"vacancy"`, el frontend lee `GET /v2/me/company/job-drafts/{id}/lifecycle`. Con 200, la fila
+  del título muestra «Editar vacante» y «⋯» (Pausar/Reanudar publicación solo si vienen en
+  `allowed_actions`, y «Abrir en mi panel», que abre la configuración de la vacante en el panel,
+  `/empresa/vacantes/<id>/configuracion`), y «Ver postulantes» ocupa el lugar de «Postularme».
+  Cualquier otra respuesta, una vacante legacy o alguien que no es reclutador: nada extra. Mientras
+  se resuelve, la fila y el botón reservan su hueco. No existe «Duplicar vacante».
+  - **Sin salto para el candidato:** el servidor lee una pista de rol solo para el layout
+    (`peopleflow.role-hint`, `features/identity/role-hint.ts`: `candidate` | `recruiter`, SameSite=Lax,
+    Path=/, Secure en https, sin datos personales). La escribe el navegador cuando `/v2/me` resuelve el
+    rol y se borra al cerrar sesión o sin sesión; el servidor la ignora si falta la cookie de sesión o si
+    el valor no es válido. Con la pista «candidate» el detalle no reserva el hueco. Nunca autoriza: los
+    verbos siguen exigiendo `/v2/me` reclutador y lifecycle 200.
+  - **Teléfono:** el hueco vacío de un reclutador sin permiso (respuesta distinta de 200) solo se
+    reserva desde `sm`; en teléfono desaparece (se cierra una vez al llegar la respuesta). Mientras la
+    lectura está en curso el hueco se reserva también en teléfono, para que la propia vacante no se
+    mueva.
+- **Reclutador en una vacante ajena** (S4): en lugar de «Postularme», «Tu sesión es de empresa» /
+  «Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede
+  postularse a vacantes.» / «Cerrar sesión y postularme como candidato» (cierra la sesión y abre el
+  login de candidato con `next=/vacantes/<id>/postular`) / «Ir a mi panel de empresa». La barra
+  móvil de postulación no aparece: la tarjeta lateral ya queda bajo el título.
 
 
 ## 15. Principios de jerarquía y composición

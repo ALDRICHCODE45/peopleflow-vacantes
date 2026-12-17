@@ -1,0 +1,99 @@
+# Public job board chrome, owner actions and apply gate
+
+Replace the candidate sidebar on the public board (`/vacantes`, `/vacantes/[id]`) with the «Marca mínima» header, add owner
+actions on vacancies the viewer can manage, and make «Postularme» never lose the vacancy through any auth branch.
+Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/public-board-chrome/research.md`,
+`design/public-board-chrome/research-apply-gate.md`.
+
+## Specs
+
+- **S1 Header «Marca mínima»** (L1, L3). `/vacantes` and `/vacantes/[id]` have one top header for everyone and no sidebar. No
+  «Vista de candidato», «Estás viendo las vacantes como las ve un candidato» or any mode label (L1: «algo que no me gusta nada es
+  ese mensaje/badge, etc.. de "vista de candidato".. eso no me gusta para nada, no habria por que decir eso, es una vacante
+  publica, todo el mundo lo ve igual»). A vacancy renders the same for every viewer; only the account control and owner actions
+  change.
+  - Visitor: logo → marketing site; one «Ingresar ▾» menu with Ingresar, Crear cuenta, Para empresas and the theme toggle.
+  - Signed-in candidate: logo → `/vacantes`; «<iniciales> <nombre> ▾» menu: Mi panel, Mis postulaciones, Guardadas, Mi perfil,
+    Mis CV, Cerrar sesión.
+  - Signed-in recruiter: logo → `/vacantes`; menu: Mi panel, Vacantes de mi empresa, Publicar vacante, Cerrar sesión.
+  - Mobile 390: same control; no overflow; menus close on Escape and return focus.
+- **S2 Owner actions on the detail** (L4, L5). On `/vacantes/[id]`, when the viewer is a recruiter and the item is
+  `source:"vacancy"`, the frontend calls `GET /v2/me/company/job-drafts/{id}/lifecycle`. On 200: title row shows «Editar vacante»
+  and a «⋯» menu with «Pausar publicación» / «Reanudar publicación» (only when in `allowed_actions`) and «Abrir en mi panel»;
+  «Ver postulantes» replaces «Postularme». Any other response, a legacy item, or a non-recruiter: nothing extra. No «Duplicar
+  vacante» (does not exist, L5). The slot is reserved while it resolves (no layout shift).
+- **S3 Owner action on list cards** (L6). On `/vacantes`, cards of vacancies the recruiter can manage show «Editar» (outlined,
+  next to «Ver vacante», replacing the bookmark), using the new backend endpoint
+  `GET /v2/me/company/vacancy-permissions?ids=…` (L5 recommendation, approved in L6). Others: unchanged.
+- **S4 Recruiter on another company's vacancy** (L4, L5). No «Postularme» that ends in 403 `wrong_role`. In its place:
+  «Tu sesión es de empresa» / «Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede
+  postularse a vacantes.» / «Cerrar sesión y postularme como candidato» (logs out, then candidate login with the vacancy kept) /
+  «Ir a mi panel de empresa».
+- **S5 Apply gate, stage 1 only** (L4, L6: «Solo etapa 1»). The pending vacancy is never lost: from «Postularme» through login,
+  sign-up, email verification, password recovery, Google (when enabled) and completing the account (no role), the person lands
+  back on `/vacantes/<id>/postular`. Gate copy: «Crea tu perfil para postularte» / «Así sigues el estado de tu postulación y
+  reutilizas tu CV en otras vacantes. Te traemos de vuelta aquí al terminar.» / «Crear perfil y continuar» (→ sign-up) / «Ya tengo
+  perfil · Ingresar» (→ login). Verify screen eyebrow «Último paso para postularte a {puesto}». If the vacancy closed meanwhile:
+  «Esta vacante cerró mientras creabas tu perfil. Tu cuenta ya está lista.» + «Ver vacantes similares». Candidate return paths are
+  validated with the candidate validator (`features/identity/return-to.ts`), never the employer one.
+
+## Tasks
+
+| ID | Task | Specs | Route | Commit |
+|---|---|---|---|---|
+| T1 | Backend: `GET /v2/me/company/vacancy-permissions?ids=…` (recruiter, no-store, ≤50 ids, unknown/foreign/legacy omitted) | S3 | backend session | |
+| T2 | Header «Marca mínima» replaces the sidebar on `/vacantes*`; remove the «Estás viendo…» card | S1 | frontend | |
+| T3 | Detail owner actions via lifecycle | S2 | frontend | |
+| T4 | Recruiter on another vacancy (S4) | S4 | frontend | |
+| T5 | Apply gate return-to across all auth branches + copy | S5 | frontend | |
+| T6 | List card «Editar» via T1 | S3 | frontend, after T1 | |
+
+## Log
+
+- **L1** (user, 2026-12-16) «Sinveramente no me convence ninguna.. haz una investigacion a profundidad sobre los temas
+  relacionados con esto, tanto experiencia de usuario como en interfaz en si, quiero propuestas basadas en eso, como lo ve una
+  persona que ya tiene cuenta y como lo ve una personas que no tiene cuenta, algo que no me gusta nada es ese mensaje/badge, etc..
+  de "vista de candidato".. eso no me gusta para nada, no habria por que decir eso, es una vacante publica, todo el mundo lo ve
+  igual, tal vez despues pongamos algunas cosas como "editar" si es que puedes editar esa vacante poruqe eres reclutador y tu
+  puedes editarla, o yo que se.. pero creo que hay que mirarlo desde otra perspectiva..»
+- **L2** (parent) research `design/public-board-chrome/research.md`; three directions 01 Barra de bolsa, 02 Búsqueda en la barra,
+  03 Marca mínima.
+- **L3** (user) «Me gusta la tercera opcion, si nadie tiene cuenta me gusta como se resuelve aqui.»
+- **L4** (user) «2: depende de como esten los permisos hoy, me parece que eso ya esta resuelto, si el reclutador tiene permiso,
+  adelante, preguntale al backend los detalles y pasale el contexto necesario para que entienda de que estas hablando. 3. Bueno,
+  eso pasa seguido, y me parece que tambien amerita una investigacion sobre como se resuelve en plataformas de todo tipo de
+  banguardia, el proceso tiene que hacer que el usuario quiera crear su cuenta o ingrsar a su cuenta en el caso de que ya la
+  tenga, en mi experiencia, te lleva al proceso de postulacion, y te dice que para postular necesitas crear la cuetna, una vez
+  creada, te regresa directamente al proceso que dejaste pendiente para continuar, me sigues? investiga eso de todos modos.»
+- **L5** (backend session, code reading) permissions: panel routes `requireRecruiter`; store `authorized()` = owner or active
+  `vacancy_assignments` tramo (responsible or collaborator); edit/lifecycle/board share it; stakeholders 403; «Duplicar» does not
+  exist. `GET /v2/me/company/job-drafts/{id}/lifecycle` 200 ⇒ can edit, see board, run `allowed_actions`; 404/`team_access_ended`
+  otherwise. Public `/v2/jobs` `items[].id` with `source:"vacancy"` = `job_drafts.id`; `source:"legacy"` has no panel. Do not
+  personalise `/v2/jobs` (shared caching). Recommended list endpoint `GET /v2/me/company/vacancy-permissions?ids=…` (~6 files,
+  ~350 lines). Applying as recruiter → 403 `wrong_role`; one role per email (`users.email` unique).
+- **L6** (user, ask) list: «Endpoint nuevo + «Editar» en la tarjeta»; apply flow: «Solo etapa 1».
+- **L7** (parent) apply-gate research `design/public-board-chrome/research-apply-gate.md` (today's gaps with path:line).
+- **L8** (backend session) T1 committed 28545b17 on feat/vacancy-permissions (from 82dafbea, not pushed); independent verify
+  PASS; contract docs/contracts/vacancy-permissions-v1.md. `GET /v2/me/company/vacancy-permissions?ids=<uuid>,…`: recruiter or
+  owner; no-store on every answer; only key `ids`, once; lowercase canonical UUIDs (any uppercase rejects the request); comma or
+  %2C; duplicates collapse; ≤50 distinct. 200 `{"items":[{"id","allowed_actions":[…]}]}` in first-appearance order, `{"items":[]}`
+  when none; `allowed_actions` = the lifecycle one. Foreign, missing, legacy, schema-1 drafts and ended tramos omitted (no 404).
+  400 `invalid_request` (missing/empty/repeated ids, other key, bad escape or `;`, malformed element); 400 `validation_error`
+  fields ids/too_many (>50); 401 `unauthenticated`; 403 `forbidden` / `company_inactive` / `company_not_active`; 500. Wiring: only
+  `source:"vacancy"` ids, lowercase, batches of ≤50, only when `/v2/me` role is recruiter; on 401/403 hide shortcuts. The backend
+  PR merges before the frontend one.
+- **L9** (parent) T5 on feat/apply-gate-return (a41376b2, 30f2f076, f47e5ed4, 7e92bc46): related 71 files / 1266 tests,
+  typecheck 0, lint 0 errors, e2e apply-gate 1/1. Independent verify PASS (risk item 2: every candidate return path through
+  `safeReturnTo`, malicious values rejected, employer validator byte-identical). Open: tests/e2e/vacante-postular.spec.ts fails
+  2/2 (old gate copy from T5; «Datos» h2 already stale on main) → fix after merging T2-T4; markers in sessionStorage don't expire
+  (one-shot, same-origin); closed-vacancy copy says «mientras creabas tu perfil» also for login.
+- **L10** (parent) T2–T6 integrated on feat/public-board-chrome: 875ca6f9 (list «Editar», one company-session logout, stable
+  title row), db9e642e (stale specs + manual test), 04c1008b (/vacante-no-encontrada crash fixed: board bar), 44786603 (outline
+  links merged through cn; transport allowlist). Independent verify PASS S1–S4 + security (related 1355, e2e public-board-chrome
+  6/6). Full suite 14364 passed / 2 skipped, typecheck 0. Open questions to the user: candidate one-time shift on the detail,
+  empty slot for a recruiter on another vacancy at 390, «Configuración» in the menu, «Abrir en mi panel» target. Follow-up:
+  older e2e failures not caused here (timeouts vs 8000 ms API timeout, empty-state copy before 3fabb4a5, filter «Todas»).
+- **L11** (user, ask) «Salto candidato: Sí, eliminarlo» (role hint for layout only, never authorization); «Hueco 390: Achicarlo
+  en celular» (no reserved owner slot for a recruiter on another company's vacancy at phone widths; desktop unchanged);
+  «Menú cuenta: Sí, agregarla» («Configuración» in the account menu: candidate → their settings, recruiter → company settings);
+  «Abrir en panel: Configuración de la vacante» («Abrir en mi panel» → the vacancy's configuration in the panel).

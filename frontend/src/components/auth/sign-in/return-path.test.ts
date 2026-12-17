@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { employerReturnPath, firstParam, isInvitationReturn, safeEmployerReturnPath, withCallback } from "./return-path";
+import { candidateNextFromSearchParams, employerReturnPath, firstParam, isInvitationReturn, safeEmployerReturnPath, withCallback, withReturnPath } from "./return-path";
 
 const token = "q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
 const invitation = `/empresa/invitacion/${token}`;
@@ -46,5 +46,47 @@ describe("employer return path (S6f)", () => {
     expect(withCallback("/empresa/login", undefined)).toBe("/empresa/login");
     expect(withCallback("/empresa/login", null)).toBe("/empresa/login");
     expect(withCallback("/empresa/login", "https://evil.example/empresa")).toBe("/empresa/login");
+  });
+});
+
+const JOB = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e";
+const APPLY = `/vacantes/${JOB}/postular`;
+/** Apply gate (S5): open redirects, the auth API, login loops and the other audience never ride along. */
+const UNSAFE_CANDIDATE = [
+  "https://evil.example/vacantes", "//evil.example", "/\\evil.example", "/%2F%2Fevil.example", "/%252F%252Fevil.example",
+  "javascript:alert(1)", "/api/auth/signout", "/vacantes/../api/auth/signout", "/candidato/login?next=/vacantes",
+  "/candidato/ingresar", "/candidato/registro", "/candidato/verificar?next=/x", "/candidato/recuperar", "/candidato/%6cogin",
+  "vacantes", " /vacantes", "/vacantes\n", "",
+];
+
+describe("candidate return path (S5: a parallel path, the employer one unchanged)", () => {
+  it("carries a safe candidate next as `?next=` on every candidate auth route", () => {
+    for (const path of ["/candidato/login", "/candidato/registro", "/candidato/verificar", "/candidato/recuperar"]) {
+      expect(withReturnPath("candidate", path, APPLY)).toBe(`${path}?next=${encodeURIComponent(APPLY)}`);
+    }
+    expect(withReturnPath("candidate", "/candidato/login", `${APPLY}?origen=sitio`)).toBe(`/candidato/login?next=${encodeURIComponent(`${APPLY}?origen=sitio`)}`);
+  });
+
+  it.each(UNSAFE_CANDIDATE)("drops the unsafe candidate next %j", value => {
+    expect(withReturnPath("candidate", "/candidato/login", value)).toBe("/candidato/login");
+  });
+
+  it("keeps the employer route exactly as withCallback (callbackUrl, employer validator)", () => {
+    expect(withReturnPath("employer", "/empresa/login", invitation)).toBe(withCallback("/empresa/login", invitation));
+    expect(withReturnPath("employer", "/empresa/login", undefined)).toBe("/empresa/login");
+  });
+
+  it("never loosens the employer validator for a candidate path", () => {
+    expect(safeEmployerReturnPath(APPLY)).toBeNull();
+    expect(withCallback("/empresa/login", APPLY)).toBe("/empresa/login");
+    expect(withReturnPath("employer", "/empresa/registro", APPLY)).toBe("/empresa/registro");
+  });
+
+  it("reads one validated candidate next from the page's search params", async () => {
+    expect(await candidateNextFromSearchParams(Promise.resolve({ next: APPLY }))).toBe(APPLY);
+    expect(await candidateNextFromSearchParams(Promise.resolve({ next: [APPLY, "/vacantes"] }))).toBeUndefined();
+    expect(await candidateNextFromSearchParams(Promise.resolve({ next: "//evil.example" }))).toBeUndefined();
+    expect(await candidateNextFromSearchParams(Promise.resolve({ callbackUrl: APPLY }))).toBeUndefined();
+    expect(await candidateNextFromSearchParams(undefined)).toBeUndefined();
   });
 });

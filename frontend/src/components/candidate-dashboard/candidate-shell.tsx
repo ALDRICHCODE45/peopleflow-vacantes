@@ -1,4 +1,7 @@
+"use client"
+
 import * as React from "react"
+import { usePathname } from "next/navigation"
 
 import { dashboardInsetClassName, dashboardProviderClassName } from "@/components/dashboard-frame/frame-classes"
 
@@ -7,9 +10,21 @@ import { CandidateScrollArea } from "./candidate-scroll-area"
 import { CandidateSidebar } from "./candidate-sidebar"
 import candidateTheme from "./candidate-theme.module.css"
 
+/**
+ * The public board (`/vacantes`, `/vacantes/[id]`, `/vacantes/[id]/postular`) and its «vacante no encontrada» page (where the
+ * middleware rewrites a malformed id) are not part of the candidate's space.
+ */
+export function isPublicBoardPath(pathname: string | null): boolean {
+  return pathname === "/vacantes" || pathname === "/vacante-no-encontrada" || !!pathname?.startsWith("/vacantes/")
+}
+
 /** Shared candidate frame, mounted once by the candidate route-group layout: the
-    provider owns the icon rail, mobile drawer, shortcut and `defaultOpen`. */
+    provider owns the icon rail, mobile drawer, shortcut and `defaultOpen`.
+    The public board renders without it: one top bar for everyone and no sidebar
+    (odd/tasks/public-board-chrome.md S1); its layout mounts the «Marca mínima» header. */
 export function CandidateShell({ children, defaultOpen = true }: Readonly<{ children: React.ReactNode; defaultOpen?: boolean }>) {
+  const pathname = usePathname()
+  if (isPublicBoardPath(pathname)) return <div data-pf-public-board="" className={`${candidateTheme.root} flex min-h-dvh flex-col bg-background`}>{children}</div>
   return (
     <SidebarProvider
       defaultOpen={defaultOpen}

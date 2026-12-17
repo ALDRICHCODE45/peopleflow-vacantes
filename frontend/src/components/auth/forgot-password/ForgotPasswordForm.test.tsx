@@ -380,3 +380,33 @@ describe("S6f: from an invitation link", () => {
     await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith("/empresa/login"));
   });
 });
+
+describe("S5: from «Postularme» (candidate next)", () => {
+  const APPLY = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+  const NEXT = (path: string) => `${path}?next=${encodeURIComponent(APPLY)}`;
+
+  it("«Volver a ingresar» keeps the vacancy on both steps", async () => {
+    await mount("candidate", { callbackUrl: APPLY });
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", NEXT("/candidato/login"));
+    await requestCode();
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", NEXT("/candidato/login"));
+  });
+
+  it("a changed password returns to «Ingresar» with the vacancy kept", async () => {
+    await mount("candidate", { callbackUrl: APPLY });
+    await requestCode();
+    fillReset();
+    change();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith(NEXT("/candidato/login")));
+  });
+
+  it.each(["https://evil.example/vacantes", "//evil.example", "/api/auth/signout", "/candidato/recuperar"])("never carries the unsafe candidate next %j", async value => {
+    await mount("candidate", { callbackUrl: value });
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", "/candidato/login");
+  });
+
+  it("an employer recovery never takes a candidate path (employer behavior unchanged)", async () => {
+    await mount("employer", { callbackUrl: APPLY });
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", "/empresa/login");
+  });
+});

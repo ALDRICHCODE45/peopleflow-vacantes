@@ -1,10 +1,18 @@
 import type { ReactNode } from "react";
-import { CandidateHeader } from "@/components/candidate-dashboard/candidate-header";
+import { PublicBoardHeader } from "@/components/public-board/board-header";
+import { VacancyBreadcrumb } from "@/components/candidate-dashboard/vacancy-header";
 
-/** Keep the public vacancy navigation without inheriting its loading boundary. */
+/**
+ * The public board's «vacante no encontrada» frame: the same «Marca mínima» bar as /vacantes (the candidate shell steps
+ * aside here too, so the sidebar's header would have no provider), without the board's loading boundary.
+ */
 export default function VacanteNoEncontradaLayout({ children }: { children: ReactNode }) {
   return <>
-    <CandidateHeader title="Vacante no encontrada" parent={{ label: "Vacantes", href: "/vacantes" }} heading={false} />
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 lg:px-6">{children}</div>
+    <PublicBoardHeader />
+    <main className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-6">
+      {/* The rewrite keeps the visited /vacantes/<id> URL, so the board's breadcrumb leads back to «Vacantes». */}
+      <VacancyBreadcrumb />
+      {children}
+    </main>
   </>;
 }

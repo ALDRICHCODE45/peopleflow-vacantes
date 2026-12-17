@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { candidateAuthHref, safeReturnTo } from "./return-to";
+import { applicationReturnJobId, candidateAuthHref, safeReturnTo } from "./return-to";
 
 describe("safeReturnTo", () => {
   it.each([
@@ -39,6 +39,11 @@ describe("safeReturnTo", () => {
     "/api/auth/session",
     "/candidato/login?next=/x",
     "/CANDIDATO/INGRESAR",
+    // S5: the other candidate auth screens are loops too.
+    "/candidato/registro",
+    "/candidato/verificar?next=/vacantes",
+    "/candidato/recuperar/",
+    "/vacantes/../candidato/registro",
     `/${"a".repeat(5000)}`,
   ])("rejects %s", value => {
     expect(safeReturnTo(value)).toBeNull();
@@ -50,5 +55,19 @@ describe("safeReturnTo", () => {
     expect(candidateAuthHref("login", "/vacantes?q=software%20engineer")).toBe(
       `/candidato/login?next=${encodeURIComponent("/vacantes?q=software%20engineer")}`,
     );
+  });
+});
+
+describe("applicationReturnJobId (S5: which vacancy a candidate next returns to)", () => {
+  const job = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e";
+  it.each([`/vacantes/${job}/postular`, `/vacantes/${job}/postular?origen=sitio`, `/vacantes/${job.toUpperCase()}/postular`])("reads the vacancy of %s", value => {
+    expect(applicationReturnJobId(value)?.toLowerCase()).toBe(job);
+  });
+  it.each([
+    null, undefined, "", "/vacantes", `/vacantes/${job}`, `/vacantes/${job}/postular/extra`, "/vacantes/not-a-uuid/postular",
+    `//evil.example/vacantes/${job}/postular`, `https://evil.example/vacantes/${job}/postular`, `/x/../vacantes/${job}/postular`,
+    `/vacantes/${job}/postular#frag`, `/vacantes/${job}%2Fpostular`,
+  ])("is null for %j", value => {
+    expect(applicationReturnJobId(value)).toBeNull();
   });
 });

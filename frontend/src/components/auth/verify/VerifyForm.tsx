@@ -21,7 +21,8 @@ import {
   takePendingVerification,
   type PendingOrigin,
 } from "../sign-in/pending-email";
-import { isInvitationReturn, withCallback } from "../sign-in/return-path";
+import { applicationReturnJobId } from "@/features/identity/return-to";
+import { isInvitationReturn, withReturnPath } from "../sign-in/return-path";
 import { AUTH_PATHS, type SignInAudience } from "../sign-in/routes";
 import { CodeInput, emptyCode, type CodeInputHandle } from "./CodeInput";
 import {
@@ -39,6 +40,7 @@ import {
   VERIFY_HEADING,
   VERIFY_INVITEE_EYEBROW,
   formatCooldown,
+  verifyApplyEyebrow,
   type VerifyAlertKind,
 } from "./copy";
 import { useCooldown } from "./use-cooldown";
@@ -60,12 +62,16 @@ type FocusTarget = "alert" | "email" | "verify" | { box: number };
  * password is deliberately not carried here (not in storage, not in memory
  * across screens), so «Ingresar» opens with «Tu correo quedó verificado.» and
  * the email filled in. «Cambiar correo» starts the sign-up again: an
- * unconfirmed Cognito user cannot change its sign-in email. An employer
- * `callbackUrl` (an invitation link, S6f) rides on every way out of here.
+ * unconfirmed Cognito user cannot change its sign-in email. The audience's
+ * return path rides on every way out of here: an employer `callbackUrl` (an
+ * invitation link, S6f) or a candidate `next`. When that `next` is a vacancy's
+ * application step (S5) the eyebrow says «Último paso para postularte a
+ * {puesto}» (`vacancyTitle`, looked up by the page; generic without it).
  */
-export function VerifyForm({ audience, callbackUrl }: { audience: SignInAudience; callbackUrl?: string }) {
+export function VerifyForm({ audience, callbackUrl, vacancyTitle = null }: { audience: SignInAudience; callbackUrl?: string; vacancyTitle?: string | null }) {
   const paths = AUTH_PATHS[audience];
-  const loginHref = withCallback(paths.login, callbackUrl);
+  const loginHref = withReturnPath(audience, paths.login, callbackUrl);
+  const applying = audience === "candidate" && applicationReturnJobId(callbackUrl) !== null;
   const idBase = `${audience}-verify`;
   const ids = { alert: `${idBase}-alert`, codeError: `${idBase}-code-error`, email: `${idBase}-email`, emailError: `${idBase}-email-error` };
 
@@ -220,7 +226,8 @@ export function VerifyForm({ audience, callbackUrl }: { audience: SignInAudience
   }
 
   const origin = arrival?.origin ?? null;
-  const eyebrow = origin !== "sign-up" ? VERIFY_EYEBROW[audience].unverified
+  const eyebrow = applying ? verifyApplyEyebrow(vacancyTitle)
+    : origin !== "sign-up" ? VERIFY_EYEBROW[audience].unverified
     : audience === "employer" && isInvitationReturn(callbackUrl) ? VERIFY_INVITEE_EYEBROW : VERIFY_EYEBROW[audience].signUp;
   const alert = alertKind ? VERIFY_ALERTS[alertKind] : null;
   const alertAboutCode = alertKind === "code_mismatch" || alertKind === "code_expired";
@@ -231,7 +238,7 @@ export function VerifyForm({ audience, callbackUrl }: { audience: SignInAudience
     ? (arrival ? ASK_EMAIL.subheading : null)
     : <>
         Escribe el código de 6 dígitos que enviamos a <b className="font-semibold text-foreground">{email}</b>.{" "}
-        <Link href={withCallback(paths.signUp, callbackUrl)} onClick={() => forgetPendingEmail()} className={AUTH_LINK_CLASS}>{CHANGE_EMAIL}</Link>
+        <Link href={withReturnPath(audience, paths.signUp, callbackUrl)} onClick={() => forgetPendingEmail()} className={AUTH_LINK_CLASS}>{CHANGE_EMAIL}</Link>
       </>;
 
   return (
