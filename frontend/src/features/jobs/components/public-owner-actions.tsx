@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useSessionHint } from "@/features/identity/session-hint";
 import { useVacancyOwnership } from "@/features/employer-vacancies/lifecycle-ownership";
 import { vacancyEditorHref, vacancyPipelineHref } from "@/features/employer-vacancies/model";
 import { LifecycleActionDialog } from "@/features/vacancy-lifecycle/ui/lifecycle-action-dialog";
@@ -22,28 +23,45 @@ function RefreshOnOpen({ refresh }: { refresh: () => void }) {
   return null;
 }
 
+// The final pair's size classes, shared by the reserved and pending twins so the footprint is the same element for element.
+const EDIT_SIZE = "min-h-10 max-sm:min-h-11 max-sm:flex-1";
+const MORE_SIZE = "size-10 shrink-0 max-sm:size-11";
+
+/** The pair's footprint without the pair: a pulse while a recruiter's read runs, invisible when only space is kept. A plain
+    render helper (not a component), so React keeps the same slot element from reserved to pending to the real pair. */
+function ownerSlotTwin(busy: boolean, className: string) {
+  const tone = busy ? "border-transparent bg-muted text-transparent [&_svg]:invisible" : "invisible";
+  return <div data-owner-actions={busy ? "pending" : "reserved"} aria-busy={busy || undefined} aria-hidden={busy ? undefined : true} className={className}>
+    <Skeleton aria-hidden="true" className={cn(buttonVariants({ variant: "outline" }), EDIT_SIZE, tone)}><PencilIcon aria-hidden="true" data-icon="inline-start" />Editar vacante</Skeleton>
+    <Skeleton aria-hidden="true" className={cn(MORE_SIZE, "rounded-2xl", !busy && "invisible")} />
+  </div>;
+}
+
 /**
  * Owner verbs in the detail's title row (design 03 «e1»): «Editar vacante» + «⋯» (Pausar/Reanudar publicación when the backend
- * allows them, «Abrir en mi panel»). Links and the panel's own lifecycle dialog only, never private data. While a recruiter's
- * permission read is in flight the same element holds the pair's footprint, so nothing moves when it lands.
+ * allows them, «Abrir en mi panel»). Links and the panel's own lifecycle dialog only, never private data.
+ *
+ * No layout shift (S2): the slot exists whenever the viewer may still be or is a recruiter: while the session resolves (unless
+ * the server saw no session cookie: certainly a visitor), during a recruiter's permission read (a pulse with the pair's exact
+ * footprint) and, empty, for a recruiter the backend did not authorise. Visitors, candidates and accounts without a role keep
+ * the full title width.
  */
 export function PublicOwnerActions({ jobId, title, className }: { jobId: string; title: string; className?: string }) {
   const ownership = useVacancyOwnership(jobId, "vacancy");
+  const hint = useSessionHint();
   const [selected, setSelected] = useState<PublicVerb | null>(null);
-  if (ownership.status !== "pending" && ownership.status !== "owner") return null;
   const slot = cn("flex items-center gap-2", className);
-  if (ownership.status === "pending") return <div data-owner-actions="" aria-busy="true" className={slot}>
-    <Skeleton aria-hidden="true" className="h-10 w-40 rounded-2xl max-sm:flex-1" />
-    <Skeleton aria-hidden="true" className="size-10 shrink-0 rounded-2xl" />
-  </div>;
+  if (ownership.status === "pending") return ownerSlotTwin(true, slot);
+  if (ownership.status === "unknown") return hint === "none" ? null : ownerSlotTwin(false, slot);
+  if (ownership.status === "none") return ownership.recruiter ? ownerSlotTwin(false, slot) : null;
   const { snapshot, refresh, update } = ownership;
   const verbs = snapshot.data.allowed_actions.filter((action): action is PublicVerb => action in PUBLIC_VERBS);
   return <div data-owner-actions="" className={slot}>
-    <Link href={vacancyEditorHref(jobId)} aria-label={`Editar vacante ${title}`} className={buttonVariants({ variant: "outline", className: "min-h-10 max-sm:min-h-11 max-sm:flex-1" })}>
+    <Link href={vacancyEditorHref(jobId)} aria-label={`Editar vacante ${title}`} className={buttonVariants({ variant: "outline", className: EDIT_SIZE })}>
       <PencilIcon aria-hidden="true" data-icon="inline-start" />Editar vacante
     </Link>
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon" aria-label={`Más acciones para ${title}`} className="size-10 shrink-0 max-sm:size-11" />}>
+      <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon" aria-label={`Más acciones para ${title}`} className={MORE_SIZE} />}>
         <EllipsisIcon aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-auto min-w-56">

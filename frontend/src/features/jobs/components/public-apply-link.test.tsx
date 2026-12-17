@@ -13,6 +13,8 @@ vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: vi.fn() }))
 import { loadApplicationsAction } from "@/features/candidate-applications/actions";
 import { getLifecycleAction } from "@/features/vacancy-lifecycle/actions";
 import { ApplicationChannelProvider } from "../application/application-channel";
+import { candidateAuthHref } from "@/features/identity/return-to";
+import { takeCandidateReturn } from "@/features/identity/pending-return";
 import { PublicApplyLink } from "./public-apply-link";
 const jobId = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e";
 const applicationId = "0198f5a2-7c1b-7ddd-9c2e-aaaaaaaaaaaa";
@@ -25,7 +27,7 @@ const page = (items: Item[], next_cursor: string | null = null) => ({ ok: true a
 // A fresh identity object per test: the per-identity QueryClient (WeakMap) never leaks a cached lookup between tests.
 function candidate() { session.current = { status: "ready", result: { ok: true, data: { role: "candidate", user: { id: "candidate-1", full_name: "Ana Pérez", email: "ana@example.test" } } } }; }
 const applyLink = () => screen.getByRole("link", { name: "Postularme" });
-beforeEach(() => { vi.mocked(loadApplicationsAction).mockReset(); vi.mocked(getLifecycleAction).mockReset(); signOut.mockClear(); session.current = { status: "unauthenticated" }; });
+beforeEach(() => { vi.mocked(loadApplicationsAction).mockReset(); vi.mocked(getLifecycleAction).mockReset(); signOut.mockClear(); window.sessionStorage.clear(); session.current = { status: "unauthenticated" }; });
 afterEach(cleanup);
 
 it("forwards the careers site channel the route resolved into the postular link", () => {
@@ -57,9 +59,12 @@ it("a recruiter on another company's vacancy gets the company-session notice (S4
   expect(screen.getByRole("link", { name: "Ir a mi panel de empresa" })).toHaveAttribute("href", "/empresa/dashboard");
   expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
   expect(screen.queryByText(/Las postulaciones son para cuentas de candidato/)).toBeNull();
-  // The logout keeps the vacancy (and the careers-site channel) as the candidate login's safe `next`.
+  // The same logout as /postular (T5): through the Cognito logout (a hosted/Google session ends too), with the vacancy (and
+  // the careers-site channel) carried to the candidate login, which puts it back as its `next`.
   screen.getByRole("button", { name: "Cerrar sesión y postularme como candidato" }).click();
-  await waitFor(() => expect(signOut).toHaveBeenCalledWith(`/candidato/login?next=${encodeURIComponent(`/vacantes/${jobId}/postular?origen=sitio`)}`));
+  await waitFor(() => expect(signOut).toHaveBeenCalledExactlyOnceWith("/api/auth/cognito/logout?to=candidato"));
+  expect(takeCandidateReturn()).toBe(`/vacantes/${jobId}/postular?origen=sitio`);
+  expect(candidateAuthHref("login", `/vacantes/${jobId}/postular`)).toBe(`/candidato/login?next=${encodeURIComponent(`/vacantes/${jobId}/postular`)}`);
   expect(loadApplicationsAction).not.toHaveBeenCalled();
 });
 it("a failed logout keeps the company session visible and says so", async () => {
@@ -73,6 +78,8 @@ it("a failed logout keeps the company session visible and says so", async () => 
   expect(status).toHaveTextContent("No se cerró la sesión");
   expect(button).toHaveAttribute("aria-describedby", status.id);
   expect(screen.queryByText(/private-token/)).toBeNull();
+  // A failed logout carries nothing to a later login.
+  expect(takeCandidateReturn()).toBeNull();
 });
 it("keeps «Postularme» while the candidate's lookup is pending (the /postular pre-check still guards it)", () => {
   candidate();

@@ -13,6 +13,7 @@ import { JobsPagePosition, JobsPageResetNotice } from "./JobsPagePosition";
 import { JobsPerPageSelect } from "./JobsPerPageSelect";
 import { VacancyCard } from "./VacancyCard";
 import { MARKETING_SITE_URL } from "@/lib/marketing-site";
+import { VacancyPermissionsProvider } from "@/features/employer-vacancies/vacancy-permissions";
 
 type ListJobsResult = Awaited<ReturnType<typeof listJobs>>;
 
@@ -77,7 +78,10 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
   return <>
     {/* Keyed by the URL: the island stays mounted across navigations, so the line remounts (and may take focus) per page. */}
     {pagination.pageCount > 1 && <JobsPagePosition key={buildJobsUrl(query)}>{pagination.rangeLabel ? `${pagination.pageLabel} · ${pagination.rangeLabel}` : pagination.pageLabel}</JobsPagePosition>}
-    <ul aria-label="Listado de vacantes" className="flex flex-col gap-4">{result.data.items.map((job) => <VacancyCard key={job.id} job={job} />)}</ul>
+    {/* S3: one permissions read per page for a recruiter; the cards it can manage show «Editar». */}
+    <VacancyPermissionsProvider jobs={result.data.items.flatMap(job => "source" in job ? [{ id: job.id, source: job.source }] : [])}>
+      <ul aria-label="Listado de vacantes" className="flex flex-col gap-4">{result.data.items.map((job) => <VacancyCard key={job.id} job={job} />)}</ul>
+    </VacancyPermissionsProvider>
     {/* Always shown with results, like any table pager: a single page shows page 1 with every arrow disabled. */}
     <JobsPagination view={pagination} />
   </>;

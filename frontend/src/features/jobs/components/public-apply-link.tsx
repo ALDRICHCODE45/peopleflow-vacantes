@@ -1,24 +1,22 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRightIcon, UsersIcon } from "lucide-react";
 import { useIdentity } from "@/features/identity/identity-session";
 import type { Identity } from "@/features/identity/model";
 import { panelPathForRole } from "@/features/identity/panel-destination";
-import { candidateAuthHref } from "@/features/identity/return-to";
+import { COMPANY_SESSION_COPY, useCompanySessionLogout } from "@/features/identity/company-session-logout";
 import { applicationBadge, useApplicationForJob } from "@/features/candidate/saved/application-status";
 import { savedJobsQueryClient } from "@/features/saved-vacancies/queries";
 import { applicationHref } from "@/features/saved-vacancies/workspace/application-href";
 import { useVacancyOwnership } from "@/features/employer-vacancies/lifecycle-ownership";
 import { vacancyPipelineHref } from "@/features/employer-vacancies/model";
 import { ActionStatus } from "@/components/feedback/action-status";
-import { notifyActionResult } from "@/components/feedback/notify";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { vacancyApplicationHref } from "../application/application-draft";
 import { useApplicationChannel } from "../application/application-channel";
 
@@ -50,30 +48,19 @@ function RecruiterApplySlot({ jobId, placement }: { jobId: string; placement: Pl
   return placement === "bar" ? null : <CompanySessionNotice jobId={jobId} />;
 }
 
-/** S4: one role per email, so applying needs another (candidate) account; the logout keeps this vacancy as the next step. */
+/** S4: one role per email, so applying needs another (candidate) account; the shared logout keeps this vacancy as the next step. */
 function CompanySessionNotice({ jobId }: { jobId: string }) {
   const channel = useApplicationChannel();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const lock = useRef(false);
+  const { pending, failed, logout } = useCompanySessionLogout(vacancyApplicationHref(jobId, channel));
   const statusId = useId();
-  async function switchAccount() {
-    if (lock.current) return;
-    lock.current = true; setPending(true); setFailed(false);
-    try { await signOutWithAudit(candidateAuthHref("login", vacancyApplicationHref(jobId, channel))); }
-    catch {
-      setFailed(true);
-      notifyActionResult({ key: "company-session-logout", type: "error", title: "No pudimos cerrar la sesión", description: "Tu sesión de empresa sigue activa. Vuelve a intentarlo.", reference: { at: new Date().toISOString() } });
-    } finally { lock.current = false; setPending(false); }
-  }
   return <div data-company-session="" className="flex flex-col gap-3">
-    <h3 className="font-semibold">Tu sesión es de empresa</h3>
-    <p className="text-sm leading-relaxed text-muted-foreground">Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede postularse a vacantes.</p>
-    <Button type="button" className="h-auto min-h-12 w-full whitespace-normal" disabled={pending} aria-busy={pending || undefined} aria-describedby={failed ? statusId : undefined} onClick={() => void switchAccount()}>
-      {pending && <Spinner aria-hidden="true" data-icon="inline-start" />}Cerrar sesión y postularme como candidato
+    <h3 className="font-semibold">{COMPANY_SESSION_COPY.title}</h3>
+    <p className="text-sm leading-relaxed text-muted-foreground">{COMPANY_SESSION_COPY.description}</p>
+    <Button type="button" className="h-auto min-h-12 w-full whitespace-normal" disabled={pending} aria-busy={pending || undefined} aria-describedby={failed ? statusId : undefined} onClick={() => void logout()}>
+      {pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{COMPANY_SESSION_COPY.logout}
     </Button>
-    <Link href={panelPathForRole("recruiter")} className={buttonVariants({ variant: "outline", className: "min-h-11 w-full" })}>Ir a mi panel de empresa</Link>
-    {failed && <ActionStatus id={statusId} tone="error" text="No se cerró la sesión. Intenta nuevamente." />}
+    <Link href={panelPathForRole("recruiter")} className={buttonVariants({ variant: "outline", className: "min-h-11 w-full" })}>{COMPANY_SESSION_COPY.panel}</Link>
+    {failed && <ActionStatus id={statusId} tone="error" text={COMPANY_SESSION_COPY.failed} />}
   </div>;
 }
 

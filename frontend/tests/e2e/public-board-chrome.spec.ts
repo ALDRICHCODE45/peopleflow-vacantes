@@ -5,12 +5,15 @@ import { expect as baseExpect, test, type APIRequestContext, type Page } from "@
 // company-session notice and the logout that keeps the vacancy. Sessions are real sign-ins against the mock Cognito and the
 // fixture API (tests/fixtures/README.md «E2e stack»), as in embedded-auth.spec.ts.
 //
-// S2 (owner verbs) needs a backend whose `GET /v2/me/company/job-drafts/{id}/lifecycle` answers 200 for one public vacancy;
-// the fixture API answers 404 for every id, so that test runs only when PLAYWRIGHT_OWNER_VACANCY_ID names such a vacancy.
-// PLAYWRIGHT_SHOTS_DIR, when set, receives the 1440 and 390 screenshots compared with design 03.
+// S2/S3 (owner verbs, list «Editar»): the fixture API's /__vacancy-ownership arms the vacancies the signed-in recruiter may
+// manage (lifecycle 200 and vacancy-permissions, tests/fixtures/vacancy-ownership.mjs). PLAYWRIGHT_OWNER_VACANCY_ID points the
+// detail test at another stack's vacancy instead. PLAYWRIGHT_SHOTS_DIR, when set, receives the 1440 and 390 screenshots.
 
 const COGNITO = process.env.COGNITO_MOCK_ORIGIN ?? "http://127.0.0.1:4599";
-const OWN_ID = process.env.PLAYWRIGHT_OWNER_VACANCY_ID;
+const FIXTURE_API = process.env.JOBS_FIXTURE_ORIGIN ?? "http://127.0.0.1:4010";
+const OWNED_DETAIL_ID = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d92";
+const OWN_ID = process.env.PLAYWRIGHT_OWNER_VACANCY_ID ?? OWNED_DETAIL_ID;
+const ARM_FIXTURE = !process.env.PLAYWRIGHT_OWNER_VACANCY_ID && !process.env.PLAYWRIGHT_APP_ORIGIN;
 const SHOTS = process.env.PLAYWRIGHT_SHOTS_DIR;
 const MARKETING = "http://127.0.0.1:4321/";
 const OTHER_ID = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e";
@@ -27,6 +30,11 @@ const expect = baseExpect.configure({ timeout: 30_000 });
 let sequence = 0;
 const uniqueEmail = (label: string) => `${label}.${Date.now().toString(36)}${(sequence += 1)}@e2e.peopleflow.test`;
 const uniqueRfc = () => `${Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("")}200101${String(Math.floor(Math.random() * 900) + 100)}`;
+
+async function armOwnership(request: APIRequestContext, ids: string[], delay = 0) {
+  const response = await request.get(`${FIXTURE_API}/__vacancy-ownership?ids=${ids.join(",")}&delay=${delay}`);
+  expect(response.status()).toBe(200);
+}
 
 async function seedUser(request: APIRequestContext, email: string, name: string) {
   const response = await request.post(`${COGNITO}/__cognito/users`, { data: { email, password: PASSWORD, name } });
@@ -153,15 +161,18 @@ test("recruiter: menu with their panel; on another company's vacancy the S4 noti
     await screenshot(page, `${size}-recruiter-other-detail`);
   }
   await page.setViewportSize(DESKTOP);
+  // Same logout as /postular (T5): through /api/auth/cognito/logout (a hosted session ends too); the candidate login puts the
+  // carried vacancy back as its `next`.
+  const logout = page.waitForRequest(request => new URL(request.url()).pathname === "/api/auth/cognito/logout");
   await page.getByRole("button", { name: "Cerrar sesión y postularme como candidato" }).click();
-  await page.waitForURL(url => url.pathname === "/candidato/login");
-  expect(new URL(page.url()).searchParams.get("next")).toBe(`/vacantes/${OTHER_ID}/postular`);
+  expect(new URL((await logout).url()).searchParams.get("to")).toBe("candidato");
+  await page.waitForURL(url => url.pathname === "/candidato/login" && url.searchParams.get("next") === `/vacantes/${OTHER_ID}/postular`);
   const session = await (await page.request.get("/api/auth/session")).json() as { user?: unknown };
   expect(session.user ?? null).toBeNull();
 });
 
 test("recruiter on their own vacancy: «Editar vacante», «⋯» from allowed_actions and «Ver postulantes» (1440, 390)", async ({ page, request }) => {
-  test.skip(!OWN_ID, "Needs PLAYWRIGHT_OWNER_VACANCY_ID: a stack whose lifecycle read answers 200 for that vacancy");
+  if (ARM_FIXTURE) await armOwnership(request, [OWN_ID]);
   await signInRecruiter(page, request);
   for (const [size, viewport] of [["1440", DESKTOP], ["390", PHONE]] as const) {
     await page.setViewportSize(viewport);
@@ -183,4 +194,97 @@ test("recruiter on their own vacancy: «Editar vacante», «⋯» from allowed_a
     await expect(menu).toBeHidden();
     await expect(more).toBeFocused();
   }
+  if (ARM_FIXTURE) await armOwnership(request, []);
+});
+
+test("recruiter list: «Editar» only on the cards they manage, in the bookmark's place, without moving «Ver vacante» (1440, 390)", async ({ page, request }) => {
+  test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__vacancy-ownership");
+  const own = "0198f5a2-7c1b-7ddd-9c2e-000000000001";
+  const other = "0198f5a2-7c1b-7ddd-9c2e-000000000002";
+  // The owner shortcut and the link both come from the server card: React must never see them as an unkeyed list.
+  const keyWarnings: string[] = [];
+  page.on("console", message => { if (message.type() === "error" && /unique "key" prop/.test(message.text())) keyWarnings.push(message.text()); });
+  await signInRecruiter(page, request);
+  // A slow answer makes the reserved footprint observable.
+  await armOwnership(request, [own], 800);
+  const cardOf = (id: string) => page.locator("li").filter({ has: page.locator(`a[href="/vacantes/${id}"]`) }).first();
+  try {
+    for (const [size, viewport] of [["1440", DESKTOP], ["390", PHONE]] as const) {
+      await page.setViewportSize(viewport);
+      await page.goto("/vacantes?q=catalogo-paginado");
+      // The recruiter is resolved and the permission read is in flight: its footprint is already reserved.
+      await expect(cardOf(own).locator("[data-owner-edit-pending]")).toBeAttached();
+      const view = cardOf(own).getByRole("link", { name: /^Ver vacante/ });
+      const before = await view.boundingBox();
+      const edit = page.getByRole("link", { name: "Editar vacante \"Vacante de catálogo 1\"" });
+      await expect(edit).toHaveAttribute("href", `/empresa/vacantes/borradores/${own}`);
+      await expect(edit).toHaveText("Editar");
+      expect(await view.boundingBox()).toEqual(before);
+      await expect(cardOf(other).getByRole("link", { name: /^Editar vacante/ })).toHaveCount(0);
+      await expect(cardOf(other).getByRole("link", { name: /^Ver vacante/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Guardar/ })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await cardOf(own).scrollIntoViewIfNeeded();
+      await screenshot(page, `${size}-recruiter-list-editar`);
+    }
+    expect(keyWarnings).toEqual([]);
+  } finally {
+    await armOwnership(request, []);
+  }
+});
+
+// ---- Layout stability of the detail's title row (S2 «reserved while it resolves») ----
+
+/** Records, every frame from the first paint of the h1, the title's box and the bottom of the hero card that holds the title row. */
+async function sampleTitleRow(page: Page) {
+  await page.addInitScript(() => {
+    const samples: string[] = [];
+    (window as unknown as { __titleRow: string[] }).__titleRow = samples;
+    const tick = () => {
+      const h1 = document.querySelector("article[data-slot=public-job-detail] h1");
+      const hero = h1?.closest("[data-slot=card]");
+      if (h1 && hero) {
+        const a = h1.getBoundingClientRect(); const b = hero.getBoundingClientRect();
+        samples.push([a.x, a.y, a.width, a.height, b.bottom].map(value => Math.round(value)).join(","));
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+async function distinctTitleRows(page: Page) {
+  return [...new Set(await page.evaluate(() => (window as unknown as { __titleRow: string[] }).__titleRow))];
+}
+
+test("the detail's title row never moves while the session and the owner read resolve (visitor, recruiter other/own; 1440, 390)", async ({ browser, request }) => {
+  await armOwnership(request, [OWNED_DETAIL_ID], 800);
+  const visitor = await browser.newContext();
+  const recruiter = await browser.newContext();
+  const recruiterPage = await recruiter.newPage();
+  await signInRecruiter(recruiterPage, request);
+  const cases = [["visitor", visitor, OTHER_ID], ["recruiter-other", recruiter, OTHER_ID], ["recruiter-own", recruiter, OWNED_DETAIL_ID]] as const;
+  const moved: string[] = [];
+  try {
+    for (const [size, viewport] of [["1440", DESKTOP], ["390", PHONE]] as const) {
+      for (const [who, context, id] of cases) {
+        const page = await context.newPage();
+        await page.setViewportSize(viewport);
+        await sampleTitleRow(page);
+        await page.goto(`/vacantes/${id}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(bar(page).getByRole("status")).toHaveCount(0);
+        if (who === "recruiter-own") await expect(page.getByRole("link", { name: /^Editar vacante/ })).toBeVisible();
+        if (who === "recruiter-other") await expect(page.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+        await page.waitForTimeout(400);
+        const rows = await distinctTitleRows(page);
+        if (rows.length !== 1) moved.push(`${size} ${who}: ${rows.join(" → ")}`);
+        await page.close();
+      }
+    }
+  } finally {
+    await armOwnership(request, []);
+    await visitor.close(); await recruiter.close();
+  }
+  expect(moved).toEqual([]);
 });

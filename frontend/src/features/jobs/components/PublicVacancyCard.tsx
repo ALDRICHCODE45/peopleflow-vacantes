@@ -9,6 +9,7 @@ import { benefitLabel } from "../drafts/ui/draft-labels";
 import { PublicApplicants, PublicScreeningInfo } from "./public-application-info";
 import type { PublicJobItem } from "../types";
 import { PublicVacancyHeader } from "./PublicVacancyHeader";
+import { PublicCardOwnerEdit } from "./public-card-owner-edit";
 import { publicJobConditions, publicJobSecondaryFacts } from "./public-job-facts";
 import { PublicSalary } from "./public-salary";
 import { PUBLIC_VACANCY_CARD, PUBLIC_VACANCY_CHIPS, PUBLIC_VACANCY_CONTENT, PUBLIC_VACANCY_CTA, PUBLIC_VACANCY_RAIL } from "./public-vacancy-layout";
@@ -43,7 +44,7 @@ export function PublicVacancyCard({ job }: PublicVacancyCardProps) {
       <CardFooter className={PUBLIC_VACANCY_RAIL}>
         <PublicSalary job={job} />
         <div className={PUBLIC_VACANCY_CTA}>
-          <SavedJobControl jobId={job.id} title={job.title}>
+          <SavedJobControl jobId={job.id} title={job.title} ownerAction={job.source === "vacancy" ? <PublicCardOwnerEdit jobId={job.id} title={job.title} /> : undefined}>
             <Link href={`/vacantes/${job.id}`} className={cn(buttonVariants(), "min-h-11 px-5 max-sm:flex-1")}>Ver vacante<ArrowRightIcon aria-hidden="true" data-icon="inline-end" /></Link>
           </SavedJobControl>
           <PublicScreeningInfo count={job.screening_questions} />

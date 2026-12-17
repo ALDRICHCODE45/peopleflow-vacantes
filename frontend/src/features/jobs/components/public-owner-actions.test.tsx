@@ -25,6 +25,8 @@ import { legacyDetail, vacancyDetail } from "../api/public-fixtures";
 import type { PublicJobDetail } from "../types";
 import { PublicJobDetailView } from "./PublicJobDetailView";
 import { MobileApplyBar } from "../related/ui";
+import { SessionHintProvider } from "@/features/identity/session-hint";
+import { takeCandidateReturn } from "@/features/identity/pending-return";
 
 const id = vacancyDetail.id;
 const title = vacancyDetail.title;
@@ -38,9 +40,16 @@ function lifecycle(allowed: LifecycleAction[]): { ok: true; data: Lifecycle; eta
   return { ok: true, etag: `"vl-${id}-v3"`, data: { publication: "published", process: "active", version: "3", published_at: "2026-12-01T12:00:00Z", paused_at: null, closed_at: null, close_reason: null, close_reason_note: null, process_finished_at: null, allowed_actions: allowed } };
 }
 const failure = (reason: string, status?: number) => ({ ok: false, reason, message: "x", reference: status ? { status } : {} });
-function detail(job: PublicJobDetail = vacancyDetail as PublicJobDetail) {
-  return render(<><PublicJobDetailView job={job} /><MobileApplyBar job={job} /></>);
+function detail(job: PublicJobDetail = vacancyDetail as PublicJobDetail, hint?: "none" | "session") {
+  const view = <><PublicJobDetailView job={job} /><MobileApplyBar job={job} /></>;
+  return render(hint ? <SessionHintProvider hint={hint}>{view}</SessionHintProvider> : view);
 }
+/** The reserved (empty, aria-hidden) owner slot: no link or button inside. */
+const reservedSlot = () => {
+  const slot = hero().querySelector("[data-owner-actions=reserved]");
+  if (slot) { expect(slot).toHaveAttribute("aria-hidden", "true"); expect(slot.querySelectorAll("a, button")).toHaveLength(0); }
+  return slot;
+};
 const hero = () => screen.getByRole("article").querySelector("[data-slot=card-header]") as HTMLElement;
 const aside = () => screen.getByRole("complementary", { name: "Compensación y postulación" });
 const ownerVerbs = () => ({
@@ -49,7 +58,7 @@ const ownerVerbs = () => ({
   applicants: screen.queryAllByRole("link", { name: "Ver postulantes" }),
 });
 
-beforeEach(() => { getLifecycleAction.mockReset(); signOut.mockClear(); session.current = { status: "loading" }; });
+beforeEach(() => { getLifecycleAction.mockReset(); signOut.mockClear(); window.sessionStorage.clear(); session.current = { status: "loading" }; });
 afterEach(cleanup);
 
 describe("S2 owner actions on the detail", () => {
@@ -101,13 +110,14 @@ describe("S2 owner actions on the detail", () => {
     ["team_access_ended", () => Promise.resolve(failure("forbidden", 403))],
     ["a server error", () => Promise.resolve(failure("server_error", 500))],
     ["a thrown action", () => Promise.reject(new Error("network"))],
-  ])("lifecycle %s: nothing extra in the title row and no «Ver postulantes»", async (_, outcome) => {
+  ])("lifecycle %s: nothing extra in the title row (only its empty footprint) and no «Ver postulantes»", async (_, outcome) => {
     as("recruiter"); getLifecycleAction.mockImplementation(outcome);
     detail();
     await within(aside()).findByText("Tu sesión es de empresa");
     const verbs = ownerVerbs();
     expect(verbs.edit).toBeNull(); expect(verbs.more).toBeNull(); expect(verbs.applicants).toHaveLength(0);
-    expect(hero().querySelector("[data-owner-actions]")).toBeNull();
+    // A recruiter keeps the slot's footprint (empty, hidden from assistive tech): the title row never reflows when it resolves.
+    expect(reservedSlot()).not.toBeNull();
   });
 
   it("a legacy item is never asked about and gets nothing extra", () => {
@@ -130,6 +140,43 @@ describe("S2 owner actions on the detail", () => {
     const verbs = ownerVerbs();
     expect(verbs.edit).toBeNull(); expect(verbs.more).toBeNull(); expect(verbs.applicants).toHaveLength(0);
     expect(within(aside()).getByRole("link", { name: /Postularme/ })).toHaveAttribute("href", `/vacantes/${id}/postular`);
+  });
+
+  it.each([
+    ["a visitor", () => { session.current = { status: "unauthenticated" }; }, null],
+    ["a candidate", () => as("candidate"), null],
+    ["an account without a role", () => as(null), null],
+    ["an unresolved session without a session cookie", () => { session.current = { status: "loading" }; }, "none"],
+  ] as const)("%s: the title row keeps its full width (no owner slot at all)", (_, arrange, hint) => {
+    arrange();
+    detail(vacancyDetail as PublicJobDetail, hint ?? undefined);
+    expect(hero().querySelector("[data-owner-actions]")).toBeNull();
+  });
+
+  it.each([["with a session cookie", "session"], ["without a server hint", undefined]] as const)("an unresolved session %s reserves the slot (it may be a recruiter's)", (_, hint) => {
+    session.current = { status: "loading" };
+    detail(vacancyDetail as PublicJobDetail, hint);
+    expect(reservedSlot()).not.toBeNull();
+    expect(getLifecycleAction).not.toHaveBeenCalled();
+  });
+
+  it("from unresolved to owner the slot is the same element and keeps the final pair's size classes throughout", async () => {
+    session.current = { status: "loading" };
+    let resolve!: (value: unknown) => void;
+    getLifecycleAction.mockReturnValue(new Promise(done => { resolve = done; }));
+    const view = detail(vacancyDetail as PublicJobDetail, "session");
+    const sizes = (node: Element) => node.className.split(/\s+/).filter(token => /^(?:max-sm:)?(?:min-h|size|flex|h)-/.test(token)).sort();
+    const [reservedEdit, reservedMore] = Array.from(reservedSlot()!.children);
+    as("recruiter");
+    view.rerender(<SessionHintProvider hint="session"><PublicJobDetailView job={vacancyDetail as PublicJobDetail} /><MobileApplyBar job={vacancyDetail as PublicJobDetail} /></SessionHintProvider>);
+    const slot = hero().querySelector("[data-owner-actions]")!;
+    expect(slot).toHaveAttribute("aria-busy", "true");
+    await act(async () => resolve(lifecycle(["pause"])));
+    const edit = await within(slot as HTMLElement).findByRole("link", { name: `Editar vacante ${title}` });
+    const more = within(slot as HTMLElement).getByRole("button", { name: `Más acciones para ${title}` });
+    expect(sizes(reservedEdit)).toEqual(sizes(edit));
+    expect(sizes(reservedMore)).toEqual(sizes(more));
+    expect(reservedEdit).toHaveTextContent("Editar vacante");
   });
 
   it("while the permission resolves the title row and both apply slots hold their place, then fill without a swap of «Postularme»", async () => {
@@ -172,6 +219,8 @@ describe("S4 recruiter on another company's vacancy", () => {
     expect(screen.queryByRole("link", { name: /Postularme/ })).toBeNull();
     expect(screen.queryByRole("region", { name: "Postulación móvil" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Cerrar sesión y postularme como candidato" }));
-    await waitFor(() => expect(signOut).toHaveBeenCalledWith(`/candidato/login?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`));
+    // The /postular logout (T5): the Cognito logout ends a hosted session too; the login gets the vacancy back as `next`.
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith("/api/auth/cognito/logout?to=candidato"));
+    expect(takeCandidateReturn()).toBe(`/vacantes/${id}/postular`);
   });
 });
