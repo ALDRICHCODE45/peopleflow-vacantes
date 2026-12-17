@@ -97,3 +97,11 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   en celular» (no reserved owner slot for a recruiter on another company's vacancy at phone widths; desktop unchanged);
   «Menú cuenta: Sí, agregarla» («Configuración» in the account menu: candidate → their settings, recruiter → company settings);
   «Abrir en panel: Configuración de la vacante» («Abrir en mi panel» → the vacancy's configuration in the panel).
+- **L12** (user, 2026-12-17, after seeing #43 live) «Bien.. se ve asi: [captura de /vacantes con Marca mínima] y sinceramente
+  ahora que lo veo... siento que le faltan cosas.. es decir, mira gentonbard: [captura de getonbrd.com.mx/empleos] si te das
+  cuenta, se ve muy vacia la pagina de vacantes, me parece que podemos mejorarlo, en getonbard aparece "quiero contratar" y otras
+  cosas.. es como que esta "conectado" con todo lo demas.. me sigues?? y tambien me parece que en alguna de tus propuestas habia
+  algo asi.. pues ahora creo que una version asi seria la mejor, me sigues?? jaja ya se que es un poco contradictorio, pero creo
+  que decara al usuario es lo mejor, el usuario ya esta acostumbrado a algo asi, confundirlo lo menos posible seria lo ideal..»
+  Direction: replace «Marca mínima» with a connected header (01 «Barra de bolsa» + the marketing site's nav), new artboard
+  `design/public-board-chrome/04-barra-conectada.html` before implementing.
