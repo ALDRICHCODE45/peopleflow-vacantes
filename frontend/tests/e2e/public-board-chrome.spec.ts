@@ -21,6 +21,7 @@ const PASSWORD = "Mariposa!71";
 const FORBIDDEN = /Vista de candidato|Estás viendo|como las ve un candidato/i;
 const DESKTOP = { width: 1440, height: 1000 };
 const PHONE = { width: 390, height: 844 };
+const ROLE_HINT = "peopleflow.role-hint";
 
 test.describe.configure({ mode: "serial" });
 // Dev-mode first compiles of the auth and board routes are slow; the checks themselves are short.
@@ -133,8 +134,15 @@ test("candidate: logo → /vacantes, their space first in «DR Diego ▾» (1440
     await expectBoardChrome(page);
     await expect(logo(page)).toHaveAttribute("href", "/vacantes");
     await screenshot(page, `${size}-candidate-board`);
-    await expectMenu(page, "Cuenta de Diego Ramírez Soto", ["Mi panel", "Mis postulaciones", "Guardadas", "Mi perfil", "Mis CV", "Tema (oscuro|claro)", "Cerrar sesión"], `${size}-candidate-menu`);
+    await expectMenu(page, "Cuenta de Diego Ramírez Soto", ["Mi panel", "Mis postulaciones", "Guardadas", "Mi perfil", "Mis CV", "Configuración", "Tema (oscuro|claro)", "Cerrar sesión"], `${size}-candidate-menu`);
   }
+  // L11: «Configuración» opens the candidate settings.
+  await bar(page).getByRole("button", { name: "Cuenta de Diego Ramírez Soto", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Configuración" })).toHaveAttribute("href", "/candidato/configuracion");
+  await page.keyboard.press("Escape");
+  // The layout-only role hint (L11): only the role, SameSite=Lax, Path=/ (Secure only on https, this stack is http).
+  const hint = (await page.context().cookies()).find(cookie => cookie.name === ROLE_HINT);
+  expect(hint).toMatchObject({ value: "candidate", path: "/", sameSite: "Lax", secure: false });
   // The candidate area keeps its sidebar.
   await page.setViewportSize(DESKTOP);
   await page.goto("/candidato/dashboard");
@@ -149,7 +157,10 @@ test("recruiter: menu with their panel; on another company's vacancy the S4 noti
     await expectBoardChrome(page);
     await expect(logo(page)).toHaveAttribute("href", "/vacantes");
     await screenshot(page, `${size}-recruiter-board`);
-    await expectMenu(page, "Cuenta de Mariana Ortiz", ["Mi panel", "Vacantes de mi empresa", "Publicar vacante", "Tema (oscuro|claro)", "Cerrar sesión"], `${size}-recruiter-menu`);
+    await expectMenu(page, "Cuenta de Mariana Ortiz", ["Mi panel", "Vacantes de mi empresa", "Publicar vacante", "Configuración", "Tema (oscuro|claro)", "Cerrar sesión"], `${size}-recruiter-menu`);
+    await bar(page).getByRole("button", { name: "Cuenta de Mariana Ortiz", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Configuración" })).toHaveAttribute("href", "/empresa/configuracion");
+    await page.keyboard.press("Escape");
     await open(page, `/vacantes/${OTHER_ID}`);
     await expectBoardChrome(page);
     const aside = page.getByRole("complementary", { name: "Compensación y postulación" });
@@ -169,6 +180,8 @@ test("recruiter: menu with their panel; on another company's vacancy the S4 noti
   await page.waitForURL(url => url.pathname === "/candidato/login" && url.searchParams.get("next") === `/vacantes/${OTHER_ID}/postular`);
   const session = await (await page.request.get("/api/auth/session")).json() as { user?: unknown };
   expect(session.user ?? null).toBeNull();
+  // The company-session logout drops the layout-only role hint with the session (L11).
+  expect((await page.context().cookies()).filter(cookie => cookie.name === ROLE_HINT && cookie.value)).toEqual([]);
 });
 
 test("recruiter on their own vacancy: «Editar vacante», «⋯» from allowed_actions and «Ver postulantes» (1440, 390)", async ({ page, request }) => {
@@ -188,6 +201,8 @@ test("recruiter on their own vacancy: «Editar vacante», «⋯» from allowed_a
     await more.click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem")).toHaveText([/Pausar publicación|Reanudar publicación/, "Abrir en mi panel"]);
+    // L11: the panel's configuration of this vacancy, not its pipeline.
+    await expect(menu.getByRole("menuitem", { name: "Abrir en mi panel" })).toHaveAttribute("href", `/empresa/vacantes/${OWN_ID}/configuracion`);
     await expect(menu).not.toContainText("Duplicar");
     await screenshot(page, `${size}-recruiter-own-actions`);
     await page.keyboard.press("Escape");
@@ -257,14 +272,16 @@ async function distinctTitleRows(page: Page) {
   return [...new Set(await page.evaluate(() => (window as unknown as { __titleRow: string[] }).__titleRow))];
 }
 
-test("the detail's title row never moves while the session and the owner read resolve (visitor, recruiter other/own; 1440, 390)", async ({ browser, request }) => {
+test("the detail's title row never moves while the session and the owner read resolve (visitor, candidate, recruiter other/own; 1440, 390)", async ({ browser, request }) => {
   await armOwnership(request, [OWNED_DETAIL_ID], 800);
   const visitor = await browser.newContext();
+  const candidate = await browser.newContext();
   const recruiter = await browser.newContext();
-  const recruiterPage = await recruiter.newPage();
-  await signInRecruiter(recruiterPage, request);
-  const cases = [["visitor", visitor, OTHER_ID], ["recruiter-other", recruiter, OTHER_ID], ["recruiter-own", recruiter, OWNED_DETAIL_ID]] as const;
+  await signInCandidate(await candidate.newPage(), request);
+  await signInRecruiter(await recruiter.newPage(), request);
+  const cases = [["visitor", visitor, OTHER_ID], ["candidate", candidate, OTHER_ID], ["recruiter-other", recruiter, OTHER_ID], ["recruiter-own", recruiter, OWNED_DETAIL_ID]] as const;
   const moved: string[] = [];
+  const finals: Record<string, string> = {};
   try {
     for (const [size, viewport] of [["1440", DESKTOP], ["390", PHONE]] as const) {
       for (const [who, context, id] of cases) {
@@ -278,13 +295,47 @@ test("the detail's title row never moves while the session and the owner read re
         if (who === "recruiter-other") await expect(page.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
         await page.waitForTimeout(400);
         const rows = await distinctTitleRows(page);
-        if (rows.length !== 1) moved.push(`${size} ${who}: ${rows.join(" → ")}`);
+        finals[`${size} ${who}`] = rows.at(-1)!;
+        // L11 «Hueco 390: Achicarlo en celular»: on a phone, another company's vacancy drops the reserved band once the
+        // lifecycle answers (the own vacancy keeps it while pending, so its pair lands in place). The title itself never moves
+        // there either; only the hero's bottom closes, once, to the visitor's height (checked below).
+        const titles = new Set(rows.map(row => row.split(",").slice(0, 4).join(",")));
+        const tolerated = size === "390" && who === "recruiter-other" && titles.size === 1 && rows.length <= 2;
+        if (rows.length !== 1 && !tolerated) moved.push(`${size} ${who}: ${rows.join(" → ")}`);
+        if (rows.length !== 1) console.log(`[title row] ${size} ${who}: ${rows.join(" → ")}`);
+        if (size === "390" && who === "recruiter-other") await screenshot(page, "390-recruiter-other-detail-hero");
+        if (size === "390" && who === "candidate") await screenshot(page, "390-candidate-detail-after");
         await page.close();
       }
     }
   } finally {
     await armOwnership(request, []);
-    await visitor.close(); await recruiter.close();
+    await visitor.close(); await candidate.close(); await recruiter.close();
   }
+  console.log(`[title row] finals x,y,width,height,heroBottom ${JSON.stringify(finals)}`);
   expect(moved).toEqual([]);
+  // Same vacancy, no owner verbs: a candidate and (on phones) a recruiter of another company get exactly the visitor's hero.
+  for (const size of ["1440", "390"]) expect(finals[`${size} candidate`]).toBe(finals[`${size} visitor`]);
+  expect(finals["390 recruiter-other"]).toBe(finals["390 visitor"]);
+});
+
+test("first paint (server HTML): without the role hint a candidate still gets the reserved slot, with it the visitor's hero (390)", async ({ browser, request }) => {
+  // No JS: what the person sees before the session resolves, i.e. the state that used to shift (L11 «Salto candidato»).
+  const signedIn = await browser.newContext();
+  await signInCandidate(await signedIn.newPage(), request);
+  const state = await signedIn.storageState();
+  await signedIn.close();
+  const bottoms: Record<string, number> = {};
+  for (const [label, keepHint] of [["before", false], ["after", true]] as const) {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE, storageState: { ...state, cookies: state.cookies.filter(cookie => keepHint || cookie.name !== ROLE_HINT) } });
+    const page = await context.newPage();
+    await page.goto(`/vacantes/${OTHER_ID}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    bottoms[label] = await page.evaluate(() => Math.round(document.querySelector("article[data-slot=public-job-detail] h1")!.closest("[data-slot=card]")!.getBoundingClientRect().bottom));
+    await expect(page.locator("[data-owner-actions]")).toHaveCount(keepHint ? 0 : 1);
+    await screenshot(page, `390-candidate-detail-first-paint-${label}`);
+    await context.close();
+  }
+  console.log(`[first paint] candidate 390 hero bottom ${JSON.stringify(bottoms)}`);
+  expect(bottoms.after).toBeLessThan(bottoms.before);
 });

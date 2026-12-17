@@ -5,11 +5,16 @@ import "@testing-library/jest-dom/vitest";
 import type { IdentityState } from "@/features/identity/identity-session";
 import type { Lifecycle, LifecycleAction } from "@/features/vacancy-lifecycle/model";
 
-const { session, getLifecycleAction, signOut } = vi.hoisted(() => ({
-  session: { current: { status: "loading" } as Partial<IdentityState> },
-  getLifecycleAction: vi.fn(),
-  signOut: vi.fn<(url: string) => Promise<void>>(async () => {}),
-}));
+const { session, getLifecycleAction, signOut, steps } = vi.hoisted(() => {
+  const steps: string[] = [];
+  return {
+    steps,
+    session: { current: { status: "loading" } as Partial<IdentityState> },
+    getLifecycleAction: vi.fn(),
+    signOut: vi.fn<(url: string) => Promise<void>>(async () => { steps.push("signOut"); }),
+  };
+});
+vi.mock("@/features/identity/role-hint", () => ({ clearRoleHint: () => { steps.push("clearRoleHint"); } }));
 vi.mock("@/features/identity/identity-session", () => ({ useIdentity: () => session.current }));
 vi.mock("@/features/vacancy-lifecycle/actions", () => ({ getLifecycleAction, transitionLifecycleAction: vi.fn() }));
 vi.mock("@/features/candidate-applications/actions", () => ({ loadApplicationsAction: vi.fn(() => new Promise(() => {})) }));
@@ -25,7 +30,7 @@ import { legacyDetail, vacancyDetail } from "../api/public-fixtures";
 import type { PublicJobDetail } from "../types";
 import { PublicJobDetailView } from "./PublicJobDetailView";
 import { MobileApplyBar } from "../related/ui";
-import { SessionHintProvider } from "@/features/identity/session-hint";
+import { SessionHintProvider, type SessionHint } from "@/features/identity/session-hint";
 import { takeCandidateReturn } from "@/features/identity/pending-return";
 
 const id = vacancyDetail.id;
@@ -40,7 +45,7 @@ function lifecycle(allowed: LifecycleAction[]): { ok: true; data: Lifecycle; eta
   return { ok: true, etag: `"vl-${id}-v3"`, data: { publication: "published", process: "active", version: "3", published_at: "2026-12-01T12:00:00Z", paused_at: null, closed_at: null, close_reason: null, close_reason_note: null, process_finished_at: null, allowed_actions: allowed } };
 }
 const failure = (reason: string, status?: number) => ({ ok: false, reason, message: "x", reference: status ? { status } : {} });
-function detail(job: PublicJobDetail = vacancyDetail as PublicJobDetail, hint?: "none" | "session") {
+function detail(job: PublicJobDetail = vacancyDetail as PublicJobDetail, hint?: SessionHint) {
   const view = <><PublicJobDetailView job={job} /><MobileApplyBar job={job} /></>;
   return render(hint ? <SessionHintProvider hint={hint}>{view}</SessionHintProvider> : view);
 }
@@ -58,7 +63,7 @@ const ownerVerbs = () => ({
   applicants: screen.queryAllByRole("link", { name: "Ver postulantes" }),
 });
 
-beforeEach(() => { getLifecycleAction.mockReset(); signOut.mockClear(); window.sessionStorage.clear(); session.current = { status: "loading" }; });
+beforeEach(() => { getLifecycleAction.mockReset(); signOut.mockClear(); steps.length = 0; window.sessionStorage.clear(); session.current = { status: "loading" }; });
 afterEach(cleanup);
 
 describe("S2 owner actions on the detail", () => {
@@ -90,7 +95,8 @@ describe("S2 owner actions on the detail", () => {
     fireEvent.click(await screen.findByRole("button", { name: `Más acciones para ${title}` }));
     const menu = await screen.findByRole("menu");
     await waitFor(() => expect(within(menu).getAllByRole("menuitem").map(item => item.textContent)).toEqual(items));
-    expect(within(menu).getByRole("menuitem", { name: "Abrir en mi panel" })).toHaveAttribute("href", `/empresa/vacantes/${id}/pipeline`);
+    // L11 «Abrir en panel: Configuración de la vacante»: the panel's vacancy configuration (its first tab), not the pipeline.
+    expect(within(menu).getByRole("menuitem", { name: "Abrir en mi panel" })).toHaveAttribute("href", `/empresa/vacantes/${id}/configuracion`);
     expect(document.body).not.toHaveTextContent("Duplicar");
   });
 
@@ -116,8 +122,10 @@ describe("S2 owner actions on the detail", () => {
     await within(aside()).findByText("Tu sesión es de empresa");
     const verbs = ownerVerbs();
     expect(verbs.edit).toBeNull(); expect(verbs.more).toBeNull(); expect(verbs.applicants).toHaveLength(0);
-    // A recruiter keeps the slot's footprint (empty, hidden from assistive tech): the title row never reflows when it resolves.
+    // A recruiter keeps the slot's footprint (empty, hidden from assistive tech) from `sm` up: the desktop title row never
+    // reflows when it resolves. Phones drop it (L11 «Hueco 390: Achicarlo en celular»): no empty band under the title.
     expect(reservedSlot()).not.toBeNull();
+    expect(reservedSlot()!.className.split(/\s+/)).toContain("max-sm:hidden");
   });
 
   it("a legacy item is never asked about and gets nothing extra", () => {
@@ -147,16 +155,20 @@ describe("S2 owner actions on the detail", () => {
     ["a candidate", () => as("candidate"), null],
     ["an account without a role", () => as(null), null],
     ["an unresolved session without a session cookie", () => { session.current = { status: "loading" }; }, "none"],
+    // L11 «Salto candidato: Sí, eliminarlo»: a known candidate never gets a reserved slot, so nothing shifts when it resolves.
+    ["an unresolved session hinted as a candidate", () => { session.current = { status: "loading" }; }, "candidate"],
+    ["a candidate hinted as a candidate", () => as("candidate"), "candidate"],
   ] as const)("%s: the title row keeps its full width (no owner slot at all)", (_, arrange, hint) => {
     arrange();
     detail(vacancyDetail as PublicJobDetail, hint ?? undefined);
     expect(hero().querySelector("[data-owner-actions]")).toBeNull();
   });
 
-  it.each([["with a session cookie", "session"], ["without a server hint", undefined]] as const)("an unresolved session %s reserves the slot (it may be a recruiter's)", (_, hint) => {
+  it.each([["with a session cookie", "session"], ["hinted as a recruiter", "recruiter"], ["without a server hint", undefined]] as const)("an unresolved session %s reserves the slot (it may be a recruiter's), also on phones", (_, hint) => {
     session.current = { status: "loading" };
     detail(vacancyDetail as PublicJobDetail, hint);
     expect(reservedSlot()).not.toBeNull();
+    expect(reservedSlot()!.className.split(/\s+/)).not.toContain("max-sm:hidden");
     expect(getLifecycleAction).not.toHaveBeenCalled();
   });
 
@@ -186,6 +198,8 @@ describe("S2 owner actions on the detail", () => {
     detail();
     const slot = hero().querySelector("[data-owner-actions]") as HTMLElement;
     expect(slot).toHaveAttribute("aria-busy", "true");
+    // Phones keep the pending footprint too: the own vacancy's pair then lands without moving anything (L11).
+    expect(slot.className.split(/\s+/)).not.toContain("max-sm:hidden");
     // Same footprint as the final pair: a 40 px «Editar vacante» and a 40 px «⋯».
     expect(Array.from(slot.querySelectorAll("[data-slot=skeleton]")).map(node => node.className)).toEqual([expect.stringContaining("h-10"), expect.stringContaining("size-10")]);
     const placeholders = screen.getAllByTestId("apply-slot-pending");
@@ -222,5 +236,7 @@ describe("S4 recruiter on another company's vacancy", () => {
     // The /postular logout (T5): the Cognito logout ends a hosted session too; the login gets the vacancy back as `next`.
     await waitFor(() => expect(signOut).toHaveBeenCalledWith("/api/auth/cognito/logout?to=candidato"));
     expect(takeCandidateReturn()).toBe(`/vacantes/${id}/postular`);
+    // The layout-only role hint leaves with the session (L11).
+    expect(steps).toEqual(["clearRoleHint", "signOut"]);
   });
 });

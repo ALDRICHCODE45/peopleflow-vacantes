@@ -4,6 +4,7 @@ import * as React from "react";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { forgetCandidateReturn, rememberCandidateReturn } from "./pending-return";
+import { clearRoleHint } from "./role-hint";
 
 /** S4 copy, shared by the vacancy detail's side card and /postular (odd/tasks/public-board-chrome.md S4). */
 export const COMPANY_SESSION_COPY = {
@@ -30,6 +31,8 @@ export function useCompanySessionLogout(applyHref: string) {
     if (lock.current) return;
     lock.current = true; setPending(true); setFailed(false);
     rememberCandidateReturn(applyHref);
+    // The layout-only role hint leaves with the session (role-hint.ts); after a failed logout the next page load writes it again.
+    clearRoleHint();
     try { await signOutWithAudit(CANDIDATE_LOGOUT_URL); }
     catch {
       forgetCandidateReturn();

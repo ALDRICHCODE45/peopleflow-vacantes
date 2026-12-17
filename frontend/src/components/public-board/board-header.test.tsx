@@ -4,11 +4,16 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import "@testing-library/jest-dom/vitest";
 import type { IdentityState } from "@/features/identity/identity-session";
 
-const { viewer, path, signOut } = vi.hoisted(() => ({
-  viewer: { status: "loading", result: undefined } as Pick<IdentityState, "status" | "result">,
-  path: { pathname: "/vacantes/abc", search: "q=Go" },
-  signOut: vi.fn<(url: string) => Promise<void>>(async () => {}),
-}));
+const { viewer, path, signOut, steps } = vi.hoisted(() => {
+  const steps: string[] = [];
+  return {
+    steps,
+    viewer: { status: "loading", result: undefined } as Pick<IdentityState, "status" | "result">,
+    path: { pathname: "/vacantes/abc", search: "q=Go" },
+    signOut: vi.fn<(url: string) => Promise<void>>(async () => { steps.push("signOut"); }),
+  };
+});
+vi.mock("@/features/identity/role-hint", () => ({ clearRoleHint: () => { steps.push("clearRoleHint"); } }));
 vi.mock("@/features/identity/identity-session", () => ({ useIdentity: () => viewer }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.pathname, useSearchParams: () => new URLSearchParams(path.search) }));
 vi.mock("@/lib/audit/sign-out", () => ({ signOutWithAudit: signOut }));
@@ -40,7 +45,7 @@ const itemNames = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").m
 beforeEach(() => {
   viewer.status = "loading"; viewer.result = undefined;
   path.pathname = "/vacantes/abc"; path.search = "q=Go";
-  signOut.mockClear();
+  signOut.mockClear(); steps.length = 0;
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -97,12 +102,15 @@ describe("S1 header «Marca mínima»", () => {
     const trigger = within(banner()).getByRole("button", { name: "Cuenta de Diego Ramírez Soto" });
     expect(trigger).toHaveTextContent("DRDiego");
     const { menu } = await openMenu("Cuenta de Diego Ramírez Soto");
-    expect(itemNames(menu)).toEqual(["Mi panel", "Mis postulaciones", "Guardadas", "Mi perfil", "Mis CV", "Tema oscuro", "Cerrar sesión"]);
-    const hrefs = Object.fromEntries(["Mi panel", "Mis postulaciones", "Guardadas", "Mi perfil", "Mis CV"].map(name => [name, within(menu).getByRole("menuitem", { name }).getAttribute("href")]));
-    expect(hrefs).toEqual({ "Mi panel": "/candidato/dashboard", "Mis postulaciones": "/candidato/postulaciones", Guardadas: "/candidato/guardadas", "Mi perfil": "/candidato/perfil", "Mis CV": "/candidato/cvs" });
+    // L11 «Menú cuenta: Sí, agregarla»: «Configuración» opens the candidate settings, next to the theme and the logout.
+    expect(itemNames(menu)).toEqual(["Mi panel", "Mis postulaciones", "Guardadas", "Mi perfil", "Mis CV", "Configuración", "Tema oscuro", "Cerrar sesión"]);
+    const hrefs = Object.fromEntries(["Mi panel", "Mis postulaciones", "Guardadas", "Mi perfil", "Mis CV", "Configuración"].map(name => [name, within(menu).getByRole("menuitem", { name }).getAttribute("href")]));
+    expect(hrefs).toEqual({ "Mi panel": "/candidato/dashboard", "Mis postulaciones": "/candidato/postulaciones", Guardadas: "/candidato/guardadas", "Mi perfil": "/candidato/perfil", "Mis CV": "/candidato/cvs", Configuración: "/candidato/configuracion" });
     expect(within(menu).getByText("diego@example.com")).toBeVisible();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Cerrar sesión" }));
     await waitFor(() => expect(signOut).toHaveBeenCalledWith("/api/auth/cognito/logout?to=candidato"));
+    // The layout-only role hint leaves with the session, before it ends (L11).
+    expect(steps).toEqual(["clearRoleHint", "signOut"]);
   });
 
   it("recruiter: logo → /vacantes; menu with Mi panel, Vacantes de mi empresa, Publicar vacante and an employer logout", async () => {
@@ -110,12 +118,14 @@ describe("S1 header «Marca mínima»", () => {
     render(<PublicBoardHeader />);
     expect(logo()).toHaveAttribute("href", "/vacantes");
     const { menu } = await openMenu("Cuenta de Diego Ramírez Soto");
-    expect(itemNames(menu)).toEqual(["Mi panel", "Vacantes de mi empresa", "Publicar vacante", "Tema oscuro", "Cerrar sesión"]);
+    expect(itemNames(menu)).toEqual(["Mi panel", "Vacantes de mi empresa", "Publicar vacante", "Configuración", "Tema oscuro", "Cerrar sesión"]);
+    expect(within(menu).getByRole("menuitem", { name: "Configuración" })).toHaveAttribute("href", "/empresa/configuracion");
     expect(within(menu).getByRole("menuitem", { name: "Mi panel" })).toHaveAttribute("href", "/empresa/dashboard");
     expect(within(menu).getByRole("menuitem", { name: "Vacantes de mi empresa" })).toHaveAttribute("href", "/empresa/vacantes");
     expect(within(menu).getByRole("menuitem", { name: "Publicar vacante" })).toHaveAttribute("href", "/empresa/vacantes/nueva");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Cerrar sesión" }));
     await waitFor(() => expect(signOut).toHaveBeenCalledWith("/api/auth/cognito/logout"));
+    expect(steps).toEqual(["clearRoleHint", "signOut"]);
   });
 
   it("an account without a role gets «Completa tu cuenta» with the return path, never private links", async () => {

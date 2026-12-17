@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useSessionHint } from "@/features/identity/session-hint";
 import { useVacancyOwnership } from "@/features/employer-vacancies/lifecycle-ownership";
-import { vacancyEditorHref, vacancyPipelineHref } from "@/features/employer-vacancies/model";
+import { vacancyEditorHref } from "@/features/employer-vacancies/model";
 import { LifecycleActionDialog } from "@/features/vacancy-lifecycle/ui/lifecycle-action-dialog";
 
 /** Only these two lifecycle verbs live on the public page (S2); the rest stay in the panel. No «Duplicar»: it does not exist (L5). */
@@ -22,6 +22,10 @@ function RefreshOnOpen({ refresh }: { refresh: () => void }) {
   useEffect(() => { onOpen.current(); }, []);
   return null;
 }
+
+/** «Abrir en mi panel» opens the vacancy's configuration (L11), the panel's own «Configuración» tab (vacancy-frame.tsx), whose
+    index lands on its first page. */
+const vacancyConfigurationHref = (jobId: string) => `/empresa/vacantes/${jobId}/configuracion`;
 
 // The final pair's size classes, shared by the reserved and pending twins so the footprint is the same element for element.
 const EDIT_SIZE = "min-h-10 max-sm:min-h-11 max-sm:flex-1";
@@ -39,12 +43,15 @@ function ownerSlotTwin(busy: boolean, className: string) {
 
 /**
  * Owner verbs in the detail's title row (design 03 «e1»): «Editar vacante» + «⋯» (Pausar/Reanudar publicación when the backend
- * allows them, «Abrir en mi panel»). Links and the panel's own lifecycle dialog only, never private data.
+ * allows them, «Abrir en mi panel» → the vacancy's configuration). Links and the panel's own lifecycle dialog only, never
+ * private data.
  *
- * No layout shift (S2): the slot exists whenever the viewer may still be or is a recruiter: while the session resolves (unless
- * the server saw no session cookie: certainly a visitor), during a recruiter's permission read (a pulse with the pair's exact
- * footprint) and, empty, for a recruiter the backend did not authorise. Visitors, candidates and accounts without a role keep
- * the full title width.
+ * No layout shift (S2, L11): the slot exists whenever the viewer may still be or is a recruiter: while the session resolves
+ * (unless the server saw no session cookie, a certain visitor, or the layout-only role hint says candidate), during a
+ * recruiter's permission read (a pulse with the pair's exact footprint) and, empty, for a recruiter the backend did not
+ * authorise, from `sm` up only: phones drop that empty band (L11 «Hueco 390: Achicarlo en celular»), accepting one collapse
+ * when the answer lands so the own vacancy's pair still lands in place. Visitors, candidates and accounts without a role keep
+ * the full title width. The hint never authorises anything: the verbs still need `/v2/me` recruiter + lifecycle 200.
  */
 export function PublicOwnerActions({ jobId, title, className }: { jobId: string; title: string; className?: string }) {
   const ownership = useVacancyOwnership(jobId, "vacancy");
@@ -52,8 +59,8 @@ export function PublicOwnerActions({ jobId, title, className }: { jobId: string;
   const [selected, setSelected] = useState<PublicVerb | null>(null);
   const slot = cn("flex items-center gap-2", className);
   if (ownership.status === "pending") return ownerSlotTwin(true, slot);
-  if (ownership.status === "unknown") return hint === "none" ? null : ownerSlotTwin(false, slot);
-  if (ownership.status === "none") return ownership.recruiter ? ownerSlotTwin(false, slot) : null;
+  if (ownership.status === "unknown") return hint === "none" || hint === "candidate" ? null : ownerSlotTwin(false, slot);
+  if (ownership.status === "none") return ownership.recruiter ? ownerSlotTwin(false, cn(slot, "max-sm:hidden")) : null;
   const { snapshot, refresh, update } = ownership;
   const verbs = snapshot.data.allowed_actions.filter((action): action is PublicVerb => action in PUBLIC_VERBS);
   return <div data-owner-actions="" className={slot}>
@@ -76,7 +83,7 @@ export function PublicOwnerActions({ jobId, title, className }: { jobId: string;
           <DropdownMenuSeparator />
         </>}
         <DropdownMenuGroup>
-          <DropdownMenuItem className="min-h-10 whitespace-nowrap" render={<Link href={vacancyPipelineHref(jobId)} />}><LayoutDashboard aria-hidden="true" />Abrir en mi panel</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-10 whitespace-nowrap" render={<Link href={vacancyConfigurationHref(jobId)} />}><LayoutDashboard aria-hidden="true" />Abrir en mi panel</DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

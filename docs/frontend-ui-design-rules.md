@@ -1209,9 +1209,9 @@ igual. `CandidateShell` se aparta en `/vacantes*` y el layout de la bolsa monta
   - **Visitante** (o error de sesión): logo → sitio de marketing (`MARKETING_SITE_URL`);
     «Ingresar ▾» con Ingresar, Crear cuenta, Para empresas (→ sitio) y el tema.
   - **Candidato:** logo → `/vacantes`; «iniciales + nombre ▾» con Mi panel, Mis postulaciones,
-    Guardadas, Mi perfil, Mis CV, el tema y Cerrar sesión.
-  - **Empresa:** logo → `/vacantes`; Mi panel, Vacantes de mi empresa, Publicar vacante, el tema y
-    Cerrar sesión.
+    Guardadas, Mi perfil, Mis CV, Configuración (→ `/candidato/configuracion`), el tema y Cerrar sesión.
+  - **Empresa:** logo → `/vacantes`; Mi panel, Vacantes de mi empresa, Publicar vacante, Configuración
+    (→ `/empresa/configuracion`), el tema y Cerrar sesión.
   - **Cuenta sin rol:** «Tu cuenta ▾» con Completa tu cuenta, el tema y Cerrar sesión.
   - En 390 px el mismo control (solo avatar y chevron con sesión); los menús cierran con Escape y
     devuelven el foco a su disparador.
@@ -1223,9 +1223,20 @@ igual. `CandidateShell` se aparta en `/vacantes*` y el layout de la bolsa monta
 - **Verbos del dueño en el detalle** (S2): si quien mira es reclutador y la vacante es
   `source:"vacancy"`, el frontend lee `GET /v2/me/company/job-drafts/{id}/lifecycle`. Con 200, la fila
   del título muestra «Editar vacante» y «⋯» (Pausar/Reanudar publicación solo si vienen en
-  `allowed_actions`, y «Abrir en mi panel»), y «Ver postulantes» ocupa el lugar de «Postularme».
+  `allowed_actions`, y «Abrir en mi panel», que abre la configuración de la vacante en el panel,
+  `/empresa/vacantes/<id>/configuracion`), y «Ver postulantes» ocupa el lugar de «Postularme».
   Cualquier otra respuesta, una vacante legacy o alguien que no es reclutador: nada extra. Mientras
   se resuelve, la fila y el botón reservan su hueco. No existe «Duplicar vacante».
+  - **Sin salto para el candidato:** el servidor lee una pista de rol solo para el layout
+    (`peopleflow.role-hint`, `features/identity/role-hint.ts`: `candidate` | `recruiter`, SameSite=Lax,
+    Path=/, Secure en https, sin datos personales). La escribe el navegador cuando `/v2/me` resuelve el
+    rol y se borra al cerrar sesión o sin sesión; el servidor la ignora si falta la cookie de sesión o si
+    el valor no es válido. Con la pista «candidate» el detalle no reserva el hueco. Nunca autoriza: los
+    verbos siguen exigiendo `/v2/me` reclutador y lifecycle 200.
+  - **Teléfono:** el hueco vacío de un reclutador sin permiso (respuesta distinta de 200) solo se
+    reserva desde `sm`; en teléfono desaparece (se cierra una vez al llegar la respuesta). Mientras la
+    lectura está en curso el hueco se reserva también en teléfono, para que la propia vacante no se
+    mueva.
 - **Reclutador en una vacante ajena** (S4): en lugar de «Postularme», «Tu sesión es de empresa» /
   «Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede
   postularse a vacantes.» / «Cerrar sesión y postularme como candidato» (cierra la sesión y abre el

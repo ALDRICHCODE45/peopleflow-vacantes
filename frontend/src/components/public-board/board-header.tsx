@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronDownIcon } from "lucide-react";
 import {
   IconBookmark, IconBriefcase, IconBuilding, IconFileCv, IconLayoutDashboard, IconLogin, IconLogout, IconMoon,
-  IconPlus, IconSun, IconUserCircle, IconUserPlus,
+  IconPlus, IconSettings, IconSun, IconUserCircle, IconUserPlus,
 } from "@tabler/icons-react";
 import { PeopleFlowLogo } from "@/components/brand/logo";
 import { ActionStatus } from "@/components/feedback/action-status";
@@ -24,6 +24,7 @@ import { AUTH_PATHS } from "@/components/auth/sign-in/routes";
 import { useIdentity } from "@/features/identity/identity-session";
 import { CANDIDATE_HOME, panelPathForRole } from "@/features/identity/panel-destination";
 import { candidateAuthHref, safeReturnTo } from "@/features/identity/return-to";
+import { clearRoleHint } from "@/features/identity/role-hint";
 import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 import { cn } from "@/lib/utils";
@@ -124,6 +125,8 @@ const ACCOUNT_LINKS: Record<"candidate" | "recruiter", MenuLink[]> = {
     { title: "Publicar vacante", href: "/empresa/vacantes/nueva", icon: <IconPlus aria-hidden="true" /> },
   ],
 };
+/** L11 «Menú cuenta: Sí, agregarla»: each role's own settings, next to the theme and the logout. */
+const SETTINGS_LINK: Record<"candidate" | "recruiter", string> = { candidate: "/candidato/configuracion", recruiter: "/empresa/configuracion" };
 const LOGOUT_TARGET = { candidate: "/api/auth/cognito/logout?to=candidato", recruiter: "/api/auth/cognito/logout" } as const;
 
 function initialsOf(name: string) {
@@ -138,6 +141,8 @@ function useLogout(target: string) {
   async function logout() {
     if (lock.current) return;
     lock.current = true; setPending(true); setFailed(false);
+    // The layout-only role hint leaves with the session (features/identity/role-hint.ts).
+    clearRoleHint();
     try { await signOutWithAudit(target); }
     catch {
       setFailed(true);
@@ -185,6 +190,7 @@ function AccountMenu({ role }: { role: "candidate" | "recruiter" }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          <DropdownMenuItem className={ITEM} render={<Link href={SETTINGS_LINK[role]} />}><IconSettings aria-hidden="true" />Configuración</DropdownMenuItem>
           <ThemeItem />
           <LogoutItem pending={pending} onLogout={() => void logout()} statusId={failed ? statusId : undefined} />
         </DropdownMenuGroup>
