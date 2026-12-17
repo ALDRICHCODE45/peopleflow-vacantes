@@ -1192,29 +1192,49 @@ Referencia: `docs/design/v0/reference-lqiGtbQJqJc/` y capturas de L5 en
   ofrecer solo actualización de lectura. Toast real y estado persistente en el slot
   reservado de la barra del tablero, sin alterar el editor de configuración.
 
-### 14.7 Bolsa pública: barra «Marca mínima», sin sidebar
+### 14.7 Bolsa pública: barra conectada (la del sitio), sin sidebar
 
 `/vacantes`, el detalle y postular viven en el grupo `(candidato)` pero **no** usan el shell
-del candidato (odd/tasks/public-board-chrome.md S1, artboard
-`design/public-board-chrome/03-marca-minima.html`): la vacante es pública y todo el mundo la ve
-igual. `CandidateShell` se aparta en `/vacantes*` y el layout de la bolsa monta
-`PublicBoardHeader` (`components/public-board/board-header.tsx`). `CandidateGuard` solo envuelve
+del candidato (odd/tasks/public-board-chrome.md S1 y S6, artboard
+`design/public-board-chrome/04-barra-conectada.html` sin el selector «Busco empleo | Quiero contratar»
+ni «Crear cuenta», L14): la vacante es pública y todo el mundo la ve igual. `CandidateShell` se aparta
+en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta `PublicBoardHeader`
+(`components/public-board/board-header.tsx`) y `PublicBoardFooter`. `CandidateGuard` solo envuelve
 `/candidato/*`, que conserva su sidebar. `/empresas/[id]` conserva `PublicShell`.
 
-- **Barra:** una sola, 64 px (56 en teléfono), borde inferior, no fija; la marca a la izquierda y,
-  a la derecha, un único control que depende de la sesión. Sin enlaces de contenido, sin sidebar
-  y sin etiqueta de modo: nunca «Vista de candidato» ni «Estás viendo las vacantes como las ve un
-  candidato».
-  - **Cargando:** el control reserva su ancho (skeleton 112 × 40) con el estado «Cargando tu sesión».
-  - **Visitante** (o error de sesión): logo → sitio de marketing (`MARKETING_SITE_URL`);
-    «Ingresar ▾» con Ingresar, Crear cuenta, Para empresas (→ sitio) y el tema.
-  - **Candidato:** logo → `/vacantes`; «iniciales + nombre ▾» con Mi panel, Mis postulaciones,
-    Guardadas, Mi perfil, Mis CV, Configuración (→ `/candidato/configuracion`), el tema y Cerrar sesión.
-  - **Empresa:** logo → `/vacantes`; Mi panel, Vacantes de mi empresa, Publicar vacante, Configuración
-    (→ `/empresa/configuracion`), el tema y Cerrar sesión.
-  - **Cuenta sin rol:** «Tu cuenta ▾» con Completa tu cuenta, el tema y Cerrar sesión.
-  - En 390 px el mismo control (solo avatar y chevron con sesión); los menús cierran con Escape y
-    devuelven el foco a su disparador.
+- **Barra = la del sitio de marketing** (`marketing/src/components/Header.astro`, `MobileMenu.astro`;
+  datos en `components/public-board/board-nav.ts`, espejo de `marketing/src/lib/nav.ts`: mismas
+  etiquetas, orden y descripciones; mantenerlos sincronizados). Cápsula flotante de 1180 px, 60 px de
+  alto, radio 18, borde `--border` al 85 %, `--card` al 94 % con desenfoque; no fija (la búsqueda de la
+  bolsa es la única franja fija). Sin etiqueta de modo: nunca «Vista de candidato».
+  - **Escritorio (≥ 1280):** logo (→ `MARKETING_SITE_URL` para todos, L14) · Para empresas (→ sitio)
+    · Busca empleo ▾ (Buscar empleo → sitio `/candidatos`; Deja tu CV → `TALENT_UPLOAD_URL`, con sus
+    descripciones) · **Vacantes** (actual: `aria-current="page"` en el listado, `"true"` en una
+    vacante) … hueco de sesión · tema (icono 40 × 40).
+  - **Menos de 1280:** logo · tema · «Menú»; el panel lleva Para empresas, el grupo «Busca empleo»,
+    Vacantes y, donde el sitio tiene «Ingresar», ese grupo o «Tu cuenta».
+  - Los desplegables del sitio son *disclosures* (botón + panel, no `role="menu"`): uno abierto a la
+    vez, Escape cierra y devuelve el foco, un clic o el foco fuera los cierran. La cuenta es un menú
+    (`DropdownMenu`), porque tiene acciones.
+- **Hueco de sesión** (lo único que depende de quien mira; ancho fijo `w-44`, se resuelve en el
+  cliente sin mover nada). El HTML de la barra es el mismo para todos (cacheable, S7): sin cookies,
+  cabeceras ni `useSearchParams`.
+  - **Cargando:** skeleton con el estado «Cargando tu sesión».
+  - **Visitante** (o error de sesión): «Ingresar ▾» con Candidato (→ login de candidato con `next`)
+    y Empresa (→ `/empresa/login`); el registro vive dentro de esos flujos.
+  - **Candidato:** «iniciales + nombre ▾» con Mi panel, Mis postulaciones, Guardadas, Mi perfil,
+    Mis CV, Configuración (→ `/candidato/configuracion`) y Cerrar sesión. Sin botones extra en la
+    barra: el sitio no tiene hueco para ellos.
+  - **Empresa:** Mi panel, Vacantes de mi empresa, Publicar vacante, Configuración
+    (→ `/empresa/configuracion`) y Cerrar sesión.
+  - **Cuenta sin rol:** «Tu cuenta ▾» con Completa tu cuenta y Cerrar sesión.
+  - El tema es el botón de la barra (como en el sitio); los menús ya no lo repiten.
+- **Pie = `Footer.astro`** (logo + lema, columnas Para empresas / Buscar empleo / Talento PeopleFlow,
+  fila legal) bajo el listado, el detalle y «vacante no encontrada»; **no** bajo
+  `/vacantes/<id>/postular` (el formulario no ofrece salidas ajenas a la tarea). Las rutas del sitio
+  van a `MARKETING_SITE_URL`; las de la app, relativas; Talento, a `TALENT_UPLOAD_URL` /
+  `TALENT_PANEL_URL` (`lib/talent-site.ts`).
+- **Catálogo vacío:** «Ir al inicio» (→ sitio) y, en contorno, «Deja tu CV» (→ `TALENT_UPLOAD_URL`).
 - Los enlaces de sesión llevan `next` con la ruta actual, validada con `safeReturnTo`
   (`candidateAuthHref`); solo se aceptan rutas internas.
 - La ruta de navegación vive en el contenido, bajo la barra («← Vacantes / Detalle de la vacante»,
