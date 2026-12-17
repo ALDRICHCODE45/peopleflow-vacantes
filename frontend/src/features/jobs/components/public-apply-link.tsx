@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 
 import { useId, type ReactNode } from "react";
 import Link from "next/link";
@@ -59,7 +60,7 @@ function CompanySessionNotice({ jobId }: { jobId: string }) {
     <Button type="button" className="h-auto min-h-12 w-full whitespace-normal" disabled={pending} aria-busy={pending || undefined} aria-describedby={failed ? statusId : undefined} onClick={() => void logout()}>
       {pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{COMPANY_SESSION_COPY.logout}
     </Button>
-    <Link href={panelPathForRole("recruiter")} className={buttonVariants({ variant: "outline", className: "min-h-11 w-full" })}>{COMPANY_SESSION_COPY.panel}</Link>
+    <Link href={panelPathForRole("recruiter")} className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full" }))}>{COMPANY_SESSION_COPY.panel}</Link>
     {failed && <ActionStatus id={statusId} tone="error" text={COMPANY_SESSION_COPY.failed} />}
   </div>;
 }

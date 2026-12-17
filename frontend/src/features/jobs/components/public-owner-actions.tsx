@@ -57,7 +57,7 @@ export function PublicOwnerActions({ jobId, title, className }: { jobId: string;
   const { snapshot, refresh, update } = ownership;
   const verbs = snapshot.data.allowed_actions.filter((action): action is PublicVerb => action in PUBLIC_VERBS);
   return <div data-owner-actions="" className={slot}>
-    <Link href={vacancyEditorHref(jobId)} aria-label={`Editar vacante ${title}`} className={buttonVariants({ variant: "outline", className: EDIT_SIZE })}>
+    <Link href={vacancyEditorHref(jobId)} aria-label={`Editar vacante ${title}`} className={cn(buttonVariants({ variant: "outline", className: EDIT_SIZE }))}>
       <PencilIcon aria-hidden="true" data-icon="inline-start" />Editar vacante
     </Link>
     <DropdownMenu>

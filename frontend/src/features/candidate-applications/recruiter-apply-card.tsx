@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import * as React from "react";
 import Link from "next/link";
 import { Building2 } from "lucide-react";
@@ -19,7 +20,7 @@ export function RecruiterApplyCard({ applyHref }: { applyHref: string }) {
   return <StateCard icon={Building2} tone="forbidden" title={COMPANY_SESSION_COPY.title} description={COMPANY_SESSION_COPY.description}>
     <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center" aria-busy={pending}>
       <Button type="button" className="min-h-11 w-full sm:min-h-10 sm:w-auto" disabled={pending} aria-describedby={failed ? statusId : undefined} onClick={() => void logout()}>{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{COMPANY_SESSION_COPY.logout}</Button>
-      <Link href={panelPathForRole("recruiter")} className={buttonVariants({ variant: "outline", className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>{COMPANY_SESSION_COPY.panel}</Link>
+      <Link href={panelPathForRole("recruiter")} className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full sm:min-h-10 sm:w-auto" }))}>{COMPANY_SESSION_COPY.panel}</Link>
     </div>
     {failed && <ActionStatus id={statusId} tone="error" text={COMPANY_SESSION_COPY.failed} />}
   </StateCard>;
