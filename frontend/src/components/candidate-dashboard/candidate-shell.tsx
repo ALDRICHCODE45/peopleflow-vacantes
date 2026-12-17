@@ -10,9 +10,12 @@ import { CandidateScrollArea } from "./candidate-scroll-area"
 import { CandidateSidebar } from "./candidate-sidebar"
 import candidateTheme from "./candidate-theme.module.css"
 
-/** The public board (`/vacantes`, `/vacantes/[id]`, `/vacantes/[id]/postular`) is not part of the candidate's space. */
+/**
+ * The public board (`/vacantes`, `/vacantes/[id]`, `/vacantes/[id]/postular`) and its «vacante no encontrada» page (where the
+ * middleware rewrites a malformed id) are not part of the candidate's space.
+ */
 export function isPublicBoardPath(pathname: string | null): boolean {
-  return pathname === "/vacantes" || !!pathname?.startsWith("/vacantes/")
+  return pathname === "/vacantes" || pathname === "/vacante-no-encontrada" || !!pathname?.startsWith("/vacantes/")
 }
 
 /** Shared candidate frame, mounted once by the candidate route-group layout: the

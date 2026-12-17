@@ -193,7 +193,7 @@ describe("candidate navigation", () => {
     expect(isActiveCandidateDestination("/candidato/perfil", null)).toBe(false);
   });
 
-  it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular"])("%s renders without the candidate frame (public-board-chrome S1)", (pathname) => {
+  it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular", "/vacante-no-encontrada"])("%s renders without the candidate frame (public-board-chrome S1)", (pathname) => {
     pathnameMock.mockReturnValue(pathname); stubBrowserApis(1280);
     render(<CandidateShell><p>contenido de la ruta</p></CandidateShell>);
     expect(document.querySelector("[data-slot=sidebar-wrapper], [data-slot=sidebar]")).toBeNull();
