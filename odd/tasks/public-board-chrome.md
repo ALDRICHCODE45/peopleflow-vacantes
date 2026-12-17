@@ -87,3 +87,9 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   `safeReturnTo`, malicious values rejected, employer validator byte-identical). Open: tests/e2e/vacante-postular.spec.ts fails
   2/2 (old gate copy from T5; «Datos» h2 already stale on main) → fix after merging T2-T4; markers in sessionStorage don't expire
   (one-shot, same-origin); closed-vacancy copy says «mientras creabas tu perfil» also for login.
+- **L10** (parent) T2–T6 integrated on feat/public-board-chrome: 875ca6f9 (list «Editar», one company-session logout, stable
+  title row), db9e642e (stale specs + manual test), 04c1008b (/vacante-no-encontrada crash fixed: board bar), 44786603 (outline
+  links merged through cn; transport allowlist). Independent verify PASS S1–S4 + security (related 1355, e2e public-board-chrome
+  6/6). Full suite 14364 passed / 2 skipped, typecheck 0. Open questions to the user: candidate one-time shift on the detail,
+  empty slot for a recruiter on another vacancy at 390, «Configuración» in the menu, «Abrir en mi panel» target. Follow-up:
+  older e2e failures not caused here (timeouts vs 8000 ms API timeout, empty-state copy before 3fabb4a5, filter «Todas»).
