@@ -105,3 +105,8 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   que decara al usuario es lo mejor, el usuario ya esta acostumbrado a algo asi, confundirlo lo menos posible seria lo ideal..»
   Direction: replace «Marca mínima» with a connected header (01 «Barra de bolsa» + the marketing site's nav), new artboard
   `design/public-board-chrome/04-barra-conectada.html` before implementing.
+- **L13** (parent) artboard `design/public-board-chrome/04-barra-conectada.html`: 01's 64 px bar + the marketing nav (Para
+  empresas · Busca empleo ▾ · Vacantes) + «Busco empleo | Quiero contratar» switch + Ingresar ▾ · theme · «Crear cuenta»
+  (outlined) for visitors; candidate: Mis postulaciones · Guardadas · account menu; recruiter: Mi panel · account menu (switch
+  «Quiero contratar» → panel); marketing footer under the board. Self-checks clean. Open: duplicate destinations (Para empresas /
+  Quiero contratar), logo → marketing site for everyone, optional «Deja tu CV» in the empty state.
