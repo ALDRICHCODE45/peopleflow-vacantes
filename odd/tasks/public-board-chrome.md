@@ -110,3 +110,22 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   (outlined) for visitors; candidate: Mis postulaciones · Guardadas · account menu; recruiter: Mi panel · account menu (switch
   «Quiero contratar» → panel); marketing footer under the board. Self-checks clean. Open: duplicate destinations (Para empresas /
   Quiero contratar), logo → marketing site for everyone, optional «Deja tu CV» in the empty state.
+- **L14** (user, ask, 2026-12-17) Q1 (custom): «Nono, mira, me gusta mucho tu propuesta, el unico tema es que no me gusta que
+  hayas copiado directamente las tabs "Busco empleo" y "quiero contratar"  tal cual de get on board, porque en nuestro caso de uso
+  no tiene mucho sentido.. tampoco el boton "Crear Cuenta" eso no deberia estar alli.. ya existe el boton "Ingresar" y alli se
+  despliegan los flujos, crear cuenta o iniciar sesion, dejaria todo excepto esos botones, el boton "vacantes" se qeuda y dentro
+  estan las vacantes, hay que hacer el navbar lo mas parecido al navbar que se ocupa en las landing page de marketing, para que
+  parezca todo un bloque, el tema aqui es que esto seria servido por amplify, y ya vimos que amplify tarda en prender los
+  servidores y nos da un tiempo de respuesta de 7 seg aprox, segun como lo veo yo, tenemos dos opciones: o tener los servidores
+  calientes todo el tiempo para mejorar el tiempo de respuesta (no creo que sea la mejor opcion, menos para staging) o hacer que
+  ciertas partes del frontend (de la app, porque /vacantes ya esta en app no en marketing) se sirvan rapido y lo demas se sirva
+  despues, pero no se si eso es posible, segun yo si, con next.js, pero de todos modos investigalo a fondo y dime lo que
+  encuentres.» Q2: logo «Al sitio (staging.peopleflow.tech)» for everyone. Q3: empty state adds «Deja tu CV» (secondary).
+- **S6 Connected header** (L12–L14, replaces S1's header contents; S1's no-sidebar / no-mode-label rules stay). On `/vacantes*`
+  and `/vacante-no-encontrada`, the header mirrors the marketing site's header (marketing/src/components/Header.astro,
+  MobileMenu.astro, marketing/src/lib/nav.ts): same logo (→ marketing site for everyone), same nav items, labels, order,
+  dropdown contents and «Ingresar ▾» menu, same height/spacing/tokens, same mobile menu pattern, with «Vacantes» as the current
+  item. No «Busco empleo | Quiero contratar» switch and no «Crear cuenta» button (sign-up lives inside «Ingresar ▾»'s flows).
+  Signed-in candidates and recruiters replace «Ingresar ▾» with their account menu (S1 contents + L11 «Configuración»). The
+  marketing footer (Footer.astro columns, links, legal row) renders under the board. Empty state: «Ir al inicio» + secondary
+  «Deja tu CV» (→ Talento PeopleFlow upload URL).
