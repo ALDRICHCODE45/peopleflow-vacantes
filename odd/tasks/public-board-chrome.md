@@ -177,3 +177,13 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   S9 done on marketing: app's lucide icons, system → light ↔ dark states, `pf-theme`, 400 ms ease-in-out circular View
   Transitions reveal from the button (measured identical to the app), instant with reduced motion; marketing 202 tests,
   check 0, build OK.
+- **L21** (user, 2026-12-18, after #46) «siento que a la pagina de vacantes le falta algo.. le falta ese estilo especial de
+  peopleflow, pero algo puntual, recuerda que no queremos un arbol de navidad». Parent proposal: the PeopleFlow signature only at
+  the top of the board (aurora + the site's display type), calm below. User: «Si, pero tengo dos cosas/estilos que quiero
+  probar, son componentes de reactbits, uno es mas modesto y el otro es todo lo contrario, si quiero tus propuestas pero tambien
+  agrega las mias: este es el componente modesto: https://www.reactbits.dev/backgrounds/side-rays que saldria del extremo
+  superior derecho de la pantlla, [captura] obviamente con colores que se adecueen a nuestra marca, y esta es la version mas
+  "llamativa" o arriesgada: [captura] un componente en medio de la pagina, de fondo, que reaccione con el mouse:
+  https://www.reactbits.dev/backgrounds/web-threads quiero probar solo como se ven. me sigue?»
+  Design only: `design/board-signature/` with 01 aurora behind an unboxed search hero, 02 aurora inside the hero card,
+  03 typography only, 04 Side Rays from the top-right corner, 05 Web Threads mouse-reactive centre background.
