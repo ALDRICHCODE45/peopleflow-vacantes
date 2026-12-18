@@ -200,3 +200,10 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
 - **L23** (user, after reviewing S10 on a local dev server) «Bien, si, me gusta la verdad.» Full suite 14493 passed / 2 skipped,
   typecheck 0, lint 0 errors; chrome e2e 15/15, cache e2e 7/7 (prod build). Open: the 30 fps cap is unit-proven only (no GPU in
   the e2e browser) — check on staging with a real GPU.
+- **L24** (user, 2026-12-18, on a phone after #47) «La vdd me gusta el resultado, lo unico es que estoy viendo la version
+  mobile.. y la vdd es que no me convence del todo, investiga los patrones de ux/ui mas utilizados para este tipo de
+  situaciones, recuerda que al final de cuentas la mayoria ingresa desde un celular». Research
+  `design/board-mobile/research.md`: at 390×844 the first result starts at y=508 (60 % of the viewport) vs 262–305 on Indeed,
+  OCC, Computrabajo, Glassdoor; count shown twice; modality segment 40 px tall and overflowing with large text (115 %, 360 px);
+  menu panel non-modal (page scrolls behind) with heavy cards; empty-state CTAs 40 px. Directions: 1 «Compacto con marca»
+  (recommended), 2 «Utilidad pura», 3 «Búsqueda a pantalla completa». Desktop unchanged.
