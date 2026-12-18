@@ -138,3 +138,10 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   no cookie, header or session read on the server for these pages (remove the `sidebar_state` cookie read from the path, move
   the L11 role hint to the client without reintroducing the title shift where possible, keep `/v2/jobs` calls anonymous). 404 /
   410 / errors are not cached for long. Verify on staging: `x-cache: Hit` and `age` on repeat, RSC navigations work.
+- **L16** (parent) S7 on feat/board-cdn-cache (ba31569a, b1421440, 48af0251): next.config headers() give /vacantes (any query)
+  and /vacantes/<uuid> documents and RSC payloads `public, s-maxage=60, stale-while-revalidate=86400`; /postular, malformed
+  ids and /vacante-no-encontrada private. Production-build curl evidence; real visitor/candidate/recruiter sessions get
+  byte-identical HTML; /v2/jobs anonymous; title row never moves (CLS ≤ 0.058, the L11 phone collapse). Amplify cacheConfig is
+  already AMPLIFY_MANAGED_NO_COOKIES (no Terraform). Known: API 404 for a well-formed id and API errors are cached ≤ 60 s; the
+  list's error card is a 200 that could replace a good copy (follow-up: make it a 500 so the CDN keeps the good copy). RSC
+  forgery can only poison public payloads for 60 s.
