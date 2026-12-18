@@ -93,9 +93,11 @@ pages/404.astro        branded 404 → dist/404.html (noindex, no canonical); Cl
 
 ## Decisions
 
-- **Theme:** dark by default, as today's landing; no `prefers-color-scheme` switch on first visit. The toggle stores
-  `pf-theme` in `localStorage`; an inline script in `<head>` applies it before first paint (no flash). The server HTML
-  ships `data-theme="dark"`, so it also works without JavaScript.
+- **Theme:** the same as the app (`frontend/src/components/theme/theme-toggle.tsx`, S9): with nothing stored it follows
+  the OS (`prefers-color-scheme`, live); the first click switches to the opposite of what's on screen, then light ↔ dark,
+  stored as `pf-theme`. An inline script in `<head>` applies it before first paint (no flash). The change is the app's
+  circular View Transitions reveal from the button (400 ms, ease-in-out; instant with reduced motion or no API support),
+  with the same lucide icons. The server HTML ships `data-theme="dark"`, so it also works without JavaScript.
 - **Fonts:** Geist and Geist Mono variable, self-hosted and fingerprinted under `/_astro/`, `font-display: swap`. Only
   Geist is preloaded; Geist Mono downloads where it renders (eyebrows, labels, footer column titles — every page, so it
   stays in the shared stylesheet).

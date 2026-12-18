@@ -195,13 +195,14 @@ button {
   flex: none;
 }
 
+/* The app's header icon buttons (board header: size-10, rounded-lg = --radius-lg 10px, bg-card/40, muted ink). */
 .icon-btn {
   display: inline-grid;
   place-items: center;
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--radius-lg);
   border: 1px solid rgb(var(--pf-line));
   background: rgb(var(--pf-surface) / 0.4);
   color: rgb(var(--pf-muted));
@@ -215,6 +216,36 @@ button {
 .icon-btn svg {
   width: 18px;
   height: 18px;
+}
+
+/* ===== Theme change (scripts/theme.ts, same as the app's frontend/src/app/globals.css) ===== */
+
+/* While the theme flips, colours snap instead of smearing through every element's transition. */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
+}
+
+/*
+ * Circular reveal (View Transitions API). Scoped behind the transient html[data-pf-theme-vt='active'] flag the toggle
+ * sets only while its reveal runs, so no other view transition is affected. Duration and the collapsed clip come
+ * from custom properties the toggle sets before starting the transition.
+ */
+html[data-pf-theme-vt='active']::view-transition-group(root) {
+  animation-duration: var(--pf-theme-vt-duration);
+}
+
+/* The reveal supplies its own motion: no root cross-fade, opaque layers. */
+html[data-pf-theme-vt='active']::view-transition-old(root),
+html[data-pf-theme-vt='active']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Pinned collapsed clip: no unclipped first frame between the snapshot and the script-driven animation. */
+html[data-pf-theme-vt='active']::view-transition-new(root) {
+  clip-path: var(--pf-theme-vt-clip-from);
 }
 
 /* ===== Motion (only with no-preference) ===== */

@@ -6,7 +6,8 @@
  *   base/surface/line/ink/muted, plus the landing accents (brand/glow/cyan/grass).
  * - Light `--brand-decorative-strong` and `--status-success`: chosen artboard
  *   design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html.
- * Dark is the default: the server HTML ships data-theme="dark" (no prefers-color-scheme switch on first visit).
+ * Theme (odd/tasks/public-board-chrome.md S9, same as the app): the stored choice, else the OS preference, resolved
+ * into data-theme on <html> by the boot script before first paint (scripts/theme.ts). The server HTML ships dark.
  */
 
 :root {
