@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PublicBoardHeader } from "@/components/public-board/board-header";
 import { PublicBoardFooter } from "@/components/public-board/board-footer";
+import { BOARD_MAIN } from "@/components/public-board/board-frame";
 import { VacancyBreadcrumb } from "@/components/candidate-dashboard/vacancy-header";
 
 /**
@@ -10,7 +11,7 @@ import { VacancyBreadcrumb } from "@/components/candidate-dashboard/vacancy-head
 export default function VacanteNoEncontradaLayout({ children }: { children: ReactNode }) {
   return <>
     <PublicBoardHeader />
-    <main className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-6">
+    <main className={BOARD_MAIN}>
       {/* The rewrite keeps the visited /vacantes/<id> URL, so the board's breadcrumb leads back to «Vacantes». */}
       <VacancyBreadcrumb />
       {children}

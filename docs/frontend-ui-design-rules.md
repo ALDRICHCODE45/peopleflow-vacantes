@@ -1204,9 +1204,18 @@ en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta
 
 - **Barra = la del sitio de marketing** (`marketing/src/components/Header.astro`, `MobileMenu.astro`;
   datos en `components/public-board/board-nav.ts`, espejo de `marketing/src/lib/nav.ts`: mismas
-  etiquetas, orden y descripciones; mantenerlos sincronizados). Cápsula flotante de 1180 px, 60 px de
-  alto, radio 18, borde `--border` al 85 %, `--card` al 94 % con desenfoque; no fija (la búsqueda de la
-  bolsa es la única franja fija). Sin etiqueta de modo: nunca «Vista de candidato».
+  etiquetas, orden y descripciones; mantenerlos sincronizados; «Vacantes» va después de «Busca empleo»
+  también en el sitio, que nunca la marca como actual, S8). Cápsula flotante de 60 px de alto, radio 18,
+  borde `--border` al 85 %, `--card` al 94 % con desenfoque; no fija (la búsqueda de la bolsa es la única
+  franja fija). Sin etiqueta de modo: nunca «Vista de candidato».
+- **Un solo ancho con el sitio** (S8, L18; `components/public-board/board-frame.ts`, espejo de
+  `marketing/src/styles/tokens.css` `--content-width` / `--gutter`): contenido de 1216 px dentro de
+  márgenes de 32 px (20 px bajo 640), es decir, el `.container` del sitio (caja de 1280). La cápsula
+  mide exactamente el contenido: sus bordes exteriores son los del contenido en todo ancho, en el sitio y
+  en la bolsa, así la barra no cambia de tamaño ni de lugar al pasar de uno a otra. `main` de la bolsa y
+  de «vacante no encontrada» usan `BOARD_MAIN`; el pie, `BOARD_CONTAINER`; el menú de teléfono se alinea
+  con la cápsula. Ritmo vertical: de la cápsula al primer contenido, 88 px (36 px bajo 768), el mismo
+  que del menú al hero en el sitio (`PageHero.astro`).
   - **Escritorio (≥ 1280):** logo (→ `MARKETING_SITE_URL` para todos, L14) · Para empresas (→ sitio)
     · Busca empleo ▾ (Buscar empleo → sitio `/candidatos`; Deja tu CV → `TALENT_UPLOAD_URL`, con sus
     descripciones) · **Vacantes** (actual: `aria-current="page"` en el listado, `"true"` en una

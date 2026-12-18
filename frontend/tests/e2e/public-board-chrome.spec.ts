@@ -329,6 +329,49 @@ test("footer: the site's columns and legal row under the board and the vacancy, 
   }
 });
 
+// S8 (L18): one content width with the marketing site (marketing/src/styles/tokens.css: 1216 px inside 32 px gutters, 20 below
+// 640). The capsule's outer edges are the content's edges at every breakpoint, and the bar → first content gap is the site's
+// hero rhythm (88 px, 36 below 768; the detail's breadcrumb box starts 8 px higher, its -my-2 touch target).
+test("S8: the capsule is exactly as wide as the content, and the gap under it is the site's (1440, 1280, 1024, 390)", async ({ page }) => {
+  const rows: string[] = [];
+  for (const width of [1440, 1280, 1024, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const content = Math.min(1216, width - (width < 640 ? 40 : 64));
+    const gutter = (width - content) / 2;
+    for (const path of ["/vacantes", `/vacantes/${OTHER_ID}`, `/vacantes/${OTHER_ID}/postular`]) {
+      await open(page, path);
+      const box = await page.evaluate(() => {
+        const capsule = document.querySelector("[data-pf-board-capsule]")!.getBoundingClientRect();
+        const main = document.querySelector("main")!;
+        const style = getComputedStyle(main);
+        const rect = main.getBoundingClientRect();
+        const first = [...main.children].find(child => child.getBoundingClientRect().height > 0)!.getBoundingClientRect();
+        return {
+          capsule: [capsule.left, capsule.right], content: [rect.left + parseFloat(style.paddingLeft), rect.right - parseFloat(style.paddingRight)],
+          gap: first.top - capsule.bottom, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      rows.push(`${width} ${path} capsule ${box.capsule.join("–")} content ${box.content.join("–")} gap ${box.gap}`);
+      expect(Math.abs(box.capsule[0] - gutter), `${width} ${path} capsule left`).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.capsule[1] - (width - gutter)), `${width} ${path} capsule right`).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.content[0] - box.capsule[0]), `${width} ${path} content left`).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.content[1] - box.capsule[1]), `${width} ${path} content right`).toBeLessThanOrEqual(1);
+      const gap = (width < 768 ? 36 : 88) - (path === "/vacantes" ? 0 : 8);
+      expect(Math.abs(box.gap - gap), `${width} ${path} gap`).toBeLessThanOrEqual(1);
+      expect(box.overflow, `${width} ${path} overflow`).toBe(0);
+      if (path === "/vacantes" && width < 1024) {
+        // The sticky search strip below lg bleeds to the screen edges through the shared gutter.
+        const strip = await page.locator('form[role="search"]').locator("xpath=..").boundingBox();
+        expect(strip, `${width} search strip`).not.toBeNull();
+        expect(Math.abs(strip!.x), `${width} search strip left`).toBeLessThanOrEqual(1);
+        expect(Math.abs(strip!.x + strip!.width - width), `${width} search strip right`).toBeLessThanOrEqual(1);
+      }
+      if (path === "/vacantes") await screenshot(page, `s8-${width}-board`);
+    }
+  }
+  console.log(`[S8 geometry]\n${rows.join("\n")}`);
+});
+
 test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440, 390)", async ({ page, request }) => {
   test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__visibility");
   // Hide every published vacancy of the fixture catalog, then restore them.

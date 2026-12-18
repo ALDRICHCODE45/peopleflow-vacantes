@@ -45,6 +45,19 @@
   --r-3xl: 24px;
 
   --header-height: 76px;
+  /*
+   * One content width for the site and the app's public board (odd/tasks/public-board-chrome.md S8): `.container`'s
+   * content box and the header capsule are both `--content-width` wide inside `--gutter` margins, at every breakpoint.
+   * The board mirrors these values (frontend/src/components/public-board/board-frame.ts); keep them in sync.
+   */
+  --content-width: 1216px;
+  --gutter: 32px;
+}
+
+@media (max-width: 639.98px) {
+  :root {
+    --gutter: 20px;
+  }
 }
 
 :root,

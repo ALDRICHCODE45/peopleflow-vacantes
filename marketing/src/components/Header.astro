@@ -1,8 +1,10 @@
 ---
 /**
  * Floating capsule nav (artboard 02 «nav»): logo · «Para empresas» · «Busca empleo ▾» (two-option panel, L22/L23)
- * · «Ingresar ▾» · theme · per-page primary CTA. Below xl (1280 px) the capsule keeps logo, theme and a menu button
- * that opens MobileMenu. Disclosures: scripts/disclosure.ts.
+ * · «Vacantes» (→ the app's board, never current here; S8) · «Ingresar ▾» · theme · per-page primary CTA. Below xl
+ * (1280 px) the capsule keeps logo, theme and a menu button that opens MobileMenu. Disclosures: scripts/disclosure.ts.
+ * Width (S8): the capsule's outer edges are `.container`'s content edges at every breakpoint (tokens.css
+ * `--content-width` / `--gutter`), the same box as the app's public board header.
  */
 import { config } from '../config';
 import { buildNav, type ShellPage } from '../lib/nav';
@@ -49,6 +51,7 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
           }
         </div>
       </div>
+      <a class="nav-item" href={nav.board.href}>{nav.board.label}</a>
     </nav>
 
     <div class="dd desktop">
@@ -95,14 +98,14 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
     position: sticky;
     top: 0;
     z-index: 50;
-    padding: 16px 24px 0;
+    padding: 16px var(--gutter) 0;
     pointer-events: none;
   }
 
   .capsule {
     pointer-events: auto;
     position: relative;
-    max-width: 1180px;
+    max-width: var(--content-width);
     margin: 0 auto;
     display: flex;
     align-items: center;
@@ -251,7 +254,7 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
     }
 
     .site-header {
-      padding: 12px 12px 0;
+      padding: 12px var(--gutter) 0;
     }
 
     .capsule {

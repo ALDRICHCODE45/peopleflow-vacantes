@@ -24,6 +24,7 @@ import { candidateAuthHref } from "@/features/identity/return-to";
 import { clearRoleHint } from "@/features/identity/role-hint";
 import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { cn } from "@/lib/utils";
+import { BOARD_CAPSULE_WIDTH, BOARD_GUTTER } from "./board-frame";
 import { BOARD_NAV } from "./board-nav";
 
 /**
@@ -87,7 +88,7 @@ export function PublicBoardHeader() {
   });
   const boardCurrent = pathname === BOARD_NAV.board.href ? "page" as const : "true" as const;
 
-  return <header ref={root} data-pf-board-header="" onKeyDown={onKeyDown} onBlur={onBlur} className="relative z-40 px-3 pt-3 xl:px-6 xl:pt-4">
+  return <header ref={root} data-pf-board-header="" onKeyDown={onKeyDown} onBlur={onBlur} className={cn("relative z-40 pt-3 xl:pt-4", BOARD_GUTTER)}>
     <div data-pf-board-capsule="" className={CAPSULE}>
       <a href={BOARD_NAV.employers.href} aria-label="PeopleFlow, ir al sitio de PeopleFlow" className={BRAND}>
         <PeopleFlowLogo className="h-7 w-auto" />
@@ -140,9 +141,11 @@ export function PublicBoardHeader() {
   </header>;
 }
 
-// Geometry and tokens of marketing/src/components/Header.astro, MobileMenu.astro and styles/global.css (.icon-btn, .btn-ghost).
+// Geometry and tokens of marketing/src/components/Header.astro, MobileMenu.astro and styles/global.css (.icon-btn, .btn-ghost);
+// width: the site's content box (board-frame.ts, S8).
 const CAPSULE = cn(
-  "relative mx-auto flex min-h-[60px] max-w-[1180px] items-center gap-1.5 rounded-[18px] border border-border/85 bg-card/94 py-2 pr-2 pl-4 xl:pl-5",
+  BOARD_CAPSULE_WIDTH,
+  "relative flex min-h-[60px] items-center gap-1.5 rounded-[18px] border border-border/85 bg-card/94 py-2 pr-2 pl-4 xl:pl-5",
   "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_4%,transparent),0_10px_30px_-24px_color-mix(in_srgb,var(--foreground)_70%,transparent)]",
   "backdrop-blur-[16px] backdrop-saturate-[1.2]",
 );
@@ -159,7 +162,7 @@ const PANEL = cn(
 const PANEL_OPTION = "grid gap-0.5 rounded-[10px] px-3 py-2.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50";
 const OPTION_TITLE = "text-[15px] font-semibold text-foreground";
 const MOBILE_PANEL = cn(
-  "absolute top-[calc(100%+8px)] right-3 left-3 z-50 grid max-h-[calc(100dvh-96px)] gap-2.5 overflow-y-auto overscroll-contain rounded-[18px] border border-border bg-background/97 p-3",
+  "absolute top-[calc(100%+8px)] right-5 left-5 z-50 sm:right-8 sm:left-8 grid max-h-[calc(100dvh-96px)] gap-2.5 overflow-y-auto overscroll-contain rounded-[18px] border border-border bg-background/97 p-3",
   "shadow-[0_24px_48px_-28px_rgb(0_0_0/0.55)] backdrop-blur-[14px] xl:hidden [&[hidden]]:hidden",
 );
 const MOBILE_GROUP = "mx-1 mt-2.5 mb-0.5 font-mono text-[11px] leading-none font-semibold tracking-[0.2em] text-muted-foreground uppercase";
