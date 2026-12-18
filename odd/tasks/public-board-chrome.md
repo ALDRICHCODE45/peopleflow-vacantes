@@ -187,3 +187,13 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   https://www.reactbits.dev/backgrounds/web-threads quiero probar solo como se ven. me sigue?»
   Design only: `design/board-signature/` with 01 aurora behind an unboxed search hero, 02 aurora inside the hero card,
   03 typography only, 04 Side Rays from the top-right corner, 05 Web Threads mouse-reactive centre background.
+- **L22** (user, 2026-12-18) «Probemos con el 04» (design/board-signature/04-side-rays.html).
+- **S10 Board signature: Side Rays** (L21, L22). The public board's top (`/vacantes`, and the same treatment on the detail and
+  /vacante-no-encontrada only if the artboard shows it — otherwise list only) follows artboard 04: the unboxed hero (mono
+  eyebrow, the site's display headline with «trabajo.» in violet, search floating) with React Bits «Side Rays» from the
+  top-right corner in brand violets (dark #B266FF/#9336EA; light #7B22C9/#5B1899 at 0.75), masked out before the filters.
+  Production limits: client-only and viewer-independent (S7 cache), WebGL2 with a silent fallback (no effect) when unavailable,
+  device-pixel-ratio capped at 1, ≤ 30 fps, paused when the hero is off-screen or the tab is hidden, a single static frame with
+  prefers-reduced-motion (no running animation loop), no layout shift, text contrast AA over the rays (headline ≥ 3:1 large).
+  React Bits license (MIT + Commons Clause) kept as a header comment with the source commit; the component is used inside the
+  app, never redistributed.
