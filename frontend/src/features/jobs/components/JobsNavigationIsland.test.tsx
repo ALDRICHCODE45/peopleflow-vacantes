@@ -312,6 +312,52 @@ describe("brand header: search and location", () => {
   });
 });
 
+// odd/tasks/public-board-chrome.md S10 (artboard design/board-signature/04-side-rays.html): the unboxed hero.
+describe("board hero «Side Rays»", () => {
+  it("is an unboxed hero: mono eyebrow, one display h1 with «trabajo.» in violet, subtitle, the search, then the count", () => {
+    setup();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(heading).toHaveTextContent(/^Encuentra tu próximo trabajo\.$/u);
+    expect(heading).toHaveAttribute("id", "jobs-title");
+    const accent = within(heading).getByText("trabajo.");
+    expect(accent.className).toMatch(/text-\(--pf-text-brand\)/);
+    const hero = heading.closest("section")!;
+    expect(hero).toHaveAttribute("aria-labelledby", "jobs-title");
+    // No tinted card any more: the rays are the board's one light.
+    expect(hero.className).not.toMatch(/pf-brand-surface/);
+    expect(source).not.toMatch(/pf-brand-surface/);
+    const eyebrow = within(hero).getByText("Bolsa de trabajo");
+    expect(eyebrow.className).toMatch(/\bfont-mono\b/);
+    expect(eyebrow.className).toMatch(/\buppercase\b/);
+    expect(within(hero).getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeVisible();
+    const form = hero.querySelector('form[role="search"]')!;
+    const count = within(hero).getByText("vacantes con tu búsqueda");
+    expect(count).toHaveTextContent(/^37 vacantes con tu búsqueda$/u);
+    // One count for every width, after the search (it used to sit in the card's corner on desktop and in the title on phones).
+    expect(within(hero).getAllByText(/vacantes? con tu búsqueda/u)).toHaveLength(1);
+    expect(form.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("keeps the search form's fields, ids and labels", () => {
+    setup();
+    const form = document.querySelector('form[role="search"]')!;
+    expect(form).toHaveAttribute("data-nav-intent", "search");
+    expect(within(form as HTMLElement).getByLabelText("Buscar vacantes")).toHaveAttribute("id", "jobs-search");
+    expect(within(form as HTMLElement).getByRole("combobox", { name: "Estado o municipio" })).toBeInTheDocument();
+    expect(within(form as HTMLElement).getByRole("button", { name: "Buscar" })).toHaveAttribute("type", "submit");
+  });
+  it("paints the hero over the rays: the rays layer comes first and the hero's boxes are positioned", () => {
+    // The rays are client-only (next/dynamic, ssr: false) and absolutely positioned; anything drawn over them is positioned.
+    expect(source).toMatch(/<BoardRays fadeFrom=\{heroTitleRef\} fadeTo=\{heroEndRef\} \/>/u);
+    setup();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.parentElement!.className).toMatch(/\brelative\b/);
+    expect(screen.getByText("vacantes con tu búsqueda").className).toMatch(/\brelative\b/);
+    expect(document.querySelector('form[role="search"]')!.parentElement!.className).toMatch(/\blg:relative\b/);
+  });
+});
+
 describe("sort", () => {
   it("offers Recientes, Mayor salario and Menor salario and changes live on page 1", () => {
     setup({ q: "Go", sort: "salary_desc" }, { pagina: "3" });

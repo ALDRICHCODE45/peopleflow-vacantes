@@ -1,0 +1,42 @@
+{
+  "title": "Firma de la bolsa · /vacantes",
+  "brief": "A /vacantes le falta el estilo especial de PeopleFlow, pero algo puntual («no queremos un árbol de navidad», L21). Cinco formas de llevar la firma del sitio a la parte de arriba de la bolsa: tres propuestas (aurora sin caja, aurora en la tarjeta, solo tipografía) y las dos de React Bits del usuario (Side Rays, Web Threads). Cada una a 1440 oscuro con vacantes, 1440 claro sin vacantes y 390 oscuro con y sin vacantes, con su costo.",
+  "feature": "odd/tasks/public-board-chrome.md",
+  "artboards": [
+    {
+      "file": "01-aurora-sobre-el-buscador.html",
+      "title": "01 · Aurora sobre el buscador",
+      "tradeoff": "La misma aurora del inicio de peopleflow.tech detrás de un hero sin caja: rótulo mono, título en el estilo display del sitio y el buscador flotando sobre la banda de luz. Debajo, la bolsa de siempre, tranquila. Es la que más se siente «el mismo sitio»; a cambio la tarjeta morada de hoy desaparece y el buscador baja ~90 px.",
+      "width": 1520,
+      "height": 7121
+    },
+    {
+      "file": "02-tarjeta-con-aurora.html",
+      "title": "02 · Tarjeta con aurora",
+      "tradeoff": "La tarjeta del hero de hoy, igual en medidas y contenido, pero con la aurora del sitio adentro en lugar del degradado violeta plano. Es el cambio más chico y el que menos mueve el buscador; a cambio la aurora se ve recortada en una caja de ~235 px y pierde la amplitud que tiene en el inicio.",
+      "width": 1520,
+      "height": 6750
+    },
+    {
+      "file": "03-solo-tipografia.html",
+      "title": "03 · Solo tipografía",
+      "tradeoff": "Sin efecto: la firma es solo la tipografía del sitio (rótulo mono espaciado y título display grande con la frase en violeta) y el buscador flotando. Es el control: cero JS, cero GPU, y muestra cuánto aporta la tipografía por sí sola. A cambio, de lejos se parece más a una bolsa cualquiera que a peopleflow.tech.",
+      "width": 1520,
+      "height": 6923
+    },
+    {
+      "file": "04-side-rays.html",
+      "title": "04 · Side Rays",
+      "tradeoff": "Tu opción modesta: rayos de luz que entran desde la esquina superior derecha, en la escalera violeta, detrás de la barra y del hero, y se apagan entre el buscador y los filtros. Se lee como «luz de marca» sin tocar el contenido; a cambio es un bucle continuo (el presupuesto pide no tener bucles decorativos) y sin degradación por GPU lenta.",
+      "width": 1520,
+      "height": 7067
+    },
+    {
+      "file": "05-web-threads.html",
+      "title": "05 · Web Threads",
+      "tradeoff": "Tu opción llamativa: hilos de luz al centro de la página que se cruzan justo en el buscador y reaccionan al ratón (el hilo más cercano se enciende; un clic en el fondo manda un pulso). Es la más memorable; a cambio pasa por detrás del texto, de la barra y del inicio de los resultados, es la más cara en GPU y en celular no hay ratón.",
+      "width": 1520,
+      "height": 7119
+    }
+  ]
+}
