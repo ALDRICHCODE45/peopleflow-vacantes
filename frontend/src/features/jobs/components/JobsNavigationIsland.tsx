@@ -161,7 +161,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           <b data-jobs-total className="text-[40px] leading-[44px] font-semibold tracking-tight text-primary-text tabular-nums">{count}</b>
           <span className="text-[13px] leading-[18px] text-muted-foreground">{countNoun}</span>
         </p>}
-        <div className="sticky top-0 z-30 -mx-4 flex items-center gap-2 border-b bg-background/92 px-4 py-2.5 backdrop-blur-md lg:static lg:col-span-2 lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="sticky top-0 z-30 -mx-5 flex items-center gap-2 border-b bg-background/92 px-5 py-2.5 sm:-mx-8 sm:px-8 backdrop-blur-md lg:static lg:col-span-2 lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <form role="search" data-nav-intent="search" onSubmit={handleSearchSubmit}
             className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm lg:rounded-[22px] lg:p-1.5 dark:ring-foreground/10">
             {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
@@ -182,7 +182,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
         </div>
       </section>
       {/* Filter bar: modality (both sizes), then the four live group panels (desktop). */}
-      <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 lg:sticky lg:top-0 lg:z-20 lg:-mx-6 lg:border-b lg:bg-background/94 lg:px-6 lg:py-3 lg:backdrop-blur-md">
+      <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 lg:sticky lg:top-0 lg:z-20 lg:-mx-8 lg:border-b lg:bg-background/94 lg:px-8 lg:py-3 lg:backdrop-blur-md">
         <ModalityControl options={MODALITY_OPTIONS} value={selectedValues(query.work_mode)[0] ?? ""} onChange={mode => commit({ work_mode: mode ? [mode] : [] })} className="max-lg:flex max-lg:w-full" />
         <span aria-hidden="true" className="mx-1 h-7 w-px bg-border max-lg:hidden" />
         <div className="hidden flex-wrap items-center gap-2 lg:flex">

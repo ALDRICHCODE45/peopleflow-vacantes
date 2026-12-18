@@ -4,9 +4,10 @@ import { TALENT_PANEL_URL, TALENT_UPLOAD_URL } from "@/lib/talent-site";
 
 /**
  * The marketing site's header and footer seen from the public board (odd/tasks/public-board-chrome.md S6, L14): the same
- * labels, order and descriptions as marketing/src/lib/nav.ts `buildNav` / `buildFooter` (keep them in sync), plus
- * «Vacantes», the board itself, as the current item. No audience switch and no «Crear cuenta»: sign-up lives inside
- * «Ingresar ▾»'s flows. Static data only: nothing here depends on the viewer, so the HTML can be cached (S7).
+ * labels, order and descriptions as marketing/src/lib/nav.ts `buildNav` / `buildFooter` (keep them in sync), including
+ * «Vacantes» after «Busca empleo» (S8: the site links it too, never current there; here it is the current item). No
+ * audience switch and no «Crear cuenta»: sign-up lives inside «Ingresar ▾»'s flows. Static data only: nothing here
+ * depends on the viewer, so the HTML can be cached (S7).
  *
  * Links: marketing paths go to MARKETING_SITE_URL; the app's own pages stay relative; Talento pages use their URLs.
  */

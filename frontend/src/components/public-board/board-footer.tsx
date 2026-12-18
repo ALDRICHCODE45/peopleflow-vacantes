@@ -1,4 +1,5 @@
 import { PeopleFlowLogo } from "@/components/brand/logo";
+import { BOARD_CONTAINER } from "./board-frame";
 import { BOARD_FOOTER, siteHref } from "./board-nav";
 
 /**
@@ -9,7 +10,7 @@ import { BOARD_FOOTER, siteHref } from "./board-nav";
 export function PublicBoardFooter() {
   const year = new Date().getFullYear();
   return <footer data-pf-board-footer="" className="mt-16 border-t border-border pt-16 pb-8">
-    <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
+    <div className={BOARD_CONTAINER}>
       <div className="grid grid-cols-1 gap-8 min-[560px]:grid-cols-2 min-[560px]:gap-10 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div className="min-[560px]:col-span-full lg:col-span-1">
           <a href={siteHref("")} aria-label="PeopleFlow, inicio" className="inline-flex min-h-10 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
