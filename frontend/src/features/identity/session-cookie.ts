@@ -1,34 +1,29 @@
-import "server-only";
-
 import { parseRoleHint, ROLE_HINT_COOKIE } from "./role-hint";
-import type { SessionHint } from "./session-hint";
 
-const SESSION_COOKIES = ["next-auth.session-token", "__Secure-next-auth.session-token"];
+/**
+ * The layout-only session hint as the browser sees it (odd/tasks/public-board-chrome.md L11, S7). The vacancy detail's HTML is
+ * cached at the CDN and identical for every viewer, so nothing here runs on the server. The NextAuth session cookie is
+ * HttpOnly, so only the role hint (role-hint.ts) is visible: `candidate` / `recruiter` when the browser kept one from `/v2/me`,
+ * `none` otherwise (a visitor's layout). Layout only, never an authorization input.
+ */
+export type BrowserSessionHint = "none" | "candidate" | "recruiter";
 
-/** Whether the request carried a NextAuth session cookie (whole or chunked `.N`). Presence only: no decoding, no refresh. */
-export function sessionHintFromCookieNames(names: Iterable<string>): "none" | "session" {
-  for (const name of names) {
-    if (SESSION_COOKIES.some(base => name === base || (name.startsWith(`${base}.`) && /^\d+$/.test(name.slice(base.length + 1))))) return "session";
+/** `document.cookie` → hint; anything but the exact cookie name with one of the two known values is `none`. */
+export function sessionHintFromCookieString(cookie: string): BrowserSessionHint {
+  for (const entry of cookie.split(";")) {
+    const separator = entry.indexOf("=");
+    if (separator < 0 || entry.slice(0, separator).trim() !== ROLE_HINT_COOKIE) continue;
+    return parseRoleHint(entry.slice(separator + 1).trim()) ?? "none";
   }
   return "none";
 }
 
-/**
- * The session cookie's presence refined by the layout-only role hint (role-hint.ts). The hint counts only next to a session
- * cookie: after any logout NextAuth has removed that cookie, so a leftover hint is inert. Invalid values are ignored.
- */
-export function sessionHintFromCookies(cookies: Iterable<{ name: string; value: string }>): Exclude<SessionHint, "unknown"> {
-  const list = [...cookies];
-  if (sessionHintFromCookieNames(list.map(cookie => cookie.name)) === "none") return "none";
-  return parseRoleHint(list.find(cookie => cookie.name === ROLE_HINT_COOKIE)?.value) ?? "session";
-}
+/** The <html> attribute the pre-paint script sets; the reserved owner slot hides itself with CSS for `none` and `candidate`. */
+export const ROLE_HINT_ATTRIBUTE = "data-pf-role-hint";
 
-/** The request's hint for layout reservations; outside a request (tests, static rendering) it is `unknown`. */
-export async function readSessionHint(): Promise<SessionHint> {
-  try {
-    const { cookies } = await import("next/headers");
-    return sessionHintFromCookies((await cookies()).getAll());
-  } catch {
-    return "unknown";
-  }
-}
+/**
+ * Inline script rendered before the detail's title row: it copies the hint onto <html> while the document is parsed, before
+ * the first paint, so the server's one-for-everyone HTML needs no reserved slot for a visitor or a known candidate. The same
+ * text for every viewer (no data), ES5, and a blocked cookie read only costs the hint.
+ */
+export const ROLE_HINT_SCRIPT = `(function(){try{var h="none",c=document.cookie.split(";");for(var i=0;i<c.length;i++){var s=c[i].indexOf("=");if(s>=0&&c[i].slice(0,s).trim()===${JSON.stringify(ROLE_HINT_COOKIE)}){var v=c[i].slice(s+1).trim();h=v==="candidate"||v==="recruiter"?v:"none";break}}document.documentElement.setAttribute(${JSON.stringify(ROLE_HINT_ATTRIBUTE)},h)}catch(e){}})()`;
