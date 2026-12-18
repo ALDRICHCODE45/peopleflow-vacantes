@@ -173,3 +173,7 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   animation as the app's (`frontend/src/components/theme/theme-toggle.tsx`, the reference), on every marketing page, with the
   same reduced-motion behaviour. The app is the reference; only marketing changes unless the board header's toggle differs
   from the app's own.
+- **L20** (user, ask) «Tema inicial: Seguir el sistema, como la app»; «Anillo de foco: Dejar el violeta del sitio».
+  S9 done on marketing: app's lucide icons, system → light ↔ dark states, `pf-theme`, 400 ms ease-in-out circular View
+  Transitions reveal from the button (measured identical to the app), instant with reduced motion; marketing 202 tests,
+  check 0, build OK.

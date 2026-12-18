@@ -1,8 +1,8 @@
 ---
 /**
  * Document shell: es-MX, meta + Open Graph defaults (shared og:image), Geist preload, theme boot (before paint), skip link, shared
- * header and footer. Dark is the server default (`data-theme="dark"`); the inline boot script applies a stored
- * light choice before first paint.
+ * header and footer. Theme as in the app: the stored choice, else the OS preference (scripts/theme.ts); the inline boot
+ * script resolves it before first paint. The server HTML ships dark in system mode (what no-JS visitors get).
  */
 import '../styles/global.css';
 import geistUrl from '../assets/fonts/geist-variable.woff2?url';
@@ -30,11 +30,11 @@ const ogImageAlt = 'PeopleFlow: Publica. Recibe. Contrata.';
 ---
 
 <!doctype html>
-<html lang="es-MX" data-theme="dark">
+<html lang="es-MX" data-theme="dark" data-theme-mode="system">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Before the boot script, which switches it to the light page colour when light is stored. -->
+    <!-- Before the boot script, which switches it to the light page colour when the resolved theme is light. -->
     <meta name="theme-color" content={THEME_COLORS.dark} />
     <script is:inline set:html={THEME_BOOT_SCRIPT} />
     <title>{title}</title>
