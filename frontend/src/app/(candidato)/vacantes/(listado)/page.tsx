@@ -15,8 +15,9 @@ import {
 } from "../../../../features/jobs/url";
 import type { JobsQuery } from "../../../../features/jobs/url";
 
-// The list read is request-scoped: it must run on the Node server on every
-// request with live search params, never prerendered or cached.
+// The list read is request-scoped: it runs on the Node server per request with live search params and is never cached by
+// Next itself. The response is shared at the CDN for 60 s per query string (next.config.ts, odd/tasks/public-board-chrome.md
+// S7), so nothing here may read the viewer: no cookie, header or session.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

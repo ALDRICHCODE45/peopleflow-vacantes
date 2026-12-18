@@ -49,6 +49,19 @@ describe("public detail route", () => {
     expect(source).not.toMatch(/requestJson|use client|enrichJob|QueryClientProvider|HydrationBoundary/);
     expect(source).toContain("metaDescription(result.job.description_plain)");
   });
+  // odd/tasks/public-board-chrome.md S7: the detail's HTML is cached at the CDN for every viewer, so the server reads no
+  // cookie, header or session; the layout-only role hint is read in the browser (session-hint.tsx).
+  it("reads nothing per viewer on the server: no cookies, headers or session hint", () => {
+    const source = readFileSync(join(process.cwd(), "src/app/(candidato)/vacantes/[jobId]/page.tsx"), "utf8");
+    expect(source).not.toMatch(/next\/headers|cookies\(|headers\(|readSessionHint|session-cookie|getServerSession|hint=/);
+  });
+  it("renders the detail with the browser hint's pre-paint script ahead of the title row", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(vacancyDetail)));
+    const { container } = render(await Page({ params: params(vacancyDetail.id) }));
+    const script = container.querySelector("script:not([type])");
+    expect(script?.textContent).toContain("data-pf-role-hint");
+    expect(script!.compareDocumentPosition(screen.getByRole("heading", { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
   it.each([legacyDetail, vacancyDetail])("renders $source contract data without fictional extras", async (job) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(job)));
     const { container } = render(await Page({ params: params(job.id) }));

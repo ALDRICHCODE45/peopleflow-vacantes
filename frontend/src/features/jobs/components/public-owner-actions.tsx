@@ -31,11 +31,15 @@ const vacancyConfigurationHref = (jobId: string) => `/empresa/vacantes/${jobId}/
 const EDIT_SIZE = "min-h-10 max-sm:min-h-11 max-sm:flex-1";
 const MORE_SIZE = "size-10 shrink-0 max-sm:size-11";
 
+/** While React hydrates the cached, one-for-everyone HTML (S7), the reserved slot hides itself before the first paint when
+    the pre-paint script (session-cookie.ts) marked <html> as a visitor's or a known candidate's: they never see it reflow. */
+const HIDDEN_UNTIL_HINT = "[html[data-pf-role-hint=none]_&]:hidden [html[data-pf-role-hint=candidate]_&]:hidden";
+
 /** The pair's footprint without the pair: a pulse while a recruiter's read runs, invisible when only space is kept. A plain
     render helper (not a component), so React keeps the same slot element from reserved to pending to the real pair. */
-function ownerSlotTwin(busy: boolean, className: string) {
+function ownerSlotTwin(busy: boolean, className: string, hintPending = false) {
   const tone = busy ? "border-transparent bg-muted text-transparent [&_svg]:invisible" : "invisible";
-  return <div data-owner-actions={busy ? "pending" : "reserved"} aria-busy={busy || undefined} aria-hidden={busy ? undefined : true} className={className}>
+  return <div data-owner-actions={busy ? "pending" : "reserved"} data-role-hint-pending={hintPending ? "" : undefined} aria-busy={busy || undefined} aria-hidden={busy ? undefined : true} className={cn(className, hintPending && HIDDEN_UNTIL_HINT)}>
     <Skeleton aria-hidden="true" className={cn(buttonVariants({ variant: "outline" }), EDIT_SIZE, tone)}><PencilIcon aria-hidden="true" data-icon="inline-start" />Editar vacante</Skeleton>
     <Skeleton aria-hidden="true" className={cn(MORE_SIZE, "rounded-2xl", !busy && "invisible")} />
   </div>;
@@ -47,9 +51,9 @@ function ownerSlotTwin(busy: boolean, className: string) {
  * private data.
  *
  * No layout shift (S2, L11): the slot exists whenever the viewer may still be or is a recruiter: while the session resolves
- * (unless the server saw no session cookie, a certain visitor, or the layout-only role hint says candidate), during a
- * recruiter's permission read (a pulse with the pair's exact footprint) and, empty, for a recruiter the backend did not
- * authorise, from `sm` up only: phones drop that empty band (L11 «Hueco 390: Achicarlo en celular»), accepting one collapse
+ * (unless the browser's layout-only role hint says visitor or candidate; before hydration CSS reads the pre-paint copy of
+ * that hint, S7), during a recruiter's permission read (a pulse with the pair's exact footprint) and, empty, for a recruiter
+ * the backend did not authorise, from `sm` up only: phones drop that empty band (L11 «Hueco 390: Achicarlo en celular»), accepting one collapse
  * when the answer lands so the own vacancy's pair still lands in place. Visitors, candidates and accounts without a role keep
  * the full title width. The hint never authorises anything: the verbs still need `/v2/me` recruiter + lifecycle 200.
  */
@@ -59,7 +63,7 @@ export function PublicOwnerActions({ jobId, title, className }: { jobId: string;
   const [selected, setSelected] = useState<PublicVerb | null>(null);
   const slot = cn("flex items-center gap-2", className);
   if (ownership.status === "pending") return ownerSlotTwin(true, slot);
-  if (ownership.status === "unknown") return hint === "none" || hint === "candidate" ? null : ownerSlotTwin(false, slot);
+  if (ownership.status === "unknown") return hint === "none" || hint === "candidate" ? null : ownerSlotTwin(false, slot, hint === "hydrating");
   if (ownership.status === "none") return ownership.recruiter ? ownerSlotTwin(false, cn(slot, "max-sm:hidden")) : null;
   const { snapshot, refresh, update } = ownership;
   const verbs = snapshot.data.allowed_actions.filter((action): action is PublicVerb => action in PUBLIC_VERBS);

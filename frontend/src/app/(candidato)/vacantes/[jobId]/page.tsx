@@ -11,10 +11,10 @@ import { jobSocialMetadata } from "../../../../features/jobs/seo/job-posting";
 import { JobPostingScript } from "../../../../features/jobs/seo/job-posting-script";
 import { ApplicationChannelProvider } from "../../../../features/jobs/application/application-channel";
 import { SessionHintProvider } from "../../../../features/identity/session-hint";
-import { readSessionHint } from "../../../../features/identity/session-cookie";
 
-// The detail read is request-scoped: it must run on the Node server on every
-// request with live route params, never prerendered or cached.
+// The detail read is request-scoped: it runs on the Node server per request with live route params and is never cached by
+// Next itself. The response is shared at the CDN for 60 s (next.config.ts, odd/tasks/public-board-chrome.md S7), so nothing
+// here may read the viewer: no cookie, header or session.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -93,7 +93,6 @@ export default async function VacanteDetailPage({
   const { serverEnv } = await import("../../../../lib/env/server");
   // One company read feeds the «Sobre la empresa» card and the JSON-LD careers URL.
   const company = readRelatedCompany(result.job);
-  // Layout only: a request without a session cookie is certainly a visitor, so the owner slot is not reserved (S2).
-  const sessionHint = await readSessionHint();
-  return <SessionHintProvider hint={sessionHint}><ApplicationChannelProvider channel={channel}><JobPostingScript job={result.job} company={company} siteUrl={serverEnv.siteUrl} /><ExploreDetail job={result.job} company={company} companyVacancies={readCompanyVacancies(result.job)} similar={readSimilarVacancies(result.job)} /></ApplicationChannelProvider></SessionHintProvider>;
+  // Layout only (S2, L11): the browser reads the role hint, so this HTML is the same for every viewer (S7).
+  return <SessionHintProvider><ApplicationChannelProvider channel={channel}><JobPostingScript job={result.job} company={company} siteUrl={serverEnv.siteUrl} /><ExploreDetail job={result.job} company={company} companyVacancies={readCompanyVacancies(result.job)} similar={readSimilarVacancies(result.job)} /></ApplicationChannelProvider></SessionHintProvider>;
 }

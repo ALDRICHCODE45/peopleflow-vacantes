@@ -91,7 +91,7 @@ it.each([
 it("candidate-area routes outside /vacantes keep the candidate sidebar", async () => {
   pathname.mockReturnValue("/candidato/dashboard");
   identity.current = VIEWERS.candidate;
-  render(await GroupLayout({ children: <PrivateLayout><h1>Privado</h1></PrivateLayout> }));
+  render(await GroupLayout({ children: await PrivateLayout({ children: <h1>Privado</h1> }) }));
   expect(document.querySelectorAll("[data-slot=sidebar-wrapper]")).toHaveLength(1);
   expect(within(screen.getByTestId("guard")).getByRole("heading", { name: "Privado" })).toBeVisible();
   expect(document.querySelector("header[data-pf-board-header]")).toBeNull();
