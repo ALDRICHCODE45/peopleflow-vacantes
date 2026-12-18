@@ -224,3 +224,6 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   Empresa», theme inside the menu; empty catalog: «Aún no hay vacantes», one support line, «Deja tu CV» (primary) + «Ir al
   inicio», 44 px; no results with filters: «Limpiar filtros» + «Deja tu CV». One count only; every target ≥ 44 px; no horizontal
   overflow at 360 px with 115 % text; S7 cache rules (viewer-independent HTML) and S6/S8 rules stay.
+- **L27** (user, ask) «Tarjeta móvil: Sí, compacta en celular» (title, company, location · modality, salary, «Ver vacante»; ~3
+  per screen; desktop card unchanged). «Barra en sitio: Sí, en los dos» (the compact 56 px mobile header and the full-screen
+  simple-list menu apply to the marketing site's phones too, so both stay identical).
