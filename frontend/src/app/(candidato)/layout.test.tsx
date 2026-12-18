@@ -49,7 +49,6 @@ function stubBrowserApis(innerWidth = 1280) {
 }
 
 const renderLayout = async () => render(await CandidateLayout({ children: <p>contenido</p> }));
-const sidebarState = () => document.querySelector("[data-slot='sidebar']")?.getAttribute("data-state");
 
 afterEach(() => {
   cleanup();
@@ -59,8 +58,17 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("(candidato) route-group layout owns the single candidate shell", () => {
+// odd/tasks/public-board-chrome.md S7: the group layout wraps the public board, whose HTML is cached at the CDN and must be
+// the same for every viewer, so it reads nothing from the request. The sidebar preference is read by /candidato/*'s own
+// layout (candidato/layout.test.tsx).
+describe("(candidato) route-group layout reads nothing from the request", () => {
   beforeEach(stubBrowserApis);
+
+  it("never touches cookies or headers and imports no request API", async () => {
+    await renderLayout();
+    expect(readCookie).not.toHaveBeenCalled();
+    expect(readFileSync(join(process.cwd(), "src/app/(candidato)/layout.tsx"), "utf8")).not.toMatch(/next\/headers|cookies\(|headers\(/);
+  });
 
   it("public group children render without a candidate guard", async () => {
     await renderLayout();
@@ -68,28 +76,17 @@ describe("(candidato) route-group layout owns the single candidate shell", () =>
     expect(screen.queryByTestId("candidate-guard")).toBeNull();
   });
 
-  it("mounts exactly one candidate frame with one main landmark around the route children", async () => {
-    readCookie.mockReturnValue(undefined);
+  it.each(["/vacantes", "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e", "/vacante-no-encontrada"])("%s gets the board frame and no sidebar", async (pathname) => {
+    pathnameMock.mockReturnValue(pathname);
     await renderLayout();
-    expect(document.querySelectorAll("[data-slot='sidebar-wrapper']")).toHaveLength(1);
-    expect(document.querySelectorAll("main")).toHaveLength(1);
+    expect(document.querySelector("[data-pf-public-board]")).not.toBeNull();
+    expect(document.querySelector("[data-slot='sidebar-wrapper']")).toBeNull();
+  });
+
+  it("leaves /candidato/* to its own layout: no second candidate frame at the group level", async () => {
+    await renderLayout();
+    expect(document.querySelector("[data-slot='sidebar-wrapper']")).toBeNull();
     expect(screen.getByText("contenido")).toBeInTheDocument();
-  });
-
-  it("starts collapsed only for the exact false cookie value", async () => {
-    readCookie.mockReturnValue({ value: "false" });
-    await renderLayout();
-    expect(readCookie).toHaveBeenCalledWith("sidebar_state");
-    expect(sidebarState()).toBe("collapsed");
-  });
-
-  it("starts expanded when the cookie is absent, malformed or true", async () => {
-    for (const value of [undefined, { value: "true" }, { value: "0" }, { value: "" }]) {
-      readCookie.mockReturnValue(value);
-      await renderLayout();
-      expect(sidebarState(), `cookie ${JSON.stringify(value)}`).toBe("expanded");
-      cleanup();
-    }
   });
 });
 
