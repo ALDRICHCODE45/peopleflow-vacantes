@@ -150,3 +150,17 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   (21a62e90, prod-build curl). Independent verify PASS 6/6 (no blockers; related 2058, prod-build cache e2e 7/7). Full suite
   14473 passed / 2 skipped (run before 21a62e90; middleware tests 80/80 after), typecheck 0, lint 0 errors. Accepted: RSC
   payload of a failed read is a 200 that may be shared ≤ 60 s (public content only).
+- **L18** (user, 2026-12-17, after #44 live) «2 cosas: [captura staging.peopleflow.tech/vacantes → 404 del sitio] buena pagina
+  404, 2. no aparece en ningun lado del navbar de las landing page el enlace /vacantes, y 3. [captura app /vacantes] me gustaria
+  hacer el navbar mas "ancho" para que tenga la anchura del contenido, tanto en el sitio de marketing como en las vacantes
+  publicas.. me sigues? mira: [captura home marketing] vez que la seccion hero es mas ancha que el navbar? eso me gustaria que
+  fuera del mismo tamano, y en donde mas se nota es en la seccion de vacantes [captura app /vacantes] en dondehay menos espacio
+  entre el encabezado de la seccion de vacantes y el navbar.»
+- **S8 Navbar width and «Vacantes» on the marketing site** (L18).
+  - The marketing header nav gains «Vacantes» (→ app `/vacantes`), in the same position and style as on the board header, in
+    desktop and mobile menus, on every marketing page (the board marks it current; the marketing site never does).
+  - The floating header capsule is exactly as wide as the page content below it (hero / sections) on both the marketing site
+    and the public board, at every breakpoint: its outer left/right edges align with the content container's edges. Both sites
+    use the same content width so the bar does not change size when moving between them.
+  - The board's vertical gap between the header and the first content (hero card) matches the marketing site's rhythm (no
+    cramped gap).
