@@ -164,3 +164,12 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
     use the same content width so the bar does not change size when moving between them.
   - The board's vertical gap between the header and the first content (hero card) matches the marketing site's rhythm (no
     cramped gap).
+- **L19** (user, 2026-12-17, after #45 merged) «Perfecto hermano, ya lo mergee, y la verdad es uqe el resultado me gusta mucho,
+  hay detallitos que yo noto porque soy un enfermo del detalle y muy picky, pero mira: [captura app /vacantes] [captura
+  staging.peopleflow.tech] si te fijas en esas dos imagenes, los iconos para cambiar el tema del sitio, no son los mismos, son
+  distintos, y otra cosa que no es menor pero tampoco es un error grave es la animacion al cambiar de tema, en app.staging la
+  animacion es la que debe ser, pero en las paginas de marketing no lo es.. investiga como homologizar la animacion por favor.»
+- **S9 Theme toggle parity** (L19). The marketing site's theme toggle uses the same icon(s), button style and theme-change
+  animation as the app's (`frontend/src/components/theme/theme-toggle.tsx`, the reference), on every marketing page, with the
+  same reduced-motion behaviour. The app is the reference; only marketing changes unless the board header's toggle differs
+  from the app's own.
