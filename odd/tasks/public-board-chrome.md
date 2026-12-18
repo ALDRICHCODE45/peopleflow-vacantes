@@ -207,3 +207,7 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   OCC, Computrabajo, Glassdoor; count shown twice; modality segment 40 px tall and overflowing with large text (115 %, 360 px);
   menu panel non-modal (page scrolls behind) with heavy cards; empty-state CTAs 40 px. Directions: 1 «Compacto con marca»
   (recommended), 2 «Utilidad pura», 3 «Búsqueda a pantalla completa». Desktop unchanged.
+- **L25** (parent) artboards `design/board-mobile/` 01 «Compacto con marca» (first result y 284 at 390; 361 at 360 + 115 % text),
+  02 «Utilidad pura» (270 / 315), 03 «Búsqueda a pantalla completa» (292 / 386); today 508 / 569. All targets ≥ 44 px, no
+  overflow at 360 with 115 % text, axe 0. Open for the user: today's vacancy card is ~500 px tall on phones (a compact phone card
+  is a possible follow-up); compact 56 px header only on the board vs marketing.
