@@ -52,6 +52,9 @@ const e2eStack: NonNullable<PlaywrightTestConfig["webServer"]> = [
       AUTH_SOCIAL_LINKEDIN: "off",
       // Links to the marketing site (src/lib/marketing-site.ts): a fixed value so a local `.env` cannot change them.
       NEXT_PUBLIC_MARKETING_SITE_URL: "http://127.0.0.1:4321",
+      // Talento PeopleFlow pages (src/lib/talent-site.ts): pinned so the e2e does not depend on its fallbacks.
+      NEXT_PUBLIC_TALENT_UPLOAD_URL: "https://talento.staging.peopleflow.tech/sube-tu-cv/",
+      NEXT_PUBLIC_TALENT_PANEL_URL: "https://talento.staging.peopleflow.tech/panel/",
     },
     reuseExistingServer,
     // First compile of the login route in dev mode.

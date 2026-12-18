@@ -385,6 +385,12 @@ locals {
     # Build-time (inlined in client bundles): «Volver al inicio» and brand links
     # go to the marketing site; empty falls back to the app root.
     NEXT_PUBLIC_MARKETING_SITE_URL = var.marketing_site_enabled ? local.marketing_site_url : ""
+    # Build-time: «Deja tu CV» / «Subir mi CV» and «Acceso a la base de talento»
+    # in the public board's header and footer (frontend/src/lib/talent-site.ts),
+    # the same talento.<domain> pages the marketing site links (L8 domain map,
+    # .github/workflows/deploy-marketing.yml).
+    NEXT_PUBLIC_TALENT_UPLOAD_URL = "https://talento.${var.domain_name}/sube-tu-cv/"
+    NEXT_PUBLIC_TALENT_PANEL_URL  = "https://talento.${var.domain_name}/panel/"
   }
 }
 
