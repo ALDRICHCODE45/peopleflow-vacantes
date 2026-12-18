@@ -24,6 +24,8 @@ export interface NavModel {
     current: string | null;
     options: JobOption[];
   };
+  /** «Vacantes»: the app's public board, after «Busca empleo» as on the board's own header; never current here (S8). */
+  board: Link;
   signIn: Link[];
   cta: Link;
 }
@@ -86,6 +88,7 @@ export function buildNav(page: ShellPage, config: SiteUrls): NavModel {
         current: optionPage === page,
       })),
     },
+    board: { label: 'Vacantes', href: appHref(app, '/vacantes') },
     signIn: [
       { label: 'Candidato', href: appHref(app, '/candidato/login') },
       { label: 'Empresa', href: appHref(app, '/empresa/login') },

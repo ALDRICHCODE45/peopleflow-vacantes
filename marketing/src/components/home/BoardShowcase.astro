@@ -219,6 +219,8 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
   }
 
   .scroller {
+    /* Containing block for the cards' absolute `.sr-only` labels, so they scroll with it instead of widening the page. */
+    position: relative;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;

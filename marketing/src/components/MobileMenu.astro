@@ -1,5 +1,8 @@
 ---
-/** Menu below xl (artboard 02, 390 px «Menú abierto»). Opened by the header menu button (disclosure). */
+/**
+ * Menu below xl (artboard 02, 390 px «Menú abierto»). Opened by the header menu button (disclosure). Same order as the
+ * desktop nav: Para empresas · Busca empleo (two options) · Vacantes (S8, never current here) · Ingresar · CTA.
+ */
 import type { NavModel } from '../lib/nav';
 
 interface Props {
@@ -32,6 +35,11 @@ const { nav } = Astro.props;
     }
   </ul>
 
+  <a class="m-opt" href={nav.board.href}>
+    <span><b>{nav.board.label}</b></span>
+    <span class="chev" aria-hidden="true">›</span>
+  </a>
+
   <p class="m-group" id="m-group-signin">Ingresar</p>
   <ul class="m-signin" aria-labelledby="m-group-signin">
     {
@@ -51,8 +59,9 @@ const { nav } = Astro.props;
     pointer-events: auto;
     position: absolute;
     top: calc(100% + 8px);
-    left: 12px;
-    right: 12px;
+    /* Lined up with the capsule (S8). */
+    left: var(--gutter);
+    right: var(--gutter);
     max-height: calc(100dvh - 96px);
     overflow-y: auto;
     overscroll-behavior: contain;

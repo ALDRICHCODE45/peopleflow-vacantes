@@ -72,9 +72,17 @@ describe('buildNav', () => {
     expect(buildFooter(null, cfg).legal.map((l) => l.href)).toEqual([`${APP}/aviso-de-privacidad`, `${APP}/terminos`]);
   });
 
+  it.each(['empresas', 'candidatos', 'talento', null] as const)(
+    'on %s offers «Vacantes» → the app board, never current (the board marks it, S8)',
+    (page) => {
+      expect(buildNav(page, cfg).board).toStrictEqual({ label: 'Vacantes', href: `${APP}/vacantes` });
+    },
+  );
+
   it('follows a custom app URL with a base path', () => {
     const nav = buildNav('empresas', { ...cfg, appUrl: 'http://localhost:3000/app' });
     expect(nav.cta.href).toBe('http://localhost:3000/app/empresa/registro');
+    expect(nav.board.href).toBe('http://localhost:3000/app/vacantes');
   });
 });
 

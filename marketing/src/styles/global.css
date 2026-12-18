@@ -120,17 +120,12 @@ button {
   transform: none;
 }
 
+/* Content width + gutters (tokens.css, S8): 1280 px box with 32 px gutters, 20 px below 640. */
 .container {
   width: 100%;
-  max-width: 1280px;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 0 32px;
-}
-
-@media (max-width: 639.98px) {
-  .container {
-    padding: 0 20px;
-  }
+  padding: 0 var(--gutter);
 }
 
 /* ===== Type ===== */
