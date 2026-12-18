@@ -145,3 +145,8 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   already AMPLIFY_MANAGED_NO_COOKIES (no Terraform). Known: API 404 for a well-formed id and API errors are cached ≤ 60 s; the
   list's error card is a 200 that could replace a good copy (follow-up: make it a 500 so the CDN keeps the good copy). RSC
   forgery can only poison public payloads for 60 s.
+- **L17** (parent) integration on feat/board-connected-header: S6 header/footer, S7 cache (merged), slow sign-in fix, list read
+  failure → 500, owner column dropped before hydration, talento vars in Amplify Terraform, canonical-query 307 private
+  (21a62e90, prod-build curl). Independent verify PASS 6/6 (no blockers; related 2058, prod-build cache e2e 7/7). Full suite
+  14473 passed / 2 skipped (run before 21a62e90; middleware tests 80/80 after), typecheck 0, lint 0 errors. Accepted: RSC
+  payload of a failed read is a 200 that may be shared ≤ 60 s (public content only).
