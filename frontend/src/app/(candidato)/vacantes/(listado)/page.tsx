@@ -81,6 +81,13 @@ export default async function VacantesPage({
     result = await queryClient.fetchQuery(listJobsQueryOptions(query));
     notice = "invalid-page";
   }
+  // A failed read (5xx, timeout, network, unrecognized payload) never answers 200: this response is shared at the CDN for
+  // 60 s (S7), and a 200 error card would replace the good copy. The route error boundary (../error.tsx) shows the retry
+  // and Next answers 500, so the CDN keeps serving the last good list. Only the backend's documented 400 envelope (a bad
+  // filter or page in this very URL) renders its own card in the results.
+  if (!result.ok && !(result.error.kind === "status" && result.error.status === 400 && result.envelope)) {
+    throw new Error("Las vacantes no pudieron cargarse");
+  }
   // A page past the end (the list shrank, or a hand-edited link) goes to the last real page.
   const pastEnd = jobsPastEndUrl(result, query);
   if (pastEnd) redirect(withIntent(pastEnd));

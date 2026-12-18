@@ -173,6 +173,36 @@ test.describe("S7 CDN cache for the public board", () => {
   });
 });
 
+test.describe("S7 an API failure never answers 200, so the CDN keeps the last good copy (L16 follow-up)", () => {
+  const failWith = async (request: APIRequestContext, kind: "5xx" | "schema") => expect((await request.get(`${FIXTURE_API}/__failure?kind=${kind}`)).status()).toBe(200);
+  const recover = async (request: APIRequestContext) => expect((await request.get(`${FIXTURE_API}/__recover`)).status()).toBe(200);
+
+  test("list and detail: API 5xx or an unrecognized payload → 500 with the retry UI; API 404 → 404; recovered → 200", async ({ request, page }) => {
+    const status = async (path: string, headers: Record<string, string> = {}) => (await request.get(at(path), { headers, maxRedirects: 0 })).status();
+    expect(await status("/vacantes")).toBe(200);
+    try {
+      for (const kind of ["5xx", "schema"] as const) {
+        await failWith(request, kind);
+        expect(await status("/vacantes"), `${kind} /vacantes`).toBe(500);
+        expect(await status("/vacantes?q=react"), `${kind} /vacantes?q=react`).toBe(500);
+        expect(await status(`/vacantes/${ID}`), `${kind} /vacantes/<id>`).toBe(500);
+        // Documents only: Next 15 answers an RSC payload 200 whatever the page threw (the error travels in the stream), so a
+        // flight request cannot be made non-200 from the page; see the L16 follow-up report.
+      }
+      // The person still gets the board's frame and a way to retry.
+      await page.goto(at("/vacantes"));
+      await expect(page.getByRole("alert").filter({ hasText: "No se pudieron cargar las vacantes" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+      await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
+    } finally {
+      await recover(request);
+    }
+    expect(await status(`/vacantes/${MISSING_ID}`)).toBe(404);
+    expect(await status("/vacantes")).toBe(200);
+    expect(await status(`/vacantes/${ID}`)).toBe(200);
+  });
+});
+
 /** Layout shifts and the owner slot's presence from navigation start until the session has resolved. */
 async function measureDetail(page: Page, id: string) {
   await page.addInitScript(() => {

@@ -47,8 +47,10 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
   return <article data-slot="public-job-detail" className="flex w-full flex-col gap-6">
     {companyLoading && <span role="status" className="sr-only">Cargando empresa</span>}
     <Card className={PUBLIC_DETAIL_HERO}>
-      {/* The owner verbs' third column exists only while their slot is in the DOM (S2): every other viewer keeps the full title width. */}
-      <CardHeader className={cn(hasCompanySlot && PUBLIC_DETAIL_HEADER, hasCompanySlot && "sm:has-[[data-owner-actions]]:grid-cols-[4rem_minmax(0,1fr)_auto]")}>
+      {/* The owner verbs' third column exists only while their slot is shown (S2): every other viewer keeps the full title width.
+          Before hydration the cached HTML holds the hint-pending slot for everyone (S7); when the pre-paint hint hides it
+          (visitor, known candidate) the column goes too, or its empty track's gap would narrow the title until React drops it. */}
+      <CardHeader className={cn(hasCompanySlot && PUBLIC_DETAIL_HEADER, hasCompanySlot && "sm:has-[[data-owner-actions]]:grid-cols-[4rem_minmax(0,1fr)_auto] sm:[html[data-pf-role-hint=none]_&]:has-[[data-role-hint-pending]]:grid-cols-[4rem_minmax(0,1fr)] sm:[html[data-pf-role-hint=candidate]_&]:has-[[data-role-hint-pending]]:grid-cols-[4rem_minmax(0,1fr)]")}>
         {hasCompanySlot && <div className="col-start-1 row-span-3 row-start-1">{companyLoading ? <Skeleton aria-hidden="true" className="size-16 rounded-2xl" /> : company && <PublicCompanyAvatar company={company} detail />}</div>}
         {hasCompanySlot && <CardDescription className="col-start-2 row-start-1">{companyLoading ? <Skeleton aria-hidden="true" className="h-5 w-36 max-w-full" /> : company?.name}</CardDescription>}
         <CardTitle className={cn("min-w-0", hasCompanySlot && "col-start-2 row-start-2")}><h1 className="font-heading text-2xl font-semibold tracking-tight text-balance break-words sm:text-4xl">{job.title}</h1></CardTitle>

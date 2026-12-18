@@ -17,7 +17,7 @@ const OWN_ID = process.env.PLAYWRIGHT_OWNER_VACANCY_ID ?? OWNED_DETAIL_ID;
 const ARM_FIXTURE = !process.env.PLAYWRIGHT_OWNER_VACANCY_ID && !process.env.PLAYWRIGHT_APP_ORIGIN;
 const SHOTS = process.env.PLAYWRIGHT_SHOTS_DIR;
 const MARKETING = "http://127.0.0.1:4321/";
-// lib/talent-site.ts: the stack does not pin NEXT_PUBLIC_TALENT_*, so outside production the staging pages apply.
+// lib/talent-site.ts: playwright.config.ts pins NEXT_PUBLIC_TALENT_* to the staging pages; another stack passes its own.
 const TALENT_UPLOAD = process.env.PLAYWRIGHT_TALENT_UPLOAD_URL ?? "https://talento.staging.peopleflow.tech/sube-tu-cv/";
 const TALENT_PANEL = process.env.PLAYWRIGHT_TALENT_PANEL_URL ?? "https://talento.staging.peopleflow.tech/panel/";
 const OTHER_ID = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e";
@@ -441,17 +441,43 @@ test("a recruiter sign-in that answers after the 10 s timeout still continues on
 
 // ---- Layout stability of the detail's title row (S2 «reserved while it resolves») ----
 
-/** Records, every frame from the first paint of the h1, the title's box and the bottom of the hero card that holds the title row. */
+/**
+ * Records, every frame from the first paint of the title (the parser is past the h1, so its text has arrived), the title's
+ * box; and, from the frame the hero card is completely parsed, the title's box plus the bottom of the hero that holds the
+ * title row. While the document still streams (dev mode flushes it in chunks) a frame can paint an h1 whose text has not
+ * arrived, or the hero before its last row («Publicada el…»): that is content arriving, not a shift, so the first is not
+ * sampled and the second checks the title's box only (`__titleEarly`).
+ */
 async function sampleTitleRow(page: Page) {
   await page.addInitScript(() => {
     const samples: string[] = [];
-    (window as unknown as { __titleRow: string[] }).__titleRow = samples;
+    const early: string[] = [];
+    // Diagnostics only (printed when a row moves): what the hero held the first frame each distinct row was seen.
+    const details: Record<string, string> = {};
+    (window as unknown as { __titleRow: string[]; __titleEarly: string[]; __titleRowDetails: Record<string, string> }).__titleRow = samples;
+    (window as unknown as { __titleEarly: string[] }).__titleEarly = early;
+    (window as unknown as { __titleRowDetails: Record<string, string> }).__titleRowDetails = details;
+    const describe = (hero: Element, parsed: boolean) => [
+      `hint=${document.documentElement.getAttribute("data-pf-role-hint")} fonts=${document.fonts.status} ready=${document.readyState} heroParsed=${parsed}`,
+      ...[...hero.querySelectorAll(":scope > *, :scope > [data-slot=card-header] > *")].map(node => {
+        const box = node.getBoundingClientRect();
+        const name = `${node.getAttribute("data-slot") ?? node.nodeName.toLowerCase()}${node.hasAttribute("data-owner-actions") ? `[owner=${node.getAttribute("data-owner-actions")}]` : ""}`;
+        return `${name}@${Math.round(box.top)}+${Math.round(box.height)}`;
+      }),
+    ].join(" ");
     const tick = () => {
       const h1 = document.querySelector("article[data-slot=public-job-detail] h1");
       const hero = h1?.closest("[data-slot=card]");
       if (h1 && hero) {
         const a = h1.getBoundingClientRect(); const b = hero.getBoundingClientRect();
-        samples.push([a.x, a.y, a.width, a.height, b.bottom].map(value => Math.round(value)).join(","));
+        // The parser has moved past the hero (its next sibling exists) or the whole document is parsed.
+        const parsed = hero.nextElementSibling !== null || document.readyState !== "loading";
+        // Likewise the title is painted only once its text has arrived: the parser has moved past the h1's title box.
+        const titleParsed = parsed || h1.parentElement?.nextElementSibling != null;
+        const title = [a.x, a.y, a.width, a.height].map(value => Math.round(value)).join(",");
+        const row = parsed ? `${title},${Math.round(b.bottom)}` : `${title},(streaming)`;
+        if (titleParsed && !(row in details)) details[row] = describe(hero, parsed);
+        if (titleParsed) (parsed ? samples : early).push(parsed ? row : title);
       }
       requestAnimationFrame(tick);
     };
@@ -461,6 +487,11 @@ async function sampleTitleRow(page: Page) {
 
 async function distinctTitleRows(page: Page) {
   return [...new Set(await page.evaluate(() => (window as unknown as { __titleRow: string[] }).__titleRow))];
+}
+
+/** The title's boxes painted before the hero was completely parsed. */
+async function distinctEarlyTitles(page: Page) {
+  return [...new Set(await page.evaluate(() => (window as unknown as { __titleEarly: string[] }).__titleEarly))];
 }
 
 test("the detail's title row never moves while the session and the owner read resolve (visitor, candidate, recruiter other/own; 1440, 390)", async ({ browser, request }) => {
@@ -493,7 +524,14 @@ test("the detail's title row never moves while the session and the owner read re
         const titles = new Set(rows.map(row => row.split(",").slice(0, 4).join(",")));
         const tolerated = size === "390" && who === "recruiter-other" && titles.size === 1 && rows.length <= 2;
         if (rows.length !== 1 && !tolerated) moved.push(`${size} ${who}: ${rows.join(" → ")}`);
-        if (rows.length !== 1) console.log(`[title row] ${size} ${who}: ${rows.join(" → ")}`);
+        // Frames painted while the hero was still streaming in: the title already sits where it stays.
+        const early = await distinctEarlyTitles(page);
+        if (early.some(title => !titles.has(title))) moved.push(`${size} ${who} while streaming: ${early.join(" → ")} then ${[...titles].join(" → ")}`);
+        if (rows.length !== 1 || early.length > 0) {
+          const details = await page.evaluate(() => (window as unknown as { __titleRowDetails: Record<string, string> }).__titleRowDetails);
+          const streaming = early.map(title => `${title},(streaming)`);
+          console.log(`[title row] ${size} ${who}: ${[...streaming, ...rows].map(row => `${row} {${details[row]}}`).join(" → ")}`);
+        }
         if (size === "390" && who === "recruiter-other") await screenshot(page, "390-recruiter-other-detail-hero");
         if (size === "390" && who === "candidate") await screenshot(page, "390-candidate-detail-after");
         await page.close();
@@ -510,23 +548,42 @@ test("the detail's title row never moves while the session and the owner read re
   expect(finals["390 recruiter-other"]).toBe(finals["390 visitor"]);
 });
 
-test("first paint (server HTML): without the role hint a candidate still gets the reserved slot, with it the visitor's hero (390)", async ({ browser, request }) => {
-  // No JS: what the person sees before the session resolves, i.e. the state that used to shift (L11 «Salto candidato»).
+test("first paint (server HTML + pre-paint hint, before hydration): a recruiter hint reserves the slot, a known candidate gets the visitor's hero (390)", async ({ browser, request }) => {
+  // What the person sees before React hydrates and the session resolves, i.e. the state that used to shift (L11 «Salto
+  // candidato»). S7: the HTML is the same for everyone and carries the hint-pending slot; the inline pre-paint script reads
+  // the role hint and marks <html>, and CSS hides the slot for a visitor or a known candidate. The app's bundles are blocked,
+  // so nothing hydrates (inline scripts still run).
   const signedIn = await browser.newContext();
   await signInCandidate(await signedIn.newPage(), request);
   const state = await signedIn.storageState();
   await signedIn.close();
+  const withHint = (value: string | null) => state.cookies.flatMap(cookie => cookie.name !== ROLE_HINT ? [cookie] : value ? [{ ...cookie, value }] : []);
+  const cases: [label: string, storageState: typeof state, hint: string][] = [
+    ["visitor", { cookies: [], origins: [] }, "none"],
+    // Layout only: a recruiter's hint (never an authorization input) keeps the slot reserved, as before the session resolves.
+    ["reserved", { ...state, cookies: withHint("recruiter") }, "recruiter"],
+    ["candidate", state, "candidate"],
+    // S7: no role hint is a visitor's layout, also with a session cookie.
+    ["no-hint", { ...state, cookies: withHint(null) }, "none"],
+  ];
   const bottoms: Record<string, number> = {};
-  for (const [label, keepHint] of [["before", false], ["after", true]] as const) {
-    const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE, storageState: { ...state, cookies: state.cookies.filter(cookie => keepHint || cookie.name !== ROLE_HINT) } });
+  for (const [label, storageState, hint] of cases) {
+    const context = await browser.newContext({ viewport: PHONE, storageState });
+    await context.route("**/_next/static/chunks/**", route => route.abort());
     const page = await context.newPage();
     await page.goto(`/vacantes/${OTHER_ID}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.getAttribute("data-pf-role-hint")), label).toBe(hint);
     bottoms[label] = await page.evaluate(() => Math.round(document.querySelector("article[data-slot=public-job-detail] h1")!.closest("[data-slot=card]")!.getBoundingClientRect().bottom));
-    await expect(page.locator("[data-owner-actions]")).toHaveCount(keepHint ? 0 : 1);
+    // Still the server's markup (not hydrated): the slot is in the DOM for everyone, shown only for a possible recruiter.
+    await expect(page.locator("[data-owner-actions][data-role-hint-pending]"), label).toHaveCount(1);
+    if (label === "reserved") await expect(page.locator("[data-owner-actions]")).toBeVisible();
+    else await expect(page.locator("[data-owner-actions]"), label).toBeHidden();
     await screenshot(page, `390-candidate-detail-first-paint-${label}`);
     await context.close();
   }
-  console.log(`[first paint] candidate 390 hero bottom ${JSON.stringify(bottoms)}`);
-  expect(bottoms.after).toBeLessThan(bottoms.before);
+  console.log(`[first paint] 390 hero bottom ${JSON.stringify(bottoms)}`);
+  expect(bottoms.candidate).toBeLessThan(bottoms.reserved);
+  expect(bottoms.candidate).toBe(bottoms.visitor);
+  expect(bottoms["no-hint"]).toBe(bottoms.visitor);
 });
