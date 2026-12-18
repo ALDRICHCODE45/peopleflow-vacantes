@@ -211,3 +211,16 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   02 «Utilidad pura» (270 / 315), 03 «Búsqueda a pantalla completa» (292 / 386); today 508 / 569. All targets ≥ 44 px, no
   overflow at 360 with 115 % text, axe 0. Open for the user: today's vacancy card is ~500 px tall on phones (a compact phone card
   is a possible follow-up); compact 56 px header only on the board vs marketing.
+- **L26** (user) «Si, esta bien, la primera opcion, pero hay muy poco espacio entre el navbar y el texto "Encuentra tu proximo
+  trabajo" hay que darle mas por favor, esta muy muy junto.»
+- **S11 Mobile board «Compacto con marca»** (L24–L26). Below 768 px only (desktop unchanged), `/vacantes` follows
+  `design/board-mobile/01-compacto-con-marca.html`: compact header; Side Rays as a ≈200 px backdrop; one-line h1 «Encuentra tu
+  próximo trabajo.» (no eyebrow/subtitle on phones) with MORE space between the header and the h1 than the artboard (L26: clearly
+  separated, not cramped); 48 px search capsule; horizontally scrolling 44 px chips «Filtros (n)» · Presencial · Híbrido · Remoto
+  · Ubicación · Salario (no «Todas»; modality single-select chips); one line «N vacantes · Orden: Recientes»; first result ≤ ~320
+  px at 390×844 after the added space; the sticky bar hides on scroll-down and only the search capsule + «Filtros» reappear on
+  scroll-up; filters in a near-full sheet with applied-filter chips, «Ordenar», «Modalidad» and a fixed «Limpiar» + «Ver N
+  vacantes»; menu full-screen with scroll lock, 48 px list (Vacantes · Deja tu CV · Para empresas), one row «Ingresar: Candidato /
+  Empresa», theme inside the menu; empty catalog: «Aún no hay vacantes», one support line, «Deja tu CV» (primary) + «Ir al
+  inicio», 44 px; no results with filters: «Limpiar filtros» + «Deja tu CV». One count only; every target ≥ 44 px; no horizontal
+  overflow at 360 px with 115 % text; S7 cache rules (viewer-independent HTML) and S6/S8 rules stay.
