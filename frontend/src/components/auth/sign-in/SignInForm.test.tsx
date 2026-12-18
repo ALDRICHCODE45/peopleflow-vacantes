@@ -314,6 +314,77 @@ describe("error mapping and copy", () => {
       expect(auth.assign).not.toHaveBeenCalled();
     });
 
+    describe("when the live session swaps the form out before the late settle (login pages render «Sesión iniciada»)", () => {
+      const LIVE = { user: { name: "Laura" }, expires: "2099-01-01T00:00:00.000Z" };
+      const OK = (url: string) => ({ ok: true, error: null, status: 200, url: `http://localhost:3000${url}` });
+
+      async function timeOut(props: Partial<SignInFormProps>) {
+        vi.useFakeTimers();
+        let resolve!: (value: unknown) => void;
+        auth.signIn.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+        const view = renderForm(props);
+        fill();
+        submit();
+        await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+        expect(screen.getByRole("alert")).toHaveTextContent("No pudimos conectarnos.");
+        return { view, resolve };
+      }
+
+      it.each([
+        ["employer", "/empresa/equipo"],
+        ["candidate", "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular"],
+      ] as const)("%s: still continues to the destination the form was given", async (audience, callbackUrl) => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const { view, resolve } = await timeOut({ audience, callbackUrl });
+        view.unmount();
+        await act(async () => { resolve(OK(callbackUrl)); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.getSession).toHaveBeenCalledTimes(1);
+        expect(auth.assign).toHaveBeenCalledExactlyOnceWith(callbackUrl);
+      });
+
+      it("keeps the destination of the submitted attempt, never a value that arrives afterwards", async () => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        view.rerender(<SignInForm audience="employer" callbackUrl="https://evil.example/empresa" socialProviders={[]} />);
+        view.unmount();
+        await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.assign).toHaveBeenCalledExactlyOnceWith("/empresa/equipo");
+      });
+
+      it("does not navigate without a live session", async () => {
+        auth.getSession.mockResolvedValue(null);
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        view.unmount();
+        await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.assign).not.toHaveBeenCalled();
+      });
+
+      it("does not navigate for a superseded attempt", async () => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        auth.signIn.mockReturnValueOnce(new Promise(() => {}));
+        fill();
+        submit();
+        view.unmount();
+        await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.assign).not.toHaveBeenCalled();
+      });
+
+      it("does not pull the person back after they left the page", async () => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const start = window.location.pathname;
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        window.history.pushState(null, "", "/empresa/registro");
+        try {
+          view.unmount();
+          await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+          expect(auth.assign).not.toHaveBeenCalled();
+        } finally {
+          window.history.pushState(null, "", start);
+        }
+      });
+    });
+
     it("does not re-check for a request that answered in time", async () => {
       auth.signIn.mockResolvedValue({ ok: false, error: "unavailable", status: 401, url: null });
       renderForm();

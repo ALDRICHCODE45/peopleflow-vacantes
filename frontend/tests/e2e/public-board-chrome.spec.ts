@@ -423,6 +423,22 @@ test("recruiter list: «Editar» only on the cards they manage, in the bookmark'
   }
 });
 
+test("a recruiter sign-in that answers after the 10 s timeout still continues once the page shows «Sesión iniciada»", async ({ page, request }) => {
+  // A slow first answer (a dev recompile, a cold start) used to leave the person on /empresa/login: the late session swapped the
+  // form for «Sesión iniciada» and the unmounted form dropped its navigation. The credentials callback is held until the
+  // timeout alert shows, then released.
+  const email = uniqueEmail("mariana");
+  await seedUser(request, email, "Mariana Ortiz");
+  await page.goto("/empresa/login");
+  let release!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  await page.route("**/api/auth/callback/password", async route => { await held; await route.continue(); });
+  await signIn(page, email, "Correo corporativo");
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos conectarnos." })).toBeVisible();
+  release();
+  await page.waitForURL("**/empresa/registro/empresa**");
+});
+
 // ---- Layout stability of the detail's title row (S2 «reserved while it resolves») ----
 
 /** Records, every frame from the first paint of the h1, the title's box and the bottom of the hero card that holds the title row. */

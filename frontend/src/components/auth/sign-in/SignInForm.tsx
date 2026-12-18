@@ -80,7 +80,6 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [focusRequest, setFocusRequest] = React.useState<{ target: FocusTarget; n: number } | null>(null);
   const lock = React.useRef(false);
-  const mounted = React.useRef(true);
   // Only the latest attempt may navigate after a late settle (L21).
   const attempts = React.useRef(0);
   const refs = {
@@ -96,11 +95,6 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
     // refs are stable; only a new request moves focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest]);
-
-  React.useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   React.useEffect(() => {
     // Back from «Verifica tu correo» or «Recupera tu acceso»: the email is filled in, the password is next.
@@ -182,11 +176,17 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
       // The request may still succeed after the timeout and set the session
       // cookie. Once it settles (either way), the session decides: a live one
       // continues to the destination instead of leaving the network error.
+      // The form may be gone by then: the login pages swap it for their
+      // signed-in state as soon as NextAuth reports the new session, so being
+      // mounted is not required. Still on this page is: a person who already
+      // went elsewhere is never pulled back. `callbackUrl` is this attempt's
+      // (validated by the page), never a later prop.
+      const page = window.location.pathname;
       void request
         .catch(() => undefined)
         .then(() => getSession())
         .then((session) => {
-          if (mounted.current && attempt === attempts.current && session && !session.error) navigateTo(callbackUrl);
+          if (attempt === attempts.current && window.location.pathname === page && session && !session.error) navigateTo(callbackUrl);
         })
         .catch(() => {});
       return;
