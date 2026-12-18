@@ -26,7 +26,8 @@ describe("/vacantes v2 page", () => {
     expect(metadata.description).toBe("Explora vacantes publicadas y filtra por ubicación, modalidad, jornada, tipo de contrato y área profesional.");
     // The brand header lives in the island, which stays mounted across navigations.
     const island = readFileSync(join(process.cwd(), "src/features/jobs/components/JobsNavigationIsland.tsx"), "utf8").replace(/\s+/g, " ");
-    for (const text of ["Bolsa de trabajo", "Encuentra tu próximo trabajo", "Busca por puesto y lugar; afina con los filtros de abajo."]) expect(island).toContain(text);
+    // S10 hero: «trabajo.» is the headline's violet word (its own span).
+    for (const text of ["Bolsa de trabajo", "Encuentra tu próximo <span", ">trabajo.</span>", "Busca por puesto y lugar; afina con los filtros de abajo."]) expect(island).toContain(text);
     expect(island).not.toMatch(/senioridad|en tech|tiempo real/i);
     const page = readFileSync(join(process.cwd(), "src/app/(candidato)/vacantes/(listado)/page.tsx"), "utf8");
     expect(page).not.toMatch(/<JobsNavigationIsland key=/u);
@@ -55,7 +56,7 @@ describe("/vacantes v2 page", () => {
     render(await Page({ searchParams: Promise.resolve({ work_mode: "remote" }) }));
     expect(read).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: legacyDetail.title })).toBeVisible();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Encuentra tu próximo trabajo");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Encuentra tu próximo trabajo.");
   });
   it("redirects a link with several modalities to the first in canonical order before reading", async () => {
     const Page = (await import("./page")).default;

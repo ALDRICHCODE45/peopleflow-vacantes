@@ -20,6 +20,7 @@ import { geoChips, JobsLocationField, useJobsGeo } from "./JobsGeoFilters";
 import { hasSalaryFilter, salaryChipValue, validateSalaryFilter, type SalaryErrors, CLEAR_SALARY_FILTER } from "./JobsSalaryFilter";
 import { profileChips, validateProfileFilters, type ProfileErrors } from "./JobsProfileFilters";
 import { CLEAR_ALL_FILTERS, CLEAR_GROUPS, groupClearPatch, groupOfKey, groupsCount, type FilterGroupId } from "./jobs-filter-groups";
+import { BoardRays } from "@/components/public-board/board-rays";
 
 export { jobsTotalLabel };
 
@@ -58,6 +59,21 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     setProfileErrors({});
   }
   const geo = useJobsGeo(query ?? {}, draft);
+  // Hero (S10): the rays fade out between the title block's bottom and the count's; the phone search row's background
+  // appears only once it sticks.
+  const heroTitleRef = React.useRef<HTMLDivElement>(null);
+  const heroEndRef = React.useRef<HTMLElement | null>(null);
+  const setHeroEnd = React.useCallback((node: HTMLElement | null) => { heroEndRef.current = node; }, []);
+  const stickSentinelRef = React.useRef<HTMLSpanElement>(null);
+  const [searchStuck, setSearchStuck] = React.useState(false);
+  const hasHero = query !== undefined;
+  React.useEffect(() => {
+    const sentinel = stickSentinelRef.current;
+    if (!hasHero || !sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => { if (entry) setSearchStuck(!entry.isIntersecting && entry.boundingClientRect.top < 0); });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasHero]);
   const updateDraft = (patch: JobsFilterPatch) => setDraft(old => ({ ...old, ...patch }));
   // The sheet shows the tab of the first invalid value, then focuses that field once it is rendered.
   const [invalidFocus, setInvalidFocus] = React.useState<string | null>(null);
@@ -147,23 +163,26 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   const countNoun = total?.count === 1 && !total.capped ? "vacante con tu búsqueda" : "vacantes con tu búsqueda";
 
   return <div data-jobs-navigation-island onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture} className="flex flex-col gap-4 lg:gap-5">
+    <BoardRays fadeFrom={heroTitleRef} fadeTo={heroEndRef} />
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-      {/* Brand header (S1): the screen's one tinted card. On phones the box dissolves (display: contents) so the
-          search row can stick to the top of the page while the title becomes a compact tinted card. */}
-      <section aria-labelledby="jobs-title" className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-10 lg:gap-y-6 lg:rounded-[24px] lg:px-8 lg:py-7 lg:pf-brand-surface">
-        <div className="flex flex-col gap-1 rounded-[22px] px-4 pt-4 pb-4 max-lg:pf-brand-surface lg:p-0">
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-accent"><span aria-hidden="true" className="size-1.5 rounded-full bg-brand-accent" />Bolsa de trabajo</p>
-          <h1 id="jobs-title" className="mt-1 font-heading text-[22px] leading-7 font-semibold tracking-tight text-foreground lg:text-[30px] lg:leading-[38px]">Encuentra tu próximo trabajo</h1>
-          <p className="mt-0.5 text-[15px] leading-6 text-muted-foreground max-lg:hidden">Busca por puesto y lugar; afina con los filtros de abajo.</p>
-          {count && <p className="text-[13px] leading-[18px] text-muted-foreground lg:hidden"><b className="font-semibold text-primary-text tabular-nums">{count}</b> {countNoun}</p>}
+      {/* Hero «Side Rays» (odd/tasks/public-board-chrome.md S10, design/board-signature/04-side-rays.html): unboxed, in the
+          marketing site's display style (mono eyebrow, display h1, lead), the search floating, then the count. The rays
+          layer above is positioned and comes first, so every box painted over it is positioned (`relative`, or sticky). On
+          phones the section dissolves (display: contents) so the search row can stick to the top of the page; it gets its
+          background only once it sticks, so at rest the rays run behind it as in the artboard. */}
+      <section aria-labelledby="jobs-title" className="contents lg:flex lg:flex-col lg:items-start lg:pt-2">
+        <div ref={heroTitleRef} className="relative flex flex-col items-start gap-4 lg:gap-6">
+          <p className="font-mono text-[11px] leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase lg:text-xs lg:tracking-[0.28em]">Bolsa de trabajo</p>
+          <h1 id="jobs-title" className="font-heading text-[40px] leading-[0.98] font-[650] tracking-[-0.035em] text-balance text-foreground lg:text-[64px] lg:leading-none">Encuentra tu próximo <span className="text-(--pf-text-brand)">trabajo.</span></h1>
+          <p className="max-w-[54ch] text-base leading-[1.65] text-(--pf-on-aurora-muted) lg:text-lg">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+          {/* Where the phone search row starts sticking (8 px below the title: the island's 16 px gap minus its -8 px). */}
+          <span ref={stickSentinelRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-2 h-px lg:hidden" />
         </div>
-        {count && <p className="hidden justify-items-end gap-0.5 text-right lg:grid">
-          <b data-jobs-total className="text-[40px] leading-[44px] font-semibold tracking-tight text-primary-text tabular-nums">{count}</b>
-          <span className="text-[13px] leading-[18px] text-muted-foreground">{countNoun}</span>
-        </p>}
-        <div className="sticky top-0 z-30 -mx-5 flex items-center gap-2 border-b bg-background/92 px-5 py-2.5 sm:-mx-8 sm:px-8 backdrop-blur-md lg:static lg:col-span-2 lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div ref={count ? undefined : setHeroEnd} data-stuck={searchStuck ? "" : undefined}
+          className={cn("sticky top-0 z-30 -mx-5 -mt-2 flex items-center gap-2 border-b px-5 py-2.5 sm:-mx-8 sm:px-8 lg:relative lg:mx-0 lg:mt-10 lg:self-stretch lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none",
+            searchStuck ? "bg-background/92 backdrop-blur-md" : "border-transparent")}>
           <form role="search" data-nav-intent="search" onSubmit={handleSearchSubmit}
-            className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm lg:rounded-[22px] lg:p-1.5 dark:ring-foreground/10">
+            className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm lg:rounded-[22px] lg:p-1.5 lg:shadow-(--pf-shadow-float) dark:ring-foreground/10">
             {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
                 otherwise defaultValue keeps showing a search that no longer applies. */}
             <label htmlFor="jobs-search" className="sr-only">Buscar vacantes</label>
@@ -180,6 +199,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
             {sheetCount > 0 && <span aria-hidden="true" className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-brand-solid px-1.5 text-xs font-semibold tabular-nums text-brand-solid-foreground">{sheetCount}</span>}
           </SheetTrigger>
         </div>
+        {count && <p ref={setHeroEnd} className="relative text-sm text-(--pf-on-aurora-muted) max-lg:-mt-2 lg:mt-4"><b data-jobs-total className="font-semibold text-foreground tabular-nums">{count}</b> {countNoun}</p>}
       </section>
       {/* Filter bar: modality (both sizes), then the four live group panels (desktop). */}
       <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 lg:sticky lg:top-0 lg:z-20 lg:-mx-8 lg:border-b lg:bg-background/94 lg:px-8 lg:py-3 lg:backdrop-blur-md">

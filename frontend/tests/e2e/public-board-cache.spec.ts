@@ -169,6 +169,8 @@ test.describe("S7 CDN cache for the public board", () => {
       expect(bodies.recruiter, `recruiter ${path}`).toBe(bodies.visitor);
       // Nothing of either account is in the shared bytes.
       expect(bodies.visitor).not.toMatch(/e2e\.peopleflow\.test|Diego|Mariana|Grupo Altavista/);
+      // S10: the Side Rays layer is client-only; the shared bytes carry none of it (no layer, no canvas, no state).
+      expect(bodies.visitor).not.toMatch(/data-board-rays|<canvas|data-state="(?:live|static|off)"/);
     }
   });
 });

@@ -697,6 +697,34 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
   background: var(--brand-glow), linear-gradient(135deg, var(--brand-selected-bg), var(--brand-wash));
   box-shadow: var(--brand-header-shadow);
 }
+/* Board hero «Side Rays» (odd/tasks/public-board-chrome.md S10, artboard design/board-signature/04-side-rays.html): the
+   marketing site's display tokens (marketing/src/styles/tokens.css), used only by the /vacantes hero over the rays.
+   `--pf-text-brand`: the violet word of the headline (≥ 3:1 large over the rays); `--pf-on-aurora-muted`: eyebrow,
+   subtitle and count, the muted grey pulled towards ink (≥ 4.5:1 over the rays); `--pf-shadow-float`: the floating
+   search bar. Declared in the three scheme blocks like the ladder above. */
+:root {
+  --pf-text-brand: rgb(147 54 234);
+  --pf-on-aurora-muted: color-mix(in srgb, var(--muted-foreground) 72%, var(--foreground));
+  --pf-shadow-float: 0 18px 40px -24px rgb(26 22 38 / 0.35), 0 2px 6px -2px rgb(26 22 38 / 0.08);
+}
+.dark {
+  --pf-text-brand: rgb(192 132 252);
+  --pf-on-aurora-muted: color-mix(in srgb, var(--muted-foreground) 72%, var(--foreground));
+  --pf-shadow-float: 0 24px 48px -28px rgb(0 0 0 / 0.9), 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --pf-text-brand: rgb(192 132 252);
+    --pf-on-aurora-muted: color-mix(in srgb, var(--muted-foreground) 72%, var(--foreground));
+    --pf-shadow-float: 0 24px 48px -28px rgb(0 0 0 / 0.9), 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+}
+/* The rays layer (components/public-board/board-rays.tsx): full strength down to --pf-rays-fade-from, transparent at
+   --pf-rays-fade-to (document px, set by the component). */
+@utility pf-board-rays {
+  -webkit-mask-image: linear-gradient(#000 var(--pf-rays-fade-from), transparent var(--pf-rays-fade-to));
+  mask-image: linear-gradient(#000 var(--pf-rays-fade-from), transparent var(--pf-rays-fade-to));
+}
 /* Live-filter progress: a thin indeterminate bar in `--brand-solid` above the dimmed results. The global
    reduced-motion rule collapses the slide, leaving a static bar. */
 @keyframes pf-progress-slide {

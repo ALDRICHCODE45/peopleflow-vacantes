@@ -1249,6 +1249,35 @@ en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta
 - La ruta de navegación vive en el contenido, bajo la barra («← Vacantes / Detalle de la vacante»,
   «← Detalle de la vacante / Postulación»; en teléfono solo el enlace de regreso). La bolsa no
   lleva ruta: su hero abre la página. Cada página tiene un solo `h1`.
+- **Firma de la bolsa: hero sin caja + «Side Rays»** (S10, L21–L22; artboard
+  `design/board-signature/04-side-rays.html`). Solo en el listado (`/vacantes`); el detalle y
+  «vacante no encontrada» no la llevan.
+  - **Hero** (`JobsNavigationIsland`): sin tarjeta ni degradado (ya no hay `pf-brand-surface`; los
+    rayos son la única luz). Rótulo mono «BOLSA DE TRABAJO» (12 px, tracking 0,28em; 11 px / 0,22em en
+    teléfono), `h1` display «Encuentra tu próximo **trabajo.**» (64 px, peso 650, tracking −0,035em;
+    40 px en teléfono) con «trabajo.» en `--pf-text-brand`, subtítulo de 18 px (16 px) en
+    `--pf-on-aurora-muted`, el buscador flotando (`--pf-shadow-float` desde `lg`; mismos campos, ids,
+    etiquetas y comportamiento) y debajo un solo conteo «N vacantes con tu búsqueda» para todo ancho
+    (`data-jobs-total`). Tokens en `globals.css`, en los tres bloques de esquema, espejo de
+    `marketing/src/styles/tokens.css`. En teléfono la franja de búsqueda sigue fija arriba, pero es
+    transparente en reposo (los rayos pasan detrás) y toma fondo y borde solo cuando se pega
+    (`data-stuck`, observado con un centinela).
+  - **Rayos** (`components/public-board/side-rays.tsx`, port de React Bits «SideRays» con su aviso
+    MIT + Commons Clause y el commit de origen en la cabecera; nunca se publica como paquete o
+    plantilla). Montaje: `components/public-board/board-rays.tsx`, capa `absolute` desde el borde
+    superior de la página a todo el ancho (su bloque contenedor es el inicial: nada encima en la bolsa
+    está posicionado), `aria-hidden`, sin eventos de puntero, recortada y desvanecida (`pf-board-rays`)
+    entre el final del bloque del título y el final del conteo, antes de la fila de filtros. Lo que se
+    pinta encima va posicionado (`relative` o `sticky`). Colores por tema: oscuro #B266FF / #9336EA;
+    claro #7B22C9 / #5B1899 en modo claro al 0,75; al cambiar el tema se repinta sin remontar.
+  - **Límites de producción:** solo cliente (`next/dynamic` con `ssr: false`; el HTML compartido de S7
+    no lleva nada del efecto), solo WebGL2 y sin él no se dibuja nada ni se registra error, búfer a
+    lo sumo 1 muestra por píxel CSS, ≤ 30 cuadros por segundo (~30 `requestAnimationFrame`/s),
+    en pausa fuera de pantalla (IntersectionObserver) o con la pestaña oculta, y con movimiento
+    reducido un solo cuadro fijo sin bucle. Al desmontar libera el contexto y los listeners. No
+    cambia la caja de ningún elemento (medido en `tests/e2e/public-board-chrome.spec.ts`, «S10»).
+  - **Contraste** sobre los rayos, medido con los píxeles reales (texto oculto, tres instantes):
+    título ≥ 3:1 (grande), rótulo, subtítulo y conteo ≥ 4,5:1, en oscuro y claro a 1440 y oscuro a 390.
 - **Verbos del dueño en el detalle** (S2): si quien mira es reclutador y la vacante es
   `source:"vacancy"`, el frontend lee `GET /v2/me/company/job-drafts/{id}/lifecycle`. Con 200, la fila
   del título muestra «Editar vacante» y «⋯» (Pausar/Reanudar publicación solo si vienen en

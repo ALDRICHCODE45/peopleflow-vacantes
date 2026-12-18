@@ -630,3 +630,297 @@ test("first paint (server HTML + pre-paint hint, before hydration): a recruiter 
   expect(bottoms.candidate).toBe(bottoms.visitor);
   expect(bottoms["no-hint"]).toBe(bottoms.visitor);
 });
+
+// ---- S10 board signature: the unboxed hero over React Bits «Side Rays» (artboard design/board-signature/04-side-rays.html) ----
+//
+// The rays are client-only WebGL2 (headless Chromium draws them through SwiftShader). PLAYWRIGHT_S10_SHOTS_DIR, when set,
+// receives the comparison set (dark/light 1440, dark 390, reduced motion); PLAYWRIGHT_S10_REPORT=1 prints the measurements.
+
+const S10_SHOTS = process.env.PLAYWRIGHT_S10_SHOTS_DIR;
+const S10_REPORT = Boolean(process.env.PLAYWRIGHT_S10_REPORT);
+type S10Case = { theme: "dark" | "light"; viewport: { width: number; height: number }; reduced?: boolean };
+
+/** A fresh context with the app's persisted theme, the motion setting, and counters for animation frames and GL draws. */
+async function s10Page(browser: import("@playwright/test").Browser, { theme, viewport, reduced = false }: S10Case) {
+  const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference" });
+  const page = await context.newPage();
+  await page.addInitScript(value => {
+    localStorage.setItem("pf-theme", value);
+    const w = window as unknown as { __raf: number; __draws: number; __drawsOn: Map<unknown, number> };
+    w.__raf = 0;
+    w.__draws = 0;
+    // Per canvas: `next dev` runs effects twice (StrictMode), so a first, discarded context draws too.
+    w.__drawsOn = new Map();
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => { w.__raf += 1; return raf(callback); };
+    const draw = WebGL2RenderingContext.prototype.drawArrays;
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) { w.__draws += 1; w.__drawsOn.set(this.canvas, (w.__drawsOn.get(this.canvas) ?? 0) + 1); return draw.apply(this, args); };
+  }, theme);
+  return { context, page };
+}
+
+const rays = (page: Page) => page.locator("[data-board-rays]");
+
+/** Opens the board (with a count) and waits until the rays are drawing (live) or still (reduced) and the intro reveal (1.6 s) is over. */
+// The fixture's paged catalog is the search that answers with a total, so the hero shows its count.
+const S10_BOARD = "/vacantes?q=catalogo-paginado";
+async function openBoardWithRays(page: Page, reduced = false) {
+  await page.goto(S10_BOARD);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await sessionResolved(page);
+  await expect(rays(page).locator("[data-state]")).toHaveAttribute("data-state", reduced ? "static" : "live");
+  await expect(rays(page).locator("canvas")).toHaveCount(1);
+  await page.waitForTimeout(reduced ? 300 : 2000);
+}
+
+/** Animation frames and GL draws per second over `ms`. */
+async function rates(page: Page, ms = 2000) {
+  const start = await page.evaluate(() => { const w = window as unknown as { __raf: number; __draws: number }; return { raf: w.__raf, draws: w.__draws, t: performance.now() }; });
+  await page.waitForTimeout(ms);
+  const end = await page.evaluate(() => { const w = window as unknown as { __raf: number; __draws: number }; return { raf: w.__raf, draws: w.__draws, t: performance.now() }; });
+  const seconds = (end.t - start.t) / 1000;
+  return { rafPerSecond: Number(((end.raf - start.raf) / seconds).toFixed(1)), drawsPerSecond: Number(((end.draws - start.draws) / seconds).toFixed(1)) };
+}
+
+/** Boxes of everything the hero and the frame put on screen, in document coordinates. */
+async function heroBoxes(page: Page) {
+  return page.evaluate(() => {
+    const box = (node: Element | null) => { if (!node) return null; const r = node.getBoundingClientRect(); return [r.left, r.top + window.scrollY, r.width, r.height].map(v => Math.round(v * 10) / 10).join(","); };
+    const hero = document.querySelector("#jobs-title")!.closest("section")!;
+    return {
+      capsule: box(document.querySelector("[data-pf-board-capsule]")), eyebrow: box(hero.querySelector("p")), h1: box(document.querySelector("h1")),
+      form: box(document.querySelector('form[role="search"]')), count: box(document.querySelector("[data-jobs-total]")?.parentElement ?? null),
+      toolbar: box(document.querySelector('[role="toolbar"][aria-label="Filtros"]')), firstCard: box(document.querySelector('ul[aria-label="Listado de vacantes"] > li')),
+      page: `${document.documentElement.scrollWidth}x${document.documentElement.scrollHeight}`,
+    };
+  });
+}
+
+test("S10 hero: unboxed display hero over the rays; the rays change no box, title row stable, no overflow, S8 width (1440, 390)", async ({ browser }) => {
+  const report: Record<string, unknown> = {};
+  for (const viewport of [DESKTOP, PHONE]) {
+    const { context, page } = await s10Page(browser, { theme: "dark", viewport });
+    // Every frame from the first paint of the title: the title row's boxes (h1, form, count).
+    await page.addInitScript(() => {
+      const rows: string[] = [];
+      (window as unknown as { __heroRow: string[] }).__heroRow = rows;
+      const tick = () => {
+        const h1 = document.querySelector("#jobs-title");
+        const count = document.querySelector("[data-jobs-total]");
+        const form = document.querySelector('form[role="search"]');
+        if (h1 && count && form && document.readyState !== "loading") rows.push([h1, form, count].map(node => { const r = node.getBoundingClientRect(); return [r.left, r.top + window.scrollY, r.width, r.height].map(Math.round).join(","); }).join(" "));
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await openBoardWithRays(page);
+    const size = String(viewport.width);
+    const rows = [...new Set(await page.evaluate(() => (window as unknown as { __heroRow: string[] }).__heroRow))];
+    expect(rows, `${size} title row ${rows.join(" → ")}`).toHaveLength(1);
+
+    // Hero structure and type (artboard: 64 / 40 px display, mono eyebrow, violet «trabajo.»).
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Encuentra tu próximo trabajo.");
+    const type = await page.evaluate(() => {
+      const h1 = document.querySelector("#jobs-title")!;
+      const style = getComputedStyle(h1);
+      const accent = getComputedStyle(h1.querySelector("span")!);
+      const eyebrow = getComputedStyle(h1.closest("section")!.querySelector("p")!);
+      return { size: style.fontSize, weight: style.fontWeight, accent: accent.color, brand: getComputedStyle(document.documentElement).getPropertyValue("--pf-text-brand").trim(), eyebrowFont: eyebrow.fontFamily, eyebrowCase: eyebrow.textTransform };
+    });
+    expect(type.size).toBe(viewport === DESKTOP ? "64px" : "40px");
+    expect(type.weight).toBe("650");
+    // Dark theme: the site's --pf-text-brand (marketing tokens.css), rgb(192 132 252) (a production build minifies it to hex).
+    expect(type.brand).toMatch(/^(rgb\(192 132 252\)|#c084fc)$/i);
+    expect(type.accent).toBe("rgb(192, 132, 252)");
+    expect(type.eyebrowFont).toMatch(/mono/i);
+    expect(type.eyebrowCase).toBe("uppercase");
+
+    // The layer: from the page's top-left across the viewport, absolutely positioned, decorative, faded before the filters.
+    const layer = await rays(page).evaluate(node => {
+      const r = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      const toolbar = document.querySelector('[role="toolbar"][aria-label="Filtros"]')!.getBoundingClientRect();
+      return { x: r.left, y: r.top + window.scrollY, width: r.width, height: r.height, viewport: document.documentElement.clientWidth, position: style.position, pointer: style.pointerEvents,
+        hidden: node.getAttribute("aria-hidden"), mask: style.maskImage || style.webkitMaskImage, toolbarTop: toolbar.top + window.scrollY };
+    });
+    expect(layer).toMatchObject({ x: 0, y: 0, width: layer.viewport, position: "absolute", pointer: "none", hidden: "true" });
+    expect(layer.mask).toMatch(/linear-gradient/);
+    // Clipped (and fully faded) above the filter row.
+    expect(layer.height).toBeLessThanOrEqual(layer.toolbarTop);
+
+    // No layout shift from the effect: every box is the same with the layer taken out of rendering.
+    const withRays = await heroBoxes(page);
+    await rays(page).evaluate(node => { (node as HTMLElement).style.display = "none"; });
+    const withoutRays = await heroBoxes(page);
+    await rays(page).evaluate(node => { (node as HTMLElement).style.display = ""; });
+    expect(withoutRays).toEqual(withRays);
+    expect(await noOverflow(page)).toBe(true);
+
+    // S8: the hero sits in the 1216 px content column inside 32 px gutters (20 px on phones); on desktop the floating search
+    // spans the column, on phones its sticky strip bleeds to the screen edges.
+    const width = viewport.width;
+    const content = Math.min(1216, width - (width < 640 ? 40 : 64));
+    const gutter = (width - content) / 2;
+    const columns = await page.evaluate(() => {
+      const box = (node: Element) => { const r = node.getBoundingClientRect(); return [r.left, r.right]; };
+      const form = document.querySelector('form[role="search"]')!;
+      return { eyebrow: box(document.querySelector("#jobs-title")!.closest("section")!.querySelector("p")!), h1: box(document.querySelector("#jobs-title")!), strip: box(form.parentElement!), form: box(form), capsule: box(document.querySelector("[data-pf-board-capsule]")!) };
+    });
+    expect(Math.abs(columns.eyebrow[0] - gutter)).toBeLessThanOrEqual(1);
+    expect(Math.abs(columns.h1[0] - gutter)).toBeLessThanOrEqual(1);
+    expect(columns.h1[1]).toBeLessThanOrEqual(width - gutter + 1);
+    expect(Math.abs(columns.capsule[0] - gutter)).toBeLessThanOrEqual(1);
+    if (viewport === DESKTOP) {
+      expect(columns.form.map(Math.round)).toEqual([gutter, width - gutter]);
+    } else {
+      expect(columns.strip.map(Math.round)).toEqual([0, width]);
+      // At rest the strip is see-through (the rays run behind it); it gets its background once it sticks.
+      const rest = await page.locator('form[role="search"]').evaluate(form => getComputedStyle(form.parentElement!).backgroundColor);
+      expect(rest).toBe("rgba(0, 0, 0, 0)");
+      await page.mouse.wheel(0, 900);
+      await expect.poll(() => page.locator('form[role="search"]').evaluate(form => form.parentElement!.hasAttribute("data-stuck"))).toBe(true);
+      expect(await page.locator('form[role="search"]').evaluate(form => getComputedStyle(form.parentElement!).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+      expect(await page.locator('form[role="search"]').evaluate(form => Math.round(form.parentElement!.getBoundingClientRect().top))).toBe(0);
+    }
+    report[size] = { rows, boxes: withRays, layer };
+    await context.close();
+  }
+  if (S10_REPORT) console.log(`[S10 layout] ${JSON.stringify(report, null, 1)}`);
+});
+
+/**
+ * WCAG contrast of the hero's text over what is really painted under it: the text is made transparent, the page is
+ * captured, and every pixel under each text box is compared with the text's colour (the worst pixel counts). Sampled at
+ * three moments, since the rays move.
+ */
+async function heroContrast(page: Page) {
+  const targets = await page.evaluate(() => {
+    const h1 = document.querySelector("#jobs-title")!;
+    const hero = h1.closest("section")!;
+    const rectsOf = (node: Node) => { const range = document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()].map(r => [r.left, r.top, r.width, r.height]); };
+    const ink = (node: Element) => getComputedStyle(node).color;
+    const accent = h1.querySelector("span")!;
+    const count = document.querySelector("[data-jobs-total]")!.parentElement!;
+    return [
+      { name: "headline", large: true, color: ink(h1), rects: rectsOf(h1.firstChild!) },
+      { name: "headline «trabajo.»", large: true, color: ink(accent), rects: rectsOf(accent) },
+      { name: "eyebrow", large: false, color: ink(hero.querySelector("p")!), rects: rectsOf(hero.querySelector("p")!) },
+      { name: "subtitle", large: false, color: ink(h1.nextElementSibling!), rects: rectsOf(h1.nextElementSibling!) },
+      { name: "count", large: false, color: ink(count), rects: rectsOf(count.lastChild!) },
+    ];
+  });
+  const style = await page.addStyleTag({ content: "#jobs-title, #jobs-title *, #jobs-title ~ p, section[aria-labelledby=jobs-title] > div > p, section[aria-labelledby=jobs-title] > p, section[aria-labelledby=jobs-title] > p * { color: transparent !important; }" });
+  const worst: Record<string, number> = {};
+  try {
+    for (let moment = 0; moment < 3; moment += 1) {
+      if (moment) await page.waitForTimeout(700);
+      const png = (await page.screenshot()).toString("base64");
+      const measured = await page.evaluate(async ({ png, targets }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width; canvas.height = image.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        const rgbOf = (color: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
+        const luminance = ([r, g, b]: number[]) => { const c = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b); };
+        const inks = targets.map(target => rgbOf(target.color));
+        ctx.drawImage(image, 0, 0);
+        const ratio = image.width / window.innerWidth;
+        return targets.map((target, index) => {
+          const text = luminance(inks[index]);
+          let min = Infinity;
+          for (const [x, y, w, h] of target.rects) {
+            const data = ctx.getImageData(Math.round(x * ratio), Math.round(y * ratio), Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio))).data;
+            for (let i = 0; i < data.length; i += 4) {
+              const bg = luminance([data[i], data[i + 1], data[i + 2]]);
+              min = Math.min(min, (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05));
+            }
+          }
+          return [target.name, Number(min.toFixed(2))] as const;
+        });
+      }, { png, targets });
+      for (const [name, ratio] of measured) worst[name] = Math.min(worst[name] ?? Infinity, ratio);
+    }
+  } finally {
+    await style.evaluate(node => (node as Element).remove());
+  }
+  return { worst, large: targets.filter(target => target.large).map(target => target.name) };
+}
+
+test("S10 contrast: the hero's text over the rays keeps AA (headline ≥ 3:1 large, the rest ≥ 4.5:1; dark/light 1440, dark 390)", async ({ browser }) => {
+  const report: Record<string, Record<string, number>> = {};
+  for (const scenario of [{ theme: "dark", viewport: DESKTOP }, { theme: "light", viewport: DESKTOP }, { theme: "dark", viewport: PHONE }] as S10Case[]) {
+    const { context, page } = await s10Page(browser, scenario);
+    await openBoardWithRays(page);
+    const { worst, large } = await heroContrast(page);
+    const label = `${scenario.theme} ${scenario.viewport.width}`;
+    report[label] = worst;
+    for (const [name, ratio] of Object.entries(worst)) expect(ratio, `${label} ${name}`).toBeGreaterThanOrEqual(large.includes(name) ? 3 : 4.5);
+    await context.close();
+  }
+  console.log(`[S10 contrast] worst pixel per text ${JSON.stringify(report)}`);
+});
+
+test("S10 motion budget: ≤ 30 frames a second, nothing with reduced motion or off-screen; theme change repaints without remount", async ({ browser }) => {
+  const report: Record<string, unknown> = {};
+  // Live, at the top of the page.
+  {
+    const { context, page } = await s10Page(browser, { theme: "dark", viewport: DESKTOP });
+    await openBoardWithRays(page);
+    report.live = await rates(page);
+    // A theme change swaps the colours in place: same canvas, still live.
+    const canvas = await rays(page).locator("canvas").elementHandle();
+    await page.getByRole("button", { name: "Cambiar tema" }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(false);
+    await page.waitForTimeout(600);
+    expect(await rays(page).locator("canvas").evaluate((node, before) => node === before, canvas)).toBe(true);
+    await expect(rays(page).locator("[data-state]")).toHaveAttribute("data-state", "live");
+    // Scrolled away: the hero (and the layer) are off-screen.
+    await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    report.offscreen = await rates(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(500);
+    report.back = await rates(page, 1000);
+    await context.close();
+  }
+  // Reduced motion: one still frame, no loop.
+  {
+    const { context, page } = await s10Page(browser, { theme: "dark", viewport: DESKTOP, reduced: true });
+    await openBoardWithRays(page, true);
+    report.reduced = { ...(await rates(page)), drawsOnCanvas: await page.evaluate(() => (window as unknown as { __drawsOn: Map<unknown, number> }).__drawsOn.get(document.querySelector("[data-board-rays] canvas")) ?? 0) };
+    await context.close();
+  }
+  console.log(`[S10 rAF] ${JSON.stringify(report)}`);
+  const { live, offscreen, back, reduced } = report as Record<string, { rafPerSecond: number; drawsPerSecond: number; drawsOnCanvas?: number }>;
+  expect(live.drawsPerSecond).toBeGreaterThan(5);
+  expect(live.drawsPerSecond).toBeLessThanOrEqual(31);
+  expect(live.rafPerSecond).toBeLessThanOrEqual(35);
+  expect(offscreen.drawsPerSecond).toBe(0);
+  expect(offscreen.rafPerSecond).toBeLessThanOrEqual(1);
+  expect(back.drawsPerSecond).toBeGreaterThan(5);
+  expect(reduced.drawsPerSecond).toBe(0);
+  expect(reduced.rafPerSecond).toBeLessThanOrEqual(1);
+  // One still frame on the canvas the page shows.
+  expect(reduced.drawsOnCanvas).toBe(1);
+});
+
+test("S10 screenshots: dark and light 1440, dark 390, reduced motion (comparison with the artboard)", async ({ browser }) => {
+  test.skip(!S10_SHOTS, "set PLAYWRIGHT_S10_SHOTS_DIR");
+  const cases: [string, S10Case][] = [
+    ["app-1440-dark", { theme: "dark", viewport: DESKTOP }],
+    ["app-1440-light", { theme: "light", viewport: DESKTOP }],
+    ["app-390-dark", { theme: "dark", viewport: PHONE }],
+    ["app-1440-dark-reduced", { theme: "dark", viewport: DESKTOP, reduced: true }],
+    ["app-390-dark-reduced", { theme: "dark", viewport: PHONE, reduced: true }],
+  ];
+  for (const [name, scenario] of cases) {
+    const { context, page } = await s10Page(browser, scenario);
+    await openBoardWithRays(page, scenario.reduced);
+    await page.screenshot({ path: `${S10_SHOTS}/${name}.png` });
+    await page.screenshot({ path: `${S10_SHOTS}/${name}-full.png`, fullPage: true });
+    await context.close();
+  }
+});
