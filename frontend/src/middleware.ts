@@ -32,7 +32,10 @@ export function middleware(request: NextRequest) {
   }
   if (pathname === "/vacantes") {
     if (!isCanonicalJobsQuery(search)) {
-      return NextResponse.redirect(new URL(buildJobsUrl(parseJobsQuery(search)), request.nextUrl), 307);
+      // The Location carries the request's scheme and host, so the CDN must not share it (S7).
+      const response = NextResponse.redirect(new URL(buildJobsUrl(parseJobsQuery(search)), request.nextUrl), 307);
+      response.headers.set("Cache-Control", NOT_SHARED);
+      return response;
     }
   } else {
     const match = /^\/vacantes\/([^/]+)(?:\/postular)?$/.exec(pathname);

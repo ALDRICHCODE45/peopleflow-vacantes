@@ -37,6 +37,8 @@ describe("public vacancy HTTP decisions before streaming", () => {
     const response = middleware(request(path));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(`${origin}${canonical}`);
+    // The Location carries the request's scheme and host: never shared at the CDN (S7).
+    expect(response.headers.get("cache-control")).toBe("private, no-cache, no-store, max-age=0, must-revalidate");
   });
 
   it.each(["host", "x-forwarded-host"])("does not derive redirect authority from %s", (header) => {
