@@ -97,3 +97,56 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   en celular» (no reserved owner slot for a recruiter on another company's vacancy at phone widths; desktop unchanged);
   «Menú cuenta: Sí, agregarla» («Configuración» in the account menu: candidate → their settings, recruiter → company settings);
   «Abrir en panel: Configuración de la vacante» («Abrir en mi panel» → the vacancy's configuration in the panel).
+- **L12** (user, 2026-12-17, after seeing #43 live) «Bien.. se ve asi: [captura de /vacantes con Marca mínima] y sinceramente
+  ahora que lo veo... siento que le faltan cosas.. es decir, mira gentonbard: [captura de getonbrd.com.mx/empleos] si te das
+  cuenta, se ve muy vacia la pagina de vacantes, me parece que podemos mejorarlo, en getonbard aparece "quiero contratar" y otras
+  cosas.. es como que esta "conectado" con todo lo demas.. me sigues?? y tambien me parece que en alguna de tus propuestas habia
+  algo asi.. pues ahora creo que una version asi seria la mejor, me sigues?? jaja ya se que es un poco contradictorio, pero creo
+  que decara al usuario es lo mejor, el usuario ya esta acostumbrado a algo asi, confundirlo lo menos posible seria lo ideal..»
+  Direction: replace «Marca mínima» with a connected header (01 «Barra de bolsa» + the marketing site's nav), new artboard
+  `design/public-board-chrome/04-barra-conectada.html` before implementing.
+- **L13** (parent) artboard `design/public-board-chrome/04-barra-conectada.html`: 01's 64 px bar + the marketing nav (Para
+  empresas · Busca empleo ▾ · Vacantes) + «Busco empleo | Quiero contratar» switch + Ingresar ▾ · theme · «Crear cuenta»
+  (outlined) for visitors; candidate: Mis postulaciones · Guardadas · account menu; recruiter: Mi panel · account menu (switch
+  «Quiero contratar» → panel); marketing footer under the board. Self-checks clean. Open: duplicate destinations (Para empresas /
+  Quiero contratar), logo → marketing site for everyone, optional «Deja tu CV» in the empty state.
+- **L14** (user, ask, 2026-12-17) Q1 (custom): «Nono, mira, me gusta mucho tu propuesta, el unico tema es que no me gusta que
+  hayas copiado directamente las tabs "Busco empleo" y "quiero contratar"  tal cual de get on board, porque en nuestro caso de uso
+  no tiene mucho sentido.. tampoco el boton "Crear Cuenta" eso no deberia estar alli.. ya existe el boton "Ingresar" y alli se
+  despliegan los flujos, crear cuenta o iniciar sesion, dejaria todo excepto esos botones, el boton "vacantes" se qeuda y dentro
+  estan las vacantes, hay que hacer el navbar lo mas parecido al navbar que se ocupa en las landing page de marketing, para que
+  parezca todo un bloque, el tema aqui es que esto seria servido por amplify, y ya vimos que amplify tarda en prender los
+  servidores y nos da un tiempo de respuesta de 7 seg aprox, segun como lo veo yo, tenemos dos opciones: o tener los servidores
+  calientes todo el tiempo para mejorar el tiempo de respuesta (no creo que sea la mejor opcion, menos para staging) o hacer que
+  ciertas partes del frontend (de la app, porque /vacantes ya esta en app no en marketing) se sirvan rapido y lo demas se sirva
+  despues, pero no se si eso es posible, segun yo si, con next.js, pero de todos modos investigalo a fondo y dime lo que
+  encuentres.» Q2: logo «Al sitio (staging.peopleflow.tech)» for everyone. Q3: empty state adds «Deja tu CV» (secondary).
+- **S6 Connected header** (L12–L14, replaces S1's header contents; S1's no-sidebar / no-mode-label rules stay). On `/vacantes*`
+  and `/vacante-no-encontrada`, the header mirrors the marketing site's header (marketing/src/components/Header.astro,
+  MobileMenu.astro, marketing/src/lib/nav.ts): same logo (→ marketing site for everyone), same nav items, labels, order,
+  dropdown contents and «Ingresar ▾» menu, same height/spacing/tokens, same mobile menu pattern, with «Vacantes» as the current
+  item. No «Busco empleo | Quiero contratar» switch and no «Crear cuenta» button (sign-up lives inside «Ingresar ▾»'s flows).
+  Signed-in candidates and recruiters replace «Ingresar ▾» with their account menu (S1 contents + L11 «Configuración»). The
+  marketing footer (Footer.astro columns, links, legal row) renders under the board. Empty state: «Ir al inicio» + secondary
+  «Deja tu CV» (→ Talento PeopleFlow upload URL).
+- **L15** (parent) research `design/public-board-chrome/research-amplify-speed.md`. (user, ask) «Velocidad: Caché de Amplify para
+  /vacantes (recomendado)»; «Frescura: Hasta 1 minuto».
+- **S7 CDN cache for the public board** (L15). `/vacantes` (any query) and `/vacantes/<id>` HTML and RSC responses are cacheable
+  at Amplify's CDN: `Cache-Control: public, s-maxage=60, stale-while-revalidate=86400` (a change shows within 1 minute while the
+  page gets visits; after idle the first visitor may get the previous copy once while it refreshes in the background — no cold
+  start on a hit). `/vacantes/<id>/postular`, auth and panel routes stay uncached. Cached HTML is identical for every viewer:
+  no cookie, header or session read on the server for these pages (remove the `sidebar_state` cookie read from the path, move
+  the L11 role hint to the client without reintroducing the title shift where possible, keep `/v2/jobs` calls anonymous). 404 /
+  410 / errors are not cached for long. Verify on staging: `x-cache: Hit` and `age` on repeat, RSC navigations work.
+- **L16** (parent) S7 on feat/board-cdn-cache (ba31569a, b1421440, 48af0251): next.config headers() give /vacantes (any query)
+  and /vacantes/<uuid> documents and RSC payloads `public, s-maxage=60, stale-while-revalidate=86400`; /postular, malformed
+  ids and /vacante-no-encontrada private. Production-build curl evidence; real visitor/candidate/recruiter sessions get
+  byte-identical HTML; /v2/jobs anonymous; title row never moves (CLS ≤ 0.058, the L11 phone collapse). Amplify cacheConfig is
+  already AMPLIFY_MANAGED_NO_COOKIES (no Terraform). Known: API 404 for a well-formed id and API errors are cached ≤ 60 s; the
+  list's error card is a 200 that could replace a good copy (follow-up: make it a 500 so the CDN keeps the good copy). RSC
+  forgery can only poison public payloads for 60 s.
+- **L17** (parent) integration on feat/board-connected-header: S6 header/footer, S7 cache (merged), slow sign-in fix, list read
+  failure → 500, owner column dropped before hydration, talento vars in Amplify Terraform, canonical-query 307 private
+  (21a62e90, prod-build curl). Independent verify PASS 6/6 (no blockers; related 2058, prod-build cache e2e 7/7). Full suite
+  14473 passed / 2 skipped (run before 21a62e90; middleware tests 80/80 after), typecheck 0, lint 0 errors. Accepted: RSC
+  payload of a failed read is a 200 that may be shared ≤ 60 s (public content only).

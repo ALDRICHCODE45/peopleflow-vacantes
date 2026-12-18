@@ -212,6 +212,26 @@ describe("/vacantes synchronous boundaries", () => {
     expect(screen.getByText("No se pudieron aplicar los filtros")).toBeVisible();
     expect(screen.queryByText(/ya no era válido/)).toBeNull();
   });
+  // odd/tasks/public-board-chrome.md S7/L16: the list is shared at the CDN for 60 s, so a failed read must never answer 200
+  // (it would replace the good copy): it throws to the route's error boundary (vacantes/error.tsx) and Next answers 500.
+  it.each([
+    ["a 5xx", { kind: "status", status: 503, retryable: true }],
+    ["a timeout", { kind: "timeout", retryable: true }],
+    ["a network error", { kind: "network", retryable: true }],
+    ["an unrecognized payload", { kind: "invalid_response", retryable: false }],
+    ["a 400 without the documented envelope", { kind: "status", status: 400, retryable: false }],
+  ])("hands %s to the route error boundary instead of rendering a 200 error card", async (_label, error) => {
+    read.mockResolvedValueOnce({ ok: false, error });
+    const Page = (await import("./page")).default;
+    await expect(Page({ searchParams: Promise.resolve({ q: "Go" }) })).rejects.toThrow("Las vacantes no pudieron cargarse");
+  });
+  it("hands a failed page-1 retry of an invalid page link to the route error boundary too", async () => {
+    read.mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope: { code: "invalid_request" } })
+      .mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 500, retryable: true } });
+    const Page = (await import("./page")).default;
+    await expect(Page({ searchParams: Promise.resolve({ q: "Go", pagina: "3" }) })).rejects.toThrow("Las vacantes no pudieron cargarse");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
   it("after a page change moves focus to the position line and scrolls to the top of the results", async () => {
     const { JobsResults } = await import("../../../../features/jobs/components/JobsResults");
     const scrollIntoView = vi.fn();

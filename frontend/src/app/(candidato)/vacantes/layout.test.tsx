@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const board = async () => render(await GroupLayout({ children: <VacancyLayout><h1>Contenido de la página</h1></VacancyLayout> }));
 
-it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular"])("%s has the «Marca mínima» header and no sidebar, for every viewer (S1)", async (path) => {
+it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular"])("%s has the connected header (S6) and no sidebar, for every viewer (S1)", async (path) => {
   pathname.mockReturnValue(path);
   for (const [name, state] of Object.entries(VIEWERS)) {
     identity.current = state;
@@ -44,6 +44,27 @@ it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular"])("%s has the «
     expect(container.querySelector("header[data-pf-board-header]"), name).not.toBeNull();
     expect(container, name).not.toHaveTextContent(FORBIDDEN);
     expect(within(container).getAllByRole("heading", { level: 1 }), name).toHaveLength(1);
+    unmount();
+  }
+});
+
+it.each([
+  { path: "/vacantes", footer: true },
+  { path: "/vacantes/abc", footer: true },
+  // The application form keeps the person on the task: no site-wide exits under it (S6, enclosed checkout).
+  { path: "/vacantes/abc/postular", footer: false },
+])("$path: the marketing footer under the board is $footer", async ({ path, footer }) => {
+  pathname.mockReturnValue(path);
+  for (const [name, state] of Object.entries(VIEWERS)) {
+    identity.current = state;
+    const { container, unmount } = await board();
+    const footers = within(container).queryAllByRole("contentinfo");
+    expect(footers, name).toHaveLength(footer ? 1 : 0);
+    if (footer) {
+      // After the content, never inside it.
+      expect(screen.getByRole("main").compareDocumentPosition(footers[0]) & Node.DOCUMENT_POSITION_FOLLOWING, name).toBeTruthy();
+      expect(within(footers[0]).getByRole("navigation", { name: "Legal" }), name).toBeVisible();
+    }
     unmount();
   }
 });
@@ -70,7 +91,7 @@ it.each([
 it("candidate-area routes outside /vacantes keep the candidate sidebar", async () => {
   pathname.mockReturnValue("/candidato/dashboard");
   identity.current = VIEWERS.candidate;
-  render(await GroupLayout({ children: <PrivateLayout><h1>Privado</h1></PrivateLayout> }));
+  render(await GroupLayout({ children: await PrivateLayout({ children: <h1>Privado</h1> }) }));
   expect(document.querySelectorAll("[data-slot=sidebar-wrapper]")).toHaveLength(1);
   expect(within(screen.getByTestId("guard")).getByRole("heading", { name: "Privado" })).toBeVisible();
   expect(document.querySelector("header[data-pf-board-header]")).toBeNull();

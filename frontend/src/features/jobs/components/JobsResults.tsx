@@ -13,6 +13,7 @@ import { JobsPagePosition, JobsPageResetNotice } from "./JobsPagePosition";
 import { JobsPerPageSelect } from "./JobsPerPageSelect";
 import { VacancyCard } from "./VacancyCard";
 import { MARKETING_SITE_URL } from "@/lib/marketing-site";
+import { TALENT_UPLOAD_URL } from "@/lib/talent-site";
 import { VacancyPermissionsProvider } from "@/features/employer-vacancies/vacancy-permissions";
 
 type ListJobsResult = Awaited<ReturnType<typeof listJobs>>;
@@ -69,7 +70,9 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
     }).join(" y ");
     if (!active.q && !filters) return <StateCard icon={Briefcase} tone="empty" title="Todavía no hay vacantes publicadas"
       description="Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow."
-      primaryAction={{ href: MARKETING_SITE_URL, label: "Ir al inicio" }} />;
+      primaryAction={{ href: MARKETING_SITE_URL, label: "Ir al inicio" }}
+      // S6 / L14 Q3: without vacancies today, leave the CV in Talento PeopleFlow (no account) to be contacted later.
+      secondaryAction={{ href: TALENT_UPLOAD_URL, label: "Deja tu CV" }} />;
     const description = `${active.q ? `No encontramos vacantes para «${active.q}»${filters ? ` con ${filters}` : ""}` : `No hay vacantes que coincidan con ${filters}`}. Limpia los filtros para consultar el catálogo.`;
     return <StateCard icon={SearchXIcon} tone="empty" title="Sin resultados" description={description}
       primaryAction={{ href: "/vacantes", label: "Limpiar filtros" }} />;

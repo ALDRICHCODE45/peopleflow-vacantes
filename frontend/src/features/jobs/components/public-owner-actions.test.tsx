@@ -14,7 +14,7 @@ const { session, getLifecycleAction, signOut, steps } = vi.hoisted(() => {
     signOut: vi.fn<(url: string) => Promise<void>>(async () => { steps.push("signOut"); }),
   };
 });
-vi.mock("@/features/identity/role-hint", () => ({ clearRoleHint: () => { steps.push("clearRoleHint"); } }));
+vi.mock("@/features/identity/role-hint", async (original) => ({ ...(await original<typeof import("@/features/identity/role-hint")>()), clearRoleHint: () => { steps.push("clearRoleHint"); } }));
 vi.mock("@/features/identity/identity-session", () => ({ useIdentity: () => session.current }));
 vi.mock("@/features/vacancy-lifecycle/actions", () => ({ getLifecycleAction, transitionLifecycleAction: vi.fn() }));
 vi.mock("@/features/candidate-applications/actions", () => ({ loadApplicationsAction: vi.fn(() => new Promise(() => {})) }));
@@ -32,6 +32,9 @@ import { PublicJobDetailView } from "./PublicJobDetailView";
 import { MobileApplyBar } from "../related/ui";
 import { SessionHintProvider, type SessionHint } from "@/features/identity/session-hint";
 import { takeCandidateReturn } from "@/features/identity/pending-return";
+import { ROLE_HINT_COOKIE } from "@/features/identity/role-hint";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot, type Root } from "react-dom/client";
 
 const id = vacancyDetail.id;
 const title = vacancyDetail.title;
@@ -154,7 +157,7 @@ describe("S2 owner actions on the detail", () => {
     ["a visitor", () => { session.current = { status: "unauthenticated" }; }, null],
     ["a candidate", () => as("candidate"), null],
     ["an account without a role", () => as(null), null],
-    ["an unresolved session without a session cookie", () => { session.current = { status: "loading" }; }, "none"],
+    ["an unresolved session without a role hint (a visitor's layout)", () => { session.current = { status: "loading" }; }, "none"],
     // L11 «Salto candidato: Sí, eliminarlo»: a known candidate never gets a reserved slot, so nothing shifts when it resolves.
     ["an unresolved session hinted as a candidate", () => { session.current = { status: "loading" }; }, "candidate"],
     ["a candidate hinted as a candidate", () => as("candidate"), "candidate"],
@@ -164,11 +167,12 @@ describe("S2 owner actions on the detail", () => {
     expect(hero().querySelector("[data-owner-actions]")).toBeNull();
   });
 
-  it.each([["with a session cookie", "session"], ["hinted as a recruiter", "recruiter"], ["without a server hint", undefined]] as const)("an unresolved session %s reserves the slot (it may be a recruiter's), also on phones", (_, hint) => {
+  it.each([["hinted as a recruiter", "recruiter"], ["without a hint provider", undefined]] as const)("an unresolved session %s reserves the slot (it may be a recruiter's), also on phones", (_, hint) => {
     session.current = { status: "loading" };
     detail(vacancyDetail as PublicJobDetail, hint);
     expect(reservedSlot()).not.toBeNull();
     expect(reservedSlot()!.className.split(/\s+/)).not.toContain("max-sm:hidden");
+    expect(reservedSlot()).not.toHaveAttribute("data-role-hint-pending");
     expect(getLifecycleAction).not.toHaveBeenCalled();
   });
 
@@ -176,11 +180,11 @@ describe("S2 owner actions on the detail", () => {
     session.current = { status: "loading" };
     let resolve!: (value: unknown) => void;
     getLifecycleAction.mockReturnValue(new Promise(done => { resolve = done; }));
-    const view = detail(vacancyDetail as PublicJobDetail, "session");
+    const view = detail(vacancyDetail as PublicJobDetail, "recruiter");
     const sizes = (node: Element) => node.className.split(/\s+/).filter(token => /^(?:max-sm:)?(?:min-h|size|flex|h)-/.test(token)).sort();
     const [reservedEdit, reservedMore] = Array.from(reservedSlot()!.children);
     as("recruiter");
-    view.rerender(<SessionHintProvider hint="session"><PublicJobDetailView job={vacancyDetail as PublicJobDetail} /><MobileApplyBar job={vacancyDetail as PublicJobDetail} /></SessionHintProvider>);
+    view.rerender(<SessionHintProvider hint="recruiter"><PublicJobDetailView job={vacancyDetail as PublicJobDetail} /><MobileApplyBar job={vacancyDetail as PublicJobDetail} /></SessionHintProvider>);
     const slot = hero().querySelector("[data-owner-actions]")!;
     expect(slot).toHaveAttribute("aria-busy", "true");
     await act(async () => resolve(lifecycle(["pause"])));
@@ -238,5 +242,60 @@ describe("S4 recruiter on another company's vacancy", () => {
     expect(takeCandidateReturn()).toBe(`/vacantes/${id}/postular`);
     // The layout-only role hint leaves with the session (L11).
     expect(steps).toEqual(["clearRoleHint", "signOut"]);
+  });
+});
+
+// odd/tasks/public-board-chrome.md S7: the detail's HTML is cached at the CDN, so the server renders it the same for every
+// viewer and the layout-only role hint (L11) is read in the browser: an inline script copies it onto <html> before the title
+// row is parsed (CSS hides the reserved slot for a visitor or a known candidate before the first paint), and React swaps to
+// the browser's value right after hydration.
+describe("S7 role hint read in the browser", () => {
+  const view = () => <SessionHintProvider><PublicJobDetailView job={vacancyDetail as PublicJobDetail} /></SessionHintProvider>;
+  const HIDE = ["[html[data-pf-role-hint=none]_&]:hidden", "[html[data-pf-role-hint=candidate]_&]:hidden"];
+  let root: Root | undefined;
+  afterEach(() => {
+    act(() => root?.unmount()); root = undefined;
+    document.cookie = `${ROLE_HINT_COOKIE}=; Path=/; Max-Age=0`;
+    document.documentElement.removeAttribute("data-pf-role-hint");
+    document.body.innerHTML = "";
+  });
+
+  it("the server HTML is identical whatever the browser's cookies, with the pre-paint script and a pending reserved slot", () => {
+    const anonymous = renderToString(view());
+    document.cookie = `${ROLE_HINT_COOKIE}=recruiter; Path=/`;
+    expect(renderToString(view())).toBe(anonymous);
+    const host = document.createElement("div");
+    host.innerHTML = anonymous;
+    expect(host.querySelector("script")?.textContent).toContain("data-pf-role-hint");
+    const twin = host.querySelector("[data-owner-actions=reserved]")!;
+    expect(twin).toHaveAttribute("data-role-hint-pending");
+    expect(twin.className.split(/\s+/)).toEqual(expect.arrayContaining(HIDE));
+    // The script precedes the title row, so it has run when the slot is parsed.
+    expect(host.querySelector("script")!.compareDocumentPosition(twin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([["candidate", "candidate", 0], ["no hint", null, 0], ["recruiter", "recruiter", 1]] as const)("%s: hidden before paint when it must be, then hydrates without errors to the browser's hint", async (_, role, slots) => {
+    if (role) document.cookie = `${ROLE_HINT_COOKIE}=${role}; Path=/`;
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(view());
+    document.body.appendChild(host);
+    new Function(host.querySelector("script")!.textContent!)();
+    expect(document.documentElement.getAttribute("data-pf-role-hint")).toBe(role ?? "none");
+    const recoverable = vi.fn();
+    const consoleError = vi.spyOn(console, "error");
+    await act(async () => { root = hydrateRoot(host, view(), { onRecoverableError: recoverable }); });
+    expect(recoverable).not.toHaveBeenCalled();
+    // Attribute mismatches only surface as a console error in development builds.
+    expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/hydrat/i);
+    consoleError.mockRestore();
+    await waitFor(() => expect(host.querySelectorAll("[data-owner-actions]")).toHaveLength(slots));
+    // After hydration the slot no longer depends on the <html> copy.
+    for (const slot of host.querySelectorAll("[data-owner-actions]")) expect(slot).not.toHaveAttribute("data-role-hint-pending");
+  });
+
+  it("a client navigation renders the browser's hint from the first render (no pending slot)", () => {
+    document.cookie = `${ROLE_HINT_COOKIE}=candidate; Path=/`;
+    render(view());
+    expect(hero().querySelector("[data-owner-actions]")).toBeNull();
   });
 });

@@ -22,6 +22,13 @@
       "tradeoff": "Solo el logo (→ peopleflow.tech) y un control a la derecha: «Ingresar ▾» (el mismo del sitio) o tu menú de cuenta, que abre con tu espacio. La más tranquila, la más barata y la que menos compite con el hero. A cambio, esconde destinos: Mis postulaciones, Guardadas, Crear cuenta y Para empresas quedan a dos clics, y la barra no se pega.",
       "width": 1520,
       "height": 14521
+    },
+    {
+      "file": "04-barra-conectada.html",
+      "title": "04 · Barra conectada",
+      "tradeoff": "La barra de 01 con la navegación de peopleflow.tech (Para empresas · Busca empleo ▾ · Vacantes, mismas etiquetas y orden), el selector «Busco empleo | Quiero contratar» de Get on Board y el pie del sitio bajo la bolsa (L12). Es la que más conecta la bolsa con el resto y la que el usuario ya conoce; la vacante se ve igual para todos. A cambio, dos enlaces con el mismo destino (Para empresas / Quiero contratar; Quiero contratar / Mi panel para la reclutadora), una barra que necesita 1280 px antes de plegarse y ~420 px más de pie en cada página.",
+      "width": 1520,
+      "height": 14280
     }
   ]
 }

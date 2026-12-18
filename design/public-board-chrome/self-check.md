@@ -68,3 +68,27 @@ visible y da 0 en los tres.
 
 `audit/shot-<artboard>.jpg` (página completa), `audit/s0N-intro.png` (bloque «Por qué»), `audit/s0N-fNN.png` (cada marco de
 escritorio, en el orden de la tabla) y `audit/s0N-phonesN.png` (cada fila de teléfonos).
+
+## 04 · Barra conectada (L12)
+
+Generador: `_src/d4.mjs` + `_src/build-04.mjs` (solo escribe 04; 01–03 no se regeneran). Comprobaciones y capturas:
+`node design/public-board-chrome/_src/shoot-04.mjs` → `audit/04-checks.json`, `audit/04-*.png`, `audit/04-full.jpg`.
+Referencias en vivo (2026-12-17): `audit/04-ref-marketing-1440.png`, `04-ref-marketing-footer.png`,
+`04-ref-marketing-candidatos-1440.png`, `04-ref-vacantes-1440.png` (staging, 0 vacantes).
+Fuentes: `marketing/src/components/{Header,MobileMenu,Footer}.astro`, `marketing/src/lib/nav.ts` (etiquetas, orden,
+descripciones y columnas copiadas tal cual), `design/system.md` (tokens, Brand purple, «Presupuesto de color»).
+
+| Comprobación | Resultado |
+|---|---|
+| URLs externas | 0 |
+| Colores | 12 hex, todos tokens claro/oscuro; 5 OKLCH de tokens; `rgb(var(--overlay) / .06–.1)` = el fondo neutro del ítem actual del sitio; sin hex nuevos |
+| Violeta | solo marca (wordmark), «Buscar», «Todas», «Ver vacante», paginador actual y «Ir al inicio» (todos ya existentes). Selector y «Crear cuenta» neutros. Sin cian (ningún mock de estado) |
+| Degradados / animaciones | 5 (los del hero existente) / 0; ninguno nuevo |
+| Fuentes | Geist, Geist Mono (como 01–03) |
+| Script | parsea; 0 errores de consola |
+| IDs duplicados · nombres accesibles · aria-controls/labelledby rotos | 0 · 0 · 0 |
+| Texto prohibido («Vista de candidato», «estás viendo», «Tu empresa»…) | 0 |
+| Desborde a 390 (9 teléfonos) | 0 |
+| Objetivos < 44 px a 390 | solo el segmento de modalidad existente (87×38, igual que 01–03 y producción); nada nuevo |
+| Escape | cierra el menú y devuelve el foco al botón |
+| Selector estable | grupo de sesión de 372 px en los tres estados y al cargar: el selector no se mueve |

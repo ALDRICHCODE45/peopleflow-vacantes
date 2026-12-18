@@ -1,9 +1,10 @@
 /**
  * Layout-only role hint (odd/tasks/public-board-chrome.md L11 «Salto candidato: Sí, eliminarlo»). The browser remembers the
- * role `/v2/me` last resolved for this session so the server can render `/vacantes/[jobId]` without reserving the owner slot
- * for a known candidate. It is a hint, never an authorization input: owner verbs still need `/v2/me` recruiter plus a lifecycle
- * 200, and the server only reads it next to a NextAuth session cookie (session-cookie.ts), so a leftover value after a logout
- * is inert. Only the role travels (no PII); anything but the two known values is ignored.
+ * role `/v2/me` last resolved for this session so `/vacantes/[jobId]` does not reserve the owner slot for a known candidate.
+ * It is a hint, never an authorization input: owner verbs still need `/v2/me` recruiter plus a lifecycle 200. Only the
+ * browser reads it (session-cookie.ts, session-hint.tsx): the detail's HTML is cached at the CDN and the same for every
+ * viewer (S7). Every logout and every resolved visitor clears it, so a leftover value costs at most one reserved slot.
+ * Only the role travels (no PII); anything but the two known values is ignored.
  *
  * Written from the browser where the role lands (identity-session.tsx), so no server action mutates cookies and no RSC
  * refresh follows. SameSite=Lax, Path=/, no Domain; Secure whenever the page is https (production). Not HttpOnly by design.
