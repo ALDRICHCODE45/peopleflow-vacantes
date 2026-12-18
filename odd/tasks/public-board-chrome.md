@@ -197,3 +197,6 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   prefers-reduced-motion (no running animation loop), no layout shift, text contrast AA over the rays (headline ≥ 3:1 large).
   React Bits license (MIT + Commons Clause) kept as a header comment with the source commit; the component is used inside the
   app, never redistributed.
+- **L23** (user, after reviewing S10 on a local dev server) «Bien, si, me gusta la verdad.» Full suite 14493 passed / 2 skipped,
+  typecheck 0, lint 0 errors; chrome e2e 15/15, cache e2e 7/7 (prod build). Open: the 30 fps cap is unit-proven only (no GPU in
+  the e2e browser) — check on staging with a real GPU.
