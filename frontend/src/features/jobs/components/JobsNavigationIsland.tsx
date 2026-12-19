@@ -53,7 +53,8 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   // S11 phones: the section of the near-full sheet a chip opened («Ubicación», «Salario»).
   const [sheetSection, setSheetSection] = React.useState<FilterGroupId | null>(null);
   const phone = usePhoneViewport();
-  const chipsRef = React.useRef<HTMLDivElement>(null);
+  // S12: where the rays are gone on phones (the count row under the chips), so their fade band is tall and eased.
+  const countRowRef = React.useRef<HTMLDivElement>(null);
   const [draft, setDraft] = React.useState<JobsQuery>(query ?? {});
   const [draftRoute, setDraftRoute] = React.useState(routeKey);
   const languages = useLanguageCatalog();
@@ -171,25 +172,26 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   ];
   const count = total ? (total.capped ? `${total.count}+` : String(total.count)) : null;
   const countNoun = total?.count === 1 && !total.capped ? "vacante con tu búsqueda" : "vacantes con tu búsqueda";
-  // Nothing published and nothing asked: no chips or count on phones (S11 empty catalog, nothing to filter).
+  // Nothing published and nothing asked: no count line on phones (the empty card says it); the search and chips stay (S13).
   const catalogEmpty = total?.count === 0 && !query.q && !sheetCount && !selectedValues(query.work_mode).length;
 
   return <div data-jobs-navigation-island onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture} className="flex flex-col gap-4 lg:gap-5">
-    <BoardRays fadeFrom={heroTitleRef} fadeTo={heroEndRef} compactFadeTo={catalogEmpty ? undefined : chipsRef} />
+    <BoardRays fadeFrom={heroTitleRef} fadeTo={heroEndRef} compactFadeTo={countRowRef} />
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
       {/* Hero «Side Rays» (odd/tasks/public-board-chrome.md S10, design/board-signature/04-side-rays.html): unboxed, in the
           marketing site's display style (mono eyebrow, display h1, lead), the search floating, then the count. The rays
           layer above is positioned and comes first, so every box painted over it is positioned (`relative`, or sticky). On
           phones the section dissolves (display: contents) so the search row can stick to the top of the page; it gets its
           background only once it sticks, so at rest the rays run behind it as in the artboard.
-          Below 768 px (S11, design/board-mobile/01-compacto-con-marca.html): one 24 px display line (no eyebrow, no
-          subtitle), the 48 px capsule, the chips row and one count line; the rays are a ≈ 200 px backdrop (faded out at the
-          chips); the stuck bar hides going down and comes back going up with «Filtros» next to the capsule. */}
+          Below 768 px (S11, design/board-mobile/01-compacto-con-marca.html, amended by S13/L31): the mono eyebrow, a 34 px
+          display h1 on two lines at 390, the subtitle, the 48 px capsule, the chips row (every state, the empty catalog too)
+          and one count line; the rays are a backdrop behind the header, title and search, faded out by the count row (S12:
+          eased, no line); the stuck bar hides going down and comes back going up with «Filtros» next to the capsule. */}
       <section aria-labelledby="jobs-title" className="contents lg:flex lg:flex-col lg:items-start lg:pt-2">
-        <div ref={heroTitleRef} className="relative flex flex-col items-start gap-4 lg:gap-6">
-          <p className="font-mono text-[11px] leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase max-md:hidden lg:text-xs lg:tracking-[0.28em]">Bolsa de trabajo</p>
-          <h1 id="jobs-title" className="font-heading text-[40px] leading-[0.98] font-[650] tracking-[-0.035em] text-balance text-foreground max-md:text-2xl max-md:leading-[1.875rem] max-md:tracking-[-0.03em] lg:text-[64px] lg:leading-none">Encuentra tu próximo <span className="text-(--pf-text-brand)">trabajo.</span></h1>
-          <p className="max-w-[54ch] text-base leading-[1.65] text-(--pf-on-aurora-muted) max-md:hidden lg:text-lg">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+        <div ref={heroTitleRef} className="relative flex flex-col items-start gap-4 max-md:gap-3 lg:gap-6">
+          <p className="font-mono text-[11px] leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase lg:text-xs lg:tracking-[0.28em]">Bolsa de trabajo</p>
+          <h1 id="jobs-title" className="font-heading text-[40px] leading-[0.98] font-[650] tracking-[-0.035em] text-balance text-foreground max-md:text-[2.125rem] max-md:leading-[1.08] max-md:tracking-[-0.035em] lg:text-[64px] lg:leading-none">Encuentra tu próximo <span className="text-(--pf-text-brand)">trabajo.</span></h1>
+          <p className="max-w-[54ch] text-base leading-[1.65] text-(--pf-on-aurora-muted) max-md:leading-normal lg:text-lg">Busca por puesto y lugar; afina con los filtros de abajo.</p>
           {/* Where the phone search row starts sticking (8 px below the title: the island's 16 px gap minus its -8 px). */}
           <span ref={stickSentinelRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-2 h-px lg:hidden" />
         </div>
@@ -216,7 +218,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
             {sheetCount > 0 && <span aria-hidden="true" className={COUNT_PILL}>{sheetCount}</span>}
           </SheetTrigger>
         </div>
-        {!catalogEmpty && <JobsPhoneChips query={query} onCommit={commit} onOpenSheet={section => { setSheetSection(section); setFiltersOpen(true); }} sheetOpen={filtersOpen} rowRef={chipsRef} />}
+        <JobsPhoneChips query={query} onCommit={commit} onOpenSheet={section => { setSheetSection(section); setFiltersOpen(true); }} sheetOpen={filtersOpen} />
         {count && <p ref={setHeroEnd} className="relative text-sm text-(--pf-on-aurora-muted) max-md:hidden max-lg:-mt-2 lg:mt-4"><b data-jobs-total className="font-semibold text-foreground tabular-nums">{count}</b> {countNoun}</p>}
       </section>
       {/* Filter bar: modality (both sizes), then the four live group panels (desktop). */}
@@ -232,7 +234,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
       {status}
       {/* S11 phones: the count line 8 px under the chips, the first card 12 px under it (artboard 01). */}
       <div className="flex min-w-0 flex-col gap-4 max-md:-mt-2 max-md:gap-3">
-        <div className="flex items-center justify-between gap-3">
+        <div ref={countRowRef} className="flex items-center justify-between gap-3">
           {/* Phones show the count in the heading's place (artboard 03); the heading's name stays the same. */}
           <h2 className={cn("font-heading text-xl font-semibold tracking-tight text-foreground", count && "max-lg:sr-only")}>Vacantes disponibles</h2>
           {count && <p aria-hidden="true" data-jobs-count-line="" className={cn("text-sm text-muted-foreground max-md:whitespace-nowrap lg:hidden", catalogEmpty && "max-md:hidden")}><b className="font-semibold text-foreground tabular-nums">{count}</b> {total?.count === 1 && !total.capped ? "vacante" : "vacantes"}</p>}

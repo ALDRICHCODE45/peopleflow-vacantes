@@ -1321,8 +1321,8 @@ medidas son `rem` (crecen con el texto grande de Android, 115 %).
   - Logo: 24 px de alto (`h-6`) dentro de un enlace de 44 px (`min-h-11`), al sitio.
   - «≡ Menú»: botón de 44 px con icono de 18 px y la palabra «Menú» (`px-3`, `rounded-xl`, `text-sm font-medium`); el
     tema sale de la barra y vive en el menú. Mismo botón para todos (el HTML no depende de la sesión).
-  - Del encabezado al `h1` quedan **36 px** (`pt-9` de `BOARD_MAIN`, el ritmo del sitio bajo 768, S8), el triple de
-    los 12 px del artboard (L26: «esta muy muy junto»), con el primer resultado todavía en y = 311 a 390 × 844.
+  - Del encabezado al hero (hoy el rótulo, S13) quedan **36 px** (`pt-9` de `BOARD_MAIN`, el ritmo del sitio bajo 768,
+    S8), el triple de los 12 px del artboard (L26: «esta muy muy junto»).
 - **Menú a pantalla completa** (`board-phone-menu.tsx`): `role="dialog"` `aria-modal`, `fixed inset-0`,
   `bg-background`; repite la fila del encabezado con «✕ Cerrar» en el lugar de «Menú» (foco inicial ahí). Bloquea el
   desplazamiento (`overflow: hidden` en `html` y `body`, restaurado al cerrar), atrapa Tab (del último al primero y al
@@ -1334,12 +1334,17 @@ medidas son `rem` (crecen con el texto grande de Android, 115 %).
   - Con sesión: iniciales + nombre + «Cuenta de candidato/empresa», «Tu cuenta» con las filas de S1 + «Configuración»
     (L11), separador, «Sitio» sin «Deja tu CV», tema y «Cerrar sesión» al final. Cuenta sin rol: «Completa tu cuenta».
   - El panel de S6 (tarjetas con descripción) queda para 768–1279.
-- **Hero**: un `h1` de una línea a 390 («Encuentra tu próximo **trabajo.**», 24 px / 30, peso 650, tracking −0,03em),
-  sin rótulo ni subtítulo. Los rayos de S10 son un fondo de ≈ 200 px: a pleno detrás del encabezado y el título, se
-  apagan en la fila de chips (`BoardRays compactFadeTo`).
+- **Hero** (S13, L31: «el texto es muy pequeno, se quito "bolsa de trabajo" se quito el texto de abajo»): rótulo mono
+  «BOLSA DE TRABAJO» (11 px, tracking 0,22em, `--pf-on-aurora-muted`), `h1` de display en **dos líneas** a 390
+  («Encuentra tu / próximo **trabajo.**», `text-[2.125rem]` = 34 px, interlínea 1,08, peso 650, tracking −0,035em,
+  `text-balance`; ni la línea de 24 px de S11 ni las tres de 40 px de S10) y el subtítulo «Busca por puesto y lugar;
+  afina con los filtros de abajo.» (16 px, interlínea 1,5), separados 12 px (`max-md:gap-3`). Los rayos de S10 son el
+  fondo de todo el bloque: a pleno detrás del encabezado, se apagan en una banda suave (S12) que termina en la fila del
+  conteo, bajo los chips (`BoardRays compactFadeTo={countRowRef}`, en todo estado).
 - **Búsqueda**: la misma cápsula, 48 px (`rounded-[1.125rem]`, `--pf-shadow-float`). Al bajar la página, una vez pegada
   arriba, la franja se oculta (`data-hidden`, `-translate-y-full`, 200 ms; sin transición con movimiento reducido) y al
   subir regresa con la cápsula y «Filtros» (nada más: ni logo ni menú). Si el foco está dentro, no se oculta.
+- **Búsqueda y chips siempre visibles** (S13): en resultados, sin resultados y catálogo vacío.
 - **Chips** (`JobsPhoneChips`): una sola fila que se desliza (`overflow-x-auto`, desvanecida a la derecha), chips de
   44 px: «Filtros (n)» · Presencial · Híbrido · Remoto · Ubicación ▾ · Salario ▾. Modalidad de selección única sobre
   `work_mode` (el mismo parámetro de hoy), sin «Todas»: ninguno presionado = todas; tocar el presionado lo quita.
@@ -1347,7 +1352,9 @@ medidas son `rem` (crecen con el texto grande de Android, 115 %).
   `SheetTrigger` (en la fila oculta en escritorio hacían saltar la página al aplicar un panel).
 - **Un solo conteo**: «N vacantes · Orden: Recientes ▾» en una línea; el conteo grande del hero y la línea «Página X de
   Y · Mostrando…» quedan solo para lector de pantalla (esta última sigue siendo el destino del foco al cambiar de página).
-  Se conserva el único `role="status"` (sr-only).
+  Se conserva el único `role="status"` (sr-only). Sin resultados con un total: «0 vacantes». En el catálogo vacío
+  (total 0, sin búsqueda ni filtros) la línea no se muestra en teléfono (la tarjeta «Aún no hay vacantes» ya lo dice;
+  tampoco hay «Orden»).
 - **Hoja de filtros** (`JobsPhoneFiltersSheetContent`): casi completa, bajo el encabezado (`100dvh − 3.5rem`), modal de
   Base UI (bloqueo, foco atrapado, Escape devuelve el foco al chip). Arriba los filtros aplicados del borrador
   (removibles); luego «Ordenar», «Modalidad» y los cuatro grupos de siempre como secciones apiladas (sin pestañas);
@@ -1361,9 +1368,10 @@ medidas son `rem` (crecen con el texto grande de Android, 115 %).
 - **Estados**: catálogo vacío «Aún no hay vacantes» + una línea («Deja tu CV sin registrarte…») + «Deja tu CV»
   (principal) + «Ir al inicio» (contorno), ambos de 44 px a lo ancho. Sin resultados con filtros: «Limpiar filtros» +
   «Deja tu CV» (este último solo en teléfono), 44 px.
-- **Medidas** (`tests/e2e/public-board-mobile.spec.ts`): 390 × 844 → encabezado 0–56, `h1` 92–122, cápsula 138–186,
-  chips 203–247, conteo 255–299, primer resultado **y = 311**; 360 × 800 con texto al 115 % → `h1` en dos líneas,
-  primer resultado y = 392; sin desbordamiento horizontal, ningún objetivo < 44 px en pantalla, axe A/AA sin
+- **Medidas** (`tests/e2e/public-board-mobile.spec.ts`, S13): 390 × 844 → encabezado 0–56, rótulo 92–107, `h1`
+  119–193 (dos líneas), subtítulo 205–253, cápsula 269–317, chips 334–378, conteo 398–418, primer resultado **y = 442**
+  (S11 dejaba 311; L31 acepta bajarlo a cambio de presencia); rayos hasta y = 430; 360 × 800 con texto al 115 % →
+  `h1` de 39 px en dos líneas, primer resultado y = 506; sin desbordamiento horizontal, ningún objetivo < 44 px en pantalla, axe A/AA sin
   violaciones (bolsa, menú y hoja; claro y oscuro).
 
 

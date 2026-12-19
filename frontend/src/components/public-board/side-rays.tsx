@@ -19,8 +19,8 @@
  * - Paused while the layer is off-screen (IntersectionObserver) or the document is hidden.
  * - prefers-reduced-motion: one static frame (no intro, sway or pointer) and no animation loop at all; the original
  *   leaves a frame loop running there. A change of the setting applies live.
- * - Colours follow the resolved theme (`looks.dark` / `looks.light`) and are swapped on a theme change by redrawing,
- *   without a new context or a remount.
+ * - Colours follow the resolved theme (`looks.dark` / `looks.light`) and are swapped on a theme change (or new `looks`)
+ *   by redrawing, without a new context or a remount.
  * - Fixed time seed, so the static frame is the same for every visitor.
  * - The context is released (WEBGL_lose_context) and every listener removed on unmount.
  */
@@ -468,6 +468,8 @@ export function SideRays({ looks, className, blend, origin, speed, intensity, sp
   const [state, setState] = React.useState<"off" | "live" | "static">("off");
   const looksRef = React.useRef(looks);
   looksRef.current = looks;
+  const handleRef = React.useRef<SideRaysHandle | null>(null);
+  const looksKey = JSON.stringify(looks);
   const settings = { blend, origin, speed, intensity, spread, density, sharpness, tilt, falloff, glow, saturation, dust, followMouse, mouseInfluence, intro, seed };
   const settingsKey = JSON.stringify(settings);
 
@@ -477,12 +479,15 @@ export function SideRays({ looks, className, blend, origin, speed, intensity, sp
     const defined = Object.fromEntries(Object.entries(JSON.parse(settingsKey) as SideRaysSettings).filter(([, value]) => value !== undefined));
     const handle = mountSideRays(element, looksRef.current[resolvedTheme()], defined);
     if (!handle) { setState("off"); return; }
+    handleRef.current = handle;
     setState(handle.state);
     // The theme toggle flips the class on <html>: swap the colours in place.
     const themeObserver = new MutationObserver(() => handle.setLook(looksRef.current[resolvedTheme()]));
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
-    return () => { themeObserver.disconnect(); handle.destroy(); };
+    return () => { themeObserver.disconnect(); handleRef.current = null; handle.destroy(); };
   }, [settingsKey]);
+  // New looks (e.g. the board's phone looks after a breakpoint change) are swapped in place, like a theme change.
+  React.useEffect(() => { handleRef.current?.setLook(looksRef.current[resolvedTheme()]); }, [looksKey]);
 
   return <div {...rest} ref={host} aria-hidden="true" data-state={state} className={cn("pointer-events-none", className)} />;
 }

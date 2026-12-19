@@ -235,3 +235,33 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   verify PASS 5/5. Full suite 14530 passed / 2 skipped, typecheck 0, lint 0 errors; marketing 232 tests, check 0; board chrome
   + mobile e2e 22/22. Follow-up to decide: a failed list read shows the route error page (500, keeps the CDN copy) instead of
   the search controls.
+- **L30** (user, 2026-12-18, phone after #48) «la verdad es que no me gusta mucho, el efecto esta como "cortado" en cierto nivel
+  [captura: los rayos terminan en un borde horizontal duro justo debajo del h1] eso por un lado, parece que no estas siguiendo
+  todos los pasos de verificacion visual que debes seguir, no debes abrir pr hasta que tu lo hayas visto y validado con
+  playwrite y yo lo haya visto y validado en el navegador dev server. y por otro lado, el navbar esta unificado en todos lados
+  excepto en talento.staging, dile a la sesion de peopleflowDatabase que cambios se hicieron y que cambios debe hacer para
+  unificar el navbar en todos lados por favor.» Process rule from now on: parent's own Playwright visual check + the user's
+  approval on a local dev server before any PR. Talento session messaged with the unification spec.
+- **S12 Side Rays never end in a hard edge** (L30). On every width (phones especially) the rays fade out smoothly to the page
+  background (soft gradient mask over a tall band, no visible horizontal line, no clipping by a container edge); the effect may
+  extend behind the search on phones as long as text contrast stays AA. Verified by looking at Playwright screenshots (390,
+  360 @115 %, 768, 1440; light and dark) and by the user on a local dev server before any PR.
+- **L31** (user, reviewing S12 on the dev server) «Los demas filtros no aparecen me imagino porque no hay vacantes no?? porque
+  en la version anterior (antes de las modificaciones, esta: [captura S10 en celular: «BOLSA DE TRABAJO», título grande en 3
+  líneas, subtítulo, buscador + Filtros, segmentado Todas/Presencial/Híbrido/Remoto]) si aparecian los filtros, y sinceramente
+  me parece lo correcto, que los filtros esten visibles, hacerlo mejor, pero que esten visibles.. o no se que opines, pero
+  sinceramente esta version no me encanta, el texto es muy pequeno, se quito "bolsa de trabajo" se quito el texto de abajo.. no
+  se, siento que no me gusta..»
+- **S13 Phone hero with presence, filters always visible** (L31; amends S11's phone hero and empty catalog). Below 768 px:
+  the mono eyebrow «BOLSA DE TRABAJO» and the subtitle come back; the h1 is clearly larger than S11's 24 px (display size that
+  wraps to 2 lines at 390, not S10's 3-line 40 px); the 48 px search capsule and the 44 px scrolling chips row («Filtros» ·
+  Presencial · Híbrido · Remoto · …) are ALWAYS visible, including the empty catalog and no-results states; one count only. Keep
+  from S11: compact header + full-screen menu, chips instead of the fixed segment, compact card, sticky behaviour, ≥ 44 px
+  targets, no overflow at 360 @115 %. Keep S12's soft rays fade. Desktop unchanged. Verified by the parent's own screenshots and
+  by the user on the dev server before any PR.
+- **L32** (user, dev server) «mil veces mejor … estoy loco o hay menos margin a la derecha de la card del empty state que a la
+  izquierda??? … tambien el "menu" el boton de menu no me gusta con ese borde, hay que ponerlo sin borde, hazlo y lo veo en
+  dev.» Measured on a mobile viewport at 360/390/412: card, search and header capsule all sit 20 px from each edge (equal);
+  the visible difference in the screenshot comes from the desktop browser's responsive frame/scrollbar. «≡ Menú» (and the
+  menu's «Cerrar», which mirrors it) are borderless and unfilled at rest on the board and the marketing site, with a light
+  hover tint.

@@ -83,6 +83,9 @@ describe("S11 full-screen phone menu", () => {
     render(<PublicBoardHeader />);
     const dialog = openMenu();
     expect(dialog).toHaveAttribute("aria-modal", "true");
+    // L32: «Menú» and «Cerrar» are borderless on phones.
+    expect(menuButton().className.split(/\s+/)).toEqual(expect.arrayContaining(["max-md:border-transparent", "max-md:bg-transparent"]));
+    expect(within(dialog).getByRole("button", { name: "Cerrar menú" }).className.split(/\s+/)).toEqual(expect.arrayContaining(["border-transparent", "bg-transparent"]));
     expect(dialog.className).toMatch(/\bfixed\b/);
     expect(dialog.className).toMatch(/\binset-0\b/);
     expect(dialog.className.split(/\s+/)).toContain("md:hidden");

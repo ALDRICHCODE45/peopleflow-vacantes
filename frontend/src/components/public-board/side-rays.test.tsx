@@ -244,4 +244,21 @@ describe("SideRays theme colours", () => {
     expect(gl.getContext).toHaveBeenCalledOnce();
     expect(frames.size).toBe(0);
   });
+
+  it("swaps new looks in place (the board's phone looks, S12): one repaint, same canvas and context, nothing for equal looks", () => {
+    reduced = true;
+    const gl = withWebGl2();
+    document.documentElement.classList.remove("dark");
+    const view = mount();
+    const canvas = host(view).querySelector("canvas");
+    expect(gl.uniforms.uOpacity).toEqual([0.75]);
+    view.rerender(<SideRays looks={{ ...LOOKS }} data-testid="rays" />);
+    expect(gl.draws.count).toBe(1);
+    view.rerender(<SideRays looks={{ ...LOOKS, light: { ...LOOKS.light, opacity: 0.4 } }} data-testid="rays" />);
+    expect(gl.draws.count).toBe(2);
+    expect(gl.uniforms.uOpacity).toEqual([0.4]);
+    expect(host(view).querySelector("canvas")).toBe(canvas);
+    expect(gl.getContext).toHaveBeenCalledOnce();
+    expect(frames.size).toBe(0);
+  });
 });

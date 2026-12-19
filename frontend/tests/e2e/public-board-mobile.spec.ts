@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect as baseExpect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 
 // odd/tasks/public-board-chrome.md S11 «Compacto con marca» (L24–L27; artboard design/board-mobile/01-compacto-con-marca.html):
 // /vacantes below 768 px. First result ≤ ~320 px at 390×844, nothing wider than the viewport at 360 px with 115 % root text,
@@ -8,7 +8,13 @@ import { expect as baseExpect, test, type Browser, type Locator, type Page } fro
 // parameter, and from 768 px up nothing changes. PLAYWRIGHT_S11_SHOTS_DIR, when set, receives the comparison screenshots;
 // PLAYWRIGHT_S11_REPORT=1 prints the measurements.
 
+// S13 (L31): the phone hero gets its presence back (mono eyebrow, a two-line 34 px display h1, the subtitle) and the search +
+// chips row render in every state (results, no results, empty catalog). PLAYWRIGHT_S13_SHOTS_DIR receives the S13 set.
+
 const SHOTS = process.env.PLAYWRIGHT_S11_SHOTS_DIR;
+const S13_SHOTS = process.env.PLAYWRIGHT_S13_SHOTS_DIR;
+const FIXTURE_API = process.env.JOBS_FIXTURE_ORIGIN ?? "http://127.0.0.1:4010";
+const ARM_FIXTURE = !process.env.PLAYWRIGHT_APP_ORIGIN;
 const REPORT = Boolean(process.env.PLAYWRIGHT_S11_REPORT);
 const PHONE = { width: 390, height: 844 };
 const SMALL = { width: 360, height: 800 };
@@ -68,7 +74,38 @@ async function shot(page: Page, name: string, fullPage = false) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage, animations: "disabled" });
 }
 
-test("S11 first screen: compact header, one-line title clearly apart from it, 48 px capsule, 44 px chips, one count; first result ≤ 320 at 390×844", async ({ browser }) => {
+/** Hides every published vacancy of the fixture catalog (the empty catalog); returns the ids to restore with `visible=true`. */
+async function hideFixtureCatalog(request: APIRequestContext) {
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const listed = await (await request.get(`${FIXTURE_API}/v2/jobs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`)).json() as { items: Array<{ id: string }>; next_cursor: string | null };
+    ids.push(...listed.items.map(item => item.id));
+    cursor = listed.next_cursor;
+  } while (cursor && ids.length < 500);
+  expect(ids.length).toBeGreaterThan(0);
+  for (const id of ids) expect((await request.get(`${FIXTURE_API}/__visibility?id=${id}&visible=false`)).status()).toBe(200);
+  return ids;
+}
+async function restoreFixtureCatalog(request: APIRequestContext, ids: string[]) {
+  for (const id of ids) await request.get(`${FIXTURE_API}/__visibility?id=${id}&visible=true`);
+}
+
+/** The search capsule and the six chips are on screen, at least 48 / 44 px tall (exactly that with 100 % text; S13: every state). */
+async function expectFiltersVisible(page: Page, label: string) {
+  await expect(page.locator('form[role="search"]'), label).toBeVisible();
+  expect(await page.locator('form[role="search"]').evaluate(node => Math.round(node.getBoundingClientRect().height)), `${label} capsule`).toBeGreaterThanOrEqual(48);
+  await expect(chips(page), label).toBeVisible();
+  await expect(chips(page).getByRole("button"), label).toHaveText(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);
+  expect(await chips(page).evaluate(node => Math.round(node.getBoundingClientRect().height)), `${label} chips`).toBeGreaterThanOrEqual(44);
+}
+
+/** Visible count texts on the page above the results («76 vacantes», «0 vacantes con tu búsqueda»…), the sr-only status aside. */
+const visibleCountTexts = (page: Page) => page.evaluate(() => [...document.querySelectorAll("main p, main span, main h2")]
+  .filter(node => /^(\d+\+? vacantes?( con tu búsqueda)?|Página \d+ de \d+.*)$/u.test(node.textContent!.trim()) && node.checkVisibility() && node.getBoundingClientRect().width > 1 && !node.closest(".sr-only"))
+  .map(node => node.textContent!.trim()));
+
+test("S13 first screen: compact header, eyebrow 36 px under it, two-line 34 px display h1, subtitle, 48 px capsule, 44 px chips, one count (first result reported, 380–470 at 390×844)", async ({ browser }) => {
   const report: Record<string, unknown> = {};
   for (const [label, scenario] of [["390", { viewport: PHONE }], ["390-light", { viewport: PHONE, theme: "light" }], ["360-115", { viewport: SMALL, text: 115 }]] as [string, Case][]) {
     const { context, page } = await phonePage(browser, scenario);
@@ -76,8 +113,12 @@ test("S11 first screen: compact header, one-line title clearly apart from it, 48
     const m = await page.evaluate(() => {
       const box = (selector: string) => { const node = document.querySelector(selector); if (!node) return null; const r = node.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) }; };
       const h1 = document.querySelector("#jobs-title")!;
+      const eyebrow = h1.parentElement!.querySelector("p")!;
+      const subtitle = h1.nextElementSibling!;
+      const rectOf = (node: Element) => { const r = node.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) }; };
       return {
         root: getComputedStyle(document.documentElement).fontSize, header: box("[data-pf-board-header]"), capsule: box("[data-pf-board-capsule]"), h1: box("#jobs-title"),
+        h1Size: getComputedStyle(h1).fontSize, h1Leading: getComputedStyle(h1).lineHeight, eyebrow: rectOf(eyebrow), subtitle: rectOf(subtitle), subtitleSize: getComputedStyle(subtitle).fontSize,
         h1Lines: Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight)), form: box('form[role="search"]'),
         chips: box('[aria-label="Filtros rápidos"]'), count: box("[data-jobs-count-line]"), first: box('ul[aria-label="Listado de vacantes"] > li'), rays: box("[data-board-rays]"),
         // Visible count texts above the list («76 vacantes», «76 vacantes con tu búsqueda», «Página 1 de 4 · Mostrando…»).
@@ -93,25 +134,35 @@ test("S11 first screen: compact header, one-line title clearly apart from it, 48
     expect(await smallTargets(page), `${label} targets`).toEqual([]);
     // One visible count («76 vacantes»), the sr-only live status aside.
     expect(new Set(m.visibleCounts), `${label} counts ${m.visibleCounts.join(" | ")}`).toEqual(new Set(["76 vacantes"]));
-    await expect(page.locator("section[aria-labelledby=jobs-title]").getByText("Bolsa de trabajo")).toBeHidden();
-    await expect(page.getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeHidden();
+    // S13 (L31): the eyebrow and the subtitle are back on phones.
+    await expect(page.locator("section[aria-labelledby=jobs-title]").getByText("Bolsa de trabajo")).toBeVisible();
+    await expect(page.getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeVisible();
     await expect(page.getByRole("toolbar", { name: "Filtros" })).toBeHidden();
-    await expect(chips(page)).toBeVisible();
-    await expect(chips(page).getByRole("button")).toHaveText(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);
+    await expectFiltersVisible(page, label);
+    expect(m.eyebrow.bottom, `${label} eyebrow above h1`).toBeLessThanOrEqual(m.h1!.top);
+    expect(m.subtitle.top, `${label} subtitle under h1`).toBeGreaterThanOrEqual(m.h1!.bottom);
+    expect(m.form!.top, `${label} search under subtitle`).toBeGreaterThanOrEqual(m.subtitle.bottom);
     if (label !== "360-115") {
-      // 56 px header (6 + 50), the h1 on one line 36 px below it (L26: more than the artboard's 12), 48 px capsule, 44 px chips.
+      // 56 px header (6 + 50), the eyebrow 36 px below it (L26), a 34 px display h1 on two lines (S13: clearly larger than
+      // S11's 24 px, not S10's three 40 px lines), 48 px capsule, 44 px chips; the first result moves down (L31 accepts it).
       expect(m.header!.bottom).toBe(56);
       expect(m.capsule!.height).toBe(50);
-      expect(m.h1!.top - m.header!.bottom).toBe(36);
-      expect(m.h1Lines).toBe(1);
+      expect(m.eyebrow.top - m.header!.bottom).toBe(36);
+      expect(m.h1Size).toBe("34px");
+      expect(m.h1Lines).toBe(2);
       expect(m.form!.height).toBe(48);
       expect(m.chips!.height).toBe(44);
-      expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(320);
-      // The rays are a backdrop of about 200 px: full behind the header and title, gone at the chips.
-      expect(m.rays!.bottom).toBeLessThanOrEqual(m.chips!.bottom + 1);
+      expect(m.first!.top, `${label} first result`).toBeGreaterThanOrEqual(380);
+      expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(470);
+      // The rays are the top's backdrop: full behind the header, dissolving behind the title and the search (S12, eased
+      // over a tall band, no line), gone by the count row, above the first result.
+      expect(m.rays!.bottom).toBeGreaterThan(m.chips!.bottom);
+      expect(m.rays!.bottom).toBeLessThanOrEqual(m.first!.top);
     } else {
       expect(m.root).toBe("18.4px");
-      expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(420);
+      // The h1 follows the root size (rem): 39.1 px on 314 px of content (two lines when measured; never more than three).
+      expect(m.h1Lines).toBeLessThanOrEqual(3);
+      expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(560);
     }
     await shot(page, `app-${label}-first`);
     await context.close();
@@ -251,11 +302,78 @@ test("S11 empty states at 390: «Aún no hay vacantes» with «Deja tu CV» firs
   await expect(card.getByRole("link")).toHaveText(["Limpiar filtros", "Deja tu CV"]);
   for (const link of await card.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await overflow(page)).toBe(0);
+  // S13: the search and the chips stay; at most one count, «0 vacantes» (the fixture's `q=empty` sends no total, so none here;
+  // a response with a total shows «0 vacantes», jobs-phone-board.test.tsx).
+  await expectFiltersVisible(page, "no results");
+  expect((await visibleCountTexts(page)).filter(text => text !== "0 vacantes")).toEqual([]);
+  expect((await visibleCountTexts(page)).length).toBeLessThanOrEqual(1);
+  expect(await smallTargets(page)).toEqual([]);
+  // S12: the rays stay the top's soft backdrop here too (no count row to end at): at least 150 px under the title.
+  await expect(page.locator("[data-board-rays]")).toHaveCount(1);
+  const rays = await page.locator("[data-board-rays]").evaluate(node => ({ bottom: node.getBoundingClientRect().bottom, title: document.querySelector("#jobs-title")!.getBoundingClientRect().bottom }));
+  expect(rays.bottom).toBeGreaterThanOrEqual(Math.floor(rays.title) + 150);
   await shot(page, "app-390-no-results");
   // From 768 up the no-results card keeps its one action.
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(card.getByRole("link", { name: "Deja tu CV" })).toBeHidden();
   await context.close();
+});
+
+test("S13 empty catalog (390, 360 @115 %): the hero, the search and the chips stay; no «0 vacantes» line; 44 px; no overflow; rays never collapse", async ({ browser, request }) => {
+  test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__visibility");
+  const ids = await hideFixtureCatalog(request);
+  const report: Record<string, unknown> = {};
+  try {
+    for (const [label, scenario] of [["390", { viewport: PHONE }], ["360-115", { viewport: SMALL, text: 115 }]] as [string, Case][]) {
+      const { context, page } = await phonePage(browser, scenario);
+      await openBoard(page, "/vacantes");
+      await expect(page.getByRole("heading", { name: "Aún no hay vacantes" })).toBeVisible();
+      await expect(page.locator("section[aria-labelledby=jobs-title]").getByText("Bolsa de trabajo")).toBeVisible();
+      await expect(page.getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeVisible();
+      await expectFiltersVisible(page, label);
+      // The empty card says it: no count line (no «0 vacantes»), no sort.
+      expect(await visibleCountTexts(page), label).toEqual([]);
+      await expect(page.getByRole("button", { name: "Ordenar vacantes" })).toHaveCount(0);
+      expect(await overflow(page), label).toBe(0);
+      expect(await smallTargets(page), label).toEqual([]);
+      // S12: the layer ends under the chips (the count row), never collapsed.
+      await expect(page.locator("[data-board-rays]")).toHaveCount(1);
+      const rays = await page.locator("[data-board-rays]").evaluate(node => ({ bottom: Math.round(node.getBoundingClientRect().bottom), title: Math.round(document.querySelector("#jobs-title")!.getBoundingClientRect().bottom), chips: Math.round(document.querySelector('[aria-label="Filtros rápidos"]')!.getBoundingClientRect().bottom) }));
+      report[label] = rays;
+      expect(rays.bottom).toBeGreaterThanOrEqual(rays.title + 150);
+      expect(rays.bottom).toBeGreaterThanOrEqual(rays.chips);
+      // «Presencial» works here too (no results for it: at most one «0 vacantes»).
+      await chips(page).getByRole("button", { name: "Presencial", exact: true }).click();
+      await expect(page).toHaveURL("/vacantes?work_mode=onsite");
+      await expect(page.getByRole("main").getByRole("heading", { name: "Sin resultados" })).toBeVisible();
+      await expectFiltersVisible(page, `${label} onsite`);
+      expect((await visibleCountTexts(page)).filter(text => text !== "0 vacantes")).toEqual([]);
+      expect((await visibleCountTexts(page)).length).toBeLessThanOrEqual(1);
+      await context.close();
+    }
+  } finally {
+    await restoreFixtureCatalog(request, ids);
+  }
+  if (REPORT) console.log(`[S13 empty catalog] ${JSON.stringify(report)}`);
+});
+
+test("S13 screenshots: results / no results / empty catalog at 390×844 and 360×800 @115 %, light and dark, plus 1440", async ({ browser, request }) => {
+  test.skip(!S13_SHOTS || !ARM_FIXTURE, "set PLAYWRIGHT_S13_SHOTS_DIR (fixture stack)");
+  const sizes: [string, Case][] = [["390", { viewport: PHONE }], ["360-115", { viewport: SMALL, text: 115 }], ["1440", { viewport: DESKTOP }]];
+  const capture = async (state: string, path: string) => {
+    for (const [size, base] of sizes) for (const theme of ["light", "dark"] as const) {
+      const { context, page } = await phonePage(browser, { ...base, theme });
+      await openBoard(page, path);
+      await expect(page.locator("[data-board-rays] canvas")).toHaveCount(1);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${S13_SHOTS}/${state}-${size}-${theme}.png`, animations: "disabled" });
+      await context.close();
+    }
+  };
+  await capture("results", BOARD);
+  await capture("no-results", "/vacantes?q=empty");
+  const ids = await hideFixtureCatalog(request);
+  try { await capture("empty-catalog", "/vacantes"); } finally { await restoreFixtureCatalog(request, ids); }
 });
 
 test("S11 leaves 768 px and up as they were: S6 header and panel, S10 hero, toolbar, tabbed sheet, full card (1440, 1024, 768)", async ({ browser }) => {
