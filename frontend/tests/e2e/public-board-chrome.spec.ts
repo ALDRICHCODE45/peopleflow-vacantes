@@ -133,7 +133,7 @@ async function expectMenu(page: Page, trigger: string, items: string[], shot?: s
 
 /**
  * Phone (S11, below 768 px): logo · «Menú» (the theme lives in the menu). The menu is a full-screen modal dialog with the
- * site's 48 px rows Vacantes · Deja tu CV · Para empresas, then «Ingresar: Candidato / Empresa» (`group`) or the account
+ * site's 48 px rows Vacantes · Buscar empleo · Deja tu CV · Para empresas (L28), then «Ingresar: Candidato / Empresa» (`group`) or the account
  * rows (`Tu cuenta` + «Cerrar sesión»), and the theme; Escape returns focus to «Menú».
  */
 async function expectPhoneMenu(page: Page, group: "Ingresar" | "Tu cuenta", groupItems: string[], shot?: string) {
@@ -146,7 +146,7 @@ async function expectPhoneMenu(page: Page, group: "Ingresar" | "Tu cuenta", grou
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute("aria-modal", "true");
   const site = panel.getByRole("navigation", { name: "Sitio" });
-  await expect(site.getByRole("link")).toHaveText(group === "Ingresar" ? ["Vacantes", /^Deja tu CV/, "Para empresas"] : ["Vacantes", "Para empresas"]);
+  await expect(site.getByRole("link")).toHaveText(group === "Ingresar" ? ["Vacantes", /^Buscar empleo/, /^Deja tu CV/, "Para empresas"] : ["Vacantes", "Para empresas"]);
   await expect(site.getByRole("link", { name: "Vacantes" })).toHaveAttribute("aria-current", /page|true/);
   if (group === "Ingresar") await expect(panel.getByRole("group", { name: "Ingresar" }).getByRole("link")).toHaveText(groupItems);
   else {

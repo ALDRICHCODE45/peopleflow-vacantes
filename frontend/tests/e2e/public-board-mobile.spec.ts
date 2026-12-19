@@ -160,7 +160,7 @@ test("S11 menu: full-screen modal, 48 px rows, «Ingresar: Candidato / Empresa»
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate(node => { const r = node.getBoundingClientRect(); return [r.top, r.left, r.width, r.height]; })).toEqual([0, 0, scenario.viewport.width, scenario.viewport.height]);
     await expect(dialog.getByRole("button", { name: "Cerrar menú" })).toBeFocused();
-    await expect(dialog.getByRole("navigation", { name: "Sitio" }).getByRole("link")).toHaveText(["Vacantes", /^Deja tu CV/, "Para empresas"]);
+    await expect(dialog.getByRole("navigation", { name: "Sitio" }).getByRole("link")).toHaveText(["Vacantes", /^Buscar empleo/, /^Deja tu CV/, "Para empresas"]);
     await expect(dialog.getByRole("group", { name: "Ingresar" }).getByRole("link")).toHaveText(["Candidato", "Empresa"]);
     await expect(dialog.getByRole("button", { name: "Cambiar tema" })).toBeVisible();
     for (const row of await dialog.getByRole("navigation", { name: "Sitio" }).getByRole("link").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
