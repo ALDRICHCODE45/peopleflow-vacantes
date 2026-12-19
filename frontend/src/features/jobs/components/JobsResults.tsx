@@ -8,6 +8,7 @@ import type { listJobs } from "../api/listJobs";
 import { buildJobsUrl, PAGE_KEYS, parseJobsQuery, selectedValues, type JobsQuery } from "../url";
 import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, SENIORITY_OPTIONS, WORK_MODE_OPTIONS, WORK_SCHEDULE_OPTIONS } from "../drafts/ui/draft-labels";
 import { jobsFirstPageQuery, jobsPageNumber, jobsPageUrl, jobsPagination, type JobsPaginationView } from "../pagination";
+import { CLEAR_ALL_FILTERS } from "./jobs-filter-groups";
 import { JobsLoadError } from "./jobs-load-error";
 import { JobsPagePosition, JobsPageResetNotice } from "./JobsPagePosition";
 import { JobsPerPageSelect } from "./JobsPerPageSelect";
@@ -77,10 +78,13 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
       <PhoneEmptyCatalog />
     </>;
     const description = `${active.q ? `No encontramos vacantes para «${active.q}»${filters ? ` con ${filters}` : ""}` : `No hay vacantes que coincidan con ${filters}`}. Limpia los filtros para consultar el catálogo.`;
+    // S11 (artboard 01 frame e): «Limpiar filtros» keeps the search and, like «Limpiar todo» in the applied row, clears every
+    // filter but never the order or the page size. With only a search there is no filter to clear: the full catalog.
+    const clearFilters = filters ? buildJobsUrl({ ...active, ...CLEAR_ALL_FILTERS }) : "/vacantes";
     // S11 phones: 44 px actions and «Deja tu CV» after «Limpiar filtros»; from 768 px up the second action never shows.
     return <StateCard icon={SearchXIcon} tone="empty" title="Sin resultados" description={description}
       className="max-md:[&_[data-slot=button]]:min-h-11 md:[&_[data-slot=empty-content]_a:nth-of-type(2)]:hidden"
-      primaryAction={{ href: "/vacantes", label: "Limpiar filtros" }} secondaryAction={{ href: TALENT_UPLOAD_URL, label: "Deja tu CV" }} />;
+      primaryAction={{ href: clearFilters, label: "Limpiar filtros" }} secondaryAction={{ href: TALENT_UPLOAD_URL, label: "Deja tu CV" }} />;
   }
   const pagination = jobsPagination({ query, itemCount: result.data.items.length, nextCursor: result.data.next_cursor, total: result.data.total });
   return <>
