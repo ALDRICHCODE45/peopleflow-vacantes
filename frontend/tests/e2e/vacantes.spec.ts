@@ -295,7 +295,8 @@ test("renders the approved hero and supported quick chips with honest state", as
   const remoto = modality(page).getByRole("radio", { name: "Remoto", exact: true });
   await expect(todas).toHaveAttribute("aria-checked", "true");
   await expect(remoto).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByRole("group", { name: "Filtros rápidos" })).toHaveCount(0);
+  // S11: the quick chips exist only below 768 px (hidden here).
+  await expect(page.getByRole("group", { name: "Filtros rápidos" })).toBeHidden();
 
   // Choosing commits through the canonical pipeline; the checked option is the
   // solid brand fill with a check, and no separate «Modalidad: …» badge appears.
@@ -869,32 +870,32 @@ test.describe("numbered pager (page/limit with an exact total)", () => {
   });
 });
 
-test("phones: a sticky compact bar, the modality row, and a batch sheet with the four groups as tabs", async ({ page, request }) => {
+// S11 «Compacto con marca» (odd/tasks/public-board-chrome.md; tests/e2e/public-board-mobile.spec.ts covers the rest): below
+// 768 px the modality segment and the group bar give way to one scrolling row of 44 px chips, the stuck search bar hides
+// going down and comes back with «Filtros», and the batch sheet stacks «Ordenar», «Modalidad» and the four groups.
+test("phones: the chips row, a search bar that comes back going up, and a near-full batch sheet with the four groups", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/vacantes?q=catalogo-paginado&state=09");
-  const filters = page.getByRole("button", { name: "Filtros (1)" });
+  const chips = page.getByRole("group", { name: "Filtros rápidos" });
+  const filters = chips.getByRole("button", { name: "Filtros (1)" });
   await expect(filters).toBeVisible();
-  await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: /^Ubicación/u })).toBeHidden();
+  await expect(page.getByRole("toolbar", { name: "Filtros" })).toBeHidden();
+  await expect(modality(page)).toBeHidden();
   await expect(page.getByRole("button", { name: /aplicar filtros/i })).toHaveCount(0);
-  // The modality row spans the width, with 44 px targets.
-  const radios = modality(page).getByRole("radio");
-  for (const box of await Promise.all((await radios.all()).map(radio => radio.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(40);
-  expect((await modality(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // The search row sticks to the top while the list scrolls.
-  await page.evaluate(() => window.scrollTo(0, 900));
-  const searchBox = await searchField(page).boundingBox();
-  expect(searchBox!.y).toBeGreaterThanOrEqual(0);
-  expect(searchBox!.y).toBeLessThan(80);
-  await expect(filters).toBeInViewport();
+  for (const chip of await chips.getByRole("button").all()) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Going down hides the stuck search bar; going up brings it back at the top with its own «Filtros».
+  await page.mouse.wheel(0, 900);
+  await expect(page.locator("[data-jobs-search-strip]")).toHaveAttribute("data-hidden", "");
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => { const y = (await searchField(page).boundingBox())!.y; return y >= 0 && y < 80; }).toBe(true);
+  const stripFilters = page.locator("[data-jobs-search-strip]").getByRole("button", { name: "Filtros (1)" });
+  await expect(stripFilters).toBeInViewport();
 
-  await filters.click();
+  await stripFilters.click();
   const sheet = page.getByRole("dialog", { name: "Filtros" });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("tab")).toHaveText([/^Ubicación/u, /^Condiciones/u, /^Salario/u, /^Tu perfil/u]);
-  for (const tab of await sheet.getByRole("tab").all()) expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await sheet.getByRole("tab", { name: /^Salario/u }).click();
-  await expect(sheet.getByLabel("Moneda")).toBeVisible();
-  await sheet.getByRole("tab", { name: /^Condiciones/u }).click();
+  await expect(sheet.getByRole("heading", { level: 3 })).toHaveText(["Ordenar", "Modalidad", "Ubicación", "Condiciones", "Salario", "Tu perfil"]);
+  await expect(sheet.getByLabel("Moneda")).toBeAttached();
   await sheet.getByRole("radio", { name: "Medio tiempo" }).click();
   // Batch: nothing is requested until «Ver vacantes».
   expect(await (await request.get(`${fixtureUrl}/__requests`)).json()).toEqual(["?q=catalogo-paginado&state=09"]);
@@ -902,7 +903,7 @@ test("phones: a sticky compact bar, the modality row, and a batch sheet with the
   await sheet.getByRole("button", { name: "Ver vacantes" }).click();
   await expect(page).toHaveURL("/vacantes?q=catalogo-paginado&state=09&work_schedule=part_time");
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Filtros (2)" })).toBeVisible();
+  await expect(chips.getByRole("button", { name: "Filtros (2)" })).toBeVisible();
   expect(await overflowPx(page)).toBeLessThanOrEqual(0);
 });
 
@@ -1033,7 +1034,8 @@ test("long vacancy content remains readable", async ({ page, request }) => {
     const list = page.getByRole("list", { name: "Listado de vacantes" });
     const title = page.getByRole("link", { name: /observabilidad/i });
     const company = list.getByText(longCompany);
-    const location = list.getByText(longLocation);
+    // Phones (S11, L27) show it in the compact card's «location · modality» line; from 768 px up in the conditions list.
+    const location = list.getByText(longLocation).filter({ visible: true });
 
     // Every supplied long text renders inside the semantic row.
     await expect(title).toBeVisible();
@@ -1086,8 +1088,10 @@ test("long vacancy content remains readable", async ({ page, request }) => {
     });
     // React may separate excerpt and ellipsis with a hydration comment; both
     // remain inert text, with zero elements and the exact complete wire excerpt.
-    // Without a filter column the card is full width (S4): at 1280 the excerpt fits its two lines, at 375 it is clamped.
-    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", viewport.width === 375, 0]);
+    // Without a filter column the card is full width (S4): at 1280 the excerpt fits its two lines. At 375 the compact phone
+    // card (S11, L27) leaves the excerpt out of the layout (display: none), still complete in the DOM.
+    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", false, 0]);
+    await expect(row.locator("p.line-clamp-2")).toBeVisible({ visible: viewport.width !== 375 });
 
     // Native Card composition: header, content and footer are stacked,
     // non-overlapping and inside the row at both reference widths (§6).

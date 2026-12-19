@@ -114,7 +114,9 @@ test.describe("mobile filters Sheet accessibility", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName("Filtros");
     await expect(dialog.locator('[data-slot="sheet-title"]')).toHaveText("Filtros");
-    await dialog.getByRole("tab", { name: /^Salario/u }).click();
+    // S11 (below 768 px): the groups are stacked sections of the near-full sheet, not tabs.
+    await expect(dialog.getByRole("tab")).toHaveCount(0);
+    await dialog.getByLabel(/moneda/i).scrollIntoViewIfNeeded();
     await expect(dialog.getByLabel(/moneda/i)).toBeVisible();
     // The open sheet passes axe too.
     const sheetScan = await new AxeBuilder({ page }).include('[data-slot="sheet-content"]').withTags(["wcag2a", "wcag2aa"]).analyze();
