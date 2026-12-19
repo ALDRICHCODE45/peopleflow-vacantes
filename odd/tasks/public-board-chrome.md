@@ -235,3 +235,14 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   verify PASS 5/5. Full suite 14530 passed / 2 skipped, typecheck 0, lint 0 errors; marketing 232 tests, check 0; board chrome
   + mobile e2e 22/22. Follow-up to decide: a failed list read shows the route error page (500, keeps the CDN copy) instead of
   the search controls.
+- **L30** (user, 2026-12-18, phone after #48) «la verdad es que no me gusta mucho, el efecto esta como "cortado" en cierto nivel
+  [captura: los rayos terminan en un borde horizontal duro justo debajo del h1] eso por un lado, parece que no estas siguiendo
+  todos los pasos de verificacion visual que debes seguir, no debes abrir pr hasta que tu lo hayas visto y validado con
+  playwrite y yo lo haya visto y validado en el navegador dev server. y por otro lado, el navbar esta unificado en todos lados
+  excepto en talento.staging, dile a la sesion de peopleflowDatabase que cambios se hicieron y que cambios debe hacer para
+  unificar el navbar en todos lados por favor.» Process rule from now on: parent's own Playwright visual check + the user's
+  approval on a local dev server before any PR. Talento session messaged with the unification spec.
+- **S12 Side Rays never end in a hard edge** (L30). On every width (phones especially) the rays fade out smoothly to the page
+  background (soft gradient mask over a tall band, no visible horizontal line, no clipping by a container edge); the effect may
+  extend behind the search on phones as long as text contrast stays AA. Verified by looking at Playwright screenshots (390,
+  360 @115 %, 768, 1440; light and dark) and by the user on a local dev server before any PR.
