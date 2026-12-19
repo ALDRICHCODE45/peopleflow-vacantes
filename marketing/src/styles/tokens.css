@@ -55,9 +55,21 @@
   --gutter: 32px;
 }
 
+/*
+ * Phones (odd/tasks/public-board-chrome.md S11, L27): the board's gutters are Tailwind's `px-5 sm:px-8` and its compact
+ * header is 0.375rem + a 3.125rem capsule, all in rem; the same here so both stay identical with large text (20 / 32 px
+ * and 56 px at the default 16 px). From 768 px the values above are unchanged.
+ */
+@media (max-width: 767.98px) {
+  :root {
+    --gutter: 2rem;
+    --header-height: 3.5rem;
+  }
+}
+
 @media (max-width: 639.98px) {
   :root {
-    --gutter: 20px;
+    --gutter: 1.25rem;
   }
 }
 
@@ -76,6 +88,10 @@
   --brand-decorative-strong: oklch(0.7 0.14 292.759);
   --status-success: oklch(0.78 0.14 155);
   --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, var(--border));
+  /* The app's selected tint (frontend globals.css `--brand-selected-bg` / `--brand-selected-fg` = `--primary-text`, dark):
+     the current row of the phone menu, as the board marks «Vacantes» (S11). */
+  --brand-selected-bg: color-mix(in oklab, var(--primary) 24%, var(--card));
+  --brand-selected-fg: var(--brand-decorative-strong);
 
   --pf-base: 12 9 18;
   --pf-surface: 21 18 31;
@@ -133,6 +149,8 @@
   /* system.md light `--primary-text` (= --primary): #9336ea on a 12 % brand tint is 4.38–4.46:1 at 10–11 px (T6e). */
   --primary-text: var(--primary);
   --pf-text-brand-small: var(--primary-text);
+  --brand-selected-bg: color-mix(in oklab, var(--primary) 10%, var(--card));
+  --brand-selected-fg: var(--primary-text);
   --pf-text-cyan: rgb(14 116 144);
   --pf-on-cyan: #155e75;
   --pf-on-green: #166534;

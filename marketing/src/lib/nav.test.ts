@@ -79,6 +79,34 @@ describe('buildNav', () => {
     },
   );
 
+  describe('phone menu (S11, L27 «Barra en sitio: Sí, en los dos»: the board\'s phone list)', () => {
+    const board = { key: 'board', label: 'Vacantes', href: `${APP}/vacantes`, current: false };
+    const talent = { key: 'talent', label: 'Deja tu CV', href: '/talento', note: 'Sin registro', current: false };
+    const employers = { key: 'employers', label: 'Para empresas', href: '/', chevron: true, current: false };
+
+    it('lists Vacantes · Deja tu CV · Para empresas, in the board\'s order, labels and notes', () => {
+      expect(buildNav(null, cfg).phone).toStrictEqual([board, talent, employers]);
+    });
+
+    it('on / marks «Para empresas» (the board marks «Vacantes» the same way)', () => {
+      expect(buildNav('empresas', cfg).phone).toStrictEqual([board, talent, { ...employers, current: true }]);
+    });
+
+    it('on /talento marks «Deja tu CV» (it links to /talento)', () => {
+      expect(buildNav('talento', cfg).phone).toStrictEqual([board, { ...talent, current: true }, employers]);
+    });
+
+    it('on /candidatos marks nothing: the page has no row of its own and «Vacantes» is the app, not this page', () => {
+      expect(buildNav('candidatos', cfg).phone.every((item) => !item.current)).toBe(true);
+    });
+
+    it('never marks «Vacantes» on the site (S8)', () => {
+      for (const page of ['empresas', 'candidatos', 'talento', null] as const) {
+        expect(buildNav(page, cfg).phone[0]).toStrictEqual(board);
+      }
+    });
+  });
+
   it('follows a custom app URL with a base path', () => {
     const nav = buildNav('empresas', { ...cfg, appUrl: 'http://localhost:3000/app' });
     expect(nav.cta.href).toBe('http://localhost:3000/app/empresa/registro');
