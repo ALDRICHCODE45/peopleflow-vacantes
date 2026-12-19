@@ -111,7 +111,7 @@ it("gives the draft preview a native dialog header and the shared detail without
 it("applies desktop filters live and keeps the phone sheet's batch actions in its pinned footer", async () => {
   render(<JobsNavigationIsland routeKey="/vacantes" query={{}}><p>Resultados</p></JobsNavigationIsland>);
   expect(screen.queryByRole("button", { name: "Aplicar filtros" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+  fireEvent.click(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: "Filtros" }));
   const sheet = await screen.findByRole("dialog", { name: "Filtros" });
   const apply = within(sheet).getByRole("button", { name: "Ver vacantes" });
   expect(apply.closest('[data-slot="sheet-footer"]')).toContainElement(within(sheet).getByRole("button", { name: "Limpiar" }));

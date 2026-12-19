@@ -67,8 +67,12 @@ function setup(query: JobsQuery = {}, extra: JobsQuery = {}) {
   const routeKey = buildJobsUrl({ ...query, ...extra });
   return render(<JobsNavigationIsland routeKey={routeKey} query={{ ...query, ...extra }} total={total}><ul aria-label="Listado de vacantes" /></JobsNavigationIsland>);
 }
+// S11 adds the phone chips row (md:hidden, also named «Ubicación», «Salario», «Filtros») to the same HTML; jsdom applies no
+// CSS, so these wide-viewport tests reach the desktop bar and the sticky strip's «Filtros» explicitly.
+const bar = () => within(screen.getByRole("toolbar", { name: "Filtros" }));
+const strip = () => within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!);
 async function openGroup(name: RegExp) {
-  fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(bar().getByRole("button", { name }));
   return within(await screen.findByRole("dialog"));
 }
 
@@ -98,9 +102,9 @@ describe("modality segmented control (single choice)", () => {
     fireEvent.keyDown(screen.getByRole("radio", { name: "Presencial" }), { key: "ArrowRight" });
     expect(push).toHaveBeenCalledWith("/vacantes?work_mode=hybrid", live);
   });
-  it("shows no separate «Modalidad: …» badge and no quick chips", () => {
+  it("shows no separate «Modalidad: …» badge; the quick chips are phone-only (S11)", () => {
     setup({ work_mode: ["remote"] });
-    expect(screen.queryByRole("group", { name: "Filtros rápidos" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Filtros rápidos" }).className.split(/\s+/)).toContain("md:hidden");
     expect(screen.queryByRole("button", { name: /Quitar filtro Modalidad/ })).toBeNull();
     expect(screen.queryByText(/Modalidad: Remoto/)).toBeNull();
   });
@@ -109,14 +113,14 @@ describe("modality segmented control (single choice)", () => {
 describe("group buttons and live panels", () => {
   it("shows the four groups with the count of active values in each", () => {
     setup({ state: ["09"], municipality: ["09002"], applicant_country: "MX", work_schedule: "part_time", salary_min: "20000", language: ["en"], seniority: ["junior", "senior"], years_of_experience: "2" });
-    expect(screen.getByRole("button", { name: "Ubicación, 3 activos" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Condiciones, 1 activo" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Salario, 1 activo" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Tu perfil, 4 activos" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Ubicación, 3 activos" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Condiciones, 1 activo" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Salario, 1 activo" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Tu perfil, 4 activos" })).toBeVisible();
   });
   it("names a group without values by its name only", () => {
     setup();
-    for (const name of ["Ubicación", "Condiciones", "Salario", "Tu perfil"]) expect(screen.getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+    for (const name of ["Ubicación", "Condiciones", "Salario", "Tu perfil"]) expect(bar().getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
   });
   it("opens a panel with the group's fields that applies each choice live (pagina reset, por_pagina kept)", async () => {
     setup({ work_mode: ["hybrid"] }, { pagina: "2", por_pagina: "50" });
@@ -165,7 +169,7 @@ describe("group buttons and live panels", () => {
   it("opens one panel at a time", async () => {
     setup();
     await openGroup(/^Salario/);
-    fireEvent.click(screen.getByRole("button", { name: "Condiciones" }));
+    fireEvent.click(bar().getByRole("button", { name: "Condiciones" }));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("dialog")).toHaveAccessibleName("Condiciones");
   });
@@ -349,7 +353,7 @@ describe("board hero «Side Rays»", () => {
   });
   it("paints the hero over the rays: the rays layer comes first and the hero's boxes are positioned", () => {
     // The rays are client-only (next/dynamic, ssr: false) and absolutely positioned; anything drawn over them is positioned.
-    expect(source).toMatch(/<BoardRays fadeFrom=\{heroTitleRef\} fadeTo=\{heroEndRef\} \/>/u);
+    expect(source).toMatch(/<BoardRays fadeFrom=\{heroTitleRef\} fadeTo=\{heroEndRef\} compactFadeTo=\{catalogEmpty \? undefined : chipsRef\} \/>/u);
     setup();
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.parentElement!.className).toMatch(/\brelative\b/);
@@ -378,7 +382,7 @@ describe("sort", () => {
 
 describe("phone sheet (batch)", () => {
   async function openSheet(name: string | RegExp = /^Filtros/) {
-    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(strip().getByRole("button", { name }));
     return within(await screen.findByRole("dialog", { name: "Filtros" }));
   }
   it("counts applied values on its trigger and uses the four groups as tabs", async () => {

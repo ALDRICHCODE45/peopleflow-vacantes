@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, SearchXIcon, type LucideIcon } from "lucide-react";
+import { Briefcase, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileTextIcon, SearchXIcon, type LucideIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StateCard } from "@/components/feedback/state-card";
 import { Spinner } from "@/components/ui/spinner";
@@ -8,6 +8,7 @@ import type { listJobs } from "../api/listJobs";
 import { buildJobsUrl, PAGE_KEYS, parseJobsQuery, selectedValues, type JobsQuery } from "../url";
 import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, SENIORITY_OPTIONS, WORK_MODE_OPTIONS, WORK_SCHEDULE_OPTIONS } from "../drafts/ui/draft-labels";
 import { jobsFirstPageQuery, jobsPageNumber, jobsPageUrl, jobsPagination, type JobsPaginationView } from "../pagination";
+import { CLEAR_ALL_FILTERS } from "./jobs-filter-groups";
 import { JobsLoadError } from "./jobs-load-error";
 import { JobsPagePosition, JobsPageResetNotice } from "./JobsPagePosition";
 import { JobsPerPageSelect } from "./JobsPerPageSelect";
@@ -68,14 +69,22 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
       const labels = "options" in dimension ? values.map(value => dimension.options.find(option => option.value === value)?.label).filter(Boolean) : [];
       return [`${dimension.subject}${labels.length ? ` ${labels.map(label => `«${label}»`).join(", ")}` : ""}`];
     }).join(" y ");
-    if (!active.q && !filters) return <StateCard icon={Briefcase} tone="empty" title="Todavía no hay vacantes publicadas"
-      description="Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow."
-      primaryAction={{ href: MARKETING_SITE_URL, label: "Ir al inicio" }}
-      // S6 / L14 Q3: without vacancies today, leave the CV in Talento PeopleFlow (no account) to be contacted later.
-      secondaryAction={{ href: TALENT_UPLOAD_URL, label: "Deja tu CV" }} />;
+    if (!active.q && !filters) return <>
+      <StateCard icon={Briefcase} tone="empty" title="Todavía no hay vacantes publicadas" className="max-md:hidden"
+        description="Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow."
+        primaryAction={{ href: MARKETING_SITE_URL, label: "Ir al inicio" }}
+        // S6 / L14 Q3: without vacancies today, leave the CV in Talento PeopleFlow (no account) to be contacted later.
+        secondaryAction={{ href: TALENT_UPLOAD_URL, label: "Deja tu CV" }} />
+      <PhoneEmptyCatalog />
+    </>;
     const description = `${active.q ? `No encontramos vacantes para «${active.q}»${filters ? ` con ${filters}` : ""}` : `No hay vacantes que coincidan con ${filters}`}. Limpia los filtros para consultar el catálogo.`;
+    // S11 (artboard 01 frame e): «Limpiar filtros» keeps the search and, like «Limpiar todo» in the applied row, clears every
+    // filter but never the order or the page size. With only a search there is no filter to clear: the full catalog.
+    const clearFilters = filters ? buildJobsUrl({ ...active, ...CLEAR_ALL_FILTERS }) : "/vacantes";
+    // S11 phones: 44 px actions and «Deja tu CV» after «Limpiar filtros»; from 768 px up the second action never shows.
     return <StateCard icon={SearchXIcon} tone="empty" title="Sin resultados" description={description}
-      primaryAction={{ href: "/vacantes", label: "Limpiar filtros" }} />;
+      className="max-md:[&_[data-slot=button]]:min-h-11 md:[&_[data-slot=empty-content]_a:nth-of-type(2)]:hidden"
+      primaryAction={{ href: clearFilters, label: "Limpiar filtros" }} secondaryAction={{ href: TALENT_UPLOAD_URL, label: "Deja tu CV" }} />;
   }
   const pagination = jobsPagination({ query, itemCount: result.data.items.length, nextCursor: result.data.next_cursor, total: result.data.total });
   return <>
@@ -88,6 +97,23 @@ function JobsResultsContent({ result, query }: { result: ListJobsResult; query: 
     {/* Always shown with results, like any table pager: a single page shows page 1 with every arrow disabled. */}
     <JobsPagination view={pagination} />
   </>;
+}
+
+/**
+ * S11 empty catalog below 768 px (artboard design/board-mobile/01 frame d): a one-line title, one support line and two
+ * 44 px actions, «Deja tu CV» first (the only thing a visitor can do today) and «Ir al inicio». No alerts: the product has
+ * none.
+ */
+function PhoneEmptyCatalog() {
+  return <section data-phone-state="" aria-labelledby="jobs-empty-phone" className="flex flex-col items-center gap-3 rounded-3xl bg-card px-5 py-7 text-center shadow-sm ring-1 ring-foreground/5 md:hidden dark:ring-foreground/10">
+    <span aria-hidden="true" className="grid size-10 place-items-center rounded-2xl bg-muted text-foreground"><Briefcase className="size-5" /></span>
+    <h2 id="jobs-empty-phone" className="font-heading text-xl font-semibold tracking-tight text-balance">Aún no hay vacantes</h2>
+    <p className="max-w-80 text-sm leading-relaxed text-muted-foreground">Deja tu CV sin registrarte y podrán contactarte cuando aparezca una vacante para tu perfil.</p>
+    <div className="mt-1 flex w-full flex-col gap-2">
+      <Link href={TALENT_UPLOAD_URL} className={cn(buttonVariants(), "min-h-11 w-full")}><FileTextIcon aria-hidden="true" data-icon="inline-start" />Deja tu CV</Link>
+      <Link href={MARKETING_SITE_URL} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full")}>Ir al inicio</Link>
+    </div>
+  </section>;
 }
 
 const pageSpinner = <Spinner aria-hidden="true" className="hidden group-aria-busy/page:block" />;

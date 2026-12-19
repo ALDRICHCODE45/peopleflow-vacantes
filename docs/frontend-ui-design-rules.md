@@ -1220,8 +1220,9 @@ en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta
     · Busca empleo ▾ (Buscar empleo → sitio `/candidatos`; Deja tu CV → `TALENT_UPLOAD_URL`, con sus
     descripciones) · **Vacantes** (actual: `aria-current="page"` en el listado, `"true"` en una
     vacante) … hueco de sesión · tema (icono 40 × 40).
-  - **Menos de 1280:** logo · tema · «Menú»; el panel lleva Para empresas, el grupo «Busca empleo»,
+  - **De 768 a 1279:** logo · tema · «Menú»; el panel lleva Para empresas, el grupo «Busca empleo»,
     Vacantes y, donde el sitio tiene «Ingresar», ese grupo o «Tu cuenta».
+  - **Menos de 768:** encabezado compacto y menú a pantalla completa (S11, sección 14.8).
   - Los desplegables del sitio son *disclosures* (botón + panel, no `role="menu"`): uno abierto a la
     vez, Escape cierra y devuelve el foco, un clic o el foco fuera los cierran. La cuenta es un menú
     (`DropdownMenu`), porque tiene acciones.
@@ -1244,6 +1245,7 @@ en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta
   van a `MARKETING_SITE_URL`; las de la app, relativas; Talento, a `TALENT_UPLOAD_URL` /
   `TALENT_PANEL_URL` (`lib/talent-site.ts`).
 - **Catálogo vacío:** «Ir al inicio» (→ sitio) y, en contorno, «Deja tu CV» (→ `TALENT_UPLOAD_URL`).
+  En teléfono, el estado propio de S11 (sección 14.8).
 - Los enlaces de sesión llevan `next` con la ruta actual, validada con `safeReturnTo`
   (`candidateAuthHref`); solo se aceptan rutas internas.
 - La ruta de navegación vive en el contenido, bajo la barra («← Vacantes / Detalle de la vacante»,
@@ -1300,6 +1302,69 @@ en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta
   postularse a vacantes.» / «Cerrar sesión y postularme como candidato» (cierra la sesión y abre el
   login de candidato con `next=/vacantes/<id>/postular`) / «Ir a mi panel de empresa». La barra
   móvil de postulación no aparece: la tarjeta lateral ya queda bajo el título.
+
+### 14.8 Bolsa en teléfono: «Compacto con marca» (menos de 768 px)
+
+odd/tasks/public-board-chrome.md S11 (L24–L27), artboard `design/board-mobile/01-compacto-con-marca.html`. **Solo
+bajo 768 px**: desde `md` la bolsa es la de 14.7 sin cambios (mismas cajas medidas a 768, 1024 y 1440). El HTML es el
+mismo para todo ancho y todo visitante (S7): lo de teléfono va con `max-md:` / `md:hidden` en el mismo marcado; solo el
+comportamiento que no existe en escritorio pregunta por el ancho (`usePhoneViewport`,
+`components/public-board/phone-viewport.ts`, `(max-width: 767.98px)`, siempre `false` en el servidor y al hidratar). Las
+medidas son `rem` (crecen con el texto grande de Android, 115 %).
+
+- **Encabezado compacto (56 px)** — `board-header.tsx`, espejo pendiente en el sitio de marketing (L27 «Barra en sitio:
+  Sí, en los dos»):
+  - `header`: `pt-1.5` (6 px) y el margen del sitio `px-5` (`sm:px-8`), así la cápsula conserva los bordes del contenido
+    (S8).
+  - Cápsula: `h-12.5` (50 px), `rounded-2xl` (16), `p-0.75` (3 px) y `pl-3` (12), borde `--border` 85 %, `--card` 94 %
+    con desenfoque (los mismos tokens de 14.7).
+  - Logo: 24 px de alto (`h-6`) dentro de un enlace de 44 px (`min-h-11`), al sitio.
+  - «≡ Menú»: botón de 44 px con icono de 18 px y la palabra «Menú» (`px-3`, `rounded-xl`, `text-sm font-medium`); el
+    tema sale de la barra y vive en el menú. Mismo botón para todos (el HTML no depende de la sesión).
+  - Del encabezado al `h1` quedan **36 px** (`pt-9` de `BOARD_MAIN`, el ritmo del sitio bajo 768, S8), el triple de
+    los 12 px del artboard (L26: «esta muy muy junto»), con el primer resultado todavía en y = 311 a 390 × 844.
+- **Menú a pantalla completa** (`board-phone-menu.tsx`): `role="dialog"` `aria-modal`, `fixed inset-0`,
+  `bg-background`; repite la fila del encabezado con «✕ Cerrar» en el lugar de «Menú» (foco inicial ahí). Bloquea el
+  desplazamiento (`overflow: hidden` en `html` y `body`, restaurado al cerrar), atrapa Tab (del último al primero y al
+  revés), Escape o «Cerrar» lo cierran y devuelven el foco a «Menú»; también se cierra al navegar o al pasar de 768.
+  Contenido, filas de 48 px (`min-h-12`, `rounded-xl`, `px-3`, icono de 18 px):
+  - Visitante: «Sitio» = Vacantes (actual) · Deja tu CV («Sin registro», → `/talento` del sitio) · Para empresas (›);
+    separador; fila «Ingresar» con «Candidato» y «Empresa» en contorno de 44 px; separador; fila «Tema» con el mismo
+    `ThemeToggle` de 44 px (icono y animación de S9).
+  - Con sesión: iniciales + nombre + «Cuenta de candidato/empresa», «Tu cuenta» con las filas de S1 + «Configuración»
+    (L11), separador, «Sitio» sin «Deja tu CV», tema y «Cerrar sesión» al final. Cuenta sin rol: «Completa tu cuenta».
+  - El panel de S6 (tarjetas con descripción) queda para 768–1279.
+- **Hero**: un `h1` de una línea a 390 («Encuentra tu próximo **trabajo.**», 24 px / 30, peso 650, tracking −0,03em),
+  sin rótulo ni subtítulo. Los rayos de S10 son un fondo de ≈ 200 px: a pleno detrás del encabezado y el título, se
+  apagan en la fila de chips (`BoardRays compactFadeTo`).
+- **Búsqueda**: la misma cápsula, 48 px (`rounded-[1.125rem]`, `--pf-shadow-float`). Al bajar la página, una vez pegada
+  arriba, la franja se oculta (`data-hidden`, `-translate-y-full`, 200 ms; sin transición con movimiento reducido) y al
+  subir regresa con la cápsula y «Filtros» (nada más: ni logo ni menú). Si el foco está dentro, no se oculta.
+- **Chips** (`JobsPhoneChips`): una sola fila que se desliza (`overflow-x-auto`, desvanecida a la derecha), chips de
+  44 px: «Filtros (n)» · Presencial · Híbrido · Remoto · Ubicación ▾ · Salario ▾. Modalidad de selección única sobre
+  `work_mode` (el mismo parámetro de hoy), sin «Todas»: ninguno presionado = todas; tocar el presionado lo quita.
+  Ubicación y Salario abren la hoja en su sección. Los chips abren la hoja con el estado de la isla, **no** como más
+  `SheetTrigger` (en la fila oculta en escritorio hacían saltar la página al aplicar un panel).
+- **Un solo conteo**: «N vacantes · Orden: Recientes ▾» en una línea; el conteo grande del hero y la línea «Página X de
+  Y · Mostrando…» quedan solo para lector de pantalla (esta última sigue siendo el destino del foco al cambiar de página).
+  Se conserva el único `role="status"` (sr-only).
+- **Hoja de filtros** (`JobsPhoneFiltersSheetContent`): casi completa, bajo el encabezado (`100dvh − 3.5rem`), modal de
+  Base UI (bloqueo, foco atrapado, Escape devuelve el foco al chip). Arriba los filtros aplicados del borrador
+  (removibles); luego «Ordenar», «Modalidad» y los cuatro grupos de siempre como secciones apiladas (sin pestañas);
+  pie fijo «Limpiar» (vacía filtros y modalidad del borrador; búsqueda y orden se quedan) + «Ver N vacantes». N es el
+  total de la lista mientras el borrador es lo aplicado; con cualquier cambio dice «Ver vacantes» (no hay lectura de
+  conteo en la API). Todo control dentro mide ≥ 44 px.
+- **Tarjeta compacta** (L27, `PublicVacancyCard`): título, empresa, una línea «ubicación · modalidad», salario y la fila
+  «Ver vacante» (44 px) + guardar o «Editar» del dueño (44 px); espaciado de 16 px. El resto (logo, condiciones,
+  extracto, datos secundarios, habilidades, beneficios, filtro de postulación) sigue en el HTML con `max-md:hidden`. Unos
+  252 px por tarjeta a 390.
+- **Estados**: catálogo vacío «Aún no hay vacantes» + una línea («Deja tu CV sin registrarte…») + «Deja tu CV»
+  (principal) + «Ir al inicio» (contorno), ambos de 44 px a lo ancho. Sin resultados con filtros: «Limpiar filtros» +
+  «Deja tu CV» (este último solo en teléfono), 44 px.
+- **Medidas** (`tests/e2e/public-board-mobile.spec.ts`): 390 × 844 → encabezado 0–56, `h1` 92–122, cápsula 138–186,
+  chips 203–247, conteo 255–299, primer resultado **y = 311**; 360 × 800 con texto al 115 % → `h1` en dos líneas,
+  primer resultado y = 392; sin desbordamiento horizontal, ningún objetivo < 44 px en pantalla, axe A/AA sin
+  violaciones (bolsa, menú y hoja; claro y oscuro).
 
 
 ## 15. Principios de jerarquía y composición

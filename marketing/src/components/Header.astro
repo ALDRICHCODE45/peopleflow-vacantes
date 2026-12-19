@@ -5,11 +5,16 @@
  * (1280 px) the capsule keeps logo, theme and a menu button that opens MobileMenu. Disclosures: scripts/disclosure.ts.
  * Width (S8): the capsule's outer edges are `.container`'s content edges at every breakpoint (tokens.css
  * `--content-width` / `--gutter`), the same box as the app's public board header.
+ * Phones (below 768 px, S11 + L27 «Barra en sitio: Sí, en los dos»): the board's compact header
+ * (frontend/src/components/public-board/board-header.tsx `max-md:` classes): 0.375rem + gutter, a 3.125rem capsule, the
+ * logo 1.5rem high in a 2.75rem link, the theme moved into the menu and «≡ Menú» opening PhoneMenu (full-screen dialog,
+ * scripts/phone-menu.ts) instead of the S6 panel, which stays for 768–1279. Sizes in rem: they grow with large text.
  */
 import { config } from '../config';
 import { buildNav, type ShellPage } from '../lib/nav';
 import Logo from './Logo.astro';
 import MobileMenu from './MobileMenu.astro';
+import PhoneMenu from './PhoneMenu.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
@@ -82,9 +87,23 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
         <path d="M6 6l12 12M18 6 6 18"></path>
       </svg>
     </button>
+
+    <!-- Phones: the board's «≡ Menú» (tabler menu-2, as the board's IconMenu2). -->
+    <button
+      type="button"
+      class="phone-menu-btn"
+      data-phone-menu-open
+      aria-expanded="false"
+      aria-controls="phone-menu"
+      aria-label="Menú"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"></path><path d="M4 12l16 0"></path><path d="M4 18l16 0"></path></svg>
+      Menú
+    </button>
   </div>
 
   <MobileMenu nav={nav} />
+  <PhoneMenu nav={nav} />
 </header>
 
 <script>
@@ -274,6 +293,67 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
   @media (min-width: 1280px) {
     .menu-btn {
       display: none;
+    }
+  }
+
+  /* The board's phone header button (board-header.tsx MENU_BUTTON below md; its icon is a fixed 18 px there too). */
+  .phone-menu-btn {
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 1px solid rgb(var(--pf-line));
+    border-radius: var(--radius-xl);
+    background: rgb(var(--pf-surface) / 0.4);
+    color: rgb(var(--pf-ink));
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    cursor: pointer;
+  }
+
+  .phone-menu-btn svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  /* S11 phones: the board's compact header, in rem. */
+  @media (max-width: 767.98px) {
+    .site-header {
+      padding: 0.375rem var(--gutter) 0;
+    }
+
+    .capsule {
+      height: 3.125rem;
+      min-height: 0;
+      gap: 0.25rem;
+      padding: 0.1875rem 0.1875rem 0.1875rem 0.75rem;
+      border-radius: var(--radius-2xl);
+      /* The board's shadow is mixed from --foreground (board-header.tsx CAPSULE). */
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--foreground) 4%, transparent),
+        0 10px 30px -24px color-mix(in srgb, var(--foreground) 70%, transparent);
+    }
+
+    .brand {
+      min-height: 2.75rem;
+      border-radius: var(--radius-lg);
+    }
+
+    .brand :global(.pf-logo img) {
+      height: 1.5rem;
+    }
+
+    .capsule :global(.theme),
+    .menu-btn,
+    :global(#mobile-menu) {
+      display: none !important;
+    }
+
+    .phone-menu-btn {
+      display: inline-flex;
     }
   }
 </style>

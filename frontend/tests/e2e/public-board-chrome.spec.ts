@@ -83,7 +83,8 @@ const logo = (page: Page) => bar(page).getByRole("link", { name: /^PeopleFlow/ }
 const siteNav = (page: Page) => bar(page).getByRole("navigation", { name: "Principal", exact: true });
 const slot = (page: Page) => page.locator("[data-pf-session-slot]");
 const phoneMenuButton = (page: Page) => bar(page).getByRole("button", { name: "Menú", exact: true });
-const phoneMenu = (page: Page) => bar(page).getByRole("navigation", { name: "Principal (móvil)" });
+// Below 768 px (S11) «Menú» opens the full-screen modal menu; S6's panel ("Principal (móvil)") stays for 768–1279.
+const phoneMenu = (page: Page) => page.getByRole("dialog", { name: "Menú" });
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const insideViewport = (locator: Locator) => locator.evaluate(node => { const box = node.getBoundingClientRect(); return box.left >= 0 && box.right <= window.innerWidth; });
 
@@ -130,22 +131,33 @@ async function expectMenu(page: Page, trigger: string, items: string[], shot?: s
   await expect(button).toBeFocused();
 }
 
-/** Phone: logo · theme · menu; the menu holds the site's items then `group` (Ingresar / Tu cuenta); Escape returns focus. */
+/**
+ * Phone (S11, below 768 px): logo · «Menú» (the theme lives in the menu). The menu is a full-screen modal dialog with the
+ * site's 48 px rows Vacantes · Buscar empleo · Deja tu CV · Para empresas (L28), then «Ingresar: Candidato / Empresa» (`group`) or the account
+ * rows (`Tu cuenta` + «Cerrar sesión»), and the theme; Escape returns focus to «Menú».
+ */
 async function expectPhoneMenu(page: Page, group: "Ingresar" | "Tu cuenta", groupItems: string[], shot?: string) {
   await expect(siteNav(page)).toBeHidden();
   await expect(slot(page)).toBeHidden();
+  await expect(bar(page).getByRole("button", { name: "Cambiar tema" })).toBeHidden();
   const button = phoneMenuButton(page);
   await button.click();
   const panel = phoneMenu(page);
   await expect(panel).toBeVisible();
-  await expect(panel.locator(":scope > a b, :scope > ul > li > a b")).toHaveText(["Para empresas", "Buscar empleo", "Deja tu CV", "Vacantes"]);
-  await expect(panel.locator(":scope > a[href=\"/vacantes\"]")).toHaveAttribute("aria-current", /page|true/);
-  await expect(panel.getByRole("list", { name: group })).toBeVisible();
-  await expect(panel.getByRole("list", { name: group }).locator("a, button")).toHaveText(groupItems);
+  await expect(panel).toHaveAttribute("aria-modal", "true");
+  const site = panel.getByRole("navigation", { name: "Sitio" });
+  await expect(site.getByRole("link")).toHaveText(group === "Ingresar" ? ["Vacantes", /^Buscar empleo/, /^Deja tu CV/, "Para empresas"] : ["Vacantes", "Para empresas"]);
+  await expect(site.getByRole("link", { name: "Vacantes" })).toHaveAttribute("aria-current", /page|true/);
+  if (group === "Ingresar") await expect(panel.getByRole("group", { name: "Ingresar" }).getByRole("link")).toHaveText(groupItems);
+  else {
+    await expect(panel.getByRole("navigation", { name: "Tu cuenta" }).getByRole("link")).toHaveText(groupItems.filter(item => item !== "Cerrar sesión"));
+    await expect(panel.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+  }
+  await expect(panel.getByRole("button", { name: "Cambiar tema" })).toBeVisible();
   expect(await insideViewport(panel)).toBe(true);
   expect(await noOverflow(page)).toBe(true);
   if (shot) await screenshot(page, shot);
-  await panel.getByRole("link", { name: /^Para empresas/ }).focus();
+  await site.getByRole("link", { name: "Para empresas" }).focus();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(button).toBeFocused();
@@ -372,7 +384,7 @@ test("S8: the capsule is exactly as wide as the content, and the gap under it is
   console.log(`[S8 geometry]\n${rows.join("\n")}`);
 });
 
-test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440, 390)", async ({ page, request }) => {
+test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440); «Deja tu CV» first on phones (390, S11)", async ({ page, request }) => {
   test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__visibility");
   // Hide every published vacancy of the fixture catalog, then restore them.
   const ids: string[] = [];
@@ -388,12 +400,18 @@ test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440, 390)"
     for (const [size, viewport] of [["1440", DESKTOP], ["390", PHONE]] as const) {
       await page.setViewportSize(viewport);
       await page.goto("/vacantes");
-      await expect(page.getByRole("heading", { name: "Todavía no hay vacantes publicadas" })).toBeVisible();
+      // S11: below 768 px «Aún no hay vacantes» with «Deja tu CV» first (primary) and «Ir al inicio» (outlined), 44 px.
+      await expect(page.getByRole("heading", { name: size === "1440" ? "Todavía no hay vacantes publicadas" : "Aún no hay vacantes" })).toBeVisible();
       await sessionResolved(page);
-      await expect(page.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", MARKETING);
+      await expect(page.getByRole("main").getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", MARKETING);
       const cv = page.getByRole("main").getByRole("link", { name: "Deja tu CV" });
       await expect(cv).toHaveAttribute("href", TALENT_UPLOAD);
-      await expect(cv).toHaveClass(/border-border/);
+      if (size === "1440") await expect(cv).toHaveClass(/border-border/);
+      else {
+        await expect(cv).toHaveClass(/bg-primary/);
+        await expect(page.getByRole("main").getByRole("link")).toHaveText(["Deja tu CV", "Ir al inicio"]);
+        for (const link of await page.getByRole("main").getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
       expect(await noOverflow(page)).toBe(true);
       await screenshot(page, `${size}-empty-state`);
     }
@@ -728,13 +746,15 @@ test("S10 hero: unboxed display hero over the rays; the rays change no box, titl
       const eyebrow = getComputedStyle(h1.closest("section")!.querySelector("p")!);
       return { size: style.fontSize, weight: style.fontWeight, accent: accent.color, brand: getComputedStyle(document.documentElement).getPropertyValue("--pf-text-brand").trim(), eyebrowFont: eyebrow.fontFamily, eyebrowCase: eyebrow.textTransform };
     });
-    expect(type.size).toBe(viewport === DESKTOP ? "64px" : "40px");
+    // S11: one 24 px line on phones (no eyebrow, no subtitle).
+    expect(type.size).toBe(viewport === DESKTOP ? "64px" : "24px");
     expect(type.weight).toBe("650");
     // Dark theme: the site's --pf-text-brand (marketing tokens.css), rgb(192 132 252) (a production build minifies it to hex).
     expect(type.brand).toMatch(/^(rgb\(192 132 252\)|#c084fc)$/i);
     expect(type.accent).toBe("rgb(192, 132, 252)");
     expect(type.eyebrowFont).toMatch(/mono/i);
     expect(type.eyebrowCase).toBe("uppercase");
+    if (viewport !== DESKTOP) await expect(page.locator("section[aria-labelledby=jobs-title]").getByText("Bolsa de trabajo")).toBeHidden();
 
     // The layer: from the page's top-left across the viewport, absolutely positioned, decorative, faded before the filters.
     const layer = await rays(page).evaluate(node => {
@@ -746,8 +766,9 @@ test("S10 hero: unboxed display hero over the rays; the rays change no box, titl
     });
     expect(layer).toMatchObject({ x: 0, y: 0, width: layer.viewport, position: "absolute", pointer: "none", hidden: "true" });
     expect(layer.mask).toMatch(/linear-gradient/);
-    // Clipped (and fully faded) above the filter row.
-    expect(layer.height).toBeLessThanOrEqual(layer.toolbarTop);
+    // Clipped (and fully faded) above the filter row; on phones (S11) at the chips row, a ≈ 200 px backdrop.
+    if (viewport === DESKTOP) expect(layer.height).toBeLessThanOrEqual(layer.toolbarTop);
+    else expect(layer.height).toBeLessThanOrEqual(await page.getByRole("group", { name: "Filtros rápidos" }).evaluate(node => Math.round(node.getBoundingClientRect().bottom + window.scrollY)));
 
     // No layout shift from the effect: every box is the same with the layer taken out of rendering.
     const withRays = await heroBoxes(page);
@@ -767,7 +788,7 @@ test("S10 hero: unboxed display hero over the rays; the rays change no box, titl
       const form = document.querySelector('form[role="search"]')!;
       return { eyebrow: box(document.querySelector("#jobs-title")!.closest("section")!.querySelector("p")!), h1: box(document.querySelector("#jobs-title")!), strip: box(form.parentElement!), form: box(form), capsule: box(document.querySelector("[data-pf-board-capsule]")!) };
     });
-    expect(Math.abs(columns.eyebrow[0] - gutter)).toBeLessThanOrEqual(1);
+    if (viewport === DESKTOP) expect(Math.abs(columns.eyebrow[0] - gutter)).toBeLessThanOrEqual(1);
     expect(Math.abs(columns.h1[0] - gutter)).toBeLessThanOrEqual(1);
     expect(columns.h1[1]).toBeLessThanOrEqual(width - gutter + 1);
     expect(Math.abs(columns.capsule[0] - gutter)).toBeLessThanOrEqual(1);
@@ -781,7 +802,9 @@ test("S10 hero: unboxed display hero over the rays; the rays change no box, titl
       await page.mouse.wheel(0, 900);
       await expect.poll(() => page.locator('form[role="search"]').evaluate(form => form.parentElement!.hasAttribute("data-stuck"))).toBe(true);
       expect(await page.locator('form[role="search"]').evaluate(form => getComputedStyle(form.parentElement!).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-      expect(await page.locator('form[role="search"]').evaluate(form => Math.round(form.parentElement!.getBoundingClientRect().top))).toBe(0);
+      // S11: it hides while scrolling down and comes back at the top going up (public-board-mobile.spec.ts).
+      await page.mouse.wheel(0, -100);
+      await expect.poll(() => page.locator('form[role="search"]').evaluate(form => Math.round(form.parentElement!.getBoundingClientRect().top))).toBe(0);
     }
     report[size] = { rows, boxes: withRays, layer };
     await context.close();

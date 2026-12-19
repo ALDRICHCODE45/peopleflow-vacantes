@@ -68,7 +68,8 @@ describe("/vacantes v2 page", () => {
     const group = screen.getByRole("radiogroup", { name: "Modalidad" });
     expect(within(group).getAllByRole("radio").map(radio => radio.textContent)).toEqual(["Todas", "Presencial", "Híbrido", "Remoto"]);
     expect(within(group).getByRole("radio", { name: "Todas" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByRole("group", { name: "Filtros rápidos" })).toBeNull();
+    // S11: the quick chips exist for phones only (md:hidden).
+    expect(screen.getByRole("group", { name: "Filtros rápidos" }).className.split(/\s+/)).toContain("md:hidden");
   });
   it("commits «Presencial» as the onsite modality, keeping the scroll", () => {
     render(<JobsNavigationIsland routeKey="/vacantes" query={{}}>{vacancyList}</JobsNavigationIsland>);
@@ -278,7 +279,7 @@ describe("/vacantes synchronous boundaries", () => {
     const routeKey = "/vacantes?q=Go&pagina=4&por_pagina=10";
     render(<JobsNavigationIsland routeKey={routeKey} query={{ q: "Go", pagina: "4", por_pagina: "10" }}>{vacancyList}</JobsNavigationIsland>);
     // Page state and the search are not sheet filters: no count.
-    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+    expect(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: "Filtros" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Modalidad" })).getByRole("radio", { name: "Remoto" }));
     expect(push).toHaveBeenCalledWith("/vacantes?q=Go&work_mode=remote&por_pagina=10", { scroll: false });
   });
@@ -295,7 +296,7 @@ describe("/vacantes synchronous boundaries", () => {
     render(<JobsNavigationIsland routeKey="/vacantes?q=Go&sort=salary_desc&pagina=3" query={{ q: "Go", sort: "salary_desc", pagina: "3" }} total={{ count: 12, capped: false }}>{vacancyList}</JobsNavigationIsland>);
     expect(screen.getByRole("combobox", { name: "Ordenar vacantes" })).toHaveTextContent("Mayor salario");
     expect(screen.getByRole("radio", { name: "Todas" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("button", { name: "Filtros" })).toBeVisible();
+    expect(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: "Filtros" })).toBeVisible();
   });
   it("hides the sort control when the response carries no total (a backend without sort), even with ?sort= in the URL", () => {
     render(<JobsNavigationIsland routeKey="/vacantes?sort=salary_desc" query={{ sort: "salary_desc" }}>{vacancyList}</JobsNavigationIsland>);

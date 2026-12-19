@@ -13,6 +13,68 @@ import { TALENT_UPLOAD_URL } from "@/lib/talent-site";
 const listOf = (items: PublicJobItem[]) => ({ ok: true as const, data: { items, next_cursor: null } });
 afterEach(cleanup);
 
+// odd/tasks/public-board-chrome.md S11 (artboard design/board-mobile/01 frames d/e): below 768 px the empty catalog is
+// «Aún no hay vacantes» + one support line + «Deja tu CV» (primary) + «Ir al inicio»; no results with filters keeps
+// «Limpiar filtros» and adds «Deja tu CV». Every action 44 px. From 768 px up the states are unchanged.
+describe("S11 phone states", () => {
+  const tokens = (node: Element) => node.className.split(/\s+/);
+  it("empty catalog: one-line title, one support line, «Deja tu CV» (primary) then «Ir al inicio»", () => {
+    const { container } = render(<JobsResults result={listOf([])} query={{}} />);
+    const phone = container.querySelector<HTMLElement>("[data-phone-state]")!;
+    expect(tokens(phone)).toContain("md:hidden");
+    const view = within(phone);
+    expect(view.getByRole("heading", { level: 2 })).toHaveTextContent(/^Aún no hay vacantes$/u);
+    expect(phone.querySelectorAll("p")).toHaveLength(1);
+    expect(view.getByText("Deja tu CV sin registrarte y podrán contactarte cuando aparezca una vacante para tu perfil.")).toBeVisible();
+    const links = view.getAllByRole("link");
+    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Deja tu CV", TALENT_UPLOAD_URL], ["Ir al inicio", MARKETING_SITE_URL]]);
+    expect(links[0]).toHaveClass("bg-primary");
+    expect(links[1]).toHaveClass("border-border");
+    for (const link of links) expect(tokens(link)).toEqual(expect.arrayContaining(["min-h-11", "w-full"]));
+  });
+  it("no results with filters: «Limpiar filtros» and, on phones only, «Deja tu CV»; 44 px actions", () => {
+    const { container } = render(<JobsResults result={listOf([])} query={{ q: "react", work_mode: "remote" }} />);
+    expect(container.querySelector("[data-phone-state]")).toBeNull();
+    const card = container.querySelector<HTMLElement>('[data-slot="card"]')!;
+    expect(tokens(card)).toContain("max-md:[&_[data-slot=button]]:min-h-11");
+    const links = within(card).getAllByRole("link");
+    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Limpiar filtros", "/vacantes?q=react"], ["Deja tu CV", TALENT_UPLOAD_URL]]);
+    // The phone-only extra action never shows from 768 px up (the card is otherwise S6's).
+    expect(tokens(card)).toContain("md:[&_[data-slot=empty-content]_a:nth-of-type(2)]:hidden");
+  });
+  // Artboard 01 frame e note: «Limpiar filtros» keeps the search; like «Limpiar todo» in the applied row it clears every
+  // filter (modality included) and keeps the search, the order and the page size.
+  const clearHref = (query: Parameters<typeof JobsResults>[0]["query"]) => {
+    render(<JobsResults result={listOf([])} query={query} />);
+    const href = screen.getByRole("link", { name: "Limpiar filtros" }).getAttribute("href");
+    cleanup();
+    return href;
+  };
+  it("«Limpiar filtros» keeps the search, the order and the page size and clears every filter", () => {
+    expect(clearHref({
+      q: "montacargas", state: ["31"], municipality: ["31050"], work_mode: ["onsite"], applicant_country: "MX", work_schedule: "full_time",
+      contract_type: "indefinite", professional_area: "engineering", salary_min: "1000", salary_currency: "USD", salary_period: "monthly",
+      salary_basis: "gross", language: ["en"], seniority: ["senior"], years_of_experience: "3", education_level: "bachelor", sort: "salary_desc", por_pagina: "50",
+    })).toBe("/vacantes?q=montacargas&sort=salary_desc&por_pagina=50");
+    expect(clearHref({ q: "react", work_mode: "remote" })).toBe("/vacantes?q=react");
+  });
+  it("without a search, or with only a search (no filter to clear), «Limpiar filtros» goes to the full catalog", () => {
+    expect(clearHref({ state: ["19"], seniority: ["senior"] })).toBe("/vacantes");
+    expect(clearHref({ work_mode: "remote", sort: "salary_asc" })).toBe("/vacantes?sort=salary_asc");
+    expect(clearHref({ q: "react" })).toBe("/vacantes");
+  });
+});
+
+describe("S11 one count on phones", () => {
+  it("the page position line («Página X de Y · Mostrando…») is screen-reader-only below 768 px, still the focus target", () => {
+    const items = Array.from({ length: 20 }, (_, index) => listItem({ ...vacancyDetail, id: `${vacancyDetail.id.slice(0, -2)}${String(index).padStart(2, "0")}` }));
+    const { container } = render(<JobsResults result={{ ok: true as const, data: { items, next_cursor: null, total: { count: 76, capped: false } } }} query={{}} />);
+    const line = container.querySelector<HTMLElement>("[data-jobs-position]")!;
+    expect(line.className.split(/\s+/)).toContain("max-md:sr-only");
+    expect(line).toHaveAttribute("tabindex", "-1");
+  });
+});
+
 describe("JobsResults v2 composition", () => {
   it("keeps wire order and delegates both sources to the same public card", () => {
     const { container } = render(<JobsResults result={listOf([listItem(vacancyDetail), listItem(legacyDetail)])} query={{}} />);
@@ -51,7 +113,11 @@ describe("JobsResults v2 composition", () => {
     expect(screen.queryByRole("list", { name: "Listado de vacantes" })).toBeNull();
   });
   it.each([{}, { q: "   ", work_mode: [] }])("distinguishes a truly empty catalog: %j", query => {
-    const { container } = render(<JobsResults result={listOf([])} query={query} />);
+    const { container: page } = render(<JobsResults result={listOf([])} query={query} />);
+    // S11 adds a phone-only state (md:hidden) to the same HTML; this is the one from 768 px up.
+    const container = page.querySelector<HTMLElement>('[data-slot="card"]')!;
+    expect(container.className.split(/\s+/)).toContain("max-md:hidden");
+    const screen = within(container);
     expect(screen.getByRole("heading", { name: "Todavía no hay vacantes publicadas", level: 2 })).toBeVisible();
     expect(screen.getByText("Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
@@ -60,7 +126,7 @@ describe("JobsResults v2 composition", () => {
     expect(cv).toHaveAttribute("href", TALENT_UPLOAD_URL);
     expect(cv).toHaveClass("border-border");
     expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["Ir al inicio", "Deja tu CV"]);
-    expect(screen.queryByRole("link", { name: /filtros/i })).toBeNull();
+    expect(within(page).queryByRole("link", { name: /filtros/i })).toBeNull();
     expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
     expect(container.querySelector('.lucide-briefcase')).not.toBeNull();
   });
@@ -68,7 +134,8 @@ describe("JobsResults v2 composition", () => {
     render(<JobsResults result={listOf([])} query={{ q, work_mode: "remote" }} />);
     expect(screen.getByRole("heading", { name: "Sin resultados", level: 2 })).toBeVisible();
     expect(screen.getByText(q ? "No encontramos vacantes para «Diseño» con la modalidad «Remoto». Limpia los filtros para consultar el catálogo." : "No hay vacantes que coincidan con la modalidad «Remoto». Limpia los filtros para consultar el catálogo.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Limpiar filtros" })).toHaveAttribute("href", "/vacantes");
+    // S11: the search stays; only the filters go.
+    expect(screen.getByRole("link", { name: "Limpiar filtros" })).toHaveAttribute("href", q ? "/vacantes?q=Dise%C3%B1o" : "/vacantes");
   });
   it.each([{}, { q: "Diseño", work_mode: "remote", state: ["09", "14"] }])("recovers a page past the end without a total, without claiming catalog emptiness: %j", filters => {
     const { container } = render(<JobsResults result={listOf([])} query={{ ...filters, pagina: "3", por_pagina: "50" }} />);

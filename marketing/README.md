@@ -66,12 +66,14 @@ src/
   lib/nav.ts           header/footer model per page: links, current path, CTA, legal (tested)
   scripts/disclosure.ts  vanilla disclosure buttons: aria-expanded, Escape returns focus, click/focus outside (tested)
   scripts/theme.ts     theme toggle + inline boot script, both keep <meta name="theme-color"> in step (tested)
+  scripts/phone-menu.ts  full-screen phone menu (< 768 px): scroll lock, «Cerrar» focused, Tab trap, Escape (tested)
   scripts/aurora/      hero aurora: core.ts (pure parts, tested), gl.ts (WebGL), mount.ts (DOM wiring, tested)
   layouts/BaseLayout.astro  <html lang="es-MX">, meta/OG (+ og:image), font preload, theme boot, skip link, header, footer
   lib/stage.ts         shared shapes for node visuals (stage, stepper, closing track)
   lib/jobs.ts          build-time «Vacantes abiertas» fetch, decode and card formatters (tested, fixture in lib/__fixtures__)
   lib/copy.test.ts     copy guards on the page sources (L14, L16, L22)
   components/          Header, MobileMenu, Footer, Logo, ThemeToggle (T6a)
+    PhoneMenu          below 768 px: the app board's compact header and full-screen menu (S11, L27), mirrored in rem
     PageHero           per-page hero: aurora slot, copy, CTAs, `fine`/`alt`/`stage`/`stats` slots
     Aurora             hero: still WebP + WebGL aurora (see «Aurora» below); sections: two CSS gradient layers
     PipelineStage      580×420 node stage (desktop) + vertical stepper (< 768 px)

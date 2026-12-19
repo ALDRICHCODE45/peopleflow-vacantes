@@ -200,3 +200,38 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
 - **L23** (user, after reviewing S10 on a local dev server) «Bien, si, me gusta la verdad.» Full suite 14493 passed / 2 skipped,
   typecheck 0, lint 0 errors; chrome e2e 15/15, cache e2e 7/7 (prod build). Open: the 30 fps cap is unit-proven only (no GPU in
   the e2e browser) — check on staging with a real GPU.
+- **L24** (user, 2026-12-18, on a phone after #47) «La vdd me gusta el resultado, lo unico es que estoy viendo la version
+  mobile.. y la vdd es que no me convence del todo, investiga los patrones de ux/ui mas utilizados para este tipo de
+  situaciones, recuerda que al final de cuentas la mayoria ingresa desde un celular». Research
+  `design/board-mobile/research.md`: at 390×844 the first result starts at y=508 (60 % of the viewport) vs 262–305 on Indeed,
+  OCC, Computrabajo, Glassdoor; count shown twice; modality segment 40 px tall and overflowing with large text (115 %, 360 px);
+  menu panel non-modal (page scrolls behind) with heavy cards; empty-state CTAs 40 px. Directions: 1 «Compacto con marca»
+  (recommended), 2 «Utilidad pura», 3 «Búsqueda a pantalla completa». Desktop unchanged.
+- **L25** (parent) artboards `design/board-mobile/` 01 «Compacto con marca» (first result y 284 at 390; 361 at 360 + 115 % text),
+  02 «Utilidad pura» (270 / 315), 03 «Búsqueda a pantalla completa» (292 / 386); today 508 / 569. All targets ≥ 44 px, no
+  overflow at 360 with 115 % text, axe 0. Open for the user: today's vacancy card is ~500 px tall on phones (a compact phone card
+  is a possible follow-up); compact 56 px header only on the board vs marketing.
+- **L26** (user) «Si, esta bien, la primera opcion, pero hay muy poco espacio entre el navbar y el texto "Encuentra tu proximo
+  trabajo" hay que darle mas por favor, esta muy muy junto.»
+- **S11 Mobile board «Compacto con marca»** (L24–L26). Below 768 px only (desktop unchanged), `/vacantes` follows
+  `design/board-mobile/01-compacto-con-marca.html`: compact header; Side Rays as a ≈200 px backdrop; one-line h1 «Encuentra tu
+  próximo trabajo.» (no eyebrow/subtitle on phones) with MORE space between the header and the h1 than the artboard (L26: clearly
+  separated, not cramped); 48 px search capsule; horizontally scrolling 44 px chips «Filtros (n)» · Presencial · Híbrido · Remoto
+  · Ubicación · Salario (no «Todas»; modality single-select chips); one line «N vacantes · Orden: Recientes»; first result ≤ ~320
+  px at 390×844 after the added space; the sticky bar hides on scroll-down and only the search capsule + «Filtros» reappear on
+  scroll-up; filters in a near-full sheet with applied-filter chips, «Ordenar», «Modalidad» and a fixed «Limpiar» + «Ver N
+  vacantes»; menu full-screen with scroll lock, 48 px list (Vacantes · Deja tu CV · Para empresas), one row «Ingresar: Candidato /
+  Empresa», theme inside the menu; empty catalog: «Aún no hay vacantes», one support line, «Deja tu CV» (primary) + «Ir al
+  inicio», 44 px; no results with filters: «Limpiar filtros» + «Deja tu CV». One count only; every target ≥ 44 px; no horizontal
+  overflow at 360 px with 115 % text; S7 cache rules (viewer-independent HTML) and S6/S8 rules stay.
+- **L27** (user, ask) «Tarjeta móvil: Sí, compacta en celular» (title, company, location · modality, salary, «Ver vacante»; ~3
+  per screen; desktop card unchanged). «Barra en sitio: Sí, en los dos» (the compact 56 px mobile header and the full-screen
+  simple-list menu apply to the marketing site's phones too, so both stay identical).
+- **L28** (user) «respondiendo a tu pregunta, si, hay que agregarll.» — the phone menu on both sites adds «Buscar empleo» («Con
+  registro», → the site's /candidatos) between «Vacantes» and «Deja tu CV»; hidden for signed-in people like «Deja tu CV»;
+  current on /candidatos on the marketing site.
+- **L29** (parent) S11 integrated on feat/board-mobile (board + marketing phone header/menu, L28 «Buscar empleo», «Limpiar
+  filtros» keeps the search, board e2e debt fixed: vacantes + a11y 64/64 four runs, phone menu closes on any link). Independent
+  verify PASS 5/5. Full suite 14530 passed / 2 skipped, typecheck 0, lint 0 errors; marketing 232 tests, check 0; board chrome
+  + mobile e2e 22/22. Follow-up to decide: a failed list read shows the route error page (500, keeps the CDN copy) instead of
+  the search controls.
