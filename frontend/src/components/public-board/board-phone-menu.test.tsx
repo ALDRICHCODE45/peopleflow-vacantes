@@ -78,7 +78,7 @@ describe("S11 compact phone header (below 768 px)", () => {
 });
 
 describe("S11 full-screen phone menu", () => {
-  it("visitor: a modal dialog with Vacantes · Deja tu CV · Para empresas (48 px rows), «Ingresar: Candidato / Empresa» and the theme", () => {
+  it("visitor: a modal dialog with Vacantes · Buscar empleo · Deja tu CV · Para empresas (48 px rows), «Ingresar: Candidato / Empresa» and the theme", () => {
     viewer.status = "unauthenticated";
     render(<PublicBoardHeader />);
     const dialog = openMenu();
@@ -91,13 +91,14 @@ describe("S11 full-screen phone menu", () => {
     // S6's panel stays for 768–1279 only.
     expect(within(banner()).queryByRole("navigation", { name: "Principal (móvil)" })).toBeNull();
     const site = within(dialog).getByRole("navigation", { name: "Sitio" });
-    expect(names(site, "link")).toEqual(["Vacantes", "Deja tu CVSin registro", "Para empresas"]);
-    const [vacantes, cv, employers] = within(site).getAllByRole("link");
+    expect(names(site, "link")).toEqual(["Vacantes", "Buscar empleoCon registro", "Deja tu CVSin registro", "Para empresas"]);
+    const [vacantes, jobs, cv, employers] = within(site).getAllByRole("link");
     expect(vacantes).toHaveAttribute("href", "/vacantes");
     expect(vacantes).toHaveAttribute("aria-current", "page");
+    expect(jobs).toHaveAttribute("href", siteHref("candidatos"));
     expect(cv).toHaveAttribute("href", siteHref("talento"));
     expect(employers).toHaveAttribute("href", MARKETING_SITE_URL);
-    for (const row of [vacantes, cv, employers]) expect(row.className.split(/\s+/)).toContain("min-h-12");
+    for (const row of [vacantes, jobs, cv, employers]) expect(row.className.split(/\s+/)).toContain("min-h-12");
     const signIn = within(dialog).getByRole("group", { name: "Ingresar" });
     expect(names(signIn, "link")).toEqual(["Candidato", "Empresa"]);
     expect(within(signIn).getByRole("link", { name: "Candidato" })).toHaveAttribute("href", "/candidato/login?next=%2Fvacantes%3Fq%3DGo");
@@ -107,7 +108,7 @@ describe("S11 full-screen phone menu", () => {
     expect(theme.className.split(/\s+/)).toContain("size-11");
     expect(within(dialog).getByText("Tema")).toBeVisible();
     // The old cards and descriptions are gone from the phone menu.
-    expect(dialog).not.toHaveTextContent(/Publica vacantes y gestiona tu pipeline|Buscar empleo/);
+    expect(dialog).not.toHaveTextContent(/Publica vacantes y gestiona tu pipeline|regístrate y postúlate/);
   });
 
   it("locks the page scroll while open and restores it on close", () => {
@@ -194,7 +195,7 @@ describe("S11 full-screen phone menu", () => {
   it("loading: the site rows are there and the account row waits with a status", () => {
     render(<PublicBoardHeader />);
     const dialog = openMenu();
-    expect(names(within(dialog).getByRole("navigation", { name: "Sitio" }), "link")).toEqual(["Vacantes", "Deja tu CVSin registro", "Para empresas"]);
+    expect(names(within(dialog).getByRole("navigation", { name: "Sitio" }), "link")).toEqual(["Vacantes", "Buscar empleoCon registro", "Deja tu CVSin registro", "Para empresas"]);
     expect(within(dialog).getByRole("status")).toHaveTextContent("Cargando tu sesión");
   });
 

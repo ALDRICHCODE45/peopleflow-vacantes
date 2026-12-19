@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { IconBuilding, IconChevronRight, IconFileCv, IconLogout, IconSearch, IconX } from "@tabler/icons-react";
+import { IconBriefcase, IconBuilding, IconChevronRight, IconFileCv, IconLogout, IconSearch, IconX } from "@tabler/icons-react";
 import { PeopleFlowLogo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -17,7 +17,7 @@ import { BOARD_NAV } from "./board-nav";
  * design/board-mobile/01-compacto-con-marca.html frames i/j). Below 768 px only: a modal dialog over the whole viewport
  * that repeats the compact header row (logo · «Cerrar» in the place of «Menú»), locks the page scroll, keeps Tab inside
  * and closes on Escape or «Cerrar» (the header returns focus to «Menú»). Contents, 48 px rows: the site's
- * Vacantes · Deja tu CV · Para empresas, one row «Ingresar: Candidato / Empresa» (visitor) or the account rows (signed in,
+ * Vacantes · Buscar empleo · Deja tu CV · Para empresas (L28), one row «Ingresar: Candidato / Empresa» (visitor) or the account rows (signed in,
  * S1 + L11 «Configuración», then «Cerrar sesión»), and the theme control. The same structure is mirrored by the marketing
  * site's phone menu (L27 «Barra en sitio: Sí, en los dos»).
  */
@@ -94,6 +94,9 @@ export function PhoneMenu({ onClose, current, account }: { onClose: () => void; 
 
       <nav aria-label="Sitio" className="grid px-3 py-2">
         <Link href={BOARD_NAV.board.href} aria-current={current} className={ROW}><IconSearch aria-hidden="true" />{BOARD_NAV.board.label}</Link>
+        {!signedIn && <a href={BOARD_NAV.jobs.options[0].href} className={ROW}>
+          <IconBriefcase aria-hidden="true" />{BOARD_NAV.jobs.options[0].title}<small className="ml-auto text-sm font-normal text-muted-foreground">Con registro</small>
+        </a>}
         {!signedIn && <a href={BOARD_NAV.jobs.options[1].href} className={ROW}>
           <IconFileCv aria-hidden="true" />{BOARD_NAV.jobs.options[1].title}<small className="ml-auto text-sm font-normal text-muted-foreground">Sin registro</small>
         </a>}

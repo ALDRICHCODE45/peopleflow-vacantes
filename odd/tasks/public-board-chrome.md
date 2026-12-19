@@ -227,3 +227,6 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
 - **L27** (user, ask) «Tarjeta móvil: Sí, compacta en celular» (title, company, location · modality, salary, «Ver vacante»; ~3
   per screen; desktop card unchanged). «Barra en sitio: Sí, en los dos» (the compact 56 px mobile header and the full-screen
   simple-list menu apply to the marketing site's phones too, so both stay identical).
+- **L28** (user) «respondiendo a tu pregunta, si, hay que agregarll.» — the phone menu on both sites adds «Buscar empleo» («Con
+  registro», → the site's /candidatos) between «Vacantes» and «Deja tu CV»; hidden for signed-in people like «Deja tu CV»;
+  current on /candidatos on the marketing site.
