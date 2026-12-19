@@ -43,3 +43,4 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **L3** (parent) T2 done: `design/ui-audit/copy/market-numbers.md` — no independent ATS-impact number exists; shortlist of
   5 sourced market figures (OCC 2025 10 días / 5 días, ManpowerGroup 70 %, SHRM 44 días EE. UU., Talent Board 34 %) and
   the rule «never claim PeopleFlow achieved it».
+- **L4** (parent) T1 done: `design/ui-audit/copy/feature-inventory.md` (real features per audience, claims table).
