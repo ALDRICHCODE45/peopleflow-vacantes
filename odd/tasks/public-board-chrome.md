@@ -230,3 +230,8 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
 - **L28** (user) «respondiendo a tu pregunta, si, hay que agregarll.» — the phone menu on both sites adds «Buscar empleo» («Con
   registro», → the site's /candidatos) between «Vacantes» and «Deja tu CV»; hidden for signed-in people like «Deja tu CV»;
   current on /candidatos on the marketing site.
+- **L29** (parent) S11 integrated on feat/board-mobile (board + marketing phone header/menu, L28 «Buscar empleo», «Limpiar
+  filtros» keeps the search, board e2e debt fixed: vacantes + a11y 64/64 four runs, phone menu closes on any link). Independent
+  verify PASS 5/5. Full suite 14530 passed / 2 skipped, typecheck 0, lint 0 errors; marketing 232 tests, check 0; board chrome
+  + mobile e2e 22/22. Follow-up to decide: a failed list read shows the route error page (500, keeps the CDN copy) instead of
+  the search controls.
