@@ -1,0 +1,42 @@
+# UI audit fixes (unslop + unslop-anything)
+
+Apply the user's decisions on the combined audit `design/ui-audit/README.md` (reports in design/ui-audit/unslop and
+design/ui-audit/unslop-anything): honest selling copy on the two vacancy landings, one visual block (Geist, one violet),
+candidate auth in brand violet, compact desktop card, a better «Racha», then the usability fixes.
+
+## Specs
+
+- **S1 Honest copy on the vacancy landings** (L1, L2): marketing `/` (empresas) and `/candidatos` only (`/talento` stays).
+  Every claim must be real and sell what the system offers today; remove AI («No hay ia, lo sacamos»): «Screening con IA»,
+  «scoring automático», «La IA filtra y ordena» and any equivalent go. Claims checked against the feature inventory.
+- **S2 Market numbers with sources** (L1, L2): the «−68 %» goes; the stats strip uses market figures with a visible source
+  (publisher, year), phrased so they don't imply PeopleFlow achieved them; PeopleFlow's own number later, once measured.
+- **S3 One visual block** (L1): the app uses Geist (as the marketing site) and one brand violet shared by site and app.
+- **S4 Candidate auth in brand violet** (L1): cyan in candidate login/registro becomes the brand violet.
+- **S5 Dashboards** (L1): greetings stay; «Racha» is redesigned into something with a real benefit for the user.
+- **S6 Compact desktop vacancy card** (L1, L2): ~180 px with title, company, location · modality, salary, 3 skills, date and
+  «Ver vacante»; description only on the detail. Design on canvas first, user validates on the dev server.
+- **S7 Usability fixes from the audit**: #3–#9 and #16–#25 of design/ui-audit/README.md, each validated visually.
+
+## Tasks
+
+| ID | Task | Specs | Route | Commit |
+|---|---|---|---|---|
+| T1 | Feature inventory + claims table (research) | S1 | explore | |
+| T2 | Market numbers research | S2 | explore | |
+| T3 | Copy proposal for / and /candidatos → user approves → implement | S1, S2 | | |
+| T4 | Geist + one violet in the app | S3 | | |
+| T5 | Candidate auth violet | S4 | | |
+| T6 | Compact desktop card (canvas → dev → PR) | S6 | | |
+| T7 | «Racha» redesign proposal | S5 | | |
+| T8 | Usability fixes | S7 | | |
+
+## Log
+
+- **L1** (user, 2026-12-19) «1. No hay ia, lo sacamos, 2. no hay fuente, lo pusimos basicamente xq consideramos que el uso de
+  este sistema reducira mucho el tiempp de contratacion, quisieramos algun numero que tenga algo de fundamento 3. si. 4. si 5.
+  si pero creo que la "racha" hay que pensarse mejor, teber un sistema de racha que el usuario realmente le vea un beneficio 6.
+  como lo recomiendas?. Por ultimo, los textos de la landing de vacantes deben ser reales y textos que vendan, que sean reales
+  sobre lo que ofrece el sistema, solo los de la landing de vacabtes tanto para candidatos como para empresas.»
+- **L2** (user, ask) pages: «Portada (empresas) y /candidatos»; desktop card: «Sí, compacta como recomiendas»; number: «Cifras
+  del mercado con fuente».
