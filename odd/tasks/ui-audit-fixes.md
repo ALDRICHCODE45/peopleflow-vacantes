@@ -44,3 +44,4 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   5 sourced market figures (OCC 2025 10 días / 5 días, ManpowerGroup 70 %, SHRM 44 días EE. UU., Talent Board 34 %) and
   the rule «never claim PeopleFlow achieved it».
 - **L4** (parent) T1 done: `design/ui-audit/copy/feature-inventory.md` (real features per audience, claims table).
+- **L5** (parent) T7 research done: `design/ui-audit/racha/research.md` (today's streak, evidence, C1–C3 / R1–R3).
