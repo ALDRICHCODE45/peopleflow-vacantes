@@ -65,6 +65,8 @@ export function PhoneMenu({ onClose, current, account }: { onClose: () => void; 
 
   const signedIn = account.kind === "account";
   return <div ref={ref} id={PHONE_MENU_ID} role="dialog" aria-modal="true" aria-label="Menú" onKeyDown={onKeyDown}
+    // Following any link closes the menu, even when the path doesn't change («Vacantes» on /vacantes?q=…).
+    onClick={event => { if ((event.target as Element).closest("a[href]")) onClose(); }}
     className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background text-foreground md:hidden">
     <div className={cn("shrink-0 pt-1.5", BOARD_GUTTER)}>
       <div className={PHONE_CAPSULE}>

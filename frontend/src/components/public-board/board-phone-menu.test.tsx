@@ -192,6 +192,18 @@ describe("S11 full-screen phone menu", () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledWith("/api/auth/cognito/logout"));
   });
 
+  it("following a link inside the menu closes it, even when the path doesn't change («Vacantes» on /vacantes)", () => {
+    viewer.status = "unauthenticated";
+    render(<PublicBoardHeader />);
+    const dialog = openMenu();
+    const vacantes = within(within(dialog).getByRole("navigation", { name: "Sitio" })).getByRole("link", { name: "Vacantes" });
+    vacantes.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(vacantes);
+    expect(screen.queryByRole("dialog", { name: "Menú" })).toBeNull();
+    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+    expect(document.body.style.overflow).toBe("");
+  });
+
   it("loading: the site rows are there and the account row waits with a status", () => {
     render(<PublicBoardHeader />);
     const dialog = openMenu();
