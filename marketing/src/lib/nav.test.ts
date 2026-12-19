@@ -81,23 +81,28 @@ describe('buildNav', () => {
 
   describe('phone menu (S11, L27 «Barra en sitio: Sí, en los dos»: the board\'s phone list)', () => {
     const board = { key: 'board', label: 'Vacantes', href: `${APP}/vacantes`, current: false };
+    const jobs = { key: 'jobs', label: 'Buscar empleo', href: '/candidatos', note: 'Con registro', current: false };
     const talent = { key: 'talent', label: 'Deja tu CV', href: '/talento', note: 'Sin registro', current: false };
     const employers = { key: 'employers', label: 'Para empresas', href: '/', chevron: true, current: false };
 
-    it('lists Vacantes · Deja tu CV · Para empresas, in the board\'s order, labels and notes', () => {
-      expect(buildNav(null, cfg).phone).toStrictEqual([board, talent, employers]);
+    it('lists Vacantes · Buscar empleo · Deja tu CV · Para empresas, in the board\'s order, labels and notes', () => {
+      expect(buildNav(null, cfg).phone).toStrictEqual([board, jobs, talent, employers]);
     });
 
     it('on / marks «Para empresas» (the board marks «Vacantes» the same way)', () => {
-      expect(buildNav('empresas', cfg).phone).toStrictEqual([board, talent, { ...employers, current: true }]);
+      expect(buildNav('empresas', cfg).phone).toStrictEqual([board, jobs, talent, { ...employers, current: true }]);
+    });
+
+    it('on /candidatos marks «Buscar empleo» (it links to /candidatos)', () => {
+      expect(buildNav('candidatos', cfg).phone).toStrictEqual([board, { ...jobs, current: true }, talent, employers]);
     });
 
     it('on /talento marks «Deja tu CV» (it links to /talento)', () => {
-      expect(buildNav('talento', cfg).phone).toStrictEqual([board, { ...talent, current: true }, employers]);
+      expect(buildNav('talento', cfg).phone).toStrictEqual([board, jobs, { ...talent, current: true }, employers]);
     });
 
-    it('on /candidatos marks nothing: the page has no row of its own and «Vacantes» is the app, not this page', () => {
-      expect(buildNav('candidatos', cfg).phone.every((item) => !item.current)).toBe(true);
+    it('on a page outside the three (404) marks nothing', () => {
+      expect(buildNav(null, cfg).phone.every((item) => !item.current)).toBe(true);
     });
 
     it('never marks «Vacantes» on the site (S8)', () => {

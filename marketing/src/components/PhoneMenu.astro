@@ -3,8 +3,8 @@
  * Full-screen phone menu (odd/tasks/public-board-chrome.md S11, L27 «Barra en sitio: Sí, en los dos»): the board's
  * (frontend/src/components/public-board/board-phone-menu.tsx, visitor version: the site has no sessions), class for
  * class in rem. Below 768 px only: a modal dialog over the viewport with the page colour that repeats the compact header
- * row (logo · «✕ Cerrar», focused first); nav «Sitio» with 48 px rows Vacantes · Deja tu CV («Sin registro») · Para
- * empresas (›), the current page tinted as the board tints «Vacantes» (lib/nav.ts `phone`); the group «Ingresar» with
+ * row (logo · «✕ Cerrar», focused first); nav «Sitio» with 48 px rows Vacantes · Buscar empleo («Con registro») · Deja
+ * tu CV («Sin registro») · Para empresas (›), the current page tinted as the board tints «Vacantes» (lib/nav.ts `phone`); the group «Ingresar» with
  * outlined Candidato / Empresa; the «Tema» row with the theme button (S9). No CTA: each page's hero carries it.
  * Behaviour (scroll lock, focus, Tab, Escape): scripts/phone-menu.ts.
  */
@@ -18,9 +18,10 @@ interface Props {
 
 const { nav } = Astro.props;
 const svg = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-// Tabler 3.46.0 (MIT) paths, as the board's IconSearch / IconFileCv / IconBuilding / IconChevronRight / IconX.
+// Tabler 3.46.0 (MIT) paths, as the board's IconSearch / IconBriefcase / IconFileCv / IconBuilding / IconChevronRight / IconX.
 const ICONS = {
   board: '<path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/>',
+  jobs: '<path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9"/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"/><path d="M12 12l0 .01"/><path d="M3 13a20 20 0 0 0 18 0"/>',
   talent:
     '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M11 12.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M13 11l1.5 6l1.5 -6"/>',
   employers:

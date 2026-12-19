@@ -19,14 +19,14 @@ export interface JobOption {
 
 /**
  * A row of the phone menu (S11, L27): the board's list (frontend/src/components/public-board/board-phone-menu.tsx),
- * Vacantes · Deja tu CV · Para empresas. `current` takes the board's «Vacantes» tint here: «Para empresas» on `/`,
- * «Deja tu CV» on `/talento`, nothing on `/candidatos` (no row of its own) or the 404; «Vacantes» never (S8).
+ * Vacantes · Buscar empleo · Deja tu CV · Para empresas. `current` takes the board's «Vacantes» tint here: «Para
+ * empresas» on `/`, «Buscar empleo» on `/candidatos`, «Deja tu CV» on `/talento`, nothing on the 404; «Vacantes» never (S8).
  */
 export interface PhoneMenuItem {
-  key: 'board' | 'talent' | 'employers';
+  key: 'board' | 'jobs' | 'talent' | 'employers';
   label: string;
   href: string;
-  /** Right-hand note («Sin registro»). */
+  /** Right-hand note («Con registro», «Sin registro»). */
   note?: string;
   /** Right-hand chevron («Para empresas ›»). */
   chevron?: boolean;
@@ -116,6 +116,7 @@ export function buildNav(page: ShellPage, config: SiteUrls): NavModel {
     cta: cta[page ?? 'empresas'],
     phone: [
       { key: 'board', ...board, current: false },
+      { key: 'jobs', label: 'Buscar empleo', href: '/candidatos', note: 'Con registro', current: page === 'candidatos' },
       { key: 'talent', label: 'Deja tu CV', href: '/talento', note: 'Sin registro', current: page === 'talento' },
       { key: 'employers', label: 'Para empresas', href: '/', chevron: true, current: page === 'empresas' },
     ],

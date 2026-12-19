@@ -209,6 +209,12 @@ describe('phone menu dialog (S11)', () => {
     expect(phoneMenu.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/@media \([^)]*\)/g, '')).not.toMatch(/\b(?!1px)\d+px\b/);
   });
 
+  it('gives each nav.phone row the board\'s Tabler icon; «Buscar empleo» the briefcase (IconBriefcase)', () => {
+    const icons = phoneMenu.slice(phoneMenu.indexOf('const ICONS = {'), phoneMenu.indexOf('} as const;'));
+    expect(icons.match(/^\s{2}(\w+):/gm)?.map((k) => k.trim().slice(0, -1))).toEqual(['board', 'jobs', 'talent', 'employers']);
+    expect(icons).toMatch(/jobs:\s*'<path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9"\/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"\/><path d="M12 12l0 \.01"\/><path d="M3 13a20 20 0 0 0 18 0"\/>'/);
+  });
+
   it('is never shown from 768 px', () => {
     expect(phoneMenu).toMatch(/@media \(min-width: 768px\) \{\s*\.p-menu \{\s*display:\s*none !important;/);
   });
