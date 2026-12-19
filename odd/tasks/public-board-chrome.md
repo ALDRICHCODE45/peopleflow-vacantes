@@ -246,3 +246,16 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   background (soft gradient mask over a tall band, no visible horizontal line, no clipping by a container edge); the effect may
   extend behind the search on phones as long as text contrast stays AA. Verified by looking at Playwright screenshots (390,
   360 @115 %, 768, 1440; light and dark) and by the user on a local dev server before any PR.
+- **L31** (user, reviewing S12 on the dev server) «Los demas filtros no aparecen me imagino porque no hay vacantes no?? porque
+  en la version anterior (antes de las modificaciones, esta: [captura S10 en celular: «BOLSA DE TRABAJO», título grande en 3
+  líneas, subtítulo, buscador + Filtros, segmentado Todas/Presencial/Híbrido/Remoto]) si aparecian los filtros, y sinceramente
+  me parece lo correcto, que los filtros esten visibles, hacerlo mejor, pero que esten visibles.. o no se que opines, pero
+  sinceramente esta version no me encanta, el texto es muy pequeno, se quito "bolsa de trabajo" se quito el texto de abajo.. no
+  se, siento que no me gusta..»
+- **S13 Phone hero with presence, filters always visible** (L31; amends S11's phone hero and empty catalog). Below 768 px:
+  the mono eyebrow «BOLSA DE TRABAJO» and the subtitle come back; the h1 is clearly larger than S11's 24 px (display size that
+  wraps to 2 lines at 390, not S10's 3-line 40 px); the 48 px search capsule and the 44 px scrolling chips row («Filtros» ·
+  Presencial · Híbrido · Remoto · …) are ALWAYS visible, including the empty catalog and no-results states; one count only. Keep
+  from S11: compact header + full-screen menu, chips instead of the fixed segment, compact card, sticky behaviour, ≥ 44 px
+  targets, no overflow at 360 @115 %. Keep S12's soft rays fade. Desktop unchanged. Verified by the parent's own screenshots and
+  by the user on the dev server before any PR.
