@@ -76,12 +76,27 @@ test.describe("vacancy list axe WCAG A/AA matrix", () => {
         }) => {
           await page.goto("/vacantes");
           expect(page.viewportSize()).toEqual(viewport);
-          // S1 (T2): the «Marca mínima» bar replaced the sidebar; its one «Ingresar» menu is the visitor's control at every width.
-          await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
+          // S1 rules (no sidebar) under S6's connected header (odd/tasks/public-board-chrome.md): the visitor's «Ingresar ▾»
+          // is in the bar's session slot at desktop width (resolved on the client; the first dev compile of the session
+          // route can exceed 5 s) and, below 768 px (S11), the row «Ingresar: Candidato / Empresa» of the «Menú» dialog.
+          const header = page.locator("header[data-pf-board-header]");
+          await expect(header).toHaveCount(1);
           await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
           await expect(page.locator("[data-pf-public-navbar]")).toHaveCount(0);
           await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-          await expect(page.locator("header[data-pf-board-header]").getByRole("button", { name: "Ingresar", exact: true })).toBeVisible();
+          if (label === "desktop") {
+            await expect(header.locator("[data-pf-session-slot]").getByRole("button", { name: "Ingresar", exact: true })).toBeVisible({ timeout: 30_000 });
+          } else {
+            // Hydrated first (the session slot resolves on the client): a click before hydration opens nothing.
+            await expect(header.locator("[data-pf-session-slot] [aria-busy=true]")).toHaveCount(0, { timeout: 30_000 });
+            const menuButton = header.getByRole("button", { name: "Menú", exact: true });
+            await menuButton.click();
+            const menu = page.getByRole("dialog", { name: "Menú" });
+            await expect(menu.getByRole("group", { name: "Ingresar" }).getByRole("link")).toHaveText(["Candidato", "Empresa"]);
+            await page.keyboard.press("Escape");
+            await expect(menu).toBeHidden();
+            await expect(menuButton).toBeFocused();
+          }
           const results = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa"])
             .analyze();
@@ -511,7 +526,8 @@ test.describe("reduced motion on vacancy controls", () => {
     await page.goto("/vacantes");
     await expectReducedMotionMatches(page);
 
-    const search = page.getByLabel(/buscar/i);
+    // The S6 footer has a «Buscar empleo» navigation: name the search field exactly.
+    const search = page.getByRole("textbox", { name: "Buscar vacantes", exact: true });
     const submit = page.getByRole("button", { name: /^buscar$/i });
     const salaryGroup = page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Salario" });
     for (const [label, locator] of [
@@ -575,7 +591,8 @@ test.describe("reduced motion on vacancy controls", () => {
     await page.goto("/vacantes");
     await expectReducedMotionMatches(page);
 
-    const search = page.getByLabel(/buscar/i);
+    // The S6 footer has a «Buscar empleo» navigation: name the search field exactly.
+    const search = page.getByRole("textbox", { name: "Buscar vacantes", exact: true });
     const submit = page.getByRole("button", { name: /^buscar$/i });
     await search.fill("pending-search");
     // Keyboard-only submission: Enter from the focused search input.

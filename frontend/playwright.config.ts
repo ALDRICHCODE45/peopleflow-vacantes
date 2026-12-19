@@ -40,6 +40,10 @@ const e2eStack: NonNullable<PlaywrightTestConfig["webServer"]> = [
       PEOPLEFLOW_LOCAL_PREVIEW: "false",
       PEOPLEFLOW_LOCAL_BOOTSTRAP_ENABLED: "false",
       PEOPLEFLOW_SAMPLE_JOBS: "false",
+      // API reads give up after 2 s (default 8 s): the fixture's armed `timeout` failure answers after 3 s
+      // (tests/fixtures/jobs-server.mjs), so the timeout recovery specs see the error state within their 5 s
+      // expectations, while the 300–1000 ms armed delays the pending-state specs use still succeed.
+      PEOPLEFLOW_API_TIMEOUT_MS: "2000",
       NEXTAUTH_URL: E2E_APP_ORIGIN,
       NEXTAUTH_SECRET: "peopleflow-e2e-nextauth-secret-not-a-real-secret",
       COGNITO_CLIENT_ID: "peopleflow-e2e",
