@@ -353,7 +353,9 @@ describe("board hero «Side Rays»", () => {
   });
   it("paints the hero over the rays: the rays layer comes first and the hero's boxes are positioned", () => {
     // The rays are client-only (next/dynamic, ssr: false) and absolutely positioned; anything drawn over them is positioned.
-    expect(source).toMatch(/<BoardRays fadeFrom=\{heroTitleRef\} fadeTo=\{heroEndRef\} compactFadeTo=\{catalogEmpty \? undefined : chipsRef\} \/>/u);
+    // S12 (L30): on phones the rays fade out over a tall band ending at the count row (under the chips), not at the chips.
+    expect(source).toMatch(/<BoardRays fadeFrom=\{heroTitleRef\} fadeTo=\{heroEndRef\} compactFadeTo=\{catalogEmpty \? undefined : countRowRef\} \/>/u);
+    expect(source).toMatch(/<div ref=\{countRowRef\} className="flex items-center justify-between gap-3">/u);
     setup();
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.parentElement!.className).toMatch(/\brelative\b/);

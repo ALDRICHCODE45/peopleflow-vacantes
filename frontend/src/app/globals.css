@@ -721,9 +721,37 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
 }
 /* The rays layer (components/public-board/board-rays.tsx): full strength down to --pf-rays-fade-from, transparent at
    --pf-rays-fade-to (document px, set by the component). */
+/* Side Rays (S10, S12): opaque down to --pf-rays-fade-from, then 1 − smoothstep over the band to fully transparent at
+   --pf-rays-fade-to, the layer's bottom edge. A linear ramp creases where it starts under a bright ray (L30: «cortado»);
+   smoothstep is flat at both ends, so neither the band's top nor the layer's edge shows a line. */
 @utility pf-board-rays {
-  -webkit-mask-image: linear-gradient(#000 var(--pf-rays-fade-from), transparent var(--pf-rays-fade-to));
-  mask-image: linear-gradient(#000 var(--pf-rays-fade-from), transparent var(--pf-rays-fade-to));
+  --pf-rays-band: calc(var(--pf-rays-fade-to) - var(--pf-rays-fade-from));
+  -webkit-mask-image: linear-gradient(
+    rgb(0 0 0 / 1) var(--pf-rays-fade-from),
+    rgb(0 0 0 / 0.972) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.1),
+    rgb(0 0 0 / 0.896) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.2),
+    rgb(0 0 0 / 0.784) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.3),
+    rgb(0 0 0 / 0.648) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.4),
+    rgb(0 0 0 / 0.5) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.5),
+    rgb(0 0 0 / 0.352) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.6),
+    rgb(0 0 0 / 0.216) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.7),
+    rgb(0 0 0 / 0.104) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.8),
+    rgb(0 0 0 / 0.028) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.9),
+    rgb(0 0 0 / 0) var(--pf-rays-fade-to)
+  );
+  mask-image: linear-gradient(
+    rgb(0 0 0 / 1) var(--pf-rays-fade-from),
+    rgb(0 0 0 / 0.972) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.1),
+    rgb(0 0 0 / 0.896) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.2),
+    rgb(0 0 0 / 0.784) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.3),
+    rgb(0 0 0 / 0.648) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.4),
+    rgb(0 0 0 / 0.5) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.5),
+    rgb(0 0 0 / 0.352) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.6),
+    rgb(0 0 0 / 0.216) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.7),
+    rgb(0 0 0 / 0.104) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.8),
+    rgb(0 0 0 / 0.028) calc(var(--pf-rays-fade-from) + var(--pf-rays-band) * 0.9),
+    rgb(0 0 0 / 0) var(--pf-rays-fade-to)
+  );
 }
 /* Live-filter progress: a thin indeterminate bar in `--brand-solid` above the dimmed results. The global
    reduced-motion rule collapses the slide, leaving a static bar. */

@@ -384,6 +384,20 @@ test("S8: the capsule is exactly as wide as the content, and the gap under it is
   console.log(`[S8 geometry]\n${rows.join("\n")}`);
 });
 
+/** Hides every published vacancy of the fixture catalog (restore each id with `visible=true`); returns the ids. */
+async function hideFixtureCatalog(request: import("@playwright/test").APIRequestContext) {
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const listed = await (await request.get(`${FIXTURE_API}/v2/jobs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`)).json() as { items: Array<{ id: string }>; next_cursor: string | null };
+    ids.push(...listed.items.map(item => item.id));
+    cursor = listed.next_cursor;
+  } while (cursor && ids.length < 500);
+  expect(ids.length).toBeGreaterThan(0);
+  for (const id of ids) expect((await request.get(`${FIXTURE_API}/__visibility?id=${id}&visible=false`)).status()).toBe(200);
+  return ids;
+}
+
 test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440); «Deja tu CV» first on phones (390, S11)", async ({ page, request }) => {
   test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__visibility");
   // Hide every published vacancy of the fixture catalog, then restore them.
@@ -656,10 +670,10 @@ test("first paint (server HTML + pre-paint hint, before hydration): a recruiter 
 
 const S10_SHOTS = process.env.PLAYWRIGHT_S10_SHOTS_DIR;
 const S10_REPORT = Boolean(process.env.PLAYWRIGHT_S10_REPORT);
-type S10Case = { theme: "dark" | "light"; viewport: { width: number; height: number }; reduced?: boolean };
+type S10Case = { theme: "dark" | "light"; viewport: { width: number; height: number }; reduced?: boolean; text?: number };
 
 /** A fresh context with the app's persisted theme, the motion setting, and counters for animation frames and GL draws. */
-async function s10Page(browser: import("@playwright/test").Browser, { theme, viewport, reduced = false }: S10Case) {
+async function s10Page(browser: import("@playwright/test").Browser, { theme, viewport, reduced = false, text = 100 }: S10Case) {
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await context.newPage();
   await page.addInitScript(value => {
@@ -674,6 +688,8 @@ async function s10Page(browser: import("@playwright/test").Browser, { theme, vie
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     WebGL2RenderingContext.prototype.drawArrays = function (...args) { w.__draws += 1; w.__drawsOn.set(this.canvas, (w.__drawsOn.get(this.canvas) ?? 0) + 1); return draw.apply(this, args); };
   }, theme);
+  // Root text size in % (Android large text = 115), applied before first paint.
+  if (text !== 100) await page.addInitScript(size => { document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${size}%`; }); }, text);
   return { context, page };
 }
 
@@ -682,8 +698,8 @@ const rays = (page: Page) => page.locator("[data-board-rays]");
 /** Opens the board (with a count) and waits until the rays are drawing (live) or still (reduced) and the intro reveal (1.6 s) is over. */
 // The fixture's paged catalog is the search that answers with a total, so the hero shows its count.
 const S10_BOARD = "/vacantes?q=catalogo-paginado";
-async function openBoardWithRays(page: Page, reduced = false) {
-  await page.goto(S10_BOARD);
+async function openBoardWithRays(page: Page, reduced = false, path = S10_BOARD) {
+  await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await sessionResolved(page);
   await expect(rays(page).locator("[data-state]")).toHaveAttribute("data-state", reduced ? "static" : "live");
@@ -766,9 +782,9 @@ test("S10 hero: unboxed display hero over the rays; the rays change no box, titl
     });
     expect(layer).toMatchObject({ x: 0, y: 0, width: layer.viewport, position: "absolute", pointer: "none", hidden: "true" });
     expect(layer.mask).toMatch(/linear-gradient/);
-    // Clipped (and fully faded) above the filter row; on phones (S11) at the chips row, a ≈ 200 px backdrop.
+    // Ends (fully faded) above the filter row; on phones (S11, S12) by the count row, above the first result.
     if (viewport === DESKTOP) expect(layer.height).toBeLessThanOrEqual(layer.toolbarTop);
-    else expect(layer.height).toBeLessThanOrEqual(await page.getByRole("group", { name: "Filtros rápidos" }).evaluate(node => Math.round(node.getBoundingClientRect().bottom + window.scrollY)));
+    else expect(layer.height).toBeLessThanOrEqual(await page.locator('ul[aria-label="Listado de vacantes"] > li').first().evaluate(node => Math.round(node.getBoundingClientRect().top + window.scrollY)));
 
     // No layout shift from the effect: every box is the same with the layer taken out of rendering.
     const withRays = await heroBoxes(page);
@@ -825,15 +841,21 @@ async function heroContrast(page: Page) {
     const ink = (node: Element) => getComputedStyle(node).color;
     const accent = h1.querySelector("span")!;
     const count = document.querySelector("[data-jobs-total]")!.parentElement!;
+    // Phones (S11/S12): the count line under the chips and the search's typed text, over the rays' fading tail.
+    const phoneCount = document.querySelector("[data-jobs-count-line]")!;
+    const search = document.querySelector<HTMLInputElement>("#jobs-search")!;
+    const boxOf = (node: Element) => { const r = node.getBoundingClientRect(); return r.width && r.height ? [[r.left, r.top, r.width, r.height]] : []; };
     return [
       { name: "headline", large: true, color: ink(h1), rects: rectsOf(h1.firstChild!) },
       { name: "headline «trabajo.»", large: true, color: ink(accent), rects: rectsOf(accent) },
       { name: "eyebrow", large: false, color: ink(hero.querySelector("p")!), rects: rectsOf(hero.querySelector("p")!) },
       { name: "subtitle", large: false, color: ink(h1.nextElementSibling!), rects: rectsOf(h1.nextElementSibling!) },
       { name: "count", large: false, color: ink(count), rects: rectsOf(count.lastChild!) },
+      { name: "phone count", large: false, color: ink(phoneCount), rects: getComputedStyle(phoneCount).display === "none" ? [] : rectsOf(phoneCount.lastChild!) },
+      { name: "search text", large: false, color: ink(search), rects: search.value ? boxOf(search) : [] },
     ];
   });
-  const style = await page.addStyleTag({ content: "#jobs-title, #jobs-title *, #jobs-title ~ p, section[aria-labelledby=jobs-title] > div > p, section[aria-labelledby=jobs-title] > p, section[aria-labelledby=jobs-title] > p * { color: transparent !important; }" });
+  const style = await page.addStyleTag({ content: "#jobs-title, #jobs-title *, #jobs-title ~ p, section[aria-labelledby=jobs-title] > div > p, section[aria-labelledby=jobs-title] > p, section[aria-labelledby=jobs-title] > p *, [data-jobs-count-line], [data-jobs-count-line] *, #jobs-search { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; }" });
   const worst: Record<string, number> = {};
   try {
     for (let moment = 0; moment < 3; moment += 1) {
@@ -872,18 +894,104 @@ async function heroContrast(page: Page) {
   return { worst, large: targets.filter(target => target.large).map(target => target.name) };
 }
 
-test("S10 contrast: the hero's text over the rays keeps AA (headline ≥ 3:1 large, the rest ≥ 4.5:1; dark/light 1440, dark 390)", async ({ browser }) => {
+test("S10 contrast: the hero's text over the rays keeps AA (headline ≥ 3:1 large, the rest ≥ 4.5:1; dark/light 1440, 390 and 360 @115 %)", async ({ browser }) => {
   const report: Record<string, Record<string, number>> = {};
-  for (const scenario of [{ theme: "dark", viewport: DESKTOP }, { theme: "light", viewport: DESKTOP }, { theme: "dark", viewport: PHONE }] as S10Case[]) {
+  for (const scenario of [{ theme: "dark", viewport: DESKTOP }, { theme: "light", viewport: DESKTOP }, { theme: "dark", viewport: PHONE }, { theme: "light", viewport: PHONE },
+    { theme: "light", viewport: { width: 360, height: 800 }, text: 115 }, { theme: "dark", viewport: { width: 360, height: 800 }, text: 115 }] as S10Case[]) {
     const { context, page } = await s10Page(browser, scenario);
     await openBoardWithRays(page);
     const { worst, large } = await heroContrast(page);
-    const label = `${scenario.theme} ${scenario.viewport.width}`;
+    const label = `${scenario.theme} ${scenario.viewport.width}${scenario.text ? ` @${scenario.text} %` : ""}`;
     report[label] = worst;
-    for (const [name, ratio] of Object.entries(worst)) expect(ratio, `${label} ${name}`).toBeGreaterThanOrEqual(large.includes(name) ? 3 : 4.5);
+    for (const [name, ratio] of Object.entries(worst)) if (Number.isFinite(ratio)) expect(ratio, `${label} ${name}`).toBeGreaterThanOrEqual(large.includes(name) ? 3 : 4.5);
     await context.close();
   }
   console.log(`[S10 contrast] worst pixel per text ${JSON.stringify(report)}`);
+});
+
+/**
+ * S12 (L30): the rays never end in a hard line. The layer's mask alone is measured: the canvas and everything else hidden,
+ * the layer filled black over the page background, one CSS pixel per row. A linear ramp under bright rays creases where it
+ * starts (its slope jumps from 0 to 1/band); the eased band changes slope gently and reaches 0 at the layer's bottom.
+ */
+type S12State = "results" | "no results" | "empty catalog";
+
+/** The rays layer's mask on the open board: geometry, and alpha per CSS row (the canvas and the page hidden, the layer black). */
+async function s12Fade(page: Page) {
+  const layer = await rays(page).evaluate(node => {
+    const style = (node as HTMLElement).style;
+    const first = document.querySelector('ul[aria-label="Listado de vacantes"] > li, [data-slot="card"]')?.getBoundingClientRect();
+    return { height: node.getBoundingClientRect().height, from: parseFloat(style.getPropertyValue("--pf-rays-fade-from")), to: parseFloat(style.getPropertyValue("--pf-rays-fade-to")),
+      titleBottom: document.querySelector("#jobs-title")!.getBoundingClientRect().bottom + window.scrollY, firstTop: first ? first.top + window.scrollY : null };
+  });
+  const style = await page.addStyleTag({ content: "body * { visibility: hidden !important; } [data-board-rays] { visibility: visible !important; background: #000 !important; }" });
+  const png = (await page.screenshot({ scale: "css" })).toString("base64");
+  await style.evaluate(node => (node as Element).remove());
+  const alpha = await page.evaluate(async ({ png, rows }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(image, 0, 0);
+    const column = ctx.getImageData(image.width - 8, 0, 1, rows).data;
+    const background = column[(rows - 1) * 4 + 1]!;
+    // Black over the page background: what is left of the background's green channel is 1 − mask alpha.
+    return Array.from({ length: rows }, (_, y) => 1 - column[y * 4 + 1]! / background);
+  }, { png, rows: Math.round(layer.height) + 8 });
+  const span = 8;
+  let crease = 0;
+  for (let y = 0; y + 2 * span < alpha.length; y += 1) {
+    const before = (alpha[y]! - alpha[y + span]!) / span;
+    const after = (alpha[y + span]! - alpha[y + 2 * span]!) / span;
+    crease = Math.max(crease, Math.abs(after - before));
+  }
+  return { layer, alpha, crease };
+}
+
+/**
+ * S12 (L30): the rays never end in a hard line and never collapse. The layer's mask alone is measured: the canvas and
+ * everything else hidden, the layer filled black over the page background, one CSS pixel per row. A linear ramp under
+ * bright rays creases where it starts (its slope jumps from 0 to 1/band); the eased band changes slope gently and reaches 0
+ * at the layer's bottom. Phones are checked in every state: results, no results with a search, and the empty catalog
+ * (no count row, the count hidden: the layer used to end at its top pixel, before that 1 px under the title).
+ */
+test("S12 rays fade: an eased band over the layer's last 60 % (phones) / 40 %, no crease, never collapsed (390 results / no results / empty catalog, 768, 1440)", async ({ browser, request }) => {
+  const report: Record<string, unknown> = {};
+  const cases: [string, { width: number; height: number }, S12State][] = [
+    ["390 results", PHONE, "results"], ["390 no results", PHONE, "no results"], ["390 empty catalog", PHONE, "empty catalog"],
+    ["768 results", { width: 768, height: 1024 }, "results"], ["1440 results", DESKTOP, "results"],
+  ];
+  for (const [label, viewport, state] of cases) {
+    if (state === "empty catalog" && !ARM_FIXTURE) continue;
+    const ids = state === "empty catalog" ? await hideFixtureCatalog(request) : [];
+    try {
+      const { context, page } = await s10Page(browser, { theme: "light", viewport, reduced: true });
+      await openBoardWithRays(page, true, state === "results" ? S10_BOARD : state === "no results" ? "/vacantes?q=empty" : "/vacantes");
+      if (state === "empty catalog") await expect(page.getByRole("heading", { name: "Aún no hay vacantes" })).toBeVisible();
+      if (state === "no results") await expect(page.getByRole("main").getByRole("heading", { name: "Sin resultados" })).toBeVisible();
+      const { layer, alpha, crease } = await s12Fade(page);
+      const phone = viewport === PHONE;
+      expect(layer.to).toBe(layer.height);
+      expect(layer.to - layer.from).toBeGreaterThanOrEqual(Math.floor(layer.height * (phone ? 0.6 : 0.4)));
+      // Never collapsed: on phones the layer reaches at least 150 px under the title, and its top is fully opaque.
+      if (phone) expect(layer.height, `${label} height`).toBeGreaterThanOrEqual(Math.floor(layer.titleBottom) + 150);
+      expect(alpha[10], `${label} top`).toBeGreaterThanOrEqual(0.97);
+      if (phone && state === "results") expect(layer.height).toBeLessThanOrEqual(layer.firstTop!);
+      const last = Math.round(layer.height) - 1;
+      report[label] = { ...layer, crease: Number(crease.toFixed(4)), aboveBand: Number(alpha[Math.max(0, Math.round(layer.from) - 2)]!.toFixed(3)), lastRow: Number(alpha[last]!.toFixed(3)) };
+      expect(alpha[Math.max(0, Math.round(layer.from) - 2)]).toBeGreaterThanOrEqual(0.97);
+      expect(alpha[last]).toBeLessThanOrEqual(0.01);
+      expect(alpha.slice(last + 1).every(value => Math.abs(value) <= 0.01)).toBe(true);
+      // A linear ramp over the old ≈ 125–140 px steps creases by ≈ 0.007–0.008 per row; the eased band stays well under.
+      expect(crease, `${label} crease`).toBeLessThanOrEqual(0.0045);
+      await context.close();
+    } finally {
+      for (const id of ids) await request.get(`${FIXTURE_API}/__visibility?id=${id}&visible=true`);
+    }
+  }
+  console.log(`[S12 fade] ${JSON.stringify(report)}`);
 });
 
 test("S10 motion budget: ≤ 30 frames a second, nothing with reduced motion or off-screen; theme change repaints without remount", async ({ browser }) => {

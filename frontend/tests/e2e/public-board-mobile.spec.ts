@@ -107,8 +107,10 @@ test("S11 first screen: compact header, one-line title clearly apart from it, 48
       expect(m.form!.height).toBe(48);
       expect(m.chips!.height).toBe(44);
       expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(320);
-      // The rays are a backdrop of about 200 px: full behind the header and title, gone at the chips.
-      expect(m.rays!.bottom).toBeLessThanOrEqual(m.chips!.bottom + 1);
+      // The rays are the top's backdrop: full behind the header, dissolving behind the title and the search (S12, eased
+      // over a tall band, no line), gone by the count row, above the first result.
+      expect(m.rays!.bottom).toBeGreaterThan(m.chips!.bottom);
+      expect(m.rays!.bottom).toBeLessThanOrEqual(m.first!.top);
     } else {
       expect(m.root).toBe("18.4px");
       expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(420);
@@ -251,6 +253,10 @@ test("S11 empty states at 390: «Aún no hay vacantes» with «Deja tu CV» firs
   await expect(card.getByRole("link")).toHaveText(["Limpiar filtros", "Deja tu CV"]);
   for (const link of await card.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await overflow(page)).toBe(0);
+  // S12: the rays stay the top's soft backdrop here too (no count row to end at): at least 150 px under the title.
+  await expect(page.locator("[data-board-rays]")).toHaveCount(1);
+  const rays = await page.locator("[data-board-rays]").evaluate(node => ({ bottom: node.getBoundingClientRect().bottom, title: document.querySelector("#jobs-title")!.getBoundingClientRect().bottom }));
+  expect(rays.bottom).toBeGreaterThanOrEqual(Math.floor(rays.title) + 150);
   await shot(page, "app-390-no-results");
   // From 768 up the no-results card keeps its one action.
   await page.setViewportSize({ width: 1024, height: 900 });
