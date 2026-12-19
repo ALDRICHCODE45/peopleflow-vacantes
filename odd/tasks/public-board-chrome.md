@@ -259,3 +259,9 @@ Design: `design/public-board-chrome/03-marca-minima.html`; research: `design/pub
   from S11: compact header + full-screen menu, chips instead of the fixed segment, compact card, sticky behaviour, ≥ 44 px
   targets, no overflow at 360 @115 %. Keep S12's soft rays fade. Desktop unchanged. Verified by the parent's own screenshots and
   by the user on the dev server before any PR.
+- **L32** (user, dev server) «mil veces mejor … estoy loco o hay menos margin a la derecha de la card del empty state que a la
+  izquierda??? … tambien el "menu" el boton de menu no me gusta con ese borde, hay que ponerlo sin borde, hazlo y lo veo en
+  dev.» Measured on a mobile viewport at 360/390/412: card, search and header capsule all sit 20 px from each edge (equal);
+  the visible difference in the screenshot comes from the desktop browser's responsive frame/scrollbar. «≡ Menú» (and the
+  menu's «Cerrar», which mirrors it) are borderless and unfilled at rest on the board and the marketing site, with a light
+  hover tint.

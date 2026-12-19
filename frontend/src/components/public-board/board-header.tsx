@@ -174,7 +174,7 @@ const BRAND = "mr-auto inline-flex min-h-10 shrink-0 items-center rounded-lg out
 /** 44 px icon button from 768 to 1279; on phones «≡ Menú» (board-phone-menu.tsx `PHONE_HEADER_BUTTON`). */
 const MENU_BUTTON = cn(
   "inline-grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card/40 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 xl:hidden",
-  "max-md:inline-flex max-md:w-auto max-md:gap-2 max-md:rounded-xl max-md:px-3 max-md:text-sm max-md:font-medium max-md:text-foreground",
+  "max-md:inline-flex max-md:w-auto max-md:gap-2 max-md:rounded-xl max-md:border-transparent max-md:bg-transparent max-md:px-3 max-md:text-sm max-md:font-medium max-md:text-foreground max-md:hover:bg-foreground/5",
 );
 const NAV_ITEM = cn(
   "group/nav inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-[15px] leading-none font-medium whitespace-nowrap text-muted-foreground outline-none",

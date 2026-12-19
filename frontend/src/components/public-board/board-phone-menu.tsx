@@ -34,7 +34,7 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), [tabi
 /** Compact capsule geometry shared with the header (board-header.tsx `CAPSULE` below md). */
 export const PHONE_CAPSULE = "flex h-12.5 items-center gap-1 rounded-2xl border border-border/85 bg-card/94 p-0.75 pl-3";
 /** 44 px header button («Menú» / «Cerrar»): icon + label. */
-export const PHONE_HEADER_BUTTON = "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-card/40 px-3 text-sm font-medium text-foreground outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-[1.125rem]";
+export const PHONE_HEADER_BUTTON = "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-transparent bg-transparent px-3 text-sm font-medium text-foreground outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-[1.125rem]";
 const ROW = "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-base font-medium text-foreground outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-brand-selected aria-[current]:font-semibold aria-[current]:text-brand-selected-foreground [&_svg]:size-[1.125rem] [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-[current]:[&_svg]:text-brand-accent";
 const OUTLINE = "inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50";
 const SEPARATOR = <div aria-hidden="true" className="mx-5 my-2 h-px bg-border" />;

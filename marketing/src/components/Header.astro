@@ -305,12 +305,16 @@ const chevron = '<path d="m6 9 6 6 6-6"/>';
     gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0 0.75rem;
-    border: 1px solid rgb(var(--pf-line));
+    border: 1px solid transparent;
     border-radius: var(--radius-xl);
-    background: rgb(var(--pf-surface) / 0.4);
+    background: transparent;
     color: rgb(var(--pf-ink));
     font: 500 0.875rem/1.25rem var(--font-sans);
     cursor: pointer;
+  }
+
+  .phone-menu-btn:hover {
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
   }
 
   .phone-menu-btn svg {
