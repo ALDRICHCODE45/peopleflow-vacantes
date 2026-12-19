@@ -62,14 +62,22 @@ async function openSheet(name: RegExp | string = /^Filtros/) {
   return within(await screen.findByRole("dialog", { name: "Filtros" }));
 }
 
-describe("S11 phone hero", () => {
-  it("is one display line «Encuentra tu próximo trabajo.» without the eyebrow and the subtitle", () => {
+describe("S13 phone hero (L31: presence back)", () => {
+  it("shows the mono eyebrow, a 34 px display h1 on about two lines and the subtitle (not S11's 24 px line, not S10's 40 px)", () => {
     setup();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1).toHaveTextContent(/^Encuentra tu próximo trabajo\.$/u);
-    for (const token of ["max-md:text-2xl", "max-md:leading-[1.875rem]", "max-md:tracking-[-0.03em]"]) expect(classes(h1)).toContain(token);
-    expect(classes(screen.getByText("Bolsa de trabajo"))).toContain("max-md:hidden");
-    expect(classes(screen.getByText("Busca por puesto y lugar; afina con los filtros de abajo."))).toContain("max-md:hidden");
+    for (const token of ["max-md:text-[2.125rem]", "max-md:leading-[1.08]", "max-md:tracking-[-0.035em]", "text-balance"]) expect(classes(h1)).toContain(token);
+    expect(classes(h1)).not.toContain("max-md:text-2xl");
+    const eyebrow = screen.getByText("Bolsa de trabajo");
+    expect(classes(eyebrow)).not.toContain("max-md:hidden");
+    expect(classes(eyebrow)).toEqual(expect.arrayContaining(["font-mono", "uppercase"]));
+    const subtitle = screen.getByText("Busca por puesto y lugar; afina con los filtros de abajo.");
+    expect(classes(subtitle)).not.toContain("max-md:hidden");
+    // Order: eyebrow, h1, subtitle, then the search.
+    expect(eyebrow.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(h1.compareDocumentPosition(subtitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(subtitle.compareDocumentPosition(document.querySelector('form[role="search"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it("puts a 48 px search capsule under it (same form, field, id and label)", () => {
     setup();
@@ -126,9 +134,20 @@ describe("S11 chips row", () => {
     const sheet = await openSheet("Ubicación");
     await waitFor(() => expect(sheet.getByRole("heading", { name: "Ubicación" })).toHaveFocus());
   });
-  it("is not shown on an empty catalog (nothing to filter)", () => {
+  it("S13: is always shown, the empty catalog too (search and every chip), without a «0 vacantes» line there", () => {
     setup({}, { count: 0, capped: false });
-    expect(screen.queryByRole("group", { name: "Filtros rápidos" })).toBeNull();
+    expect(within(chips()).getAllByRole("button").map(button => button.textContent?.trim())).toEqual(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);
+    expect(screen.getByLabelText("Buscar vacantes")).toBeInTheDocument();
+    // The empty card already says «Aún no hay vacantes»: no count line on phones, no sort.
+    expect(classes(document.querySelector("[data-jobs-count-line]")!)).toContain("max-md:hidden");
+    expect(screen.queryByRole("button", { name: "Ordenar vacantes" })).toBeNull();
+  });
+  it("S13: no results for a search keeps the chips and one «0 vacantes» line", () => {
+    setup({ q: "nada" }, { count: 0, capped: false });
+    expect(chips()).toBeInTheDocument();
+    const line = document.querySelector<HTMLElement>("[data-jobs-count-line]")!;
+    expect(line).toHaveTextContent("0 vacantes");
+    expect(classes(line)).not.toContain("max-md:hidden");
   });
 });
 

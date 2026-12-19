@@ -425,6 +425,10 @@ test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440); «De
         await expect(cv).toHaveClass(/bg-primary/);
         await expect(page.getByRole("main").getByRole("link")).toHaveText(["Deja tu CV", "Ir al inicio"]);
         for (const link of await page.getByRole("main").getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        // S13 (L31): the search and the chips stay visible in the empty catalog; no «0 vacantes» line on phones.
+        await expect(page.locator('form[role="search"]')).toBeVisible();
+        await expect(page.getByRole("group", { name: "Filtros rápidos" }).getByRole("button")).toHaveText(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);
+        await expect(page.locator("[data-jobs-count-line]")).toBeHidden();
       }
       expect(await noOverflow(page)).toBe(true);
       await screenshot(page, `${size}-empty-state`);
@@ -762,15 +766,16 @@ test("S10 hero: unboxed display hero over the rays; the rays change no box, titl
       const eyebrow = getComputedStyle(h1.closest("section")!.querySelector("p")!);
       return { size: style.fontSize, weight: style.fontWeight, accent: accent.color, brand: getComputedStyle(document.documentElement).getPropertyValue("--pf-text-brand").trim(), eyebrowFont: eyebrow.fontFamily, eyebrowCase: eyebrow.textTransform };
     });
-    // S11: one 24 px line on phones (no eyebrow, no subtitle).
-    expect(type.size).toBe(viewport === DESKTOP ? "64px" : "24px");
+    // S13 (L31): a 34 px display h1 on phones, with the eyebrow and the subtitle (S11's one 24 px line is gone).
+    expect(type.size).toBe(viewport === DESKTOP ? "64px" : "34px");
     expect(type.weight).toBe("650");
     // Dark theme: the site's --pf-text-brand (marketing tokens.css), rgb(192 132 252) (a production build minifies it to hex).
     expect(type.brand).toMatch(/^(rgb\(192 132 252\)|#c084fc)$/i);
     expect(type.accent).toBe("rgb(192, 132, 252)");
     expect(type.eyebrowFont).toMatch(/mono/i);
     expect(type.eyebrowCase).toBe("uppercase");
-    if (viewport !== DESKTOP) await expect(page.locator("section[aria-labelledby=jobs-title]").getByText("Bolsa de trabajo")).toBeHidden();
+    await expect(page.locator("section[aria-labelledby=jobs-title]").getByText("Bolsa de trabajo")).toBeVisible();
+    await expect(page.getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeVisible();
 
     // The layer: from the page's top-left across the viewport, absolutely positioned, decorative, faded before the filters.
     const layer = await rays(page).evaluate(node => {
