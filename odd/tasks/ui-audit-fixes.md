@@ -40,3 +40,6 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   sobre lo que ofrece el sistema, solo los de la landing de vacabtes tanto para candidatos como para empresas.»
 - **L2** (user, ask) pages: «Portada (empresas) y /candidatos»; desktop card: «Sí, compacta como recomiendas»; number: «Cifras
   del mercado con fuente».
+- **L3** (parent) T2 done: `design/ui-audit/copy/market-numbers.md` — no independent ATS-impact number exists; shortlist of
+  5 sourced market figures (OCC 2025 10 días / 5 días, ManpowerGroup 70 %, SHRM 44 días EE. UU., Talent Board 34 %) and
+  the rule «never claim PeopleFlow achieved it».
