@@ -26,6 +26,8 @@ import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { cn } from "@/lib/utils";
 import { BOARD_CAPSULE_WIDTH, BOARD_GUTTER } from "./board-frame";
 import { BOARD_NAV } from "./board-nav";
+import { PHONE_MENU_ID, PhoneMenu, type PhoneMenuAccount } from "./board-phone-menu";
+import { usePhoneViewport } from "./phone-viewport";
 
 /**
  * Connected header of the public board (odd/tasks/public-board-chrome.md S6, L12–L14; artboard
@@ -39,6 +41,10 @@ import { BOARD_NAV } from "./board-nav";
  * resolves on the client inside a fixed width (no shift) and nothing here reads cookies, headers or search params.
  * The site's dropdowns are disclosures (buttons + panels, scripts/disclosure.ts): one open at a time, Escape closes and
  * returns focus, a click or focus outside closes. The account control is a real menu (actions such as «Cerrar sesión»).
+ *
+ * Phones (below 768 px, S11 «Compacto con marca», L26–L27): the same HTML, compacted by `max-md:` classes to a 56 px
+ * header (6 px + a 50 px capsule; logo 24 px high in a 44 px target; «Menú» with its label; the theme moves into the menu),
+ * and «Menú» opens the full-screen modal menu (board-phone-menu.tsx) instead of S6's panel, which stays for 768–1279.
  */
 type Panel = "jobs" | "signin" | "menu";
 const IDS: Record<Panel, string> = { jobs: "pf-board-nav-jobs", signin: "pf-board-nav-signin", menu: "pf-board-mobile-menu" };
@@ -50,9 +56,17 @@ export function PublicBoardHeader() {
   const buttons = React.useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
   const panels = React.useRef<Partial<Record<Panel, HTMLElement | null>>>({});
   const session = useBoardSession();
+  const phone = usePhoneViewport();
+  const phoneMenu = React.useRef<HTMLDivElement>(null);
 
   // A navigation (client or full) closes whatever was open.
   React.useEffect(() => { setOpen(null); }, [pathname]);
+  // Leaving the phone range closes the phone menu (its lock goes with it); S6's panel never opens in its place.
+  const wasPhone = React.useRef(phone);
+  React.useEffect(() => {
+    if (wasPhone.current !== phone) setOpen(current => current === "menu" ? null : current);
+    wasPhone.current = phone;
+  }, [phone]);
   React.useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(null); };
@@ -71,27 +85,28 @@ export function PublicBoardHeader() {
   const onBlur = (event: React.FocusEvent) => {
     const next = event.relatedTarget as Node | null;
     if (!open || !next) return;
-    if (buttons.current[open]?.contains(next) || panels.current[open]?.contains(next)) return;
+    if (buttons.current[open]?.contains(next) || panels.current[open]?.contains(next) || phoneMenu.current?.contains(next)) return;
     setOpen(null);
   };
   const disclosure = (panel: Panel) => ({
     ref: (node: HTMLButtonElement | null) => { buttons.current[panel] = node; },
     type: "button" as const,
     "aria-expanded": open === panel,
-    "aria-controls": IDS[panel],
+    "aria-controls": panel === "menu" && phone ? PHONE_MENU_ID : IDS[panel],
     onClick: () => toggle(panel),
   });
   const panelProps = (panel: Panel) => ({
     ref: (node: HTMLElement | null) => { panels.current[panel] = node; },
     id: IDS[panel],
-    hidden: open !== panel,
+    hidden: open !== panel || (panel === "menu" && phone),
   });
   const boardCurrent = pathname === BOARD_NAV.board.href ? "page" as const : "true" as const;
 
-  return <header ref={root} data-pf-board-header="" onKeyDown={onKeyDown} onBlur={onBlur} className={cn("relative z-40 pt-3 xl:pt-4", BOARD_GUTTER)}>
+  const phoneAccount = phoneMenuAccount(session, open === "menu" && phone);
+  return <header ref={root} data-pf-board-header="" onKeyDown={onKeyDown} onBlur={onBlur} className={cn("relative z-40 pt-3 max-md:pt-1.5 xl:pt-4", BOARD_GUTTER)}>
     <div data-pf-board-capsule="" className={CAPSULE}>
       <a href={BOARD_NAV.employers.href} aria-label="PeopleFlow, ir al sitio de PeopleFlow" className={BRAND}>
-        <PeopleFlowLogo className="h-7 w-auto" />
+        <PeopleFlowLogo className="h-7 w-auto max-md:h-6" />
       </a>
 
       <nav aria-label="Principal" className="mr-auto hidden items-center gap-0.5 xl:flex">
@@ -120,12 +135,16 @@ export function PublicBoardHeader() {
           : <AccountMenu session={session} />}
       </div>
 
-      <ThemeToggle className="size-10 rounded-lg border-border bg-card/40 text-muted-foreground hover:text-foreground max-xl:size-11 dark:bg-card/40" />
+      <ThemeToggle className="size-10 rounded-lg border-border bg-card/40 text-muted-foreground hover:text-foreground max-xl:size-11 max-md:hidden dark:bg-card/40" />
 
-      <button {...disclosure("menu")} aria-label="Menú" className="inline-grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card/40 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 xl:hidden">
-        {open === "menu" ? <IconX aria-hidden="true" className="size-[18px]" /> : <IconMenu2 aria-hidden="true" className="size-[18px]" />}
+      <button {...disclosure("menu")} aria-label="Menú" className={MENU_BUTTON}>
+        {open === "menu" && !phone ? <IconX aria-hidden="true" className="size-[18px]" /> : <IconMenu2 aria-hidden="true" className="size-[18px]" />}
+        <span className="md:hidden">Menú</span>
       </button>
     </div>
+    {open === "menu" && phone && <div ref={phoneMenu}>
+      <PhoneMenu current={boardCurrent} account={phoneAccount} onClose={() => { setOpen(null); buttons.current.menu?.focus(); }} />
+    </div>}
 
     <nav {...panelProps("menu")} aria-label="Principal (móvil)" className={MOBILE_PANEL}>
       <MobileOption href={BOARD_NAV.employers.href} title={BOARD_NAV.employers.label} description={BOARD_NAV.employers.description} />
@@ -146,10 +165,17 @@ export function PublicBoardHeader() {
 const CAPSULE = cn(
   BOARD_CAPSULE_WIDTH,
   "relative flex min-h-[60px] items-center gap-1.5 rounded-[18px] border border-border/85 bg-card/94 py-2 pr-2 pl-4 xl:pl-5",
+  // S11 phones: the 50 px capsule (rem units: it grows with the phone's text size like the artboard's).
+  "max-md:h-12.5 max-md:min-h-0 max-md:gap-1 max-md:rounded-2xl max-md:p-0.75 max-md:pl-3",
   "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_4%,transparent),0_10px_30px_-24px_color-mix(in_srgb,var(--foreground)_70%,transparent)]",
   "backdrop-blur-[16px] backdrop-saturate-[1.2]",
 );
-const BRAND = "mr-auto inline-flex min-h-10 shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 xl:mr-5";
+const BRAND = "mr-auto inline-flex min-h-10 shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11 xl:mr-5";
+/** 44 px icon button from 768 to 1279; on phones «≡ Menú» (board-phone-menu.tsx `PHONE_HEADER_BUTTON`). */
+const MENU_BUTTON = cn(
+  "inline-grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card/40 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 xl:hidden",
+  "max-md:inline-flex max-md:w-auto max-md:gap-2 max-md:rounded-xl max-md:px-3 max-md:text-sm max-md:font-medium max-md:text-foreground",
+);
 const NAV_ITEM = cn(
   "group/nav inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-[15px] leading-none font-medium whitespace-nowrap text-muted-foreground outline-none",
   "hover:bg-foreground/5 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -337,4 +363,18 @@ function MobileSession({ session, open }: { session: BoardSession; open: boolean
       </li>
     </ul>
   </>;
+}
+
+/** The phone menu's account part: the same session and links as the desktop menu and S6's panel. */
+function phoneMenuAccount(session: BoardSession, open: boolean): PhoneMenuAccount {
+  if (session.viewer === "loading") return { kind: "loading" };
+  if (session.viewer === "visitor") return { kind: "visitor", signIn: signInLinks(open) };
+  const role = session.viewer === "candidate" || session.viewer === "recruiter" ? session.viewer : null;
+  const links = role
+    ? [...ACCOUNT_LINKS[role], { title: "Configuración", href: SETTINGS_LINK[role], icon: <IconSettings aria-hidden="true" /> }]
+    : [{ title: "Completa tu cuenta", href: candidateAuthHref("ingresar", open ? currentPath() : null), icon: <IconUserCircle aria-hidden="true" /> }];
+  return {
+    kind: "account", name: role ? session.name : "Tu cuenta", detail: role ? (role === "candidate" ? "Cuenta de candidato" : "Cuenta de empresa") : null,
+    initials: role ? session.initials : null, links, pending: session.pending, statusId: session.failed ? session.statusId : undefined, onLogout: session.logout,
+  };
 }

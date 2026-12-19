@@ -116,9 +116,10 @@ export function JobsSortSelect({ value, onChange }: { value: JobsSort; onChange:
   return <div className="flex items-center">
     <Label htmlFor="jobs-sort" className="sr-only">Ordenar vacantes</Label>
     <Select value={value} items={SORT_ITEMS} onValueChange={(next: string | null) => { if (next && next !== value) onChange(next as JobsSort); }}>
-      <SelectTrigger id="jobs-sort" className={cn("min-h-11 gap-2 bg-card ring-1 ring-border lg:min-h-10", BRAND_FOCUS)}>
+      {/* S11 phones: the quiet «Orden: Recientes ▾» at the end of the one count line. */}
+      <SelectTrigger id="jobs-sort" className={cn("min-h-11 gap-2 bg-card ring-1 ring-border max-md:gap-1.5 max-md:bg-transparent max-md:px-2 max-md:ring-0 lg:min-h-10", BRAND_FOCUS)}>
         <ArrowDownUpIcon aria-hidden="true" className="size-4 text-brand-accent" />
-        <span aria-hidden="true" className="text-muted-foreground">Ordenar:</span>
+        <span aria-hidden="true" className="text-muted-foreground"><span className="md:hidden">Orden:</span><span className="max-md:hidden">Ordenar:</span></span>
         <SelectValue className="font-semibold" />
       </SelectTrigger>
       <SelectContent className="min-w-max"><SelectGroup>

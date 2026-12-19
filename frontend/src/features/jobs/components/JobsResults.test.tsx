@@ -13,6 +13,47 @@ import { TALENT_UPLOAD_URL } from "@/lib/talent-site";
 const listOf = (items: PublicJobItem[]) => ({ ok: true as const, data: { items, next_cursor: null } });
 afterEach(cleanup);
 
+// odd/tasks/public-board-chrome.md S11 (artboard design/board-mobile/01 frames d/e): below 768 px the empty catalog is
+// «Aún no hay vacantes» + one support line + «Deja tu CV» (primary) + «Ir al inicio»; no results with filters keeps
+// «Limpiar filtros» and adds «Deja tu CV». Every action 44 px. From 768 px up the states are unchanged.
+describe("S11 phone states", () => {
+  const tokens = (node: Element) => node.className.split(/\s+/);
+  it("empty catalog: one-line title, one support line, «Deja tu CV» (primary) then «Ir al inicio»", () => {
+    const { container } = render(<JobsResults result={listOf([])} query={{}} />);
+    const phone = container.querySelector<HTMLElement>("[data-phone-state]")!;
+    expect(tokens(phone)).toContain("md:hidden");
+    const view = within(phone);
+    expect(view.getByRole("heading", { level: 2 })).toHaveTextContent(/^Aún no hay vacantes$/u);
+    expect(phone.querySelectorAll("p")).toHaveLength(1);
+    expect(view.getByText("Deja tu CV sin registrarte y podrán contactarte cuando aparezca una vacante para tu perfil.")).toBeVisible();
+    const links = view.getAllByRole("link");
+    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Deja tu CV", TALENT_UPLOAD_URL], ["Ir al inicio", MARKETING_SITE_URL]]);
+    expect(links[0]).toHaveClass("bg-primary");
+    expect(links[1]).toHaveClass("border-border");
+    for (const link of links) expect(tokens(link)).toEqual(expect.arrayContaining(["min-h-11", "w-full"]));
+  });
+  it("no results with filters: «Limpiar filtros» and, on phones only, «Deja tu CV»; 44 px actions", () => {
+    const { container } = render(<JobsResults result={listOf([])} query={{ q: "react", work_mode: "remote" }} />);
+    expect(container.querySelector("[data-phone-state]")).toBeNull();
+    const card = container.querySelector<HTMLElement>('[data-slot="card"]')!;
+    expect(tokens(card)).toContain("max-md:[&_[data-slot=button]]:min-h-11");
+    const links = within(card).getAllByRole("link");
+    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Limpiar filtros", "/vacantes"], ["Deja tu CV", TALENT_UPLOAD_URL]]);
+    // The phone-only extra action never shows from 768 px up (the card is otherwise S6's).
+    expect(tokens(card)).toContain("md:[&_[data-slot=empty-content]_a:nth-of-type(2)]:hidden");
+  });
+});
+
+describe("S11 one count on phones", () => {
+  it("the page position line («Página X de Y · Mostrando…») is screen-reader-only below 768 px, still the focus target", () => {
+    const items = Array.from({ length: 20 }, (_, index) => listItem({ ...vacancyDetail, id: `${vacancyDetail.id.slice(0, -2)}${String(index).padStart(2, "0")}` }));
+    const { container } = render(<JobsResults result={{ ok: true as const, data: { items, next_cursor: null, total: { count: 76, capped: false } } }} query={{}} />);
+    const line = container.querySelector<HTMLElement>("[data-jobs-position]")!;
+    expect(line.className.split(/\s+/)).toContain("max-md:sr-only");
+    expect(line).toHaveAttribute("tabindex", "-1");
+  });
+});
+
 describe("JobsResults v2 composition", () => {
   it("keeps wire order and delegates both sources to the same public card", () => {
     const { container } = render(<JobsResults result={listOf([listItem(vacancyDetail), listItem(legacyDetail)])} query={{}} />);
@@ -51,7 +92,11 @@ describe("JobsResults v2 composition", () => {
     expect(screen.queryByRole("list", { name: "Listado de vacantes" })).toBeNull();
   });
   it.each([{}, { q: "   ", work_mode: [] }])("distinguishes a truly empty catalog: %j", query => {
-    const { container } = render(<JobsResults result={listOf([])} query={query} />);
+    const { container: page } = render(<JobsResults result={listOf([])} query={query} />);
+    // S11 adds a phone-only state (md:hidden) to the same HTML; this is the one from 768 px up.
+    const container = page.querySelector<HTMLElement>('[data-slot="card"]')!;
+    expect(container.className.split(/\s+/)).toContain("max-md:hidden");
+    const screen = within(container);
     expect(screen.getByRole("heading", { name: "Todavía no hay vacantes publicadas", level: 2 })).toBeVisible();
     expect(screen.getByText("Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
@@ -60,7 +105,7 @@ describe("JobsResults v2 composition", () => {
     expect(cv).toHaveAttribute("href", TALENT_UPLOAD_URL);
     expect(cv).toHaveClass("border-border");
     expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["Ir al inicio", "Deja tu CV"]);
-    expect(screen.queryByRole("link", { name: /filtros/i })).toBeNull();
+    expect(within(page).queryByRole("link", { name: /filtros/i })).toBeNull();
     expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
     expect(container.querySelector('.lucide-briefcase')).not.toBeNull();
   });

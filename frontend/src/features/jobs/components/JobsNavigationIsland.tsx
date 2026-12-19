@@ -21,6 +21,9 @@ import { hasSalaryFilter, salaryChipValue, validateSalaryFilter, type SalaryErro
 import { profileChips, validateProfileFilters, type ProfileErrors } from "./JobsProfileFilters";
 import { CLEAR_ALL_FILTERS, CLEAR_GROUPS, groupClearPatch, groupOfKey, groupsCount, type FilterGroupId } from "./jobs-filter-groups";
 import { BoardRays } from "@/components/public-board/board-rays";
+import { usePhoneViewport } from "@/components/public-board/phone-viewport";
+import { COUNT_PILL, filtersLabel, JobsPhoneChips, JobsPhoneFiltersSheetContent } from "./JobsPhoneFilters";
+import { useScrollingDown } from "./use-hide-on-scroll";
 
 export { jobsTotalLabel };
 
@@ -47,6 +50,10 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [openGroup, setOpenGroup] = React.useState<FilterGroupId | null>(null);
   const [sheetTab, setSheetTab] = React.useState<FilterGroupId>("location");
+  // S11 phones: the section of the near-full sheet a chip opened («Ubicación», «Salario»).
+  const [sheetSection, setSheetSection] = React.useState<FilterGroupId | null>(null);
+  const phone = usePhoneViewport();
+  const chipsRef = React.useRef<HTMLDivElement>(null);
   const [draft, setDraft] = React.useState<JobsQuery>(query ?? {});
   const [draftRoute, setDraftRoute] = React.useState(routeKey);
   const languages = useLanguageCatalog();
@@ -74,6 +81,9 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [hasHero]);
+  // S11: on phones the stuck search bar hides while scrolling down and comes back (capsule + «Filtros») going up.
+  const scrollingDown = useScrollingDown(phone);
+  const searchHidden = searchStuck && scrollingDown;
   const updateDraft = (patch: JobsFilterPatch) => setDraft(old => ({ ...old, ...patch }));
   // The sheet shows the tab of the first invalid value, then focuses that field once it is rendered.
   const [invalidFocus, setInvalidFocus] = React.useState<string | null>(null);
@@ -161,48 +171,56 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   ];
   const count = total ? (total.capped ? `${total.count}+` : String(total.count)) : null;
   const countNoun = total?.count === 1 && !total.capped ? "vacante con tu búsqueda" : "vacantes con tu búsqueda";
+  // Nothing published and nothing asked: no chips or count on phones (S11 empty catalog, nothing to filter).
+  const catalogEmpty = total?.count === 0 && !query.q && !sheetCount && !selectedValues(query.work_mode).length;
 
   return <div data-jobs-navigation-island onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture} className="flex flex-col gap-4 lg:gap-5">
-    <BoardRays fadeFrom={heroTitleRef} fadeTo={heroEndRef} />
+    <BoardRays fadeFrom={heroTitleRef} fadeTo={heroEndRef} compactFadeTo={catalogEmpty ? undefined : chipsRef} />
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
       {/* Hero «Side Rays» (odd/tasks/public-board-chrome.md S10, design/board-signature/04-side-rays.html): unboxed, in the
           marketing site's display style (mono eyebrow, display h1, lead), the search floating, then the count. The rays
           layer above is positioned and comes first, so every box painted over it is positioned (`relative`, or sticky). On
           phones the section dissolves (display: contents) so the search row can stick to the top of the page; it gets its
-          background only once it sticks, so at rest the rays run behind it as in the artboard. */}
+          background only once it sticks, so at rest the rays run behind it as in the artboard.
+          Below 768 px (S11, design/board-mobile/01-compacto-con-marca.html): one 24 px display line (no eyebrow, no
+          subtitle), the 48 px capsule, the chips row and one count line; the rays are a ≈ 200 px backdrop (faded out at the
+          chips); the stuck bar hides going down and comes back going up with «Filtros» next to the capsule. */}
       <section aria-labelledby="jobs-title" className="contents lg:flex lg:flex-col lg:items-start lg:pt-2">
         <div ref={heroTitleRef} className="relative flex flex-col items-start gap-4 lg:gap-6">
-          <p className="font-mono text-[11px] leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase lg:text-xs lg:tracking-[0.28em]">Bolsa de trabajo</p>
-          <h1 id="jobs-title" className="font-heading text-[40px] leading-[0.98] font-[650] tracking-[-0.035em] text-balance text-foreground lg:text-[64px] lg:leading-none">Encuentra tu próximo <span className="text-(--pf-text-brand)">trabajo.</span></h1>
-          <p className="max-w-[54ch] text-base leading-[1.65] text-(--pf-on-aurora-muted) lg:text-lg">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+          <p className="font-mono text-[11px] leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase max-md:hidden lg:text-xs lg:tracking-[0.28em]">Bolsa de trabajo</p>
+          <h1 id="jobs-title" className="font-heading text-[40px] leading-[0.98] font-[650] tracking-[-0.035em] text-balance text-foreground max-md:text-2xl max-md:leading-[1.875rem] max-md:tracking-[-0.03em] lg:text-[64px] lg:leading-none">Encuentra tu próximo <span className="text-(--pf-text-brand)">trabajo.</span></h1>
+          <p className="max-w-[54ch] text-base leading-[1.65] text-(--pf-on-aurora-muted) max-md:hidden lg:text-lg">Busca por puesto y lugar; afina con los filtros de abajo.</p>
           {/* Where the phone search row starts sticking (8 px below the title: the island's 16 px gap minus its -8 px). */}
           <span ref={stickSentinelRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-2 h-px lg:hidden" />
         </div>
-        <div ref={count ? undefined : setHeroEnd} data-stuck={searchStuck ? "" : undefined}
+        <div ref={count ? undefined : setHeroEnd} data-jobs-search-strip="" data-stuck={searchStuck ? "" : undefined} data-hidden={searchHidden ? "" : undefined}
           className={cn("sticky top-0 z-30 -mx-5 -mt-2 flex items-center gap-2 border-b px-5 py-2.5 sm:-mx-8 sm:px-8 lg:relative lg:mx-0 lg:mt-10 lg:self-stretch lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none",
+            "max-md:py-2 max-md:transition-transform max-md:duration-200 max-md:ease-out max-md:data-[hidden]:not-focus-within:-translate-y-full motion-reduce:transition-none",
             searchStuck ? "bg-background/92 backdrop-blur-md" : "border-transparent")}>
           <form role="search" data-nav-intent="search" onSubmit={handleSearchSubmit}
-            className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm lg:rounded-[22px] lg:p-1.5 lg:shadow-(--pf-shadow-float) dark:ring-foreground/10">
+            className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm max-md:rounded-[1.125rem] max-md:shadow-(--pf-shadow-float) lg:rounded-[22px] lg:p-1.5 lg:shadow-(--pf-shadow-float) dark:ring-foreground/10">
             {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
                 otherwise defaultValue keeps showing a search that no longer applies. */}
             <label htmlFor="jobs-search" className="sr-only">Buscar vacantes</label>
-            <InputGroup className="h-auto min-h-11 flex-1 bg-transparent px-1 focus-within:bg-brand-wash has-[[data-slot=input-group-control]:focus-visible]:border-brand-ring has-[[data-slot=input-group-control]:focus-visible]:ring-brand-ring-halo lg:min-h-12 lg:px-2">
+            <InputGroup className="h-auto min-h-11 flex-1 bg-transparent px-1 max-md:min-h-12 max-md:px-2 focus-within:bg-brand-wash has-[[data-slot=input-group-control]:focus-visible]:border-brand-ring has-[[data-slot=input-group-control]:focus-visible]:ring-brand-ring-halo lg:min-h-12 lg:px-2">
               <InputGroupAddon><SearchIcon aria-hidden="true" className="size-[18px] text-brand-accent" /></InputGroupAddon>
-              <InputGroupInput key={query.q ?? ""} id="jobs-search" name="q" defaultValue={query.q ?? ""} placeholder="Puesto o palabra clave" autoComplete="off" enterKeyHint="search" className="min-h-11 text-base lg:min-h-12 lg:text-base" />
+              <InputGroupInput key={query.q ?? ""} id="jobs-search" name="q" defaultValue={query.q ?? ""} placeholder="Puesto o palabra clave" autoComplete="off" enterKeyHint="search" className="min-h-11 text-base max-md:min-h-11.5 lg:min-h-12 lg:text-base" />
             </InputGroup>
             <span aria-hidden="true" className="h-7 w-px shrink-0 bg-border max-lg:hidden" />
             <div className="w-80 shrink-0 max-lg:hidden"><JobsLocationField query={query} geo={geo} onChange={commit} /></div>
             <Button type="submit" className={cn("min-h-12 px-6 max-lg:hidden", BRAND_FOCUS)}><SearchIcon aria-hidden="true" data-icon="inline-start" />Buscar</Button>
           </form>
-          <SheetTrigger aria-label={`Filtros${sheetCount ? ` (${sheetCount})` : ""}`} render={<Button type="button" variant="outline" className={cn("min-h-11 shrink-0 gap-1.5 rounded-2xl px-3.5 lg:hidden", sheetCount > 0 && "border-brand-selected-edge bg-brand-wash font-semibold text-brand-selected-foreground", BRAND_FOCUS)} />}>
+          {/* On phones only once the bar sticks: at rest «Filtros» is the first chip below. */}
+          <SheetTrigger aria-label={filtersLabel(sheetCount)} onClick={() => setSheetSection(null)} render={<Button type="button" variant="outline" className={cn("min-h-11 shrink-0 gap-1.5 rounded-2xl px-3.5 lg:hidden", !searchStuck && "max-md:hidden", sheetCount > 0 && "border-brand-selected-edge bg-brand-wash font-semibold text-brand-selected-foreground", BRAND_FOCUS)} />}>
             <SlidersHorizontalIcon aria-hidden="true" className="size-4 text-brand-accent" />Filtros
-            {sheetCount > 0 && <span aria-hidden="true" className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-brand-solid px-1.5 text-xs font-semibold tabular-nums text-brand-solid-foreground">{sheetCount}</span>}
+            {sheetCount > 0 && <span aria-hidden="true" className={COUNT_PILL}>{sheetCount}</span>}
           </SheetTrigger>
         </div>
-        {count && <p ref={setHeroEnd} className="relative text-sm text-(--pf-on-aurora-muted) max-lg:-mt-2 lg:mt-4"><b data-jobs-total className="font-semibold text-foreground tabular-nums">{count}</b> {countNoun}</p>}
+        {!catalogEmpty && <JobsPhoneChips query={query} onCommit={commit} onOpenSheet={section => { setSheetSection(section); setFiltersOpen(true); }} sheetOpen={filtersOpen} rowRef={chipsRef} />}
+        {count && <p ref={setHeroEnd} className="relative text-sm text-(--pf-on-aurora-muted) max-md:hidden max-lg:-mt-2 lg:mt-4"><b data-jobs-total className="font-semibold text-foreground tabular-nums">{count}</b> {countNoun}</p>}
       </section>
       {/* Filter bar: modality (both sizes), then the four live group panels (desktop). */}
-      <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 lg:sticky lg:top-0 lg:z-20 lg:-mx-8 lg:border-b lg:bg-background/94 lg:px-8 lg:py-3 lg:backdrop-blur-md">
+      <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 max-md:hidden lg:sticky lg:top-0 lg:z-20 lg:-mx-8 lg:border-b lg:bg-background/94 lg:px-8 lg:py-3 lg:backdrop-blur-md">
         <ModalityControl options={MODALITY_OPTIONS} value={selectedValues(query.work_mode)[0] ?? ""} onChange={mode => commit({ work_mode: mode ? [mode] : [] })} className="max-lg:flex max-lg:w-full" />
         <span aria-hidden="true" className="mx-1 h-7 w-px bg-border max-lg:hidden" />
         <div className="hidden flex-wrap items-center gap-2 lg:flex">
@@ -212,11 +230,12 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
       <JobsAppliedChips chips={chips} onRemove={commit} onClearAll={() => commit(CLEAR_ALL_FILTERS)} />
       {geo.loaders}
       {status}
-      <div className="flex min-w-0 flex-col gap-4">
+      {/* S11 phones: the count line 8 px under the chips, the first card 12 px under it (artboard 01). */}
+      <div className="flex min-w-0 flex-col gap-4 max-md:-mt-2 max-md:gap-3">
         <div className="flex items-center justify-between gap-3">
           {/* Phones show the count in the heading's place (artboard 03); the heading's name stays the same. */}
           <h2 className={cn("font-heading text-xl font-semibold tracking-tight text-foreground", count && "max-lg:sr-only")}>Vacantes disponibles</h2>
-          {count && <p aria-hidden="true" className="text-sm text-muted-foreground lg:hidden"><b className="font-semibold text-foreground tabular-nums">{count}</b> {total?.count === 1 && !total.capped ? "vacante" : "vacantes"}</p>}
+          {count && <p aria-hidden="true" data-jobs-count-line="" className={cn("text-sm text-muted-foreground max-md:whitespace-nowrap lg:hidden", catalogEmpty && "max-md:hidden")}><b className="font-semibold text-foreground tabular-nums">{count}</b> {total?.count === 1 && !total.capped ? "vacante" : "vacantes"}</p>}
           {/* Only a response that carries `total` comes from a backend that sorts; without it the sort control would offer orders the listing cannot apply. */}
           {total !== undefined && total.count > 0 && <JobsSortSelect value={jobsSortOf(query)} onChange={sort => commit({ sort })} />}
         </div>
@@ -228,8 +247,11 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           <div className={cn("flex min-w-0 flex-col gap-2 transition-opacity duration-150 motion-reduce:transition-none", replacingResults && "opacity-50")}><JobsNavigationContext.Provider value={navigation}>{children}</JobsNavigationContext.Provider></div>
         </div>
       </div>
-      <JobsFiltersSheetContent query={query} draft={draft} onDraft={updateDraft} tab={sheetTab} onTabChange={setSheetTab} onApply={applySheet} onClear={() => updateDraft(CLEAR_GROUPS)}
-        geo={geo} languages={languages} salaryErrors={salaryErrors} profileErrors={profileErrors} />
+      {phone
+        ? <JobsPhoneFiltersSheetContent query={query} draft={draft} onDraft={updateDraft} onApply={applySheet} focusSection={sheetSection} total={total}
+          geo={geo} languages={languages} salaryErrors={salaryErrors} profileErrors={profileErrors} />
+        : <JobsFiltersSheetContent query={query} draft={draft} onDraft={updateDraft} tab={sheetTab} onTabChange={setSheetTab} onApply={applySheet} onClear={() => updateDraft(CLEAR_GROUPS)}
+          geo={geo} languages={languages} salaryErrors={salaryErrors} profileErrors={profileErrors} />}
     </Sheet>
   </div>;
 }

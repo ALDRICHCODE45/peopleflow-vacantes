@@ -263,3 +263,11 @@ it("does not treat a failed ids read as an empty saved set; retry reads without 
   await waitFor(() => expect(screen.getByRole("button", { name: `Guardar ${title}` })).toBeEnabled());
   expect(saveJobAction).not.toHaveBeenCalled();
 });
+
+// odd/tasks/public-board-chrome.md S11: every target on the phone board is at least 44 px; the card's bookmark grows below
+// 768 px only (40 px from 768 up, unchanged).
+it("the card's bookmark is a 44 px target below 768 px and 40 px from 768 up", async () => {
+  mount({ ...identity(), status: "unauthenticated" }, <SavedJobControl jobId={id} title={title} />);
+  const button = screen.getByRole("button", { name: `Guardar ${title}` });
+  expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["size-10", "max-md:size-11"]));
+});
