@@ -72,3 +72,7 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   and ATS pricing, psychometric tests $40–690 per evaluation; three plan structures (A per active vacancy with unlimited
   users — recommended; B per user; C paid posting + free ATS), launch strategy («Fundadores», posting always free), risks
   (no billing infra, CFDI 4.0), 10 questions for the partners.
+- **L12** (parent) S8 artboards `design/candidate-dashboard-hooks/` (main worktree): 01 «Para ti + Lo que pasó» (two hooks
+  replace the Racha row; «Siguiente paso» stays), 02 «Una columna de novedades» (Por hacer · Lo que pasó · Para ti). States:
+  incomplete profile, nothing new, many events. New data needed: last visit (localStorage v1), fit computed on the frontend
+  (skills_preview has only 6 skills), «+12 vacantes» count, fit rule (Alto all met · Medio one missing · Bajo two or more).
