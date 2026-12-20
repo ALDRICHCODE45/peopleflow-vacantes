@@ -1068,9 +1068,13 @@ satura, no sabe a que prestar atencion ... me gustaria que algunas cosas en luga
 
 ### 14.1 Tipografía de la aplicación
 
-- Inter es la única familia de la aplicación: cuerpo y títulos. `--font-heading` resuelve
-  a Inter. La app ya no tiene landing: el sitio de marketing (`marketing/`, Astro) es un
-  proyecto aparte con su propia tipografía.
+- Geist es la única familia de la aplicación: cuerpo y títulos. `--font-heading` resuelve
+  a Geist y `--font-mono` a Geist Mono (eyebrows, códigos, ids). La app ya no tiene landing:
+  el sitio de marketing (`marketing/`, Astro) es un proyecto aparte que sirve los mismos
+  archivos de Geist, así que sitio y app se leen como un solo bloque
+  (`odd/tasks/ui-audit-fixes.md` S3; `design/system.md` «Typography»).
+- Un solo violeta de marca, `#9336EA`, en los dos temas y en los dos proyectos (`--primary`;
+  `design/system.md` «Brand violet»). El texto violeta usa `--primary-text`, nunca `--primary`.
 - La jerarquía se arma con tamaño y peso, nunca con una fuente display: título de página
   20px/600; título de sección 15–16px/600; etiqueta de sección dentro de una ficha en
   mayúsculas pequeñas 11–12px/500 con tracking amplio y `text-muted-foreground`; cuerpo

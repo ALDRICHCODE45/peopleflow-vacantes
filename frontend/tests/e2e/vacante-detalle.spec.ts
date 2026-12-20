@@ -401,9 +401,10 @@ test("detail preserves preset typography, tokens, radius, and bounded UI", async
     return result;
   });
 
-  expect(evidence.bodyFont).toMatch(/Inter/);
-  // App-shell typography uses Inter for body and headings (globals.css).
-  expect(evidence.headingFont).toMatch(/Inter/);
+  // App-shell typography uses Geist for body and headings (layout.tsx +
+  // globals.css; next/font/local family `geist`, not `geistMono`).
+  expect(evidence.bodyFont).toMatch(/\bgeist\b(?!Mono)/i);
+  expect(evidence.headingFont).toMatch(/\bgeist\b(?!Mono)/i);
   expect(evidence.headingColor).toBe(evidence.foreground);
   expect(evidence.statLabelColor).toBe(evidence.mutedForeground);
   expect(evidence.descriptionColor).toBe(evidence.foreground);

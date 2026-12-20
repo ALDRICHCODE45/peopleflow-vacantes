@@ -4,8 +4,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The preset primary is a dark button fill in dark mode, not a body-text
-   color. Public accent text uses the existing foreground-strength brand token. */
+/* The brand primary is a button fill (3.7:1 on the dark background), not a
+   body-text color. Public accent text uses the foreground-strength brand token. */
 .pf-public-accent {
   color: var(--brand-decorative-strong);
 }
@@ -114,10 +114,12 @@
 }
 
 
-/* App typography: Inter (next/font, see app/layout.tsx) for body and headings. */
+/* App typography: Geist (next/font/local, see app/layout.tsx; the same files as
+   the marketing site) for body and headings, Geist Mono for the mono role. */
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: var(--font-sans);
+    --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Supplemental application-status tones. Feature code consumes each token
        as Badge text and border over a low-opacity background of the same
        token, so every value is foreground-strength, not a surface tint. */
@@ -193,8 +195,12 @@
      --top-glow-alpha -> --pf-glow-alpha
      --grid-dot-alpha -> --pf-grid-dot-alpha
 
-   Accent identity is NOT part of the reconciliation: --primary/--primary-
-   foreground keep the configured violet preset values, chart tokens stay
+   Accent identity is NOT part of the reconciliation. --primary is the one
+   brand violet shared with the marketing site (marketing tokens.css
+   --pf-brand, #9336EA) in BOTH themes, so the primary CTA looks the same on
+   the site and in the app and dark mode is never a deeper, dimmer fill; white
+   on it is 5.31:1 (odd/tasks/ui-audit-fixes.md S3, design/system.md «Brand
+   violet»). Small violet text takes --primary-text (below). Chart tokens stay
    neutral, and --radius/--ring/--destructive are untouched. */
 :root {
     color-scheme: light;
@@ -210,8 +216,8 @@
     --card-foreground: #1A1626;
     --popover: #FFFFFF;
     --popover-foreground: #1A1626;
-    --primary: oklch(0.491 0.27 292.581);
-    --primary-foreground: oklch(0.969 0.016 293.756);
+    --primary: #9336EA;
+    --primary-foreground: #FFFFFF;
     --secondary: #F1EEF7;
     --secondary-foreground: #1A1626;
     --muted: #F1EEF7;
@@ -232,8 +238,8 @@
     --pf-grid-dot-alpha: 0.07;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.541 0.281 293.009);
-    --sidebar-primary-foreground: oklch(0.969 0.016 293.756);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
@@ -254,8 +260,8 @@
     --card-foreground: #F6F2FF;
     --popover: #1A1626;
     --popover-foreground: #F6F2FF;
-    --primary: oklch(0.432 0.232 292.759);
-    --primary-foreground: oklch(0.969 0.016 293.756);
+    --primary: #9336EA;
+    --primary-foreground: #FFFFFF;
     --secondary: #171226;
     --secondary-foreground: #F6F2FF;
     --muted: #171226;
@@ -275,8 +281,8 @@
     --chart-5: oklch(0.269 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.606 0.25 292.717);
-    --sidebar-primary-foreground: oklch(0.969 0.016 293.756);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
@@ -317,8 +323,8 @@
     --card-foreground: #F6F2FF;
     --popover: #1A1626;
     --popover-foreground: #F6F2FF;
-    --primary: oklch(0.432 0.232 292.759);
-    --primary-foreground: oklch(0.969 0.016 293.756);
+    --primary: #9336EA;
+    --primary-foreground: #FFFFFF;
     --secondary: #171226;
     --secondary-foreground: #F6F2FF;
     --muted: #171226;
@@ -338,8 +344,8 @@
     --chart-5: oklch(0.269 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.606 0.25 292.717);
-    --sidebar-primary-foreground: oklch(0.969 0.016 293.756);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
@@ -585,20 +591,21 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
 }
 
 /* Dashboards (`design/system.md` rules 6 and 9). Light tints mix toward the card; in dark mode the card is
-   near-black and `--primary` is deep, so they mix toward a mid grey instead and stay visible on the card and the
-   `bg-muted` track. «Sin meta» / «Por cubrir» gets the same treatment over `--border`. */
+   near-black and `--primary` (3.5:1 on it) is too close to it for a tint, so they mix toward a mid grey instead and
+   stay visible on the card and the `bg-muted` track. «Sin meta» / «Por cubrir» gets the same treatment over `--border`. */
 :root {
   --pf-tint-base: var(--card);
   --pf-tone-none: var(--border);
-  /* «Tarde» (rule 9): a light violet. Dark --primary is a deep fill, so dark mode mixes the brand strong tone instead
-     and the dot or segment stays visible on the near-black card, still apart from «A tiempo». */
+  /* «Tarde» (rule 9): a light violet. On the near-black card dark mode mixes the brand strong tone instead, so the dot
+     or segment stays visible, still apart from «A tiempo». */
   --pf-tone-late: color-mix(in oklab, var(--primary) 45%, var(--pf-tint-base));
-  /* «A tiempo» (rule 9): --primary. Dark --primary is a deep fill (~2:1 on the near-black card), so dark mode takes
-     the brand strong tone (~6.6:1) and the dot or segment keeps 3:1, still apart from the dimmer «Tarde». */
+  /* «A tiempo» (rule 9): --primary. Dark mode takes the brand strong tone (~6.6:1 on the near-black card, --primary is
+     3.5:1) and the dot or segment keeps 3:1, still apart from the dimmer «Tarde». */
   --pf-tone-on-time: var(--primary);
-  /* Violet text (`text-primary-text`): links, breadcrumbs, the selected tab or period. Light keeps --primary; dark
-     --primary is a deep button fill (~2:1 on the near-black card), so text takes the brand strong tone (~6.6:1). */
-  --primary-text: var(--primary);
+  /* Violet text (`text-primary-text`): links, breadcrumbs, the selected tab or period. Light takes the deep brand step
+     #7B22C9 (6.66:1 on --background, >= 6.0:1 on the 10–12 % brand tints, where --primary #9336EA would be 4.45–4.59:1);
+     dark --primary is 3.5:1 on the near-black card, so text takes the brand strong tone (~6.6:1). */
+  --primary-text: #7B22C9;
 }
 .dark {
   --pf-tint-base: color-mix(in oklab, var(--foreground) 40%, var(--card));
@@ -619,8 +626,8 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
 /* Selection tokens (`design/system.md` «Component rules» → choice controls; artboard
    `design/choice-and-file-controls/03-…`). `--selection` paints the 3 px bar, the trailing check and a checked
    table checkbox; `--selection-foreground` is the glyph on it; `--control-edge` is the 3:1 outline of an empty
-   control (foreground 50 % over the card). Dark `--primary` is a deep fill (~2:1 on the card), so dark mode
-   selects with the violet text tone and a card-coloured glyph. */
+   control (foreground 50 % over the card). Dark `--primary` is 3.5:1 on the card, so dark mode selects with the
+   violet text tone and a card-coloured glyph. */
 :root {
   --selection: var(--primary);
   --selection-foreground: var(--primary-foreground);
