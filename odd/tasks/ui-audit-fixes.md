@@ -78,3 +78,20 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   (skills_preview has only 6 skills), «+12 vacantes» count, fit rule (Alto all met · Medio one missing · Bajo two or more).
 - **L13** (parent) T4 start: the earlier `feat/geist-typography` branch (6 commits, never pushed, conflicts with main now)
   is the base for S3; it gets ported onto main together with the single brand violet, in branch `feat/brand-unify`.
+- **L14** (user) T6: «Sobre las tarjetas de vacante, la primera opcion me sigue pareciendo mejor … nos quedamos con la primera
+  opcion» (artboard 01 «Compacta»), and «es necesario que se tomen en cuenta todos y cada uno de los detalles posibles … que
+  pasa si el nombre de la empresa es muy grande … si el nombre de la vacante es muy grande … si los badges son muchos.. se
+  amontonan … cada interaccion, cada posible evento que pueda pasar hay que tenerlo en cuenta completamente.»
+- **L15** (parent) T6 implemented (branch `feat/board-card-compact`): card 01 on /vacantes from 768 px; the S11 phone card is
+  unchanged and the list HTML is the same for every viewer (S7). Rules: title 2 lines max (clamp on the link, full text as
+  accessible name and tooltip); company 1 line «…»; «place · modality · remote scope» 1 line «…», the date never cut (server HTML
+  absolute UTC date, «Hace 3 h» after hydration); «Nueva» right after the title; salary right column from 1024, under the
+  facts at 768–1023, each end of a range on one line, «Salario no publicado» (product copy, not «Sueldo»), hourly/net/USD as
+  published; skills: 3 chips max in entered order + «+N» (rest of the total, named for screen readers), one line always —
+  short chips whole, long ones share the rest with «…», chips ≤ 10 rem; no skills: no row; benefits, description,
+  conditions, applicants and screening only on the detail; «Ver vacante» outlined on the card surface («Buscar» the only
+  solid), «Editar» outlined too; a save result line wraps under the actions and reaches left under the skills, never moving
+  the title or the buttons. Edge cases served by the fixture API at `/vacantes?q=tarjeta-casos`; checks and screenshots in
+  `frontend/tests/e2e/public-board-card.spec.ts` (768/1024/1440 light/dark, 115 % text, keyboard, hover, focus, pressed,
+  visitor prompt, candidate result line, 50 results). Deviations from the artboard: the bookmark stays after «Ver vacante»
+  and at 40 px (save-control's DOM order and size, outside this task); «Ver vacante» keeps its name (no «: título» suffix).
