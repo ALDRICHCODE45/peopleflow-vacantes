@@ -60,3 +60,10 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **T9** Pricing plans proposal (L8): research job boards + ATS pricing in Mexico/LatAm and globally (includes the pending
   Get on Board employer research), map PeopleFlow's real features into plans, draft for the user and partners.
 - **L9** (parent) T7 research v2 `design/ui-audit/racha/hooks.md`: 3 candidate proposals (Para ti esta semana · Lo que pasó · Tu perfil de trabajo).
+- **L10** (user, ask) Racha replacement: «1 «Para ti esta semana»», «2 «Lo que pasó con tus postulaciones»» (3 not now).
+- **S8 Candidate dashboard hooks replace the «Racha»** (L7, L9, L10): (1) «Para ti esta semana» — new public vacancies since
+  the last visit that fit the profile, each with a fit level (Alto/Medio/Bajo, never %) and requirement rows (✓/✗/? from the
+  public requirements_profile, skills, location), with «Publicada hace N días · menos de 10 postulantes»; missing profile
+  data shows «Completa X para ver tu encaje» and «Te falta 1 dato para encajar en +N vacantes»; (2) «Lo que pasó con tus
+  postulaciones» — only real events since the last visit (respuesta, paso a proceso, mensaje, prueba pendiente). No flames,
+  no loss framing, no ranking against others. Design on canvas first, user validates on the dev server before any PR.
