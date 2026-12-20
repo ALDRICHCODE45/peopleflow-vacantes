@@ -45,3 +45,11 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   the rule «never claim PeopleFlow achieved it».
 - **L4** (parent) T1 done: `design/ui-audit/copy/feature-inventory.md` (real features per audience, claims table).
 - **L5** (parent) T7 research done: `design/ui-audit/racha/research.md` (today's streak, evidence, C1–C3 / R1–R3).
+- **L6** (parent) T3 proposal `design/ui-audit/copy/landing-copy-proposal.md` (115 rows: 41 false/unsourced removed, 35
+  vague made concrete, 35 kept, 8 questions for the owner). T6 artboards `design/board-desktop-card/` (main worktree):
+  01 «Compacta» 172 px, 4 cards per 1440×900 screen; 02 «Lista densa» ~120 px, 7 rows; «Buscar» the only solid violet.
+- **L7** (user, ask) Racha: «La primera la descartaria (yo) porque estas poniendo a trabajar al usuario y no es algo en lo
+  que el usuario vea un beneficio inmediato, creo que hay que hacerlo de cierta forma que el usuario vea un beneficio y/o un
+  "gancho" para que se quede aqui, ya sea entretenido pero que al final de cuentas esta haciendolo para encontrar empleo..
+  me sigues?/ creo que amerita una investigacion o que opinas?» Recruiters: «Creo que por el momento, para reclutadores
+  nada.»
