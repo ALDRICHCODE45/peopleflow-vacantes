@@ -53,3 +53,9 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   "gancho" para que se quede aqui, ya sea entretenido pero que al final de cuentas esta haciendolo para encontrar empleo..
   me sigues?/ creo que amerita una investigacion o que opinas?» Recruiters: «Creo que por el momento, para reclutadores
   nada.»
+- **L8** (user, ask) CTA/precio: «Es cierto.. esto tambien es un tema del que podriamos platicar.. y esto mis socios me
+  dijeron que hiciera mi propuesta yo mismo sobre los planes que podria haber, que ofrece cada plan, etc.. ayudame a
+  pensarlo.» → new task T9 pricing plans proposal (research + draft); the CTA copy waits for it. Última etapa: «Contratación»
+  en el sitio. Talent Board: «Usarla con la nota de país y año». Tarjeta: «Todavia no lo vi pero no se donde esta?»
+- **T9** Pricing plans proposal (L8): research job boards + ATS pricing in Mexico/LatAm and globally (includes the pending
+  Get on Board employer research), map PeopleFlow's real features into plans, draft for the user and partners.
