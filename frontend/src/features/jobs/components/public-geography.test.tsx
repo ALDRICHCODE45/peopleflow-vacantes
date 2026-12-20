@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { vacancyDetail, listItem, legacyDetail } from "../api/public-fixtures";
@@ -23,15 +24,21 @@ for (const surface of ["card", "detail"] as const) {
   it.each([1, 2, 3, 4])(`${surface} shows remote countries (%i) with the full accessible list`, count => {
     show({ ...vacancyDetail, work_mode: "remote", remote_scope: { kind: "countries", countries: countries.slice(0, count) } });
     const expected = ["México", "México y Colombia", "México, Colombia y Argentina", "México, Colombia y 2 más"][count - 1];
+    // The card's one-line «place · Remoto · Solo desde …» (T6) holds the scope; the detail lists it as its own fact.
+    if (surface === "card") {
+      expect(document.querySelector("[data-public-card-where]")).toHaveTextContent(`Remoto · Solo desde ${expected}`);
+      if (count === 4) expect(document.querySelector("[data-public-card-where]")).toHaveAttribute("title", "Ciudad de México · Remoto · Solo desde México, Colombia, Argentina y Chile");
+      return;
+    }
     expect(screen.getByText(`Solo desde ${expected}`)).toBeTruthy();
     expect(screen.getAllByText("Remoto").length).toBeGreaterThan(0);
     if (count === 4) expect(screen.getByTitle("Solo desde México, Colombia, Argentina y Chile")).toBeTruthy();
   });
   it(`${surface} shows anywhere only when explicitly published for remote work`, () => {
     const view = show({ ...vacancyDetail, work_mode: "remote", remote_scope: { kind: "anywhere" } });
-    expect(screen.getByText("Desde cualquier lugar")).toBeTruthy();
+    expect(screen.getByText(/Desde cualquier lugar/)).toBeTruthy();
     view.unmount();
     show({ ...vacancyDetail, work_mode: "remote", remote_scope: null });
-    expect(screen.queryByText("Desde cualquier lugar")).toBeNull();
+    expect(screen.queryByText(/Desde cualquier lugar/)).toBeNull();
   });
 }

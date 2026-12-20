@@ -20,27 +20,21 @@ it.each([vacancyDetail, legacyDetail])("uses a company tile and horizontal salar
   expect(footer).toHaveClass("border-t", "bg-muted/40", "justify-between");
   expect(within(footer as HTMLElement).getByRole("link", { name: "Ver vacante" })).toHaveClass("bg-primary", "min-h-11");
   expect(footer.querySelector('[data-public-salary]')).not.toBeNull();
-  const conditions = screen.getByRole("list", { name: "Condiciones principales" });
-  expect(conditions.querySelectorAll('[data-fact]')).toHaveLength(3);
-  expect(conditions.querySelector('[data-fact="work_mode"] svg')).not.toBeNull();
-  expect(conditions).toHaveTextContent("Ciudad de México");
+  // T6 (L14): the compact card's one facts line; conditions, applicants and screening live on the detail.
+  expect(screen.queryByRole("list", { name: "Condiciones principales" })).toBeNull();
+  expect(card.querySelector("[data-public-card-meta] [data-public-card-where]")).toHaveTextContent(detail.source === "vacancy" ? "Ciudad de México · Híbrido" : "Ciudad de México · Remoto");
   if (detail.source === "legacy") expect(container).not.toHaveTextContent(/Indefinido|Tecnología y sistemas|Mensual/);
-  expect(container).not.toHaveTextContent(/Destacada|Verificada|Responde/);
-  if (detail.source === "vacancy") {
-    expect(container).toHaveTextContent("Menos de 10 postulantes");
-    expect(container).toHaveTextContent("Postulación rápida");
-  } else expect(container).not.toHaveTextContent(/postulantes|Postulación rápida|Habilidades|Beneficios/);
+  expect(container).not.toHaveTextContent(/Destacada|Verificada|Responde|postulantes|Postulación rápida/);
   expect(screen.queryByRole("button", { name: /Guardar/ })).toBeNull();
 });
 
-it("keeps condition and secondary fact order without filling absent optional facts", () => {
+it("keeps «place · modality» order without filling absent optional facts", () => {
   const { container, rerender } = render(<PublicVacancyCard job={{ ...listItem(vacancyDetail), seniority: "senior" }} />);
-  const conditionKeys = () => [...container.querySelectorAll('[data-public-job-chips] [data-fact]')].map(node => node.getAttribute("data-fact"));
-  expect(conditionKeys()).toEqual(["work_mode", "location", "work_schedule"]);
-  expect(screen.getByText("Indefinido · Senior · Tecnología y sistemas")).toBeVisible();
+  const where = () => container.querySelector("[data-public-card-where]");
+  expect(where()).toHaveTextContent(/^Ciudad de México · Híbrido$/u);
+  expect(container).not.toHaveTextContent(/Senior|Indefinido/);
   rerender(<PublicVacancyCard job={listItem({ ...legacyDetail, location: null, location_label: null })} />);
-  expect(conditionKeys()).toEqual(["work_mode", "legacy_employment_type"]);
-  expect(container.querySelector('[data-public-secondary-facts]')).toHaveTextContent("Senior");
+  expect(where()).toHaveTextContent(/^Remoto$/u);
   expect(container.querySelector('[data-slot="card-description"]')).not.toHaveTextContent("·");
 });
 
@@ -56,12 +50,12 @@ it("uses the reference's quiet initials tile consistently across company names a
   expect(fallback()).toHaveTextContent("OE");
 });
 
-it("uses Nueva alone to convey freshness, without a relative-time line or tooltip", () => {
+// T6 / S6: the compact card shows the date («Hace 2 h» once mounted) next to «Nueva»; no tooltip.
+it("conveys freshness with Nueva and the publication date line, without a tooltip", () => {
   vi.useFakeTimers(); vi.setSystemTime(NOW);
   const { container } = render(<PublicVacancyCard job={{ ...listItem(vacancyDetail), published_at: "2026-10-18T10:00:00Z" }} />);
-  expect(container.querySelector("time")).toBeNull();
+  expect(container.querySelector("time")).toHaveTextContent("Hace 2 h");
   expect(screen.queryByRole("tooltip")).toBeNull();
-  expect(container).not.toHaveTextContent("Hace 2 h");
   expect(screen.getByText("Nueva").closest('[data-slot="card-action"]')).not.toBeNull();
 });
 
@@ -106,13 +100,13 @@ it.each([vacancyDetail, legacyDetail])("uses a quiet honest salary absence for $
   expect(container).not.toHaveTextContent(/A convenir|Salario a convenir/);
 });
 
-it("renders enriched projection content through VacancyCard, safely as text", () => {
-  const { container } = render(<VacancyCard job={{ ...listItem(vacancyDetail), excerpt: "<b>Construye servicios</b>" }} />);
-  expect(screen.getByText("<b>Construye servicios</b>")).toBeVisible();
+it("renders projection content through VacancyCard safely as text; the description stays on the detail (T6)", () => {
+  const { container } = render(<VacancyCard job={{ ...listItem(vacancyDetail), title: "<b>Backend</b> Go", excerpt: "<b>Construye servicios</b>" }} />);
+  expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("<b>Backend</b> Go");
   expect(container.querySelector("b")).toBeNull();
-  expect(screen.getByText("Habilidades")).toBeVisible();
-  expect(screen.getByLabelText("Beneficios")).toBeVisible();
-  expect(screen.getByText("Postulación rápida")).toBeVisible();
+  expect(container).not.toHaveTextContent("Construye servicios");
+  expect(screen.getByRole("list", { name: "Habilidades" })).toBeVisible();
+  expect(screen.queryByLabelText("Beneficios")).toBeNull();
 });
 
 it("leaves no enrichment placeholders for absent legacy content", () => {
@@ -121,10 +115,9 @@ it("leaves no enrichment placeholders for absent legacy content", () => {
   expect(container).not.toHaveTextContent(/Habilidades|Beneficios|Postulación rápida/);
 });
 
-it("underlines «y N beneficios más» (never colour alone) and stretches «Ver vacante» across the footer below sm", () => {
+it("stretches «Ver vacante» across the footer below sm", () => {
   const job = { ...listItem(vacancyDetail), benefits_total: 5 };
   const { container } = render(<ul><PublicVacancyCard job={job} /></ul>);
-  expect(screen.getByRole("link", { name: "y 3 beneficios más" })).toHaveClass("underline", "text-primary-text");
   const cta = screen.getByRole("link", { name: "Ver vacante" });
   expect(cta).toHaveClass("min-h-11", "max-sm:flex-1");
   // The save/status bar yields the whole row to the CTA on phones; an empty status slot takes no room.
@@ -150,10 +143,10 @@ it("S11 phone card: title, company, «location · modality», salary and the 44 
   const meta = card.querySelector("[data-public-phone-meta]")!;
   expect(tokens(meta)).toContain("md:hidden");
   expect(meta).toHaveTextContent(/^Ciudad de México · (Presencial|Híbrido|Remoto)$/u);
-  for (const node of [
-    card.querySelector("[data-public-job-chips]"), card.querySelector("[data-public-secondary-facts]"), card.querySelector('[aria-label="Habilidades"]'),
-    card.querySelector('[aria-label="Beneficios"]'), card.querySelector("p.line-clamp-2"), screen.getByText("Postulación rápida").closest("p"),
-  ]) expect(tokens(node), node?.outerHTML.slice(0, 80)).toContain("max-md:hidden");
+  // The desktop-only parts (T6: facts/date line and skills) step aside; description, conditions and benefits are not on the card.
+  for (const node of [card.querySelector("[data-public-card-meta]"), card.querySelector('[aria-label="Habilidades"]')])
+    expect(tokens(node), node?.outerHTML.slice(0, 80)).toContain("max-md:hidden");
+  for (const gone of ["[data-public-job-chips]", "[data-public-secondary-facts]", '[aria-label="Beneficios"]', "p.line-clamp-2"]) expect(card.querySelector(gone)).toBeNull();
   // Title and company stay; salary and «Ver vacante» stay in the footer.
   expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(job.title);
   expect(within(card.querySelector('[data-slot="card-footer"]') as HTMLElement).getByRole("link", { name: "Ver vacante" })).toHaveClass("min-h-11");

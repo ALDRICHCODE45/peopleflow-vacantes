@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { useVacancyEditPermission } from "@/features/employer-vacancies/vacancy-permissions";
 import { vacancyEditorHref } from "@/features/employer-vacancies/model";
 
-const EDIT = cn(buttonVariants({ variant: "outline" }), "min-h-11 px-4");
+// From 768 px the compact card (T6) puts both outlined actions on the card surface, not the page background.
+const EDIT = cn(buttonVariants({ variant: "outline" }), "min-h-11 px-4 md:bg-card dark:md:bg-transparent");
 
 /**
  * S3 (design 03 «Listado con una vacante de su empresa»): on a card the recruiter may manage, the bookmark's place holds an

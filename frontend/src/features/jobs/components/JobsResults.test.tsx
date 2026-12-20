@@ -83,8 +83,7 @@ describe("JobsResults v2 composition", () => {
     expect(screen.getByRole("link", { name: vacancyDetail.title })).toHaveAttribute("href", `/vacantes/${vacancyDetail.id}`);
     expect(screen.getAllByText("Acme").every((node) => node.closest("a") === null)).toBe(true);
     expect(container).not.toHaveTextContent(/Hace 5 h|Verificada/);
-    expect(screen.getByText("Habilidades")).toBeVisible();
-    expect(screen.getByText("Go")).toBeVisible();
+    expect(screen.getByRole("list", { name: "Habilidades" })).toHaveTextContent("GoSQL");
   });
   it("retries the current search with a full reload, not a client navigation to the same URL", () => {
     reload.reloadPage.mockClear();

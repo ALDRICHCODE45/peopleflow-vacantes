@@ -4,6 +4,7 @@ import { createEmployerDashboardFixture } from "./employer-dashboard.mjs";
 import { createCompanySitesFixture, nexoCompanyId, nexoJobs } from "./company-sites.mjs";
 import { createEmbeddedAuthAccounts } from "./embedded-auth-accounts.mjs";
 import { createVacancyOwnershipFixture } from "./vacancy-ownership.mjs";
+import { CARD_EDGE_CASES_Q, cardEdgeCaseItems } from "./card-edge-cases.mjs";
 const employerDashboardFixture = createEmployerDashboardFixture();
 // Mock-Cognito tokens only (README «Embedded-auth accounts»); other Bearers keep the Nexo fixtures.
 const embeddedAuthAccounts = createEmbeddedAuthAccounts();
@@ -537,6 +538,11 @@ const server = createServer((request, response) => {
     const pageError = pageParamsError(url.searchParams);
     if (pageError) return respond(response, 400, { error: pageError, code: "invalid_request" });
     const q = url.searchParams.get("q");
+    // T6: the compact card's edge cases, already in the public list shape (no seed conversion).
+    if (q === CARD_EDGE_CASES_Q) {
+      const items = cardEdgeCaseItems();
+      return sendJson(response, 200, { items, next_cursor: null, total: { count: items.length, capped: false } });
+    }
     if (q === PAGED_CATALOG_Q) {
       const body = pagedCatalog(url.searchParams);
       const ms = delayState.ms;

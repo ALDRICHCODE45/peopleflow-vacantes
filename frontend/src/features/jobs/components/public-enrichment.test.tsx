@@ -47,29 +47,21 @@ it.each(["card", "detail"])("loads a private-referrer lazy logo with a colored i
   expect(failed.container.querySelector('[data-slot="avatar"] img')).toBeNull();
 });
 
-it("renders the wire excerpt as escaped text with an ellipsis only when truncated", () => {
-  const { rerender } = render(<PublicVacancyCard job={{ ...listItem(detail), excerpt: "<b>Go</b>" }} />);
-  expect(screen.getByText("<b>Go</b>…")).toHaveClass("line-clamp-2");
-  expect(document.querySelector("b")).toBeNull();
-  rerender(<PublicVacancyCard job={{ ...listItem(detail), excerpt: "<b>Go</b>", excerpt_truncated: false }} />);
-  expect(screen.getByText("<b>Go</b>")).toBeVisible();
-  expect(screen.queryByText(/…/)).toBeNull();
-  rerender(<PublicVacancyCard job={{ ...listItem(detail), excerpt: null, excerpt_truncated: false }} />);
-  expect(screen.queryByText("<b>Go</b>")).toBeNull();
+// T6 (L14): the compact card leaves the description and the benefits to the detail; wire text stays inert text.
+it("keeps the wire excerpt and the benefits off the card and renders wire skills as escaped text", () => {
+  const { container } = render(<PublicVacancyCard job={{ ...listItem(detail), excerpt: "<b>Go</b>", skills_preview: ["<i>Go</i>"], skills_total: 1 }} />);
+  expect(container).not.toHaveTextContent(/<b>Go<\/b>|Seguro de gastos médicos|Café|beneficios más/);
+  expect(screen.getByText("<i>Go</i>")).toBeVisible();
+  expect(container.querySelector("b, i")).toBeNull();
 });
 
-it("shows the six entered skills and remaining count, and catalog benefit labels with their count", () => {
-  const { container, rerender } = render(<PublicVacancyCard job={listItem(detail)} />);
-  expect(screen.getByText("Habilidades")).toBeVisible();
-  const skills = screen.getByText("Habilidades").parentElement!;
-  for (const skill of detail.skills_preview) expect(within(skills).getByText(skill)).toBeVisible();
-  expect(within(skills).getByText("+2")).toBeVisible();
-  expect(within(skills).queryByText("Git")).toBeNull();
-  expect(screen.getByRole("link", { name: "y 2 beneficios más" })).toBeVisible();
-  expect(container).not.toHaveTextContent(/health_insurance|training_budget/);
-  rerender(<PublicVacancyCard job={{ ...listItem(detail), skills_total: 6, benefits_total: 3 }} />);
-  expect(screen.queryByText("+2")).toBeNull();
-  expect(screen.getByText("Seguro de gastos médicos · Presupuesto de capacitación · Café")).toBeVisible();
+it("shows the first three entered skills and «+N» for the rest of the total (the detail lists them all)", () => {
+  render(<PublicVacancyCard job={listItem(detail)} />);
+  const skills = screen.getByRole("list", { name: "Habilidades" });
+  for (const skill of ["Go", "SQL", "Redis"]) expect(within(skills).getByText(skill)).toBeVisible();
+  for (const skill of ["AWS", "Docker", "Linux", "Git"]) expect(within(skills).queryByText(skill)).toBeNull();
+  expect(within(skills).getByText("+5")).toBeVisible();
+  expect(skills).toHaveTextContent("5 habilidades más");
 });
 
 it("omits empty lower sections and all absent legacy screening/applicant metadata", () => {
@@ -81,22 +73,18 @@ it("omits empty lower sections and all absent legacy screening/applicant metadat
 it.each([
   ["under_10", "Menos de 10 postulantes"], ["10_plus", "Más de 10 postulantes"],
   ["25_plus", "Más de 25 postulantes"], ["50_plus", "Más de 50 postulantes"],
-] as const)("uses the same range copy and Users icon for %s on card and near the detail CTA", (applicants, copy) => {
-  const { unmount } = render(<PublicVacancyCard job={{ ...listItem(detail), applicants }} />);
-  const meta = screen.getByRole("list", { name: "Condiciones principales" });
-  expect(within(meta as HTMLElement).getByText(copy).querySelector("svg")).toHaveClass("lucide-users");
+] as const)("shows the %s range copy near the detail CTA, never on the compact card (T6)", (applicants, copy) => {
+  const { container, unmount } = render(<PublicVacancyCard job={{ ...listItem(detail), applicants }} />);
+  expect(container).not.toHaveTextContent(copy);
   unmount();
   render(<PublicJobDetailView job={{ ...detail, applicants }} />);
   const cta = screen.getByRole("link", { name: "Postularme" }).closest('[data-slot="card"]')!;
   expect(within(cta as HTMLElement).getByText(copy)).toBeVisible();
 });
 
-it.each([[0, "Postulación rápida"], [1, "1 pregunta de filtro"], [3, "3 preguntas de filtro"]] as const)("shows only the real screening copy for %i questions beside each CTA", (screening_questions, copy) => {
+it.each([[0, "Postulación rápida"], [1, "1 pregunta de filtro"], [3, "3 preguntas de filtro"]] as const)("shows only the real screening copy for %i questions beside the detail CTA, never on the compact card (T6)", (screening_questions, copy) => {
   const { container, unmount } = render(<PublicVacancyCard job={{ ...listItem(detail), screening_questions }} />);
-  const rail = container.querySelector('[data-slot="card-footer"]')!;
-  expect(within(rail as HTMLElement).getByText(copy)).toBeVisible();
-  if (screening_questions === 0) expect(rail.querySelector(".lucide-zap")).not.toBeNull();
-  else expect(within(rail as HTMLElement).queryByText("Postulación rápida")).toBeNull();
+  expect(container).not.toHaveTextContent(copy);
   unmount();
   render(<PublicJobDetailView job={{ ...detail, screening_questions }} />);
   const cta = screen.getByRole("link", { name: "Postularme" }).closest('[data-slot="card"]')!;

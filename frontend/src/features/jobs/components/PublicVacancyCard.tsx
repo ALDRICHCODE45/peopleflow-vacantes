@@ -1,58 +1,60 @@
 import Link from "next/link";
 import { SavedJobControl } from "@/features/saved-vacancies/save-control";
-import { ArrowRightIcon, GiftIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRightIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { benefitLabel } from "../drafts/ui/draft-labels";
-import { PublicApplicants, PublicScreeningInfo } from "./public-application-info";
 import type { PublicJobItem } from "../types";
 import { PublicVacancyHeader } from "./PublicVacancyHeader";
 import { PublicCardOwnerEdit } from "./public-card-owner-edit";
-import { publicJobConditions, publicJobFacts, publicJobSecondaryFacts } from "./public-job-facts";
-import { PublicSalary } from "./public-salary";
-import { PUBLIC_VACANCY_CARD, PUBLIC_VACANCY_CHIPS, PUBLIC_VACANCY_CONTENT, PUBLIC_VACANCY_CTA, PUBLIC_VACANCY_RAIL } from "./public-vacancy-layout";
+import { publicJobFacts } from "./public-job-facts";
+import { PublicCardSalary } from "./public-salary";
+import { PUBLIC_VACANCY_CARD, PUBLIC_VACANCY_CONTENT, PUBLIC_VACANCY_CTA, PUBLIC_VACANCY_RAIL, PUBLIC_VACANCY_SKILL, PUBLIC_VACANCY_SKILLS, PUBLIC_VACANCY_VIEW_DESKTOP } from "./public-vacancy-layout";
 
 export type PublicVacancyCardProps = { job: PublicJobItem };
 
-/** Reference listing composition, using only the validated public projection. */
+/** At most this many skill chips; the rest is one «+N» (T6: chips never pile up). */
+export const PUBLIC_CARD_SKILLS = 3;
+
+/**
+ * One public vacancy in the board list, from the validated public projection only (S7: no viewer data; the save/owner
+ * actions are islands that resolve after hydration).
+ * - Phones (< 768 px, S11 / L27): title, company, «place · modality», salary and the 44 px actions.
+ * - From 768 px (T6 / S6, design/board-desktop-card/01 «Compacta»): tile, title (2 lines max) + «Nueva», company (1 line),
+ *   «place · modality · date», salary, up to 3 skills + «+N», save/«Editar» and the outlined «Ver vacante». The description,
+ *   conditions, benefits, applicants and screening questions live on the detail.
+ */
 export function PublicVacancyCard({ job }: PublicVacancyCardProps) {
-  const benefits = [...job.benefits_preview.predefined.map(benefitLabel), ...job.benefits_preview.custom];
-  const moreBenefits = job.benefits_total - benefits.length;
-  const secondary = publicJobSecondaryFacts(job);
-  // S11 phone card (L27): one line «location · modality» in place of the facts, excerpt, skills and benefits.
+  // S11 phone card (L27): one line «location · modality».
   const phoneMeta = publicJobFacts(job).filter(fact => fact.key === "location" || fact.key === "work_mode").map(fact => fact.value).join(" · ");
   return <li className="min-w-0">
     <Card className={PUBLIC_VACANCY_CARD}>
       <PublicVacancyHeader job={job} />
       <CardContent className={PUBLIC_VACANCY_CONTENT}>
         <p data-public-phone-meta className="text-sm text-muted-foreground md:hidden">{phoneMeta}</p>
-        <ul aria-label="Condiciones principales" data-public-job-chips className={cn(PUBLIC_VACANCY_CHIPS, "max-md:hidden")}>
-          {publicJobConditions(job).map(({ key, value, title, Icon }) => <li key={key} title={title} aria-label={title} data-fact={key} className="flex min-w-0 items-center gap-2"><Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{value}</li>)}
-          {job.applicants !== null && <li><PublicApplicants applicants={job.applicants} /></li>}
-        </ul>
-        {job.excerpt !== null && <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground max-md:hidden">{job.excerpt}{job.excerpt_truncated ? "…" : ""}</p>}
-        {secondary.length > 0 && <p data-public-secondary-facts className="text-sm text-muted-foreground max-md:hidden">{secondary.map(fact => fact.value).join(" · ")}</p>}
-        {job.skills_preview.length > 0 && <div aria-label="Habilidades" className="flex min-w-0 flex-wrap items-center gap-2 max-md:hidden">
-          <span className="mr-1 text-sm text-muted-foreground">Habilidades</span>
-          {job.skills_preview.map((skill, index) => <Badge key={index} variant="secondary" className="h-auto max-w-full whitespace-normal break-words">{skill}</Badge>)}
-          {job.skills_total > 6 && <Badge variant="secondary">+{job.skills_total - 6}</Badge>}
-        </div>}
-        {benefits.length > 0 && <p aria-label="Beneficios" className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground max-md:hidden">
-          <GiftIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span>{benefits.join(" · ")}{moreBenefits > 0 && <> <Link href={`/vacantes/${job.id}#beneficios`} className="pf-public-accent rounded-sm text-primary-text underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">y {moreBenefits} beneficios más</Link></>}</span>
-        </p>}
+        <PublicCardSkills skills={job.skills_preview} total={job.skills_total} />
       </CardContent>
       <CardFooter className={PUBLIC_VACANCY_RAIL}>
-        <PublicSalary job={job} />
-        <div className={PUBLIC_VACANCY_CTA}>
+        <PublicCardSalary job={job} />
+        <div data-public-card-actions="" className={PUBLIC_VACANCY_CTA}>
           <SavedJobControl jobId={job.id} title={job.title} ownerAction={job.source === "vacancy" ? <PublicCardOwnerEdit jobId={job.id} title={job.title} /> : undefined}>
-            <Link href={`/vacantes/${job.id}`} className={cn(buttonVariants(), "min-h-11 px-5 max-sm:flex-1")}>Ver vacante<ArrowRightIcon aria-hidden="true" data-icon="inline-end" /></Link>
+            <Link href={`/vacantes/${job.id}`} className={cn(buttonVariants(), "min-h-11 px-5 max-sm:flex-1", PUBLIC_VACANCY_VIEW_DESKTOP)}>Ver vacante<ArrowRightIcon aria-hidden="true" data-icon="inline-end" /></Link>
           </SavedJobControl>
-          <PublicScreeningInfo count={job.screening_questions} className="max-md:hidden" />
         </div>
       </CardFooter>
     </Card>
   </li>;
+}
+
+/** Entered order, one line; each chip bounded and cut with «…» (full text in the DOM and the tooltip); «+N» names the rest. */
+function PublicCardSkills({ skills, total }: { skills: string[]; total: number }) {
+  if (skills.length === 0) return null;
+  const shown = skills.slice(0, PUBLIC_CARD_SKILLS);
+  const more = Math.max(0, total - shown.length);
+  return <ul aria-label="Habilidades" data-public-card-skills="" className={PUBLIC_VACANCY_SKILLS}>
+    {shown.map((skill, index) => <li key={index} data-skill="" title={skill} className={PUBLIC_VACANCY_SKILL}><span className="min-w-0 truncate">{skill}</span></li>)}
+    {more > 0 && <li data-skills-more="" className="px-1 text-xs font-medium text-muted-foreground">
+      <span aria-hidden="true">+{more}</span><span className="sr-only">{more === 1 ? "1 habilidad más" : `${more} habilidades más`}</span>
+    </li>}
+  </ul>;
 }
