@@ -95,3 +95,10 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   `frontend/tests/e2e/public-board-card.spec.ts` (768/1024/1440 light/dark, 115 % text, keyboard, hover, focus, pressed,
   visitor prompt, candidate result line, 50 results). Deviations from the artboard: the bookmark stays after «Ver vacante»
   and at 40 px (save-control's DOM order and size, outside this task); «Ver vacante» keeps its name (no «: título» suffix).
+- **L17** (user, on card 01 at :3300) «No crees que le falta algo de ese violeta caracteriztico a las cards?? me parece que esa
+  no era la card "original" que usabamos cierto? este es otro diseno, no esta mal, pero si me falta eso... al menos eso creo,
+  si quieres utiliza las skills de diseno que tienes para ocupar el color con tonalidades si es que lo crees necesario, (las
+  skills de anti-ia jeje, o las que quieras.»
+  Parent: artboard 01 was neutral on purpose (colour budget); the live card before T6 had violet tile/initials and icons.
+  Next: violet-tint variants of card 01 on canvas (keep one solid action per screen), plus the empty skills row on cards
+  without skills.
