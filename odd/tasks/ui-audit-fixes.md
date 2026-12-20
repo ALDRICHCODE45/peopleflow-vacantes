@@ -59,3 +59,4 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   en el sitio. Talent Board: «Usarla con la nota de país y año». Tarjeta: «Todavia no lo vi pero no se donde esta?»
 - **T9** Pricing plans proposal (L8): research job boards + ATS pricing in Mexico/LatAm and globally (includes the pending
   Get on Board employer research), map PeopleFlow's real features into plans, draft for the user and partners.
+- **L9** (parent) T7 research v2 `design/ui-audit/racha/hooks.md`: 3 candidate proposals (Para ti esta semana · Lo que pasó · Tu perfil de trabajo).
