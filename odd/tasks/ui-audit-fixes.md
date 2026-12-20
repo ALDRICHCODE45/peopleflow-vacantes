@@ -67,3 +67,8 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   data shows «Completa X para ver tu encaje» and «Te falta 1 dato para encajar en +N vacantes»; (2) «Lo que pasó con tus
   postulaciones» — only real events since the last visit (respuesta, paso a proceso, mensaje, prueba pendiente). No flames,
   no loss framing, no ranking against others. Design on canvas first, user validates on the dev server before any PR.
+- **L11** (parent) T9 research `design/ui-audit/pricing/research.md`: Get on Board employer offering in full (US$150/vacancy,
+  subscriptions US$250–1,248/mo, free post but «locked» candidates, monthly talent credits, no CFDI), MX/LatAm job boards
+  and ATS pricing, psychometric tests $40–690 per evaluation; three plan structures (A per active vacancy with unlimited
+  users — recommended; B per user; C paid posting + free ATS), launch strategy («Fundadores», posting always free), risks
+  (no billing infra, CFDI 4.0), 10 questions for the partners.
