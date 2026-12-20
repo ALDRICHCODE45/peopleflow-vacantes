@@ -120,17 +120,15 @@ describe("FloatingLines reference contract (CCP-R7D2A)", () => {
     }
   });
 
-  it("carries each variant's own dark gradient and light palette", () => {
-    expect(FLOATING_LINES_VARIANTS.employer.darkGradient).toEqual(EMPLOYER.darkGradient);
-    expect(FLOATING_LINES_VARIANTS.employer.lightPalette).toEqual(EMPLOYER.lightPalette);
-    expect(FLOATING_LINES_VARIANTS.candidate.darkGradient).toEqual(CANDIDATE.darkGradient);
-    expect(FLOATING_LINES_VARIANTS.candidate.lightPalette).toEqual(CANDIDATE.lightPalette);
-  });
-
-  it("keeps the two variants genuinely distinct (variant guard)", () => {
-    expect(EMPLOYER.darkGradient).not.toEqual(CANDIDATE.darkGradient);
-    expect(FLOATING_LINES_VARIANTS.employer.darkGradient).not.toEqual(FLOATING_LINES_VARIANTS.candidate.darkGradient);
-    expect(FLOATING_LINES_VARIANTS.employer.lightPalette).not.toEqual(FLOATING_LINES_VARIANTS.candidate.lightPalette);
+  it("carries the brand-violet palette of login-empresa.html for both variants (S4: no candidate cyan)", () => {
+    // odd/tasks/ui-audit-fixes.md S4: the candidate screens drop the cyan of login-candidato.html
+    // (#22d3ee / #0E8FA5) and take the one brand violet; the audience shows in the eyebrow and copy.
+    for (const variant of ["employer", "candidate"] as const) {
+      expect(FLOATING_LINES_VARIANTS[variant].darkGradient, variant).toEqual(EMPLOYER.darkGradient);
+      expect(FLOATING_LINES_VARIANTS[variant].lightPalette, variant).toEqual(EMPLOYER.lightPalette);
+    }
+    expect(CANDIDATE.darkGradient).toContain("#22d3ee");
+    expect(JSON.stringify(FLOATING_LINES_VARIANTS).toLowerCase()).not.toMatch(/#22d3ee|#0e8fa5/u);
   });
 
   it("freezes the reduced-motion static frame at exactly t=4", () => {

@@ -164,6 +164,21 @@ describe("LoginScreen static visual panel", () => {
     expect(visualPanelCss).not.toMatch(/\.checkbox\b/);
   });
 
+  it("paints both audiences' CTA and links with the brand violet tokens, never cyan (S4)", () => {
+    // One rule for both audiences: the candidate has no accent of its own.
+    const block = visualPanelCss.match(/\.accentEmployer,\s*\.accentCandidate \{([^}]*)\}/u)?.[1] ?? "";
+    expect(block).toContain("--pf-login-cta-bg: var(--primary);");
+    expect(block).toContain("--pf-login-cta-fg: var(--primary-foreground);");
+    expect(block).toContain("--pf-login-accent-link: var(--primary-text);");
+    expect(block).toContain("--pf-login-visual-tint: color-mix(in srgb, var(--primary) 18%, transparent);");
+    expect(visualPanelCss.match(/\.accentCandidate\b/gu)).toHaveLength(1);
+    // No per-audience dark recolor: --primary-text already switches with the theme.
+    expect(visualPanelCss).not.toMatch(/:global\(\.dark\) \.accent/u);
+    // No hex accent in the rules (the header comment documents the token values).
+    const rules = visualPanelCss.replace(/\/\*[\s\S]*?\*\//gu, "").toLowerCase();
+    expect(rules).not.toMatch(/#22d3ee|#0e7490|34 211 238|#9336ea|#7b22c9|#b266ff/u);
+  });
+
   it("keeps a theme-aware panel fallback: warm light base over the dark baseline", () => {
     // Dark baseline stays the repository --background value.
     expect(visualPanelCss).toContain("#0c0912");
