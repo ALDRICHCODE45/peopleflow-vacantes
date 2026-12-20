@@ -102,3 +102,4 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   Parent: artboard 01 was neutral on purpose (colour budget); the live card before T6 had violet tile/initials and icons.
   Next: violet-tint variants of card 01 on canvas (keep one solid action per screen), plus the empty skills row on cards
   without skills.
+- **L18** (parent) violet variants `design/board-desktop-card/03-compacta-con-violeta.html`: A acentos (recommended), B + chips, C hover bar; no-skills cards drop the empty row (174 → 128–140 px).
