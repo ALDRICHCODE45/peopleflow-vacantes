@@ -150,7 +150,9 @@ test("renders only validated contract data", async ({ page }) => {
   // S1 (T2): one «Marca mínima» bar, no sidebar.
   await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
   await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
-  await expect(page.locator("[data-pf-public-navbar], footer")).toHaveCount(0);
+  // S10: the connected board footer mirrors the marketing site; the old public navbar stays gone.
+  await expect(page.locator("[data-pf-public-navbar]")).toHaveCount(0);
+  await expect(page.locator("footer")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(
     article.getByRole("heading", { level: 1, name: "Ingeniera Frontend" }),
