@@ -76,3 +76,5 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   replace the Racha row; «Siguiente paso» stays), 02 «Una columna de novedades» (Por hacer · Lo que pasó · Para ti). States:
   incomplete profile, nothing new, many events. New data needed: last visit (localStorage v1), fit computed on the frontend
   (skills_preview has only 6 skills), «+12 vacantes» count, fit rule (Alto all met · Medio one missing · Bajo two or more).
+- **L13** (parent) T4 start: the earlier `feat/geist-typography` branch (6 commits, never pushed, conflicts with main now)
+  is the base for S3; it gets ported onto main together with the single brand violet, in branch `feat/brand-unify`.
