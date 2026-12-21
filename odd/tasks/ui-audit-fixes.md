@@ -103,3 +103,8 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   Next: violet-tint variants of card 01 on canvas (keep one solid action per screen), plus the empty skills row on cards
   without skills.
 - **L18** (parent) violet variants `design/board-desktop-card/03-compacta-con-violeta.html`: A acentos (recommended), B + chips, C hover bar; no-skills cards drop the empty row (174 → 128–140 px).
+- **L19** (user) «Si, la A pero son muchos acentos, el morado no lo pondria en el salario, y resaltaria mas el badge "Nueva"
+  porque se ve igual que todos los demas badges, le pasaste las skills pertinentes?? en el caso de que si, solo haz los
+  cambios que te comento y veamos como se ve,»
+  Decision: implement 03-A (violet tile/initials, violet icons, title violet on hover) WITHOUT violet salary; «Nueva»
+  clearly distinct from skill chips; cards without skills drop the empty row.
