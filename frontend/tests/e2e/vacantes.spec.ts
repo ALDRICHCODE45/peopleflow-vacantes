@@ -1111,7 +1111,8 @@ test("long vacancy content remains readable", async ({ page, request }) => {
     const list = page.getByRole("list", { name: "Listado de vacantes" });
     const title = page.getByRole("link", { name: /observabilidad/i });
     const company = list.getByText(longCompany);
-    // Phones (S11, L27) show it in the compact card's «location · modality» line; from 768 px up in the conditions list.
+    // Phones (S11, L27) show it in the compact card's «location · modality» line; from 768 px up in the compact card's
+    // «place · modality · date» line (T6, odd/tasks/ui-audit-fixes.md L14), cut with «…» when it does not fit.
     const location = list.getByText(longLocation).filter({ visible: true });
 
     // Every supplied long text renders inside the semantic row.
@@ -1136,53 +1137,48 @@ test("long vacancy content remains readable", async ({ page, request }) => {
       documentWidth.clientWidth,
     );
 
-    // The wire-only card keeps its wire facts and its canonical CTA.
-    for (const value of ["Híbrido", "Servicios profesionales", "Líder", "Ver vacante", longDescription])
-      await expect(list).toContainText(value);
+    // The card keeps its canonical CTA; the description, conditions and level live on the detail only (T6 compact card at
+    // 1280, S11 phone card at 375): the excerpt is not in the list at all.
+    await expect(list).toContainText("Híbrido");
+    await expect(list).toContainText("Ver vacante");
+    for (const value of ["Servicios profesionales", "Líder", longJob.excerpt]) await expect(list).not.toContainText(value);
 
-    // Nothing but the excerpt may actually clip. Native Card/Avatar overflow
-    // containment and the CTA's nowrap are legitimate only when content fits.
+    // What may clip, and only by rule: on phones nothing; from 768 px the title (two-line clamp), the company and the
+    // «place · modality» line (one line, «…») and skill chips («…»). Hidden parts (display: none) never count.
     const row = list.locator(":scope > li");
     const clipping = await row.evaluate((li) => {
-      const excerpt = li.querySelector("p.line-clamp-2");
-      const excerptStyle = excerpt === null ? null : getComputedStyle(excerpt);
-      return {
-        text: excerpt?.textContent ?? null,
-        textOnly: excerpt !== null && [...excerpt.childNodes].every(node => node.nodeType === Node.TEXT_NODE || node.nodeType === Node.COMMENT_NODE),
-        elements: excerpt?.children.length ?? null,
-        overflow: excerptStyle?.overflowY ?? null,
-        clamp: excerptStyle?.webkitLineClamp ?? null,
-        clamped: excerpt !== null && excerpt.scrollHeight > excerpt.clientHeight + 1,
-        clipped: [li, ...li.querySelectorAll("h3, div, span, a, p:not(.line-clamp-2)")].filter((el) => {
-          const style = getComputedStyle(el);
-          return (
-            style.textOverflow === "ellipsis" ||
-            el.scrollWidth > el.clientWidth + 1 ||
-            el.scrollHeight > el.clientHeight + 1
-          );
-        }).length,
-      };
+      const allowed = (el: Element) => el.matches("h3 a, [data-slot=card-description], [data-public-card-where], [data-skill], [data-skill] > span, [data-public-card-skills]");
+      const clipped = [li, ...li.querySelectorAll("h3, div, span, a, p, ul, li")].filter((el) => {
+        if (el.getClientRects().length === 0 || el.matches(".sr-only")) return false;
+        const style = getComputedStyle(el);
+        return style.textOverflow === "ellipsis" || el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+      });
+      return { unexpected: clipped.filter(el => !allowed(el)).map(el => el.outerHTML.slice(0, 80)), allowed: clipped.filter(allowed).length };
     });
-    // React may separate excerpt and ellipsis with a hydration comment; both
-    // remain inert text, with zero elements and the exact complete wire excerpt.
-    // Without a filter column the card is full width (S4): at 1280 the excerpt fits its two lines. At 375 the compact phone
-    // card (S11, L27) leaves the excerpt out of the layout (display: none), still complete in the DOM.
-    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", false, 0]);
-    await expect(row.locator("p.line-clamp-2")).toBeVisible({ visible: viewport.width !== 375 });
+    expect(clipping.unexpected).toEqual([]);
+    if (viewport.width === 375) expect(clipping.allowed).toBe(0);
 
-    // Native Card composition: header, content and footer are stacked,
-    // non-overlapping and inside the row at both reference widths (§6).
-    const childBoxes = await row.locator('[data-slot="card"]').evaluate((card) => Array.from(card.children).map((child) => {
-      const box = child.getBoundingClientRect();
-      return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
-    }));
-    expect(childBoxes).toHaveLength(3);
+    // Native Card composition: on phones header, content and footer are stacked; from 768 px the card is one grid (T6)
+    // whose areas (header, salary, skills, actions) never overlap. Everything stays inside the row.
+    const childBoxes = await row.locator('[data-slot="card"]').evaluate((card, phone) => {
+      const parts = phone ? Array.from(card.children) : ["[data-slot=card-header]", "[data-public-salary-slot]", "[data-public-card-skills]", "[data-public-card-actions]"]
+        .map(selector => card.querySelector(selector)).filter((node): node is Element => node !== null);
+      return parts.map((child) => {
+        const box = child.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+      });
+    }, viewport.width === 375);
+    expect(childBoxes.length).toBeGreaterThanOrEqual(3);
     test.info().annotations.push({ type: `board card regions @${viewport.width}`, description: JSON.stringify(childBoxes) });
     for (let index = 0; index < childBoxes.length; index++) {
       const box = childBoxes[index];
       expect(box.left).toBeGreaterThanOrEqual(listBox!.x);
       expect(box.right).toBeLessThanOrEqual(listBox!.x + listBox!.width);
-      if (index > 0) expect(childBoxes[index - 1].bottom).toBeLessThanOrEqual(box.top + 1);
+      if (viewport.width === 375 && index > 0) expect(childBoxes[index - 1].bottom).toBeLessThanOrEqual(box.top + 1);
+      if (viewport.width !== 375) for (const other of childBoxes.slice(index + 1)) {
+        const overlaps = box.left < other.right - 1 && other.left < box.right - 1 && box.top < other.bottom - 1 && other.top < box.bottom - 1;
+        expect(overlaps, JSON.stringify([box, other])).toBe(false);
+      }
     }
 
     // Every rendered text range stays horizontally inside the viewport.

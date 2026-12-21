@@ -10,16 +10,17 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 afterEach(() => { cleanup(); push.mockReset(); });
 
-it.each([legacyDetail, vacancyDetail])("renders a unified $source card without a publication-time line", (detail) => {
+// T6 (L14): the compact card shows the publication date (absolute in the server HTML) and leaves the conditions to the detail.
+it.each([legacyDetail, vacancyDetail])("renders a unified $source card with its publication date and no conditions", (detail) => {
   const { container } = render(<ul><VacancyCard job={listItem(detail)} /></ul>);
   expect(screen.getByRole("link", { name: detail.title })).toHaveAttribute("href", `/vacantes/${detail.id}`);
-  expect(container.querySelector("time")).toBeNull();
+  expect(container.querySelector("time")).toHaveAttribute("datetime", detail.published_at);
   expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
+  expect(container).not.toHaveTextContent(/Tiempo completo|Indefinido|Tecnología y sistemas/);
   if (detail.source === "vacancy") {
-    for (const label of ["Tiempo completo", "Indefinido", "Tecnología y sistemas", "Mensual", "Bruto"]) expect(container).toHaveTextContent(label);
+    for (const label of ["Mensual", "Bruto"]) expect(container).toHaveTextContent(label);
     expect(container).toHaveTextContent("$30,000 – $40,000 MXN");
   } else {
-    expect(container).toHaveTextContent("Tiempo completo");
     expect(container).toHaveTextContent("$30,000 – $45,000 MXN");
     expect(container).not.toHaveTextContent(/Mensual|Bruto/);
   }
@@ -74,8 +75,7 @@ it("uses only public projection content even when ids match prototype enrichment
   const { container } = render(<JobsResults query={{}} result={{ ok: true, data: { items: [listItem(legacyDetail), listItem(vacancyDetail)], next_cursor: null } }} />);
   expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
   expect(container).not.toHaveTextContent(/Verificada|Hace 2 h|Hace 5 h/);
-  expect(screen.getByText("Habilidades")).toBeVisible();
-  expect(screen.getByText("Go")).toBeVisible();
+  expect(screen.getByRole("list", { name: "Habilidades" })).toHaveTextContent("GoSQL");
 });
 
 describe("v2 filters", () => {

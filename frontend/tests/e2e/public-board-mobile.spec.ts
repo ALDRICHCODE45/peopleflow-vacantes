@@ -376,7 +376,9 @@ test("S13 screenshots: results / no results / empty catalog at 390×844 and 360�
   try { await capture("empty-catalog", "/vacantes"); } finally { await restoreFixtureCatalog(request, ids); }
 });
 
-test("S11 leaves 768 px and up as they were: S6 header and panel, S10 hero, toolbar, tabbed sheet, full card (1440, 1024, 768)", async ({ browser }) => {
+// From 768 px the card is now T6's compact desktop card (odd/tasks/ui-audit-fixes.md L14, tests/e2e/public-board-card.spec.ts):
+// S11's phone line stays hidden there and the compact facts line shows instead.
+test("S11 leaves 768 px and up as they were: S6 header and panel, S10 hero, toolbar, tabbed sheet, desktop card (1440, 1024, 768)", async ({ browser }) => {
   for (const viewport of [DESKTOP, { width: 1024, height: 900 }, { width: 768, height: 900 }]) {
     const { context, page } = await phonePage(browser, { viewport });
     await openBoard(page);
@@ -391,7 +393,7 @@ test("S11 leaves 768 px and up as they were: S6 header and panel, S10 hero, tool
     expect(await page.locator("[data-pf-board-capsule]").evaluate(node => Math.round(node.getBoundingClientRect().height))).toBeGreaterThanOrEqual(60);
     expect(await page.locator("#jobs-title").evaluate(node => getComputedStyle(node).fontSize)).toBe(viewport.width >= 1024 ? "64px" : "40px");
     await expect(firstResult(page).locator("[data-public-phone-meta]")).toBeHidden();
-    await expect(firstResult(page).getByRole("list", { name: "Condiciones principales" })).toBeVisible();
+    await expect(firstResult(page).locator("[data-public-card-meta]")).toBeVisible();
     if (viewport.width < 1280) {
       await page.getByRole("banner").getByRole("button", { name: "Menú" }).click();
       await expect(page.getByRole("dialog", { name: "Menú" })).toHaveCount(0);

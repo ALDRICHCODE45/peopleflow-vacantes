@@ -16,7 +16,7 @@ it.each([
   ["2026-10-01T10:00:00Z", "1 de octubre de 2026"],
   ["2026-10-18T14:00:00Z", "18 de octubre de 2026"],
 ])("formats the real publication %s as %s", (published_at, label) => {
-  // The formatter remains supported elsewhere; the redesigned card has no time line.
+  // The compact card (T6) shows this label once mounted; the server HTML carries the absolute date.
   expect(formatRelativePublishedDate(published_at, NOW.getTime())).toBe(label);
 });
 it("refreshes time and expires Nueva while the list remains open", async () => {
