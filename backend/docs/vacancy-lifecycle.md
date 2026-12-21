@@ -255,3 +255,10 @@ Every publication read keys on the projection (`readPublicationAt`): `GET V/publ
 `published_at` is the publication time); `vacancy_processes.published_at`, `lifecycle_version`, the lifecycle history and the delivery
 commitment do not move, so the process clock never restarts. A closed process answers 409 `lifecycle_transition_invalid` (`action: publish`).
 A content save refreshes an existing projection (keeping its `published_at`) and never creates one.
+
+## Batch allowed actions (vacancy-permissions-v1)
+
+`GET /v2/me/company/vacancy-permissions?ids=…` answers, for up to 50 distinct vacancy ids, the ones the caller may manage
+(owner, or an active tramo) with their `allowed_actions`, built by the same `readLifecycle` as `GET V/lifecycle`, so the two
+never differ. Contract: [vacancy-permissions-v1](../../docs/contracts/vacancy-permissions-v1.md); code:
+`draftstore/vacancy_permissions.go`, `application/vacancypermissions`.

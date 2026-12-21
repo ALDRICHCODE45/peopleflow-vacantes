@@ -523,7 +523,7 @@ func run() error {
 		companyHandler:       companyHandler, memberHandler: memberHandler,
 		candidateHandler: candidateHandler, jobHandler: jobHandler, applicationHandler: applicationHandler,
 		draftHandler: draftHandler, draftV2Handler: draftV2Handler, draftListHandler: draftListHandler,
-		teamHandler:        jobshttp.NewTeamHandler(draftStore),
+		vacancyPermissionsHandler: jobshttp.NewVacancyPermissionsHandler(draftStore), teamHandler: jobshttp.NewTeamHandler(draftStore),
 		offboardHandler:    jobshttp.NewOffboardHandler(draftStore),
 		pipelineHandler:    pipelineHandler,
 		substatesHandler:   substatesHandler,

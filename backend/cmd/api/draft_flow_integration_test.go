@@ -328,6 +328,8 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		publicationHandler:   jobshttp.NewPublicationHandler(store),
 		lifecycleHandler:     jobshttp.NewLifecycleHandler(store),
 
+		vacancyPermissionsHandler: jobshttp.NewVacancyPermissionsHandler(store),
+
 		psychometricProfileHandler:     newPsychometricProfileHandler(pool, store),
 		psychometricInvitationsHandler: newPsychometricInvitationsHandler(pool, store),
 		psychometricAssessmentHandler:  newPsychometricAssessmentHandler(pool, store),

@@ -57,6 +57,8 @@ type routerDeps struct {
 	metricsHandler *metricshttp.Handler
 	// stakeholderVacanciesHandler serves the stakeholder's own vacancy list (placement-vacancy-documents-v1, P7c) behind requireMetricsViewer.
 	stakeholderVacanciesHandler *jobshttp.StakeholderVacanciesHandler
+	// vacancyPermissionsHandler answers which listed vacancies the caller may manage (vacancy-permissions-v1).
+	vacancyPermissionsHandler *jobshttp.VacancyPermissionsHandler
 	// requireDocumentReader passes owners, recruiters and stakeholders; it guards the read
 	// routes of placement and vacancy documents (placement-vacancy-documents-v1 «Authorization»).
 	requireDocumentReader func(http.Handler) http.Handler
@@ -485,6 +487,9 @@ func newRouter(d routerDeps) chi.Router {
 		r.Post("/v2/me/company/job-drafts", draftV2Handlers.CreateDraft)
 		// The list applies the same owner-or-active-tramo rule in the store.
 		r.Get("/v2/me/company/job-drafts", d.draftListHandler.ListDrafts)
+		// Which of the given vacancies the caller may manage and their lifecycle actions (vacancy-permissions-v1):
+		// the same owner-or-active-tramo rule, applied in the store; foreign, unknown and legacy ids are omitted.
+		r.Get("/v2/me/company/vacancy-permissions", d.vacancyPermissionsHandler.Get)
 		r.Get("/v2/me/vacancy-assignments/history", d.teamHandler.AssignmentHistory)
 		r.Get("/v2/me/company/job-drafts/{id}", draftV2Handlers.GetDraft)
 		r.Get("/v2/me/company/job-drafts/{id}/team", d.teamHandler.Get)
