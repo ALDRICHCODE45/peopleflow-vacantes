@@ -584,3 +584,11 @@ test("public company profile serves Nexo's identity in the backend companyPublic
   expect(locationReadSchema.parse(body.location)).not.toBeNull();
   expect(Object.keys(body)).not.toContain("rfc");
 });
+test("T6 card edge cases decode with the product's public list schema and cover every rule", async () => {
+  const list = publicJobsListSchema.parse(await json("/v2/jobs?q=tarjeta-casos"));
+  expect(list.items).toHaveLength(6);
+  expect(list.items.map(item => item.source)).toEqual(["vacancy", "vacancy", "vacancy", "vacancy", "legacy", "vacancy"]);
+  expect(list.items.some(item => item.company.logo_url !== null)).toBe(true);
+  expect(list.items.filter(item => item.source === "vacancy" && item.compensation === null)).toHaveLength(1);
+  expect(list.items.map(item => item.skills_total)).toEqual([4, 9, 3, 0, 0, 12]);
+});

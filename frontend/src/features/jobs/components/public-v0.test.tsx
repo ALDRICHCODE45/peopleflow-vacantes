@@ -7,30 +7,29 @@ import { PublicJobDetailView } from "./PublicJobDetailView";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it("composes the v0 listing header, conditions, preview links and horizontal footer", () => {
+// T6 (odd/tasks/ui-audit-fixes.md, L14): the v0 header and footer stay; from 768 px the card is the compact 01 artboard.
+it("composes the listing header, the compact facts line, three skills and the horizontal footer", () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-18T12:00:00Z"));
   const job = { ...listItem(vacancyDetail), published_at: "2026-10-18T10:00:00Z", benefits_total: 5, skills_total: 8, skills_preview: ["Go", "SQL", "Git", "HTTP", "Linux", "Docker"] };
   const { container } = render(<PublicVacancyCard job={job} />);
   expect(container.querySelector('[data-slot="card"]')).toHaveClass("[--card-spacing:--spacing(6)]");
   expect(container.querySelector('[data-slot="avatar"]')).toHaveClass("size-12", "rounded-xl");
-  expect(screen.getByRole("heading", { name: job.title })).toHaveClass("text-xl", "font-semibold");
+  expect(screen.getByRole("heading", { name: job.title })).toHaveClass("text-lg", "font-semibold");
   expect(screen.getByText("Nueva").closest('[data-slot="card-action"]')).not.toBeNull();
-  const conditions = screen.getByRole("list", { name: "Condiciones principales" });
-  for (const text of ["Híbrido", "Ciudad de México", "Tiempo completo", "Menos de 10 postulantes"]) expect(within(conditions).getByText(text)).toBeVisible();
-  expect(conditions.querySelector(".lucide-users")).not.toBeNull();
-  expect(screen.getByText("Indefinido · Tecnología y sistemas")).toBeVisible();
-  expect(screen.getByText("Habilidades")).toBeVisible();
-  expect(screen.getByText("+2")).toBeVisible();
-  expect(screen.getByRole("link", { name: "y 3 beneficios más" })).toHaveAttribute("href", `/vacantes/${job.id}#beneficios`);
+  expect(container.querySelector("[data-public-card-meta]")).toHaveTextContent("Ciudad de México · Híbrido");
+  expect(container.querySelector("[data-public-card-meta] time")).toHaveAttribute("datetime", job.published_at);
+  expect(screen.queryByRole("list", { name: "Condiciones principales" })).toBeNull();
+  expect(screen.getByRole("list", { name: "Habilidades" })).toHaveTextContent("GoSQLGit");
+  expect(screen.getByText("+5")).toBeVisible();
+  expect(screen.queryByRole("link", { name: /beneficios más/ })).toBeNull();
   expect(container.querySelector("details")).toBeNull();
-  expect(container.querySelector("time")).toBeNull();
-  expect(container).not.toHaveTextContent(/Hace |Tecnologías/);
+  expect(container).not.toHaveTextContent(/Tiempo completo|Indefinido|Tecnología y sistemas|postulantes|Postulación rápida/);
   const footer = container.querySelector('[data-slot="card-footer"]')!;
   expect(footer).toHaveClass("bg-muted/40", "max-[480px]:flex-col");
-  expect(within(footer as HTMLElement).getByText("$30,000 – $40,000")).toHaveClass("tabular-nums");
+  expect(footer.querySelector("[data-public-salary] > span:first-child")).toHaveTextContent("$30,000 – $40,000");
+  expect(footer.querySelector("[data-public-salary] > span:first-child")).toHaveClass("tabular-nums");
   expect(within(footer as HTMLElement).getByText("Mensual · Bruto")).toBeVisible();
   expect(within(footer as HTMLElement).getByRole("link", { name: "Ver vacante" })).toHaveClass("min-h-11", "bg-primary");
-  expect(within(footer as HTMLElement).getByText("Postulación rápida").querySelector(".lucide-zap")).not.toBeNull();
 });
 
 it("renders the detail hero, glance facts, data-only anchors and benefits icons", () => {
