@@ -9,7 +9,7 @@ const fixtureUrl = process.env.JOBS_FIXTURE_ORIGIN ?? "http://127.0.0.1:4010";
 // independent /vacantes browser proof only — axe WCAG A/AA scans per width ×
 // color scheme, mobile Base UI Sheet title/Escape/focus-return, visible
 // keyboard focus (outline OR ring implementations), horizontal overflow, and
-// computed Inter typography plus semantic token ownership (Violet/Neutral,
+// computed Geist typography plus semantic token ownership (Violet/Neutral,
 // Default radius) with no inline/ad hoc style overrides.
 //
 // Deliberately out of scope (open Task 4.3 proofs): navigation refresh/share,
@@ -330,10 +330,11 @@ test.describe("rendered list layout and preset token fidelity", () => {
         jobTitleLink: font('[aria-label="Listado de vacantes"] a'),
       };
     });
-    // The app's body and headings share Inter (§14.1).
-    expect(typography.body).toMatch(/Inter/);
-    expect(typography.h1).toContain("Inter");
-    expect(typography.jobTitleLink).toContain("Inter");
+    // The app's body and headings share Geist (§14.1; next/font/local family
+    // `geist`, distinct from the `geistMono` mono role).
+    expect(typography.body).toMatch(/\bgeist\b(?!Mono)/i);
+    expect(typography.h1).toMatch(/\bgeist\b(?!Mono)/i);
+    expect(typography.jobTitleLink).toMatch(/\bgeist\b(?!Mono)/i);
 
     // Semantic token ownership: each representative control's computed color
     // must equal the value the design token resolves to (a var() probe

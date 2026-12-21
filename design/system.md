@@ -49,8 +49,8 @@ phone sheet with group tabs).
 | `--popover-foreground` | `#1A1626` | text on popovers |
 | `--card` | `#FFFFFF` | cards |
 | `--popover` | `#FFFFFF` | popovers, dialogs, sheets |
-| `--primary` | `oklch(0.491 0.27 292.581)` | violet accent, primary buttons |
-| `--primary-foreground` | `oklch(0.969 0.016 293.756)` | text on primary |
+| `--primary` | `#9336EA` | the one brand violet (same in dark and on the marketing site, «Brand violet»): primary buttons |
+| `--primary-foreground` | `#FFFFFF` | text on primary (5.31:1) |
 | `--secondary` | `#F1EEF7` | quiet surfaces |
 | `--muted` | `#F1EEF7` | quiet surfaces, avatar fill, skeleton |
 | `--accent` | `#F1EEF7` | menu item focus |
@@ -80,7 +80,7 @@ Derived tokens for rules 6 and 9 and for violet text. Light values below; dark v
 
 | Token | Value | Usage |
 |---|---|---|
-| `--primary-text` | `var(--primary)` | violet text (`text-primary-text`): links, breadcrumbs, selected tab or period |
+| `--primary-text` | `#7B22C9` | violet text (`text-primary-text`): links, breadcrumbs, selected tab or period (deep brand step: 6.66:1 on the page, ≥ 6.0:1 on the 10–12 % brand tints, where `--primary` is 4.45–4.64:1) |
 | `--pf-tint-base` | `var(--card)` | base that light tints mix toward |
 | `--pf-tone-on-time` | `var(--primary)` | «A tiempo» segment and dot (rule 9) |
 | `--pf-tone-late` | `color-mix(in oklab, var(--primary) 45%, var(--pf-tint-base))` | «Tarde» segment and dot (rule 9) |
@@ -94,7 +94,7 @@ tokens, so no earlier token changed value. Tailwind utilities: `bg-selection`, `
 
 | Token | Light | Dark | Usage |
 |---|---|---|---|
-| `--selection` | `var(--primary)` | `var(--primary-text)` | 3 px selection bar, filled trailing mark, checked table checkbox, drag-over ring; dark `--primary` is a deep fill, so dark takes the violet text tone |
+| `--selection` | `var(--primary)` | `var(--primary-text)` | 3 px selection bar, filled trailing mark, checked table checkbox, drag-over ring; dark `--primary` is 3.5:1 on the card, so dark takes the violet text tone |
 | `--selection-foreground` | `var(--primary-foreground)` | `var(--card)` | check glyph on `--selection` |
 | `--control-edge` | `color-mix(in oklab, var(--foreground) 50%, var(--card))` | same expression | 1.5 px outline of an empty trailing mark and of an empty table checkbox (≥ 3:1 on the card) |
 
@@ -111,8 +111,8 @@ with `rounded-3xl`, `ring-1 ring-primary/15`, `shadow-md` (`components/dashboard
 |---|---|---|
 | `--sidebar` | `oklch(0.985 0 0)` | `oklch(0.205 0 0)` |
 | `--sidebar-foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` |
-| `--sidebar-primary` | `oklch(0.541 0.281 293.009)` | `oklch(0.606 0.25 292.717)` |
-| `--sidebar-primary-foreground` | `oklch(0.969 0.016 293.756)` | `oklch(0.969 0.016 293.756)` |
+| `--sidebar-primary` | `var(--primary)` | `var(--primary)` |
+| `--sidebar-primary-foreground` | `var(--primary-foreground)` | `var(--primary-foreground)` |
 | `--sidebar-accent` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
 | `--sidebar-accent-foreground` | `oklch(0.205 0 0)` | `oklch(0.985 0 0)` |
 | `--sidebar-border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` |
@@ -132,8 +132,8 @@ Not changed here; a violet-cast `--sidebar` needs its own review because it touc
 | `--popover-foreground` | `#F6F2FF` |
 | `--card` | `#15121F` |
 | `--popover` | `#1A1626` |
-| `--primary` | `oklch(0.432 0.232 292.759)` |
-| `--primary-foreground` | `oklch(0.969 0.016 293.756)` |
+| `--primary` | `#9336EA` (same as light: never a deeper, dimmer fill; 3.72:1 on the page, 3.48:1 on the card) |
+| `--primary-foreground` | `#FFFFFF` |
 | `--secondary` | `#171226` |
 | `--muted` | `#171226` |
 | `--accent` | `#171226` |
@@ -166,7 +166,7 @@ The same dark values also apply under `@media (prefers-color-scheme: dark)` with
 
 ## Tailwind theme mapping (`frontend/src/app/globals.css` `@theme inline`)
 
-The `@theme inline` block (57 entries: 48 colours, 7 radii, 2 fonts; it was 48 before the 2026-11-29 ladder added 9 colours) only aliases the semantic tokens to Tailwind
+The `@theme inline` block (58 entries: 48 colours, 7 radii, 3 fonts — `--font-mono` added with Geist, 2026-12-19; it was 48 before the 2026-11-29 ladder added 9 colours) only aliases the semantic tokens to Tailwind
 utilities: `--color-<name>: var(--<name>)` for `background`, `foreground`, `card`, `card-foreground`, `popover`,
 `popover-foreground`, `primary`, `primary-foreground`, `primary-text`, `selection`, `selection-foreground`, `control-edge`, `secondary`, `secondary-foreground`, `muted`,
 `muted-foreground`, `accent`, `accent-foreground`, `destructive`, `border`, `input`, `ring`, `chart-1…5`, the eight
@@ -180,8 +180,9 @@ purple» ladder: `brand-wash`, `brand-selected` (`--brand-selected-bg`), `brand-
 
 | Token | Value |
 |---|---|
-| `--font-sans` | `var(--font-sans)` (Inter, set by `next/font` in `app/layout.tsx`) |
+| `--font-sans` | `var(--font-sans)` (Geist variable, set by `next/font/local` in `app/layout.tsx`) |
 | `--font-heading` | `var(--font-sans)` |
+| `--font-mono` | `var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace` (Geist Mono variable, `next/font/local`, not preloaded) |
 
 ## Colors — careers hero (`frontend/src/app/globals.css` `.pf-hero`)
 
@@ -277,8 +278,8 @@ Recipes over existing tokens (no new hue) for the public vacancy detail, the wor
 | `--pf-fade-start` | `0px` | `@property` (`<length>`, not inherited): left edge fade of `.pf-job-section-nav`, animated to `48px` by scroll |
 | `--pf-fade-end` | `0px` | `@property`: right edge fade; `48px` with padding-inline-end `48px` where scroll timelines are unsupported |
 
-- `.pf-public-accent` and `.pf-public-title:hover`: text in `--brand-decorative-strong` (dark `--primary` is a fill,
-  not a text colour).
+- `.pf-public-accent` and `.pf-public-title:hover`: text in `--brand-decorative-strong` (`--primary` is a fill,
+  3.72:1 on the dark page, not a text colour).
 - `.pf-job-section-nav` (public vacancy detail anchors, not tabs): flex, `gap: 28px`, sideways scroll, 1 px `--border`
   base rule kept unfaded by a second mask layer; links 14/500 `--muted-foreground`, min height 40 px,
   `padding-bottom: 18px`, 2 px transparent bottom border; hover and the `:target` section in `--brand-decorative-strong`
@@ -334,8 +335,19 @@ one accent used sparingly); 60-30-10 with one accent and a second colour only fo
 
 ## Typography (`frontend/src/app/globals.css` `@theme inline`, `frontend/src/components/ui/**`)
 
-- Family: Inter through `--font-sans`, loaded by `next/font` (`globals.css` header comment: «see app/layout.tsx»); it is
-  the only app face and `--font-heading` resolves to it too. Canvas fallback: system UI stack.
+- Family: Geist (variable, weights 100–900, OFL) through `--font-sans`, self-hosted from
+  `frontend/src/app/fonts/geist-variable.woff2` by `next/font/local` in `app/layout.tsx` (license
+  `frontend/src/app/fonts/Geist-OFL.txt`); it is the only app face and `--font-heading` resolves to it too. Adopted
+  2026-12-19 (`odd/tasks/ui-audit-fixes.md` S3, ported from the unpushed `feat/geist-typography`). Canvas fallback: system
+  UI stack.
+- One typeface for site and app: the marketing site (`marketing/src/styles/fonts.css`) registers the **same files**
+  (`marketing/src/assets/fonts/geist-variable.woff2`, `geist-mono-variable.woff2`, byte-identical, guarded by
+  `frontend/src/app/layout.test.tsx`) with the same `font-weight: 100 900` axis; neither side sets
+  `font-feature-settings`, so both render Geist's defaults.
+- Mono: Geist Mono (variable, same release and license) through `--font-mono`, from
+  `frontend/src/app/fonts/geist-mono-variable.woff2`, not preloaded (it downloads only where `font-mono` renders); used for
+  eyebrows (public board hero, board footer headings, phone menu groups, `AuthHeading`), IPs, event codes, ids and metadata
+  keys (audit log), the verification `CodeInput` and chart tooltip values. System monospace is the fallback.
 - Roles in `components/ui` (Tailwind sizes): `Card`, `Dialog`, `Sheet`, `Popover` titles `text-base` (16) 500; `AlertDialog`
   and `Empty` titles `text-lg` (18) 500 (`Empty`: `tracking-tight`); body `text-sm` (14); `Label`, `Button`, `Tabs`
   trigger, `Progress` label `text-sm` 500; `Badge` and `Tooltip` `text-xs` (12) (badge 500); `Input` `text-base` (16) below
@@ -472,7 +484,7 @@ runs only inside `prefers-reduced-motion: no-preference`.
 ## v0 reference prototypes (`docs/design/v0/reference-*/app/globals.css`)
 
 Three stylesheets of v0 prototypes kept as **reference only**: they are what a screen was redesigned from, not product
-tokens. Product code uses `frontend/src/app/globals.css`; where a reference value differs (hex violet `#7835db`, Geist,
+tokens. Product code uses `frontend/src/app/globals.css`; where a reference value differs (hex violet `#7835db`,
 fixed radii, `--ring: var(--primary)`), the product token wins and the difference is not a new token.
 
 **`docs/design/v0/reference-lqiGtbQJqJc/app/globals.css`** (pipeline board polish, `odd/tasks/ui-polish.md`). Its
@@ -552,7 +564,7 @@ reduced motion collapses animation and transition to `.01ms`.
   and `min-h-11` (44 px) for the main action of a card or any button below `sm`. Variants `default` (primary,
   hover `primary/80`), `outline` (border, `--background` fill), `secondary`, `ghost` (muted-foreground text for header
   and card-head links), `destructive` (`destructive/10` fill, destructive text), `link` (text `--primary-text`, never `--primary`: dark
-  `--primary` is a ~2:1 fill; underline on hover, and a link inside running text is underlined at rest).
+  `--primary` is a 3.7:1 fill, light `--primary` is 4.6:1 on the brand tints; underline on hover, and a link inside running text is underlined at rest).
 - **Input / textarea / select / input group** (`input.tsx`, `textarea.tsx`, `select.tsx`, `input-group.tsx`):
   `rounded-2xl`, fill `bg-input/50`, no border at rest, `ring-3 ring-ring/30` on focus, `aria-invalid` paints
   `border-destructive` + `ring-destructive/20`; default `h-8`, text 16 below `md` and 14 from `md`; textarea `min-h-16`;
@@ -663,6 +675,27 @@ reduced motion collapses animation and transition to `.01ms`.
   left (`order-first flex-1`), `items-start gap-3` so a wrapping status never shifts the buttons.
 - **Targets** ≥ 40px for independent controls; semantic tokens only, no raw colors in product code (§3).
 
+## Brand violet (one value for site and app · adopted 2026-12-19 · `odd/tasks/ui-audit-fixes.md` S3, L1)
+
+The marketing site and the app share **one** brand violet, `#9336EA` (marketing `--pf-brand: 147 54 234`; app
+`--primary`), in **both** themes: the primary CTA looks the same on staging.peopleflow.tech and on `/vacantes`, and dark
+mode is never a deeper, dimmer fill (before: app light `#7008E7`, app dark `#5D0EC0`, audit `design/ui-audit/unslop`
+C1). Only tokens carry it; no component holds the hex.
+
+| Step | Token (app `globals.css` · marketing `tokens.css`) | Light | Dark | Contrast |
+|---|---|---|---|---|
+| Fill | `--primary` · `--primary` = `rgb(var(--pf-brand))`, `.btn-primary` | `#9336EA` | `#9336EA` | `#FFFFFF` on it **5.31:1**; as a shape 4.91:1 on `#F7F5FB`, 3.72:1 on `#0C0912`, 3.48:1 on the dark card |
+| Text on fill | `--primary-foreground` (also `--brand-solid-fg`, `--sidebar-primary-foreground`) | `#FFFFFF` | `#FFFFFF` | — |
+| Violet text | `--primary-text` (links, selected tab, eyebrow, focus ring) | `#7B22C9` | `--brand-decorative-strong` `#A28CED` | light 6.66:1 page, 7.21:1 card, 6.0–6.3:1 on the 10–12 % brand tints; dark 7.06:1 page, 6.60:1 card |
+| Sidebar | `--sidebar-primary` | `var(--primary)` | `var(--primary)` | — |
+
+`#9336EA` is not a small-text colour on the brand tints (4.45–4.64:1) nor on dark surfaces (3.48–3.72:1): text takes
+`--primary-text`. The marketing `--pf-text-brand` (light `#9336EA`, 4.91:1 on the page; dark `#C084FC`) is unchanged.
+Guarded by `frontend/src/app/globals.css.test.ts` («one brand violet shared with the marketing site»), which also reads
+`marketing/src/styles/tokens.css`. Candidate auth (`/candidato/login|registro|verificar|recuperar`) uses the same tokens
+through `login-screen.module.css` (S4: the cyan CTA and links are gone; the FloatingLines panel takes the employer's
+violet palette).
+
 ## Brand purple (adopted 2026-11-29 · `odd/tasks/vacantes-redesign.md` S1, T4a · artboards `design/vacantes-redesign/`)
 
 **Status: adopted.** The tokens live in the «Brand purple role ladder» block of `frontend/src/app/globals.css`,
@@ -687,16 +720,16 @@ candidates table: «el morado se nota, y no está cargada la interfaz».
 
 | Token | Light | Dark | ≈ light / dark | Role |
 |---|---|---|---|---|
-| `--brand-wash` | `color-mix(in oklab, var(--primary) 6%, var(--card))` | `color-mix(in oklab, var(--primary) 11%, var(--card))` | `#F5F3FF` / `#1C152F` | Hero and banner base, «Todos los filtros» button rest, a filled field that holds a value. Same 6 %/11 % as «Siguiente paso» (`dashboard.module.css`) |
-| `--brand-selected-bg` | `color-mix(in oklab, var(--primary) 10%, var(--card))` | `color-mix(in oklab, var(--primary) 24%, var(--card))` | `#EEEBFF` / `#241842` | Selected chip, option, list row, active popover chip, section icon tile, quiet count pill |
-| `--brand-selected-fg` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Text and icon on `--brand-selected-bg`: **6.25:1** light, **5.85:1** dark |
-| `--brand-selected-edge` | `color-mix(in oklab, var(--primary) 40%, var(--card))` | `color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card))` | `#BEB0FC` / `#5D5188` | 1–1.5 px edge of a selected chip or filled field; 1 px ring on the dark solid segment. Decorative (1.95:1 / 2.64:1): selection is also carried by the fill, the weight and a check |
-| `--brand-ring` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Focus outline, 2 px, offset 2 px: **7.29:1** on the card and **6.74:1** on the page (light), **6.61:1** / **7.08:1** (dark) |
+| `--brand-wash` | `color-mix(in oklab, var(--primary) 6%, var(--card))` | `color-mix(in oklab, var(--primary) 11%, var(--card))` | `#F8F4FF` / `#211832` | Hero and banner base, «Todos los filtros» button rest, a filled field that holds a value. Same 6 %/11 % as «Siguiente paso» (`dashboard.module.css`) |
+| `--brand-selected-bg` | `color-mix(in oklab, var(--primary) 10%, var(--card))` | `color-mix(in oklab, var(--primary) 24%, var(--card))` | `#F3EDFF` / `#301E4A` | Selected chip, option, list row, active popover chip, section icon tile, quiet count pill |
+| `--brand-selected-fg` | `var(--primary-text)` | `var(--primary-text)` | `#7B22C9` / `#A28CED` | Text and icon on `--brand-selected-bg`: **6.30:1** light, **5.33:1** dark |
+| `--brand-selected-edge` | `color-mix(in oklab, var(--primary) 40%, var(--card))` | `color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card))` | `#D1B6FC` / `#5D5188` | 1–1.5 px edge of a selected chip or filled field; 1 px ring on the dark solid segment. Decorative (1.78:1 / 2.63:1): selection is also carried by the fill, the weight and a check |
+| `--brand-ring` | `var(--primary-text)` | `var(--primary-text)` | `#7B22C9` / `#A28CED` | Focus outline, 2 px, offset 2 px: **7.21:1** on the card and **6.66:1** on the page (light), **6.60:1** / **7.06:1** (dark) |
 | `--brand-ring-halo` | `color-mix(in oklab, var(--primary) 22%, transparent)` | `color-mix(in oklab, var(--brand-decorative-strong) 30%, transparent)` | — | Optional soft halo outside the focus outline (`0 0 0 6px`), and the «open» state of a popover trigger |
-| `--brand-accent` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Leading icons of filter controls, eyebrow and its dot, «Limpiar todo» and «Ver más» links, live-status dot |
-| `--brand-solid` | `var(--primary)` | same | `#7008E7` / `#5D0EC0` | Primary CTA, the active segment, the current page, a filled count badge: **6.64:1** light, **8.35:1** dark (with `--brand-solid-fg`) |
+| `--brand-accent` | `var(--primary-text)` | `var(--primary-text)` | `#7B22C9` / `#A28CED` | Leading icons of filter controls, eyebrow and its dot, «Limpiar todo» and «Ver más» links, live-status dot |
+| `--brand-solid` | `var(--primary)` | same | `#9336EA` / `#9336EA` | Primary CTA, the active segment, the current page, a filled count badge: **5.31:1** in both themes (with `--brand-solid-fg` `#FFFFFF`) |
 | `--brand-solid-fg` | `var(--primary-foreground)` | same | — | Text and check on `--brand-solid` |
-| `--brand-hero` | `linear-gradient(180deg, color-mix(in oklab, var(--primary) 9%, var(--background)) 0%, var(--background) 100%)` | same with `18%` | `#E9E4FC → #F7F5FB` | The one page-top band (catalog hero) |
+| `--brand-hero` | `linear-gradient(180deg, color-mix(in oklab, var(--primary) 9%, var(--background)) 0%, var(--background) 100%)` | same with `18%` | `#EDE6FB → #F7F5FB` | The one page-top band (catalog hero) |
 | `--brand-glow` (recipe) | `radial-gradient(38% 160% at 100% 0%, color-mix(in oklab, var(--primary-text) 12%, transparent), transparent 72%), radial-gradient(30% 120% at 0% 100%, color-mix(in oklab, var(--primary-text) 5%, transparent), transparent 70%)` | `22%` and `9%` | — | Layered over `--brand-hero` or a tinted card. 12 %/22 % = `--pf-glow-alpha` |
 
 Text on any tint stays `--foreground` unless it *is* the selected value (then `--brand-selected-fg`); metadata stays
@@ -726,7 +759,7 @@ Text on any tint stays `--foreground` unless it *is* the selected value (then `-
    optional halo. This replaces the grey `ring-3 ring-ring/30` halo for the catalog and candidate screens (audit
    problem 8, «What system.md lacks» 7); T4 may also point `--ring` at `--primary-text`, which changes every
    `focus-visible:ring-ring` call site and needs its own check.
-7. **Dark mode** never reuses the light tints: it uses the dark column (11 %/24 % of the deep dark `--primary`, the
+7. **Dark mode** never reuses the light tints: it uses the dark column (11 %/24 % of `--primary` over the dark card, the
    light `--brand-decorative-strong` for text, edges and rings).
 
 ## Catalog filters (adopted 2026-11-29 · `odd/tasks/vacantes-redesign.md` S2–S4, T4b)

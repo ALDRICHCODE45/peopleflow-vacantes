@@ -83,8 +83,9 @@
   --muted: #171226;
   --muted-foreground: #a79fbf;
   --border: #262233;
-  --primary: oklch(0.432 0.232 292.759);
-  --primary-foreground: oklch(0.969 0.016 293.756);
+  /* One brand violet for site and app (odd/tasks/ui-audit-fixes.md S3): the app's --primary is #9336EA too, in both themes. */
+  --primary: rgb(var(--pf-brand));
+  --primary-foreground: #ffffff;
   --brand-decorative-strong: oklch(0.7 0.14 292.759);
   --status-success: oklch(0.78 0.14 155);
   --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, var(--border));
@@ -130,8 +131,8 @@
   --muted: #f1eef7;
   --muted-foreground: #6b6480;
   --border: #e4dff0;
-  --primary: oklch(0.491 0.27 292.581);
-  --primary-foreground: oklch(0.969 0.016 293.756);
+  --primary: rgb(var(--pf-brand));
+  --primary-foreground: #ffffff;
   --brand-decorative-strong: oklch(0.54 0.15 292.581);
   --status-success: oklch(0.46 0.13 152);
   --brand-header-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 16%, var(--border)),
@@ -146,8 +147,9 @@
   --pf-muted: 107 100 128;
   --pf-overlay: 0 0 0;
   --pf-text-brand: rgb(147 54 234);
-  /* system.md light `--primary-text` (= --primary): #9336ea on a 12 % brand tint is 4.38–4.46:1 at 10–11 px (T6e). */
-  --primary-text: var(--primary);
+  /* system.md light `--primary-text`: the deep brand step, as in the app. #9336ea on a 12 % brand tint is 4.38–4.46:1
+     at 10–11 px (T6e); #7B22C9 is 6.0:1 there and 6.66:1 on the background. */
+  --primary-text: #7B22C9;
   --pf-text-brand-small: var(--primary-text);
   --brand-selected-bg: color-mix(in oklab, var(--primary) 10%, var(--card));
   --brand-selected-fg: var(--primary-text);

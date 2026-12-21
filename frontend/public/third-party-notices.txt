@@ -4,6 +4,14 @@ Third-party notices
 The production bundle is minified, which strips the license headers of bundled
 libraries. These are the notices their licenses require.
 
+Geist and Geist Mono (variable)
+-------------------------------
+Source: https://github.com/vercel/geist-font (geist npm package 1.9.0)
+License: SIL Open Font License, Version 1.1
+Copyright (c) 2023 Vercel, in collaboration with basement.studio
+Full license text: src/app/fonts/Geist-OFL.txt (both faces self-hosted via
+next/font/local: geist-variable.woff2, geist-mono-variable.woff2).
+
 pdfjs-dist 6.5.438
 ------------------
 Source: https://github.com/mozilla/pdf.js

@@ -90,13 +90,13 @@ describe("full recruiter table at desktop width (S2)", () => {
     expect(table().querySelector("col")).toHaveStyle({ width: `${FIRST_WIDTH}px` });
   });
 
-  // Inter 500 at 12 px, measured in Chromium with the font the app ships (`.next/static/media`, latin subset) at 120 px and divided by 10,
-  // so hinting does not round them. Hinted Chromium text runs up to 4.7 % wider, so the test inflates by 5 %.
+  // Geist 500 at 12 px, measured in Chromium with the font the app ships (`src/app/fonts/geist-variable.woff2`) at 120 px and divided by 10,
+  // so hinting does not round them. Hinted Chromium text at 12 px runs up to 4.5 % wider, so the test inflates by 5 %.
   const WIDTH_12: Record<string, number> = {
-    Asignadas: 60.6, Reasignaciones: 91.3, "Días": 25.2, en: 14.5, tramos: 40.1, Entregas: 51.3, a: 6.9, tiempo: 39.8, Mediana: 49.8, la: 10, meta: 29,
-    Entregados: 66.1, Placements: 67.6, "Conversión": 65.9,
+    Asignadas: 58.7, Reasignaciones: 88.8, "Días": 24.6, en: 13.9, tramos: 39.9, Entregas: 50.3, a: 6.8, tiempo: 39.2, Mediana: 48.1, la: 10.2, meta: 28.7,
+    Entregados: 64.5, Placements: 66.5, "Conversión": 63,
   };
-  const SPACE_12 = 3.2;
+  const SPACE_12 = 2.9;
   const SAFETY = 1.05;
   const SLACK = 2;
   const wordWidth = (word: string) => {

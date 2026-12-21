@@ -5,11 +5,11 @@ import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-vi.mock("next/font/google", () => ({
-  Inter: vi.fn(() => ({
-    className: "mock-inter-variable",
+vi.mock("next/font/local", () => ({
+  default: vi.fn(() => ({
+    className: "mock-geist-variable",
     variable: "--font-sans",
-    style: { fontFamily: "Inter" },
+    style: { fontFamily: "Geist" },
   })),
 }));
 
@@ -35,7 +35,7 @@ describe("root layout", () => {
     expect(html).toHaveAttribute("lang", "es-MX");
   });
 
-  it("applies the Inter font variable to the document root", () => {
+  it("applies the Geist font variable to the document root", () => {
     // React 19 pins <html>/<body> onto the real document, not the RTL container.
     render(
       <RootLayout>
@@ -44,7 +44,7 @@ describe("root layout", () => {
     );
 
     const html = document.querySelector("html");
-    expect(html?.className).toContain("mock-inter-variable");
+    expect(html?.className).toContain("mock-geist-variable");
   });
 
   it("renders children inside the body", () => {
@@ -81,9 +81,33 @@ describe("root layout", () => {
     expect(layoutSource).not.toMatch(/fetch\(/);
   });
 
-  it("loads Inter through next/font for the body role", () => {
-    expect(layoutSource).toMatch(/next\/font\/google/);
-    expect(layoutSource).toMatch(/\bInter\b/);
+  it("loads the self-hosted Geist variable font through next/font/local", () => {
+    expect(layoutSource).toMatch(/next\/font\/local/);
+    expect(layoutSource).toContain("./fonts/geist-variable.woff2");
+    expect(layoutSource).toContain('variable: "--font-sans"');
+  });
+
+  it("loads the self-hosted Geist Mono variable font for the mono role, without preloading it", () => {
+    expect(layoutSource).toContain("./fonts/geist-mono-variable.woff2");
+    expect(layoutSource).toContain('variable: "--font-geist-mono"');
+    // Only a few surfaces use font-mono, so the face downloads on demand.
+    expect(layoutSource).toMatch(/preload: false/);
+    expect(layoutSource).toMatch(/\$\{geistMono\.variable\}/);
+  });
+
+  it("ships the same Geist files and weight axis as the marketing site (one typeface for site and app)", () => {
+    // marketing/src/styles/fonts.css registers these exact files with `font-weight: 100 900`.
+    for (const file of ["geist-variable.woff2", "geist-mono-variable.woff2", "Geist-OFL.txt"]) {
+      const app = readFileSync(join(process.cwd(), "src/app/fonts", file));
+      const site = readFileSync(join(process.cwd(), "../marketing/src/assets/fonts", file));
+      expect(app.equals(site), `${file} differs from the marketing copy`).toBe(true);
+    }
+    const siteFonts = readFileSync(join(process.cwd(), "../marketing/src/styles/fonts.css"), "utf8");
+    expect(siteFonts.match(/font-weight: 100 900;/g)).toHaveLength(2);
+    expect(layoutSource.match(/weight: "100 900"/g)).toHaveLength(2);
+    // Neither side sets font-feature-settings: both render Geist's defaults.
+    expect(siteFonts).not.toMatch(/font-feature-settings/);
+    expect(layoutSource).not.toMatch(/fontFeatureSettings|font-feature-settings/);
   });
 
   it("loads no external font stylesheet, preconnect, or @import", () => {

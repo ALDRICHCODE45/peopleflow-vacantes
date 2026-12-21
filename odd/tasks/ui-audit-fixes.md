@@ -1,0 +1,80 @@
+# UI audit fixes (unslop + unslop-anything)
+
+Apply the user's decisions on the combined audit `design/ui-audit/README.md` (reports in design/ui-audit/unslop and
+design/ui-audit/unslop-anything): honest selling copy on the two vacancy landings, one visual block (Geist, one violet),
+candidate auth in brand violet, compact desktop card, a better «Racha», then the usability fixes.
+
+## Specs
+
+- **S1 Honest copy on the vacancy landings** (L1, L2): marketing `/` (empresas) and `/candidatos` only (`/talento` stays).
+  Every claim must be real and sell what the system offers today; remove AI («No hay ia, lo sacamos»): «Screening con IA»,
+  «scoring automático», «La IA filtra y ordena» and any equivalent go. Claims checked against the feature inventory.
+- **S2 Market numbers with sources** (L1, L2): the «−68 %» goes; the stats strip uses market figures with a visible source
+  (publisher, year), phrased so they don't imply PeopleFlow achieved them; PeopleFlow's own number later, once measured.
+- **S3 One visual block** (L1): the app uses Geist (as the marketing site) and one brand violet shared by site and app.
+- **S4 Candidate auth in brand violet** (L1): cyan in candidate login/registro becomes the brand violet.
+- **S5 Dashboards** (L1): greetings stay; «Racha» is redesigned into something with a real benefit for the user.
+- **S6 Compact desktop vacancy card** (L1, L2): ~180 px with title, company, location · modality, salary, 3 skills, date and
+  «Ver vacante»; description only on the detail. Design on canvas first, user validates on the dev server.
+- **S7 Usability fixes from the audit**: #3–#9 and #16–#25 of design/ui-audit/README.md, each validated visually.
+
+## Tasks
+
+| ID | Task | Specs | Route | Commit |
+|---|---|---|---|---|
+| T1 | Feature inventory + claims table (research) | S1 | explore | |
+| T2 | Market numbers research | S2 | explore | |
+| T3 | Copy proposal for / and /candidatos → user approves → implement | S1, S2 | | |
+| T4 | Geist + one violet in the app | S3 | | |
+| T5 | Candidate auth violet | S4 | | |
+| T6 | Compact desktop card (canvas → dev → PR) | S6 | | |
+| T7 | «Racha» redesign proposal | S5 | | |
+| T8 | Usability fixes | S7 | | |
+
+## Log
+
+- **L1** (user, 2026-12-19) «1. No hay ia, lo sacamos, 2. no hay fuente, lo pusimos basicamente xq consideramos que el uso de
+  este sistema reducira mucho el tiempp de contratacion, quisieramos algun numero que tenga algo de fundamento 3. si. 4. si 5.
+  si pero creo que la "racha" hay que pensarse mejor, teber un sistema de racha que el usuario realmente le vea un beneficio 6.
+  como lo recomiendas?. Por ultimo, los textos de la landing de vacantes deben ser reales y textos que vendan, que sean reales
+  sobre lo que ofrece el sistema, solo los de la landing de vacabtes tanto para candidatos como para empresas.»
+- **L2** (user, ask) pages: «Portada (empresas) y /candidatos»; desktop card: «Sí, compacta como recomiendas»; number: «Cifras
+  del mercado con fuente».
+- **L3** (parent) T2 done: `design/ui-audit/copy/market-numbers.md` — no independent ATS-impact number exists; shortlist of
+  5 sourced market figures (OCC 2025 10 días / 5 días, ManpowerGroup 70 %, SHRM 44 días EE. UU., Talent Board 34 %) and
+  the rule «never claim PeopleFlow achieved it».
+- **L4** (parent) T1 done: `design/ui-audit/copy/feature-inventory.md` (real features per audience, claims table).
+- **L5** (parent) T7 research done: `design/ui-audit/racha/research.md` (today's streak, evidence, C1–C3 / R1–R3).
+- **L6** (parent) T3 proposal `design/ui-audit/copy/landing-copy-proposal.md` (115 rows: 41 false/unsourced removed, 35
+  vague made concrete, 35 kept, 8 questions for the owner). T6 artboards `design/board-desktop-card/` (main worktree):
+  01 «Compacta» 172 px, 4 cards per 1440×900 screen; 02 «Lista densa» ~120 px, 7 rows; «Buscar» the only solid violet.
+- **L7** (user, ask) Racha: «La primera la descartaria (yo) porque estas poniendo a trabajar al usuario y no es algo en lo
+  que el usuario vea un beneficio inmediato, creo que hay que hacerlo de cierta forma que el usuario vea un beneficio y/o un
+  "gancho" para que se quede aqui, ya sea entretenido pero que al final de cuentas esta haciendolo para encontrar empleo..
+  me sigues?/ creo que amerita una investigacion o que opinas?» Recruiters: «Creo que por el momento, para reclutadores
+  nada.»
+- **L8** (user, ask) CTA/precio: «Es cierto.. esto tambien es un tema del que podriamos platicar.. y esto mis socios me
+  dijeron que hiciera mi propuesta yo mismo sobre los planes que podria haber, que ofrece cada plan, etc.. ayudame a
+  pensarlo.» → new task T9 pricing plans proposal (research + draft); the CTA copy waits for it. Última etapa: «Contratación»
+  en el sitio. Talent Board: «Usarla con la nota de país y año». Tarjeta: «Todavia no lo vi pero no se donde esta?»
+- **T9** Pricing plans proposal (L8): research job boards + ATS pricing in Mexico/LatAm and globally (includes the pending
+  Get on Board employer research), map PeopleFlow's real features into plans, draft for the user and partners.
+- **L9** (parent) T7 research v2 `design/ui-audit/racha/hooks.md`: 3 candidate proposals (Para ti esta semana · Lo que pasó · Tu perfil de trabajo).
+- **L10** (user, ask) Racha replacement: «1 «Para ti esta semana»», «2 «Lo que pasó con tus postulaciones»» (3 not now).
+- **S8 Candidate dashboard hooks replace the «Racha»** (L7, L9, L10): (1) «Para ti esta semana» — new public vacancies since
+  the last visit that fit the profile, each with a fit level (Alto/Medio/Bajo, never %) and requirement rows (✓/✗/? from the
+  public requirements_profile, skills, location), with «Publicada hace N días · menos de 10 postulantes»; missing profile
+  data shows «Completa X para ver tu encaje» and «Te falta 1 dato para encajar en +N vacantes»; (2) «Lo que pasó con tus
+  postulaciones» — only real events since the last visit (respuesta, paso a proceso, mensaje, prueba pendiente). No flames,
+  no loss framing, no ranking against others. Design on canvas first, user validates on the dev server before any PR.
+- **L11** (parent) T9 research `design/ui-audit/pricing/research.md`: Get on Board employer offering in full (US$150/vacancy,
+  subscriptions US$250–1,248/mo, free post but «locked» candidates, monthly talent credits, no CFDI), MX/LatAm job boards
+  and ATS pricing, psychometric tests $40–690 per evaluation; three plan structures (A per active vacancy with unlimited
+  users — recommended; B per user; C paid posting + free ATS), launch strategy («Fundadores», posting always free), risks
+  (no billing infra, CFDI 4.0), 10 questions for the partners.
+- **L12** (parent) S8 artboards `design/candidate-dashboard-hooks/` (main worktree): 01 «Para ti + Lo que pasó» (two hooks
+  replace the Racha row; «Siguiente paso» stays), 02 «Una columna de novedades» (Por hacer · Lo que pasó · Para ti). States:
+  incomplete profile, nothing new, many events. New data needed: last visit (localStorage v1), fit computed on the frontend
+  (skills_preview has only 6 skills), «+12 vacantes» count, fit rule (Alto all met · Medio one missing · Bajo two or more).
+- **L13** (parent) T4 start: the earlier `feat/geist-typography` branch (6 commits, never pushed, conflicts with main now)
+  is the base for S3; it gets ported onto main together with the single brand violet, in branch `feat/brand-unify`.

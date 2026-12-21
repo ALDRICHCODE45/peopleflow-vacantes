@@ -2,7 +2,7 @@
  * Task 6.1 RED — cross-cutting integration evidence for the public job discovery
  * experience.  Complements the existing committed spec suite:
  *
- *   root.spec.ts          — foundation matrix, WCAG, Inter, b27M1Ev2 preset,
+ *   root.spec.ts          — foundation matrix, WCAG, Geist, b27M1Ev2 preset,
  *                           focus, images, no-ad-hoc-override, no root API requests
  *   vacantes.spec.ts      — canonical URL, MXN/USD currency, back-from-list,
  *                           mobile Sheet, overflow, empty reset, retry, pending,
