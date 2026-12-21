@@ -38,12 +38,14 @@ it("keeps «place · modality» order without filling absent optional facts", ()
   expect(container.querySelector('[data-slot="card-description"]')).not.toHaveTextContent("·");
 });
 
-it("uses the reference's quiet initials tile consistently across company names and sources", () => {
+// L19 (03-A): the initials tile is the brand's violet tint with violet initials, the same for every company and source.
+it("uses the violet initials tile consistently across company names and sources", () => {
   const job = listItem(vacancyDetail);
   const { container, rerender } = render(<PublicVacancyCard job={job} />);
   const fallback = () => container.querySelector('[data-slot="avatar-fallback"]')!;
   const first = fallback().className;
-  expect(fallback()).toHaveClass("bg-background", "text-primary", "border");
+  expect(fallback()).toHaveClass("bg-brand-selected", "text-primary-text", "border", "border-transparent");
+  expect(fallback()).not.toHaveClass("bg-background");
   expect(first).not.toMatch(/#[0-9a-f]|dark:/i);
   rerender(<PublicVacancyCard job={{ ...listItem(legacyDetail), company: { ...job.company, name: "Otra Empresa" } }} />);
   expect(fallback()).toHaveAttribute("class", first);

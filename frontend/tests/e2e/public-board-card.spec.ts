@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 
-// odd/tasks/ui-audit-fixes.md T6 / S6 + L14: the compact desktop card (design/board-desktop-card/01-compacta.html) on the
+// odd/tasks/ui-audit-fixes.md T6 / S6 + L14 (+ L19: 03-A violet accents, «Nueva» apart, no empty skills row): the compact desktop card (design/board-desktop-card/01-compacta.html) on the
 // board list from 768 px. Real layout in Chromium against the fixture API's edge cases (tests/fixtures/card-edge-cases.mjs,
 // `?q=tarjeta-casos`): very long title/company/place, no salary, a huge USD range, an hourly amount, a legacy vacancy with the
 // fewest fields, 0 / 1 / 3 / 6-of-9 skills and very long skill names, a logo that loads and one that fails. Every width ×
@@ -92,6 +92,7 @@ function measure(page: Page) {
         more: card.querySelector("[data-skills-more]")?.textContent ?? null, moreBox: r(card.querySelector("[data-skills-more]")),
         actions: r(card.querySelector("[data-public-card-actions]")), view: r(card.querySelector('a[href^="/vacantes/"]:not(h3 a)')),
         bookmark: r(card.querySelector('[data-public-card-actions] button')),
+        amount: r(card.querySelector("[data-public-salary] > span")), noSkills: card.hasAttribute("data-public-card-no-skills"),
       };
     }) };
   });
@@ -176,6 +177,25 @@ for (const scenario of CASES) {
       expect(hourly.time).toMatch(/^\d{1,2} de \p{L}+ de \d{4}$/u);
       expect(legacy.salaryText).toBe("Salario no publicado");
       expect(legacy.skills).toBeNull();
+      // No skills (L19, 03 `.vc.nosk`): no empty row. From 1024 the 44 px buttons centre on the «place · date» line, 8 px under the
+      // salary; at 768–1023 salary and buttons share the last row (the amount centred on the buttons, never touching them).
+      for (const [name, card] of [["hourly", hourly], ["legacy", legacy]] as const) {
+        const where = `${name} no skills @${label(scenario)}`;
+        expect(card.noSkills, where).toBe(true);
+        const viewMid = card.view!.top + card.view!.height / 2;
+        if (wide) {
+          expect(Math.abs(viewMid - (card.meta!.top + card.meta!.height / 2)), `${where} buttons on the meta line`).toBeLessThanOrEqual(1);
+          expect(card.view!.top - card.salary!.bottom, `${where} salary → buttons`).toBeGreaterThanOrEqual(8 - 0.5);
+        } else {
+          const line = card.amount ?? card.salary!;
+          expect(Math.abs(viewMid - (line.top + line.height / 2)), `${where} salary on the buttons' line`).toBeLessThanOrEqual(1.5);
+          expect(card.salary!.top, `${where} salary under the facts`).toBeGreaterThanOrEqual(card.meta!.bottom - 1);
+          expect(card.salary!.right, `${where} salary left of the actions`).toBeLessThanOrEqual(card.actions!.left + 0.5);
+        }
+      }
+      // Without the empty row a no-skills card is 128–140 px at 1440 (174 px with skills).
+      if (scenario.width === 1440 && !scenario.text) for (const card of [hourly, legacy]) expect(card.card!.height).toBeLessThanOrEqual(140);
+      for (const card of [reference, long, place, unbroken]) expect(card.noSkills).toBe(false);
       expect(unbroken.link!.right).toBeLessThanOrEqual(unbroken.card!.right);
       expect(unbroken.more).toContain("+11");
       // The logo loads in one card; the failed one falls back to initials.
@@ -212,10 +232,10 @@ test("keyboard, focus, hover and pressed: title → «Ver vacante» → save, vi
     await shot(page, "card-1440-focus-ver-vacante", first);
     await page.keyboard.press("Tab");
     await expect(save).toBeFocused();
-    // Hover: the title turns the brand's decorative violet; «Ver vacante» gets the muted fill.
+    // Hover: the title turns the brand's violet text token (L19, 03-A); «Ver vacante» gets the muted fill.
     const before = await title.evaluate(node => getComputedStyle(node).color);
     await title.hover();
-    const strong = await page.evaluate(() => { const probe = document.createElement("span"); probe.style.color = "var(--brand-decorative-strong)"; document.body.append(probe); const value = getComputedStyle(probe).color; probe.remove(); return value; });
+    const strong = await page.evaluate(() => { const probe = document.createElement("span"); probe.style.color = "var(--primary-text)"; document.body.append(probe); const value = getComputedStyle(probe).color; probe.remove(); return value; });
     await expect.poll(() => title.evaluate(node => getComputedStyle(node).color)).toBe(strong);
     expect(strong).not.toBe(before);
     await shot(page, "card-1440-hover-title", first);
@@ -275,6 +295,14 @@ test("a candidate's result line sits under the actions, reaches left under the s
         expect(card.view!.left, `${where} Ver vacante x`).toBeCloseTo(before.cards[index].view!.left, 0);
         expect(card.view!.top - card.card!.top, `${where} Ver vacante y`).toBeCloseTo(before.cards[index].view!.top - before.cards[index].card!.top, 0);
       }
+      // A card without skills (the hourly one): the line stays under its buttons, clear of the salary and the meta line.
+      const bare = await cards(candidate.page).nth(3).evaluate(li => {
+        const status = li.querySelector('[role="status"]')!.getBoundingClientRect();
+        const others = ["[data-public-salary-slot] p", "[data-public-card-meta]"].flatMap(selector => [...li.querySelectorAll(selector)]).map(node => node.getBoundingClientRect());
+        const card = li.querySelector('[data-slot="card"]')!.getBoundingClientRect();
+        return { overlaps: others.filter(box => box.right > status.left && box.left < status.right && box.bottom > status.top && box.top < status.bottom).length, inside: status.left >= card.left && status.right <= card.right && status.bottom <= card.bottom };
+      });
+      expect(bare, `no-skills card @${label(scenario)}`).toEqual({ overlaps: 0, inside: true });
       // The line never runs into the skills row (which is top-aligned with the buttons) and stays inside the card.
       const geometry = await cards(candidate.page).nth(2).evaluate(li => {
         const status = li.querySelector('[role="status"]')!.getBoundingClientRect();

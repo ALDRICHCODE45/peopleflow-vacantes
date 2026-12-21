@@ -43,7 +43,9 @@ it.each(["card", "detail"])("loads a private-referrer lazy logo with a colored i
   act(() => { fireEvent.error(images[1]); });
   const fallback = failed.container.querySelector('[data-slot="avatar-fallback"]')!;
   expect(fallback).toHaveTextContent("Ac");
-  expect(fallback).toHaveClass("bg-background", "text-primary");
+  // The board card's initials take the violet tint (L19, 03-A); the detail keeps the quiet tile.
+  if (view === "card") expect(fallback).toHaveClass("bg-brand-selected", "text-primary-text");
+  else expect(fallback).toHaveClass("bg-background", "text-primary");
   expect(failed.container.querySelector('[data-slot="avatar"] img')).toBeNull();
 });
 

@@ -206,6 +206,74 @@ it("legacy vacancy with the fewest fields: no location, no skills, no salary —
   expect(card.querySelector("[data-public-salary-slot]")).toHaveTextContent(/^Salario no publicado$/u);
 });
 
+// L19 (03-A without the violet salary): brand violet (`--primary-text`, `--brand-selected-bg`, tokens only) on the initials
+// tile, the place/date icons and the title's hover; the salary stays neutral; «Nueva» reads apart from the neutral skill chips.
+it("violet accents from 768 px: initials tile tinted, place and date icons violet, title violet on hover; the salary stays neutral", () => {
+  const { card } = show(vacancy({ company: { ...vacancyDetail.company, logo_url: null } }));
+  const initials = card.querySelector('[data-company-logo-tile] [data-slot="avatar-fallback"]')!;
+  expect(tokens(initials)).toEqual(expect.arrayContaining(["bg-brand-selected", "text-primary-text", "border-transparent"]));
+  // The unlayered `.pf-public-accent` colour would override the token; the neutral border and background are gone too.
+  expect(tokens(initials)).not.toEqual(expect.arrayContaining(["pf-public-accent"]));
+  expect(tokens(initials)).not.toContain("bg-background");
+  const meta = card.querySelector("[data-public-card-meta]")!;
+  const icons = [...meta.querySelectorAll("svg")];
+  expect(icons).toHaveLength(2);
+  for (const icon of icons) expect(tokens(icon)).toContain("text-primary-text");
+  const link = screen.getByRole("heading", { level: 3 }).querySelector("a")!;
+  expect(tokens(link)).toEqual(expect.arrayContaining(["md:hover:text-primary-text", "transition-colors"]));
+  // The unlayered `.pf-public-title:hover` rule would win over the utility, so the link no longer carries it.
+  expect(tokens(link)).not.toContain("pf-public-title");
+  const salary = card.querySelector("[data-public-salary-slot]")!;
+  for (const node of [salary, ...salary.querySelectorAll("*")]) expect(tokens(node).some(token => /primary|brand/u.test(token))).toBe(false);
+});
+
+it("«Nueva» from 768 px is a violet tint with violet text and a dot, apart from the neutral grey skill chips", () => {
+  vi.useFakeTimers(); vi.setSystemTime(NOW);
+  const { card } = show(vacancy({ published_at: "2026-10-18T09:00:00Z" }));
+  const badge = screen.getByText("Nueva");
+  expect(tokens(badge)).toEqual(expect.arrayContaining(["md:bg-brand-selected", "md:text-primary-text", "md:before:size-1.5", "md:before:rounded-full", "md:before:bg-current", "md:before:content-['']"]));
+  // Phones keep the S11 badge (secondary), the dot is desktop only.
+  expect(tokens(badge)).toContain("bg-secondary");
+  expect(tokens(badge)).not.toContain("before:content-['']");
+  const chip = card.querySelector("[data-skill]")!;
+  expect(tokens(chip)).toEqual(expect.arrayContaining(["bg-secondary", "text-foreground"]));
+  expect(tokens(chip).some(token => /primary|brand/u.test(token))).toBe(false);
+});
+
+it("«Nueva» is still client-rendered: not in the server HTML", () => {
+  vi.useFakeTimers(); vi.setSystemTime(NOW);
+  expect(renderToString(<ul><PublicVacancyCard job={vacancy({ published_at: "2026-10-18T09:00:00Z" })} /></ul>)).not.toContain("Nueva");
+});
+
+it("a card without skills drops the empty row: from 1024 the buttons sit on the «place · date» line, at 768–1023 salary and buttons share the last row", () => {
+  const { card } = show(vacancy({ skills_preview: [], skills_total: 0 }));
+  expect(card).toHaveAttribute("data-public-card-no-skills");
+  expect(card.className).toContain("md:[grid-template-areas:'head_head'_'sal_act']");
+  expect(card.className).toContain("lg:[grid-template-areas:'head_sal'_'head_sal'_'head_act'_'._act']");
+  expect(tokens(card)).toContain("lg:grid-rows-[auto_auto_auto_1fr]");
+  expect(card.className).not.toContain("'tags_act'");
+  // The header lends its title / company / meta rows to the card (subgrid), so the buttons centre on the meta line and a save
+  // result line only grows the last row: nothing moves.
+  const header = card.querySelector('[data-slot="card-header"]')!;
+  // CardHeader's `@container` is layout containment, which would turn the subgrid back into `none`.
+  expect(tokens(header)).toEqual(expect.arrayContaining(["lg:[container-type:normal]", "lg:grid-rows-subgrid", "lg:has-data-[slot=card-description]:grid-rows-subgrid"]));
+  const actions = card.querySelector("[data-public-card-actions]")!;
+  expect(tokens(actions)).toEqual(expect.arrayContaining(["lg:-mt-1", "md:[&_[data-pf-action-status-slot]]:ml-0", "lg:[&_[data-pf-action-status-slot]]:-ml-48"]));
+  expect(tokens(actions)).not.toContain("md:[&_[data-pf-action-status-slot]]:-ml-48");
+  const salary = card.querySelector("[data-public-salary-slot]")!;
+  expect(tokens(salary)).toEqual(expect.arrayContaining(["md:self-start", "md:mt-[1.4375rem]", "lg:mt-0", "lg:mb-3"]));
+  expect(tokens(salary)).not.toContain("md:mt-2");
+});
+
+it("a card with skills keeps the T6 grid untouched", () => {
+  const { card } = show(vacancy());
+  expect(card).not.toHaveAttribute("data-public-card-no-skills");
+  expect(tokens(card)).not.toContain("lg:grid-rows-[auto_auto_auto_1fr]");
+  expect(tokens(card.querySelector('[data-slot="card-header"]'))).not.toContain("lg:grid-rows-subgrid");
+  expect(tokens(card.querySelector("[data-public-card-actions]"))).toContain("md:[&_[data-pf-action-status-slot]]:-ml-48");
+  expect(tokens(card.querySelector("[data-public-salary-slot]"))).toContain("md:mt-2");
+});
+
 it("renders the same server HTML for any viewer: no viewer data in the card, the save island renders its neutral placeholder", () => {
   vi.useFakeTimers(); vi.setSystemTime(NOW);
   const html = renderToString(<ul><PublicVacancyCard job={vacancy()} /></ul>);
