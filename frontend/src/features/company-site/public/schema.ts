@@ -14,7 +14,8 @@ const linkSchema = z.string().url().refine(value => {
 }).nullable();
 const publicSiteEnvelope = z.object({
   company: z.object({
-    id: z.string().uuid(), name: z.string().min(1), logo_url: linkSchema,
+    // A removed logo is served as null (the site stays published); absent reads as null too.
+    id: z.string().uuid(), name: z.string().min(1), logo_url: linkSchema.optional().transform(value => value ?? null),
     description: z.string().nullable(), website: linkSchema, linkedin_url: linkSchema,
     instagram_url: linkSchema, facebook_url: linkSchema, twitter_url: linkSchema,
     location: locationReadSchema,

@@ -114,8 +114,8 @@ output "cognito_issuer" {
 }
 
 output "cognito_domain_url" {
-  description = "Cognito prefix domain URL (COGNITO_DOMAIN)."
-  value       = module.cognito.hosted_domain_url
+  description = "Cognito OAuth domain URL (COGNITO_DOMAIN): auth.<domain> when cognito_custom_domain_enabled, else the prefix domain."
+  value       = module.cognito.oauth_domain_url
 }
 
 output "cognito_web_client_secret" {
@@ -159,9 +159,29 @@ output "alarm_topic_arn" {
   value       = module.observability.alarm_topic_arn
 }
 
+output "marketing_site_url" {
+  description = "Marketing site URL (PUBLIC_SITE_URL of the marketing build); empty when marketing_site_enabled = false."
+  value       = var.marketing_site_enabled ? local.marketing_site_url : ""
+}
+
+output "marketing_site_bucket_name" {
+  description = "Marketing site origin bucket (aws s3 sync target); empty when marketing_site_enabled = false."
+  value       = try(module.marketing_site[0].bucket_name, "")
+}
+
+output "marketing_site_distribution_id" {
+  description = "Marketing site CloudFront distribution id (invalidations; staging_marketing_distribution_id in infra/bootstrap); empty when disabled."
+  value       = try(module.marketing_site[0].distribution_id, "")
+}
+
+output "marketing_site_distribution_domain_name" {
+  description = "Marketing site CloudFront domain (<id>.cloudfront.net, for checks before DNS propagates); empty when disabled."
+  value       = try(module.marketing_site[0].distribution_domain_name, "")
+}
+
 output "github_environment_variables" {
-  description = "Variables for the GitHub environment \"staging\" used by deploy-staging.yml (plus AWS_DEPLOY_ROLE_ARN from infra/bootstrap)."
-  value = {
+  description = "Variables for the GitHub environment \"staging\" used by deploy-staging.yml and the marketing site deploy (plus AWS_DEPLOY_ROLE_ARN from infra/bootstrap)."
+  value = merge({
     AWS_REGION           = var.aws_region
     ECR_REPOSITORY       = module.ecr_api.repository_name
     ECS_CLUSTER          = module.cluster.cluster_name
@@ -172,5 +192,9 @@ output "github_environment_variables" {
     ECS_SECURITY_GROUPS  = module.api.task_security_group_id
     ECS_ASSIGN_PUBLIC_IP = local.assign_public_ip_flag
     API_BASE_URL         = local.api_url
-  }
+    }, var.marketing_site_enabled ? tomap({
+      MARKETING_SITE_URL             = local.marketing_site_url
+      MARKETING_SITE_BUCKET          = module.marketing_site[0].bucket_name
+      MARKETING_SITE_DISTRIBUTION_ID = module.marketing_site[0].distribution_id
+  }) : tomap({}))
 }

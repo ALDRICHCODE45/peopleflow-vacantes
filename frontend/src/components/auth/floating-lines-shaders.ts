@@ -23,7 +23,7 @@ export const FLOATING_LINES_VERTEX_SHADER =
  * the attributes it feeds from an ogl `Triangle` (`position`, `uv`) are declared
  * here and the clip-space vertex is written directly, reproducing exactly what
  * the reference plane geometry produces. `uv` is passed through so the driver
- * keeps the attribute active, matching the proven HeroAurora convention.
+ * keeps the attribute active.
  */
 export const FLOATING_LINES_OGL_VERTEX_SHADER = `attribute vec2 position;
 attribute vec2 uv;
@@ -93,26 +93,26 @@ export const FLOATING_LINES_CONFIG = {
 export type FloatingLinesVariant = "employer" | "candidate";
 
 /**
- * Per-variant reference palettes, each extracted from its OWN design screen
- * (the candidate gradient is NOT the employer one):
+ * Reference palette of login-empresa.html, the one brand violet:
  *
- * - employer dark:  '#9336ea' → '#6f6f6f' → '#6a6a6a'  (login-empresa.html cfg)
- * - employer light: '#9336EA' → '#7B22C9' → '#5B1899'  (login-empresa.html lightPalette)
- * - candidate dark: '#22d3ee' → '#9336ea' → '#6f6f6f'  (login-candidato.html cfg)
- * - candidate light:'#0E8FA5' → '#7B22C9' → '#5B1899'  (login-candidato.html lightPalette)
+ * - dark:  '#9336ea' → '#6f6f6f' → '#6a6a6a'  (cfg.linesGradient)
+ * - light: '#9336EA' → '#7B22C9' → '#5B1899'  (lightPalette)
+ *
+ * Both variants carry it (odd/tasks/ui-audit-fixes.md S4): the candidate screen
+ * no longer takes login-candidato.html's cyan ('#22d3ee' / '#0E8FA5'); the
+ * audience shows in the eyebrow and the copy, not in the tone.
  *
  * The screens pair `darkGradient` with a `screen` blend and `lightPalette` with
  * a `multiply` blend; the blend-mode application belongs to the OGL host.
  */
+const BRAND_VIOLET_LINES = {
+     darkGradient: ["#9336ea", "#6f6f6f", "#6a6a6a"],
+     lightPalette: ["#9336EA", "#7B22C9", "#5B1899"],
+} as const;
+
 export const FLOATING_LINES_VARIANTS = {
-     employer: {
-          darkGradient: ["#9336ea", "#6f6f6f", "#6a6a6a"],
-          lightPalette: ["#9336EA", "#7B22C9", "#5B1899"],
-     },
-     candidate: {
-          darkGradient: ["#22d3ee", "#9336ea", "#6f6f6f"],
-          lightPalette: ["#0E8FA5", "#7B22C9", "#5B1899"],
-     },
+     employer: BRAND_VIOLET_LINES,
+     candidate: BRAND_VIOLET_LINES,
 } as const satisfies Record<
      FloatingLinesVariant,
      { darkGradient: readonly string[]; lightPalette: readonly string[] }

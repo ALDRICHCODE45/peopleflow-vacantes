@@ -4,10 +4,23 @@ import { serverEnv } from "@/lib/env/server";
 export const runtime = "nodejs";
 // video/mp4: the careers hero background video (slice B), served in byte ranges.
 const safeTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4"]);
-/** One byte range (`N-M`, `N-`, `-K`) is forwarded as is — the upstream decides 206, 200 (e.g. `bytes=-0`,
- * last < first) or 416. Several ranges, another unit or a malformed spec are dropped: the upstream would
- * ignore them and answer 200 with the whole file anyway (RFC 9110 §14.2). */
+/** One byte range (`N-M`, `N-`, `-K`) is forwarded, clamped to one chunk — the upstream decides 206, 200
+ * (e.g. `bytes=-0`, last < first) or 416. Several ranges, another unit or a malformed spec are dropped: the
+ * upstream would ignore them and answer 200 with the whole file anyway (RFC 9110 §14.2). */
 const RANGE = /^bytes=(?:\d{1,15}-\d{0,15}|-\d{1,15})$/;
+/** AWS Amplify WEB_COMPUTE refuses large responses (413 with an empty body, ~5.7 MB), so a video goes out in
+ * chunks of at most 2 MiB: the browser asks for the next range by itself after each 206. */
+const MAX_CHUNK = 2 * 1024 * 1024;
+const FIRST_CHUNK = `bytes=0-${MAX_CHUNK - 1}`;
+function clampRange(range: string): string {
+  const [first, last] = range.slice("bytes=".length).split("-");
+  if (first === "") return Number(last) > MAX_CHUNK ? `bytes=-${MAX_CHUNK}` : range;
+  const start = Number(first);
+  const end = last === "" ? Infinity : Number(last);
+  // last < first is not satisfiable: forwarded as is (the upstream answers 200, handled below).
+  if (end < start || end - start + 1 <= MAX_CHUNK) return range;
+  return `bytes=${start}-${start + MAX_CHUNK - 1}`;
+}
 const CONTENT_RANGE = /^bytes (?:\d{1,15}-\d{1,15}|\*)\/(?:\d{1,15}|\*)$/;
 const DIGITS = /^\d{1,15}$/;
 /** apiTimeoutMs bounds the response headers (and image bodies); a hero video body may stream for
@@ -31,12 +44,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       clearTimeout(timer);
       return failure(502);
     }
-    // Range is the only request header that crosses: validated, never copied wholesale.
-    const range = request.headers.get("range")?.trim() ?? "";
-    const upstream = await fetch(new Request(url.toString(), {
+    // Range is the only request header that crosses: validated and clamped, never copied wholesale.
+    const asked = request.headers.get("range")?.trim() ?? "";
+    const send = (range: string | null) => fetch(new Request(url.toString(), {
       method: "GET", credentials: "omit", redirect: "error", cache: "no-store", signal: controller.signal,
-      ...(RANGE.test(range) ? { headers: { range } } : {}),
+      ...(range ? { headers: { range } } : {}),
     }));
+    let upstream = await send(RANGE.test(asked) ? clampRange(asked) : null);
+    if (upstream.status === 200 && upstream.headers.get("content-type") === "video/mp4") {
+      // A whole video would hit the Amplify response cap: ask for the first chunk instead.
+      await upstream.body?.cancel();
+      upstream = await send(FIRST_CHUNK);
+      if (upstream.status !== 206) { await upstream.body?.cancel(); clearTimeout(timer); return failure(502); }
+    }
     const contentRange = upstream.headers.get("content-range") ?? "";
     if (upstream.status === 416) {
       await upstream.body?.cancel();

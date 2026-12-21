@@ -42,9 +42,9 @@
 
 /*
  * Tailwind v4's `@theme inline` inlines the project's literal value into the
- * `font-heading` utility (`.font-heading { font-family: "Clash Display",
- * var(--font-sans); }`), so the alias above never reaches the generated
- * `CardTitle`. Re-point the utility inside this subtree only.
+ * `font-heading` utility, so the alias above never reaches the generated
+ * `CardTitle`. Re-point the utility inside this subtree only (today the
+ * project value is var(--font-sans), Geist, too, so this is a no-op guard).
  */
 .root :global(.font-heading) {
   font-family: var(--font-sans);

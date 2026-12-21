@@ -1,13 +1,25 @@
 # PeopleFlow design system (synced)
 
-Synced read-only from the project sources on 2026-10-28; re-synced on **2026-11-22** from exactly these sources:
+Synced read-only from the project sources on 2026-10-28; re-synced on 2026-11-22 and again on **2026-12-13**
+(`odd/tasks/site-areas-and-logo-ui.md` T2, S4) from exactly these sources:
 
 | Source | What it gave |
 |---|---|
-| `frontend/src/app/globals.css` | every colour, radius, font and ambient token; the selection tokens (2026-11-23); scheme blocks `:root`, `.dark`, `@media (prefers-color-scheme: dark)`; dashboard tokens, `.pf-hero`, pipeline `--stage`, Sileo toast tokens |
-| `frontend/src/features/company-site/public/theme-tokens.ts` | the public careers-site surfaces and the generated `--site-*` token roles |
-| `frontend/components.json` | shadcn style `base-rhea`, base colour `neutral`, `cssVariables: true`, icon library `lucide`, aliases (`@/components/ui`); no Tailwind config file (Tailwind v4, CSS-first) |
-| `frontend/src/components/ui/**` | component rules (badge, button, card, dialog, alert-dialog, sheet, drawer, popover, tooltip, dropdown-menu, select, input, textarea, input-group, field, tabs, toggle-group, table, progress, switch, checkbox, avatar, item, empty, skeleton, spinner, separator, label); primitives come from `@base-ui/react` |
+| `frontend/src/app/globals.css` | every colour, radius, font and ambient token; the selection tokens (2026-11-23); the «Brand purple» ladder (2026-11-29); scheme blocks `:root`, `.dark`, `@media (prefers-color-scheme: dark)`; dashboard tokens, `.pf-hero`, pipeline `--stage`, Sileo toast tokens; public-page helpers (`.pf-public-accent`, `.pf-job-section-nav`, `.pf-job-description`), wordmark and theme-toggle swaps, the theme reveal, keyframes and the reduced-motion rule |
+| `frontend/src/features/company-site/public/theme-tokens.ts` | the public careers-site surfaces, the generated `--site-*` token roles and the `--site-tint-*` «Tinte suave» roles |
+| `docs/design/v0/reference-ckk9xqMLQUp/app/globals.css` | v0 reference of the vacancy form redesign (`odd/tasks/vacancy-form-redesign-ui.md`): reference-only tokens, see «v0 reference prototypes» |
+| `docs/design/v0/reference-lqiGtbQJqJc/app/globals.css` | v0 reference of the pipeline board polish (`odd/tasks/ui-polish.md`): reference-only tokens |
+| `docs/design/v0/reference-qqPqctX1XRU/app/globals.css` | v0 reference of the pipeline filter bar (`odd/tasks/pipeline-filter-bar-ui.md`): reference-only tokens |
+| `frontend/components.json` | shadcn style `base-rhea`, base colour `neutral`, `cssVariables: true`, icon library `lucide`, aliases (`@/components/ui`); no Tailwind config file (Tailwind v4, CSS-first). Not re-read on 2026-12-13 |
+| `frontend/src/components/ui/**` | component rules (badge, button, card, dialog, alert-dialog, sheet, drawer, popover, tooltip, dropdown-menu, select, input, textarea, input-group, field, choice-list, file-field, tabs, toggle-group, table, progress, switch, checkbox, avatar, item, empty, skeleton, spinner, separator, label); primitives come from `@base-ui/react`. Re-read on 2026-12-13: button, card, badge, avatar, empty, field, choice-list, file-field, input, tabs, toggle-group, switch, checkbox, sheet, drawer, dialog, alert-dialog, popover, dropdown-menu, select (motion) |
+| `frontend/src/components/feedback/action-status.tsx`, `state-card.tsx` | action status line and bar; `StateCard` / `SectionEmpty` recipes (2026-12-13) |
+
+**2026-12-13 re-sync (T2, `odd/tasks/site-areas-and-logo-ui.md`).** No token **value** in `globals.css` changed since the
+2026-11-29 ladder commit (`a4afe816`); this sync records what the earlier syncs had left out: the `--site-tint-*` roles
+(`ea5b6c28`, 2026-11-25), `--brand-header-shadow`, the public-page helpers, the theme chrome, `--pf-toast-*` offsets,
+the board helpers, a separate «Motion» section, the three v0 reference stylesheets, the action status, and component
+corrections (Field invalid text is `--status-danger` since `4f1702b3`; tab count badges; ChoiceList / FileField /
+Avatar / Card / Empty details). Combined token rows (`--card` / `--popover`) were split so every row names one token.
 
 Values are copied as authored; nothing here is invented. The token **values** of `globals.css` did not change since the
 2026-11-18 sync; what this sync added is the public-site tokens, the careers hero and toast tokens, the `@theme`
@@ -33,14 +45,20 @@ phone sheet with group tabs).
 |---|---|---|
 | `--background` | `#F7F5FB` | page foundation |
 | `--foreground` | `#1A1626` | body text, `*-foreground` roles |
-| `--card-foreground` / `--popover-foreground` | `#1A1626` | text on cards and popovers |
-| `--card` / `--popover` | `#FFFFFF` | cards, popovers |
-| `--primary` | `oklch(0.491 0.27 292.581)` | violet accent, primary buttons |
-| `--primary-foreground` | `oklch(0.969 0.016 293.756)` | text on primary |
-| `--secondary` / `--muted` / `--accent` | `#F1EEF7` | quiet surfaces, avatar fill |
-| `--secondary-foreground` / `--accent-foreground` | `#1A1626` | text on quiet surfaces |
+| `--card-foreground` | `#1A1626` | text on cards |
+| `--popover-foreground` | `#1A1626` | text on popovers |
+| `--card` | `#FFFFFF` | cards |
+| `--popover` | `#FFFFFF` | popovers, dialogs, sheets |
+| `--primary` | `#9336EA` | the one brand violet (same in dark and on the marketing site, «Brand violet»): primary buttons |
+| `--primary-foreground` | `#FFFFFF` | text on primary (5.31:1) |
+| `--secondary` | `#F1EEF7` | quiet surfaces |
+| `--muted` | `#F1EEF7` | quiet surfaces, avatar fill, skeleton |
+| `--accent` | `#F1EEF7` | menu item focus |
+| `--secondary-foreground` | `#1A1626` | text on quiet surfaces |
+| `--accent-foreground` | `#1A1626` | text on quiet surfaces |
 | `--muted-foreground` | `#6B6480` | metadata text |
-| `--border` / `--input` | `#E4DFF0` | borders, separators |
+| `--border` | `#E4DFF0` | borders, separators |
+| `--input` | `#E4DFF0` | field fill (`bg-input/50`), switch off |
 | `--destructive` | `oklch(0.577 0.245 27.325)` | destructive actions |
 | `--ring` | `oklch(0.708 0 0)` | focus ring |
 | `--brand-decorative-strong` | `oklch(0.54 0.15 292.581)` | accent text |
@@ -62,7 +80,7 @@ Derived tokens for rules 6 and 9 and for violet text. Light values below; dark v
 
 | Token | Value | Usage |
 |---|---|---|
-| `--primary-text` | `var(--primary)` | violet text (`text-primary-text`): links, breadcrumbs, selected tab or period |
+| `--primary-text` | `#7B22C9` | violet text (`text-primary-text`): links, breadcrumbs, selected tab or period (deep brand step: 6.66:1 on the page, ≥ 6.0:1 on the 10–12 % brand tints, where `--primary` is 4.45–4.64:1) |
 | `--pf-tint-base` | `var(--card)` | base that light tints mix toward |
 | `--pf-tone-on-time` | `var(--primary)` | «A tiempo» segment and dot (rule 9) |
 | `--pf-tone-late` | `color-mix(in oklab, var(--primary) 45%, var(--pf-tint-base))` | «Tarde» segment and dot (rule 9) |
@@ -76,7 +94,7 @@ tokens, so no earlier token changed value. Tailwind utilities: `bg-selection`, `
 
 | Token | Light | Dark | Usage |
 |---|---|---|---|
-| `--selection` | `var(--primary)` | `var(--primary-text)` | 3 px selection bar, filled trailing mark, checked table checkbox, drag-over ring; dark `--primary` is a deep fill, so dark takes the violet text tone |
+| `--selection` | `var(--primary)` | `var(--primary-text)` | 3 px selection bar, filled trailing mark, checked table checkbox, drag-over ring; dark `--primary` is 3.5:1 on the card, so dark takes the violet text tone |
 | `--selection-foreground` | `var(--primary-foreground)` | `var(--card)` | check glyph on `--selection` |
 | `--control-edge` | `color-mix(in oklab, var(--foreground) 50%, var(--card))` | same expression | 1.5 px outline of an empty trailing mark and of an empty table checkbox (≥ 3:1 on the card) |
 
@@ -93,8 +111,8 @@ with `rounded-3xl`, `ring-1 ring-primary/15`, `shadow-md` (`components/dashboard
 |---|---|---|
 | `--sidebar` | `oklch(0.985 0 0)` | `oklch(0.205 0 0)` |
 | `--sidebar-foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` |
-| `--sidebar-primary` | `oklch(0.541 0.281 293.009)` | `oklch(0.606 0.25 292.717)` |
-| `--sidebar-primary-foreground` | `oklch(0.969 0.016 293.756)` | `oklch(0.969 0.016 293.756)` |
+| `--sidebar-primary` | `var(--primary)` | `var(--primary)` |
+| `--sidebar-primary-foreground` | `var(--primary-foreground)` | `var(--primary-foreground)` |
 | `--sidebar-accent` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
 | `--sidebar-accent-foreground` | `oklch(0.205 0 0)` | `oklch(0.985 0 0)` |
 | `--sidebar-border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` |
@@ -110,15 +128,20 @@ Not changed here; a violet-cast `--sidebar` needs its own review because it touc
 |---|---|
 | `--background` | `#0C0912` |
 | `--foreground` | `#F6F2FF` |
-| `--card-foreground` / `--popover-foreground` | `#F6F2FF` |
+| `--card-foreground` | `#F6F2FF` |
+| `--popover-foreground` | `#F6F2FF` |
 | `--card` | `#15121F` |
 | `--popover` | `#1A1626` |
-| `--primary` | `oklch(0.432 0.232 292.759)` |
-| `--primary-foreground` | `oklch(0.969 0.016 293.756)` |
-| `--secondary` / `--muted` / `--accent` | `#171226` |
-| `--secondary-foreground` / `--accent-foreground` | `#F6F2FF` |
+| `--primary` | `#9336EA` (same as light: never a deeper, dimmer fill; 3.72:1 on the page, 3.48:1 on the card) |
+| `--primary-foreground` | `#FFFFFF` |
+| `--secondary` | `#171226` |
+| `--muted` | `#171226` |
+| `--accent` | `#171226` |
+| `--secondary-foreground` | `#F6F2FF` |
+| `--accent-foreground` | `#F6F2FF` |
 | `--muted-foreground` | `#A79FBF` |
-| `--border` / `--input` | `#262233` |
+| `--border` | `#262233` |
+| `--input` | `#262233` |
 | `--destructive` | `oklch(0.704 0.191 22.216)` |
 | `--ring` | `oklch(0.556 0 0)` |
 | `--brand-decorative-strong` | `oklch(0.70 0.14 292.759)` |
@@ -133,6 +156,9 @@ Not changed here; a violet-cast `--sidebar` needs its own review because it touc
 | `--pf-tone-on-time` | `var(--brand-decorative-strong)` (≥ 3:1 on the dark card) |
 | `--pf-tone-late` | `color-mix(in oklab, var(--brand-decorative-strong) 70%, var(--card))` |
 | `--pf-tone-none` | `color-mix(in oklab, var(--muted-foreground) 28%, var(--card))` |
+| `--selection` | `var(--primary-text)` |
+| `--selection-foreground` | `var(--card)` |
+| `--control-edge` | `color-mix(in oklab, var(--foreground) 50%, var(--card))` |
 
 The same dark values also apply under `@media (prefers-color-scheme: dark)` with `:root:not([data-theme])`. The
 `--chart-*` tokens are identical in both themes. Pipeline `.stage-process` uses
@@ -140,7 +166,7 @@ The same dark values also apply under `@media (prefers-color-scheme: dark)` with
 
 ## Tailwind theme mapping (`frontend/src/app/globals.css` `@theme inline`)
 
-The `@theme inline` block (48 entries: 39 colours, 7 radii, 2 fonts) only aliases the semantic tokens to Tailwind
+The `@theme inline` block (58 entries: 48 colours, 7 radii, 3 fonts — `--font-mono` added with Geist, 2026-12-19; it was 48 before the 2026-11-29 ladder added 9 colours) only aliases the semantic tokens to Tailwind
 utilities: `--color-<name>: var(--<name>)` for `background`, `foreground`, `card`, `card-foreground`, `popover`,
 `popover-foreground`, `primary`, `primary-foreground`, `primary-text`, `selection`, `selection-foreground`, `control-edge`, `secondary`, `secondary-foreground`, `muted`,
 `muted-foreground`, `accent`, `accent-foreground`, `destructive`, `border`, `input`, `ring`, `chart-1…5`, the eight
@@ -154,8 +180,9 @@ purple» ladder: `brand-wash`, `brand-selected` (`--brand-selected-bg`), `brand-
 
 | Token | Value |
 |---|---|
-| `--font-sans` | `var(--font-sans)` (Inter, set by `next/font` in `app/layout.tsx`) |
+| `--font-sans` | `var(--font-sans)` (Geist variable, set by `next/font/local` in `app/layout.tsx`) |
 | `--font-heading` | `var(--font-sans)` |
+| `--font-mono` | `var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace` (Geist Mono variable, `next/font/local`, not preloaded) |
 
 ## Colors — careers hero (`frontend/src/app/globals.css` `.pf-hero`)
 
@@ -181,18 +208,46 @@ The company careers hero paints from hero-scoped slots. Without a cover they fol
 roles below as `--site-<role>-<theme>`; brand, accent and page colours come from the company, so only the fixed
 literals are values here, the rest are computed to keep AA contrast.
 
-| Token | Value |
-|---|---|
-| `--site-page-light` / `--site-page-dark` | `#F7F5FB` / `#0C0912` (default; a custom page colour replaces it) |
-| `--site-card-light` / `--site-card-dark` | `#FFFFFF` / `#15121F` (swaps to the opposite pole when the custom page is too dark or light for AA) |
-| `--site-muted-light` / `--site-muted-dark` | `#F1EEF7` / `#171226` (equals the card when a custom page colour is set) |
-| `--site-foreground-light` / `--site-foreground-dark` | `#1A1626` / `#F6F2FF`, adjusted for contrast |
-| `--site-secondary-light` / `--site-secondary-dark` | `#6B6480` / `#A79FBF`, adjusted for contrast |
-| `--site-brand-*`, `--site-on-brand-*`, `--site-brand-text-*` | computed from the company brand colour (fill, readable ink on it, small-text ink) |
-| `--site-band-*` | the brand fill at 7 % over the page, materialised as sRGB |
-| `--site-accent-*`, `--site-on-accent-*`, `--site-banner-accent-*`, `--site-on-banner-accent-*`, `--site-ring-*` | computed from the optional accent colour (default: the brand fill); only emitted once an accent or page colour is set |
+| Token | Value | Usage |
+|---|---|---|
+| `--site-page-light` | `#F7F5FB` | default page (`SITE_THEME_SURFACES.light.page`); a custom page colour replaces it |
+| `--site-page-dark` | `#0C0912` | default dark page; a custom page colour becomes `darkBackground(background)` |
+| `--site-card-light` | `#FFFFFF` | card; swaps to `#15121F` when the custom page's ink would fall under 4.5:1 on white |
+| `--site-card-dark` | `#15121F` | dark card; same swap rule (to `#FFFFFF`) |
+| `--site-muted-light` | `#F1EEF7` | quiet surface; equals the card when a custom page colour is set |
+| `--site-muted-dark` | `#171226` | dark quiet surface; same rule |
+| `--site-foreground-light` | `adjustedColorOn("#1A1626", surfaces)` | body ink, AA on page, card, band and muted |
+| `--site-foreground-dark` | `adjustedColorOn("#F6F2FF", surfaces)` | dark body ink |
+| `--site-secondary-light` | `adjustedColorOn("#6B6480", surfaces)` | metadata ink |
+| `--site-secondary-dark` | `adjustedColorOn("#A79FBF", surfaces)` | dark metadata ink |
+| `--site-brand-<theme>` | `adjustedBrandColor(brand, "#FFFFFF" \| "#000000").color` | brand fill (with a custom page: `adjustedColorOn(brand, surfaces)`) |
+| `--site-on-brand-<theme>` | `readableOn(fill)` | ink on the brand fill |
+| `--site-brand-text-<theme>` | `adjustedBrandColor(…)` over page, band and card | small brand text |
+| `--site-band-<theme>` | `brandMix(fill, page, .07)` | the 7 % brand band the sections alternate with, materialised as sRGB |
+| `--site-accent-<theme>` | `adjustedColorOn(accent, surfaces)` (default: the brand fill) | accent fill |
+| `--site-on-accent-<theme>` | `readableOn(accentFill)` | ink on the accent |
+| `--site-banner-accent-<theme>` | `adjustedBrandColor(accent, brandFill)` (default `readableOn(brandFill)`) | accent on a brand banner |
+| `--site-on-banner-accent-<theme>` | `readableOn(bannerAccent)` (default: the brand fill) | ink on the banner accent |
+| `--site-ring-<theme>` | `adjustedColorOn(brandFill, surfaces, 3)` | focus ring, 3:1 |
 
-14 roles × 2 themes = 28 generated tokens (the base set without accent or page is 4 roles × 2 = 8).
+14 roles × 2 themes = 28 generated tokens (the base set without accent or page is 4 roles × 2 = 8: brand, on-brand,
+brand-text, band). The accent, page, card, muted, foreground, secondary and ring roles are emitted only once an accent
+or a page colour is set; the base object stays byte-identical for existing sites.
+
+**«Tinte suave» section tokens** (`siteTintTokens(brand, accent, background)`, same file, added 2026-11-25 in
+`ea5b6c28`). Only tinted sections carry them; the four section backgrounds (normal, tint, brand, image) must never look
+alike, even where the normal surface is already the band.
+
+| Token | Value | Usage |
+|---|---|---|
+| `--site-tint-<theme>` | `brandMix(fill, page, .16)`, raised in `.02` steps up to `.6` until tint/page ≥ 1.1, tint/band ≥ 1.06 and tint/fill ≥ 1.5 | tinted section surface |
+| `--site-tint-foreground-<theme>` | `adjustedColorOn(foreground, [tint, card], 4.5)` | body ink on the tint (also AA on cards) |
+| `--site-tint-secondary-<theme>` | `adjustedColorOn(secondary, [tint, card], 4.5)` | metadata ink on the tint |
+| `--site-tint-brand-text-<theme>` | `adjustedColorOn(brand-text, [tint, card], 4.5)` | brand text on the tint |
+| `--site-tint-ring-<theme>` | `adjustedColorOn(ring \|\| fill, [tint], 3)` | focus ring on the tint, 3:1 |
+
+5 roles × 2 themes = 10 tint tokens. Default inks when the base set has no foreground/secondary: `#1A1626` / `#6B6480`
+(light), `#F6F2FF` / `#A79FBF` (dark) (`SITE_DEFAULT_INK`).
 
 ## Colors — toasts (`frontend/src/app/globals.css`, `[data-pf-toaster]`)
 
@@ -207,20 +262,101 @@ Sileo is the approved toast exception; its tokens are scoped to `[data-pf-toaste
 | `--sileo-state-loading` | `var(--muted-foreground)` |
 | `--sileo-state-action` | `var(--foreground)` |
 | `--sileo-width` | `min(350px, calc(100vw - 3rem))` |
+| `--pf-toast-bottom` | `var(--pf-toast-bottom, env(safe-area-inset-bottom, 0px))` (never declared in CSS, only the fallback applies; with `[data-pf-draft-save-bar]` on the page: `calc(env(safe-area-inset-bottom, 0px) + 6.5rem)`) |
+| `--pf-toast-right` | `var(--pf-toast-right, env(safe-area-inset-right, 0px))` (never declared in CSS) |
 
 Toasts use `z-index: 100` (above modal backdrops, `z-50`), sit at the bottom right, and lift 6.5 rem above the vacancy
 editor's floating save bar. Below 400 px or with reduced motion the animated canvas is hidden and the toast is a static
 `--popover` surface with `--radius-xl` and `0 0 0 1px var(--border)`.
 
+## Colors — public pages and theme chrome (`frontend/src/app/globals.css`)
+
+Recipes over existing tokens (no new hue) for the public vacancy detail, the wordmark and the theme control.
+
+| Token | Value | Usage |
+|---|---|---|
+| `--pf-fade-start` | `0px` | `@property` (`<length>`, not inherited): left edge fade of `.pf-job-section-nav`, animated to `48px` by scroll |
+| `--pf-fade-end` | `0px` | `@property`: right edge fade; `48px` with padding-inline-end `48px` where scroll timelines are unsupported |
+
+- `.pf-public-accent` and `.pf-public-title:hover`: text in `--brand-decorative-strong` (`--primary` is a fill,
+  3.72:1 on the dark page, not a text colour).
+- `.pf-job-section-nav` (public vacancy detail anchors, not tabs): flex, `gap: 28px`, sideways scroll, 1 px `--border`
+  base rule kept unfaded by a second mask layer; links 14/500 `--muted-foreground`, min height 40 px,
+  `padding-bottom: 18px`, 2 px transparent bottom border; hover and the `:target` section in `--brand-decorative-strong`
+  with a `--primary` underline; focus `outline: 2px solid var(--ring)`, offset `-2px`.
+- `.pf-job-description`: blocks 20 px apart, bullets replaced by a muted «✓» with `padding-left: 28px`, list gap 12 px.
+- Wordmark: `.brand-mark-light` / `.brand-mark-dark`, swapped by `.dark` or, with no `data-theme`, by
+  `prefers-color-scheme: dark`.
+- Theme toggle `[data-pf-theme-toggle]`: icons `.pf-icon-sun` (shown when `data-theme="dark"`), `.pf-icon-moon`
+  (`data-theme="light"`), `.pf-icon-system` (no `data-theme`); CSS, not React state, picks the icon.
+- Ambient helpers: `.pf-top-glow` = `radial-gradient(56% 44% at 50% -6%, --primary at --pf-glow-alpha×100 %, …×23 % at
+  46 %, transparent 72 %)`; `.pf-dot-grid` = 1 px `--primary` dots at `--pf-grid-dot-alpha`, `34px` grid, masked by
+  `radial-gradient(74% 56% at 50% 0%, … 28%, transparent 78%)`. Both static.
+
+## Presupuesto de color (sitio de marketing)
+
+Adopted 2026-12-15 (`odd/tasks/static-marketing-site.md` L32: the user found the `/talento` closing «saturado de morado,
+verde, azul […] en TODOOS lados» and asked for balance). Refined 2026-12-15 (L34: the first pass left mocks and icons
+«en blanco y negro»): colour is placed with intent, never pure grayscale. Approved on `/talento` (L36) and rolled out
+as the site default (L37): every page, the shared header, footer and mobile menu; no per-page opt-in. Implementation:
+`marketing/src/styles/tokens.css` (`--pf-tint`, `--pf-tonal-fill`, `--pf-tonal-glyph`, `--pf-pending`,
+`--pf-avatar`, `--pf-avatar-success`; `--pf-cyan` and `--pf-grass` keep their hue for «current» and «success» only),
+`primitives.css`, the components, and `STATE` in `marketing/src/lib/stage.ts` for node dots and mock people; guarded
+site-wide by `marketing/src/lib/palette.test.ts`. The header's current-path tag («SIN REGISTRO» / «CON TU CUENTA») is
+a tinted neutral; its primary CTA stays violet. Mocks carry no visible illustrative tag or caption (L36–L37); their
+accessible labels say they are examples.
+
+1. **Neutrales teñidos (nunca gris puro).** Text, labels and eyebrows, counts, connectors, rails, borders and chips use
+   neutrals that lean toward the brand violet at low chroma (`--pf-tint`, `--pf-muted`, `--pf-line`); no pure gray or
+   white-alpha gray in mocks and icons.
+2. **Violet** (`--pf-brand`, `--pf-text-brand`) for: the brand (logo); the one primary action per view (`.btn-primary`);
+   at most one highlighted phrase per page (the hero H1), in solid violet; meaningful values and states: progress bars,
+   «on / protected» toggles, the «$0» value (solid, no gradient, no glow). **Violet tonal** (soft violet fill + violet
+   glyph, `--pf-tonal-fill` / `--pf-tonal-glyph`) for list checks (hero fine print, closing proofs), the
+   alternative-path icon, the shield, PDF badges, small chip icons and the network icons.
+3. **State in product mocks**, the same on every mock (hero stage, «Así de simple», closing step track): done = violet
+   solid; current = cyan (one element per mock: border, dot and count, no glow); pending = violet tonal (low-alpha
+   violet); a real completed / success item may be green (the preview's done checks and «Listo» chip).
+4. **The hero aurora is the main light source.** The only other gradient allowed is one soft, static, low-intensity
+   violet wash in a corner of the closing card. No glows or coloured shadows on cards, buttons, nodes or borders; no
+   gradient borders, gradient rails or gradient text; no second aurora layer (`.aurora-still`, `.glow-purple` off). The
+   closing CTA box keeps a low-alpha violet border.
+5. **Cyan only for «current / live»** (rule 3), never as decoration (icons, labels, connectors, dashes).
+6. **Green only for real success inside a mock**, never for marketing checks or proof points (those are violet tonal).
+7. **No magenta. No decorative loops** (no pulsing dashes or glows).
+8. **Per viewport, few coloured focal points**: the aurora and the primary CTA lead; mock states and tonal icons stay
+   small and low-alpha so they read as information, not decoration.
+
+Contrast stays WCAG AA (text ≥ 4.5:1, large ≥ 3:1, axe clean in both themes). Sources: strictthemes.com
+(`/guides/ai-slop-ui-tells`: purple-blue gradient headlines, glow borders and rainbow status dots as «AI slop» tells),
+communicode.com on AI web design, Y Combinator «How to avoid AI design slop»; Stripe / Linear / Vercel (monochrome base,
+one accent used sparingly); 60-30-10 with one accent and a second colour only for a distinct job (skills.sh
+`taste-color`, vetd.dev «one accent color»).
+
 ## Typography (`frontend/src/app/globals.css` `@theme inline`, `frontend/src/components/ui/**`)
 
-- Family: Inter through `--font-sans`, loaded by `next/font` (`globals.css` header comment: «see app/layout.tsx»); it is
-  the only app face and `--font-heading` resolves to it too. Canvas fallback: system UI stack.
+- Family: Geist (variable, weights 100–900, OFL) through `--font-sans`, self-hosted from
+  `frontend/src/app/fonts/geist-variable.woff2` by `next/font/local` in `app/layout.tsx` (license
+  `frontend/src/app/fonts/Geist-OFL.txt`); it is the only app face and `--font-heading` resolves to it too. Adopted
+  2026-12-19 (`odd/tasks/ui-audit-fixes.md` S3, ported from the unpushed `feat/geist-typography`). Canvas fallback: system
+  UI stack.
+- One typeface for site and app: the marketing site (`marketing/src/styles/fonts.css`) registers the **same files**
+  (`marketing/src/assets/fonts/geist-variable.woff2`, `geist-mono-variable.woff2`, byte-identical, guarded by
+  `frontend/src/app/layout.test.tsx`) with the same `font-weight: 100 900` axis; neither side sets
+  `font-feature-settings`, so both render Geist's defaults.
+- Mono: Geist Mono (variable, same release and license) through `--font-mono`, from
+  `frontend/src/app/fonts/geist-mono-variable.woff2`, not preloaded (it downloads only where `font-mono` renders); used for
+  eyebrows (public board hero, board footer headings, phone menu groups, `AuthHeading`), IPs, event codes, ids and metadata
+  keys (audit log), the verification `CodeInput` and chart tooltip values. System monospace is the fallback.
 - Roles in `components/ui` (Tailwind sizes): `Card`, `Dialog`, `Sheet`, `Popover` titles `text-base` (16) 500; `AlertDialog`
   and `Empty` titles `text-lg` (18) 500 (`Empty`: `tracking-tight`); body `text-sm` (14); `Label`, `Button`, `Tabs`
   trigger, `Progress` label `text-sm` 500; `Badge` and `Tooltip` `text-xs` (12) (badge 500); `Input` `text-base` (16) below
   `md`, `md:text-sm` (14) from `md`; `Progress` value `text-sm` muted `tabular-nums`; dropdown group labels `text-xs`
   muted; `Table` text `text-sm`, header 500.
+- Feedback and choice roles (2026-12-13): `StateCard` title 20/600 (`text-xl font-semibold`), `SectionEmpty` title
+  16/600, `Empty` description `text-sm/relaxed`; `ChoiceList` legend and row title 14/500 (20 px line), description and
+  meta 12/16 muted; `FileField` label 14/500, chosen file name 14/600, meta and hint 12 muted, extension tile 12/600;
+  `ActionStatus` 14 with a 16 px icon; public section nav 14/500 (`.pf-job-section-nav a`).
 - Pipeline scale (`docs/frontend-ui-design-rules.md` §14.3): page title 20/600, card name 14/500 (2 lines),
   card metadata 12/400 muted, column counters 11.
 - Company overview scale: «Dashboards and metrics» rule 10 (page title 24/600, `text-2xl`).
@@ -249,6 +385,17 @@ editor's floating save bar. Below 400 px or with reduced motion the animated can
 `--radius: 0.625rem`; sm ×0.6, md ×0.8, lg ×1, xl ×1.4, 2xl ×1.8, 3xl ×2.2, 4xl ×2.6
 (6 · 8 · 10 · 14 · 18 · 22 · 26 px).
 
+| Token | Value | px |
+|---|---|---|
+| `--radius` | `0.625rem` | 10 (`:root`) |
+| `--radius-sm` | `calc(var(--radius) * 0.6)` | 6 |
+| `--radius-md` | `calc(var(--radius) * 0.8)` | 8 |
+| `--radius-lg` | `var(--radius)` | 10 |
+| `--radius-xl` | `calc(var(--radius) * 1.4)` | 14 |
+| `--radius-2xl` | `calc(var(--radius) * 1.8)` | 18 |
+| `--radius-3xl` | `calc(var(--radius) * 2.2)` | 22 |
+| `--radius-4xl` | `calc(var(--radius) * 2.6)` | 26 |
+
 | Element | Radius | Source |
 |---|---|---|
 | Card (shared, every product card, tile, section card and the dark hero) | `rounded-[min(var(--radius-4xl),24px)]` = **24 px** | `components/ui/card.tsx`, `features/company-metrics/sections/summary-strip.tsx` `CARD`, `features/candidate/saved/queue.tsx` `CARD` |
@@ -268,6 +415,9 @@ editor's floating save bar. Below 400 px or with reduced motion the animated can
 | Tabs list | `rounded-xl` = 14 px; trigger `rounded-lg` = 10 px | `tabs.tsx` |
 | Empty (dashed frame) | `rounded-3xl` = 22 px; icon tile `rounded-xl` | `empty.tsx` |
 | Checkbox | 5 px; switch, avatar `rounded-full` | `checkbox.tsx`, `switch.tsx`, `avatar.tsx` |
+| Choice list frame, file field zone and chosen-file card | `rounded-2xl` = 18 px | `choice-list.tsx`, `file-field.tsx` |
+| Choice mark | single `rounded-full`; multiple `rounded-[7px]` = 7 px | `choice-list.tsx` |
+| File glyph tile 40 px, file extension tile 48 px | `rounded-xl` = 14 px | `file-field.tsx` |
 
 The 14 px card corner in older artboards (`calc(var(--radius)*1.4)`) is the pipeline card, not the shared card. The
 public catalog deliberately keeps 18 px vacancy cards (S5 of `odd/tasks/vacantes-redesign.md`: «lo único que me gusta,
@@ -290,7 +440,103 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
   (`sheet.tsx`).
 - Dark surface: see «Superficie oscura (hero)».
 - Pipeline candidate card (`globals.css` `.pf-candidate-card`): `0 2px 3px color-mix(in srgb, var(--foreground) 4%, transparent), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent)`;
-  hover `0 4px 8px … 8%`, ring `… 70%`.
+  hover (only with `hover: hover`) `0 4px 8px … 8%`, ring `… 70%`.
+- Choice list frame and file field (`choice-list.tsx`, `file-field.tsx`): no shadow, a 1 px ring `0 0 0 1px var(--border)`;
+  error `0 0 0 1.5px var(--destructive)`; file drag-over `0 0 0 2px var(--selection)`; empty choice mark
+  `inset 0 0 0 1.5px var(--control-edge)` (disabled `var(--border)`).
+- Toast fallback below 400 px or with reduced motion: `0 0 0 1px var(--border)` on `--popover` (`globals.css`).
+
+| Token | Value | Usage |
+|---|---|---|
+| `--brand-header-shadow` | `0 0 0 1px color-mix(in srgb, var(--primary) 16%, var(--border)), 0 10px 24px -18px color-mix(in srgb, var(--primary) 55%, transparent)` | light: the tinted-card ring + glow of `pf-brand-surface` (`globals.css` «Brand purple role ladder») |
+| `--brand-header-shadow` (dark) | `0 0 0 1px color-mix(in srgb, var(--primary) 34%, var(--border))` | dark: a stronger ring, no glow (`.dark` and the `prefers-color-scheme: dark` block) |
+
+## Motion
+
+Sources: `frontend/src/app/globals.css` and `frontend/src/components/ui/**`; the candidate entrance is carried over from
+«Espacio del candidato» rule 10 (`features/candidate/dashboard/dashboard.module.css`, `saved.module.css`).
+
+| Where | Duration | Easing | Source |
+|---|---|---|---|
+| Dialog, AlertDialog, Popover, Dropdown, Select content | `duration-100`, `fade-in-0` + `zoom-in-95` (popover and menus also `slide-in-from-<side>-2`) | Tailwind default | `dialog.tsx`, `alert-dialog.tsx`, `popover.tsx`, `dropdown-menu.tsx`, `select.tsx` |
+| Sheet panel | 200 ms, slide 2.5 rem + fade | `ease-in-out` | `sheet.tsx` |
+| Sheet scrim | 150 ms opacity | default | `sheet.tsx` |
+| Drawer scrim | 450 ms (ending: `calc(var(--drawer-swipe-strength)*400ms)`) | `cubic-bezier(0.32,0.72,0,1)` | `drawer.tsx` |
+| Drawer content | 300 ms opacity | `cubic-bezier(0.45,1.005,0,1.005)` | `drawer.tsx` |
+| Input | `transition-[color,box-shadow] duration-200` | default | `input.tsx` |
+| Button, Badge, Progress indicator | `transition-all` (no duration set) | default | `button.tsx`, `badge.tsx`, `progress.tsx` |
+| Switch | `transition-colors`, `motion-reduce:transition-none` | default | `switch.tsx` |
+| Skeleton / Spinner | `animate-pulse` / `animate-spin` | — | `skeleton.tsx`, `spinner.tsx` |
+| Pipeline card shadow | `transition: box-shadow 150ms` | default | `globals.css` `.pf-candidate-card` |
+| Live-filter bar `pf-progress-slide` | `1.1s` infinite, `translateX(-100%)` → `translateX(250%)` | `ease-in-out` | `globals.css` `.pf-progress-bar` |
+| Section nav edge fade `pf-scroll-edge-fade` | scroll-linked (`animation-timeline: scroll(self inline)`), fades 0 → 48 px | `linear both` | `globals.css` `.pf-job-section-nav` |
+| Theme reveal | `var(--pf-theme-vt-duration)` on `::view-transition-group(root)`, set by the toggle; root cross-fade off, new root clipped from `var(--pf-theme-vt-clip-from)` | set by the control | `globals.css` `html[data-pf-theme-vt="active"]` |
+| Candidate entrance `rise` | 320 ms, `translateY(6px)` → 0 + fade; stagger 40 ms, at most 4 cards; content after 600 ms only fades (150 ms) | `cubic-bezier(0.22, 1, 0.36, 1)` | carried over, «Espacio del candidato» 10 |
+| Hover, chevron, row colour | 150 ms | default | carried over, «Espacio del candidato» 4 and 10 |
+
+**Reduced motion** (`globals.css`): under `prefers-reduced-motion: reduce` every element gets `animation-duration:
+0.01ms`, `animation-iteration-count: 1` and `transition-duration: 0.01ms` (all `!important`); states (focus, hover
+colours, open/closed) stay. The live-filter bar becomes a static bar. The one exception is the scroll-linked section-nav
+fade, which restores `animation-duration: auto` because it is not motion. Toasts hide the animated Sileo canvas and
+show a static `--popover` surface. Choice rows and switches add `motion-reduce:transition-none`; the candidate entrance
+runs only inside `prefers-reduced-motion: no-preference`.
+
+## v0 reference prototypes (`docs/design/v0/reference-*/app/globals.css`)
+
+Three stylesheets of v0 prototypes kept as **reference only**: they are what a screen was redesigned from, not product
+tokens. Product code uses `frontend/src/app/globals.css`; where a reference value differs (hex violet `#7835db`,
+fixed radii, `--ring: var(--primary)`), the product token wins and the difference is not a new token.
+
+**`docs/design/v0/reference-lqiGtbQJqJc/app/globals.css`** (pipeline board polish, `odd/tasks/ui-polish.md`). Its
+`:root` and `.dark` values equal the product tokens of the same name (background, foreground, card, popover, primary,
+primary-foreground, secondary, muted, accent, muted-foreground, border, input, destructive, the four `--status-*`,
+`--radius: .625rem`), so they are not repeated here. Its extras: `--color-ring: var(--primary)`; focus
+`outline-2 outline-offset-2 outline-primary` on buttons; the same `.stage-*` recipe as the product; candidate card shadow
+equal to `.pf-candidate-card`; sheet scrim `color-mix(in srgb, var(--foreground) 8%, transparent)` without blur;
+dropdown items min height 40 px; body 14 px `antialiased`.
+
+**`docs/design/v0/reference-ckk9xqMLQUp/app/globals.css`** (vacancy form redesign, `odd/tasks/vacancy-form-redesign-ui.md`).
+Font `var(--font-inter)`; radii `--radius-sm: .375rem`, `--radius-md: .5rem`, `--radius-lg: .625rem`, `--radius-xl: .875rem`,
+`--radius-2xl: 1rem`.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--background` | `#f8f9fb` | `#151419` |
+| `--foreground` | `#26232d` | `#eeedf2` |
+| `--card` | `#ffffff` | `#1d1c23` |
+| `--primary` | `#7835db` | `#b28af0` |
+| `--primary-foreground` | `#ffffff` | `#21132f` |
+| `--muted` | `#f1f2f5` | `#28262f` |
+| `--muted-foreground` | `#706b7a` | `#a29cac` |
+| `--accent` | `#f2ecfc` | `#332641` |
+| `--border` | `#e9e7ed` | `#333039` |
+| `--input` | `#dfdce5` | `#45404d` |
+| `--destructive` | `#c84454` | `#ef8894` |
+| `--radius` | `.625rem` | — |
+
+Recipes: buttons min height 40 px (icon-only also min width 40 px); input, select trigger, input group and combobox
+chips min height 42 px; select and combobox items 40 px; card spacing 24 px (20 px below 640 px); field label 500;
+badge 12 px; two-column form grid, `gap: 20px`, one column below 640 px; rich text 14/1.7, paragraphs 12 px apart, links
+underlined in `--primary`; `.section-enter` 0.22 s `ease-out` from `translateY(4px)`, none with reduced motion.
+
+**`docs/design/v0/reference-qqPqctX1XRU/app/globals.css`** (pipeline filter bar, `odd/tasks/pipeline-filter-bar-ui.md`).
+Font `var(--font-geist)`; radii `--radius-sm: 6px`, `--radius-md: 8px`, `--radius-lg: 12px`, `--radius-xl: 16px`.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--background` | `#f8f7fc` | `#191620` |
+| `--foreground` | `#252032` | `#eeeaf5` |
+| `--card` | `#fff` | `#25212f` |
+| `--primary` | `#7835db` | `#b28af0` |
+| `--muted-foreground` | `#797186` | `#aaa1ba` |
+| `--secondary` | `color-mix(in srgb,var(--primary) 6%,var(--card))` | `color-mix(in srgb,var(--primary) 8%,var(--card))` |
+| `--border` | `color-mix(in srgb,var(--primary) 12%,var(--card))` | `color-mix(in srgb,var(--primary) 18%,var(--card))` |
+
+Recipes: focus `outline: 2px solid var(--primary)`, offset 3 px (toolbar buttons 2 px); filter toolbar 1 px border,
+12 px radius, `--card`, `padding: 10px 12px`, min height 58 px; filter chips 7 px radius on `--background` with a
+1 px border, 28 × 32 px remove button; «más filtros» button 34 px, 7 px radius, on `--secondary` with `--primary` text; results line
+50 px, 12 px muted with a 5 px `--primary` dot; kanban columns 13 px radius, `color-mix(… --primary 3%, --background)`;
+reduced motion collapses animation and transition to `.01ms`.
 
 ## Component rules
 
@@ -299,10 +545,16 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
   the token over a 10 % fill of the same token: `info`, `review`, `success`, `danger` (`destructive` is the same
   recipe on `--status-danger`), `accent` (primary/40 border, primary/12 fill, text `--foreground`) and `neutral` (muted
   fill, muted-foreground text, border). `dot` adds a 6 px leading dot in `currentColor`. Never status by colour alone:
-  the label always says the state.
+  the label always says the state. The badge `link` variant is `text-primary` (not `--primary-text`): do not use it on
+  dark surfaces for text; prefer a `Button variant="link"`. Focus `ring-[3px] ring-ring/50`; as a link, the tones
+  darken their fill to 20 % on hover.
 - **Stage tints** (`globals.css` «Pipeline presentation»): `--stage` per kind (neutral = muted-foreground, info,
   review, process = primary, success, danger); column `color-mix(--stage 4%, --background)`, heading/badge
-  `color-mix(--stage 10%, --card)` with `--stage` text, dot `--stage`.
+  `color-mix(--stage 10%, --card)` with `--stage` text, dot `--stage`; a `.stage-badge` has a transparent border; the
+  heading's `.stage-count` sits on `color-mix(in oklch, var(--card) 60%, transparent)`, 11 px, `padding-inline: 0.375rem`.
+  Board helpers: `.pf-board-coverage` progress track 4 px `--border` with a `--status-success` indicator; `.pf-card-error`
+  status line 12 px, gap 6 px; board scroll `scroll-snap-type: x proximity`, column and sheet scroll
+  `overscroll-behavior: contain`.
 - **Candidate card** (§14.3): `Card size="sm"`, radius-xl, p-3, gap-3, avatar 32 (secondary fill, 12/500 initials),
   name 14/500 with tooltip, metadata lines with 14px icons, `Separator`, file row (icon + truncated name), drag handle
   40px revealed on hover/focus. Menu: allowed stages → «Ver ficha» → «Descartar».
@@ -312,13 +564,23 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
   and `min-h-11` (44 px) for the main action of a card or any button below `sm`. Variants `default` (primary,
   hover `primary/80`), `outline` (border, `--background` fill), `secondary`, `ghost` (muted-foreground text for header
   and card-head links), `destructive` (`destructive/10` fill, destructive text), `link` (text `--primary-text`, never `--primary`: dark
-  `--primary` is a ~2:1 fill; underline on hover, and a link inside running text is underlined at rest).
+  `--primary` is a 3.7:1 fill, light `--primary` is 4.6:1 on the brand tints; underline on hover, and a link inside running text is underlined at rest).
 - **Input / textarea / select / input group** (`input.tsx`, `textarea.tsx`, `select.tsx`, `input-group.tsx`):
   `rounded-2xl`, fill `bg-input/50`, no border at rest, `ring-3 ring-ring/30` on focus, `aria-invalid` paints
   `border-destructive` + `ring-destructive/20`; default `h-8`, text 16 below `md` and 14 from `md`; textarea `min-h-16`;
   forms use `min-h-10`; search fields `h-11`.
-- **Field** (`field.tsx`): vertical field `gap-3`; group `gap-6`; label 14/500; an invalid field turns its text
-  `--destructive`; legend 16/500 (`label` variant 14).
+- **Card** (`card.tsx`): `bg-card`, 24 px radius, `shadow-sm ring-1 ring-foreground/5` (dark `/10`), body 14,
+  `--card-spacing` 20 px (`size="sm"` 16 px) for the vertical padding, the gap between parts and the side padding of
+  header, content and footer. Header is a grid: title 16/500 (`font-heading`), description 14 muted, an optional
+  `CardAction` top right spanning both rows; a header with `border-b` (or footer with `border-t`) adds the card spacing
+  inside the rule. A first-child image drops the top padding and takes the card's top corners.
+- **Field** (`field.tsx`): vertical field `gap-3`; group `gap-6` (nested groups `gap-4`); label 14/500 with `gap-2`;
+  description 14 muted, links underlined; an invalid field (`data-invalid`) turns its text **`--status-danger`** (since
+  `4f1702b3`, 2026-11-24; previously `--destructive`); `FieldError` is 14 `--destructive` with `role="alert"` and lists
+  several messages as bullets; legend 16/500 (`label` variant 14), `mb-3`; orientations `vertical`, `horizontal`,
+  `responsive` (row from the field group's `@md`). A `FieldLabel` wrapping a field becomes a choice card: `rounded-2xl`,
+  1 px border, `p-4`, hover `bg-input/40`, checked `bg-input/30`, focus `border-ring ring-3 ring-ring/50`. Disabled
+  dims the label to 50 %.
 - **Dialog** (`dialog.tsx`): centred, `max-w-[calc(100%-2rem)]`, `sm:max-w-md` (448 px), `--popover`, 24 px radius, `p-6
   gap-6`; close button 40 px `bg-secondary` top right with `sr-only` «Cerrar»; footer reversed column below `sm`, row
   right-aligned from `sm`. Title 16/500.
@@ -339,16 +601,22 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
   such ⋯ menu («Acciones de la publicación») at the identity row's right end, never as a row of buttons.
 - **Share menu** (`frontend/src/features/jobs/components/share-menu.tsx`, `share-links.ts`): one `DropdownMenu` behind a «Compartir …» button (detail card: ghost, `min-h-11`, full width, copy outcome in a visible `role="status"` line below; headers: icon-only 40 px with the label as its accessible name, outcome as toast + `sr-only` status; inside another menu — the vacancy list row, the vacancy header's ⋯ — it is the «Compartir» submenu (`ShareSubmenu`), outcome as toast, plus the host's `sr-only` status in the header). Items `min-h-10`: **Copiar enlace**, **WhatsApp** (`https://wa.me/?text=<título — empresa — url>`), **Correo** (`mailto:?subject=&body=`), **LinkedIn** (`/sharing/share-offsite/?url=`), and **Más opciones…** only where `navigator.share` exists. External links open in a new tab with `rel="noopener noreferrer"`. The shared URL is absolute, hash-free and ends in `origen=compartido`. Use the same menu on the public vacancy detail, the careers-site header (live page only, never the editor preview) and the employer's published public vacancy; never for a private or unpublished one.
 - **Tabs** (`tabs.tsx`): default list `h-9 rounded-xl bg-muted p-1`, trigger `rounded-lg px-3` 14/500 in `foreground/70`, the
-  active one on `--background` with `shadow-sm` (dark `foreground/10`); counts in a trigger are `rounded-full` badges that
-  turn `primary/10` when active; `line` variant: transparent list, 2 px `--foreground` underline.
+  active one on `--background` with `shadow-sm` (dark `foreground/10`); counts in a trigger are `rounded-full` badges
+  (`h-5 min-w-5 px-1.5`, no border, `tabular-nums`) on `foreground/[0.06]` in `foreground/75` (dark `foreground/10`), and
+  when active `primary/10` with `--primary` text (dark `primary/30` with `--foreground`) (`4f1702b3`); `line` variant:
+  transparent list, 2 px `--foreground` underline.
 - **Table** (`table.tsx`): `text-sm`; header cells `h-10 px-2` 500, rows `border-b` with `hover:bg-muted/50`, selected
   `bg-muted`, cells `p-2`, no wrapping; wrapper scrolls horizontally. **Exception:** the audit table's cells wrap up to 3 lines
   (see «Audit log: documented exceptions»).
 - **Progress** (`progress.tsx`): track `h-2 rounded-2xl bg-muted`, indicator `bg-primary` with `transition-all`;
   label 14/500, value 14 muted `tabular-nums` right-aligned.
 - **Switch** (`switch.tsx`): `h-10 w-14 rounded-full p-1`, `bg-primary` on, `bg-input` off. **Checkbox**: 16 px, 5 px
-  radius, `bg-input/90`, hit area extended 12 × 8 px. **Avatar**: 32 px (`sm` 24, `lg` 40), `rounded-full`, fallback
-  `bg-muted` 14 muted.
+  radius, `bg-input/90`, hit area extended 12 × 8 px. **Avatar** (`avatar.tsx`): 32 px (`sm` 24, `lg` 40), `rounded-full`,
+  image `object-cover`, a 1 px `--border` ring drawn by `::after` (`mix-blend-darken`, dark `mix-blend-lighten`);
+  fallback `bg-muted` 14 muted (12 at `sm`); `AvatarBadge` bottom right, `bg-primary` with a 2 px `--background` ring
+  (8 / 10 / 12 px by size); `AvatarGroup` overlaps `-space-x-2` with 2 px `--background` rings, and its count is a muted
+  32 px circle. For a company logo the product uses `PublicCompanyAvatar` (48 px `rounded-xl` tile, see «Espacio del
+  candidato» 4), not the round avatar.
 - **Item** (`item.tsx`): list item `rounded-2xl`, variants `default` (transparent border), `outline` (`--border`),
   `muted` (`bg-muted/50`); sizes `default`, `sm`, `xs`; media `icon` (16 px) or `image` (40 px `rounded-xl`).
 - **Spinner** (`spinner.tsx`): lucide `Loader2` 16 px, `animate-spin`, `role="status"`. **Separator**: 1 px `--border`.
@@ -381,7 +649,52 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
     hidden. Dropping a file on the field chooses it (drag-over tints the field and ring in `--selection`). Disabled dims it; an error
     paints the destructive frame and a `role="alert"` message that says what failed and what is allowed. The field never validates:
     the caller checks format and size and passes `error`.
+  - **ChoiceList details** (`choice-list.tsx`, re-read 2026-12-13): legend 14/500 with `gap-2.5` above the frame (or `sr-only` with
+    `hideLegend`); frame `rounded-2xl bg-card` with a `0 0 0 1px var(--border)` ring, rows separated by `border-border/60`;
+    row `min-h-14 px-4 py-2.5 gap-3`, hover `bg-muted/70`, chosen or indeterminate `bg-primary/7`; the bar is `w-[3px]` inset
+    `inset-y-3.5`; leading icon 20 px muted, `--primary-text` when chosen; mark 24 px on `--card` with a 1.5 px
+    `--control-edge` inset, filled `--selection` with a 14 px check (stroke 3), minus when indeterminate; «Seleccionar todo» row
+    `min-h-12 bg-muted/55` with the count 12 muted `tabular-nums` and a polite `sr-only` status; disabled row `bg-muted`, title
+    400 muted, a 12 px lock before the reason; errors in **`--status-danger`** text (row: 12 px with a 12 px alert icon; group:
+    14 px with a 16 px icon) and a `0 0 0 1.5px var(--destructive)` frame.
+  - **FileField details** (`file-field.tsx`): label 14/500, `gap-2`; empty zone `min-h-14 p-2 gap-3 rounded-2xl bg-input/50`
+    with a 40 px `rounded-xl` glyph tile on `--card` (1 px `--border` ring), prompt 14/500, hint 12 muted, outline «Elegir
+    archivo» `min-h-10` (44 px and full row below `sm`); drag-over `bg-primary/9`, the tile turns `--selection` with an upload
+    cloud and the prompt reads «Suelta el archivo para elegirlo»; error `bg-destructive/6` plus the destructive frame and an
+    alert glyph; disabled `opacity-60`. Chosen card `p-4 gap-3.5` on `--card`: 48 px `rounded-xl` extension tile (`bg-muted`,
+    12/600 muted, up to 4 letters), name 14/600 (wraps anywhere), meta 12 muted («PDF · 179 KB», MB with a decimal comma),
+    ghost «Cambiar» and «Quitar» (`min-h-10`, 44 px and equal width below `sm`; «Quitar» in `--status-danger`, hover
+    `status-danger/10`); after «Quitar» focus returns to «Elegir archivo». The error line is 14 px `--status-danger` with a
+    16 px icon.
+- **Action status** (`frontend/src/components/feedback/action-status.tsx`, rules §12). The result of an action is a line
+  in a slot reserved **before** any result (`ActionStatusSlot`, `min-h-10`, items centred), so a status that appears or
+  changes never moves the action. `ActionStatus`: `role="status"`, 14 px, `gap-2`, wraps, a 16 px icon plus the text and
+  an optional inline action; tones `success` (`CircleCheck`, `--status-success`), `error` (`CircleAlert`,
+  `--status-danger`), `warning` (`TriangleAlert`, `--status-review`), `info` (`Info`, `--status-info`). `ActionBar` is the
+  compact footer row: actions right (`flex-wrap justify-end gap-2`, first in the DOM for reading order), the status slot
+  left (`order-first flex-1`), `items-start gap-3` so a wrapping status never shifts the buttons.
 - **Targets** ≥ 40px for independent controls; semantic tokens only, no raw colors in product code (§3).
+
+## Brand violet (one value for site and app · adopted 2026-12-19 · `odd/tasks/ui-audit-fixes.md` S3, L1)
+
+The marketing site and the app share **one** brand violet, `#9336EA` (marketing `--pf-brand: 147 54 234`; app
+`--primary`), in **both** themes: the primary CTA looks the same on staging.peopleflow.tech and on `/vacantes`, and dark
+mode is never a deeper, dimmer fill (before: app light `#7008E7`, app dark `#5D0EC0`, audit `design/ui-audit/unslop`
+C1). Only tokens carry it; no component holds the hex.
+
+| Step | Token (app `globals.css` · marketing `tokens.css`) | Light | Dark | Contrast |
+|---|---|---|---|---|
+| Fill | `--primary` · `--primary` = `rgb(var(--pf-brand))`, `.btn-primary` | `#9336EA` | `#9336EA` | `#FFFFFF` on it **5.31:1**; as a shape 4.91:1 on `#F7F5FB`, 3.72:1 on `#0C0912`, 3.48:1 on the dark card |
+| Text on fill | `--primary-foreground` (also `--brand-solid-fg`, `--sidebar-primary-foreground`) | `#FFFFFF` | `#FFFFFF` | — |
+| Violet text | `--primary-text` (links, selected tab, eyebrow, focus ring) | `#7B22C9` | `--brand-decorative-strong` `#A28CED` | light 6.66:1 page, 7.21:1 card, 6.0–6.3:1 on the 10–12 % brand tints; dark 7.06:1 page, 6.60:1 card |
+| Sidebar | `--sidebar-primary` | `var(--primary)` | `var(--primary)` | — |
+
+`#9336EA` is not a small-text colour on the brand tints (4.45–4.64:1) nor on dark surfaces (3.48–3.72:1): text takes
+`--primary-text`. The marketing `--pf-text-brand` (light `#9336EA`, 4.91:1 on the page; dark `#C084FC`) is unchanged.
+Guarded by `frontend/src/app/globals.css.test.ts` («one brand violet shared with the marketing site»), which also reads
+`marketing/src/styles/tokens.css`. Candidate auth (`/candidato/login|registro|verificar|recuperar`) uses the same tokens
+through `login-screen.module.css` (S4: the cyan CTA and links are gone; the FloatingLines panel takes the employer's
+violet palette).
 
 ## Brand purple (adopted 2026-11-29 · `odd/tasks/vacantes-redesign.md` S1, T4a · artboards `design/vacantes-redesign/`)
 
@@ -407,15 +720,16 @@ candidates table: «el morado se nota, y no está cargada la interfaz».
 
 | Token | Light | Dark | ≈ light / dark | Role |
 |---|---|---|---|---|
-| `--brand-wash` | `color-mix(in oklab, var(--primary) 6%, var(--card))` | `color-mix(in oklab, var(--primary) 11%, var(--card))` | `#F5F3FF` / `#1C152F` | Hero and banner base, «Todos los filtros» button rest, a filled field that holds a value. Same 6 %/11 % as «Siguiente paso» (`dashboard.module.css`) |
-| `--brand-selected-bg` | `color-mix(in oklab, var(--primary) 10%, var(--card))` | `color-mix(in oklab, var(--primary) 24%, var(--card))` | `#EEEBFF` / `#241842` | Selected chip, option, list row, active popover chip, section icon tile, quiet count pill |
-| `--brand-selected-fg` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Text and icon on `--brand-selected-bg`: **6.25:1** light, **5.85:1** dark |
-| `--brand-selected-edge` | `color-mix(in oklab, var(--primary) 40%, var(--card))` | `color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card))` | `#BEB0FC` / `#5D5188` | 1–1.5 px edge of a selected chip or filled field; 1 px ring on the dark solid segment. Decorative (1.95:1 / 2.64:1): selection is also carried by the fill, the weight and a check |
-| `--brand-ring` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Focus outline, 2 px, offset 2 px: **7.29:1** on the card and **6.74:1** on the page (light), **6.61:1** / **7.08:1** (dark) |
+| `--brand-wash` | `color-mix(in oklab, var(--primary) 6%, var(--card))` | `color-mix(in oklab, var(--primary) 11%, var(--card))` | `#F8F4FF` / `#211832` | Hero and banner base, «Todos los filtros» button rest, a filled field that holds a value. Same 6 %/11 % as «Siguiente paso» (`dashboard.module.css`) |
+| `--brand-selected-bg` | `color-mix(in oklab, var(--primary) 10%, var(--card))` | `color-mix(in oklab, var(--primary) 24%, var(--card))` | `#F3EDFF` / `#301E4A` | Selected chip, option, list row, active popover chip, section icon tile, quiet count pill |
+| `--brand-selected-fg` | `var(--primary-text)` | `var(--primary-text)` | `#7B22C9` / `#A28CED` | Text and icon on `--brand-selected-bg`: **6.30:1** light, **5.33:1** dark |
+| `--brand-selected-edge` | `color-mix(in oklab, var(--primary) 40%, var(--card))` | `color-mix(in oklab, var(--brand-decorative-strong) 55%, var(--card))` | `#D1B6FC` / `#5D5188` | 1–1.5 px edge of a selected chip or filled field; 1 px ring on the dark solid segment. Decorative (1.78:1 / 2.63:1): selection is also carried by the fill, the weight and a check |
+| `--brand-ring` | `var(--primary-text)` | `var(--primary-text)` | `#7B22C9` / `#A28CED` | Focus outline, 2 px, offset 2 px: **7.21:1** on the card and **6.66:1** on the page (light), **6.60:1** / **7.06:1** (dark) |
 | `--brand-ring-halo` | `color-mix(in oklab, var(--primary) 22%, transparent)` | `color-mix(in oklab, var(--brand-decorative-strong) 30%, transparent)` | — | Optional soft halo outside the focus outline (`0 0 0 6px`), and the «open» state of a popover trigger |
-| `--brand-accent` | `var(--primary-text)` | `var(--primary-text)` | `#7008E7` / `#A28CED` | Leading icons of filter controls, eyebrow and its dot, «Limpiar todo» and «Ver más» links, live-status dot |
-| `--brand-solid` / `--brand-solid-fg` | `var(--primary)` / `var(--primary-foreground)` | same | `#7008E7` / `#5D0EC0` | Primary CTA, the active segment, the current page, a filled count badge: **6.64:1** light, **8.35:1** dark |
-| `--brand-hero` | `linear-gradient(180deg, color-mix(in oklab, var(--primary) 9%, var(--background)) 0%, var(--background) 100%)` | same with `18%` | `#E9E4FC → #F7F5FB` | The one page-top band (catalog hero) |
+| `--brand-accent` | `var(--primary-text)` | `var(--primary-text)` | `#7B22C9` / `#A28CED` | Leading icons of filter controls, eyebrow and its dot, «Limpiar todo» and «Ver más» links, live-status dot |
+| `--brand-solid` | `var(--primary)` | same | `#9336EA` / `#9336EA` | Primary CTA, the active segment, the current page, a filled count badge: **5.31:1** in both themes (with `--brand-solid-fg` `#FFFFFF`) |
+| `--brand-solid-fg` | `var(--primary-foreground)` | same | — | Text and check on `--brand-solid` |
+| `--brand-hero` | `linear-gradient(180deg, color-mix(in oklab, var(--primary) 9%, var(--background)) 0%, var(--background) 100%)` | same with `18%` | `#EDE6FB → #F7F5FB` | The one page-top band (catalog hero) |
 | `--brand-glow` (recipe) | `radial-gradient(38% 160% at 100% 0%, color-mix(in oklab, var(--primary-text) 12%, transparent), transparent 72%), radial-gradient(30% 120% at 0% 100%, color-mix(in oklab, var(--primary-text) 5%, transparent), transparent 70%)` | `22%` and `9%` | — | Layered over `--brand-hero` or a tinted card. 12 %/22 % = `--pf-glow-alpha` |
 
 Text on any tint stays `--foreground` unless it *is* the selected value (then `--brand-selected-fg`); metadata stays
@@ -445,7 +759,7 @@ Text on any tint stays `--foreground` unless it *is* the selected value (then `-
    optional halo. This replaces the grey `ring-3 ring-ring/30` halo for the catalog and candidate screens (audit
    problem 8, «What system.md lacks» 7); T4 may also point `--ring` at `--primary-text`, which changes every
    `focus-visible:ring-ring` call site and needs its own check.
-7. **Dark mode** never reuses the light tints: it uses the dark column (11 %/24 % of the deep dark `--primary`, the
+7. **Dark mode** never reuses the light tints: it uses the dark column (11 %/24 % of `--primary` over the dark card, the
    light `--brand-decorative-strong` for text, edges and rings).
 
 ## Catalog filters (adopted 2026-11-29 · `odd/tasks/vacantes-redesign.md` S2–S4, T4b)
@@ -507,6 +821,16 @@ subject, never a generic one) + `EmptyTitle` + `EmptyDescription` (max-w-md, cen
 primary `Button` and optionally one secondary `outline` on the same row (stacked below `sm`) → optional discreet
 `variant="link"` alternative. Buttons are ≥ 40px. Icon tile tone: `muted` for empty / no results, `primary/10` for
 informational «not yet» (draft, pending, not configured), `destructive/10` only for errors and permissions.
+
+**Recipe values** (`components/ui/empty.tsx`, `components/feedback/state-card.tsx`, re-read 2026-12-13). `Empty`: dashed
+frame `rounded-3xl`, `p-12 gap-4`, centred, `text-balance`; header `max-w-sm gap-2` (the feedback cards widen it to
+`max-w-md`); media tile `size-10 rounded-xl bg-muted text-foreground` with a 20 px icon and `mb-2`; title 18/500
+`tracking-tight`; description `text-sm/relaxed` muted, links underlined and `--primary` on hover. `StateCard` = `Card` +
+`Empty py-10`, title 20/600 at heading level 2 (1 when the card is the page), optional `CardHeader` with `border-b` for a
+state badge, primary + outline actions in one row from `sm` (`min-h-10`, full width below `sm`, labels may wrap), an
+optional link action below; tones `error` and `forbidden` paint the tile `destructive/10` with `--destructive` icon,
+`empty` `bg-muted`, `info` `primary/10`. `SectionEmpty` = `Empty` with `p-0 py-8`, title 16/600 at level 3 by default;
+no live region unless the caller passes `role`.
 
 **Copy.** Title says what is (not) there in plain words, from the person's side: «Todavía no hay vacantes»,
 «Aún no hay evaluación». Description says why it is empty and what happens next or what to do, in one or two
@@ -815,6 +1139,6 @@ dark brand. Treat it as a scarce resource.
 | `/empresa/dashboard` | «Candidatos en proceso» hero KPI (4 of 12, 2 rows) | Headline figure | `features/employer-dashboard/sections/summary-section.tsx` → `kpi.tsx` `KpiCard hero` |
 | `/empresa/metricas` | «Entregas a tiempo» hero KPI (4 of 12, 2 rows) | Headline figure | `features/company-metrics/sections/summary-strip.tsx` |
 
-Not dark surfaces: modal scrims (`bg-black/30` in `dialog.tsx`, `sheet.tsx`, `drawer.tsx`); the marketing landing and
-public careers sites keep their own art direction and are outside this rule. The candidate Postulaciones, CVs and
+Not dark surfaces: modal scrims (`bg-black/30` in `dialog.tsx`, `sheet.tsx`, `drawer.tsx`); the marketing site
+(`marketing/`, a separate project) and public careers sites keep their own art direction and are outside this rule. The candidate Postulaciones, CVs and
 Perfil screens have none (`design/candidate-align/`).

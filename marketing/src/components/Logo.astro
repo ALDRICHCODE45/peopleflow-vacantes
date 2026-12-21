@@ -1,0 +1,38 @@
+---
+/**
+ * PeopleFlow wordmark. Re-exported at 336×84 from frontend/public/brand/peopleflow-{light,dark}.webp (1584×396),
+ * enough for 3× at 28 px. `-dark` is the white wordmark for dark surfaces; CSS shows the one that matches the theme.
+ */
+import logoOnDark from '../assets/brand/peopleflow-dark.webp';
+import logoOnLight from '../assets/brand/peopleflow-light.webp';
+
+interface Props {
+  height?: number;
+  class?: string;
+}
+
+const { height = 28, class: className } = Astro.props;
+const width = Math.round((height * logoOnDark.width) / logoOnDark.height);
+---
+
+<span class:list={['pf-logo', className]} style={`--logo-h:${height}px`}>
+  <img class="on-dark" src={logoOnDark.src} width={width} height={height} alt="PeopleFlow" decoding="async" />
+  <img class="on-light" src={logoOnLight.src} width={width} height={height} alt="PeopleFlow" decoding="async" />
+</span>
+
+<style>
+  .pf-logo {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .pf-logo img {
+    height: var(--logo-h);
+    width: auto;
+  }
+
+  :global([data-theme='dark']) .on-light,
+  :global([data-theme='light']) .on-dark {
+    display: none;
+  }
+</style>

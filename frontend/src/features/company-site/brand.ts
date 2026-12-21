@@ -1,6 +1,6 @@
 export const FONT_PAIRS = {
-  classic: { label: "Clásica", heading: "Inter", body: "Inter" },
-  editorial: { label: "Editorial", heading: "Fraunces", body: "Inter" },
+  classic: { label: "Clásica", heading: "Geist", body: "Geist" },
+  editorial: { label: "Editorial", heading: "Fraunces", body: "Geist" },
   modern: { label: "Moderna", heading: "Plus Jakarta Sans", body: "Plus Jakarta Sans" },
 } as const;
 

@@ -18,7 +18,26 @@ const NATIVE_BUTTON_DIAGNOSTIC = /nativeButton|expected a native <button>/u;
 const overflowPx = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 // The navigation island's paragraph live region; prototype feedback statuses are spans.
 const navStatus = (page: Page) => page.locator("p[role='status']");
+/** The public board's one top bar (S6 connected header, odd/tasks/public-board-chrome.md). */
+const boardHeader = (page: Page) => page.locator("header[data-pf-board-header]");
+/** The marketing site the logo, the footer and «Volver al inicio» lead to (playwright.config.ts pins it). */
+const MARKETING = "http://127.0.0.1:4321/";
+/**
+ * S6: from 1280 px the visitor's «Ingresar ▾» sits in the bar's session slot, which resolves on the client; the first dev
+ * compile of the session route can take longer than the default 5 s.
+ */
+async function visitorSignIn(page: Page) {
+  const trigger = boardHeader(page).locator("[data-pf-session-slot]").getByRole("button", { name: "Ingresar", exact: true });
+  await expect(trigger).toBeVisible({ timeout: 30_000 });
+  return trigger;
+}
+/** S6: the theme is the bar's own «Cambiar tema» button (as on the marketing site) from 768 px up. */
+async function toggleBoardTheme(page: Page) {
+  await boardHeader(page).getByRole("button", { name: "Cambiar tema" }).click();
+}
 const searchField = (page: Page) => page.getByLabel("Buscar vacantes");
+/** No results for a search or filters (3fabb4a5 designed empty states: «Sin resultados» + «Limpiar filtros»). */
+const noResults = (page: Page) => page.getByRole("heading", { level: 2, name: "Sin resultados" });
 const modality = (page: Page) => page.getByRole("radiogroup", { name: "Modalidad" });
 const appliedChips = (page: Page) => page.getByRole("group", { name: "Filtros activos" });
 /** Opens one of the four live group panels of the desktop filter bar. */
@@ -229,8 +248,8 @@ test("renders the approved hero and supported quick chips with honest state", as
 }) => {
   await page.goto("/vacantes");
 
-  // Hero composition: eyebrow, approved H1, and results heading.
-  await expect(page.getByText("Bolsa de trabajo")).toBeVisible();
+  // Hero composition: eyebrow, approved H1, and results heading. The S6 footer also links «Bolsa de trabajo»: scope to the hero.
+  await expect(page.getByRole("region", { name: "Encuentra tu próximo trabajo." }).getByText("Bolsa de trabajo", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", {
       level: 1,
@@ -241,27 +260,26 @@ test("renders the approved hero and supported quick chips with honest state", as
     page.getByRole("heading", { level: 2, name: "Vacantes disponibles" }),
   ).toBeVisible();
 
-  const header = page.locator("main > header");
-  await expect(header.getByText("Vacantes", { exact: true })).toBeVisible();
-  await expect(header.getByRole("button", { name: /toggle sidebar/i })).toBeVisible();
-  await expect(header.getByRole("button", { name: /cambiar tema/i })).toHaveCount(1);
+  // S6 (odd/tasks/public-board-chrome.md): one connected bar and no sidebar (S1); «Ingresar ▾» and «Cambiar tema» in the
+  // bar; the marketing footer renders once, under the board.
+  const header = boardHeader(page);
+  await expect(header).toHaveCount(1);
+  await visitorSignIn(page);
+  await expect(header.getByRole("button", { name: "Cambiar tema" })).toBeVisible();
+  await expect(page.locator("[data-slot=sidebar], [data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("[data-pf-public-navbar], [data-pf-nav-floating]")).toHaveCount(0);
-  await expect(page.locator("footer")).toHaveCount(0);
-  const sidebar = page.locator("[data-slot=sidebar-content]");
-  await expect(sidebar.getByRole("link", { name: "Vacantes", exact: true })).toHaveAttribute("href", "/vacantes");
-  await expect(sidebar.getByRole("link")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
 
-  // The visible control really flips and persists the document theme: a clean
+  // The bar's theme toggle really flips and persists the document theme: a clean
   // page owns no explicit choice, one click stores the opposite of the resolved
   // system theme, and the pre-paint bootstrap re-applies it after a reload.
-  const themeToggle = header.getByRole("button", { name: /cambiar tema/i });
   const html = page.locator("html");
   expect(await page.evaluate(() => localStorage.getItem("pf-theme"))).toBeNull();
   const startedDark = await html.evaluate((el) =>
     el.classList.contains("dark"),
   );
   const flipped = startedDark ? "light" : "dark";
-  await themeToggle.click();
+  await toggleBoardTheme(page);
   await expect(html).toHaveAttribute("data-theme", flipped);
   expect(await html.evaluate((el) => el.classList.contains("dark"))).toBe(
     flipped === "dark",
@@ -288,7 +306,8 @@ test("renders the approved hero and supported quick chips with honest state", as
   const remoto = modality(page).getByRole("radio", { name: "Remoto", exact: true });
   await expect(todas).toHaveAttribute("aria-checked", "true");
   await expect(remoto).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByRole("group", { name: "Filtros rápidos" })).toHaveCount(0);
+  // S11: the quick chips exist only below 768 px (hidden here).
+  await expect(page.getByRole("group", { name: "Filtros rápidos" })).toBeHidden();
 
   // Choosing commits through the canonical pipeline; the checked option is the
   // solid brand fill with a check, and no separate «Modalidad: …» badge appears.
@@ -313,113 +332,96 @@ test("renders the approved hero and supported quick chips with honest state", as
   await expect(page).toHaveURL("/vacantes");
   await expect(todas).toHaveAttribute("aria-checked", "true");
 
-  // Real pointer targets, measured in the browser at the reference widths
-  // instead of inferred from classes.
+  // Real pointer targets of the bar, measured in the browser at the reference
+  // widths instead of inferred from classes.
+  // The account control is «Ingresar ▾» at 1440 and, below 768 px (S11), the «Menú» button that holds it.
   const measureHeader = async (viewport: { width: number; height: number }) => {
     await page.setViewportSize(viewport);
     await page.goto("/vacantes");
-    // The visitor sign-in link exists once the session resolves; md:hidden keeps
-    // it out of the desktop header, so assert what the user sees, not DOM count.
-    const headerLogin = page.locator('main > header a[href^="/candidato/login"]');
-    if (viewport.width < 768) await expect(headerLogin).toBeVisible();
-    else await expect(headerLogin).toBeHidden();
-    return page.evaluate(() => {
-      const header = document.querySelector("main > header")!;
-      const linkByName = (name: string) =>
-        [...header.querySelectorAll("a")].find(
-          (a) => a.textContent?.trim() === name,
-        ) ?? null;
-      const login = linkByName("Ingresar");
-      const rectOf = (element: Element | null) => {
-        if (!element) return null;
-        const { width, height } = element.getBoundingClientRect();
-        return { width: Math.round(width), height: Math.round(height) };
-      };
-      return {
-        sidebarTrigger: rectOf(header.querySelector("[data-slot=sidebar-trigger]")),
-        login: rectOf(login),
-        themeToggle: rectOf(header.querySelector("[data-pf-theme-toggle]")),
-        overflow:
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      };
-    });
+    const trigger = viewport.width < 768 ? boardHeader(page).getByRole("button", { name: "Menú", exact: true }) : await visitorSignIn(page);
+    await expect(trigger).toBeVisible();
+    const size = async (box: Promise<{ width: number; height: number } | null>) => {
+      const { width, height } = (await box)!;
+      return { width: Math.round(width), height: Math.round(height) };
+    };
+    return {
+      account: await size(trigger.boundingBox()),
+      brand: await size(boardHeader(page).getByRole("link", { name: /^PeopleFlow/ }).boundingBox()),
+      overflow: await overflowPx(page),
+    };
   };
 
   const desktop = await measureHeader({ width: 1440, height: 900 });
   test
     .info()
     .annotations.push({ type: "header targets @1440", description: JSON.stringify(desktop) });
-  for (const name of ["sidebarTrigger", "themeToggle"] as const) {
-    expect(desktop[name], `${name} exists @1440`).not.toBeNull();
-    expect(
-      desktop[name]!.height,
-      `${name} target height @1440`,
-    ).toBeGreaterThanOrEqual(40);
-  }
-  expect(desktop.themeToggle!.width).toBeGreaterThanOrEqual(40);
-  expect(desktop.sidebarTrigger!.width).toBeGreaterThanOrEqual(40);
+  expect(desktop.account.height, "account control target height @1440").toBeGreaterThanOrEqual(40);
+  expect(desktop.account.width).toBeGreaterThanOrEqual(40);
+  expect(desktop.brand.height, "brand link target height @1440").toBeGreaterThanOrEqual(40);
   expect(desktop.overflow).toBeLessThanOrEqual(0);
 
   const mobile = await measureHeader({ width: 375, height: 812 });
   test
     .info()
     .annotations.push({ type: "header targets @375", description: JSON.stringify(mobile) });
-  for (const name of ["sidebarTrigger", "themeToggle", "login"] as const) {
-    expect(
-      mobile[name]!.height,
-      `${name} target height @375`,
-    ).toBeGreaterThanOrEqual(40);
-  }
-  expect(mobile.login!.width).toBeGreaterThanOrEqual(40);
-  expect(mobile.sidebarTrigger!.width).toBeGreaterThanOrEqual(40);
+  expect(mobile.account.height, "account control target height @375").toBeGreaterThanOrEqual(44);
+  expect(mobile.account.width).toBeGreaterThanOrEqual(44);
+  expect(mobile.brand.height, "brand link target height @375").toBeGreaterThanOrEqual(44);
   expect(mobile.overflow).toBeLessThanOrEqual(0);
 });
 
-test("public vacancies use the app shell, visitor card and mobile login instead of floating chrome", async ({ page }) => {
+test("public vacancies use the connected header with one «Ingresar ▾» and the site's footer instead of a sidebar or floating chrome", async ({ page }) => {
+  // S1 rules kept by S6 (odd/tasks/public-board-chrome.md): no sidebar, drawer or viewing-mode copy; S6: the marketing
+  // site's header and footer; «Ingresar ▾» opens Candidato / Empresa (sign-up lives inside those flows, no «Crear cuenta»).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/vacantes?q=frontend");
-  const header = page.locator("main > header");
-  await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
+  const header = boardHeader(page);
+  await expect(header).toHaveCount(1);
+  await expect(page.locator("[data-slot=sidebar], [data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("[data-pf-public-navbar], [data-pf-nav-floating]")).toHaveCount(0);
-  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  const nav = page.locator("[data-slot=sidebar-content]");
-  await expect(nav.getByRole("link")).toHaveCount(1);
-  await expect(nav.locator("a[data-active]")).toHaveText("Vacantes");
-  const footer = page.locator("[data-slot=sidebar-footer]");
-  await expect(footer).toContainText("Guarda tu búsqueda y sigue tus postulaciones");
-  const loginHref = "/candidato/login?next=%2Fvacantes%3Fq%3Dfrontend";
-  for (const name of ["Crear cuenta", "Iniciar sesión"]) await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", loginHref);
-  await expect(footer.getByRole("link", { name: "¿Eres empresa? Publica vacantes" })).toHaveAttribute("href", "/empresa/login");
+  await expect(page.locator("body")).not.toContainText(/Vista de candidato|Estás viendo/i);
+  await expect(header).not.toContainText(/Crear cuenta/);
+  const next = "%2Fvacantes%3Fq%3Dfrontend";
 
-  await header.getByRole("button", { name: /toggle sidebar/i }).click();
-  await expect(footer.getByRole("link")).toHaveCount(1);
-  const railLogin = footer.getByRole("link", { name: "Iniciar sesión" });
-  await expect(railLogin).toHaveAttribute("href", loginHref);
-  const railBox = await railLogin.boundingBox();
-  expect(railBox!.width).toBe(40); expect(railBox!.height).toBe(40);
-
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/vacantes?q=frontend");
-  await expect(header.getByRole("link", { name: "Ingresar", exact: true })).toHaveAttribute("href", loginHref);
-  const trigger = header.getByRole("button", { name: /toggle sidebar/i });
+  // Desktop: the disclosure next to the theme toggle; Escape closes it and returns focus.
+  const trigger = await visitorSignIn(page);
   await trigger.click();
-  const drawer = page.getByRole("dialog", { name: "Navegación" });
-  await expect(drawer.getByRole("link", { name: "Vacantes", exact: true })).toBeVisible();
-  await expect(drawer.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", loginHref);
+  const panel = page.locator(`#${await trigger.getAttribute("aria-controls")}`);
+  await expect(panel.getByRole("link")).toHaveText(["Candidato", "Empresa"]);
+  await expect(panel.getByRole("link", { name: "Candidato" })).toHaveAttribute("href", `/candidato/login?next=${next}`);
+  await expect(panel.getByRole("link", { name: "Empresa" })).toHaveAttribute("href", "/empresa/login");
   await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
+  await expect(panel).toBeHidden();
   await expect(trigger).toBeFocused();
   expect(await overflowPx(page)).toBeLessThanOrEqual(0);
 
-  // Theme persistence is not regressed by the reuse.
-  const themeToggle = header.getByRole("button", { name: /cambiar tema/i });
+  // Phone (S11): «Menú» opens the full-screen menu with the row «Ingresar: Candidato / Empresa»; Escape returns focus.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/vacantes?q=frontend");
+  // Hydrated first (the session slot resolves on the client): a click before hydration opens nothing.
+  await expect(header.locator("[data-pf-session-slot] [aria-busy=true]")).toHaveCount(0, { timeout: 30_000 });
+  const menuButton = header.getByRole("button", { name: "Menú", exact: true });
+  await menuButton.click();
+  const menu = page.getByRole("dialog", { name: "Menú" });
+  const signIn = menu.getByRole("group", { name: "Ingresar" });
+  await expect(signIn.getByRole("link")).toHaveText(["Candidato", "Empresa"]);
+  await expect(signIn.getByRole("link", { name: "Candidato" })).toHaveAttribute("href", `/candidato/login?next=${next}`);
+  await expect(signIn.getByRole("link", { name: "Empresa" })).toHaveAttribute("href", "/empresa/login");
+  await expect(menu).not.toContainText(/Crear cuenta/);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(menuButton).toBeFocused();
+  expect(await overflowPx(page)).toBeLessThanOrEqual(0);
+
+  // Theme persistence is not regressed by the connected header.
+  await page.setViewportSize({ width: 1440, height: 900 });
   const html = page.locator("html");
   const startedDark = await html.evaluate((el) =>
     el.classList.contains("dark"),
   );
-  await themeToggle.click();
+  await toggleBoardTheme(page);
   await expect(html).toHaveAttribute("data-theme", startedDark ? "light" : "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", startedDark ? "light" : "dark");
@@ -437,28 +439,40 @@ test("has no filter column: results take the full width and the page ends at the
     const pager = page.getByRole("navigation", { name: "Paginación de vacantes" });
     await expect(pager).toContainText("Mostrando 1–3 de 3 vacantes");
     await expect(page.getByRole("form", { name: /filtros/i })).toHaveCount(0);
-    const [bar, list] = await Promise.all([
-      page.getByRole("toolbar", { name: "Filtros" }).boundingBox(),
-      page.getByRole("list", { name: "Listado de vacantes" }).boundingBox(),
-    ]);
-    // The list is as wide as the filter bar's content: nothing sits beside it.
-    expect(list!.width).toBeGreaterThanOrEqual(viewport.width < 1024 ? viewport.width - 40 : bar!.width - 56);
-    const tail = await page.evaluate(() => {
-      const nav = document.querySelector("nav[aria-label='Paginación de vacantes']")!;
-      return document.documentElement.scrollHeight - (nav.getBoundingClientRect().bottom + window.scrollY);
+    const list = await page.getByRole("list", { name: "Listado de vacantes" }).boundingBox();
+    // From 1024 px the sticky bar bleeds into the page gutter (S8: -mx-8 + px-8), so its content box is the measure.
+    const barContent = viewport.width < 1024 ? null : await page.getByRole("toolbar", { name: "Filtros" }).evaluate(el => {
+      const style = getComputedStyle(el);
+      return el.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     });
-    // Only the page's own bottom padding and frame remain after the pager.
-    expect(tail).toBeLessThanOrEqual(64);
+    // The list is as wide as the filter bar's content: nothing sits beside it.
+    expect(list!.width).toBeGreaterThanOrEqual(barContent === null ? viewport.width - 40 : barContent);
+    // S6: the marketing footer follows the board. The pager is the last thing in <main>, and between it and the footer
+    // there is only the frame: <main>'s bottom padding plus the footer's own top margin (the site's rhythm).
+    const tail = await page.evaluate(() => {
+      const nav = document.querySelector("nav[aria-label='Paginación de vacantes']")!.getBoundingClientRect();
+      const main = document.querySelector("main")!;
+      const footer = document.querySelector("footer")!;
+      const padding = parseFloat(getComputedStyle(main).paddingBottom);
+      return {
+        afterPagerInMain: main.getBoundingClientRect().bottom - padding - nav.bottom,
+        gap: footer.getBoundingClientRect().top - nav.bottom,
+        frame: padding + parseFloat(getComputedStyle(footer).marginTop),
+      };
+    });
+    expect(Math.abs(tail.afterPagerInMain)).toBeLessThanOrEqual(1);
+    expect(Math.abs(tail.gap - tail.frame)).toBeLessThanOrEqual(1);
   }
 });
 
 test("activates the empty-state reset to the unfiltered canonical list", async ({
   page,
 }) => {
+  // Only a search, no filter: «Limpiar filtros» has nothing to keep but the catalog.
   await page.goto("/vacantes?q=empty");
-  const emptyHeading = page.getByText(/no hay vacantes/i);
+  const emptyHeading = page.getByRole("heading", { level: 2, name: "Sin resultados" });
   await expect(emptyHeading).toBeVisible();
-  await page.getByRole("link", { name: /quitar filtros/i }).click();
+  await page.getByRole("link", { name: "Limpiar filtros", exact: true }).click();
 
   // The reset action lands on the exact canonical route with no query
   // state, default controls, and the unfiltered result list restored.
@@ -468,13 +482,48 @@ test("activates the empty-state reset to the unfiltered canonical list", async (
   await expect(emptyHeading).toHaveCount(0);
 });
 
+// S11 (artboard design/board-mobile/01 frame e note): with filters, «Limpiar filtros» keeps the search (and the order) and
+// clears every filter, at phone and desktop widths, like «Limpiar todo».
+test("«Limpiar filtros» on no results keeps the search and clears only the filters (phone and desktop)", async ({ page, request }) => {
+  const filtered = "/vacantes?q=empty&state=19&work_mode=remote&seniority=senior&sort=salary_desc";
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+    await request.get(`${fixtureUrl}/__reset`);
+    await page.setViewportSize(viewport);
+    await page.goto(filtered);
+    await expect(page.getByRole("heading", { level: 2, name: "Sin resultados" })).toBeVisible();
+    const clear = page.getByRole("link", { name: "Limpiar filtros", exact: true });
+    await expect(clear).toHaveAttribute("href", "/vacantes?q=empty&sort=salary_desc");
+    await clear.click();
+    await expect(page).toHaveURL("/vacantes?q=empty&sort=salary_desc");
+    await expect(searchField(page)).toHaveValue("empty");
+    await expect(appliedChips(page)).toHaveCount(0);
+    if (viewport.width >= 768) await expect(modality(page).getByRole("radio", { name: "Todas" })).toHaveAttribute("aria-checked", "true");
+    else {
+      // S11 chips: «Filtros» without a count and no modality pressed.
+      const quick = page.getByRole("group", { name: "Filtros rápidos" });
+      await expect(quick.getByRole("button", { name: "Filtros", exact: true })).toBeVisible();
+      await expect(quick.getByRole("button", { name: "Remoto", exact: true })).toHaveAttribute("aria-pressed", "false");
+    }
+    // The server read the filtered search, then the same search without filters (sort kept), nothing else.
+    await expect
+      .poll(async () => (await request.get(`${fixtureUrl}/__requests`)).json())
+      .toEqual(["?q=empty&state=19&work_mode=remote&seniority=senior&sort=salary_desc", "?q=empty&sort=salary_desc"]);
+  }
+});
+
+// L17 (949730e3): a failed list read throws to the route error boundary (vacantes/error.tsx), so the document answers 500
+// and the CDN keeps its last good copy (S7). The boundary replaces the board's content: no rows, one retry.
+const listErrorAlert = (page: Page) => page.getByRole("alert").filter({ has: page.getByRole("heading", { level: 1, name: "No se pudieron cargar las vacantes" }) });
+
 test("renders a retryable Spanish error without vacancy rows", async ({
   page,
 }) => {
-  await page.goto("/vacantes?q=error");
-  await expect(
-    page.getByRole("alert").filter({ hasText: /intentar de nuevo/i }),
-  ).toContainText(/intentar de nuevo/i);
+  const response = await page.goto("/vacantes?q=error");
+  expect(response?.status()).toBe(500);
+  const alert = listErrorAlert(page);
+  await expect(alert).toContainText("Vuelve a intentarlo");
+  await expect(alert.getByRole("button", { name: "Reintentar" })).toBeEnabled();
+  await expect(alert.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", MARKETING);
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toHaveCount(0);
 });
 
@@ -490,11 +539,10 @@ async function expectRecoveryAfterRetry(
   kind: "5xx" | "schema" | "timeout",
 ) {
   await request.get(`${fixtureUrl}/__failure?kind=${kind}`);
-  await page.goto(`/vacantes${recoverySearch}`);
-  const alert = page
-    .getByRole("alert")
-    .filter({ hasText: /intentar de nuevo/i });
-  await expect(alert).toContainText(/intentar de nuevo/i);
+  const failed = await page.goto(`/vacantes${recoverySearch}`);
+  expect(failed?.status()).toBe(500);
+  const alert = listErrorAlert(page);
+  await expect(alert).toBeVisible();
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toHaveCount(0);
 
   // The fixture recovers without clearing its request history: the
@@ -506,13 +554,12 @@ async function expectRecoveryAfterRetry(
   ).json()) as string[];
   await expect(before[before.length - 1]).toBe(recoverySearch);
 
-  // URL-owned control state is preserved before the retry click.
+  // The URL (which owns the controls) is preserved before the retry click; the error boundary replaces the board's
+  // controls until the retry reloads this same URL.
   const salaryChip = appliedChips(page).getByRole("button", { name: "Quitar filtro Salario: Desde $1 MXN mensual bruto" });
   await expect(page).toHaveURL(`/vacantes${recoverySearch}`);
-  await expect(searchField(page)).toHaveValue("frontend");
-  await expect(salaryChip).toBeVisible();
 
-  await page.getByRole("button", { name: /intentar de nuevo/i }).click();
+  await alert.getByRole("button", { name: "Reintentar" }).click();
 
   await expect(page).toHaveURL(`/vacantes${recoverySearch}`);
   await expect(searchField(page)).toHaveValue("frontend");
@@ -838,6 +885,9 @@ test.describe("numbered pager (page/limit with an exact total)", () => {
     const panel = await openGroup(page, "Condiciones");
     await expect(panel).toContainText("Se aplica al momento · 76 vacantes");
     const scrollBefore = await page.evaluate(() => window.scrollY);
+    // Click once the panel has finished opening: a click on a still-animating target makes Playwright retry with a forced
+    // scrollIntoView alignment, which moves the page itself (measured: real pointer clicks mid-animation keep the scroll).
+    await panel.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
     await panel.getByRole("radio", { name: "Medio tiempo" }).click();
     await expect(page).toHaveURL(`${catalog}&work_mode=remote&work_schedule=part_time&por_pagina=10`);
     await expect(navStatus(page)).toHaveText("76 vacantes");
@@ -897,32 +947,32 @@ test.describe("numbered pager (page/limit with an exact total)", () => {
   });
 });
 
-test("phones: a sticky compact bar, the modality row, and a batch sheet with the four groups as tabs", async ({ page, request }) => {
+// S11 «Compacto con marca» (odd/tasks/public-board-chrome.md; tests/e2e/public-board-mobile.spec.ts covers the rest): below
+// 768 px the modality segment and the group bar give way to one scrolling row of 44 px chips, the stuck search bar hides
+// going down and comes back with «Filtros», and the batch sheet stacks «Ordenar», «Modalidad» and the four groups.
+test("phones: the chips row, a search bar that comes back going up, and a near-full batch sheet with the four groups", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/vacantes?q=catalogo-paginado&state=09");
-  const filters = page.getByRole("button", { name: "Filtros (1)" });
+  const chips = page.getByRole("group", { name: "Filtros rápidos" });
+  const filters = chips.getByRole("button", { name: "Filtros (1)" });
   await expect(filters).toBeVisible();
-  await expect(page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: /^Ubicación/u })).toBeHidden();
+  await expect(page.getByRole("toolbar", { name: "Filtros" })).toBeHidden();
+  await expect(modality(page)).toBeHidden();
   await expect(page.getByRole("button", { name: /aplicar filtros/i })).toHaveCount(0);
-  // The modality row spans the width, with 44 px targets.
-  const radios = modality(page).getByRole("radio");
-  for (const box of await Promise.all((await radios.all()).map(radio => radio.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(40);
-  expect((await modality(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // The search row sticks to the top while the list scrolls.
-  await page.evaluate(() => window.scrollTo(0, 900));
-  const searchBox = await searchField(page).boundingBox();
-  expect(searchBox!.y).toBeGreaterThanOrEqual(0);
-  expect(searchBox!.y).toBeLessThan(80);
-  await expect(filters).toBeInViewport();
+  for (const chip of await chips.getByRole("button").all()) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Going down hides the stuck search bar; going up brings it back at the top with its own «Filtros».
+  await page.mouse.wheel(0, 900);
+  await expect(page.locator("[data-jobs-search-strip]")).toHaveAttribute("data-hidden", "");
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => { const y = (await searchField(page).boundingBox())!.y; return y >= 0 && y < 80; }).toBe(true);
+  const stripFilters = page.locator("[data-jobs-search-strip]").getByRole("button", { name: "Filtros (1)" });
+  await expect(stripFilters).toBeInViewport();
 
-  await filters.click();
+  await stripFilters.click();
   const sheet = page.getByRole("dialog", { name: "Filtros" });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("tab")).toHaveText([/^Ubicación/u, /^Condiciones/u, /^Salario/u, /^Tu perfil/u]);
-  for (const tab of await sheet.getByRole("tab").all()) expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await sheet.getByRole("tab", { name: /^Salario/u }).click();
-  await expect(sheet.getByLabel("Moneda")).toBeVisible();
-  await sheet.getByRole("tab", { name: /^Condiciones/u }).click();
+  await expect(sheet.getByRole("heading", { level: 3 })).toHaveText(["Ordenar", "Modalidad", "Ubicación", "Condiciones", "Salario", "Tu perfil"]);
+  await expect(sheet.getByLabel("Moneda")).toBeAttached();
   await sheet.getByRole("radio", { name: "Medio tiempo" }).click();
   // Batch: nothing is requested until «Ver vacantes».
   expect(await (await request.get(`${fixtureUrl}/__requests`)).json()).toEqual(["?q=catalogo-paginado&state=09"]);
@@ -930,7 +980,7 @@ test("phones: a sticky compact bar, the modality row, and a batch sheet with the
   await sheet.getByRole("button", { name: "Ver vacantes" }).click();
   await expect(page).toHaveURL("/vacantes?q=catalogo-paginado&state=09&work_schedule=part_time");
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Filtros (2)" })).toBeVisible();
+  await expect(chips.getByRole("button", { name: "Filtros (2)" })).toBeVisible();
   expect(await overflowPx(page)).toBeLessThanOrEqual(0);
 });
 
@@ -1061,7 +1111,8 @@ test("long vacancy content remains readable", async ({ page, request }) => {
     const list = page.getByRole("list", { name: "Listado de vacantes" });
     const title = page.getByRole("link", { name: /observabilidad/i });
     const company = list.getByText(longCompany);
-    const location = list.getByText(longLocation);
+    // Phones (S11, L27) show it in the compact card's «location · modality» line; from 768 px up in the conditions list.
+    const location = list.getByText(longLocation).filter({ visible: true });
 
     // Every supplied long text renders inside the semantic row.
     await expect(title).toBeVisible();
@@ -1114,8 +1165,10 @@ test("long vacancy content remains readable", async ({ page, request }) => {
     });
     // React may separate excerpt and ellipsis with a hydration comment; both
     // remain inert text, with zero elements and the exact complete wire excerpt.
-    // Without a filter column the card is full width (S4): at 1280 the excerpt fits its two lines, at 375 it is clamped.
-    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", viewport.width === 375, 0]);
+    // Without a filter column the card is full width (S4): at 1280 the excerpt fits its two lines. At 375 the compact phone
+    // card (S11, L27) leaves the excerpt out of the layout (display: none), still complete in the DOM.
+    expect([clipping.text, clipping.textOnly, clipping.elements, clipping.overflow, clipping.clamp, clipping.clamped, clipping.clipped]).toEqual([longDescription, true, 0, "hidden", "2", false, 0]);
+    await expect(row.locator("p.line-clamp-2")).toBeVisible({ visible: viewport.width !== 375 });
 
     // Native Card composition: header, content and footer are stacked,
     // non-overlapping and inside the row at both reference widths (§6).
@@ -1163,7 +1216,7 @@ test("C2: visibility mutations flip the rendered list across separate request-ti
   expect(hide.status()).toBe(200);
   expect(await hide.json()).toEqual({ ok: true, hidden: true });
   await page.reload();
-  await expect(page.getByText(/no hay vacantes/i)).toBeVisible();
+  await expect(noResults(page)).toBeVisible();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(0);
 
   // Hidden → visible: the next request-time render restores the vacancy.
@@ -1172,7 +1225,7 @@ test("C2: visibility mutations flip the rendered list across separate request-ti
   expect(await show.json()).toEqual({ ok: true, hidden: false });
   await page.reload();
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toContainText("Ingeniera Frontend");
-  await expect(page.getByText(/no hay vacantes/i)).toHaveCount(0);
+  await expect(noResults(page)).toHaveCount(0);
 });
 
 // Task 8.4 / C2 — completed-response buffering matrix (list half): each
@@ -1201,7 +1254,7 @@ test("C2: buffered list empty renders the final empty state after the response c
   const response = await page.goto("/vacantes?q=empty");
   expect(response?.status()).toBe(200);
   await response!.finished();
-  await expect(page.getByText(/no hay vacantes/i)).toBeVisible();
+  await expect(noResults(page)).toBeVisible();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(0);
 });
 
@@ -1213,9 +1266,8 @@ test("C2: buffered list error renders the final retryable state after the respon
   expect(armed.status()).toBe(200);
   const response = await page.goto("/vacantes?q=error");
   await response!.finished();
-  await expect(
-    page.getByRole("alert").filter({ hasText: /intentar de nuevo/i }),
-  ).toBeVisible();
+  expect(response?.status()).toBe(500);
+  await expect(listErrorAlert(page)).toBeVisible();
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toHaveCount(0);
 });
 
@@ -1283,7 +1335,7 @@ test("reflects request-time vacancy visibility across separate renders", async (
   await setVisibility(false);
   await page.goto("/vacantes?q=frontend");
   await expect(page.getByRole("main")).not.toContainText(MAIN_VACANCY_TITLE);
-  await expect(page.getByText(/no hay vacantes/i)).toBeVisible();
+  await expect(noResults(page)).toBeVisible();
   await expectRequestLog(1);
 
   // The mutation lands out of band; only a fresh request-time render
@@ -1297,7 +1349,7 @@ test("reflects request-time vacancy visibility across separate renders", async (
   await setVisibility(false);
   await page.goto("/vacantes?q=frontend");
   await expect(page.getByRole("main")).not.toContainText(MAIN_VACANCY_TITLE);
-  await expect(page.getByText(/no hay vacantes/i)).toBeVisible();
+  await expect(noResults(page)).toBeVisible();
   await expectRequestLog(3);
 });
 
@@ -1315,15 +1367,14 @@ test("buffers each completed list response with its final state", async ({
   const empty = await page.goto("/vacantes?q=empty");
   expect(empty?.status()).toBe(200);
   expect(completedStatuses).toEqual([200, 200]);
-  await expect(page.getByText(/no hay vacantes/i)).toBeVisible();
+  await expect(noResults(page)).toBeVisible();
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toHaveCount(0);
 
+  // L17: a failed list read answers 500 (the route error boundary), never a 200 the CDN could share.
   const failure = await page.goto("/vacantes?q=error");
-  expect(failure?.status()).toBe(200);
-  expect(completedStatuses).toEqual([200, 200, 200]);
-  await expect(
-    page.getByRole("alert").filter({ hasText: /intentar de nuevo/i }),
-  ).toContainText(/intentar de nuevo/i);
+  expect(failure?.status()).toBe(500);
+  expect(completedStatuses).toEqual([200, 200, 500]);
+  await expect(listErrorAlert(page)).toContainText("Vuelve a intentarlo");
   await expect(page.getByRole("list", { name: "Listado de vacantes" })).toHaveCount(0);
 });
 
@@ -1356,6 +1407,12 @@ test("keeps button-styled board navigation on real links without native-button d
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   };
+  // The route error boundary has no filter bar: the header's session slot resolves only on the client (hydrated), and
+  // «Reintentar» is a real, enabled button.
+  const expectErrorHydrated = async () => {
+    await expect(listErrorAlert(page).getByRole("button", { name: "Reintentar" })).toBeEnabled();
+    await expect(page.locator("[data-pf-session-slot] [aria-busy=true]")).toHaveCount(0, { timeout: 30_000 });
+  };
   const expectActionLink = async (link: Locator, href: string | RegExp) => {
     await expect(link).toHaveAttribute("href", href);
     const semantics = await link.evaluate(el => ({
@@ -1369,17 +1426,18 @@ test("keeps button-styled board navigation on real links without native-button d
     await expect(link).toBeVisible();
   };
   const states = [
-    { url: "/vacantes", actions: [[/página siguiente/i, /^\/vacantes\?pagina=2$/]] },
-    { url: "/vacantes?q=empty", actions: [[/quitar filtros/i, "/vacantes"]] },
-    // Retrying is an action (a button that refreshes the server data); the
-    // error state's navigation link is the way back to the full list.
-    { url: "/vacantes?q=error", actions: [[/ver todas las vacantes/i, "/vacantes"]] },
-  ];
-  for (const { url, actions } of states) {
+    { url: "/vacantes", actions: [[/página siguiente/i, /^\/vacantes\?pagina=2$/]], hydrated: expectHydrated },
+    { url: "/vacantes?q=empty", actions: [[/^limpiar filtros$/i, "/vacantes"]], hydrated: expectHydrated },
+    { url: "/vacantes?q=empty&work_mode=remote", actions: [[/^limpiar filtros$/i, "/vacantes?q=empty"]], hydrated: expectHydrated },
+    // Retrying is an action (a button that reloads the server data); the
+    // error boundary's navigation link is the way back to the site (L17).
+    { url: "/vacantes?q=error", actions: [[/volver al inicio/i, MARKETING]], hydrated: expectErrorHydrated },
+  ] as const;
+  for (const { url, actions, hydrated } of states) {
     await page.goto(url);
     for (const [name, href] of actions)
-      await expectActionLink(page.getByRole("link", { name }), href);
-    await expectHydrated();
+      await expectActionLink(page.getByRole("main").getByRole("link", { name }), href);
+    await hydrated();
   }
   // The phone sheet's batch actions are buttons (they edit and apply the draft), not links.
   await page.setViewportSize({ width: 375, height: 812 });

@@ -17,6 +17,7 @@ import { navigateTo } from "./navigate";
 import { classifySignInResult } from "./outcome";
 import { forgetPendingEmail, rememberPendingEmail, takeSignInHandoff, type SignInHandoff } from "./pending-email";
 import { ProviderIcon } from "./provider-icons";
+import { EMPLOYER_HOME, withCallback, withCandidateNext } from "./return-path";
 import { AUTH_PATHS, type SignInAudience } from "./routes";
 
 /** Notices the page derives from the session or the URL (never reflected text). */
@@ -26,6 +27,8 @@ export type SignInFormProps = {
   audience: SignInAudience;
   /** Already validated by the caller (employerReturnPath / candidateAuthHref). */
   callbackUrl: string;
+  /** Candidates only: the `next` behind `callbackUrl` (S5), kept on «¿Olvidaste tu contraseña?» and the verify handoff. */
+  returnTo?: string | null;
   /** Enabled on the server (resolveSocialProviders); filtered per audience here. */
   socialProviders: readonly SocialProvider[];
   notice?: SignInNotice | null;
@@ -52,8 +55,14 @@ const TONE_ICON = { danger: CircleAlertIcon, review: HourglassIcon, info: InfoIc
 type FieldErrors = { email?: boolean; password?: boolean };
 type FocusTarget = "alert" | "email" | "password";
 
-export function SignInForm({ audience, callbackUrl, socialProviders, notice = null, disabled = false }: SignInFormProps) {
+export function SignInForm({ audience, callbackUrl, returnTo = null, socialProviders, notice = null, disabled = false }: SignInFormProps) {
   const paths = AUTH_PATHS[audience];
+  // A return path other than the default (an invitation link, S6f) rides through the password reset back here.
+  // A candidate's `next` (the vacancy behind «Postularme», S5) rides the same way, through the candidate validator.
+  const forgotHref = audience === "employer"
+    ? callbackUrl !== EMPLOYER_HOME ? withCallback(paths.forgot, callbackUrl) : paths.forgot
+    : withCandidateNext(paths.forgot, returnTo);
+  const verifyHref = audience === "employer" ? paths.verify : withCandidateNext(paths.verify, returnTo);
   const copy = FIELD_COPY[audience];
   const idBase = `${audience}-sign-in`;
   const ids = {
@@ -71,7 +80,6 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [focusRequest, setFocusRequest] = React.useState<{ target: FocusTarget; n: number } | null>(null);
   const lock = React.useRef(false);
-  const mounted = React.useRef(true);
   // Only the latest attempt may navigate after a late settle (L21).
   const attempts = React.useRef(0);
   const refs = {
@@ -87,11 +95,6 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
     // refs are stable; only a new request moves focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest]);
-
-  React.useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   React.useEffect(() => {
     // Back from «Verifica tu correo» or «Recupera tu acceso»: the email is filled in, the password is next.
@@ -173,11 +176,17 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
       // The request may still succeed after the timeout and set the session
       // cookie. Once it settles (either way), the session decides: a live one
       // continues to the destination instead of leaving the network error.
+      // The form may be gone by then: the login pages swap it for their
+      // signed-in state as soon as NextAuth reports the new session, so being
+      // mounted is not required. Still on this page is: a person who already
+      // went elsewhere is never pulled back. `callbackUrl` is this attempt's
+      // (validated by the page), never a later prop.
+      const page = window.location.pathname;
       void request
         .catch(() => undefined)
         .then(() => getSession())
         .then((session) => {
-          if (mounted.current && attempt === attempts.current && session && !session.error) navigateTo(callbackUrl);
+          if (attempt === attempts.current && window.location.pathname === page && session && !session.error) navigateTo(callbackUrl);
         })
         .catch(() => {});
       return;
@@ -192,7 +201,7 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
         rememberPendingEmail(typedEmail, "sign-in");
         // Committed before the browser leaves, so no password is held past here.
         flushSync(() => setPassword(""));
-        return navigateTo(paths.verify);
+        return navigateTo(verifyHref);
       case "invalid_credentials":
         setPassword("");
         return endAttempt("invalid_credentials", "alert");
@@ -235,7 +244,7 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
             <p className="text-[14px] font-semibold leading-5">{alert.title}</p>
             {alert.body && <p className="mt-0.5 text-[13px] leading-[18px] [overflow-wrap:anywhere]">{alert.body}</p>}
             {alert.resetLink && (
-              <Link href={paths.forgot} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
+              <Link href={forgotHref} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
                 {alert.resetLink}
               </Link>
             )}
@@ -271,7 +280,7 @@ export function SignInForm({ audience, callbackUrl, socialProviders, notice = nu
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor={ids.password} className="text-[13px] font-medium text-foreground">Contraseña</Label>
-            <Link href={paths.forgot} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center px-0.5 text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
+            <Link href={forgotHref} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center px-0.5 text-[13px] font-semibold underline-offset-4 hover:underline ${FOCUS_RING}`}>
               ¿Olvidaste tu contraseña?
             </Link>
           </div>

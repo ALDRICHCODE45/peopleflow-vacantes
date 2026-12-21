@@ -30,7 +30,7 @@ function Detail({ event }: { event: AuditEvent }) {
   }
   return <>
     <SheetHeader>
-      <SheetTitle className="pr-12 [overflow-wrap:anywhere]">{eventLabel(event.event_type)}</SheetTitle>
+      <SheetTitle className="pr-12 [overflow-wrap:anywhere]">{eventLabel(event.event_type, event.metadata)}</SheetTitle>
       <SheetDescription><time dateTime={event.occurred_at}>{Number.isNaN(date.getTime()) ? "—" : momentFormat.format(date)}</time> · hora de la Ciudad de México</SheetDescription>
     </SheetHeader>
     {/* The scrolling box is a focusable, named region (axe scrollable-region-focusable): a keyboard user can scroll the fields. */}
@@ -47,7 +47,7 @@ function Detail({ event }: { event: AuditEvent }) {
         {!who.system && !who.email && who.name === "Usuario eliminado" && <Note>Su nombre y correo ya no están disponibles.</Note>}
       </Row>
       <Row label="Acción">
-        <b className="font-medium">{eventLabel(event.event_type)}</b>
+        <b className="font-medium">{eventLabel(event.event_type, event.metadata)}</b>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"><Badge variant="neutral">{categoryLabel(event.category)}</Badge>
           <span className={`font-mono text-xs ${MUTED}`}>{event.event_type}</span></div>
         {!isKnownEventType(event.event_type) && <Note>Una acción que esta versión todavía no conoce.</Note>}

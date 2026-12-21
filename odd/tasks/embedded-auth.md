@@ -22,10 +22,10 @@ All authentication happens inside PeopleFlow with its own UI; the Cognito hosted
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| A1 | S1–S4 | Map the current auth (NextAuth + Cognito, login pages, post-confirmation, user_type, company bootstrap) and the Cognito changes needed (explorer) | |
-| A2 | S1, S3, S4 | Screen design directions on the canvas (`design/embedded-auth/`): sign in, sign up (candidate / company), code, forgot password, social buttons, errors | |
-| A3 | S1–S4 | Technical design + backend needs (with the backend session) + AWS console checklist for the user (AWS stays untouched by agents) | |
-| A4 | S1–S4 | Implementation of design 01 · Panel dividido, test-first, behind the existing session model | |
+| A1 | S1–S4 | Map the current auth (NextAuth + Cognito, login pages, post-confirmation, user_type, company bootstrap) and the Cognito changes needed (explorer) | done (L4, explorer map; no commit) |
+| A2 | S1, S3, S4 | Screen design directions on the canvas (`design/embedded-auth/`): sign in, sign up (candidate / company), code, forgot password, social buttons, errors | done: fbf54d4b (design 01 chosen, 5db60717) |
+| A3 | S1–S4 | Technical design + backend needs (with the backend session) + AWS console checklist for the user (AWS stays untouched by agents) | done (L12): contract 48298aab, agreed 1c1cdc63; backend 248d8846, a5df82ee (merge 4e26564e); console record 49f5d4d5 |
+| A4 | S1–S4 | Implementation of design 01 · Panel dividido, test-first, behind the existing session model | done: A4.1–A4.7 below, merged 3adeeec4 |
 | A4.1 | S1, S2 | Server-only Cognito client (SECRET_HASH; InitiateAuth, SignUp, ConfirmSignUp, Resend, ForgotPassword, ConfirmForgotPassword) + mock Cognito fixture | c62f757d, 09c14ac9 |
 | A4.2 | S1–S3 | NextAuth CredentialsProvider into the same JWT cookie; refresh via REFRESH_TOKEN_AUTH; logout per session kind; OAuth scope + identity_provider with per-provider flags | 45833b2d, 7fd8bbdd |
 | A4.3 | S1, S3 | Ingresar screens (employer, candidate) on LoginScreen, FloatingLines kept as is; generic errors; rate limiting | 12833dc7, a1a1ce93, e25d74f8, 8917f183 |

@@ -110,3 +110,56 @@ sigue siendo `http://localhost:3000`, así que las URLs de Cognito no cambian.
   `SITE_MEDIA_STORAGE=s3`; hoy la API usa modo disco y no lo necesita.
 - Cuando apruebes el checklist, las dos ramas se mergean a `main` en el worktree principal
   (backend) y el push lo hacés vos.
+
+## D. Fase AWS: operar staging desde cualquier máquina
+
+Regla de oro: **si algo existe solo en una máquina, no existe.** El código va a GitHub, el state de Terraform a S3
+(con bloqueo) y los archivos locales de Terraform a una nota segura de Bitwarden.
+
+### Qué ya vive fuera de la máquina
+
+| Qué | Dónde | En la otra máquina |
+|---|---|---|
+| Código, workflows, Terraform, docs | GitHub | `git clone` / `git pull` |
+| State de Terraform (bootstrap y staging) | Bucket `peopleflow-tfstate-<cuenta>` con lockfile | `terraform init -backend-config=backend.hcl` |
+| Valores secretos de la app | AWS (servicio de secretos) | no se tocan |
+| Contexto del proyecto | `odd/tasks/aws-phase-design.md`, `docs/aws/`, `infra/README.md` | llegan con el repo |
+
+### Qué hay que llevar a mano (no está en git)
+
+- **Archivos de Terraform ignorados por git** (no contienen claves, pero sin ellos Terraform no arranca):
+  `terraform.tfvars` y `backend.hcl` de `infra/bootstrap`, y `staging.tfvars` y `backend.hcl` de `infra/envs/staging`.
+  Guardalos como nota segura en Bitwarden y mantenelos iguales en todas las máquinas.
+- **Credenciales de AWS**: no copies tu carpeta de configuración de AWS. En cada máquina, `aws configure` con su propia
+  clave, más `aws configure set region us-east-1` y `aws configure set cli_pager ""`. Mejora pendiente: IAM Identity
+  Center (`aws sso login`), credenciales temporales y sin claves permanentes en disco.
+- **GitHub**: `gh auth login` y una clave SSH propia de esa máquina.
+
+### Herramientas
+
+Terraform >= 1.10 (`brew install hashicorp/tap/terraform`), AWS CLI v2, `jq`, `openssl`, Docker con buildx
+(`docker-buildx`), `gh`, Go 1.26, Node 22 + pnpm.
+
+### Antes de dejar una máquina
+
+1. `git status` en cada worktree: commit y push de las ramas en curso (aunque sean borradores).
+2. Ningún `terraform apply` a medias y ningún `*.tfplan` pendiente (borrá los que queden).
+3. Pedile al agente un resumen de la sesión (qué quedó en curso y el próximo paso).
+
+### Al llegar a la otra máquina
+
+```sh
+cd peopleflow-vacantes && git pull
+cd infra/bootstrap && terraform init -backend-config=backend.hcl && terraform plan    # No changes
+cd ../envs/staging && terraform init -backend-config=backend.hcl \
+  && terraform plan -var-file=staging.tfvars                                         # No changes
+aws sts get-caller-identity                                                            # cuenta correcta
+```
+
+Si un plan no dice `No changes`, la máquina tiene código o variables distintas: frená y revisalo antes de aplicar.
+
+### Reglas
+
+- Nunca correr Terraform en dos máquinas a la vez (el lockfile lo impide, pero no dependas de eso).
+- Los comandos de Terraform se corren dentro de `infra/bootstrap` o `infra/envs/staging`; fuera de esas carpetas los
+  outputs salen vacíos.

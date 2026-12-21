@@ -28,7 +28,7 @@ export function conditionChips(query: JobsQuery): AppliedChip[] {
  */
 export function JobsAppliedChips({ chips, onRemove, onClearAll }: { chips: AppliedChip[]; onRemove: (patch: JobsFilterPatch) => void; onClearAll: () => void }) {
   if (!chips.length) return null;
-  return <div role="group" aria-label="Filtros activos" className="flex min-w-0 items-center gap-2 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 lg:flex-wrap">
+  return <div role="group" aria-label="Filtros activos" className="flex min-w-0 items-center gap-2 max-lg:-mx-5 max-lg:overflow-x-auto max-lg:px-5 sm:max-lg:-mx-8 sm:max-lg:px-8 lg:flex-wrap">
     {chips.map(chip => {
       // Never substitute raw codes while the catalog is pending or unavailable.
       const value = chip.value ?? "Nombre no disponible";

@@ -5,27 +5,27 @@ import "@testing-library/jest-dom/vitest";
 import type { IdentityState } from "@/features/identity/identity-session";
 const { viewer } = vi.hoisted(() => ({ viewer: { status: "loading", result: undefined } as Pick<IdentityState, "status" | "result"> }));
 vi.mock("@/features/identity/identity-session", () => ({ useIdentity: () => viewer }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/vacantes/abc", useSearchParams: () => new URLSearchParams("q=Go") }));
+const { path } = vi.hoisted(() => ({ path: { current: "/candidato/configuracion" } }));
+vi.mock("next/navigation", () => ({ usePathname: () => path.current, useSearchParams: () => new URLSearchParams("q=Go") }));
 import { CandidateShell } from "./candidate-shell";
 import { CandidateHeader } from "./candidate-header";
-import { JobDetailView } from "@/features/jobs/components/JobDetailView";
-import { vacancyDetail } from "@/features/jobs/api/public-fixtures";
-const login = "/candidato/login?next=%2Fvacantes%2Fabc%3Fq%3DGo";
+const login = "/candidato/login?next=%2Fcandidato%2Fconfiguracion%3Fq%3DGo";
 function role(value: "candidate" | "recruiter" | null) {
   viewer.status = "ready";
   viewer.result = { ok: true, data: { role: value, user: { id: "id", full_name: "Ana Pérez", email: "ana@example.com" } } } as IdentityState["result"];
 }
 beforeEach(() => {
-  viewer.status = "loading"; viewer.result = undefined;
+  viewer.status = "loading"; viewer.result = undefined; path.current = "/candidato/configuracion";
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function frame(collapsed = false) { return render(<CandidateShell defaultOpen={!collapsed}><CandidateHeader /><h2>Contenido</h2></CandidateShell>); }
+/** The candidate frame now only frames the candidate area (/candidato/*); the public board has its own bar (S1). */
 function onlyVacancies() {
   const nav = document.querySelector("[data-slot=sidebar-content]") as HTMLElement;
   expect(within(nav).getAllByRole("link").map(link => link.textContent)).toEqual(["Vacantes"]);
-  expect(within(nav).getByRole("link", { name: "Vacantes" })).toHaveAttribute("data-active");
+  expect(within(nav).getByRole("link", { name: "Vacantes" })).toHaveAttribute("href", "/vacantes");
 }
 it("loading exposes only Vacantes and a busy footer skeleton, never private items", () => {
   role("candidate"); viewer.status = "loading"; frame(); onlyVacancies();
@@ -55,23 +55,21 @@ it("candidate keeps private groups and account menu alongside the active Vacante
   expect(screen.getByRole("button", { name: /Ana Pérez/ })).toBeVisible();
   expect(screen.queryByText("Guarda tu búsqueda y sigue tus postulaciones")).toBeNull();
 });
-it("recruiter has only Vacantes, company notice and company account", () => {
-  role("recruiter"); frame(); onlyVacancies();
-  expect(screen.getByText("Estás viendo las vacantes como las ve un candidato")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard");
+it.each([false, true])("recruiter (collapsed: %s) has only Vacantes and the company account, never a viewing-mode card", (collapsed) => {
+  role("recruiter"); frame(collapsed); onlyVacancies();
+  expect(document.body).not.toHaveTextContent(/Vista de candidato|Estás viendo|como las ve un candidato/i);
+  expect(screen.queryByRole("link", { name: "Ir a mi panel" })).toBeNull();
   expect(screen.getByRole("button", { name: /Ana Pérez.*Empresa/ })).toBeVisible();
 });
-it("collapsed recruiter retains a 40px panel shortcut and company account", () => {
-  role("recruiter"); frame(true); onlyVacancies();
-  const target = screen.getByRole("link", { name: "Ir a mi panel" });
-  expect(target).toHaveAttribute("href", "/empresa/dashboard");
-  expect(target.className).toContain("size-10");
-  expect(target).toHaveAttribute("data-base-ui-tooltip-trigger");
-  expect(screen.getByRole("button", { name: /Ana Pérez.*Empresa/ })).toBeVisible();
+it.each(["/vacantes", "/vacantes/abc", "/vacantes/abc/postular"])("%s renders without the candidate frame (S1)", (pathname) => {
+  path.current = pathname; role("candidate");
+  render(<CandidateShell><h1>Bolsa</h1></CandidateShell>);
+  expect(document.querySelector("[data-slot=sidebar-wrapper], [data-slot=sidebar]")).toBeNull();
+  expect(document.querySelector("[data-pf-public-board]")).toContainElement(screen.getByRole("heading", { name: "Bolsa" }));
 });
 it("null-role offers account completion without private links", () => {
   role(null); frame(); onlyVacancies();
-  expect(screen.getByRole("link", { name: "Completa tu cuenta" })).toHaveAttribute("href", "/candidato/ingresar?next=%2Fvacantes%2Fabc%3Fq%3DGo");
+  expect(screen.getByRole("link", { name: "Completa tu cuenta" })).toHaveAttribute("href", "/candidato/ingresar?next=%2Fcandidato%2Fconfiguracion%3Fq%3DGo");
 });
 it("collapsed visitor has one 40px login target with tooltip instead of the card", () => {
   viewer.status = "unauthenticated"; frame(true); onlyVacancies();
@@ -89,7 +87,7 @@ it.each(["loading", "visitor", "pending", "candidate", "recruiter"] as const)("%
   frame(true);
   const sidebar = document.querySelector('[data-slot="sidebar"]')!;
   const rows = sidebar.querySelectorAll('[data-slot="sidebar-menu-button"], [data-slot="dropdown-menu-trigger"]');
-  expect(rows).toHaveLength({ loading: 2, visitor: 3, pending: 3, candidate: 9, recruiter: 4 }[mode]);
+  expect(rows).toHaveLength({ loading: 2, visitor: 3, pending: 3, candidate: 9, recruiter: 3 }[mode]);
   for (const row of rows) expect(row).toHaveClass(
     "group-data-[collapsible=icon]:size-10!",
     "group-data-[collapsible=icon]:mx-auto",
@@ -119,14 +117,4 @@ it("on phones the vacancy breadcrumb collapses to a back link to its parent", ()
   expect(back.querySelector("svg")).toHaveClass("sm:hidden");
   // The current crumb stays announced but leaves the narrow header to the back link.
   expect(within(breadcrumb).getByText("Detalle de la vacante")).toHaveClass("max-sm:sr-only");
-});
-it("recruiter detail replaces the apply link with the candidate-only note and panel link", () => {
-  role("recruiter"); render(<JobDetailView job={vacancyDetail} />);
-  expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
-  expect(screen.getByText("Las postulaciones son para cuentas de candidato")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Ir a mi panel" })).toHaveAttribute("href", "/empresa/dashboard");
-});
-it.each(["loading", "unauthenticated"] as const)("%s detail retains the server apply link", status => {
-  viewer.status = status; render(<JobDetailView job={vacancyDetail} />);
-  expect(screen.getByRole("link", { name: "Postularme" })).toHaveAttribute("href", `/vacantes/${vacancyDetail.id}/postular`);
 });

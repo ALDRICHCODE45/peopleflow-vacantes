@@ -5,12 +5,13 @@ vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 vi.mock("@/features/identity/me-client", () => ({ loadMe: vi.fn() }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080/api/v1/", apiTimeoutMs: 20 } }));
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 import { loadMe } from "@/features/identity/me-client";
 import { GET, POST } from "./route";
 import { detailFixture } from "@/features/org-candidates/detail/test-fixtures";
 import { HARD_MAX_BYTES } from "@/features/candidate-cvs/model";
 const makeForm = () => { const form = new FormData(); form.append("cv", new File(["%PDF-test"], "corrected.pdf", { type: "application/pdf" })); return form; };
-const upload = (body: BodyInit = makeForm(), headers: HeadersInit = { "If-Match": '\"v1\"' }) => POST(new Request("http://localhost/api/company/candidates/cv", { method: "POST", body, headers }), { params: Promise.resolve({ kind: "manual", id: candidateId, participationId }) });
+const upload = (body: BodyInit = makeForm(), headers: HeadersInit = { "If-Match": '\"v1\"' }, base = "http://localhost") => POST(new Request(`${base}/api/company/candidates/cv`, { method: "POST", body, headers }), { params: Promise.resolve({ kind: "manual", id: candidateId, participationId }) });
 it("POST forwards only multipart cv and If-Match, returning the new detail without leaking headers", async () => {
  const data = { ...detailFixture(), id: candidateId, etag: '\"v2\"' }; data.participations[0].id = participationId;
  const fetch = vi.fn().mockResolvedValue(Response.json(data, { headers: { etag: data.etag, "set-cookie": "private" } })); vi.stubGlobal("fetch", fetch);
@@ -23,6 +24,12 @@ it("POST forwards only multipart cv and If-Match, returning the new detail witho
 it.each([[412, "precondition_failed"], [428, "precondition_required"], [400, "validation_error"], [413, "cv_too_large"]] as const)("POST sanitizes upstream %s", async (status, code) => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "private raw message", code }, { status })));
  const response = await upload(); expect(response.status).toBe(status); expect(await response.json()).toEqual({ error: code, code });
+});
+it("POST accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+ stubPublicOrigin(); vi.mocked(getActionAccessToken).mockResolvedValue("token");
+ expect((await upload(makeForm(), { origin: PUBLIC_ORIGIN, "If-Match": '\"v1\"' }, INTERNAL_URL)).status).not.toBe(403);
+ expect(getActionAccessToken).toHaveBeenCalled();
+ expect((await upload(makeForm(), { origin: INTERNAL_URL, "If-Match": '\"v1\"' }, INTERNAL_URL)).status).toBe(403);
 });
 it("POST rejects cross-origin, malformed headers and unexpected parts before transport", async () => {
  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
@@ -64,7 +71,7 @@ beforeEach(() => {
   vi.mocked(getActionAccessToken).mockResolvedValue("private-token");
   vi.mocked(loadMe).mockResolvedValue({ ok: true, data: { role: "recruiter", user: { id: candidateId, email: "test@example.com", full_name: "Recruiter" } } });
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 it.each(["manual", "organic"])("streams the %s candidate's participation CV, no-store, with only the server Bearer upstream", async kind => {
   const fetch = vi.fn().mockResolvedValue(new Response("%PDF-file", { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="Ana.pdf"', "set-cookie": "private-cookie" } })); vi.stubGlobal("fetch", fetch);
   const response = await call(kind); expect(response.status).toBe(200); expect(await response.text()).toBe("%PDF-file");

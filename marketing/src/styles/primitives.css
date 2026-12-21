@@ -1,0 +1,450 @@
+/*
+ * Shared visual primitives of artboard 02 (design/peopleflow-marketing-site-v2/02-busca-empleo-se-divide.html):
+ * section heads, chips, glass cards, pipeline nodes, connectors, stepper, hero aurora host.
+ * Colour follows design/system.md «Presupuesto de color»: tinted neutrals, violet / violet tonal, cyan only for the
+ * current state, green only for real success, no gradient text, no glows (the hero aurora and the closing corner wash
+ * are the only light). Motion: only transform and opacity, only under prefers-reduced-motion: no-preference; no
+ * decorative loops besides the gentle float of the mocks.
+ */
+
+/* ===== Type ===== */
+.h2 {
+  font-size: clamp(30px, 8.6vw, 46px);
+  line-height: 1.05;
+}
+
+.h3 {
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+/* The one highlighted phrase of a page (its hero H1): solid violet, never a gradient. */
+.hl {
+  color: var(--pf-text-brand);
+}
+
+.link {
+  color: rgb(var(--pf-ink));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ===== Sections ===== */
+.section {
+  position: relative;
+  padding: 96px 0;
+}
+
+.sec-head {
+  max-width: 680px;
+  margin: 0 auto 56px;
+  text-align: center;
+}
+
+.sec-head .eyebrow {
+  margin-bottom: 16px;
+}
+
+.sec-head .lead {
+  margin: 18px auto 0;
+}
+
+@media (max-width: 639.98px) {
+  .section {
+    padding: 64px 0;
+  }
+
+  .sec-head {
+    margin-bottom: 32px;
+    text-align: left;
+  }
+
+  .sec-head .lead {
+    margin-left: 0;
+    font-size: 16px;
+  }
+
+  .h2 {
+    line-height: 1.06;
+  }
+}
+
+/* ===== Chips, tags, glass ===== */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--pf-line));
+  background: rgb(var(--pf-overlay) / 0.05);
+  color: rgb(var(--pf-ink));
+  font: 600 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chip-brand {
+  color: var(--pf-text-brand-small);
+  background: rgb(var(--pf-brand) / 0.12);
+  border-color: rgb(var(--pf-brand) / 0.3);
+}
+
+.chip-cyan {
+  color: var(--pf-text-cyan);
+  background: rgb(var(--pf-cyan) / 0.1);
+  border-color: rgb(var(--pf-cyan) / 0.3);
+}
+
+/* A real success state inside a product mock (design/system.md «Presupuesto de color»). */
+.chip-success {
+  color: var(--pf-on-green);
+  background: rgb(var(--pf-grass) / 0.1);
+  border-color: rgb(var(--pf-grass) / 0.3);
+}
+
+.glass {
+  border: 1px solid rgb(var(--pf-line));
+  border-radius: var(--r-3xl);
+  background: rgb(var(--pf-surface) / 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 rgb(var(--pf-overlay) / 0.04);
+}
+
+[data-theme='light'] .glass {
+  background: rgb(var(--pf-surface) / 0.82);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--pf-overlay) / 0.02),
+    0 18px 40px -32px rgb(0 0 0 / 0.2);
+}
+
+/* List check: violet glyph (PreviewCard paints its done checks green, a real success inside the mock). */
+.check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--pf-tonal-glyph);
+}
+
+/* ===== Ambient ===== */
+.canvas-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(var(--pf-overlay) / var(--pf-grid-line-alpha)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--pf-overlay) / var(--pf-grid-line-alpha)) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(80% 80% at 50% 50%, #000 40%, transparent 85%);
+  mask-image: radial-gradient(80% 80% at 50% 50%, #000 40%, transparent 85%);
+}
+
+/* Hero aurora host (T6c): blended with the page; the hero is the only aurora on the site. */
+.aurora-layers {
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: var(--aurora-blend);
+  opacity: var(--aurora-opacity);
+}
+
+/*
+ * Hero aurora (T6c, L18): an opaque still frame of the shader (Aurora.astro sets the per-palette URLs), the WebGL
+ * canvas over it, both blended through the host's mix-blend-mode. The canvas renders at ~0.35× and is upscaled here;
+ * it fades in once its first frame is drawn. No CSS filter (contrast/saturate are baked into the shader). The box and
+ * the absence of a CSS mask come from PageHero (fills the hero like today's app.staging hero).
+ */
+.hero-aurora {
+  background: var(--aurora-still-dark) 0 0 / 100% 100% no-repeat;
+}
+
+/*
+ * The hero isolates its stacking context (PageHero), so the blend's backdrop is whatever the hero paints: paint the
+ * page colour there, or the opaque frame's black (screen) / white (multiply) areas would tint the page.
+ */
+.hero:has(> .hero-aurora) {
+  background-color: rgb(var(--pf-base));
+}
+
+[data-theme='light'] .hero-aurora {
+  background-image: var(--aurora-still-light);
+}
+
+/* Narrow heroes are tall: their own stills (same aspect as the canvas there), so the fade-in matches. */
+@media (max-width: 767.98px) {
+  .hero-aurora {
+    background-image: var(--aurora-still-dark-m);
+  }
+
+  [data-theme='light'] .hero-aurora {
+    background-image: var(--aurora-still-light-m);
+  }
+}
+
+.hero-aurora > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.hero-aurora > canvas.is-live {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-aurora > canvas {
+    transition: opacity 0.8s ease;
+  }
+}
+
+/* ===== Pipeline nodes (EmployerLanding.tsx PipelineStage) ===== */
+.node {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid rgb(var(--pf-line));
+  background: rgb(var(--pf-surface) / 0.92);
+  box-shadow:
+    0 20px 25px -5px rgb(0 0 0 / 0.12),
+    0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+/* The current node of a mock: a cyan border, no glow. The closing CTA box: a low-alpha violet border. */
+.node.active,
+.cta-node {
+  background: rgb(var(--pf-surface2) / 0.95);
+}
+
+.node.active {
+  border-color: rgb(var(--pf-cyan) / 0.7);
+}
+
+.cta-node {
+  border-color: rgb(var(--pf-brand) / 0.35);
+}
+
+[data-theme='light'] .node.active,
+[data-theme='light'] .cta-node {
+  background: rgb(var(--pf-surface));
+}
+
+.node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.node-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: rgb(var(--pf-ink));
+}
+
+.dot {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.count {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgb(var(--pf-overlay) / 0.05);
+  color: rgb(var(--pf-muted));
+}
+
+.count.cy {
+  background: rgb(var(--pf-cyan) / 0.16);
+  color: var(--pf-on-cyan);
+}
+
+.count.gr {
+  background: rgb(var(--pf-grass) / 0.16);
+  color: var(--pf-on-green);
+}
+
+.node-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: rgb(var(--pf-muted));
+}
+
+.avs {
+  display: flex;
+  flex: none;
+}
+
+.avs i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px rgb(var(--pf-surface));
+}
+
+.avs i + i {
+  margin-left: -10px;
+}
+
+/* Straight connector: one still, tinted line with tinted dashes. */
+.rail {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(var(--pf-tint) / 0.5);
+}
+
+.rail::after {
+  content: '';
+  position: absolute;
+  inset: 0 -12px 0 -12px;
+  background: repeating-linear-gradient(90deg, rgb(var(--pf-tint) / 0.8) 0 6px, transparent 6px 12px);
+}
+
+/* Vertical variant (stepper, mobile closing). */
+.rail.v {
+  width: 2px;
+  height: auto;
+}
+
+.rail.v::after {
+  inset: -10px 0 -10px 0;
+  background: repeating-linear-gradient(180deg, rgb(var(--pf-tint) / 0.8) 0 5px, transparent 5px 10px);
+}
+
+/* ===== Mobile stepper (EmployerLanding.tsx mobile pipeline) ===== */
+.stepper {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: var(--r-3xl);
+  border: 1px solid rgb(var(--pf-line));
+  background: rgb(var(--pf-surface) / 0.7);
+}
+
+.stepper::before {
+  content: '';
+  position: absolute;
+  top: 36px;
+  bottom: 36px;
+  left: 38px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--pf-tint) / 0.4);
+}
+
+.stepper li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+}
+
+.stepper li.on {
+  margin: 0 -10px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  border: 1px solid rgb(var(--pf-cyan) / 0.7);
+  background: rgb(var(--pf-cyan) / 0.06);
+}
+
+.stepper .ring {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  background: rgb(var(--pf-surface));
+}
+
+.stepper .ring i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.stepper b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stepper small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+  color: rgb(var(--pf-muted));
+}
+
+.stepper .count {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 13px;
+}
+
+/* ===== Cross-link card («la otra opción», L12) ===== */
+.fork {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--pf-tonal-fill);
+  color: var(--pf-tonal-glyph);
+}
+
+/* ===== Motion ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .floaty {
+    animation: pfFloaty 7s ease-in-out infinite;
+  }
+
+  .glass {
+    transition: transform 0.3s ease;
+  }
+
+  a.glass:hover,
+  .lift:hover {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pfFloaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
+}

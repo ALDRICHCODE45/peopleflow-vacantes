@@ -15,7 +15,7 @@ const maxMediaPerCompany = 300
 
 // InsertMedia stores an image under the company lock: lock, count, Put, row.
 func (s *Store) InsertMedia(ctx context.Context, company, user uuid.UUID, m app.StoredMedia, data []byte, storage app.Storage) (app.StoredMedia, error) {
-	return s.insertMedia(ctx, company, user, m, int64(len(data)), storage, "", func(ctx context.Context) (string, error) { return storage.Put(ctx, data) })
+	return s.insertMedia(ctx, company, user, m, int64(len(data)), storage, "", func(ctx context.Context) (string, error) { return storage.Put(ctx, data) }, nil)
 }
 
 // InsertMediaStream stores a hero video file-first: the (slow) upload runs
@@ -34,12 +34,13 @@ func (s *Store) InsertMediaStream(ctx context.Context, company, user uuid.UUID, 
 	if err != nil {
 		return m, err
 	}
-	return s.insertMedia(ctx, company, user, m, size, storage, key, nil)
+	return s.insertMedia(ctx, company, user, m, size, storage, key, nil, nil)
 }
 
 // insertMedia writes the row; put (when non-nil) stores the bytes after the
-// lock and count. Whatever key was stored is deleted unless the row commits.
-func (s *Store) insertMedia(ctx context.Context, company, user uuid.UUID, m app.StoredMedia, size int64, storage app.Storage, key string, put func(context.Context) (string, error)) (result app.StoredMedia, retErr error) {
+// lock and count, and inserted (when non-nil) runs in the transaction right
+// after the row. Whatever key was stored is deleted unless the row commits.
+func (s *Store) insertMedia(ctx context.Context, company, user uuid.UUID, m app.StoredMedia, size int64, storage app.Storage, key string, put func(context.Context) (string, error), inserted func(context.Context, pgx.Tx, uuid.UUID) error) (result app.StoredMedia, retErr error) {
 	committed := false
 	// Cleanup must survive client cancellation; a failed cleanup is surfaced rather than hidden.
 	defer func() {
@@ -81,6 +82,11 @@ func (s *Store) insertMedia(ctx context.Context, company, user uuid.UUID, m app.
 	_, err = tx.Exec(ctx, `INSERT INTO company_site_media(id,company_id,kind,storage_key,content_type,width,height,duration_ms,byte_size,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, m.ID, company, m.Kind, key, m.ContentType, m.Width, m.Height, m.DurationMS, m.ByteSize, user)
 	if err != nil {
 		return m, err
+	}
+	if inserted != nil {
+		if err = inserted(ctx, tx, m.ID); err != nil {
+			return m, err
+		}
 	}
 	err = tx.Commit(ctx)
 	committed = err == nil

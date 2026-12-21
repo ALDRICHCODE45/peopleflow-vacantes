@@ -71,9 +71,8 @@ describe("access", () => {
     access.mockResolvedValue({ kind: "restricted" });
     render(<CompanyMetricsPage />);
     expect(await screen.findByText("Métricas restringidas")).toBeInTheDocument();
-    // «Mi historial de vacantes» is only named when the recruiter's navigation has it (prototype flag, off here).
-    expect(screen.getByText("Solo el dueño y los stakeholders de la empresa pueden consultar las métricas.")).toBeInTheDocument();
-    expect(screen.queryByText(/Mi historial de vacantes/)).not.toBeInTheDocument();
+    // «Mi historial de vacantes» is named because the recruiter's navigation always offers it (metrics-page.test.tsx covers the gate).
+    expect(screen.getByText("Solo el dueño y los stakeholders de la empresa pueden consultar las métricas. Tus propios números están en «Mi historial de vacantes».")).toBeInTheDocument();
     // Centred in the page like the stakeholder's «Sección no disponible» card.
     expect(screen.getByText("Métricas restringidas").closest(".max-w-xl")?.parentElement).toHaveClass("flex-1", "items-center", "justify-center");
     expect(summary).not.toHaveBeenCalled();

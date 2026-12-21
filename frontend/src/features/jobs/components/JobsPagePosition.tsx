@@ -22,7 +22,7 @@ export function JobsPagePosition({ children }: { children: React.ReactNode }) {
     ref.current.focus({ preventScroll: true });
     ref.current.scrollIntoView?.({ block: "start" });
   }, []);
-  return <p ref={ref} tabIndex={-1} data-jobs-position className="scroll-mt-24 text-sm tabular-nums text-muted-foreground outline-none">{children}</p>;
+  return <p ref={ref} tabIndex={-1} data-jobs-position className="scroll-mt-24 text-sm tabular-nums text-muted-foreground outline-none max-md:sr-only">{children}</p>;
 }
 
 /** The stale page link was answered with page 1: say so once and put page 1's URL in the address bar without another request. */

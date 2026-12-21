@@ -52,6 +52,21 @@ describe("sign-in form fields (artboard 01 · Ingresar)", () => {
     expect(screen.getByLabelText("Correo")).toHaveAttribute("placeholder", "tu@correo.com");
   });
 
+  it("S6f: «¿Olvidaste tu contraseña?» keeps an invitation return path, never the default or an unsafe one", () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    renderForm({ callbackUrl: invitation });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", `/empresa/recuperar?callbackUrl=${encodeURIComponent(invitation)}`);
+    cleanup();
+    renderForm({ callbackUrl: "/empresa/equipo" });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", `/empresa/recuperar?callbackUrl=${encodeURIComponent("/empresa/equipo")}`);
+    cleanup();
+    renderForm({ callbackUrl: "https://evil.example/empresa" });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/empresa/recuperar");
+    cleanup();
+    renderForm({ audience: "candidate", callbackUrl: "/candidato/postulaciones" });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/candidato/recuperar");
+  });
+
   it("links «¿Olvidaste tu contraseña?» to the audience's recovery route", () => {
     renderForm();
     expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/empresa/recuperar");
@@ -158,6 +173,15 @@ describe("error mapping and copy", () => {
     expect(password).toHaveValue("");
     expect(email).toHaveValue("laura@empresa.mx");
     expect(auth.assign).not.toHaveBeenCalled();
+  });
+
+  it("S6f: «Restablecer contraseña» keeps an invitation return path", async () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    auth.signIn.mockResolvedValue({ ok: false, error: "too_many_attempts", status: 429, url: null });
+    renderForm({ callbackUrl: invitation });
+    fill();
+    submit();
+    expect(await screen.findByRole("link", { name: "Restablecer contraseña" })).toHaveAttribute("href", `/empresa/recuperar?callbackUrl=${encodeURIComponent(invitation)}`);
   });
 
   it("shows «Demasiados intentos.» with a way to reset the password, keeping the button active", async () => {
@@ -288,6 +312,77 @@ describe("error mapping and copy", () => {
       submit();
       await act(async () => { settleFirst({ ok: true, error: null, status: 200, url: "http://localhost:3000/empresa/equipo" }); await vi.advanceTimersByTimeAsync(0); });
       expect(auth.assign).not.toHaveBeenCalled();
+    });
+
+    describe("when the live session swaps the form out before the late settle (login pages render «Sesión iniciada»)", () => {
+      const LIVE = { user: { name: "Laura" }, expires: "2099-01-01T00:00:00.000Z" };
+      const OK = (url: string) => ({ ok: true, error: null, status: 200, url: `http://localhost:3000${url}` });
+
+      async function timeOut(props: Partial<SignInFormProps>) {
+        vi.useFakeTimers();
+        let resolve!: (value: unknown) => void;
+        auth.signIn.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+        const view = renderForm(props);
+        fill();
+        submit();
+        await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+        expect(screen.getByRole("alert")).toHaveTextContent("No pudimos conectarnos.");
+        return { view, resolve };
+      }
+
+      it.each([
+        ["employer", "/empresa/equipo"],
+        ["candidate", "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular"],
+      ] as const)("%s: still continues to the destination the form was given", async (audience, callbackUrl) => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const { view, resolve } = await timeOut({ audience, callbackUrl });
+        view.unmount();
+        await act(async () => { resolve(OK(callbackUrl)); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.getSession).toHaveBeenCalledTimes(1);
+        expect(auth.assign).toHaveBeenCalledExactlyOnceWith(callbackUrl);
+      });
+
+      it("keeps the destination of the submitted attempt, never a value that arrives afterwards", async () => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        view.rerender(<SignInForm audience="employer" callbackUrl="https://evil.example/empresa" socialProviders={[]} />);
+        view.unmount();
+        await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.assign).toHaveBeenCalledExactlyOnceWith("/empresa/equipo");
+      });
+
+      it("does not navigate without a live session", async () => {
+        auth.getSession.mockResolvedValue(null);
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        view.unmount();
+        await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.assign).not.toHaveBeenCalled();
+      });
+
+      it("does not navigate for a superseded attempt", async () => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        auth.signIn.mockReturnValueOnce(new Promise(() => {}));
+        fill();
+        submit();
+        view.unmount();
+        await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+        expect(auth.assign).not.toHaveBeenCalled();
+      });
+
+      it("does not pull the person back after they left the page", async () => {
+        auth.getSession.mockResolvedValue(LIVE);
+        const start = window.location.pathname;
+        const { view, resolve } = await timeOut({ callbackUrl: "/empresa/equipo" });
+        window.history.pushState(null, "", "/empresa/registro");
+        try {
+          view.unmount();
+          await act(async () => { resolve(OK("/empresa/equipo")); await vi.advanceTimersByTimeAsync(0); });
+          expect(auth.assign).not.toHaveBeenCalled();
+        } finally {
+          window.history.pushState(null, "", start);
+        }
+      });
     });
 
     it("does not re-check for a request that answered in time", async () => {
@@ -495,5 +590,38 @@ describe("disabled while the session is loading", () => {
     fill();
     submit();
     expect(auth.signIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("S5: from «Postularme» (candidate returnTo)", () => {
+  const APPLY = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+  const NEXT = (path: string) => `${path}?next=${encodeURIComponent(APPLY)}`;
+  const CALLBACK = NEXT("/candidato/ingresar");
+
+  it("«¿Olvidaste tu contraseña?» keeps the vacancy", () => {
+    renderForm({ audience: "candidate", callbackUrl: CALLBACK, returnTo: APPLY });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", NEXT("/candidato/recuperar"));
+  });
+
+  it("an unconfirmed account goes to verify with the vacancy kept", async () => {
+    auth.signIn.mockResolvedValue({ ok: false, error: "not_confirmed", status: 401, url: null });
+    renderForm({ audience: "candidate", callbackUrl: CALLBACK, returnTo: APPLY });
+    fill("ximena@correo.com");
+    submit();
+    await waitFor(() => expect(auth.assign).toHaveBeenCalledExactlyOnceWith(NEXT("/candidato/verificar")));
+  });
+
+  it.each(["https://evil.example", "//evil.example", "/api/auth/signout", "/candidato/login"])("never carries the unsafe returnTo %j", value => {
+    renderForm({ audience: "candidate", callbackUrl: "/candidato/ingresar", returnTo: value });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/candidato/recuperar");
+  });
+
+  it("employer links ignore a candidate returnTo (employer behavior unchanged)", async () => {
+    auth.signIn.mockResolvedValue({ ok: false, error: "not_confirmed", status: 401, url: null });
+    renderForm({ audience: "employer", callbackUrl: "/empresa/dashboard", returnTo: APPLY });
+    expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", "/empresa/recuperar");
+    fill();
+    submit();
+    await waitFor(() => expect(auth.assign).toHaveBeenCalledExactlyOnceWith("/empresa/verificar"));
   });
 });

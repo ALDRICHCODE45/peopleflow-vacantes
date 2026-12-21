@@ -33,3 +33,7 @@ it("rejects non-ids without fetching and sanitizes exceptions", async () => {
   expect(await getCompanyProfile("../other")).toEqual({ ok: false }); expect(fetch).not.toHaveBeenCalled();
   expect(await getCompanyProfile(id)).toEqual({ ok: false });
 });
+it("decodes a profile whose logo was removed (logo_url: null)", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ id, name: "Equipo", industry_id: "industry", location: null, logo_url: null }), { status: 200 })));
+  expect(await getCompanyProfile(id)).toEqual({ ok: true, company: expect.objectContaining({ id, name: "Equipo", logo_url: null }) });
+});

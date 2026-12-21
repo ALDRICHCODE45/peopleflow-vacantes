@@ -78,9 +78,12 @@ func TestRenderDesignPerTemplate(t *testing.T) {
 				`<td class="pf-t-` + row.tone + `" style="font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;font-weight:600;color:` + row.fill + `;white-space:nowrap">` + row.eyebrow + `</td>`,
 				// 28 px centered title
 				`font-size:28px;line-height:36px;font-weight:700;letter-spacing:-0.01em;color:#1A1626;text-align:center">` + g.heading + `</h1>`,
-				// live-text wordmark linking to the app
-				`<a href="` + testBase + `" style="text-decoration:none;display:inline-block" aria-label="PeopleFlow"><span class="pf-wm-p"`,
-				`>people</span><span class="pf-wm-f"`, `>flow</span></a>`,
+				// logo image linking to the app (S10): absolute PNG URLs from
+				// the base URL, fixed size, «peopleflow» alt text; the dark
+				// variant is hidden by default and from Outlook desktop
+				`<a href="` + testBase + `" style="text-decoration:none;display:inline-block" aria-label="PeopleFlow"><img class="pf-logo-l" src="` + testBase + `/brand/peopleflow-email.png" width="168" height="42" alt="peopleflow" border="0" style="display:block;border:0;outline:none;text-decoration:none;height:auto;width:168px;`,
+				`<!--[if !mso]><!--><img class="pf-logo-d" src="` + testBase + `/brand/peopleflow-email-dark.png" width="168" height="42" alt="peopleflow" border="0" style="display:none;mso-hide:all;`,
+				`color:#F6F2FF"><!--<![endif]--></a></td></tr>`,
 				// legal line with the placeholder address
 				`>PeopleFlow · [Dirección postal de PeopleFlow]</p>`,
 				// preheader = plain body line
@@ -207,7 +210,8 @@ func TestRenderDarkModeCSS(t *testing.T) {
 		`@media (prefers-color-scheme:dark){.pf-bg{background-color:#0C0912 !important}.pf-card{background-color:#15121F !important}`,
 		`.pf-t-danger{color:#FF8482 !important}`,
 		`[data-ogsc] .pf-ink{color:#F6F2FF !important}`,
-		`[data-ogsc] .pf-wm-f{color:#A28CED !important}`,
+		`.pf-logo-l{display:none !important}.pf-logo-d{display:block !important}`,
+		`[data-ogsc] .pf-logo-l{display:none !important}[data-ogsc] .pf-logo-d{display:block !important}`,
 		`[data-ogsb] .pf-card{background-color:#15121F !important}`,
 		`[data-ogsb] .pf-fill-danger{background-color:#FF8482 !important}`,
 		`@media (max-width:620px){`,

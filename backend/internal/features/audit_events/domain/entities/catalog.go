@@ -261,9 +261,9 @@ var catalog = []EventSpec{
 	spec(EventCompanyMemberAdded, CategoryMembers, "member_user_id", "role"),
 	spec(EventCompanyMemberRoleChanged, CategoryMembers, "member_user_id", "from_role", "to_role"),
 	spec(EventCompanyMemberOffboarded, CategoryMembers, "company_id", "user_id", "member_user_id", "reassignment_ids", "ended_assignment_ids", "talent_base_viewer_removed"),
-	spec(EventStakeholderInvitationCreated, CategoryMembers, "invitation_id", "expires_at"),
+	spec(EventStakeholderInvitationCreated, CategoryMembers, "invitation_id", "expires_at", "role"),
 	spec(EventStakeholderInvitationRevoked, CategoryMembers, "invitation_id"),
-	spec(EventStakeholderInvitationAccepted, CategoryMembers, "invitation_id", "member_user_id"),
+	spec(EventStakeholderInvitationAccepted, CategoryMembers, "invitation_id", "member_user_id", "role"),
 	{Type: EventEmployerAccountCreated, Category: CategoryMembers, CompanyScoped: false},
 
 	// audit

@@ -11,7 +11,8 @@ afterEach(() => { cleanup(); push.mockReset(); });
 const live = { scroll: false };
 /** The phone sheet's «Tu perfil» tab: the same fields as the desktop panel, applied by «Ver vacantes». */
 async function openProfile(trigger: string | RegExp = /^Filtros/) {
-  fireEvent.click(screen.getByRole("button", { name: trigger }));
+  // The sticky strip's trigger (S11 adds a phone-only twin in the chips row; jsdom applies no CSS).
+  fireEvent.click(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: trigger }));
   const sheet = within(await screen.findByRole("dialog", { name: "Filtros" }));
   fireEvent.click(sheet.getByRole("tab", { name: /Tu perfil/ }));
   await sheet.findByLabelText("Tus años de experiencia");

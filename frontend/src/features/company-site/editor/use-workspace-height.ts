@@ -20,7 +20,9 @@ export function useWorkspaceHeight(desktop: boolean, shared?: RefObject<HTMLDivE
         const style = getComputedStyle(element);
         return total + (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0) + (parseFloat(style.marginBottom) || 0);
       }, 0);
-      const top = root.getBoundingClientRect().top + window.scrollY;
+      // From md the dashboard card is the scroller, so its offset counts like the window's.
+      const card = root.closest<HTMLElement>("[data-slot$='scroll-area']");
+      const top = root.getBoundingClientRect().top + window.scrollY + (card?.scrollTop ?? 0);
       setHeight(Math.max(0, Math.floor(window.innerHeight - top - bottomInset)));
     };
     const observer = new ResizeObserver(measure);

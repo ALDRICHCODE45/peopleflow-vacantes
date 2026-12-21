@@ -40,6 +40,10 @@ const e2eStack: NonNullable<PlaywrightTestConfig["webServer"]> = [
       PEOPLEFLOW_LOCAL_PREVIEW: "false",
       PEOPLEFLOW_LOCAL_BOOTSTRAP_ENABLED: "false",
       PEOPLEFLOW_SAMPLE_JOBS: "false",
+      // API reads give up after 2 s (default 8 s): the fixture's armed `timeout` failure answers after 3 s
+      // (tests/fixtures/jobs-server.mjs), so the timeout recovery specs see the error state within their 5 s
+      // expectations, while the 300–1000 ms armed delays the pending-state specs use still succeed.
+      PEOPLEFLOW_API_TIMEOUT_MS: "2000",
       NEXTAUTH_URL: E2E_APP_ORIGIN,
       NEXTAUTH_SECRET: "peopleflow-e2e-nextauth-secret-not-a-real-secret",
       COGNITO_CLIENT_ID: "peopleflow-e2e",
@@ -50,6 +54,11 @@ const e2eStack: NonNullable<PlaywrightTestConfig["webServer"]> = [
       AUTH_SOCIAL_GOOGLE: "off",
       AUTH_SOCIAL_MICROSOFT: "off",
       AUTH_SOCIAL_LINKEDIN: "off",
+      // Links to the marketing site (src/lib/marketing-site.ts): a fixed value so a local `.env` cannot change them.
+      NEXT_PUBLIC_MARKETING_SITE_URL: "http://127.0.0.1:4321",
+      // Talento PeopleFlow pages (src/lib/talent-site.ts): pinned so the e2e does not depend on its fallbacks.
+      NEXT_PUBLIC_TALENT_UPLOAD_URL: "https://talento.staging.peopleflow.tech/sube-tu-cv/",
+      NEXT_PUBLIC_TALENT_PANEL_URL: "https://talento.staging.peopleflow.tech/panel/",
     },
     reuseExistingServer,
     // First compile of the login route in dev mode.

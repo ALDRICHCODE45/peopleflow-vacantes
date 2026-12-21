@@ -8,14 +8,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { formatDay, formatTime } from "./format";
+import type { InvitationRole } from "./model";
 
-type Props = { url: string; expiresAt: string; onClose: () => void };
+type Props = { url: string; expiresAt: string; role: InvitationRole; onClose: () => void };
+const WARNINGS: Record<InvitationRole, string> = {
+  stakeholder: "Quien use este enlace verá las métricas de toda la empresa, los documentos de las vacantes y los nombres de candidatos en el detalle auditado.",
+  recruiter: "Quien use este enlace se unirá como reclutador: podrá crear vacantes y verá los candidatos de las vacantes a las que lo asignes.",
+};
 
 /**
  * Shown once, right after the API creates the invitation: the link cannot be read again (the API keeps only a hash).
  * The dialog never closes by itself, and copying reports a refusal instead of pretending it worked.
  */
-export function InviteLinkDialog({ url, expiresAt, onClose }: Props) {
+export function InviteLinkDialog({ url, expiresAt, role, onClose }: Props) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const statusId = React.useId();
   const [copy, setCopy] = React.useState<"idle" | "copied" | "failed">("idle");
@@ -54,7 +59,7 @@ export function InviteLinkDialog({ url, expiresAt, onClose }: Props) {
       </Field>
       <p className="flex gap-2.5 rounded-xl bg-status-review/10 p-3 text-sm text-foreground">
         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-review" />
-        <span>Quien use este enlace verá las métricas de toda la empresa, los documentos de las vacantes y los nombres de candidatos en el detalle auditado.</span>
+        <span>{WARNINGS[role]}</span>
       </p>
       <DialogFooter>
         <Button type="button" className="min-h-10" onClick={onClose}>Listo, ya lo copié</Button>

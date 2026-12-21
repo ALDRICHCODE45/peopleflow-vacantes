@@ -1,0 +1,66 @@
+---
+/**
+ * Theme switch, the same control as the app's (frontend/src/components/theme/theme-toggle.tsx): lucide Sun, Moon and
+ * Monitor (copied verbatim from lucide-react 1.39.0, no dependency), 16 px icons in a 40 px button, CSS picks the icon
+ * from `data-theme-mode` on <html> (system → Monitor, dark → Sun, light → Moon). scripts/theme.ts handles the click,
+ * the label and the circular reveal.
+ */
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={['icon-btn', 'theme-toggle', className]}
+  data-theme-toggle
+  aria-label="Cambiar a modo claro"
+>
+  <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
+  <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>
+  <svg class="icon-system" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg>
+</button>
+
+<script>
+  import { initThemeToggle } from '../scripts/theme';
+
+  initThemeToggle();
+</script>
+
+<style>
+  /* The app's look (board header: outline Button, size-10, rounded-lg, bg-card/40, muted → foreground on hover). */
+  .theme-toggle svg {
+    display: none;
+    width: 16px;
+    height: 16px;
+  }
+
+  /* system → Monitor; explicit dark → Sun; explicit light → Moon (globals.css pf-icon-* rules in the app). */
+  :global([data-theme-mode='system']) .theme-toggle .icon-system,
+  :global([data-theme-mode='dark']) .theme-toggle .icon-sun,
+  :global([data-theme-mode='light']) .theme-toggle .icon-moon {
+    display: block;
+  }
+
+  /* Button's outline variant: hover:bg-muted (light), dark:hover:bg-input/30 (dark). */
+  .theme-toggle:hover {
+    background: var(--muted);
+  }
+
+  :global([data-theme='dark']) .theme-toggle:hover {
+    background: rgb(var(--pf-line) / 0.3);
+  }
+
+  /* Button's press nudge (active:translate-y-px). */
+  .theme-toggle:active {
+    transform: translateY(1px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Button's transition-all (150 ms, Tailwind's default ease). */
+    .theme-toggle {
+      transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+</style>

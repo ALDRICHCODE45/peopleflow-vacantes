@@ -15,8 +15,9 @@ import {
 } from "../../../../features/jobs/url";
 import type { JobsQuery } from "../../../../features/jobs/url";
 
-// The list read is request-scoped: it must run on the Node server on every
-// request with live search params, never prerendered or cached.
+// The list read is request-scoped: it runs on the Node server per request with live search params and is never cached by
+// Next itself. The response is shared at the CDN for 60 s per query string (next.config.ts, odd/tasks/public-board-chrome.md
+// S7), so nothing here may read the viewer: no cookie, header or session.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,13 @@ export default async function VacantesPage({
     query = jobsFirstPageQuery(query);
     result = await queryClient.fetchQuery(listJobsQueryOptions(query));
     notice = "invalid-page";
+  }
+  // A failed read (5xx, timeout, network, unrecognized payload) never answers 200: this response is shared at the CDN for
+  // 60 s (S7), and a 200 error card would replace the good copy. The route error boundary (../error.tsx) shows the retry
+  // and Next answers 500, so the CDN keeps serving the last good list. Only the backend's documented 400 envelope (a bad
+  // filter or page in this very URL) renders its own card in the results.
+  if (!result.ok && !(result.error.kind === "status" && result.error.status === 400 && result.envelope)) {
+    throw new Error("Las vacantes no pudieron cargarse");
   }
   // A page past the end (the list shrank, or a hand-edited link) goes to the last real page.
   const pastEnd = jobsPastEndUrl(result, query);

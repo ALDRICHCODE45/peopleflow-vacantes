@@ -136,7 +136,7 @@ function ImageFieldSlot({ kind, label, description, value, onChange, previewUrl,
     if (!source || !area || blocked || working.current) return;
     working.current = true; setBusy("cropping"); setLocalError(null);
     try {
-      const blob = await cropImage(source.image, area, source.file.type);
+      const blob = await cropImage(source.image, area, source.file.type, kind);
       if (!alive.current) return;
       if (blob.size > MEDIA_MAX_BYTES) throw new Error("La imagen pesa más de 5 MB. Reduce el recorte o elige otra imagen.");
       const file = new File([blob], source.file.name, { type: blob.type });

@@ -38,7 +38,7 @@ fixes; item 5 is a product conversation before AWS/deployment work.
 | U2 | S2 | Vacancy header actions into one ⋯ dropdown | b9ff00b3 |
 | U3 | S3 | Kanban column menu: no explanation, one-line options | a4aa3c61 |
 | U4 | S4 | Diagnose and fix the post-login redirect | 7f0ce75b |
-| U5 | S5 | Onboarding / company verification / embedded auth / social login proposal (discussion) | |
+| U5 | S5 | Onboarding / company verification / embedded auth / social login proposal (discussion) | done (L2): decisions recorded, partner proposals b6ab2f9e; embedded auth shipped 3adeeec4; company verification still with the partners (frontend-backlog) |
 
 ## Log
 

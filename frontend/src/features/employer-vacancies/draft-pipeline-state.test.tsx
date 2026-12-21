@@ -82,7 +82,7 @@ it.each([read.fields.title, null])("renders title %s, badge, empty state and con
   expect(container.querySelector('[data-slot="badge"]')).toHaveAttribute("data-variant", "info");
   expect(container.querySelectorAll("header")).toHaveLength(1);
   expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
-  expect(container.firstElementChild).not.toHaveClass("md:h-[calc(100dvh-1rem)]", "md:overflow-hidden");
+  expect(container.firstElementChild).not.toHaveClass("md:h-full", "md:overflow-hidden");
 });
 it.each([["paused", "Pausada", "review"], ["closed", "Cerrada · proceso en curso", "neutral"]] as const)("uses %s lifecycle in the header", async (publication, label, variant) => {
   const lifecycle = { ...success.seed.lifecycle, publication, process: "active" as const };
@@ -100,12 +100,14 @@ it("published state renders current column cards and hides publish", async () =>
   expect(screen.getByRole("heading", { name: "Prueba actual" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Fuera actual" })).toBeVisible();
   expect(screen.getByText("Activa")).toHaveAttribute("data-dot");
-  expect(screen.getByText("16 oct 2026").closest("p")).toHaveTextContent("Publicada el 16 oct 2026");
+  // The frame shows the seed lifecycle (published 20 oct) until the board reports its live one (16 oct) in a later
+  // render: wait for it instead of reading the first board render (flaky on slower CI runners).
+  expect((await screen.findByText("16 oct 2026")).closest("p")).toHaveTextContent("Publicada el 16 oct 2026");
   expect(screen.getAllByText("Sin candidatos en esta etapa")).toHaveLength(3);
   expect(screen.getByText(/candidatos en el pipeline/)).toHaveTextContent("0 candidatos en el pipeline");
   expect(screen.queryByRole("button", { name: "Publicar vacante" })).not.toBeInTheDocument();
   expect(container.querySelectorAll('[data-pf-published-column]')).toHaveLength(3);
-  expect(container.firstElementChild).toHaveClass("min-h-0", "md:h-[calc(100dvh-1rem)]", "md:flex-none", "md:overflow-hidden");
+  expect(container.firstElementChild).toHaveClass("min-h-0", "md:h-full", "md:flex-none", "md:overflow-hidden");
   const content = container.querySelector('[data-pf-page-content]');
   expect(content).toHaveClass("min-h-0", "flex-1");
   expect(content?.parentElement).toHaveClass("min-h-0", "flex-1");

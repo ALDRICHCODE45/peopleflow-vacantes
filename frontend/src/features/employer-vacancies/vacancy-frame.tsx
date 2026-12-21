@@ -85,7 +85,7 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
   const editable = live !== null && isEditablePublication(live);
   const publicPage = live !== null && hasPublicPage({ status: live, visibility: lifecycle?.visibility });
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", fill && "md:h-[calc(100dvh-1rem)] md:flex-none md:overflow-hidden")} aria-busy={loading}>
+    <div className={cn("flex min-h-0 flex-1 flex-col", fill && "md:h-full md:flex-none md:overflow-hidden")} aria-busy={loading}>
       {/* `title={null}` (not omitted: that reads «Dashboard») leaves only menu, back crumb and theme toggle. */}
       <SiteHeader title={null} parent={{ label: "Vacantes", href: audience === "stakeholder" ? STAKEHOLDER_VACANCIES : "/empresa/vacantes" }} />
       <div className="@container/main flex min-h-0 flex-1 flex-col">

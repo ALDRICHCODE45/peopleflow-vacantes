@@ -55,9 +55,16 @@ func (s *StakeholderInvitationService) clock() time.Time {
 
 // Create issues a single-use invitation for the caller's company. note is the
 // raw optional label: it is normalized by valueobjects.ParseInvitationNote and
-// an invalid one (valueobjects.ErrInvalidInvitationNote) stores nothing.
-func (s *StakeholderInvitationService) Create(ctx context.Context, companyID, actor uuid.UUID, note *string) (IssuedStakeholderInvitation, error) {
+// an invalid one (valueobjects.ErrInvalidInvitationNote) stores nothing. role
+// is the raw optional role the accept grants (nil is stakeholder); anything
+// but "stakeholder" or "recruiter" (valueobjects.ErrInvalidInvitationRole)
+// stores nothing.
+func (s *StakeholderInvitationService) Create(ctx context.Context, companyID, actor uuid.UUID, note, role *string) (IssuedStakeholderInvitation, error) {
 	normalized, err := valueobjects.ParseInvitationNote(note)
+	if err != nil {
+		return IssuedStakeholderInvitation{}, err
+	}
+	granted, err := valueobjects.ParseInvitationRole(role)
 	if err != nil {
 		return IssuedStakeholderInvitation{}, err
 	}
@@ -71,7 +78,7 @@ func (s *StakeholderInvitationService) Create(ctx context.Context, companyID, ac
 		return IssuedStakeholderInvitation{}, err
 	}
 	now := s.clock()
-	inv := entities.StakeholderInvitation{ID: id, CompanyID: companyID, CreatedBy: actor, CreatedAt: now, ExpiresAt: now.Add(StakeholderInvitationTTL), Note: normalized}
+	inv := entities.StakeholderInvitation{ID: id, CompanyID: companyID, CreatedBy: actor, CreatedAt: now, ExpiresAt: now.Add(StakeholderInvitationTTL), Note: normalized, Role: granted}
 	if err := s.repo.Create(ctx, inv, tokenHash(token), StakeholderInvitationPendingLimit); err != nil {
 		return IssuedStakeholderInvitation{}, err
 	}
@@ -89,7 +96,8 @@ func (s *StakeholderInvitationService) Revoke(ctx context.Context, companyID, ac
 	return s.repo.Revoke(ctx, companyID, actor, id, s.clock())
 }
 
-// Accept joins the signed-in employer account as a stakeholder. A candidate
+// Accept joins the signed-in employer account with the invitation's role
+// (stakeholder or recruiter). A candidate
 // account is refused before the token is looked at; a malformed token is
 // as invalid as an unknown one.
 func (s *StakeholderInvitationService) Accept(ctx context.Context, cognitoSub, token string) (entities.StakeholderAcceptance, error) {

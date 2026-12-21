@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Award, BookOpen, Briefcase, ChartNoAxesColumn, Compass, FileUser, Gift, HelpCircle, Images, LayoutGrid, LayoutTemplate, MapPin, MessageSquareQuote, SlidersHorizontal, Users, Video } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyLogoTile } from "@/components/brand/company-logo-tile";
 import { Separator } from "@/components/ui/separator";
 import { SectionEmpty, StateCard } from "@/components/feedback/state-card";
 import { deriveDraftDescriptionPlain } from "@/features/jobs/drafts/rich/plain";
@@ -21,7 +21,7 @@ import { SiteBlockContent, SocialLinks } from "./site-blocks";
 import type { CompanySitePresentationProps } from "./presentation-types";
 import { SitePortalContext } from "./site-portal";
 import { SiteAreaFilterContext, type SiteAreaFilter } from "./site-area-filter";
-import { deriveSiteAreas } from "./site-areas";
+import { siteAreaCards } from "./site-areas";
 import { scrimColor, sectionAlign, sectionInnerClass, sectionSurface } from "./section-style";
 import { SectionAlignContext, SiteEditingContext } from "./site-heading";
 import { mediaUrl } from "./media";
@@ -29,12 +29,13 @@ import { EditorPlaceholderContext, hasDraftContent } from "./editor-placeholder"
 import { usePrefersReducedMotion } from "./use-reduced-motion";
 import styles from "./site-theme.module.css";
 import editorStyles from "./editor-affordances.module.css";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 const anchor = (block: SiteBlock | SiteBlockV2) => `bloque-${block.id}`;
 const blockIcons = { hero: LayoutTemplate, story: BookOpen, values: Compass, benefits: Gift, stats: ChartNoAxesColumn, process: SlidersHorizontal, gallery: Images, testimonials: MessageSquareQuote, video: Video, offices: MapPin, jobs: Briefcase, faq: HelpCircle, closing: LayoutTemplate, team: Users, logos: Award, areas: LayoutGrid, talent_cta: FileUser };
 const blankDescriptions: Partial<Record<SiteBlockV2["type"], string>> = {
   story: "Cuenta cómo empezó tu empresa y qué la mueve.",
-  areas: "Las áreas salen de tus vacantes publicadas que tienen un área profesional.",
+  areas: "Las áreas salen de tus vacantes publicadas que tienen un área profesional, o las ingresas tú.",
 };
 /** Only for a section with nothing typed yet (anything typed renders as on the page, see
  * ItemsSlot). Named by the section type, never by what the person wrote. */
@@ -44,9 +45,10 @@ function BlankSection({ block, onComplete }: { block: SiteBlockV2; onComplete?: 
   return <div data-editor-placeholder="blank"><SectionEmpty icon={blockIcons[block.type]} tone="info" title={<span id={`${anchor(block)}-title`}>{title} todavía no tiene contenido</span>} description={`${description} Completa esta sección para verla en tu sitio.`} primaryAction={onComplete ? { label: "Completar sección", onClick: onComplete } : undefined} /></div>;
 }
 /** Preview clicks select their section. Buttons (carousel arrows, FAQ, pause, area cards) keep
- * working and select it too; the editor's own «Completar sección» acts alone. Links never
- * navigate (the preview frame holds them). */
+ * working and select it too; the editor's own «Completar sección» acts alone. Company links never
+ * navigate (the preview frame holds them); the editor's own links (`target="_top"`) leave the editor. */
 function selectOnClick(event: React.MouseEvent, select: () => void) {
+  if ((event.target as Element | null)?.closest?.("[data-editor-placeholder] a[target='_top']")) return;
   const control = (event.target as Element | null)?.closest?.("button");
   if (control && event.currentTarget.contains(control)) {
     if (!control.closest("[data-editor-placeholder]")) select();
@@ -62,7 +64,8 @@ export function toSiteBlockV2(block: SiteBlock | SiteBlockV2): SiteBlockV2 {
   return { ...block, style: { ...DEFAULT_SECTION_STYLE } } as SiteBlockV2;
 }
 /** Draft preview and public read share honest omission; no invented content. Areas
- * derive from the published vacancies, so they need `jobs`. */
+ * from the vacancies derive from the published jobs, so they need `jobs`; manual ones show
+ * as soon as there is one. */
 export function hasSiteBlockContent(input: SiteBlock | SiteBlockV2, jobs: readonly PublicJobItem[] = []): boolean {
   const block = toSiteBlockV2(input);
   switch (block.type) {
@@ -77,7 +80,7 @@ export function hasSiteBlockContent(input: SiteBlock | SiteBlockV2, jobs: readon
     case "faq": return block.content.items.some(item => item.question && item.answer);
     case "team": return block.content.items.some(item => item.consent && item.name);
     case "logos": return block.content.items.some(item => item.name && item.image);
-    case "areas": return deriveSiteAreas(jobs).length > 0;
+    case "areas": return siteAreaCards(block.content, jobs).length > 0;
     case "talent_cta": return Boolean(block.content.title);
     default: return block.content.items.some(item => item.title);
   }
@@ -121,7 +124,7 @@ export function heroSecondaryHref(hero: Extract<SiteBlockV2, { type: "hero" }>, 
 
 /** No reads, server imports or alternate rendering tree: the editor uses this exact page.
  * Editor affordances are opt-in; without onSelectBlock public markup is unchanged. */
-export function CompanySitePresentation({ site, company, jobs, jobsAvailable = true, officeLabels, selectedBlockId, onSelectBlock, onCompleteBlock, dragPreview = null }: CompanySitePresentationProps & { dragPreview?: DragPreview }) {
+export function CompanySitePresentation({ site, company, jobs, jobsAvailable = true, officeLabels, selectedBlockId, onSelectBlock, onCompleteBlock, onUseManualAreas, onAddArea, dragPreview = null }: CompanySitePresentationProps & { dragPreview?: DragPreview }) {
   const previewContainer = useContext(SitePortalContext);
   const [portalRoot, setPortalRoot] = useState<HTMLDivElement | null>(null);
   const [previewRoot, setPreviewRoot] = useState<HTMLDivElement | null>(null);
@@ -155,8 +158,10 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
   return <SitePortalContext value={previewContainer === undefined ? portalRoot : previewRoot}><SiteEditingContext value={Boolean(onSelectBlock)}><SiteAreaFilterContext value={areaFilter}><div ref={setPortalRoot} {...themeProps}>
     <Link href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:rounded-xl focus:bg-background focus:px-4 focus:py-3 focus:text-foreground focus:outline-2 focus:outline-ring">Saltar al contenido</Link>
     <header className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-6 sm:px-10 lg:px-16">
-      <div className="flex min-w-0 shrink-0 items-center gap-3"><Avatar className="size-10"><AvatarImage src={company.logo_url ?? undefined} alt={`Logo de ${company.name}`} /><AvatarFallback>{company.name.slice(0, 1)}</AvatarFallback></Avatar><p className="max-w-[16ch] text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{company.name}</p></div>
-      <div className="flex min-w-0 items-center justify-end gap-2">
+      {/* Below xl only ☰ and share sit on the right and never shrink; the brand gives way instead: the name wraps to two
+          lines (clamped visually, full name in the text and the tooltip), so it never runs under the menu. */}
+      <div className="flex min-w-0 items-center gap-3 xl:shrink-0"><CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="header" shape="auto" className="max-sm:max-w-24" /><p title={company.name} className="line-clamp-2 max-w-[16ch] min-w-0 text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{company.name}</p></div>
+      <div className="flex min-w-0 items-center justify-end gap-2 max-xl:shrink-0">
         <SiteNavigation blocks={blocks} companyName={company.name} />
         {/* Only the live page is shareable: the editor preview has no public URL. */}
         {!onSelectBlock && previewContainer === undefined && <ShareMenu title={`Trabaja en ${company.name}`} intro="Conoce esta empresa" label="Compartir sitio de empleo" iconOnly />}
@@ -181,7 +186,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
         <div data-scrim="" className="absolute inset-0" style={{ backgroundColor: scrimColor(block.style.overlay) }} />
       </div>}
       {onSelectBlock && selectedBlockId === block.id && <Badge data-editor-label="" className={editorStyles.label}>{BLOCK_LIBRARY_V2[block.type].label}</Badge>}
-      <SectionAlignContext value={sectionAlign(block)}><EditorPlaceholderContext value={onSelectBlock ? { block, icon: blockIcons[block.type], onComplete: () => (onCompleteBlock ?? onSelectBlock)(block.id) } : null}><div className={sectionInnerClass(block.style.spacing)}>{!hasSiteBlockContent(block, jobs) && !(onSelectBlock && hasDraftContent(block)) ? <BlankSection block={block} onComplete={onSelectBlock ? () => (onCompleteBlock ?? onSelectBlock)(block.id) : undefined} /> : block.type === "jobs" && !jobsAvailable ? <StateCard icon={Briefcase} tone="error" title={<span id={`${anchor(block)}-title`}>No pudimos cargar las vacantes</span>} description="La vista previa de las vacantes no está disponible. El contenido del sitio no cambió." /> : <SiteBlockContent block={block} company={company} jobs={jobs} offices={officeLabels} jobsHref={jobsHref} secondaryHref={block.type === "hero" ? heroSecondaryHref(block, blocks) : undefined} />}</div></EditorPlaceholderContext></SectionAlignContext>
+      <SectionAlignContext value={sectionAlign(block)}><EditorPlaceholderContext value={onSelectBlock ? { block, icon: blockIcons[block.type], onComplete: () => (onCompleteBlock ?? onSelectBlock)(block.id), ...(onUseManualAreas && block.type === "areas" ? { onUseManualAreas: () => onUseManualAreas(block.id) } : {}), ...(onAddArea && block.type === "areas" ? { onAddArea: () => onAddArea(block.id) } : {}) } : null}><div className={sectionInnerClass(block.style.spacing)}>{!hasSiteBlockContent(block, jobs) && !(onSelectBlock && hasDraftContent(block)) ? <BlankSection block={block} onComplete={onSelectBlock ? () => (onCompleteBlock ?? onSelectBlock)(block.id) : undefined} /> : block.type === "jobs" && !jobsAvailable ? <StateCard icon={Briefcase} tone="error" title={<span id={`${anchor(block)}-title`}>No pudimos cargar las vacantes</span>} description="La vista previa de las vacantes no está disponible. El contenido del sitio no cambió." /> : <SiteBlockContent block={block} company={company} jobs={jobs} offices={officeLabels} jobsHref={jobsHref} secondaryHref={block.type === "hero" ? heroSecondaryHref(block, blocks) : undefined} />}</div></EditorPlaceholderContext></SectionAlignContext>
     </section></Fragment>;
     })}
     {drop === "" && <DropLine id={dragPreview!.activeId} />}
@@ -190,7 +195,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
     <footer className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-8 sm:px-10 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-16">
       <div className="flex flex-col gap-2"><p className="text-lg font-semibold">{company.name}</p>{company.description && <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{company.description}</p>}</div>
       <SocialLinks company={company} />
-      <p className="w-full basis-full text-xs text-muted-foreground">Impulsado por <Link href="/" aria-label="PeopleFlow para empresas" className="inline-flex min-h-10 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">PeopleFlow</Link></p>
+      <p className="w-full basis-full text-xs text-muted-foreground">Impulsado por <Link href={MARKETING_SITE_URL} aria-label="PeopleFlow para empresas" className="inline-flex min-h-10 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">PeopleFlow</Link></p>
     </footer>
   </div>
     {/* The preview viewport is a body sibling, not a descendant of the page.

@@ -254,6 +254,9 @@ func newRouter(d routerDeps) chi.Router {
 		r.Get("/v2/me/company/site", d.siteHandler.Get)
 		r.Put("/v2/me/company/site/draft", d.siteHandler.Put)
 		r.Post("/v2/me/company/site/media", d.siteHandler.UploadMedia)
+		// Direct hero video upload (browser → S3 presigned PUT): issue, then complete.
+		r.Post("/v2/me/company/site/media/uploads", d.siteHandler.IssueUpload)
+		r.Post("/v2/me/company/site/media/uploads/{id}/complete", d.siteHandler.CompleteUpload)
 		r.Get("/v2/me/company/site/slug-availability", d.siteHandler.SlugAvailability)
 	})
 
@@ -266,6 +269,13 @@ func newRouter(d routerDeps) chi.Router {
 	r.Group(func(r chi.Router) {
 		r.Use(identityhttp.NoStore, d.requireAuth, d.requireOwner)
 		r.Put("/v2/me/company/talent-base-visibility", d.talentBaseHandler.Put)
+	})
+	// Company logo (odd/tasks/company-logo-upload.md S5-S6): owner only, NoStore
+	// before the gates so their rejections are uncacheable too.
+	r.Group(func(r chi.Router) {
+		r.Use(identityhttp.NoStore, d.requireAuth, d.requireOwner)
+		r.Put("/v2/me/company/logo", companyHandlers.PutLogo)
+		r.Delete("/v2/me/company/logo", companyHandlers.DeleteLogo)
 	})
 
 	// Audit screen (audit-log-v1 §8): owner only, every response uncacheable,

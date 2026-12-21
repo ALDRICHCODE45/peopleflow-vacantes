@@ -11,6 +11,15 @@ it.each(["success", "error", "warning", "info"] as const)("renders persistent %s
   expect(screen.getByRole("status")).toHaveTextContent("Guardado · versión 2");
   expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
 });
+it("keeps the icon on the first line of a wrapped text instead of alone on its own line", () => {
+  const { container } = render(<ActionStatus id="result" tone="success" text="Logo guardado. Ya puedes publicar tu sitio de empleo." action={<a href="/x">Ir</a>} />);
+  const icon = container.querySelector("svg")!;
+  const lead = icon.parentElement!;
+  expect(lead).not.toBe(screen.getByRole("status"));
+  expect(lead).toHaveClass("flex", "items-start", "min-w-0");
+  expect(lead).toHaveTextContent("Logo guardado. Ya puedes publicar tu sitio de empleo.");
+  expect(lead).not.toHaveTextContent("Ir");
+});
 it("retains a real action outside the toast", () => {
   render(<ActionStatus id="result" tone="error" text="No se guardó · ver aviso" action={<Button className="min-h-10">Reintentar</Button>} />);
   expect(screen.getByRole("button", {name:"Reintentar"})).toHaveClass("min-h-10");

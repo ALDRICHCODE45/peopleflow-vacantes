@@ -9,6 +9,13 @@ export const VERIFY_EYEBROW: Record<SignInAudience, { signUp: string; unverified
   employer: { signUp: "Registro de empresa · Paso 2 de 3", unverified: "Verificar cuenta" },
   candidate: { signUp: "Crear perfil", unverified: "Verificar cuenta" },
 };
+/** S5: the candidate came from «Postularme»; names the vacancy when the page could look it up. */
+export function verifyApplyEyebrow(title: string | null | undefined): string {
+  const name = title?.trim();
+  return name ? `Último paso para postularte a ${name}` : "Último paso para postularte";
+}
+/** S6f: after signing up from an invitation link there are no company steps; same eyebrow as that sign-up. */
+export const VERIFY_INVITEE_EYEBROW = "Acceso empresas";
 
 export const CODE_HINT = "Revisa también tu carpeta de spam. El código vence en 24 horas.";
 export const RESEND_LEAD = "¿No te llegó?";

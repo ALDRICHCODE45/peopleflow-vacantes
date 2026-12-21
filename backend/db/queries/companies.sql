@@ -163,3 +163,32 @@ WITH upd AS (
     RETURNING id
 )
 SELECT (SELECT count(*) FROM upd) AS deleted_count;
+
+-- name: LockCompanyLogo :one
+-- Company logo (odd/tasks/company-logo-upload.md S5-S6): locks the live company
+-- row for PUT/DELETE /v2/me/company/logo and reads the current logo pair, so an
+-- unchanged request writes nothing (idempotent) and concurrent writers queue.
+-- 0 rows (tombstoned or unknown) → ErrCompanyNotFound.
+SELECT logo_media_id, logo_url, updated_at FROM companies
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: IsCompanyLogoMedia :one
+-- True only for a site media of kind `logo` owned by the company. Unknown,
+-- foreign and other-kind ids are indistinguishable (400 media_id invalid).
+SELECT EXISTS (
+    SELECT 1 FROM company_site_media
+    WHERE id = sqlc.arg('media_id')::uuid
+      AND company_id = sqlc.arg('company_id')::uuid
+      AND kind = 'logo'
+) AS is_logo;
+
+-- name: SetCompanyLogo :one
+-- Writes logo_media_id and logo_url in one UPDATE (both NULL clears the logo)
+-- and returns the new updated_at, the editor's next CAS token.
+UPDATE companies
+SET logo_media_id = sqlc.narg('logo_media_id')::uuid,
+    logo_url      = sqlc.narg('logo_url')::text,
+    updated_at    = clock_timestamp()
+WHERE id = sqlc.arg('company_id')::uuid AND deleted_at IS NULL
+RETURNING updated_at;

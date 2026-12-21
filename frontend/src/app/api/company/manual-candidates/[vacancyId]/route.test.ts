@@ -1,13 +1,15 @@
 // @vitest-environment node
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/company/manual-candidates/[vacancyId]/route";
 import { getActionAccessToken } from "@/lib/auth/action-session";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 import { item, board, id } from "@/features/pipeline-movement/test-fixtures";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn() }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "https://api.example.test", apiTimeoutMs: 5000 } }));
 const fetcher = vi.fn();
 beforeEach(() => { vi.resetAllMocks(); vi.stubGlobal("fetch", fetcher); vi.mocked(getActionAccessToken).mockResolvedValue("server-token"); });
+afterEach(() => vi.unstubAllEnvs());
 const context = { params: Promise.resolve({ vacancyId: id(9) }) };
 function request(extra = false) {
  const body = new FormData(); body.append("data", JSON.stringify({ stage_id: id(1), existing: { kind: "manual", id: id(11) }, confirmed_distinct: false, candidate: null }));
@@ -49,3 +51,10 @@ it("cuts an oversized streamed body without relying on Content-Length", async ()
  expect((await POST(req, context)).status).toBe(413); expect(fetcher).not.toHaveBeenCalled();
 });
 it("rejects cross-site requests before authentication", async () => { const req = request(); req.headers.set("origin", "https://evil.test"); expect((await POST(req, context)).status).toBe(403); expect(getActionAccessToken).not.toHaveBeenCalled(); });
+it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+ stubPublicOrigin();
+ const original = request();
+ const req = new Request(`${INTERNAL_URL}/api/company/manual-candidates/${id(9)}`, { method: "POST", body: await original.arrayBuffer(), headers: original.headers });
+ req.headers.set("origin", PUBLIC_ORIGIN);
+ expect((await POST(req, context)).status).not.toBe(403); expect(getActionAccessToken).toHaveBeenCalled();
+});

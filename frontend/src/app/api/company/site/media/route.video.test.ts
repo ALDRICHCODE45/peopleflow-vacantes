@@ -4,6 +4,7 @@ vi.mock("@/features/company-site/sections-v2", () => ({ SECTIONS_V2_ENABLED: tru
 vi.mock("@/lib/auth/action-session", () => ({ getActionAccessToken: vi.fn().mockResolvedValue("server-token") }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080", apiTimeoutMs: 50 } }));
 import { POST } from "@/app/api/company/site/media/route";
+import { INTERNAL_URL, PUBLIC_ORIGIN, stubPublicOrigin } from "@/lib/http/same-origin.fixture";
 
 const MB = 1024 * 1024;
 const id = "12345678-1234-4123-8123-123456789abc";
@@ -15,7 +16,7 @@ const stream = (size: number, chunk = MB) => new ReadableStream<Uint8Array>({
   start(controller) { for (let sent = 0; sent < size; sent += chunk) controller.enqueue(new Uint8Array(Math.min(chunk, size - sent))); controller.close(); },
 });
 beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async (request: Request) => { await request.arrayBuffer(); return Response.json(created, { status: 201 }); })); });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("streams a raw MP4 to the backend as multipart kind=hero_video + file", async () => {
   let sent: FormData | undefined;
@@ -57,6 +58,11 @@ it.each(["video/quicktime", "video/webm", "image/png", "application/octet-stream
   expect((await POST(video(undefined, { "content-type": type }))).status).toBe(415);
   expect(fetch).not.toHaveBeenCalled();
 });
+it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
+  stubPublicOrigin();
+  expect((await POST(video(undefined, { origin: PUBLIC_ORIGIN }, `${INTERNAL_URL}/api/company/site/media?kind=hero_video`))).status).toBe(201);
+});
+
 it("refuses a cross-site request and an empty body", async () => {
   expect((await POST(video(undefined, { origin: "https://evil.example" }))).status).toBe(403);
   expect((await POST(video(new Uint8Array(0), { "content-length": "0" }))).status).toBe(400);

@@ -170,3 +170,34 @@ describe("EmployerShell shared employer frame", () => {
     expect(sidebar()).toHaveAttribute("data-state", "expanded");
   });
 });
+
+// The card frame, as in the candidate panel: from md the inset is a viewport-tall card
+// whose four corners stay visible and only the content region scrolls inside it.
+// Below md nothing changes: the document keeps its normal scroll.
+describe("EmployerShell scroll card", () => {
+  const scrollArea = () => document.querySelector("[data-slot='employer-scroll-area']") as HTMLElement;
+  const baseTokens = (el: Element) => el.className.split(/\s+/).filter((token) => !token.includes(":"));
+
+  it("sizes the content region to the card from md and keeps the shared inset untouched", async () => {
+    renderShell();
+    const inset = document.querySelector("[data-slot='sidebar-inset']") as HTMLElement;
+    await waitFor(() => expect(scrollArea()).not.toBeNull());
+    expect(inset.className).not.toMatch(/md:h-|overflow-y|overflow-hidden/);
+    expect(scrollArea().parentElement).toBe(inset);
+    expect(scrollArea()).toHaveClass("flex", "flex-1", "flex-col", "md:h-[calc(100dvh-1.5rem-var(--header-height))]", "md:flex-none", "md:min-h-0", "md:overflow-y-auto", "md:overscroll-contain", "md:mt-(--header-height)", "md:rounded-b-3xl");
+    expect(scrollArea()).toHaveTextContent("contenido de la ruta");
+    for (const el of [inset, scrollArea()]) {
+      expect(baseTokens(el).filter((token) => /^(h-|overflow-y|overscroll|mt-)/.test(token))).toEqual([]);
+    }
+  });
+
+  it("renders the same card region as the candidate shell, under its own slot", async () => {
+    renderShell();
+    await waitFor(() => expect(scrollArea()).not.toBeNull());
+    const employer = scrollArea().className;
+    cleanup();
+    render(<CandidateShell><p>contenido</p></CandidateShell>);
+    await waitFor(() => expect(document.querySelector("[data-slot='candidate-scroll-area']")).not.toBeNull());
+    expect(document.querySelector("[data-slot='candidate-scroll-area']")!.className).toBe(employer);
+  });
+});

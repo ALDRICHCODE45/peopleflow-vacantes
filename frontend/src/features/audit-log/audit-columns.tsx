@@ -37,7 +37,7 @@ function Who({ actor, eventType }: { actor: AuditEvent["actor"]; eventType: stri
 
 function Action({ event }: { event: AuditEvent }) {
   return <div className="flex min-w-0 flex-col gap-1">
-    <Clamp text={eventLabel(event.event_type)} className="text-sm font-medium text-foreground" />
+    <Clamp text={eventLabel(event.event_type, event.metadata)} className="text-sm font-medium text-foreground" />
     {!isKnownEventType(event.event_type) && <Clamp text={event.event_type} className="font-mono text-xs text-muted-foreground" />}
   </div>;
 }

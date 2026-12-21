@@ -1,0 +1,44 @@
+---
+/** Temporary section slot (T6a). T6b replaces each one with the artboard section that carries the same id. */
+interface Props {
+  id: string;
+  title: string;
+  note: string;
+}
+
+const { id, title, note } = Astro.props;
+---
+
+<section class="placeholder" id={id} aria-labelledby={`${id}-title`} data-placeholder>
+  <div class="container">
+    <div class="frame">
+      <h2 id={`${id}-title`}>{title}</h2>
+      <p>{note}</p>
+      <slot />
+    </div>
+  </div>
+</section>
+
+<style>
+  .placeholder {
+    padding: 48px 0;
+  }
+
+  .frame {
+    padding: 40px 32px;
+    border: 1px dashed rgb(var(--pf-line));
+    border-radius: var(--r-3xl);
+    color: rgb(var(--pf-muted));
+  }
+
+  h2 {
+    font: 650 26px/1.15 var(--font-display);
+    letter-spacing: -0.025em;
+    color: rgb(var(--pf-ink));
+  }
+
+  p {
+    margin-top: 8px;
+    font-size: 15px;
+  }
+</style>

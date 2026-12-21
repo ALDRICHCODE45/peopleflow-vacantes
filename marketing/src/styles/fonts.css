@@ -1,0 +1,20 @@
+/*
+ * Geist and Geist Mono, variable, self-hosted (SIL OFL 1.1, see src/assets/fonts/Geist-OFL.txt).
+ * Same files as the app (feat/geist-typography: frontend/src/app/fonts/). Vite fingerprints the URLs, so CloudFront
+ * can cache /_astro/* as immutable. Only Geist is preloaded (BaseLayout); Geist Mono downloads where it renders.
+ */
+@font-face {
+  font-family: 'Geist';
+  src: url('../assets/fonts/geist-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../assets/fonts/geist-mono-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

@@ -53,7 +53,7 @@ func TestStakeholderInvitations_NoteIsStoredAndReturned(t *testing.T) {
 		if r.status != http.StatusCreated {
 			t.Fatalf("%s: %d %s", tc.body, r.status, r.body)
 		}
-		body := orgCandidateKeys(t, draftFlowObject(t, r.body), "id", "url_token", "expires_at", "created_at", "note")
+		body := orgCandidateKeys(t, draftFlowObject(t, r.body), "id", "url_token", "expires_at", "created_at", "note", "role")
 		if body["note"] != tc.want {
 			t.Fatalf("%s: note %v, want %v", tc.body, body["note"], tc.want)
 		}
@@ -74,7 +74,7 @@ func TestStakeholderInvitations_NoteIsStoredAndReturned(t *testing.T) {
 		t.Fatalf("items %d", len(items))
 	}
 	for _, raw := range items {
-		item := orgCandidateKeys(t, raw, "id", "created_at", "created_by", "expires_at", "note")
+		item := orgCandidateKeys(t, raw, "id", "created_at", "created_by", "expires_at", "note", "role")
 		want, ok := notes[draftFlowUUID(t, item["id"].(string))]
 		if !ok || item["note"] != want || item["created_by"] != ownerID.String() {
 			t.Fatalf("item %v, want note %v", item, want)
@@ -88,7 +88,7 @@ func TestStakeholderInvitations_NoteIsStoredAndReturned(t *testing.T) {
 	}
 	for _, row := range rows {
 		assertAuditRow(t, row, wantAuditRow{actor: ownerID, eventType: "StakeholderInvitationCreated", entityType: "stakeholder_invitation", entityID: row.EntityID, company: company.companyID,
-			metadata: map[string]any{"invitation_id": row.EntityID.String(), "expires_at": row.Metadata["expires_at"]}})
+			metadata: map[string]any{"invitation_id": row.EntityID.String(), "expires_at": row.Metadata["expires_at"], "role": "stakeholder"}})
 	}
 	if n := draftFlowCount(t, h.pool, `SELECT count(*) FROM audit_events WHERE company_id=$1 AND (metadata::text LIKE '%Consejo%' OR metadata::text LIKE '%Para Ana%' OR metadata ? 'note')`, company.companyID); n != 0 {
 		t.Fatalf("audit metadata carries the note in %d rows", n)

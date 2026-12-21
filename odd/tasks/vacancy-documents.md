@@ -42,14 +42,14 @@ slices P1–P8) and rules DOC-1…DOC-9 / REP-13 in `docs/recruitment-business-r
 
 | ID | Specs | Task | Commit |
 | --- | --- | --- | --- |
-| T1 | — | Re-sync `design/system.md` (stale vs `frontend/src/app/globals.css`) | |
-| T2 | S1–S6 | Design directions `design/vacancy-documents/` (vacancy and placement together) | |
-| T2b | S8, S9 | Iterate: 03 with the candidate filter + new artboard for the tabbed pipeline header with more room | |
+| T1 | — | Re-sync `design/system.md` (stale vs `frontend/src/app/globals.css`) | done (L2): `2ebcd075` |
+| T2 | S1–S6 | Design directions `design/vacancy-documents/` (vacancy and placement together) | done (L2, L3): `2ebcd075` |
+| T2b | S8, S9 | Iterate: 03 with the candidate filter + new artboard for the tabbed pipeline header with more room | done (L4, L6): `e89f7432` |
 | T3a | S9 | Vacancy tabs Pipeline / Documentos / Configuración and the pipeline header with more room (artboard 04) | `8d69983b`, `2c4abed6` (column hint) |
 | T3b | S1–S7 | Documents data layer: schemas, BFF upload/download routes, actions (list, overview, upload, replace, delete, link, unlink); audit ANNEX 70 → 75 | `8a9946f4` |
 | T3c | S1–S6, S8, S10 | Documentos tab UI from artboard 03 (table, filters, upload, versions, delete, links) | `fc0aed25`, `71453858` |
 | T3d | S11, S12 | Stakeholder: «Vacantes» list and read-only Documentos tab | `db04d41b`, `2c4abed6` (single read) |
-| T3e | S1–S12 | Browser check, full suite, merge to main | |
+| T3e | S1–S12 | Browser check, full suite, merge to main | done: browser checks L11 (fixes `b86a6320`, `f23719d3`), merged `af244292` (backend `b8964e32`); the full-suite run is not recorded in this doc |
 
 ## Log
 

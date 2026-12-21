@@ -90,13 +90,21 @@ module "ses" {
 locals {
   # NOTIFICATIONS_MAILER=log until enable_ses_sending; then ses in this region
   # with the configuration set (bounce/complaint events → SNS).
-  notifications_mailer_environment = var.enable_ses_sending ? tomap({
-    NOTIFICATIONS_MAILER                = "ses"
-    NOTIFICATIONS_SES_REGION            = var.aws_region
-    NOTIFICATIONS_SES_CONFIGURATION_SET = module.ses.configuration_set_name
-    }) : tomap({
-    NOTIFICATIONS_MAILER = "log"
-  })
+  notifications_mailer_environment = merge(
+    var.enable_ses_sending ? tomap({
+      NOTIFICATIONS_MAILER                = "ses"
+      NOTIFICATIONS_SES_REGION            = var.aws_region
+      NOTIFICATIONS_SES_CONFIGURATION_SET = module.ses.configuration_set_name
+      # Per API task; keep tasks x rate under the account's SES max send rate.
+      NOTIFICATIONS_EMAIL_MAX_PER_SECOND = tostring(var.notifications_email_max_per_second)
+      }) : tomap({
+      NOTIFICATIONS_MAILER = "log"
+    }),
+    # Legal footer line of every email; empty keeps the backend placeholder.
+    var.notifications_email_postal_address != "" ? tomap({
+      NOTIFICATIONS_EMAIL_POSTAL_ADDRESS = var.notifications_email_postal_address
+    }) : tomap({}),
+  )
 }
 
 # --- Storage -----------------------------------------------------------------
@@ -111,6 +119,24 @@ module "bucket_site_media" {
   source = "../../modules/s3-bucket"
 
   name = "${local.name}-site-media-${local.account_id}"
+
+  # Hero videos and images go browser → S3 with a presigned PUT (Amplify caps request
+  # bodies; backend/docs/site-media.md «Direct uploads»). Only the app origin
+  # may PUT; the signature still fixes key, Content-Type and Content-Length.
+  cors_rules = [{
+    allowed_origins = [local.app_url]
+    allowed_methods = ["PUT"]
+    allowed_headers = ["content-type"]
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3000
+  }]
+
+  # Uploaded but never completed objects (on completion the API stores the
+  # validated bytes under a media key and deletes the pending object).
+  expiring_prefixes = [{
+    prefix = "pending/"
+    days   = 1
+  }]
 }
 
 module "bucket_documents" {
@@ -150,6 +176,71 @@ module "cognito" {
   name          = local.name
   domain_prefix = var.cognito_domain_prefix
   app_url       = local.app_url
+
+  # Custom OAuth domain auth.<domain> (cognito_custom_domain_enabled). The name
+  # goes through the parent A record so Cognito sees it before creating the
+  # domain; the wildcard certificate is in us-east-1 (aws_region).
+  custom_domain                 = var.cognito_custom_domain_enabled ? "auth.${aws_route53_record.cognito_parent_a[0].name}" : ""
+  custom_domain_certificate_arn = var.cognito_custom_domain_enabled ? module.dns.certificate_arn : ""
+
+  # Verification and password-reset emails through SES (cognito_email_via_ses).
+  ses_identity_arn      = var.cognito_email_via_ses ? module.ses.identity_arn : ""
+  email_from            = "PeopleFlow <no-reply@${var.domain_name}>"
+  ses_configuration_set = module.ses.configuration_set_name
+
+  # Per-event branded emails (cognito_custom_message_enabled, custom_message.tf).
+  # Through the permission (not the module) so the trigger is attached only
+  # after Cognito may invoke the function (custom_message.tf).
+  custom_message_lambda_arn = var.cognito_custom_message_enabled ? aws_lambda_permission.cognito_custom_message[0].function_name : ""
+
+  # Social account linking (cognito_pre_sign_up_enabled, pre_sign_up.tf), also
+  # through the permission so the trigger is attached only once invocable.
+  pre_sign_up_lambda_arn = var.cognito_pre_sign_up_enabled ? aws_lambda_permission.cognito_pre_sign_up[0].function_name : ""
+}
+
+# Apex A record of domain_name. Two jobs, one record (keep the address: the
+# Cognito domain reads its name, and moving it would delete and recreate it):
+# - Cognito validates that the parent domain of a custom domain (auth.<domain>)
+#   has an A record (an SOA record is not enough); any value works. Keep an A
+#   record here as long as cognito_custom_domain_enabled is true.
+# - With marketing_site_enabled and marketing_site_dns_enabled it is the alias
+#   to the marketing site's CloudFront distribution (marketing_site.tf, which
+#   also adds the AAAA). Otherwise it is a TEST-NET-2 placeholder (RFC 5737).
+# Never let it disappear while cognito_custom_domain_enabled is true.
+# Switching between the two is an in-place update (one atomic Route 53 change
+# batch), so the apex never stops resolving and Cognito keeps working.
+resource "aws_route53_record" "cognito_parent_a" {
+  count = var.cognito_custom_domain_enabled || local.marketing_site_dns ? 1 : 0
+
+  zone_id = module.dns.zone_id
+  name    = var.domain_name
+  type    = "A"
+  ttl     = local.marketing_site_dns ? null : 300
+  records = local.marketing_site_dns ? null : ["198.51.100.1"]
+
+  dynamic "alias" {
+    for_each = local.marketing_site_dns ? [module.marketing_site[0]] : []
+
+    content {
+      name                   = alias.value.distribution_domain_name
+      zone_id                = alias.value.distribution_hosted_zone_id
+      evaluate_target_health = false
+    }
+  }
+}
+
+resource "aws_route53_record" "cognito_auth" {
+  count = var.cognito_custom_domain_enabled ? 1 : 0
+
+  zone_id = module.dns.zone_id
+  name    = "auth.${var.domain_name}"
+  type    = "A"
+
+  alias {
+    name                   = module.cognito.custom_domain_alias_target.name
+    zone_id                = module.cognito.custom_domain_alias_target.zone_id
+    evaluate_target_health = false
+  }
 }
 
 # --- Load balancer -----------------------------------------------------------
@@ -290,7 +381,16 @@ locals {
     NEXTAUTH_URL             = local.app_url
     COGNITO_CLIENT_ID        = module.cognito.web_client_id
     COGNITO_ISSUER           = module.cognito.issuer
-    COGNITO_DOMAIN           = module.cognito.hosted_domain_url
+    COGNITO_DOMAIN           = module.cognito.oauth_domain_url
+    # Build-time (inlined in client bundles): «Volver al inicio» and brand links
+    # go to the marketing site; empty falls back to the app root.
+    NEXT_PUBLIC_MARKETING_SITE_URL = var.marketing_site_enabled ? local.marketing_site_url : ""
+    # Build-time: «Deja tu CV» / «Subir mi CV» and «Acceso a la base de talento»
+    # in the public board's header and footer (frontend/src/lib/talent-site.ts),
+    # the same talento.<domain> pages the marketing site links (L8 domain map,
+    # .github/workflows/deploy-marketing.yml).
+    NEXT_PUBLIC_TALENT_UPLOAD_URL = "https://talento.${var.domain_name}/sube-tu-cv/"
+    NEXT_PUBLIC_TALENT_PANEL_URL  = "https://talento.${var.domain_name}/panel/"
   }
 }
 

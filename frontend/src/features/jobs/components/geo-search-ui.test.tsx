@@ -19,7 +19,8 @@ const live = { scroll: false };
 afterEach(() => { cleanup(); push.mockReset(); });
 /** The phone sheet's «Ubicación» tab holds the same fields as the desktop panel (draft, applied by «Ver vacantes»). */
 async function openLocation() {
-  fireEvent.click(screen.getByRole("button", { name: /^Filtros/ }));
+  // The sticky strip's trigger (S11 adds a phone-only twin in the chips row; jsdom applies no CSS).
+  fireEvent.click(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: /^Filtros/ }));
   return within(await screen.findByRole("dialog", { name: "Filtros" }));
 }
 it("disables municipality until states are selected and provides a single country control", async () => {

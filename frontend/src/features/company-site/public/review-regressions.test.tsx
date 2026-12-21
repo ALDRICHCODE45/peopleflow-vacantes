@@ -14,6 +14,7 @@ import { contrastRatio } from "../brand";
 import { SITE_THEME_SURFACES, siteBrandTokens } from "./theme-tokens";
 import { publishedFixture, mediaId } from "./fixtures.test-support";
 import { listItem, vacancyDetail } from "@/features/jobs/api/public-fixtures";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "__variable_fraunces" }), Plus_Jakarta_Sans: () => ({ variable: "__variable_jakarta" }) }));
 vi.mock("@/features/geo/client", () => ({ getCountries: async () => ({ ok: true, data: { items: [] } }), getStates: async () => ({ ok: true, data: { items: [] } }), getMunicipalities: async () => ({ ok: true, data: { items: [] } }) }));
 afterEach(cleanup);
@@ -174,7 +175,7 @@ it("always credits PeopleFlow on the footer's last row, including minimal sites"
   const { container } = render(await CompanySitePage({ data: publishedFixture(), jobs: [] }));
   const footer = container.querySelector("footer")!;
   expect(footer.lastElementChild).toHaveTextContent("Impulsado por PeopleFlow");
-  expect(within(footer).getByRole("link", { name: "PeopleFlow para empresas" })).toHaveAttribute("href", "/");
+  expect(within(footer).getByRole("link", { name: "PeopleFlow para empresas" })).toHaveAttribute("href", MARKETING_SITE_URL);
 });
 it("curates one-row navigation with three visitor anchors, More and jobs CTA", async () => {
   const data = fullSite();

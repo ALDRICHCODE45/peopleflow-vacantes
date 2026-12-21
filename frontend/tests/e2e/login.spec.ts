@@ -169,23 +169,18 @@ test.describe("login FloatingLines WebGL animation", () => {
     }
   });
 
-  test("renders visibly divergent candidate/employer shader palettes", async ({ page }) => {
+  test("renders the brand-violet shader palette on both audiences (no candidate cyan)", async ({ page }) => {
     await openLogin(page, "employer", "ready-animated");
     await setTheme(page, "dark");
     const employer = await litSample(page);
     await openLogin(page, "candidate", "ready-animated");
     const candidate = await litSample(page);
 
-    // Candidate starts at cyan #22d3ee, employer at violet #9336ea: the candidate
-    // buffer is greener and the employer buffer clearly redder.
-    expect(
-      candidate.g - employer.g,
-      `candidate green ${candidate.g.toFixed(2)} vs employer ${employer.g.toFixed(2)}`,
-    ).toBeGreaterThan(1);
-    expect(
-      employer.r - candidate.r,
-      `employer red ${employer.r.toFixed(2)} vs candidate ${candidate.r.toFixed(2)}`,
-    ).toBeGreaterThan(1);
+    // odd/tasks/ui-audit-fixes.md S4: both start at violet #9336ea (the candidate
+    // cyan #22d3ee is gone), so both buffers are redder than green, as violet is.
+    for (const [variant, sample] of [["employer", employer], ["candidate", candidate]] as const) {
+      expect(sample.r - sample.g, `${variant} red ${sample.r.toFixed(2)} vs green ${sample.g.toFixed(2)}`).toBeGreaterThan(1);
+    }
   });
 
   test("flips blend mode and shader pixels with the real theme control", async ({ page }) => {
@@ -226,15 +221,12 @@ test.describe("login FloatingLines WebGL animation", () => {
       // drew line pixels with no channel reinterpretation.
       light[variant] = await litSample(page);
     }
-    // Distinct variant identities survive the light palette.
-    expect(
-      light.candidate!.g - light.employer!.g,
-      `light candidate green ${light.candidate!.g.toFixed(2)} vs employer ${light.employer!.g.toFixed(2)}`,
-    ).toBeGreaterThan(1);
-    expect(
-      light.employer!.r - light.candidate!.r,
-      `light employer red ${light.employer!.r.toFixed(2)} vs candidate ${light.candidate!.r.toFixed(2)}`,
-    ).toBeGreaterThan(1);
+    // One brand-violet light palette for both audiences (odd/tasks/ui-audit-fixes.md S4):
+    // the candidate's former cyan (#0E8FA5) is gone, so both read violet (red over green).
+    for (const variant of ["employer", "candidate"] as const) {
+      const sample = light[variant]!;
+      expect(sample.r - sample.g, `light ${variant} red ${sample.r.toFixed(2)} vs green ${sample.g.toFixed(2)}`).toBeGreaterThan(1);
+    }
     expect(errors.uncaught).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });

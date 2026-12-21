@@ -308,7 +308,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		stakeholderInvitationHandler: companieshttp.NewStakeholderInvitationHandler(companiesusecases.NewStakeholderInvitationService(
 			companiespostgres.NewStakeholderInvitationRepository(pool, auditpostgres.NewAuditEventRepository()), identityUserRepo)),
 		jobHandler:           jobHandler,
-		companyHandler:       companieshttp.NewCompanyHandler(companiesusecases.NewCompanyService(companyRepo, geopostgres.NewReader(queries))),
+		companyHandler:       companieshttp.NewCompanyHandler(companiesusecases.NewCompanyService(companyRepo, geopostgres.NewReader(queries)).WithLogo(companyRepo, companyLogoTestBaseURL)),
 		memberHandler:        companieshttp.NewMemberHandler(companiesusecases.NewCompanyMemberService(memberRepo, identityUserRepo, companyRepo, geopostgres.NewReader(queries))).WithTalentBaseAccess(talentBase),
 		talentBaseHandler:    talentbasehttp.NewHandler(talentbaseapp.NewService(talentBase)),
 		requireTalentBase:    talentbasehttp.Gate(talentBase),

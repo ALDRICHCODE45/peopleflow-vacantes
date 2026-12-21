@@ -9,17 +9,9 @@ import type { SocialProvider } from "@/lib/auth/social";
 
 import { Button } from "../ui/button";
 import { signInNotice } from "./sign-in/notice";
+import { employerReturnPath } from "./sign-in/return-path";
 import { SignInForm } from "./sign-in/SignInForm";
-
-/**
- * Where to land after signing in: only a same-site employer page the area guard
- * sent us from (`/empresa/...`, no scheme, host, backslash or dot segment);
- * anything else (including this login page itself) falls back to the dashboard, whose guard routes each role.
- */
-function employerReturnPath(value: string | null): string {
-  if (!value || !/^\/empresa(\/[A-Za-z0-9_-]+)*\/?$/u.test(value) || /^\/empresa\/login\/?$/u.test(value)) return "/empresa/dashboard";
-  return value;
-}
+import { useSessionRole } from "./use-session-role";
 
 // Identity here is not proof of company membership or API authorization.
 function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialProvider[] }) {
@@ -29,6 +21,9 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
   const [logoutError, setLogoutError] = React.useState<string | null>(null);
   const expired = Boolean((session as { error?: string } | null)?.error);
   const authenticated = status === "authenticated" && !expired;
+  const role = useSessionRole(authenticated);
+  // Where the area guard or an invitation link sent us from; anything unsafe falls back to the dashboard.
+  const returnPath = employerReturnPath(params.get("callbackUrl"));
 
   async function logout() {
     if (pending) return;
@@ -57,7 +52,7 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
       <>
         <SignInForm
           audience="employer"
-          callbackUrl={employerReturnPath(params.get("callbackUrl"))}
+          callbackUrl={returnPath}
           socialProviders={socialProviders}
           notice={signInNotice(expired, params)}
           disabled={status === "loading"}
@@ -73,12 +68,44 @@ function EmployerSignIn({ socialProviders }: { socialProviders: readonly SocialP
     );
   }
 
-  // A stale callback error in the URL is ignored once signed in.
+  const logoutAlert = logoutError && <p role="alert" className="text-sm text-destructive">{logoutError}</p>;
+
+  // Neutral while the role loads: no panel link that may belong to the other audience.
+  if (role === "loading") {
+    return (
+      <div className="mt-8 flex flex-col gap-5">
+        <p role="status" className="text-sm text-muted-foreground">Comprobando tu sesión…</p>
+      </div>
+    );
+  }
+
+  // A candidate session cannot use the company panel: sign out first, landing back here.
+  if (role === "candidate") {
+    return (
+      <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
+        {logoutAlert}
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-semibold text-foreground">Tu sesión es de candidato</h2>
+          <p className="text-sm text-muted-foreground">Para entrar con una cuenta de empresa, primero cierra sesión.</p>
+        </div>
+        <Button type="button" onClick={logout} disabled={pending} className="h-12 w-full text-[15px] font-semibold">
+          Cerrar sesión y entrar como empresa
+        </Button>
+        <Button nativeButton={false} role="link" variant="outline" render={<Link href="/candidato/dashboard" />}
+          className="h-12 w-full text-[15px]">
+          Ir a mi panel de candidato
+        </Button>
+      </div>
+    );
+  }
+
+  // Recruiter, no role or a failed lookup. A stale callback error in the URL is ignored once signed in; a safe
+  // return path (an invitation, S6f) is still honoured.
   return (
     <div className="mt-8 flex flex-col gap-5" aria-busy={pending}>
-      {logoutError && <p role="alert" className="text-sm text-destructive">{logoutError}</p>}
+      {logoutAlert}
       <p role="status" className="text-sm text-muted-foreground">Sesión iniciada.</p>
-      <Button nativeButton={false} role="link" render={<Link href="/empresa/dashboard" />}
+      <Button nativeButton={false} role="link" render={<Link href={returnPath} />}
         className="h-12 w-full text-[15px] font-semibold">
         Ir a mi panel
       </Button>

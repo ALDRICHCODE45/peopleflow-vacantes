@@ -1,6 +1,6 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
@@ -111,6 +111,15 @@ describe("company dashboard header content", () => {
     expect(header.className).toContain("border-b");
     expect(container.className).toContain("px-4");
     expect(container.className).toContain("lg:px-6");
+  });
+
+  it("pins the bar to the top of the card from md instead of scrolling it", async () => {
+    renderHeader();
+    const header = await waitFor(() => document.querySelector("header") as HTMLElement);
+    // From md the bar is pinned to the top of the shell's card (the inset is its containing
+    // block, not the content scroller), so the breadcrumb never scrolls with the content.
+    expect(header).toHaveClass("md:absolute", "md:inset-x-0", "md:top-0", "md:z-10", "md:rounded-t-3xl", "md:bg-background");
+    expect(header.className.split(/\s+/)).not.toContain("absolute");
   });
 });
 

@@ -34,8 +34,8 @@ func (q *Queries) CountPendingStakeholderInvitations(ctx context.Context, arg Co
 }
 
 const createStakeholderInvitation = `-- name: CreateStakeholderInvitation :exec
-INSERT INTO stakeholder_invitations (id, company_id, token_sha256, created_by, created_at, expires_at, note)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO stakeholder_invitations (id, company_id, token_sha256, created_by, created_at, expires_at, note, role)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateStakeholderInvitationParams struct {
@@ -46,9 +46,11 @@ type CreateStakeholderInvitationParams struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 	Note        pgtype.Text        `json:"note"`
+	Role        string             `json:"role"`
 }
 
-// note is NULL or already trimmed and NFC (1..80 code points, migration 00065).
+// note is NULL or already trimmed and NFC (1..80 code points, migration 00065);
+// role is stakeholder or recruiter (migration 00071).
 func (q *Queries) CreateStakeholderInvitation(ctx context.Context, arg CreateStakeholderInvitationParams) error {
 	_, err := q.db.Exec(ctx, createStakeholderInvitation,
 		arg.ID,
@@ -58,12 +60,13 @@ func (q *Queries) CreateStakeholderInvitation(ctx context.Context, arg CreateSta
 		arg.CreatedAt,
 		arg.ExpiresAt,
 		arg.Note,
+		arg.Role,
 	)
 	return err
 }
 
 const getStakeholderInvitationByTokenForUpdate = `-- name: GetStakeholderInvitationByTokenForUpdate :one
-SELECT id, company_id, expires_at, revoked_at, used_at, used_by, member_id
+SELECT id, company_id, expires_at, revoked_at, used_at, used_by, member_id, role
 FROM stakeholder_invitations
 WHERE token_sha256 = $1
 FOR UPDATE
@@ -77,6 +80,7 @@ type GetStakeholderInvitationByTokenForUpdateRow struct {
 	UsedAt    pgtype.Timestamptz `json:"used_at"`
 	UsedBy    pgtype.UUID        `json:"used_by"`
 	MemberID  pgtype.UUID        `json:"member_id"`
+	Role      string             `json:"role"`
 }
 
 // The accept holds this row lock until commit, so two accepts of one token
@@ -92,12 +96,13 @@ func (q *Queries) GetStakeholderInvitationByTokenForUpdate(ctx context.Context, 
 		&i.UsedAt,
 		&i.UsedBy,
 		&i.MemberID,
+		&i.Role,
 	)
 	return i, err
 }
 
 const listPendingStakeholderInvitations = `-- name: ListPendingStakeholderInvitations :many
-SELECT id, created_at, created_by, expires_at, note FROM stakeholder_invitations
+SELECT id, created_at, created_by, expires_at, note, role FROM stakeholder_invitations
 WHERE company_id = $1 AND revoked_at IS NULL AND used_at IS NULL AND expires_at > $2
 ORDER BY created_at DESC, id DESC
 `
@@ -113,6 +118,7 @@ type ListPendingStakeholderInvitationsRow struct {
 	CreatedBy uuid.UUID          `json:"created_by"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	Note      pgtype.Text        `json:"note"`
+	Role      string             `json:"role"`
 }
 
 func (q *Queries) ListPendingStakeholderInvitations(ctx context.Context, arg ListPendingStakeholderInvitationsParams) ([]ListPendingStakeholderInvitationsRow, error) {
@@ -130,6 +136,7 @@ func (q *Queries) ListPendingStakeholderInvitations(ctx context.Context, arg Lis
 			&i.CreatedBy,
 			&i.ExpiresAt,
 			&i.Note,
+			&i.Role,
 		); err != nil {
 			return nil, err
 		}
@@ -199,7 +206,7 @@ func (q *Queries) RevokeStakeholderInvitation(ctx context.Context, arg RevokeSta
 const stakeholderMembershipExists = `-- name: StakeholderMembershipExists :one
 SELECT EXISTS (
     SELECT 1 FROM company_members
-    WHERE id = $1 AND user_id = $2 AND company_id = $3 AND role = 'stakeholder'
+    WHERE id = $1 AND user_id = $2 AND company_id = $3 AND role = $4
 )
 `
 
@@ -207,11 +214,18 @@ type StakeholderMembershipExistsParams struct {
 	ID        uuid.UUID `json:"id"`
 	UserID    uuid.UUID `json:"user_id"`
 	CompanyID uuid.UUID `json:"company_id"`
+	Role      string    `json:"role"`
 }
 
-// The replay check: the membership the invitation created still exists.
+// The replay check: the membership the invitation created still exists with
+// the role the invitation granted.
 func (q *Queries) StakeholderMembershipExists(ctx context.Context, arg StakeholderMembershipExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, stakeholderMembershipExists, arg.ID, arg.UserID, arg.CompanyID)
+	row := q.db.QueryRow(ctx, stakeholderMembershipExists,
+		arg.ID,
+		arg.UserID,
+		arg.CompanyID,
+		arg.Role,
+	)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

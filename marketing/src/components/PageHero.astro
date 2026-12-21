@@ -1,0 +1,189 @@
+---
+/**
+ * Per-page hero (artboard 02): aurora slot (T6c) · eyebrow · h1 (`title` slot, allows one `.hl` phrase) · lead · CTAs ·
+ * optional `fine` line and `alt` cross-link · node stage (`stage` slot) · stats strip (`stats` slot).
+ * Two columns from 1180 px; below, the stage moves under the copy; below 768 px PipelineStage shows its stepper.
+ */
+import type { Audience } from '../lib/stage';
+import type { Link } from '../lib/nav';
+import Aurora from './Aurora.astro';
+
+interface Props {
+  id: string;
+  audience: Audience;
+  eyebrow: string;
+  lead: string;
+  primary: Link;
+  secondary?: Link;
+}
+
+const { id, audience, eyebrow, lead, primary, secondary } = Astro.props;
+---
+
+<section class="hero" aria-labelledby={id}>
+  <Aurora audience={audience} class="hero-glow" />
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">{eyebrow}</p>
+        <h1 class="display h1" id={id}><slot name="title" /></h1>
+        <p class="lead">{lead}</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href={primary.href}>{primary.label}</a>
+          {secondary && <a class="btn btn-ghost" href={secondary.href}>{secondary.label}</a>}
+        </div>
+        <slot name="fine" />
+        {Astro.slots.has('alt') && <div class="hero-alt"><slot name="alt" /></div>}
+      </div>
+      <div class="hero-visual">
+        <slot name="stage" />
+      </div>
+    </div>
+    <slot name="stats" />
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-top: calc(-1 * var(--header-height));
+    padding: calc(var(--header-height) + 88px) 0 72px;
+  }
+
+  /*
+   * Aurora box as today's hero (app.staging): from under the header to the end of the hero, no CSS mask (the shader's
+   * own vignette feathers the edges). On desktop it overhangs the clipped bottom by 80px so the band (vertical centre
+   * of the box) sits where today's does (~580px at 1440×900); below 768px it ends with the hero (~500px at 390).
+   */
+  .hero :global(.hero-glow) {
+    inset: var(--header-height) 0 -80px;
+    z-index: -1;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+    gap: 40px;
+    align-items: center;
+  }
+
+  .eyebrow {
+    margin-bottom: 24px;
+  }
+
+  .h1 {
+    font-size: clamp(40px, 12vw, 68px);
+    line-height: 1;
+  }
+
+  /*
+   * Lead over the aurora: text nudged toward the ink plus a soft backdrop of the page colour right behind the
+   * paragraph, so it reaches 4.5:1 on the band (T6e) while the glow stays visible around it.
+   */
+  .lead {
+    position: relative;
+    isolation: isolate;
+    margin-top: 28px;
+    color: var(--pf-on-aurora-muted);
+  }
+
+  .lead::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -24px -40px;
+    pointer-events: none;
+    background: rgb(var(--pf-base) / var(--pf-aurora-scrim));
+    /* Feathered rectangle (no CSS filter): solid over the paragraph box, fading out in the 24/40 px margin. */
+    -webkit-mask-image:
+      linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent),
+      linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent),
+      linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-composite: intersect;
+  }
+
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-top: 36px;
+  }
+
+  @media (max-width: 1179.98px) {
+    .hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 48px;
+    }
+
+    .hero-copy {
+      max-width: 640px;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .hero {
+      padding-top: calc(var(--header-height) + 36px);
+      padding-bottom: 32px;
+    }
+
+    .hero :global(.hero-glow) {
+      bottom: 0;
+    }
+
+    /* Artboard 390 order: copy and CTAs, then the stepper, then the cross-link. */
+    .hero-grid {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .hero-copy {
+      display: contents;
+    }
+
+    .hero-visual {
+      order: 1;
+      margin-top: 28px;
+    }
+
+    .hero-alt {
+      order: 2;
+    }
+
+    .eyebrow {
+      margin-bottom: 16px;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+    }
+
+    .h1 {
+      font-size: clamp(40px, 12vw, 48px);
+      line-height: 0.98;
+    }
+
+    .lead {
+      margin-top: 18px;
+      font-size: 17px;
+    }
+
+    .ctas {
+      display: grid;
+      gap: 10px;
+      margin-top: 26px;
+    }
+
+    .ctas .btn {
+      min-height: 52px;
+      font-size: 16px;
+      white-space: normal;
+      text-align: center;
+    }
+  }
+</style>

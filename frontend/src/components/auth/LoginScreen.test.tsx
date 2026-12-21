@@ -8,6 +8,7 @@ import { join } from "node:path";
 import CandidateLoginPage, { dynamic as candidateDynamic, metadata as candidateMetadata } from "../../app/(auth)/candidato/login/page";
 import EmployerLoginPage, { dynamic as employerDynamic, metadata as employerMetadata } from "../../app/(auth)/empresa/login/page";
 import { LoginScreen } from "./LoginScreen";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 // UISC-02: no rendered implementation-status vocabulary may survive. Sales copy
 // such as a date picker or the audit trail is out of scope; these are the exact
@@ -112,10 +113,11 @@ describe("LoginScreen navigation and theme control", () => {
     expect(screen.getByRole("link", { name: "Crea tu perfil" })).toHaveAttribute("href", "/candidato/registro");
   });
 
-  it("links each variant to its genuine reciprocal route and back to the root", () => {
+  it("links each variant to its genuine reciprocal route and back to the marketing site", () => {
     const employer = render(<LoginScreen variant="employer" authControls={controls} />);
     expect(screen.getByRole("link", { name: /ingresa aquí/i })).toHaveAttribute("href", "/candidato/login");
-    expect(document.querySelectorAll('a[href="/"]').length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", MARKETING_SITE_URL);
+    expect(document.querySelectorAll('a[href="/"]')).toHaveLength(0);
     employer.unmount();
     render(<LoginScreen variant="candidate" authControls={controls} />);
     expect(screen.getByRole("link", { name: /ingresa aquí/i })).toHaveAttribute("href", "/empresa/login");
@@ -151,7 +153,7 @@ describe("LoginScreen static visual panel", () => {
     expect(marks[0]!.className).not.toMatch(/brand-mark-(light|dark)/);
     expect(marks[0]!.closest("[aria-hidden='true']")).not.toBeNull();
     // The mobile wordmark outside the panel keeps following the theme.
-    const mobile = Array.from(container.querySelectorAll("a[href='/'] img"));
+    const mobile = Array.from(container.querySelectorAll(`a[href="${MARKETING_SITE_URL}"] img`));
     expect(mobile.map(mark => mark.className.match(/brand-mark-(light|dark)/)?.[0])).toEqual(["brand-mark-light", "brand-mark-dark"]);
   });
 
@@ -160,6 +162,21 @@ describe("LoginScreen static visual panel", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByText(/Mantener sesión iniciada/)).not.toBeInTheDocument();
     expect(visualPanelCss).not.toMatch(/\.checkbox\b/);
+  });
+
+  it("paints both audiences' CTA and links with the brand violet tokens, never cyan (S4)", () => {
+    // One rule for both audiences: the candidate has no accent of its own.
+    const block = visualPanelCss.match(/\.accentEmployer,\s*\.accentCandidate \{([^}]*)\}/u)?.[1] ?? "";
+    expect(block).toContain("--pf-login-cta-bg: var(--primary);");
+    expect(block).toContain("--pf-login-cta-fg: var(--primary-foreground);");
+    expect(block).toContain("--pf-login-accent-link: var(--primary-text);");
+    expect(block).toContain("--pf-login-visual-tint: color-mix(in srgb, var(--primary) 18%, transparent);");
+    expect(visualPanelCss.match(/\.accentCandidate\b/gu)).toHaveLength(1);
+    // No per-audience dark recolor: --primary-text already switches with the theme.
+    expect(visualPanelCss).not.toMatch(/:global\(\.dark\) \.accent/u);
+    // No hex accent in the rules (the header comment documents the token values).
+    const rules = visualPanelCss.replace(/\/\*[\s\S]*?\*\//gu, "").toLowerCase();
+    expect(rules).not.toMatch(/#22d3ee|#0e7490|34 211 238|#9336ea|#7b22c9|#b266ff/u);
   });
 
   it("keeps a theme-aware panel fallback: warm light base over the dark baseline", () => {
@@ -173,7 +190,7 @@ describe("LoginScreen static visual panel", () => {
   it("keeps one main landmark and the mobile brand link", () => {
     const { container } = render(<LoginScreen variant="candidate" authControls={controls} />);
     expect(container.querySelectorAll("main")).toHaveLength(1);
-    const brandLink = container.querySelector('a[href="/"]');
+    const brandLink = container.querySelector(`a[href="${MARKETING_SITE_URL}"]:has(img)`);
     expect(brandLink).not.toBeNull();
     expect(brandLink!.querySelectorAll("img").length).toBeGreaterThan(0);
   });
@@ -216,36 +233,66 @@ describe("login routes", () => {
     expect(candidateMetadata.robots).toEqual({ index: false, follow: false });
   });
 
-  it("renders the exact variant from each route with its real sign-in controls", () => {
-    const employer = render(<EmployerLoginPage />);
+  it("renders the exact variant from each route with its real sign-in controls", async () => {
+    const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ingresa a tu cuenta");
     expect(screen.getByTestId("employer-controls")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cognito/ })).not.toBeInTheDocument();
     employer.unmount();
-    render(<CandidateLoginPage />);
+    render(await CandidateLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ingresa a tu perfil");
     expect(screen.getByTestId("candidate-controls")).toBeInTheDocument();
   });
 
-  it("hands the server-enabled social providers to each route's controls", () => {
+  it("hands the server-enabled social providers to each route's controls", async () => {
     vi.stubEnv("AUTH_SOCIAL_GOOGLE", "on");
     vi.stubEnv("AUTH_SOCIAL_LINKEDIN", "on");
     vi.stubEnv("AUTH_SOCIAL_MICROSOFT", "off");
-    const employer = render(<EmployerLoginPage />);
+    const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("employer-controls")).toHaveAttribute("data-providers", "google,linkedin");
     employer.unmount();
-    render(<CandidateLoginPage />);
+    render(await CandidateLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("candidate-controls")).toHaveAttribute("data-providers", "google,linkedin");
   });
 
-  it("still renders both routes, without social buttons, when a social flag is invalid", () => {
+  it("still renders both routes, without social buttons, when a social flag is invalid", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubEnv("AUTH_SOCIAL_GOOGLE", "yes");
-    const employer = render(<EmployerLoginPage />);
+    const employer = render(await EmployerLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("employer-controls")).toHaveAttribute("data-providers", "");
     employer.unmount();
-    render(<CandidateLoginPage />);
+    render(await CandidateLoginPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId("candidate-controls")).toHaveAttribute("data-providers", "");
+  });
+
+  it("S6f: carries a safe invitation callback into «Registra tu empresa» and drops an unsafe one", async () => {
+    const invitation = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+    const view = render(await EmployerLoginPage({ searchParams: Promise.resolve({ callbackUrl: invitation }) }));
+    expect(screen.getByRole("link", { name: "Crea tu cuenta" })).toHaveAttribute("href", `/empresa/registro?callbackUrl=${encodeURIComponent(invitation)}`);
+    view.unmount();
+    render(await EmployerLoginPage({ searchParams: Promise.resolve({ callbackUrl: "https://evil.example/empresa" }) }));
+    expect(screen.getByRole("link", { name: "Registra tu empresa" })).toHaveAttribute("href", "/empresa/registro");
+  });
+
+  it("S5: carries a safe candidate next into «Crea tu perfil» and drops an unsafe one", async () => {
+    const apply = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+    const view = render(await CandidateLoginPage({ searchParams: Promise.resolve({ next: apply }) }));
+    expect(screen.getByRole("link", { name: "Crea tu perfil" })).toHaveAttribute("href", `/candidato/registro?next=${encodeURIComponent(apply)}`);
+    view.unmount();
+    for (const unsafe of ["https://evil.example/vacantes", "//evil.example", "/api/auth/signout", "/candidato/login"]) {
+      const again = render(await CandidateLoginPage({ searchParams: Promise.resolve({ next: unsafe }) }));
+      expect(screen.getByRole("link", { name: "Crea tu perfil" })).toHaveAttribute("href", "/candidato/registro");
+      again.unmount();
+    }
+  });
+
+  it("S5: the candidate sign-up shell keeps the next on «Ingresa»; the employer shell never takes a candidate path", () => {
+    const apply = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+    const candidate = render(<LoginScreen variant="candidate" screen="signUp" callbackUrl={apply} authControls={null} />);
+    expect(screen.getByRole("link", { name: "Ingresa" })).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(apply)}`);
+    candidate.unmount();
+    render(<LoginScreen variant="employer" screen="signIn" callbackUrl={apply} authControls={null} />);
+    expect(screen.getByRole("link", { name: "Registra tu empresa" })).toHaveAttribute("href", "/empresa/registro");
   });
 
   it("renders per request so social flags are read at runtime, not frozen at build", () => {

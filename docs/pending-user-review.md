@@ -1,5 +1,15 @@
 # Pendientes de revisión en el navegador (frontend)
 
+> **2026-12-03 (limpieza de pendientes):** esta cola quedó vieja; los tres ítems numerados ya están integrados en
+> `main`: ítem 1 (pendientes menores) en `594ae7bc` («merge: frontend follow-ups (real account and vacancies, E.164
+> phone, skills card, language combobox)»); ítem 2 (equipo real y candidatos de mi organización) en `e995158a` («merge:
+> real team, organization candidates UI, login timeout fix and shared rich table»); ítem 3 (checklist de la vacante) en
+> `b0ec26af` (frontend) y `c522d2aa` (backend). El registro y acceso con Cognito ya usan pantallas propias
+> (`odd/tasks/embedded-auth.md`, merge `3adeeec4`), así que el flujo de «Crear cuenta» del hosted UI (S3) ya no aplica;
+> no hay evidencia en el repo de las Allowed sign-out URLs en la consola, queda abierto. También siguen abiertos (sin
+> evidencia de cierre): filtros Estado/Municipio del tablero con una postulación nueva, ver como candidato «Vacante
+> cerrada», invitar miembros por correo. El resto del texto se conserva como historial.
+
 Lo que el usuario tiene que probar cuando vuelva a su máquina. Mientras tanto se sigue
 implementando sobre ramas apiladas: **nada de esta lista está integrado en `main`**.
 Se prueba en orden y se integra de arriba hacia abajo.

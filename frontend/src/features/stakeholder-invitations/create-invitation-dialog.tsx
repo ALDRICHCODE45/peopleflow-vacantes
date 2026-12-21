@@ -3,17 +3,18 @@
 import * as React from "react";
 import { Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChoiceList } from "@/components/ui/choice-list";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { NOTE_MAX_LENGTH, parseNote } from "./model";
+import { NOTE_MAX_LENGTH, isInvitationRole, parseNote, roleLabel, type InvitationRole } from "./model";
 
 type Props = {
   pending: boolean;
   /** How many times the API rejected the note (400 validation_error on `note`); each one shows the field error again. */
   noteRejections: number;
-  onSubmit: (note: string | undefined) => void;
+  onSubmit: (input: { role: InvitationRole; note: string | undefined }) => void;
   onClose: () => void;
 };
 
@@ -23,12 +24,19 @@ const NOTE_ERRORS = {
   server: `La nota no es válida. Escribe entre 1 y ${NOTE_MAX_LENGTH} caracteres, sin saltos de línea.`,
 } as const;
 
+const ROLE_OPTIONS = [
+  { value: "stakeholder", title: roleLabel("stakeholder"), description: "Ve Métricas y los documentos de las vacantes en solo lectura." },
+  { value: "recruiter", title: roleLabel("recruiter"), description: "Crea vacantes y trabaja las que le asignes." },
+] satisfies { value: InvitationRole; title: string; description: string }[];
+
 /**
- * Step before the one-time link (D11): an optional «Para quién es» label so the owner can tell pending invitations apart.
+ * Step before the one-time link: the role the link grants (S6, stakeholder by default) and an optional «Para quién es»
+ * label (D11) so the owner can tell pending invitations apart.
  * Blank sends nothing. The note is validated like the API does (trimmed, 1..80, no control characters).
  */
 export function CreateInvitationDialog({ pending, noteRejections, onSubmit, onClose }: Props) {
   const id = React.useId();
+  const [role, setRole] = React.useState<InvitationRole>("stakeholder");
   const [value, setValue] = React.useState("");
   const [clientError, setClientError] = React.useState<keyof typeof NOTE_ERRORS | null>(null);
   const [showServerError, setShowServerError] = React.useState(false);
@@ -40,7 +48,7 @@ export function CreateInvitationDialog({ pending, noteRejections, onSubmit, onCl
     const parsed = parseNote(value);
     if (!parsed.ok) { setClientError(parsed.reason); setShowServerError(false); return; }
     setClientError(null); setShowServerError(false);
-    onSubmit(parsed.note);
+    onSubmit({ role, note: parsed.note });
   }
   return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
     <DialogContent>
@@ -50,6 +58,7 @@ export function CreateInvitationDialog({ pending, noteRejections, onSubmit, onCl
           <DialogTitle>Nueva invitación</DialogTitle>
           <DialogDescription>Crearemos un enlace de un solo uso que vence en 7 días. Si quieres, anota para quién es y lo reconocerás en la lista de invitaciones pendientes.</DialogDescription>
         </DialogHeader>
+        <ChoiceList legend="Rol" value={role} options={ROLE_OPTIONS} disabled={pending} onValueChange={next => { if (isInvitationRole(next)) setRole(next); }} />
         <Field data-invalid={error !== null}>
           <FieldLabel htmlFor={id}>Para quién es (opcional)</FieldLabel>
           <Input id={id} value={value} autoComplete="off" placeholder="Ej. Luis Pérez, Dirección" aria-invalid={error !== null} aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}

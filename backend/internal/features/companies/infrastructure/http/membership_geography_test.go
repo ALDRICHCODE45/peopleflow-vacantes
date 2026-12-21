@@ -32,8 +32,11 @@ func TestMembershipCompanyLocationAndTokenAllMembers(t *testing.T) {
 				user, id := uuid.New(), uuid.New()
 				member, company := makeMemberAndCompany(user, id, role)
 				company.UpdatedAt = time.Date(2026, 5, 1, 12, 30, 0, 123456789, time.FixedZone("offset", -6*60*60))
+				logo := "https://app.example.test/media/sitios/7adc88c8-cd1b-4331-9da9-1e391ec03c9b"
 				if located {
 					company.Location = &domain.Value{Country: "MX", State: "14", Municipality: "14039", PostalCode: "44100"}
+					// The logo set by PUT /v2/me/company/logo must survive a reload of the settings page.
+					company.LogoURL = &logo
 				}
 				members := &stubMemberRepositoryForHandler{getByUserOut: member}
 				users := &stubUserRepositoryForHandler{resolved: &identity.User{ID: user}}
@@ -46,7 +49,10 @@ func TestMembershipCompanyLocationAndTokenAllMembers(t *testing.T) {
 				root := companyObject(t, rec.Body.Bytes())
 				assertCompanyKeys(t, root, "company_id", "role", "company", "can")
 				obj := companyObject(t, root["company"])
-				assertCompanyKeys(t, obj, "id", "name", "rfc", "industry_id", "status", "location", "updated_at")
+				assertCompanyKeys(t, obj, "id", "name", "rfc", "industry_id", "status", "location", "logo_url", "updated_at")
+				if want := map[bool]string{false: "null", true: `"` + logo + `"`}[located]; string(obj["logo_url"]) != want {
+					t.Fatalf("logo_url: %s, want %s", obj["logo_url"], want)
+				}
 				if string(obj["updated_at"]) != `"`+company.UpdatedAt.UTC().Format(time.RFC3339Nano)+`"` {
 					t.Fatalf("UTC nanosecond token: %s", obj["updated_at"])
 				}

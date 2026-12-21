@@ -26,7 +26,8 @@ describe("/vacantes v2 page", () => {
     expect(metadata.description).toBe("Explora vacantes publicadas y filtra por ubicación, modalidad, jornada, tipo de contrato y área profesional.");
     // The brand header lives in the island, which stays mounted across navigations.
     const island = readFileSync(join(process.cwd(), "src/features/jobs/components/JobsNavigationIsland.tsx"), "utf8").replace(/\s+/g, " ");
-    for (const text of ["Bolsa de trabajo", "Encuentra tu próximo trabajo", "Busca por puesto y lugar; afina con los filtros de abajo."]) expect(island).toContain(text);
+    // S10 hero: «trabajo.» is the headline's violet word (its own span).
+    for (const text of ["Bolsa de trabajo", "Encuentra tu próximo <span", ">trabajo.</span>", "Busca por puesto y lugar; afina con los filtros de abajo."]) expect(island).toContain(text);
     expect(island).not.toMatch(/senioridad|en tech|tiempo real/i);
     const page = readFileSync(join(process.cwd(), "src/app/(candidato)/vacantes/(listado)/page.tsx"), "utf8");
     expect(page).not.toMatch(/<JobsNavigationIsland key=/u);
@@ -55,7 +56,7 @@ describe("/vacantes v2 page", () => {
     render(await Page({ searchParams: Promise.resolve({ work_mode: "remote" }) }));
     expect(read).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: legacyDetail.title })).toBeVisible();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Encuentra tu próximo trabajo");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Encuentra tu próximo trabajo.");
   });
   it("redirects a link with several modalities to the first in canonical order before reading", async () => {
     const Page = (await import("./page")).default;
@@ -67,7 +68,8 @@ describe("/vacantes v2 page", () => {
     const group = screen.getByRole("radiogroup", { name: "Modalidad" });
     expect(within(group).getAllByRole("radio").map(radio => radio.textContent)).toEqual(["Todas", "Presencial", "Híbrido", "Remoto"]);
     expect(within(group).getByRole("radio", { name: "Todas" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByRole("group", { name: "Filtros rápidos" })).toBeNull();
+    // S11: the quick chips exist for phones only (md:hidden).
+    expect(screen.getByRole("group", { name: "Filtros rápidos" }).className.split(/\s+/)).toContain("md:hidden");
   });
   it("commits «Presencial» as the onsite modality, keeping the scroll", () => {
     render(<JobsNavigationIsland routeKey="/vacantes" query={{}}>{vacancyList}</JobsNavigationIsland>);
@@ -212,6 +214,26 @@ describe("/vacantes synchronous boundaries", () => {
     expect(screen.getByText("No se pudieron aplicar los filtros")).toBeVisible();
     expect(screen.queryByText(/ya no era válido/)).toBeNull();
   });
+  // odd/tasks/public-board-chrome.md S7/L16: the list is shared at the CDN for 60 s, so a failed read must never answer 200
+  // (it would replace the good copy): it throws to the route's error boundary (vacantes/error.tsx) and Next answers 500.
+  it.each([
+    ["a 5xx", { kind: "status", status: 503, retryable: true }],
+    ["a timeout", { kind: "timeout", retryable: true }],
+    ["a network error", { kind: "network", retryable: true }],
+    ["an unrecognized payload", { kind: "invalid_response", retryable: false }],
+    ["a 400 without the documented envelope", { kind: "status", status: 400, retryable: false }],
+  ])("hands %s to the route error boundary instead of rendering a 200 error card", async (_label, error) => {
+    read.mockResolvedValueOnce({ ok: false, error });
+    const Page = (await import("./page")).default;
+    await expect(Page({ searchParams: Promise.resolve({ q: "Go" }) })).rejects.toThrow("Las vacantes no pudieron cargarse");
+  });
+  it("hands a failed page-1 retry of an invalid page link to the route error boundary too", async () => {
+    read.mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope: { code: "invalid_request" } })
+      .mockResolvedValueOnce({ ok: false, error: { kind: "status", status: 500, retryable: true } });
+    const Page = (await import("./page")).default;
+    await expect(Page({ searchParams: Promise.resolve({ q: "Go", pagina: "3" }) })).rejects.toThrow("Las vacantes no pudieron cargarse");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
   it("after a page change moves focus to the position line and scrolls to the top of the results", async () => {
     const { JobsResults } = await import("../../../../features/jobs/components/JobsResults");
     const scrollIntoView = vi.fn();
@@ -257,7 +279,7 @@ describe("/vacantes synchronous boundaries", () => {
     const routeKey = "/vacantes?q=Go&pagina=4&por_pagina=10";
     render(<JobsNavigationIsland routeKey={routeKey} query={{ q: "Go", pagina: "4", por_pagina: "10" }}>{vacancyList}</JobsNavigationIsland>);
     // Page state and the search are not sheet filters: no count.
-    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+    expect(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: "Filtros" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Modalidad" })).getByRole("radio", { name: "Remoto" }));
     expect(push).toHaveBeenCalledWith("/vacantes?q=Go&work_mode=remote&por_pagina=10", { scroll: false });
   });
@@ -274,7 +296,7 @@ describe("/vacantes synchronous boundaries", () => {
     render(<JobsNavigationIsland routeKey="/vacantes?q=Go&sort=salary_desc&pagina=3" query={{ q: "Go", sort: "salary_desc", pagina: "3" }} total={{ count: 12, capped: false }}>{vacancyList}</JobsNavigationIsland>);
     expect(screen.getByRole("combobox", { name: "Ordenar vacantes" })).toHaveTextContent("Mayor salario");
     expect(screen.getByRole("radio", { name: "Todas" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("button", { name: "Filtros" })).toBeVisible();
+    expect(within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!).getByRole("button", { name: "Filtros" })).toBeVisible();
   });
   it("hides the sort control when the response carries no total (a backend without sort), even with ?sort= in the URL", () => {
     render(<JobsNavigationIsland routeKey="/vacantes?sort=salary_desc" query={{ sort: "salary_desc" }}>{vacancyList}</JobsNavigationIsland>);

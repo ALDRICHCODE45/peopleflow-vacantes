@@ -1,0 +1,10 @@
+Confirma tu nuevo correo
+
+Escribe este código en PeopleFlow para confirmar el cambio de correo de tu cuenta.
+
+{####}
+
+Si no pediste este cambio, ignora este correo y cambia tu contraseña.
+
+--
+Recibes este correo porque alguien usó esta dirección en PeopleFlow.

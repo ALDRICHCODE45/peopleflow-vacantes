@@ -38,7 +38,8 @@ async function bufferMainDocuments(
   });
 }
 
-const breadcrumb = (page: Page) => page.locator("main > header").getByRole("navigation", { name: "Ruta de navegación" });
+// S1 (T2): the breadcrumb is content under the «Marca mínima» bar, no longer inside a page header.
+const breadcrumb = (page: Page) => page.getByRole("main").getByRole("navigation", { name: "Ruta de navegación" });
 const backLink = (page: Page) => breadcrumb(page).getByRole("link", { name: "Vacantes", exact: true });
 
 const robots = (page: Page) => page.locator('meta[name="robots"]');
@@ -146,9 +147,12 @@ test("renders only validated contract data", async ({ page }) => {
   expect(response?.status()).toBe(200);
   const article = page.getByRole("article");
   await expect(article).toBeVisible();
-  await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
-  await expect(page.locator("main > header").getByRole("button", { name: /toggle sidebar/i })).toBeVisible();
-  await expect(page.locator("[data-pf-public-navbar], footer")).toHaveCount(0);
+  // S1 (T2): one «Marca mínima» bar, no sidebar.
+  await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
+  await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
+  // S10: the connected board footer mirrors the marketing site; the old public navbar stays gone.
+  await expect(page.locator("[data-pf-public-navbar]")).toHaveCount(0);
+  await expect(page.locator("footer")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(
     article.getByRole("heading", { level: 1, name: "Ingeniera Frontend" }),
@@ -399,9 +403,10 @@ test("detail preserves preset typography, tokens, radius, and bounded UI", async
     return result;
   });
 
-  expect(evidence.bodyFont).toMatch(/Inter/);
-  // App-shell typography uses Inter for body and headings (globals.css).
-  expect(evidence.headingFont).toMatch(/Inter/);
+  // App-shell typography uses Geist for body and headings (layout.tsx +
+  // globals.css; next/font/local family `geist`, not `geistMono`).
+  expect(evidence.bodyFont).toMatch(/\bgeist\b(?!Mono)/i);
+  expect(evidence.headingFont).toMatch(/\bgeist\b(?!Mono)/i);
   expect(evidence.headingColor).toBe(evidence.foreground);
   expect(evidence.statLabelColor).toBe(evidence.mutedForeground);
   expect(evidence.descriptionColor).toBe(evidence.foreground);

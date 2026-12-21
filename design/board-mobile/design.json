@@ -1,0 +1,28 @@
+{
+  "title": "Bolsa en celular · /vacantes",
+  "brief": "«La mayoría ingresa desde un celular» (L24): la bolsa en 390 deja el primer resultado en y=508. Tres direcciones solo para celular (research.md): 01 Compacto con marca (recomendada), 02 Utilidad pura, 03 Búsqueda a pantalla completa. Cada una muestra primera pantalla oscuro/claro con vacantes, 360 con texto al 115 %, catálogo vacío, sin resultados, scroll abajo/arriba, filtros, menú de visitante y de candidato. Escritorio sin cambios.",
+  "feature": "odd/tasks/public-board-chrome.md",
+  "artboards": [
+    {
+      "file": "01-compacto-con-marca.html",
+      "title": "01 · Compacto con marca",
+      "tradeoff": "La firma de S10 se queda, pero en un fondo de ≈ 200 px detrás de un encabezado de 56 px y un título de una línea; debajo, cápsula de búsqueda, una fila de chips que se desliza y una sola línea «N vacantes · Orden». El primer resultado sube de y=508 a y=284. A cambio se pierden el rótulo, el subtítulo y el título de dos líneas que hoy dan la presencia de marca.",
+      "width": 1660,
+      "height": 4743
+    },
+    {
+      "file": "02-utilidad-pura.html",
+      "title": "02 · Utilidad pura",
+      "tradeoff": "El patrón de Indeed / OCC: sin título display ni rayos en celular; la búsqueda en dos campos (qué / dónde) arriba de todo, chips, y el h1 es el propio conteo. Es la que más contenido muestra (primer resultado en y=270) y la más fácil de construir; a cambio la bolsa en celular pierde la firma que acabas de aprobar en S10 y se parece a cualquier bolsa.",
+      "width": 1660,
+      "height": 4721
+    },
+    {
+      "file": "03-busqueda-a-pantalla-completa.html",
+      "title": "03 · Búsqueda a pantalla completa",
+      "tradeoff": "Rayos compactos y título de una línea como 01, pero la búsqueda es un botón-cápsula de dos líneas que abre una vista dedicada (qué, dónde, modalidad, puestos con vacantes, recientes). La lista arranca en y=292 y la búsqueda tiene todo el espacio; a cambio hay una pantalla más que construir y la búsqueda ya no se ve como un campo donde escribir.",
+      "width": 1660,
+      "height": 4743
+    }
+  ]
+}

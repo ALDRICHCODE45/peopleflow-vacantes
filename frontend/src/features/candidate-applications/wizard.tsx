@@ -1,9 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { signIn } from "next-auth/react";
-import { ArrowLeft, ArrowRight, Building2, CircleAlert, CircleCheck, FileText, Info, ListChecks, Lock, Mail, Pencil, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
-import { LogoutButton } from "@/features/identity/identity-states";
+import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, FileText, Info, ListChecks, Lock, Mail, Pencil, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
 import { failureCopy as cvFailureCopy, failureStatus as cvFailureStatus } from "@/features/candidate-cvs/feedback";
 import { loadMeAction } from "@/features/identity/actions";
@@ -27,6 +25,9 @@ import { ChoiceList } from "@/components/ui/choice-list";
 import { loadScreeningAction, submitApplicationAction } from "./actions";
 import { CvPicker } from "./cv-picker";
 import { UnavailableVacancyCard } from "./unavailable-vacancy";
+import { ClosedWhileSigningUp } from "./closed-on-return";
+import { rememberPendingApplication, takePendingApplication } from "./pending-application";
+import { RecruiterApplyCard } from "./recruiter-apply-card";
 import { failureCopy, uncertain } from "./feedback";
 import type { ApplicationBody, ApplicationChannel, Failure, Result, Screening, Submitted } from "./model";
 import { ApplicationStepper, type StepItem } from "./application-stepper";
@@ -124,6 +125,10 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   const [lookup] = useState(applicationLookupClient);
   const existing = useApplicationForJob(job.id, lookup, !!candidate);
   const session = useIdentity();
+  // S5: back from the apply gate of this vacancy as a candidate (read once). A vacancy that closed meanwhile says so.
+  const [returning, setReturning] = useState(false);
+  useEffect(() => { if (candidate && takePendingApplication(job.id)) setReturning(true); }, [candidate, job.id]);
+  const applyHref = vacancyApplicationHref(job.id, channel);
   useEffect(() => {
     if (!candidate) return;
     let active = true;
@@ -255,15 +260,17 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   </ResultCard>, { stepper: <ApplicationStepper steps={steps.map(name => ({ name, state: "done", status: "Listo" }))} /> });
   // A known application outranks any read failure: it is the answer to «can I apply here?».
   if (existing.application) { const badge = applicationBadge(existing.application); return framed(<ResultCard icon={Send} title="Ya te postulaste a esta vacante" state={badge.label} tone={badge.variant} description={`Te postulaste el ${APPLIED_DATE.format(new Date(existing.application.applied_at))}. Consulta el estado de tu postulación en Mis postulaciones.`}><div className="flex w-full flex-col justify-center gap-2 sm:flex-row"><Link href={applicationHref(existing.application.id)} className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Ver mi postulación</Link>{exploreLink}</div></ResultCard>); }
-  if (failure?.reason === "vacancy_unavailable" && failure.vacancy) return <UnavailableVacancyCard vacancy={failure.vacancy} />;
+  if (failure?.reason === "vacancy_unavailable" && failure.vacancy) return returning ? <ClosedWhileSigningUp title={failure.vacancy.title} /> : <UnavailableVacancyCard vacancy={failure.vacancy} />;
+  if (failure?.reason === "vacancy_not_accepting_applications" && returning) return framed(<ClosedWhileSigningUp title={job.title} />, { closed: true });
   if (failure?.reason === "already_applied") return framed(<ResultCard icon={Send} title="Ya te postulaste a esta vacante" state="Ya enviada" tone="info" description="Consulta tu postulación en Mis postulaciones.">{applicationsLink}</ResultCard>);
   if (failure?.reason === "vacancy_not_accepting_applications") return framed(<ResultCard icon={Lock} title="Vacante cerrada" state="Vacante cerrada" description={`${failureCopy(failure).title} No se envió tu postulación; tu CV sigue en tu biblioteca.`}><Link href="/vacantes" className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Ver otras vacantes</Link></ResultCard>, { closed: true });
   if (failure?.reason === "not_found") return <ResultCard title="Esta vacante ya no está disponible" state="No disponible" description="No puedes enviar una postulación a esta vacante. Puedes explorar otras oportunidades."><Link href="/vacantes" className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Explorar vacantes</Link></ResultCard>;
   if (!identity) return framed(<Loading />);
-  if ((!identity.ok && identity.reason === "unauthenticated") || failure?.reason === "unauthenticated") return framed(<ResultCard title="Ingresa para postularte" state="Sesión requerida" tone="review" description="Ingresa con tu cuenta de candidato para postularte."><div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><Button className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => void signIn("cognito", { callbackUrl: vacancyApplicationHref(job.id, channel) })}>Ingresar como candidato</Button><Link href={candidateAuthHref("ingresar", vacancyApplicationHref(job.id, channel))} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full sm:min-h-10 sm:w-auto")}>Crear cuenta</Link></div></ResultCard>);
-  if ((identity.ok && identity.data.role === "recruiter") || failure?.reason === "wrong_role" || libraryError?.reason === "wrong_role") return <StateCard icon={Building2} tone="forbidden" title="Las postulaciones son para cuentas de candidato" description="Puedes explorar las vacantes o continuar en tu panel de empresa."><div className="flex flex-col items-center gap-2 sm:flex-row"><Link href="/empresa/dashboard" className={buttonVariants({ className: "min-h-10" })}>Ir a mi panel</Link><LogoutButton area="candidate" /></div></StateCard>;
+  // S5 gate: say why the profile helps, then sign-up (or login) with the vacancy as the candidate `next`.
+  if ((!identity.ok && identity.reason === "unauthenticated") || failure?.reason === "unauthenticated") return framed(<ResultCard title="Crea tu perfil para postularte" state="Sesión requerida" tone="review" description="Así sigues el estado de tu postulación y reutilizas tu CV en otras vacantes. Te traemos de vuelta aquí al terminar."><div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><Link href={candidateAuthHref("registro", applyHref)} onClick={() => rememberPendingApplication(job.id)} className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Crear perfil y continuar</Link><Link href={candidateAuthHref("login", applyHref)} onClick={() => rememberPendingApplication(job.id)} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full sm:min-h-10 sm:w-auto")}>Ya tengo perfil · Ingresar</Link></div></ResultCard>);
+  if ((identity.ok && identity.data.role === "recruiter") || failure?.reason === "wrong_role" || libraryError?.reason === "wrong_role") return <RecruiterApplyCard applyHref={applyHref} />;
   if (libraryError?.reason === "storage_unavailable") return framed(<CvStorageUnavailable retry={() => void retryCvs()} pending={loading} status={<ActionStatus id="application-cvs-status" tone="error" text={cvFailureStatus(libraryError, cvFailureCopy(libraryError))} />} statusId="application-cvs-status" />);
-  if (identity.ok && identity.data.role === null) return <ResultCard title="Completa tu cuenta para postularte" state="Cuenta pendiente" tone="review" description="Completa tu cuenta antes de postularte."><Link href="/candidato/ingresar" className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Completar mi cuenta de candidato</Link></ResultCard>;
+  if (identity.ok && identity.data.role === null) return <ResultCard title="Completa tu cuenta para postularte" state="Cuenta pendiente" tone="review" description={`Solo falta confirmar tu nombre; después sigues con ${job.title}.`}><Link href={candidateAuthHref("ingresar", applyHref)} className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Completar y continuar</Link></ResultCard>;
   if (!candidate || !library || !screening || existing.pending) {
     if ((!failure || loading) && identity.ok) return framed(<Loading step={step} questions={loadingQuestions.current} />);
     return framed(<ResultCard title="No pudimos cargar la postulación" state="Error de carga" tone="danger" description="Tus datos siguen aquí. Puedes reintentar sin enviar una postulación."><ActionBar status={<ActionStatus id="application-read-status" tone="error" text={copy?.title ?? "No pudimos cargar tu cuenta"} />}><Button disabled={loading} aria-describedby="application-read-status" className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => void retryRead()}>{loading && <Spinner aria-hidden="true" data-icon="inline-start" />}Reintentar</Button></ActionBar></ResultCard>);

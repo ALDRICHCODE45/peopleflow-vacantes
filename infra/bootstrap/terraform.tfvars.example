@@ -10,6 +10,11 @@ root_domain_name = "peopleflow.tech"
 # Leave "*" until the staging Amplify app exists, then set its id and re-apply.
 staging_amplify_app_id = "*"
 
+# Empty until infra/envs/staging creates the marketing site; then
+# `terraform -chdir=../envs/staging output -raw marketing_site_distribution_id`
+# and re-apply (gha-deploy-staging may then sync the site and invalidate).
+staging_marketing_distribution_id = ""
+
 # Opt-in: gha-ci-plan can read the staging state (contains the Cognito client
 # secret). See infra/README.md before enabling.
 create_ci_plan_role = false

@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { FileWarningIcon } from "lucide-react";
 import { PeopleFlowLogo } from "@/components/brand/logo";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 /** L23: shown on top of both provisional legal pages until the real texts are published. */
 export const LEGAL_DRAFT_NOTICE = "Texto provisional: el texto legal definitivo se publicará antes del lanzamiento.";
@@ -18,7 +19,7 @@ export function LegalDraftPage({ title, sections, other }: { title: string; sect
   return (
     <main className="min-h-dvh bg-background px-6 py-10 sm:px-10">
       <div className="mx-auto w-full max-w-prose">
-        <Link href="/" className="mb-8 inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <Link href={MARKETING_SITE_URL} className="mb-8 inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <PeopleFlowLogo className="h-7 w-auto" />
         </Link>
         <div role="note" className="mb-8 flex items-start gap-2.5 rounded-xl border border-status-review/40 bg-status-review/10 px-4 py-3 text-[14px] font-medium text-foreground">
@@ -35,7 +36,7 @@ export function LegalDraftPage({ title, sections, other }: { title: string; sect
         </div>
         <nav aria-label="Legal" className="mt-12 flex flex-wrap gap-x-6 text-[14px]">
           <Link href={other.href} className={LINK_CLASS}>{other.label}</Link>
-          <Link href="/" className={LINK_CLASS}>Volver al inicio</Link>
+          <Link href={MARKETING_SITE_URL} className={LINK_CLASS}>Volver al inicio</Link>
         </nav>
       </div>
     </main>

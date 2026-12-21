@@ -35,6 +35,11 @@ locals {
   api_task_family         = "${local.prefix}-api"
   api_execution_role_name = "${local.prefix}-ecs-task-execution"
   api_task_role_name      = "${local.prefix}-ecs-task-api"
+
+  # Static marketing site (infra/envs/staging/marketing_site.tf): bucket by
+  # name convention, distribution by id (staging_marketing_distribution_id).
+  marketing_site_bucket_arn = "arn:aws:s3:::${local.prefix}-marketing-site-${local.account_id}"
+  marketing_site_deploy     = var.staging_marketing_distribution_id != ""
 }
 
 data "aws_iam_policy_document" "plan_trust" {
@@ -246,6 +251,40 @@ data "aws_iam_policy_document" "deploy_staging" {
       "arn:aws:amplify:${var.aws_region}:${local.account_id}:apps/${var.staging_amplify_app_id}/branches/main",
       "arn:aws:amplify:${var.aws_region}:${local.account_id}:apps/${var.staging_amplify_app_id}/branches/main/jobs/*",
     ]
+  }
+
+  # Marketing site deploy: aws s3 sync --delete dist/ (list, put, delete; no
+  # read of object contents) and a CloudFront invalidation (+ its status for
+  # `aws cloudfront wait invalidation-completed`) on that distribution only.
+  # Off until staging_marketing_distribution_id is set.
+  dynamic "statement" {
+    for_each = local.marketing_site_deploy ? [1] : []
+
+    content {
+      sid       = "MarketingSiteList"
+      actions   = ["s3:ListBucket"]
+      resources = [local.marketing_site_bucket_arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.marketing_site_deploy ? [1] : []
+
+    content {
+      sid       = "MarketingSiteObjects"
+      actions   = ["s3:PutObject", "s3:DeleteObject"]
+      resources = ["${local.marketing_site_bucket_arn}/*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.marketing_site_deploy ? [1] : []
+
+    content {
+      sid       = "MarketingSiteInvalidate"
+      actions   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
+      resources = ["arn:aws:cloudfront::${local.account_id}:distribution/${var.staging_marketing_distribution_id}"]
+    }
   }
 
   # No CloudWatch Logs read: deploy-staging.yml does not read logs.

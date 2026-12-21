@@ -3,9 +3,11 @@ import { publicPayload, publicPage, publicSearchRank, matchesPublic, catalogResp
 import { createEmployerDashboardFixture } from "./employer-dashboard.mjs";
 import { createCompanySitesFixture, nexoCompanyId, nexoJobs } from "./company-sites.mjs";
 import { createEmbeddedAuthAccounts } from "./embedded-auth-accounts.mjs";
+import { createVacancyOwnershipFixture } from "./vacancy-ownership.mjs";
 const employerDashboardFixture = createEmployerDashboardFixture();
 // Mock-Cognito tokens only (README «Embedded-auth accounts»); other Bearers keep the Nexo fixtures.
 const embeddedAuthAccounts = createEmbeddedAuthAccounts();
+const vacancyOwnership = createVacancyOwnershipFixture();
 const companySitesFixture = createCompanySitesFixture();
 
 const port = Number(process.env.JOBS_FIXTURE_PORT ?? 4010);
@@ -24,6 +26,10 @@ const visibilityState = { hidden: false };
 // completed responses. It applies only to `/jobs` data responses, never to
 // the control endpoints.
 const delayState = { ms: 0 };
+// `/__failure?kind=timeout` answers only after this long, beyond the app's API timeout: playwright.config.ts pins
+// PEOPLEFLOW_API_TIMEOUT_MS=2000 for the e2e Next server (the default is 8000 ms) and docs/local-production-preview.md
+// uses 1000, so the read is always aborted and the page shows its error state.
+const TIMEOUT_FAILURE_DELAY_MS = 3000;
 const job = {
   id: "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e",
   title: "Ingeniera Frontend",
@@ -427,6 +433,7 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   if (embeddedAuthAccounts.handle(request, response, url)) return;
   if (employerDashboardFixture(request, response, url)) return;
+  if (vacancyOwnership.handle(request, response, url)) return;
   // A public company without a published careers site, with other catalog jobs.
   if (request.method === "GET" && url.pathname === `/companies/${job.company.id}`) {
     return sendJson(response, 200, { ...job.company, industry_id: "tecnologia", location: null, site_slug: null });
@@ -445,6 +452,7 @@ const server = createServer((request, response) => {
   if (url.pathname === "/__reset") {
     companySitesFixture.reset();
     embeddedAuthAccounts.reset();
+    vacancyOwnership.reset();
     requests.length = 0;
     failureState.kind = null;
     hiddenJobs.clear();
@@ -557,7 +565,7 @@ const server = createServer((request, response) => {
     if (failureState.kind === "5xx") return respond(response, 500, { error: "internal server error" });
     if (failureState.kind === "schema") return respond(response, 200, { items: [{ ...job, id: "not-a-uuid" }] });
     if (failureState.kind === "timeout") {
-      const timer = setTimeout(() => send(response, 200, pagedPublic(items, url.searchParams)), 1500);
+      const timer = setTimeout(() => send(response, 200, pagedPublic(items, url.searchParams)), TIMEOUT_FAILURE_DELAY_MS);
       response.on("close", () => clearTimeout(timer));
       return;
     }
@@ -585,7 +593,7 @@ const server = createServer((request, response) => {
     );
   }
   if (failureState.kind === "timeout") {
-    const timer = setTimeout(() => send(response, 200, payload), 1500);
+    const timer = setTimeout(() => send(response, 200, payload), TIMEOUT_FAILURE_DELAY_MS);
     response.on("close", () => clearTimeout(timer));
     return;
   }

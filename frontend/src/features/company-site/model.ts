@@ -144,7 +144,8 @@ function complete(block: SiteBlock | SiteBlockV2): boolean {
     case "closing": return present(block.content.title);
     case "team": return block.content.items.length >= 1 && block.content.items.every(item => present(item.name) && item.consent === true);
     case "logos": return block.content.items.length >= 1 && block.content.items.every(item => present(item.name) && item.image !== null);
-    case "areas": case "talent_cta": return present(block.content.title);
+    case "areas": return present(block.content.title) && (areaSource(block.content) === "vacancies" || (block.content.items?.length ?? 0) >= 1);
+    case "talent_cta": return present(block.content.title);
   }
 }
 
@@ -185,7 +186,7 @@ export type SectionStyle = {
 };
 /** Contract defaults for a missing `style` (or missing style keys). */
 export const DEFAULT_SECTION_STYLE: Readonly<SectionStyle> = Object.freeze({ background: "default", spacing: "airy", align: "start", overlay: null, image: null });
-const wireIssue = (ctx: z.RefinementCtx, path: (string | number)[], code: "required" | "not_allowed" | "invalid" | "duplicate") =>
+const wireIssue = (ctx: z.RefinementCtx, path: (string | number)[], code: "required" | "not_allowed" | "invalid" | "duplicate" | "too_long") =>
   ctx.addIssue({ code: "custom", path, message: code, params: { wireCode: code } });
 /** §2.3: `null` is accepted and dropped (= absent), so it takes the absent default. */
 const nullAsAbsent = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(value => value === null ? undefined : value, schema);
@@ -254,20 +255,45 @@ export const logosBlockSchema = z.object({ ...common, type: z.literal("logos"), 
   title: str(80),
   items: list(z.array(z.object({ name: str(80), image: ref, caption: str(80) }).strict()).max(12)),
 }).strict(), ...styled }).strict();
-export const areaOverrideSchema = z.object({ key: z.enum(PROFESSIONAL_AREAS), icon: iconSchema.nullable().default(null), photo: ref }).strict().superRefine((override, ctx) => {
-  if (override.icon === null && override.photo === null) wireIssue(ctx, ["icon"], "required");
-  if (override.icon !== null && override.photo !== null) wireIssue(ctx, ["photo"], "not_allowed");
-});
+const oneLook = (area: { icon: unknown; photo: unknown }, ctx: z.RefinementCtx) => {
+  if (area.icon === null && area.photo === null) wireIssue(ctx, ["icon"], "required");
+  if (area.icon !== null && area.photo !== null) wireIssue(ctx, ["photo"], "not_allowed");
+};
+const uniqueKeys = (areas: { key: string }[], ctx: z.RefinementCtx) => {
+  const seen = new Set<string>();
+  areas.forEach((area, index) => {
+    // Refinements also run on dirty lists: a null entry is already reported as `required`.
+    if (area === null || typeof area !== "object") return;
+    if (seen.has(area.key)) wireIssue(ctx, [index, "key"], "duplicate");
+    seen.add(area.key);
+  });
+};
+export const areaOverrideSchema = z.object({ key: z.enum(PROFESSIONAL_AREAS), icon: iconSchema.nullable().default(null), photo: ref }).strict().superRefine(oneLook);
+/** «Áreas de trabajo» source (L6/L7): absent or null = the published vacancies. */
+export const AREA_SOURCES = ["vacancies", "manual"] as const;
+export type AreaSource = (typeof AREA_SOURCES)[number];
+export const AREA_ITEMS_MAX = PROFESSIONAL_AREAS.length;
+export const AREA_DESCRIPTION_MAX = 160;
+/** A manual area: a catalog key (so its card still filters the vacancies), an optional description and exactly one of icon / photo (media kind `gallery`). */
+export const areaItemSchema = z.object({ key: z.enum(PROFESSIONAL_AREAS), description: str(AREA_DESCRIPTION_MAX), icon: iconSchema.nullable().default(null), photo: ref }).strict().superRefine(oneLook);
+/** L7: a null item is `required` at `content.items[k]` (a dirty first stage stops the pipe). */
+const areaItemEntry = z.unknown().superRefine((value, ctx) => { if (value === null) wireIssue(ctx, [], "required"); }).pipe(areaItemSchema);
 export const areasBlockSchema = z.object({ ...common, type: z.literal("areas"), variant: z.enum(["icon_cards", "photo_cards"]), content: z.object({
   title: str(80), intro: str(200),
-  overrides: list(z.array(areaOverrideSchema).max(PROFESSIONAL_AREAS.length)).superRefine((overrides, ctx) => {
-    const seen = new Set<string>();
-    overrides.forEach((override, index) => {
-      if (seen.has(override.key)) wireIssue(ctx, [index, "key"], "duplicate");
-      seen.add(override.key);
-    });
-  }),
-}).strict(), ...styled }).strict();
+  // Strict: "", " manual" or "Manual" are invalid; null is kept and an absent source is never added.
+  source: z.enum(AREA_SOURCES).nullable().optional(),
+  overrides: list(z.array(areaOverrideSchema).max(PROFESSIONAL_AREAS.length)).superRefine(uniqueKeys),
+  // Absent stays absent (untouched documents keep their exact shape); null reads as [].
+  items: z.preprocess(value => value === null ? [] : value, z.array(areaItemEntry).superRefine((items, ctx) => {
+    if (items.length > AREA_ITEMS_MAX) wireIssue(ctx, [], "too_long");
+    uniqueKeys(items, ctx);
+  })).optional(),
+}).strict().superRefine((content, ctx) => {
+  if (content.source === "manual") { if (content.overrides.length > 0) wireIssue(ctx, ["overrides"], "not_allowed"); }
+  else if (content.items?.length) wireIssue(ctx, ["items"], "not_allowed");
+}), ...styled }).strict();
+/** The source a stored or edited areas block uses (absent and null both mean the vacancies). */
+export const areaSource = (content: { source?: AreaSource | null }): AreaSource => content.source === "manual" ? "manual" : "vacancies";
 export const talentCtaBlockSchema = z.object({ ...common, type: z.literal("talent_cta"), variant: z.enum(["banner", "split"]), content: z.object({
   title: str(80), text: str(240), button_label: str(24),
 }).strict(), ...styled }).strict();
@@ -276,7 +302,6 @@ const [storyV2, processV2, videoV2, officesV2, jobsV2, faqV2, closingV2] = [
   storyBlockSchema.extend(styled), processBlockSchema.extend(styled), videoBlockSchema.extend(styled), officesBlockSchema.extend(styled),
   jobsBlockSchema.extend(styled), faqBlockSchema.extend(styled), closingBlockSchema.extend(styled),
 ] as const;
-export const NEW_BLOCK_TYPES = ["team", "logos", "areas", "talent_cta"] as const;
 export const blockSchemaV2 = z.discriminatedUnion("type", [heroBlockSchemaV2, storyV2, valuesBlockSchemaV2, benefitsBlockSchemaV2, statsBlockSchemaV2, processV2, galleryBlockSchemaV2, testimonialsBlockSchemaV2, videoV2, officesV2, jobsV2, faqV2, closingV2, teamBlockSchema, logosBlockSchema, areasBlockSchema, talentCtaBlockSchema]);
 export type SiteBlockV2 = z.infer<typeof blockSchemaV2>;
 export type BlockTypeV2 = SiteBlockV2["type"];

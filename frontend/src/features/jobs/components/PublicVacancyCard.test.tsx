@@ -136,3 +136,26 @@ it("underlines «y N beneficios más» (never colour alone) and stretches «Ver 
   expect(group.className).toContain("max-sm:[&_[data-pf-action-bar:has([data-pf-action-status-slot]:empty)]]:gap-y-0");
   expect(group.className).not.toMatch(/\):hidden|:empty\]:hidden/u);
 });
+
+// odd/tasks/public-board-chrome.md S11 + L27 «Tarjeta móvil: Sí, compacta en celular»: below 768 px the same card (same
+// HTML, S7) shows only title, company, «location · modality», salary and «Ver vacante» (44 px) with the save/owner actions;
+// from 768 px up nothing changes (the classes below are `max-md:` / `md:hidden` only).
+it("S11 phone card: title, company, «location · modality», salary and the 44 px actions; the rest steps aside below 768 px", () => {
+  const job = { ...listItem(vacancyDetail), seniority: "senior" as const };
+  const { container } = render(<PublicVacancyCard job={job} />);
+  const card = container.querySelector<HTMLElement>('[data-slot="card"]')!;
+  const tokens = (node: Element | null) => node!.className.split(/\s+/);
+  expect(tokens(card)).toContain("max-md:[--card-spacing:--spacing(4)]");
+  expect(tokens(card.querySelector('[data-slot="avatar-fallback"]')!.closest('[data-slot="card-header"] > div'))).toContain("max-md:hidden");
+  const meta = card.querySelector("[data-public-phone-meta]")!;
+  expect(tokens(meta)).toContain("md:hidden");
+  expect(meta).toHaveTextContent(/^Ciudad de México · (Presencial|Híbrido|Remoto)$/u);
+  for (const node of [
+    card.querySelector("[data-public-job-chips]"), card.querySelector("[data-public-secondary-facts]"), card.querySelector('[aria-label="Habilidades"]'),
+    card.querySelector('[aria-label="Beneficios"]'), card.querySelector("p.line-clamp-2"), screen.getByText("Postulación rápida").closest("p"),
+  ]) expect(tokens(node), node?.outerHTML.slice(0, 80)).toContain("max-md:hidden");
+  // Title and company stay; salary and «Ver vacante» stay in the footer.
+  expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(job.title);
+  expect(within(card.querySelector('[data-slot="card-footer"]') as HTMLElement).getByRole("link", { name: "Ver vacante" })).toHaveClass("min-h-11");
+  expect(card.querySelector("[data-public-salary]")).not.toBeNull();
+});

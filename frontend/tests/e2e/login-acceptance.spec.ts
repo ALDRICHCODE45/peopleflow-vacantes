@@ -20,8 +20,8 @@ const FRAMEWORK_DIAGNOSTIC = "/__nextjs_original-stack-frames";
 const PROHIBITED_COPY = /vista previa|aún no disponible|no disponible|demo|prototip|prueba|maqueta|local|unavailable/iu;
 const SUCCESS_CLAIM = /éxito|correctamente|acceso concedido|sesión iniciada correctamente|bienvenid|has iniciado sesión/iu;
 const ROUTES = [
-  { path: "/empresa/login", heading: "Ingresa a tu cuenta", menu: "Empresa", reciprocal: "/candidato/login", emailLabel: "Correo corporativo", action: "Registra tu empresa", signUp: "/empresa/registro", forgot: "/empresa/recuperar" },
-  { path: "/candidato/login", heading: "Ingresa a tu perfil", menu: "Candidato", reciprocal: "/empresa/login", emailLabel: "Correo", action: "Crea tu perfil", signUp: "/candidato/registro", forgot: "/candidato/recuperar" },
+  { path: "/empresa/login", heading: "Ingresa a tu cuenta", reciprocal: "/candidato/login", emailLabel: "Correo corporativo", action: "Registra tu empresa", signUp: "/empresa/registro", forgot: "/empresa/recuperar" },
+  { path: "/candidato/login", heading: "Ingresa a tu perfil", reciprocal: "/empresa/login", emailLabel: "Correo", action: "Crea tu perfil", signUp: "/candidato/registro", forgot: "/candidato/recuperar" },
 ] as const;
 type Route = (typeof ROUTES)[number];
 
@@ -137,12 +137,12 @@ async function assertTruthfulShell(page: Page, route: Route, mobile: boolean) {
     expect(await minTargetPx(action), `${await action.textContent()} must reach the 40px pointer target`).toBeGreaterThanOrEqual(40);
   }
   await expect(page.getByRole("button", { name: /^Continuar con / })).toHaveCount(0);
-  // Real anchors only: the root, the other audience, sign-up and recovery.
+  // Real anchors only: the marketing site, the other audience, sign-up and recovery.
   await expect(page.getByRole("link", { name: "Ingresa aquí" })).toHaveAttribute("href", route.reciprocal);
   await expect(page.getByRole("link", { name: route.action, exact: true })).toHaveAttribute("href", route.signUp);
   await expect(page.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toHaveAttribute("href", route.forgot);
   const hrefs = await page.locator("main a").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
-  const allowed = new Set<string | null>(["/", route.reciprocal, route.signUp, route.forgot]);
+  const allowed = new Set<string | null>(["http://127.0.0.1:4321/", route.reciprocal, route.signUp, route.forgot]);
   expect(hrefs.filter((href) => !allowed.has(href))).toEqual([]);
   await expect(page.locator('main [role="status"], main [role="alert"]')).toHaveCount(0);
   if (mobile) {
@@ -231,15 +231,16 @@ test.describe("login acceptance boundaries", () => {
     await expect(passwordField(page)).toHaveValue("Secreta#1");
     expect(page.url()).not.toContain("Secreta");
   });
-  test("enters each login route from the root marketing menu without mutation", async ({ page }) => {
+  test("enters the employer login from the app root and each login from the other's link, without mutation", async ({ page }) => {
     const seen = track(page);
-    for (const route of ROUTES) {
-      await openHydrated(page, "/");
+    // The app root has no landing (static-marketing-site L46/L47): a visitor lands on the employer login.
+    await openHydrated(page, "/");
+    await page.waitForURL(`**${ROUTES[0].path}`);
+    for (const route of [ROUTES[1], ROUTES[0]]) {
       const entering = await storage(page);
-      await page.locator("#nav").getByRole("button", { name: "Ingresar", exact: true }).click();
-      const item = page.getByRole("menuitem", { name: route.menu, exact: true });
-      await expect(item).toHaveAttribute("href", route.path);
-      await item.click();
+      const link = page.getByRole("link", { name: "Ingresa aquí", exact: true });
+      await expect(link).toHaveAttribute("href", route.path);
+      await link.click();
       await page.waitForURL(`**${route.path}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(route.heading);
       expect(await storage(page)).toEqual(entering);

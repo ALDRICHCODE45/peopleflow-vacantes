@@ -20,6 +20,8 @@ vi.mock("@/components/ui/popover", async importOriginal => ({
     props["data-visitor-save"] !== undefined && children
       ? <div role="dialog" aria-label="Guarda vacantes para verlas después" data-slot="popover-content">{children}</div> : null,
 }));
+vi.mock("@/features/vacancy-lifecycle/actions", () => ({ getLifecycleAction: vi.fn(), transitionLifecycleAction: vi.fn() }));
+import { getLifecycleAction } from "@/features/vacancy-lifecycle/actions";
 vi.mock("./actions", () => ({ loadSavedJobIdsAction: vi.fn(), saveJobAction: vi.fn(), removeSavedJobAction: vi.fn() }));
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: vi.fn(), dismissActionResult: vi.fn() }));
 const navigationHooks = vi.hoisted(() => ({ forbidden: false }));
@@ -236,12 +238,16 @@ it("delegates visitor intent to T3 without navigation or writes", () => {
   expect(push).not.toHaveBeenCalled(); expect(saveJobAction).not.toHaveBeenCalled();
 });
 it("isolates ids on account changes and keeps company detail apply restrictions", async () => {
+  vi.mocked(getLifecycleAction).mockResolvedValue({ ok: false, reason: "not_found", message: "x", reference: { status: 404 } });
   const { rerender } = mount(identity(), <PublicJobDetailView job={vacancyDetail} />);
   await waitFor(() => expect(screen.getByRole("button", { name: `Guardar ${title}` })).toBeEnabled());
   rerender(<IdentityContext.Provider value={identity("recruiter")}><PublicJobDetailView job={vacancyDetail} /></IdentityContext.Provider>);
   expect(screen.queryByRole("button", { name: /Guardar/ })).toBeNull();
   expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
-  expect(screen.getByText("Las postulaciones son para cuentas de candidato")).toBeVisible();
+  // S4 (T4): a recruiter the backend does not authorise on this vacancy gets the company-session notice.
+  expect(await screen.findByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+  expect(getLifecycleAction).toHaveBeenCalledWith(id);
+  expect(screen.queryByText("Las postulaciones son para cuentas de candidato")).toBeNull();
   vi.mocked(loadSavedJobIdsAction).mockResolvedValue({ ok: true, data: { job_ids: [id] } });
   rerender(<IdentityContext.Provider value={identity()}><PublicJobDetailView job={vacancyDetail} /></IdentityContext.Provider>);
   await screen.findByRole("button", { name: `Quitar ${title} de guardadas` });
@@ -256,4 +262,12 @@ it("does not treat a failed ids read as an empty saved set; retry reads without 
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   await waitFor(() => expect(screen.getByRole("button", { name: `Guardar ${title}` })).toBeEnabled());
   expect(saveJobAction).not.toHaveBeenCalled();
+});
+
+// odd/tasks/public-board-chrome.md S11: every target on the phone board is at least 44 px; the card's bookmark grows below
+// 768 px only (40 px from 768 up, unchanged).
+it("the card's bookmark is a 44 px target below 768 px and 40 px from 768 up", async () => {
+  mount({ ...identity(), status: "unauthenticated" }, <SavedJobControl jobId={id} title={title} />);
+  const button = screen.getByRole("button", { name: `Guardar ${title}` });
+  expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["size-10", "max-md:size-11"]));
 });

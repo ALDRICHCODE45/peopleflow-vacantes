@@ -67,8 +67,12 @@ function setup(query: JobsQuery = {}, extra: JobsQuery = {}) {
   const routeKey = buildJobsUrl({ ...query, ...extra });
   return render(<JobsNavigationIsland routeKey={routeKey} query={{ ...query, ...extra }} total={total}><ul aria-label="Listado de vacantes" /></JobsNavigationIsland>);
 }
+// S11 adds the phone chips row (md:hidden, also named «Ubicación», «Salario», «Filtros») to the same HTML; jsdom applies no
+// CSS, so these wide-viewport tests reach the desktop bar and the sticky strip's «Filtros» explicitly.
+const bar = () => within(screen.getByRole("toolbar", { name: "Filtros" }));
+const strip = () => within(document.querySelector<HTMLElement>("[data-jobs-search-strip]")!);
 async function openGroup(name: RegExp) {
-  fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(bar().getByRole("button", { name }));
   return within(await screen.findByRole("dialog"));
 }
 
@@ -98,9 +102,9 @@ describe("modality segmented control (single choice)", () => {
     fireEvent.keyDown(screen.getByRole("radio", { name: "Presencial" }), { key: "ArrowRight" });
     expect(push).toHaveBeenCalledWith("/vacantes?work_mode=hybrid", live);
   });
-  it("shows no separate «Modalidad: …» badge and no quick chips", () => {
+  it("shows no separate «Modalidad: …» badge; the quick chips are phone-only (S11)", () => {
     setup({ work_mode: ["remote"] });
-    expect(screen.queryByRole("group", { name: "Filtros rápidos" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Filtros rápidos" }).className.split(/\s+/)).toContain("md:hidden");
     expect(screen.queryByRole("button", { name: /Quitar filtro Modalidad/ })).toBeNull();
     expect(screen.queryByText(/Modalidad: Remoto/)).toBeNull();
   });
@@ -109,14 +113,14 @@ describe("modality segmented control (single choice)", () => {
 describe("group buttons and live panels", () => {
   it("shows the four groups with the count of active values in each", () => {
     setup({ state: ["09"], municipality: ["09002"], applicant_country: "MX", work_schedule: "part_time", salary_min: "20000", language: ["en"], seniority: ["junior", "senior"], years_of_experience: "2" });
-    expect(screen.getByRole("button", { name: "Ubicación, 3 activos" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Condiciones, 1 activo" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Salario, 1 activo" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Tu perfil, 4 activos" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Ubicación, 3 activos" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Condiciones, 1 activo" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Salario, 1 activo" })).toBeVisible();
+    expect(bar().getByRole("button", { name: "Tu perfil, 4 activos" })).toBeVisible();
   });
   it("names a group without values by its name only", () => {
     setup();
-    for (const name of ["Ubicación", "Condiciones", "Salario", "Tu perfil"]) expect(screen.getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+    for (const name of ["Ubicación", "Condiciones", "Salario", "Tu perfil"]) expect(bar().getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
   });
   it("opens a panel with the group's fields that applies each choice live (pagina reset, por_pagina kept)", async () => {
     setup({ work_mode: ["hybrid"] }, { pagina: "2", por_pagina: "50" });
@@ -165,7 +169,7 @@ describe("group buttons and live panels", () => {
   it("opens one panel at a time", async () => {
     setup();
     await openGroup(/^Salario/);
-    fireEvent.click(screen.getByRole("button", { name: "Condiciones" }));
+    fireEvent.click(bar().getByRole("button", { name: "Condiciones" }));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("dialog")).toHaveAccessibleName("Condiciones");
   });
@@ -312,6 +316,55 @@ describe("brand header: search and location", () => {
   });
 });
 
+// odd/tasks/public-board-chrome.md S10 (artboard design/board-signature/04-side-rays.html): the unboxed hero.
+describe("board hero «Side Rays»", () => {
+  it("is an unboxed hero: mono eyebrow, one display h1 with «trabajo.» in violet, subtitle, the search, then the count", () => {
+    setup();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(heading).toHaveTextContent(/^Encuentra tu próximo trabajo\.$/u);
+    expect(heading).toHaveAttribute("id", "jobs-title");
+    const accent = within(heading).getByText("trabajo.");
+    expect(accent.className).toMatch(/text-\(--pf-text-brand\)/);
+    const hero = heading.closest("section")!;
+    expect(hero).toHaveAttribute("aria-labelledby", "jobs-title");
+    // No tinted card any more: the rays are the board's one light.
+    expect(hero.className).not.toMatch(/pf-brand-surface/);
+    expect(source).not.toMatch(/pf-brand-surface/);
+    const eyebrow = within(hero).getByText("Bolsa de trabajo");
+    expect(eyebrow.className).toMatch(/\bfont-mono\b/);
+    expect(eyebrow.className).toMatch(/\buppercase\b/);
+    expect(within(hero).getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeVisible();
+    const form = hero.querySelector('form[role="search"]')!;
+    const count = within(hero).getByText("vacantes con tu búsqueda");
+    expect(count).toHaveTextContent(/^37 vacantes con tu búsqueda$/u);
+    // One count for every width, after the search (it used to sit in the card's corner on desktop and in the title on phones).
+    expect(within(hero).getAllByText(/vacantes? con tu búsqueda/u)).toHaveLength(1);
+    expect(form.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("keeps the search form's fields, ids and labels", () => {
+    setup();
+    const form = document.querySelector('form[role="search"]')!;
+    expect(form).toHaveAttribute("data-nav-intent", "search");
+    expect(within(form as HTMLElement).getByLabelText("Buscar vacantes")).toHaveAttribute("id", "jobs-search");
+    expect(within(form as HTMLElement).getByRole("combobox", { name: "Estado o municipio" })).toBeInTheDocument();
+    expect(within(form as HTMLElement).getByRole("button", { name: "Buscar" })).toHaveAttribute("type", "submit");
+  });
+  it("paints the hero over the rays: the rays layer comes first and the hero's boxes are positioned", () => {
+    // The rays are client-only (next/dynamic, ssr: false) and absolutely positioned; anything drawn over them is positioned.
+    // S12 (L30): on phones the rays fade out over a tall band ending at the count row (under the chips), not at the chips.
+    // S13 (L31): the chips render in every state (the empty catalog too), so the count row is the end anchor in every state.
+    expect(source).toMatch(/<BoardRays fadeFrom=\{heroTitleRef\} fadeTo=\{heroEndRef\} compactFadeTo=\{countRowRef\} \/>/u);
+    expect(source).toMatch(/<div ref=\{countRowRef\} className="flex items-center justify-between gap-3">/u);
+    setup();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.parentElement!.className).toMatch(/\brelative\b/);
+    expect(screen.getByText("vacantes con tu búsqueda").className).toMatch(/\brelative\b/);
+    expect(document.querySelector('form[role="search"]')!.parentElement!.className).toMatch(/\blg:relative\b/);
+  });
+});
+
 describe("sort", () => {
   it("offers Recientes, Mayor salario and Menor salario and changes live on page 1", () => {
     setup({ q: "Go", sort: "salary_desc" }, { pagina: "3" });
@@ -332,7 +385,7 @@ describe("sort", () => {
 
 describe("phone sheet (batch)", () => {
   async function openSheet(name: string | RegExp = /^Filtros/) {
-    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(strip().getByRole("button", { name }));
     return within(await screen.findByRole("dialog", { name: "Filtros" }));
   }
   it("counts applied values on its trigger and uses the four groups as tabs", async () => {

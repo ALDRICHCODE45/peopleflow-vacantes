@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SessionProvider, useSession } from "next-auth/react";
 import { loadMeAction } from "./actions";
+import { clearRoleHint, writeRoleHint } from "./role-hint";
 import type { Identity, IdentityResult } from "./model";
 import { notifyActionResult } from "@/components/feedback/notify";
 
@@ -43,6 +44,13 @@ function IdentityLoader({ children, session }: { children: React.ReactNode; sess
   }, [key, attempt]);
   const result = key !== null && loaded?.key === key ? loaded.result : undefined;
   const status = session.status === "loading" ? "loading" : !authenticated ? "unauthenticated" : result ? "ready" : "loading";
+  // The layout-only role hint (role-hint.ts) follows what /v2/me resolved: the role when there is one, nothing otherwise
+  // (visitor, sign-out, expired refresh, account without a role, failed read). A still-loading session leaves it alone.
+  const hintedRole = status === "ready" && result?.ok ? result.data.role : null;
+  React.useEffect(() => {
+    if (status === "loading") return;
+    if (hintedRole) writeRoleHint(hintedRole); else clearRoleHint();
+  }, [status, hintedRole]);
   return <IdentityContext.Provider value={{ status, result, email, name,
     retry: () => setAttempt(value => value + 1),
     update: identity => { if (key !== null) setLoaded({ key, result: { ok: true, data: identity } }); },

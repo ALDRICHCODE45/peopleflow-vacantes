@@ -45,6 +45,8 @@ const (
 	minCollageImages  = 2
 	maxButtonLabel    = 24
 	maxAreaOverrides  = 16
+	maxAreaItems      = 16
+	maxAreaItemText   = 160
 	maxVideoURLLength = 500
 )
 
@@ -226,6 +228,98 @@ func (v *validator) secondaryTarget(hero map[string]any, p, heroID string, ids m
 		return
 	}
 	v.fail(path(p, "secondary_target"), "invalid")
+}
+
+// Areas `content.source` values. Absent or null means vacancies and is never
+// written back, so stored documents and old clients stay unchanged.
+const (
+	AreasSourceVacancies = "vacancies"
+	AreasSourceManual    = "manual"
+)
+
+// areaContent validates the areas mode keys. Vacancies mode (absent/null
+// source) keeps the `overrides` rules exactly; manual mode uses `items`. The
+// other mode's list must be empty: absent stays absent, null reads as [].
+func (v *validator) areaContent(m map[string]any, p string) {
+	manual := false
+	if x, exists := m["source"]; exists && x != nil {
+		switch s, _ := x.(string); s {
+		case AreasSourceManual:
+			manual = true
+		case AreasSourceVacancies:
+		default:
+			v.fail(path(p, "source"), "invalid")
+		}
+	}
+	if manual {
+		v.areaItems(m, p)
+		v.emptyAreaList(m, p, "overrides", true)
+		return
+	}
+	v.areaOverrides(m, p)
+	v.emptyAreaList(m, p, "items", false)
+}
+
+// emptyAreaList enforces that the inactive mode's list is empty. Absent stays
+// absent unless normalize is set (overrides were always normalized to []).
+func (v *validator) emptyAreaList(m map[string]any, p, k string, normalize bool) {
+	x, exists := m[k]
+	if !exists && !normalize {
+		return
+	}
+	if x == nil {
+		m[k] = []any{}
+		return
+	}
+	list, ok := x.([]any)
+	if !ok {
+		v.fail(path(p, k), "invalid")
+	} else if len(list) > 0 {
+		v.fail(path(p, k), "not_allowed")
+	}
+}
+
+// areaItems validates manual `areas.content.items`: up to 16 objects
+// {key, description?, icon | photo}; key and decoration as in overrides.
+func (v *validator) areaItems(m map[string]any, p string) {
+	q := path(p, "items")
+	if m["items"] == nil {
+		m["items"] = []any{}
+		return
+	}
+	list, ok := m["items"].([]any)
+	if !ok {
+		v.fail(q, "invalid")
+		return
+	}
+	if len(list) > maxAreaItems {
+		v.fail(q, "too_long")
+	}
+	seen := map[string]bool{}
+	for i, x := range list {
+		field := fmt.Sprintf("%s[%d]", q, i)
+		a := v.object(x, field, []string{"key", "description", "icon", "photo"})
+		v.text(a, "key", field, 100)
+		key := text(a, "key")
+		switch {
+		case a["key"] == nil:
+			v.fail(path(field, "key"), "required")
+		case !slices.Contains(ProfessionalAreas, key):
+			v.fail(path(field, "key"), "invalid")
+		case seen[key]:
+			v.fail(path(field, "key"), "duplicate")
+		default:
+			seen[key] = true
+		}
+		v.text(a, "description", field, maxAreaItemText)
+		v.enum(a, "icon", field, icons, true)
+		v.media(a, "photo", field, "gallery")
+		if a["icon"] != nil && a["photo"] != nil {
+			v.fail(path(field, "photo"), "not_allowed")
+		} else if a["icon"] == nil && a["photo"] == nil {
+			v.fail(path(field, "icon"), "required")
+		}
+	}
 }
 
 // areaOverrides validates `areas.content.overrides`: up to 16 objects with a

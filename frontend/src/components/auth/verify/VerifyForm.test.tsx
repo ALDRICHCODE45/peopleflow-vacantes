@@ -11,6 +11,8 @@ import { VerifyForm } from "./VerifyForm";
 import { PENDING_EMAIL_KEY, PENDING_ORIGIN_KEY, VERIFIED_EMAIL_KEY, rememberPendingEmail } from "../sign-in/pending-email";
 
 const EMAIL = "ximena.ruiz@gmail.com";
+const INVITATION = "/empresa/invitacion/q3Jv8tR0wXbN5eLk2sYp9uHf7aCd1gMz4iOq6TnVrWo";
+const WITH = (path: string) => `${path}?callbackUrl=${encodeURIComponent(INVITATION)}`;
 const cell = (n: number) => screen.getByRole("textbox", { name: `Dígito ${n} de 6` });
 const paste = (target: HTMLElement, text: string) =>
   fireEvent.paste(target, { clipboardData: { getData: () => text } });
@@ -239,5 +241,104 @@ describe("employer audience (A4.5 · Paso 2 de 3)", () => {
     await arriveEmployer("sign-in");
     expect(screen.getByText("Verificar cuenta")).toBeInTheDocument();
     expect(screen.queryByText(/Paso 2 de 3/)).not.toBeInTheDocument();
+  });
+});
+
+describe("S6f: from an invitation link", () => {
+  async function arriveInvited(origin: "sign-up" | "sign-in") {
+    rememberPendingEmail("andrea@altavista.mx", origin);
+    render(<VerifyForm audience="employer" callbackUrl={INVITATION} />);
+    await act(async () => {});
+  }
+
+  it("after registro, the eyebrow says «Acceso empresas», not the company steps", async () => {
+    await arriveInvited("sign-up");
+    expect(screen.getByText("Acceso empresas")).toBeInTheDocument();
+    expect(screen.queryByText(/Registro de empresa|Paso 2 de 3/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the company steps for any other employer return path", async () => {
+    rememberPendingEmail("andrea@altavista.mx", "sign-up");
+    render(<VerifyForm audience="employer" callbackUrl="/empresa/equipo" />);
+    await act(async () => {});
+    expect(screen.getByText("Registro de empresa · Paso 2 de 3")).toBeInTheDocument();
+  });
+
+  it("a correct code goes to «Ingresar» with the invitation kept", async () => {
+    await arriveInvited("sign-up");
+    paste(cell(1), "123456");
+    verify();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith(WITH("/empresa/login")));
+  });
+
+  it("«Cambiar correo» returns to registro with the invitation kept", async () => {
+    await arriveInvited("sign-up");
+    expect(screen.getByRole("link", { name: "Cambiar correo" })).toHaveAttribute("href", WITH("/empresa/registro"));
+  });
+
+  it("«Volver a ingresar» keeps the invitation", async () => {
+    await arriveInvited("sign-in");
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", WITH("/empresa/login"));
+  });
+
+  it("never carries an unsafe callback", async () => {
+    rememberPendingEmail("andrea@altavista.mx", "sign-in");
+    render(<VerifyForm audience="employer" callbackUrl="//evil.example" />);
+    await act(async () => {});
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", "/empresa/login");
+  });
+});
+
+describe("S5: from «Postularme» (candidate next)", () => {
+  const APPLY = "/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e/postular";
+  const NEXT = (path: string) => `${path}?next=${encodeURIComponent(APPLY)}`;
+  async function arriveApplying(origin: "sign-up" | "sign-in", props: { callbackUrl?: string; vacancyTitle?: string | null } = { callbackUrl: APPLY, vacancyTitle: "Ingeniera Frontend" }) {
+    rememberPendingEmail(EMAIL, origin);
+    render(<VerifyForm audience="candidate" {...props} />);
+    await act(async () => {});
+  }
+
+  it("names the vacancy in the eyebrow: «Último paso para postularte a {puesto}»", async () => {
+    await arriveApplying("sign-up");
+    expect(screen.getByText("Último paso para postularte a Ingeniera Frontend")).toBeInTheDocument();
+    expect(screen.queryByText("Crear perfil")).not.toBeInTheDocument();
+  });
+
+  it("falls back to a generic eyebrow when the title could not be looked up", async () => {
+    await arriveApplying("sign-in", { callbackUrl: APPLY, vacancyTitle: null });
+    expect(screen.getByText("Último paso para postularte")).toBeInTheDocument();
+  });
+
+  it("keeps today's eyebrow for any other candidate next", async () => {
+    await arriveApplying("sign-up", { callbackUrl: "/candidato/postulaciones", vacancyTitle: "Ingeniera Frontend" });
+    expect(screen.getByText("Crear perfil")).toBeInTheDocument();
+    expect(screen.queryByText(/Último paso/)).not.toBeInTheDocument();
+  });
+
+  it("a correct code goes to «Ingresar» with the vacancy kept", async () => {
+    await arriveApplying("sign-up");
+    paste(cell(1), "123456");
+    verify();
+    await waitFor(() => expect(deps.assign).toHaveBeenCalledExactlyOnceWith(NEXT("/candidato/login")));
+  });
+
+  it("«Cambiar correo» and «Volver a ingresar» keep the vacancy", async () => {
+    await arriveApplying("sign-in");
+    expect(screen.getByRole("link", { name: "Cambiar correo" })).toHaveAttribute("href", NEXT("/candidato/registro"));
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", NEXT("/candidato/login"));
+  });
+
+  it.each(["https://evil.example/vacantes", "//evil.example", "/api/auth/session", "/candidato/ingresar"])("never carries the unsafe candidate next %j", async value => {
+    await arriveApplying("sign-in", { callbackUrl: value, vacancyTitle: "Ingeniera Frontend" });
+    expect(screen.getByRole("link", { name: "Volver a ingresar" })).toHaveAttribute("href", "/candidato/login");
+    expect(screen.queryByText(/Último paso/)).not.toBeInTheDocument();
+  });
+
+  it("an employer verify never takes a candidate path (employer behavior unchanged)", async () => {
+    rememberPendingEmail("andrea@altavista.mx", "sign-up");
+    render(<VerifyForm audience="employer" callbackUrl={APPLY} vacancyTitle="Ingeniera Frontend" />);
+    await act(async () => {});
+    expect(screen.getByText("Registro de empresa · Paso 2 de 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cambiar correo" })).toHaveAttribute("href", "/empresa/registro");
   });
 });

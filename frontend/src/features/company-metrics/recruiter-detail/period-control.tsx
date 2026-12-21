@@ -22,8 +22,8 @@ const SELECTED = "bg-primary/10 font-semibold text-primary-text hover:bg-primary
 /**
  * `compact`: on a phone the four options share one full-width line (no icon, tighter padding, «Otro rango» for «Personalizado») instead of wrapping onto a
  * second one. The chips size to their content and share what is left (`flex-auto`, never narrower than their label), so none is clipped: measured in
- * Chromium and Firefox with Inter, the four labels need 310 px at most (with «Otro rango» selected) of the 322 px the group has at 360 px and the 352 px at 390 px.
- * Below about 330 px wide the group would overflow by a few px; no supported phone is that narrow.
+ * Chromium with Geist (14 px, 500, the selected chip 600), the four chips need 308 px at most (314 px with the group's padding and border) of the
+ * 322 px the group has at 360 px and the 352 px at 390 px. Below about 350 px wide the group would overflow by a few px; no supported phone is that narrow.
  */
 export function PeriodControl({ period, today, error, compact, className, onChange }: { period: Period; today: string; error?: string; compact?: boolean; className?: string; onChange: (next: Period) => void }) {
   const shortcut = matchingShortcut(period, today);

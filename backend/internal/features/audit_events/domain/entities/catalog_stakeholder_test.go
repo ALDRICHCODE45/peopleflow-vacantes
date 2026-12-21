@@ -13,9 +13,9 @@ func TestCatalogRegistersStakeholderTypes(t *testing.T) {
 		category Category
 		keys     []string
 	}{
-		EventStakeholderInvitationCreated:  {CategoryMembers, []string{"expires_at", "invitation_id"}},
+		EventStakeholderInvitationCreated:  {CategoryMembers, []string{"expires_at", "invitation_id", "role"}},
 		EventStakeholderInvitationRevoked:  {CategoryMembers, []string{"invitation_id"}},
-		EventStakeholderInvitationAccepted: {CategoryMembers, []string{"invitation_id", "member_user_id"}},
+		EventStakeholderInvitationAccepted: {CategoryMembers, []string{"invitation_id", "member_user_id", "role"}},
 		EventMetricsDetailViewed:           {CategorySensitiveRead, []string{"filters", "report", "vacancy_id"}},
 	} {
 		spec, ok := LookupEvent(eventType)

@@ -34,7 +34,7 @@ test("public site renders its hero, own navigation, all jobs and working filters
   const nav = page.getByRole("navigation", { name: "Secciones de la empresa" });
   await expect(nav).toBeVisible();
   await expect(nav.getByRole("link", { name: "Ver vacantes", exact: true })).toHaveAttribute("href", /#bloque-/);
-  await expect(page.getByRole("link", { name: "PeopleFlow para empresas" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "PeopleFlow para empresas" })).toHaveAttribute("href", "http://127.0.0.1:4321/");
   const jobs = page.locator('[aria-label="Vacantes de la empresa"]');
   await expect(jobs.getByRole("link")).toHaveCount(7);
   await page.getByLabel("Buscar por título", { exact: true }).fill("plataforma");
@@ -49,7 +49,7 @@ test("public site renders its hero, own navigation, all jobs and working filters
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();
   await expect(jobs.getByRole("link")).toHaveCount(2);
   await page.getByRole("button", { name: "Filtros (1)", exact: true }).click();
-  await page.getByRole("combobox", { name: "Estado", exact: true }).click();
+  await page.getByRole("combobox", { name: "Ubicación", exact: true }).click();
   await page.getByRole("option", { name: "Nuevo León", exact: true }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Ver resultados", exact: true }).click();

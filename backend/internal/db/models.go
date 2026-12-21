@@ -134,6 +134,7 @@ type Company struct {
 	StateCode        pgtype.Text        `json:"state_code"`
 	MunicipalityCode pgtype.Text        `json:"municipality_code"`
 	PostalCode       pgtype.Text        `json:"postal_code"`
+	LogoMediaID      pgtype.UUID        `json:"logo_media_id"`
 }
 
 type CompanyCandidate struct {
@@ -241,6 +242,20 @@ type CompanySite struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 	UpdatedBy        uuid.UUID          `json:"updated_by"`
+}
+
+type CompanySiteMediaUpload struct {
+	ID          uuid.UUID          `json:"id"`
+	CompanyID   uuid.UUID          `json:"company_id"`
+	CreatedBy   uuid.UUID          `json:"created_by"`
+	Kind        string             `json:"kind"`
+	ObjectKey   string             `json:"object_key"`
+	Size        int64              `json:"size"`
+	ContentType string             `json:"content_type"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	MediaID     pgtype.UUID        `json:"media_id"`
 }
 
 type CompanySiteMedium struct {
@@ -734,6 +749,7 @@ type StakeholderInvitation struct {
 	UsedBy      pgtype.UUID        `json:"used_by"`
 	MemberID    pgtype.UUID        `json:"member_id"`
 	Note        pgtype.Text        `json:"note"`
+	Role        string             `json:"role"`
 }
 
 type User struct {

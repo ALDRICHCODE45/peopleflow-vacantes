@@ -48,7 +48,7 @@ func TestStakeholderInvitationCreateNormalizesNote(t *testing.T) {
 	} {
 		repo := &fakeInvitationRepo{}
 		svc := NewStakeholderInvitationService(repo, nil)
-		issued, err := svc.Create(context.Background(), uuid.New(), uuid.New(), tc.raw)
+		issued, err := svc.Create(context.Background(), uuid.New(), uuid.New(), tc.raw, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,44 @@ func TestStakeholderInvitationCreateRejectsInvalidNote(t *testing.T) {
 	repo := &fakeInvitationRepo{}
 	svc := NewStakeholderInvitationService(repo, nil)
 	for _, raw := range []string{strings.Repeat("a", 81), "a\nb", "a\x00b"} {
-		if _, err := svc.Create(context.Background(), uuid.New(), uuid.New(), &raw); !errors.Is(err, valueobjects.ErrInvalidInvitationNote) {
+		if _, err := svc.Create(context.Background(), uuid.New(), uuid.New(), &raw, nil); !errors.Is(err, valueobjects.ErrInvalidInvitationNote) {
+			t.Fatalf("%q: err = %v", raw, err)
+		}
+	}
+	if len(repo.created) != 0 {
+		t.Fatalf("created %d invitations", len(repo.created))
+	}
+}
+
+// Create stores and returns the granted role: absent is stakeholder,
+// "recruiter" is recruiter (stakeholder-metrics-v1 §1.3).
+func TestStakeholderInvitationCreateRole(t *testing.T) {
+	for _, tc := range []struct {
+		raw  *string
+		want valueobjects.MemberRole
+	}{
+		{nil, valueobjects.StakeholderRole},
+		{strPtr("stakeholder"), valueobjects.StakeholderRole},
+		{strPtr("recruiter"), valueobjects.RecruiterRole},
+	} {
+		repo := &fakeInvitationRepo{}
+		svc := NewStakeholderInvitationService(repo, nil)
+		issued, err := svc.Create(context.Background(), uuid.New(), uuid.New(), nil, tc.raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.created) != 1 || repo.created[0].Role != tc.want || issued.Role != tc.want {
+			t.Fatalf("role %v: stored %+v returned %v", tc.raw, repo.created, issued.Role)
+		}
+	}
+}
+
+// An invalid role, owner included, is refused before the repository.
+func TestStakeholderInvitationCreateRejectsInvalidRole(t *testing.T) {
+	repo := &fakeInvitationRepo{}
+	svc := NewStakeholderInvitationService(repo, nil)
+	for _, raw := range []string{"owner", "", "admin", "Recruiter"} {
+		if _, err := svc.Create(context.Background(), uuid.New(), uuid.New(), nil, &raw); !errors.Is(err, valueobjects.ErrInvalidInvitationRole) {
 			t.Fatalf("%q: err = %v", raw, err)
 		}
 	}

@@ -9,7 +9,7 @@ const fixtureUrl = process.env.JOBS_FIXTURE_ORIGIN ?? "http://127.0.0.1:4010";
 // independent /vacantes browser proof only — axe WCAG A/AA scans per width ×
 // color scheme, mobile Base UI Sheet title/Escape/focus-return, visible
 // keyboard focus (outline OR ring implementations), horizontal overflow, and
-// computed Inter typography plus semantic token ownership (Violet/Neutral,
+// computed Geist typography plus semantic token ownership (Violet/Neutral,
 // Default radius) with no inline/ad hoc style overrides.
 //
 // Deliberately out of scope (open Task 4.3 proofs): navigation refresh/share,
@@ -76,10 +76,27 @@ test.describe("vacancy list axe WCAG A/AA matrix", () => {
         }) => {
           await page.goto("/vacantes");
           expect(page.viewportSize()).toEqual(viewport);
-          await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(1);
+          // S1 rules (no sidebar) under S6's connected header (odd/tasks/public-board-chrome.md): the visitor's «Ingresar ▾»
+          // is in the bar's session slot at desktop width (resolved on the client; the first dev compile of the session
+          // route can exceed 5 s) and, below 768 px (S11), the row «Ingresar: Candidato / Empresa» of the «Menú» dialog.
+          const header = page.locator("header[data-pf-board-header]");
+          await expect(header).toHaveCount(1);
+          await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
           await expect(page.locator("[data-pf-public-navbar]")).toHaveCount(0);
           await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-          if (label === "mobile") await expect(page.locator("main > header").getByRole("link", { name: "Ingresar" })).toBeVisible();
+          if (label === "desktop") {
+            await expect(header.locator("[data-pf-session-slot]").getByRole("button", { name: "Ingresar", exact: true })).toBeVisible({ timeout: 30_000 });
+          } else {
+            // Hydrated first (the session slot resolves on the client): a click before hydration opens nothing.
+            await expect(header.locator("[data-pf-session-slot] [aria-busy=true]")).toHaveCount(0, { timeout: 30_000 });
+            const menuButton = header.getByRole("button", { name: "Menú", exact: true });
+            await menuButton.click();
+            const menu = page.getByRole("dialog", { name: "Menú" });
+            await expect(menu.getByRole("group", { name: "Ingresar" }).getByRole("link")).toHaveText(["Candidato", "Empresa"]);
+            await page.keyboard.press("Escape");
+            await expect(menu).toBeHidden();
+            await expect(menuButton).toBeFocused();
+          }
           const results = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa"])
             .analyze();
@@ -112,7 +129,9 @@ test.describe("mobile filters Sheet accessibility", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName("Filtros");
     await expect(dialog.locator('[data-slot="sheet-title"]')).toHaveText("Filtros");
-    await dialog.getByRole("tab", { name: /^Salario/u }).click();
+    // S11 (below 768 px): the groups are stacked sections of the near-full sheet, not tabs.
+    await expect(dialog.getByRole("tab")).toHaveCount(0);
+    await dialog.getByLabel(/moneda/i).scrollIntoViewIfNeeded();
     await expect(dialog.getByLabel(/moneda/i)).toBeVisible();
     // The open sheet passes axe too.
     const sheetScan = await new AxeBuilder({ page }).include('[data-slot="sheet-content"]').withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -311,10 +330,11 @@ test.describe("rendered list layout and preset token fidelity", () => {
         jobTitleLink: font('[aria-label="Listado de vacantes"] a'),
       };
     });
-    // The app's body and headings share Inter (§14.1).
-    expect(typography.body).toMatch(/Inter/);
-    expect(typography.h1).toContain("Inter");
-    expect(typography.jobTitleLink).toContain("Inter");
+    // The app's body and headings share Geist (§14.1; next/font/local family
+    // `geist`, distinct from the `geistMono` mono role).
+    expect(typography.body).toMatch(/\bgeist\b(?!Mono)/i);
+    expect(typography.h1).toMatch(/\bgeist\b(?!Mono)/i);
+    expect(typography.jobTitleLink).toMatch(/\bgeist\b(?!Mono)/i);
 
     // Semantic token ownership: each representative control's computed color
     // must equal the value the design token resolves to (a var() probe
@@ -507,7 +527,8 @@ test.describe("reduced motion on vacancy controls", () => {
     await page.goto("/vacantes");
     await expectReducedMotionMatches(page);
 
-    const search = page.getByLabel(/buscar/i);
+    // The S6 footer has a «Buscar empleo» navigation: name the search field exactly.
+    const search = page.getByRole("textbox", { name: "Buscar vacantes", exact: true });
     const submit = page.getByRole("button", { name: /^buscar$/i });
     const salaryGroup = page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Salario" });
     for (const [label, locator] of [
@@ -571,7 +592,8 @@ test.describe("reduced motion on vacancy controls", () => {
     await page.goto("/vacantes");
     await expectReducedMotionMatches(page);
 
-    const search = page.getByLabel(/buscar/i);
+    // The S6 footer has a «Buscar empleo» navigation: name the search field exactly.
+    const search = page.getByRole("textbox", { name: "Buscar vacantes", exact: true });
     const submit = page.getByRole("button", { name: /^buscar$/i });
     await search.fill("pending-search");
     // Keyboard-only submission: Enter from the focused search input.
@@ -640,7 +662,8 @@ test.describe("reduced motion on vacancy controls", () => {
   }) => {
     await page.goto("/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e");
     await expectReducedMotionMatches(page);
-    const link = page.locator("main > header").getByRole("navigation", { name: "Ruta de navegación" }).getByRole("link", { name: "Vacantes", exact: true });
+    // S1 (T2): the breadcrumb is content under the bar (design 03 «← Vacantes / …»), no longer inside a page header.
+    const link = page.getByRole("main").getByRole("navigation", { name: "Ruta de navegación" }).getByRole("link", { name: "Vacantes", exact: true });
     assertMotionCollapsed(await motionOf(link), "detail return link");
     await link.focus();
     await page.keyboard.press("Enter");

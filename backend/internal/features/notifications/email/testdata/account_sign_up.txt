@@ -1,0 +1,10 @@
+Confirma tu correo
+
+Escribe este código en PeopleFlow para activar tu cuenta.
+
+{####}
+
+El código vence en 24 horas. Si no creaste una cuenta, ignora este correo.
+
+--
+Recibes este correo porque alguien usó esta dirección en PeopleFlow.

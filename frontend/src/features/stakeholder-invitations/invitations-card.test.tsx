@@ -16,6 +16,8 @@ const writeText = vi.fn<(value: string) => Promise<void>>();
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-07T16:42:00Z") });
+  // jsdom has no PointerEvent; the role picker (Base UI radio) dispatches one on click.
+  vi.stubGlobal("PointerEvent", MouseEvent);
 });
 /** user-event installs its own clipboard stub on setup; the browser double replaces it afterwards. */
 function setupUser() {
@@ -23,35 +25,37 @@ function setupUser() {
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
   return user;
 }
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const mount = (stakeholderCount = 0) => render(<StakeholderInvitationsCard members={[owner]} stakeholderCount={stakeholderCount} />);
-/** Opens the create dialog from the card and submits it (the note is optional). */
-async function create(user: ReturnType<typeof setupUser>, note?: string) {
+/** Opens the create dialog from the card and submits it (the note and the role are optional). */
+async function create(user: ReturnType<typeof setupUser>, note?: string, role?: "Reclutador" | "Stakeholder") {
   await user.click(await screen.findByRole("button", { name: "Crear enlace de invitación" }));
   const dialog = await screen.findByRole("dialog", { name: "Nueva invitación" });
+  if (role !== undefined) await user.click(within(dialog).getByRole("radio", { name: role }));
   if (note !== undefined) await user.type(within(dialog).getByLabelText("Para quién es (opcional)"), note);
   await user.click(within(dialog).getByRole("button", { name: "Crear enlace" }));
   return dialog;
 }
 const many = (count: number) => Array.from({ length: count }, (_, i) => pendingInvitation({ id: `80000000-0000-4000-8000-${String(i).padStart(12, "0")}` }));
 
-it("explains the role and offers one entry when there are no stakeholders nor invitations", async () => {
+it("explains both roles and offers one entry when there are no stakeholders nor invitations", async () => {
   vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [] });
   mount();
-  expect(await screen.findByRole("heading", { name: "Aún no hay stakeholders" })).toBeInTheDocument();
-  expect(screen.getByText("Un stakeholder ve las métricas y los documentos de las vacantes en solo lectura, por ejemplo un director. Crea un enlace y envíaselo.")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Aún no invitas a nadie" })).toBeInTheDocument();
+  expect(screen.getByText("Crea un enlace para un reclutador o un stakeholder y envíaselo.")).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Crear enlace de invitación" })).toHaveLength(1);
 });
 
-it("stacks the create action under the title on phones and describes what a stakeholder sees", async () => {
+it("stacks the create action under the title on phones and describes what each role does", async () => {
   vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [pendingInvitation()] });
   mount(1);
   const button = await screen.findByRole("button", { name: "Crear enlace de invitación" });
   expect(document.querySelector("[data-slot='card-header']")).toHaveClass("max-sm:grid-cols-1");
   expect(button.closest("[data-slot='card-action']")).toHaveClass("max-sm:col-start-1", "max-sm:row-start-auto", "max-sm:justify-self-stretch");
   expect(button).toHaveClass("max-sm:w-full");
-  expect(screen.getByText(/^Ven Métricas y los documentos de las vacantes \(solo lectura\)/)).toBeInTheDocument();
-  expect(screen.queryByText(/Solo ven Métricas/)).toBeNull();
+  expect(screen.getByRole("heading", { name: "Invitar por enlace" })).toBeInTheDocument();
+  expect(screen.getByText("Invita a reclutadores, que trabajan las vacantes que les asignes, o a stakeholders, que ven Métricas y los documentos de las vacantes en solo lectura.")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Stakeholders" })).toBeNull();
 });
 
 it("lists pending invitations by creation date, creator resolved from members, expiry and count of 20", async () => {
@@ -65,8 +69,8 @@ it("lists pending invitations by creation date, creator resolved from members, e
   expect(within(rows[0]).getByText("en 5 días")).toBeInTheDocument();
   expect(within(rows[1]).getByText("Ex miembro")).toBeInTheDocument();
   expect(screen.getByText("2 de 20")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Revocar invitación del 5 nov 2026, 09:14" })).toBeInTheDocument();
-  expect(screen.getByText(/Por seguridad el enlace no se vuelve a mostrar/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Revocar invitación de stakeholder del 5 nov 2026, 09:14" })).toBeInTheDocument();
+  expect(screen.getByText("Por seguridad el enlace no se vuelve a mostrar. Si se perdió, revoca la invitación y crea otra. Quitar a alguien se hace desde «Acciones» en la lista de miembros.")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain(urlToken);
 });
 
@@ -98,7 +102,7 @@ it("shows the link once with an honest copy button, then refreshes the list", as
   await user.click(within(dialog).getByRole("button", { name: "Listo, ya lo copié" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.body.textContent).not.toContain(urlToken);
-  expect(createStakeholderInvitationAction).toHaveBeenCalledExactlyOnceWith({});
+  expect(createStakeholderInvitationAction).toHaveBeenCalledExactlyOnceWith({ role: "stakeholder" });
 });
 
 it("says so when the browser refuses to copy and leaves the link selected", async () => {
@@ -145,9 +149,9 @@ it("revokes only after confirming, then re-reads the list", async () => {
   vi.mocked(revokeStakeholderInvitationAction).mockResolvedValue({ ok: true });
   const user = setupUser();
   mount(1);
-  await user.click(await screen.findByRole("button", { name: "Revocar invitación del 5 nov 2026, 09:14" }));
+  await user.click(await screen.findByRole("button", { name: "Revocar invitación de stakeholder del 5 nov 2026, 09:14" }));
   const dialog = screen.getByRole("alertdialog");
-  expect(within(dialog).getByRole("heading", { name: "¿Revocar la invitación del 5 nov 2026, 09:14?" })).toBeInTheDocument();
+  expect(within(dialog).getByRole("heading", { name: "¿Revocar la invitación de stakeholder del 5 nov 2026, 09:14?" })).toBeInTheDocument();
   expect(within(dialog).getByText("El enlace deja de funcionar de inmediato. Si la persona todavía no se une, tendrás que enviarle uno nuevo.")).toBeInTheDocument();
   expect(revokeStakeholderInvitationAction).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole("button", { name: "Revocar invitación" }));
@@ -160,7 +164,7 @@ it("cancelling a revocation writes nothing", async () => {
   vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [pendingInvitation()] });
   const user = setupUser();
   mount(1);
-  await user.click(await screen.findByRole("button", { name: "Revocar invitación del 5 nov 2026, 09:14" }));
+  await user.click(await screen.findByRole("button", { name: "Revocar invitación de stakeholder del 5 nov 2026, 09:14" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
   expect(revokeStakeholderInvitationAction).not.toHaveBeenCalled();
   expect(screen.getByText("Sofía Ramírez")).toBeInTheDocument();
@@ -172,7 +176,7 @@ it("keeps the invitation and says so when a revocation fails", async () => {
   vi.mocked(revokeStakeholderInvitationAction).mockResolvedValue({ ok: false, reason: "forbidden", reference: { status: 403 } });
   const user = setupUser();
   mount(1);
-  await user.click(await screen.findByRole("button", { name: "Revocar invitación del 5 nov 2026, 09:14" }));
+  await user.click(await screen.findByRole("button", { name: "Revocar invitación de stakeholder del 5 nov 2026, 09:14" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revocar invitación" }));
   expect(await screen.findByText("No se revocó la invitación")).toBeInTheDocument();
   expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ type: "error", title: "No se revocó la invitación", description: "Solo la persona dueña de la cuenta puede revocar invitaciones. El enlace sigue activo." }));
@@ -185,7 +189,7 @@ it("offers a retry when the list cannot be read", async () => {
   mount();
   expect(await screen.findByText("No pudimos cargar las invitaciones. Es seguro reintentar.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Reintentar" }));
-  expect(await screen.findByRole("heading", { name: "Aún no hay stakeholders" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Aún no invitas a nadie" })).toBeInTheDocument();
 });
 
 it("D11: the create dialog sends the trimmed note only when filled, and an empty one sends nothing", async () => {
@@ -195,7 +199,7 @@ it("D11: the create dialog sends the trimmed note only when filled, and an empty
   mount();
   await create(user, "  Para Luis  ");
   await screen.findByRole("dialog", { name: "Copia el enlace ahora" });
-  expect(createStakeholderInvitationAction).toHaveBeenCalledExactlyOnceWith({ note: "Para Luis" });
+  expect(createStakeholderInvitationAction).toHaveBeenCalledExactlyOnceWith({ role: "stakeholder", note: "Para Luis" });
   expect(screen.queryByRole("dialog", { name: "Nueva invitación" })).toBeNull();
 });
 it("D11: validates the note on the client (1..80, no control characters) without calling the action", async () => {
@@ -243,4 +247,49 @@ it("D11: pending rows show the note and fall back to the date alone when there i
   expect(within(rows[1]).getByText("7 nov 2026, 10:42")).toBeInTheDocument();
   expect(within(rows[1]).queryByText(/Para Luis/)).toBeNull();
   expect(within(rows[2]).getByText("6 nov 2026, 10:42")).toBeInTheDocument();
+});
+it("S6: the create dialog offers the role (stakeholder by default) and sends the recruiter role with the note", async () => {
+  vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [] });
+  vi.mocked(createStakeholderInvitationAction).mockResolvedValue({ ok: true, invitation: createdInvitation({ role: "recruiter" }) });
+  const user = setupUser();
+  mount();
+  await user.click(await screen.findByRole("button", { name: "Crear enlace de invitación" }));
+  const dialog = await screen.findByRole("dialog", { name: "Nueva invitación" });
+  const group = within(dialog).getByRole("radiogroup", { name: "Rol" });
+  expect(within(group).getByRole("radio", { name: "Stakeholder" })).toBeChecked();
+  expect(within(group).getByRole("radio", { name: "Reclutador" })).not.toBeChecked();
+  expect(within(group).getByText("Ve Métricas y los documentos de las vacantes en solo lectura.")).toBeInTheDocument();
+  expect(within(group).getByText("Crea vacantes y trabaja las que le asignes.")).toBeInTheDocument();
+  await user.click(within(group).getByRole("radio", { name: "Reclutador" }));
+  await user.type(within(dialog).getByLabelText("Para quién es (opcional)"), "Ana");
+  await user.click(within(dialog).getByRole("button", { name: "Crear enlace" }));
+  expect(createStakeholderInvitationAction).toHaveBeenCalledExactlyOnceWith({ role: "recruiter", note: "Ana" });
+});
+it("S6: warns that a recruiter link joins as a recruiter, instead of the stakeholder text", async () => {
+  vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [] });
+  vi.mocked(createStakeholderInvitationAction).mockResolvedValue({ ok: true, invitation: createdInvitation({ role: "recruiter" }) });
+  const user = setupUser();
+  mount();
+  await create(user, undefined, "Reclutador");
+  const dialog = await screen.findByRole("dialog", { name: "Copia el enlace ahora" });
+  expect(within(dialog).getByText("Quien use este enlace se unirá como reclutador: podrá crear vacantes y verá los candidatos de las vacantes a las que lo asignes.")).toBeInTheDocument();
+  expect(within(dialog).queryByText(/verá las métricas de toda la empresa/)).toBeNull();
+  expect(createStakeholderInvitationAction).toHaveBeenCalledExactlyOnceWith({ role: "recruiter" });
+});
+it("S6: lists the role of each pending invitation in its own column (stakeholder when absent or null) and names it on revoke", async () => {
+  vi.mocked(listStakeholderInvitationsAction).mockResolvedValue({ ok: true, items: [
+    pendingInvitation({ role: "recruiter" }),
+    pendingInvitation({ id: secondInvitationId, role: null, created_at: "2026-11-07T16:42:00Z" }),
+    pendingInvitation({ id: "80000000-0000-4000-8000-000000000003", created_at: "2026-11-06T16:42:00Z" }),
+  ] });
+  const user = setupUser();
+  mount(1);
+  const table = await screen.findByRole("table", { name: "Invitaciones pendientes" });
+  expect(within(table).getByRole("columnheader", { name: "Rol" })).toBeInTheDocument();
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(within(rows[0]).getByText("Reclutador")).toHaveAttribute("data-slot", "badge");
+  expect(within(rows[1]).getByText("Stakeholder")).toHaveAttribute("data-slot", "badge");
+  expect(within(rows[2]).getByText("Stakeholder")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Revocar invitación de reclutador del 5 nov 2026, 09:14" }));
+  expect(within(screen.getByRole("alertdialog")).getByRole("heading", { name: "¿Revocar la invitación de reclutador del 5 nov 2026, 09:14?" })).toBeInTheDocument();
 });

@@ -610,7 +610,7 @@ migración masiva ni conectar prototipos a persistencia inexistente.
   filtros, los resultados se atenúan y el `Spinner` queda centrado sobre ellos (sticky,
   sin bloquear clics) con un único estado accesible «Cargando vacantes»; la paginación
   lo muestra dentro de su propio botón, sin overlay. Sin texto visible de carga.
-  Al entrar desde otra pantalla, el link «Vacantes» del menú lateral cambia su ícono por
+  Al entrar desde el área del candidato, el link «Vacantes» del menú lateral cambia su ícono por
   el `Spinner` con `useLinkStatus` (mismo slot, sin mover el layout, visible tras 100 ms).
 - Cuando la estructura es observable, un test compara la secuencia de `data-slot` del
   skeleton con la del componente cargado.
@@ -1068,9 +1068,13 @@ satura, no sabe a que prestar atencion ... me gustaria que algunas cosas en luga
 
 ### 14.1 Tipografía de la aplicación
 
-- Inter es la única familia de la aplicación: cuerpo y títulos. `--font-heading` resuelve
-  a Inter. Clash Display queda solo en la landing de marketing, registrada con su propio
-  nombre de familia.
+- Geist es la única familia de la aplicación: cuerpo y títulos. `--font-heading` resuelve
+  a Geist y `--font-mono` a Geist Mono (eyebrows, códigos, ids). La app ya no tiene landing:
+  el sitio de marketing (`marketing/`, Astro) es un proyecto aparte que sirve los mismos
+  archivos de Geist, así que sitio y app se leen como un solo bloque
+  (`odd/tasks/ui-audit-fixes.md` S3; `design/system.md` «Typography»).
+- Un solo violeta de marca, `#9336EA`, en los dos temas y en los dos proyectos (`--primary`;
+  `design/system.md` «Brand violet»). El texto violeta usa `--primary-text`, nunca `--primary`.
 - La jerarquía se arma con tamaño y peso, nunca con una fuente display: título de página
   20px/600; título de sección 15–16px/600; etiqueta de sección dentro de una ficha en
   mayúsculas pequeñas 11–12px/500 con tracking amplio y `text-muted-foreground`; cuerpo
@@ -1192,27 +1196,187 @@ Referencia: `docs/design/v0/reference-lqiGtbQJqJc/` y capturas de L5 en
   ofrecer solo actualización de lectura. Toast real y estado persistente en el slot
   reservado de la barra del tablero, sin alterar el editor de configuración.
 
-### 14.7 Vacantes públicas dentro del shell del candidato
+### 14.7 Bolsa pública: barra conectada (la del sitio), sin sidebar
 
-- `/vacantes`, el detalle y postular viven en el grupo `(candidato)` y comparten el shell
-  (sidebar y header) sin guard; `CandidateGuard` solo envuelve `/candidato/*`. El shell queda
-  montado al ir y volver entre Vacantes y el área privada. `/empresas/[id]` conserva
-  `PublicShell`.
-- El sidebar se adapta a la sesión, que se resuelve en el cliente; el contenido sigue
-  renderizándose en el servidor (SEO y metadata intactos):
-  - **Cargando:** solo «Vacantes» y skeleton en el pie; nunca aparece un ítem privado.
-  - **Visitante** (o error de sesión): solo «Vacantes» y la tarjeta «Guarda tu búsqueda y
-    sigue tus postulaciones» con «Crear cuenta» (principal), «Iniciar sesión» y
-    «¿Eres empresa? Publica vacantes». En móvil el header muestra «Ingresar».
-  - **Candidato:** «Vacantes» más su menú y su cuenta de siempre.
-  - **Empresa:** la vista del candidato con solo «Vacantes», el aviso «Estás viendo las
-    vacantes como las ve un candidato», «Ir a mi panel» y su cuenta de empresa. En el
-    detalle, «Postularme» se reemplaza por «Las postulaciones son para cuentas de candidato».
-- Los enlaces de sesión llevan `next` con la ruta actual (`candidateAuthHref`); solo se
-  aceptan rutas internas y el login devuelve a la misma página con sus filtros.
-- La ruta de navegación vive en el header («Vacantes / Detalle de la vacante»,
-  «Detalle de la vacante / Postulación»); el contenido no la repite y cada página tiene un
-  solo `h1`.
+`/vacantes`, el detalle y postular viven en el grupo `(candidato)` pero **no** usan el shell
+del candidato (odd/tasks/public-board-chrome.md S1 y S6, artboard
+`design/public-board-chrome/04-barra-conectada.html` sin el selector «Busco empleo | Quiero contratar»
+ni «Crear cuenta», L14): la vacante es pública y todo el mundo la ve igual. `CandidateShell` se aparta
+en `/vacantes*` y el layout de la bolsa (y el de `/vacante-no-encontrada`) monta `PublicBoardHeader`
+(`components/public-board/board-header.tsx`) y `PublicBoardFooter`. `CandidateGuard` solo envuelve
+`/candidato/*`, que conserva su sidebar. `/empresas/[id]` conserva `PublicShell`.
+
+- **Barra = la del sitio de marketing** (`marketing/src/components/Header.astro`, `MobileMenu.astro`;
+  datos en `components/public-board/board-nav.ts`, espejo de `marketing/src/lib/nav.ts`: mismas
+  etiquetas, orden y descripciones; mantenerlos sincronizados; «Vacantes» va después de «Busca empleo»
+  también en el sitio, que nunca la marca como actual, S8). Cápsula flotante de 60 px de alto, radio 18,
+  borde `--border` al 85 %, `--card` al 94 % con desenfoque; no fija (la búsqueda de la bolsa es la única
+  franja fija). Sin etiqueta de modo: nunca «Vista de candidato».
+- **Un solo ancho con el sitio** (S8, L18; `components/public-board/board-frame.ts`, espejo de
+  `marketing/src/styles/tokens.css` `--content-width` / `--gutter`): contenido de 1216 px dentro de
+  márgenes de 32 px (20 px bajo 640), es decir, el `.container` del sitio (caja de 1280). La cápsula
+  mide exactamente el contenido: sus bordes exteriores son los del contenido en todo ancho, en el sitio y
+  en la bolsa, así la barra no cambia de tamaño ni de lugar al pasar de uno a otra. `main` de la bolsa y
+  de «vacante no encontrada» usan `BOARD_MAIN`; el pie, `BOARD_CONTAINER`; el menú de teléfono se alinea
+  con la cápsula. Ritmo vertical: de la cápsula al primer contenido, 88 px (36 px bajo 768), el mismo
+  que del menú al hero en el sitio (`PageHero.astro`).
+  - **Escritorio (≥ 1280):** logo (→ `MARKETING_SITE_URL` para todos, L14) · Para empresas (→ sitio)
+    · Busca empleo ▾ (Buscar empleo → sitio `/candidatos`; Deja tu CV → `TALENT_UPLOAD_URL`, con sus
+    descripciones) · **Vacantes** (actual: `aria-current="page"` en el listado, `"true"` en una
+    vacante) … hueco de sesión · tema (icono 40 × 40).
+  - **De 768 a 1279:** logo · tema · «Menú»; el panel lleva Para empresas, el grupo «Busca empleo»,
+    Vacantes y, donde el sitio tiene «Ingresar», ese grupo o «Tu cuenta».
+  - **Menos de 768:** encabezado compacto y menú a pantalla completa (S11, sección 14.8).
+  - Los desplegables del sitio son *disclosures* (botón + panel, no `role="menu"`): uno abierto a la
+    vez, Escape cierra y devuelve el foco, un clic o el foco fuera los cierran. La cuenta es un menú
+    (`DropdownMenu`), porque tiene acciones.
+- **Hueco de sesión** (lo único que depende de quien mira; ancho fijo `w-44`, se resuelve en el
+  cliente sin mover nada). El HTML de la barra es el mismo para todos (cacheable, S7): sin cookies,
+  cabeceras ni `useSearchParams`.
+  - **Cargando:** skeleton con el estado «Cargando tu sesión».
+  - **Visitante** (o error de sesión): «Ingresar ▾» con Candidato (→ login de candidato con `next`)
+    y Empresa (→ `/empresa/login`); el registro vive dentro de esos flujos.
+  - **Candidato:** «iniciales + nombre ▾» con Mi panel, Mis postulaciones, Guardadas, Mi perfil,
+    Mis CV, Configuración (→ `/candidato/configuracion`) y Cerrar sesión. Sin botones extra en la
+    barra: el sitio no tiene hueco para ellos.
+  - **Empresa:** Mi panel, Vacantes de mi empresa, Publicar vacante, Configuración
+    (→ `/empresa/configuracion`) y Cerrar sesión.
+  - **Cuenta sin rol:** «Tu cuenta ▾» con Completa tu cuenta y Cerrar sesión.
+  - El tema es el botón de la barra (como en el sitio); los menús ya no lo repiten.
+- **Pie = `Footer.astro`** (logo + lema, columnas Para empresas / Buscar empleo / Talento PeopleFlow,
+  fila legal) bajo el listado, el detalle y «vacante no encontrada»; **no** bajo
+  `/vacantes/<id>/postular` (el formulario no ofrece salidas ajenas a la tarea). Las rutas del sitio
+  van a `MARKETING_SITE_URL`; las de la app, relativas; Talento, a `TALENT_UPLOAD_URL` /
+  `TALENT_PANEL_URL` (`lib/talent-site.ts`).
+- **Catálogo vacío:** «Ir al inicio» (→ sitio) y, en contorno, «Deja tu CV» (→ `TALENT_UPLOAD_URL`).
+  En teléfono, el estado propio de S11 (sección 14.8).
+- Los enlaces de sesión llevan `next` con la ruta actual, validada con `safeReturnTo`
+  (`candidateAuthHref`); solo se aceptan rutas internas.
+- La ruta de navegación vive en el contenido, bajo la barra («← Vacantes / Detalle de la vacante»,
+  «← Detalle de la vacante / Postulación»; en teléfono solo el enlace de regreso). La bolsa no
+  lleva ruta: su hero abre la página. Cada página tiene un solo `h1`.
+- **Firma de la bolsa: hero sin caja + «Side Rays»** (S10, L21–L22; artboard
+  `design/board-signature/04-side-rays.html`). Solo en el listado (`/vacantes`); el detalle y
+  «vacante no encontrada» no la llevan.
+  - **Hero** (`JobsNavigationIsland`): sin tarjeta ni degradado (ya no hay `pf-brand-surface`; los
+    rayos son la única luz). Rótulo mono «BOLSA DE TRABAJO» (12 px, tracking 0,28em; 11 px / 0,22em en
+    teléfono), `h1` display «Encuentra tu próximo **trabajo.**» (64 px, peso 650, tracking −0,035em;
+    40 px en teléfono) con «trabajo.» en `--pf-text-brand`, subtítulo de 18 px (16 px) en
+    `--pf-on-aurora-muted`, el buscador flotando (`--pf-shadow-float` desde `lg`; mismos campos, ids,
+    etiquetas y comportamiento) y debajo un solo conteo «N vacantes con tu búsqueda» para todo ancho
+    (`data-jobs-total`). Tokens en `globals.css`, en los tres bloques de esquema, espejo de
+    `marketing/src/styles/tokens.css`. En teléfono la franja de búsqueda sigue fija arriba, pero es
+    transparente en reposo (los rayos pasan detrás) y toma fondo y borde solo cuando se pega
+    (`data-stuck`, observado con un centinela).
+  - **Rayos** (`components/public-board/side-rays.tsx`, port de React Bits «SideRays» con su aviso
+    MIT + Commons Clause y el commit de origen en la cabecera; nunca se publica como paquete o
+    plantilla). Montaje: `components/public-board/board-rays.tsx`, capa `absolute` desde el borde
+    superior de la página a todo el ancho (su bloque contenedor es el inicial: nada encima en la bolsa
+    está posicionado), `aria-hidden`, sin eventos de puntero, recortada y desvanecida (`pf-board-rays`)
+    entre el final del bloque del título y el final del conteo, antes de la fila de filtros. Lo que se
+    pinta encima va posicionado (`relative` o `sticky`). Colores por tema: oscuro #B266FF / #9336EA;
+    claro #7B22C9 / #5B1899 en modo claro al 0,75; al cambiar el tema se repinta sin remontar.
+  - **Límites de producción:** solo cliente (`next/dynamic` con `ssr: false`; el HTML compartido de S7
+    no lleva nada del efecto), solo WebGL2 y sin él no se dibuja nada ni se registra error, búfer a
+    lo sumo 1 muestra por píxel CSS, ≤ 30 cuadros por segundo (~30 `requestAnimationFrame`/s),
+    en pausa fuera de pantalla (IntersectionObserver) o con la pestaña oculta, y con movimiento
+    reducido un solo cuadro fijo sin bucle. Al desmontar libera el contexto y los listeners. No
+    cambia la caja de ningún elemento (medido en `tests/e2e/public-board-chrome.spec.ts`, «S10»).
+  - **Contraste** sobre los rayos, medido con los píxeles reales (texto oculto, tres instantes):
+    título ≥ 3:1 (grande), rótulo, subtítulo y conteo ≥ 4,5:1, en oscuro y claro a 1440 y oscuro a 390.
+- **Verbos del dueño en el detalle** (S2): si quien mira es reclutador y la vacante es
+  `source:"vacancy"`, el frontend lee `GET /v2/me/company/job-drafts/{id}/lifecycle`. Con 200, la fila
+  del título muestra «Editar vacante» y «⋯» (Pausar/Reanudar publicación solo si vienen en
+  `allowed_actions`, y «Abrir en mi panel», que abre la configuración de la vacante en el panel,
+  `/empresa/vacantes/<id>/configuracion`), y «Ver postulantes» ocupa el lugar de «Postularme».
+  Cualquier otra respuesta, una vacante legacy o alguien que no es reclutador: nada extra. Mientras
+  se resuelve, la fila y el botón reservan su hueco. No existe «Duplicar vacante».
+  - **Sin salto para el candidato:** el servidor lee una pista de rol solo para el layout
+    (`peopleflow.role-hint`, `features/identity/role-hint.ts`: `candidate` | `recruiter`, SameSite=Lax,
+    Path=/, Secure en https, sin datos personales). La escribe el navegador cuando `/v2/me` resuelve el
+    rol y se borra al cerrar sesión o sin sesión; el servidor la ignora si falta la cookie de sesión o si
+    el valor no es válido. Con la pista «candidate» el detalle no reserva el hueco. Nunca autoriza: los
+    verbos siguen exigiendo `/v2/me` reclutador y lifecycle 200.
+  - **Teléfono:** el hueco vacío de un reclutador sin permiso (respuesta distinta de 200) solo se
+    reserva desde `sm`; en teléfono desaparece (se cierra una vez al llegar la respuesta). Mientras la
+    lectura está en curso el hueco se reserva también en teléfono, para que la propia vacante no se
+    mueva.
+- **Reclutador en una vacante ajena** (S4): en lugar de «Postularme», «Tu sesión es de empresa» /
+  «Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede
+  postularse a vacantes.» / «Cerrar sesión y postularme como candidato» (cierra la sesión y abre el
+  login de candidato con `next=/vacantes/<id>/postular`) / «Ir a mi panel de empresa». La barra
+  móvil de postulación no aparece: la tarjeta lateral ya queda bajo el título.
+
+### 14.8 Bolsa en teléfono: «Compacto con marca» (menos de 768 px)
+
+odd/tasks/public-board-chrome.md S11 (L24–L27), artboard `design/board-mobile/01-compacto-con-marca.html`. **Solo
+bajo 768 px**: desde `md` la bolsa es la de 14.7 sin cambios (mismas cajas medidas a 768, 1024 y 1440). El HTML es el
+mismo para todo ancho y todo visitante (S7): lo de teléfono va con `max-md:` / `md:hidden` en el mismo marcado; solo el
+comportamiento que no existe en escritorio pregunta por el ancho (`usePhoneViewport`,
+`components/public-board/phone-viewport.ts`, `(max-width: 767.98px)`, siempre `false` en el servidor y al hidratar). Las
+medidas son `rem` (crecen con el texto grande de Android, 115 %).
+
+- **Encabezado compacto (56 px)** — `board-header.tsx`, espejo pendiente en el sitio de marketing (L27 «Barra en sitio:
+  Sí, en los dos»):
+  - `header`: `pt-1.5` (6 px) y el margen del sitio `px-5` (`sm:px-8`), así la cápsula conserva los bordes del contenido
+    (S8).
+  - Cápsula: `h-12.5` (50 px), `rounded-2xl` (16), `p-0.75` (3 px) y `pl-3` (12), borde `--border` 85 %, `--card` 94 %
+    con desenfoque (los mismos tokens de 14.7).
+  - Logo: 24 px de alto (`h-6`) dentro de un enlace de 44 px (`min-h-11`), al sitio.
+  - «≡ Menú»: botón de 44 px con icono de 18 px y la palabra «Menú» (`px-3`, `rounded-xl`, `text-sm font-medium`); el
+    tema sale de la barra y vive en el menú. Mismo botón para todos (el HTML no depende de la sesión).
+  - Del encabezado al hero (hoy el rótulo, S13) quedan **36 px** (`pt-9` de `BOARD_MAIN`, el ritmo del sitio bajo 768,
+    S8), el triple de los 12 px del artboard (L26: «esta muy muy junto»).
+- **Menú a pantalla completa** (`board-phone-menu.tsx`): `role="dialog"` `aria-modal`, `fixed inset-0`,
+  `bg-background`; repite la fila del encabezado con «✕ Cerrar» en el lugar de «Menú» (foco inicial ahí). Bloquea el
+  desplazamiento (`overflow: hidden` en `html` y `body`, restaurado al cerrar), atrapa Tab (del último al primero y al
+  revés), Escape o «Cerrar» lo cierran y devuelven el foco a «Menú»; también se cierra al navegar o al pasar de 768.
+  Contenido, filas de 48 px (`min-h-12`, `rounded-xl`, `px-3`, icono de 18 px):
+  - Visitante: «Sitio» = Vacantes (actual) · Deja tu CV («Sin registro», → `/talento` del sitio) · Para empresas (›);
+    separador; fila «Ingresar» con «Candidato» y «Empresa» en contorno de 44 px; separador; fila «Tema» con el mismo
+    `ThemeToggle` de 44 px (icono y animación de S9).
+  - Con sesión: iniciales + nombre + «Cuenta de candidato/empresa», «Tu cuenta» con las filas de S1 + «Configuración»
+    (L11), separador, «Sitio» sin «Deja tu CV», tema y «Cerrar sesión» al final. Cuenta sin rol: «Completa tu cuenta».
+  - El panel de S6 (tarjetas con descripción) queda para 768–1279.
+- **Hero** (S13, L31: «el texto es muy pequeno, se quito "bolsa de trabajo" se quito el texto de abajo»): rótulo mono
+  «BOLSA DE TRABAJO» (11 px, tracking 0,22em, `--pf-on-aurora-muted`), `h1` de display en **dos líneas** a 390
+  («Encuentra tu / próximo **trabajo.**», `text-[2.125rem]` = 34 px, interlínea 1,08, peso 650, tracking −0,035em,
+  `text-balance`; ni la línea de 24 px de S11 ni las tres de 40 px de S10) y el subtítulo «Busca por puesto y lugar;
+  afina con los filtros de abajo.» (16 px, interlínea 1,5), separados 12 px (`max-md:gap-3`). Los rayos de S10 son el
+  fondo de todo el bloque: a pleno detrás del encabezado, se apagan en una banda suave (S12) que termina en la fila del
+  conteo, bajo los chips (`BoardRays compactFadeTo={countRowRef}`, en todo estado).
+- **Búsqueda**: la misma cápsula, 48 px (`rounded-[1.125rem]`, `--pf-shadow-float`). Al bajar la página, una vez pegada
+  arriba, la franja se oculta (`data-hidden`, `-translate-y-full`, 200 ms; sin transición con movimiento reducido) y al
+  subir regresa con la cápsula y «Filtros» (nada más: ni logo ni menú). Si el foco está dentro, no se oculta.
+- **Búsqueda y chips siempre visibles** (S13): en resultados, sin resultados y catálogo vacío.
+- **Chips** (`JobsPhoneChips`): una sola fila que se desliza (`overflow-x-auto`, desvanecida a la derecha), chips de
+  44 px: «Filtros (n)» · Presencial · Híbrido · Remoto · Ubicación ▾ · Salario ▾. Modalidad de selección única sobre
+  `work_mode` (el mismo parámetro de hoy), sin «Todas»: ninguno presionado = todas; tocar el presionado lo quita.
+  Ubicación y Salario abren la hoja en su sección. Los chips abren la hoja con el estado de la isla, **no** como más
+  `SheetTrigger` (en la fila oculta en escritorio hacían saltar la página al aplicar un panel).
+- **Un solo conteo**: «N vacantes · Orden: Recientes ▾» en una línea; el conteo grande del hero y la línea «Página X de
+  Y · Mostrando…» quedan solo para lector de pantalla (esta última sigue siendo el destino del foco al cambiar de página).
+  Se conserva el único `role="status"` (sr-only). Sin resultados con un total: «0 vacantes». En el catálogo vacío
+  (total 0, sin búsqueda ni filtros) la línea no se muestra en teléfono (la tarjeta «Aún no hay vacantes» ya lo dice;
+  tampoco hay «Orden»).
+- **Hoja de filtros** (`JobsPhoneFiltersSheetContent`): casi completa, bajo el encabezado (`100dvh − 3.5rem`), modal de
+  Base UI (bloqueo, foco atrapado, Escape devuelve el foco al chip). Arriba los filtros aplicados del borrador
+  (removibles); luego «Ordenar», «Modalidad» y los cuatro grupos de siempre como secciones apiladas (sin pestañas);
+  pie fijo «Limpiar» (vacía filtros y modalidad del borrador; búsqueda y orden se quedan) + «Ver N vacantes». N es el
+  total de la lista mientras el borrador es lo aplicado; con cualquier cambio dice «Ver vacantes» (no hay lectura de
+  conteo en la API). Todo control dentro mide ≥ 44 px.
+- **Tarjeta compacta** (L27, `PublicVacancyCard`): título, empresa, una línea «ubicación · modalidad», salario y la fila
+  «Ver vacante» (44 px) + guardar o «Editar» del dueño (44 px); espaciado de 16 px. El resto (logo, condiciones,
+  extracto, datos secundarios, habilidades, beneficios, filtro de postulación) sigue en el HTML con `max-md:hidden`. Unos
+  252 px por tarjeta a 390.
+- **Estados**: catálogo vacío «Aún no hay vacantes» + una línea («Deja tu CV sin registrarte…») + «Deja tu CV»
+  (principal) + «Ir al inicio» (contorno), ambos de 44 px a lo ancho. Sin resultados con filtros: «Limpiar filtros» +
+  «Deja tu CV» (este último solo en teléfono), 44 px.
+- **Medidas** (`tests/e2e/public-board-mobile.spec.ts`, S13): 390 × 844 → encabezado 0–56, rótulo 92–107, `h1`
+  119–193 (dos líneas), subtítulo 205–253, cápsula 269–317, chips 334–378, conteo 398–418, primer resultado **y = 442**
+  (S11 dejaba 311; L31 acepta bajarlo a cambio de presencia); rayos hasta y = 430; 360 × 800 con texto al 115 % →
+  `h1` de 39 px en dos líneas, primer resultado y = 506; sin desbordamiento horizontal, ningún objetivo < 44 px en pantalla, axe A/AA sin
+  violaciones (bolsa, menú y hoja; claro y oscuro).
 
 
 ## 15. Principios de jerarquía y composición

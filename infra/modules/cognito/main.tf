@@ -9,6 +9,10 @@
 
 data "aws_region" "current" {}
 
+locals {
+  email_via_ses = var.ses_identity_arn != ""
+}
+
 resource "aws_cognito_user_pool" "this" {
   name                = var.name
   deletion_protection = var.deletion_protection ? "ACTIVE" : "INACTIVE"
@@ -36,15 +40,39 @@ resource "aws_cognito_user_pool" "this" {
     }
   }
 
-  # Cognito's built-in sender (low daily quota). The SES identity now exists (T8,
-  # infra/modules/ses); switching Cognito to SES (and the Spanish verification
-  # email) is a follow-up, see infra/README.md §9e.
+  # With ses_identity_arn: Cognito sends through SES (account quota, our domain,
+  # configuration set events) from email_from. Without it: Cognito's built-in
+  # sender (about 50 emails a day). infra/README.md §9e.
   email_configuration {
-    email_sending_account = "COGNITO_DEFAULT"
+    email_sending_account = local.email_via_ses ? "DEVELOPER" : "COGNITO_DEFAULT"
+    source_arn            = local.email_via_ses ? var.ses_identity_arn : null
+    from_email_address    = local.email_via_ses ? var.email_from : null
+    configuration_set     = local.email_via_ses && var.ses_configuration_set != "" ? var.ses_configuration_set : null
   }
 
+  # Lambda triggers; lambda_config updates the pool in place and exists only
+  # when at least one trigger is set.
+  # - custom_message (stage 2): per-event copy with the brand design. The
+  #   Lambda returns the event unchanged on unknown triggers or errors, so
+  #   Cognito falls back to the template below.
+  # - pre_sign_up: links a federated sign-up to the existing verified native
+  #   account (odd/tasks/social-idps.md S1-S3, infra/README.md §9g).
+  dynamic "lambda_config" {
+    for_each = var.custom_message_lambda_arn != "" || var.pre_sign_up_lambda_arn != "" ? [1] : []
+
+    content {
+      custom_message = var.custom_message_lambda_arn != "" ? var.custom_message_lambda_arn : null
+      pre_sign_up    = var.pre_sign_up_lambda_arn != "" ? var.pre_sign_up_lambda_arn : null
+    }
+  }
+
+  # One code template for sign-up, resend, password reset and email change
+  # (Cognito limitation); per-event copy and design come from the custom
+  # message trigger when custom_message_lambda_arn is set.
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = "Tu código de verificación de PeopleFlow"
+    email_message        = "Tu código de verificación es {####}."
   }
 
   admin_create_user_config {
@@ -83,6 +111,19 @@ resource "aws_cognito_user_pool" "this" {
 resource "aws_cognito_user_pool_domain" "this" {
   domain       = var.domain_prefix
   user_pool_id = aws_cognito_user_pool.this.id
+}
+
+# Optional custom OAuth domain (e.g. auth.<domain>), next to the prefix domain:
+# a user pool holds one of each, so the prefix keeps working while the frontend
+# switches over. Identity providers redirect to <custom_domain>/oauth2/idpresponse.
+# Cognito requires an ACM certificate in us-east-1 and an A record on the parent
+# domain at creation time (the caller provides both).
+resource "aws_cognito_user_pool_domain" "custom" {
+  count = var.custom_domain != "" ? 1 : 0
+
+  domain          = var.custom_domain
+  certificate_arn = var.custom_domain_certificate_arn
+  user_pool_id    = aws_cognito_user_pool.this.id
 }
 
 resource "aws_cognito_user_pool_client" "web" {

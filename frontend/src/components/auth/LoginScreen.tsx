@@ -6,7 +6,9 @@ import { ThemeToggle } from "../theme/theme-toggle";
 import { AuthHeading } from "./auth-heading";
 import { FloatingLines } from "./FloatingLines";
 import styles from "./login-screen.module.css";
+import { isInvitationReturn, withCallback, withCandidateNext } from "./sign-in/return-path";
 import { AUTH_PATHS } from "./sign-in/routes";
+import { MARKETING_SITE_URL } from "@/lib/marketing-site";
 
 // LOGIN-01 / A4.3 / A4.4 / A4.6: shared shell for the login, sign-up,
 // verify-code and password-recovery routes (`screen`); a server component
@@ -76,9 +78,31 @@ const FOCUS_OUTLINE = "focus-visible:outline-2 focus-visible:outline-offset-2 fo
 const FOCUS_RING = `rounded-md ${FOCUS_OUTLINE}`;
 const accentClass = { employer: styles.accentEmployer, candidate: styles.accentCandidate } as const;
 
-export function LoginScreen({ variant, authControls, screen = "signIn" }: { variant: LoginVariant; authControls: React.ReactNode; screen?: AuthScreen }) {
+/**
+ * S6f: someone who opened an invitation link signs up for an account only (no company), so the sign-up heading drops
+ * the company steps and the sign-in footer says «Crea tu cuenta».
+ */
+const INVITEE_SIGN_UP = { eyebrow: "Acceso empresas", heading: "Crea tu cuenta", subheading: "Después volverás a tu invitación." } as const;
+const INVITEE_SIGN_UP_ACTION = "Crea tu cuenta";
+
+/**
+ * The shell copy for this screen. The audience's return path rides on the login ↔ sign-up link, validated again by
+ * its own validator: an employer `callbackUrl` (an invitation, S6f) or a candidate `next` (the vacancy behind
+ * «Postularme», S5). The reciprocal link (the other audience) never carries it.
+ */
+function shellCopy(screen: AuthScreen, variant: LoginVariant, callbackUrl: string | undefined): ShellCopy | null {
+  if (screen !== "signIn" && screen !== "signUp") return null;
+  const base = COPY[screen][variant];
+  if (variant === "candidate") return { ...base, primaryHref: withCandidateNext(base.primaryHref, callbackUrl) };
+  if (!callbackUrl) return base;
+  const copy = { ...base, primaryHref: withCallback(base.primaryHref, callbackUrl) };
+  if (!isInvitationReturn(callbackUrl)) return copy;
+  return screen === "signUp" ? { ...copy, ...INVITEE_SIGN_UP } : { ...copy, primaryAction: INVITEE_SIGN_UP_ACTION };
+}
+
+export function LoginScreen({ variant, authControls, screen = "signIn", callbackUrl }: { variant: LoginVariant; authControls: React.ReactNode; screen?: AuthScreen; callbackUrl?: string }) {
   // «verify», «company» and «recover» render their own heading and footer.
-  const copy = screen === "signIn" || screen === "signUp" ? COPY[screen][variant] : null;
+  const copy = shellCopy(screen, variant, callbackUrl);
 
   // <main> gives the route its one main landmark (axe landmark-one-main).
   return (
@@ -107,8 +131,8 @@ export function LoginScreen({ variant, authControls, screen = "signIn" }: { vari
         <ThemeToggle className="absolute right-5 top-5 z-10 size-11 rounded-lg" />
 
         <div className="w-full max-w-[400px]">
-          {/* The mobile wordmark keeps genuine root navigation reachable. */}
-          <Link href="/" className={`mb-8 inline-flex min-h-11 items-center lg:hidden ${FOCUS_RING}`}>
+          {/* The mobile wordmark leads back to the marketing site. */}
+          <Link href={MARKETING_SITE_URL} className={`mb-8 inline-flex min-h-11 items-center lg:hidden ${FOCUS_RING}`}>
             <PeopleFlowLogo className="h-7 w-auto" />
           </Link>
 
@@ -126,7 +150,7 @@ export function LoginScreen({ variant, authControls, screen = "signIn" }: { vari
               <Link href={copy.reciprocalHref} className={`${styles.accentText} ${styles.accentText} inline-flex min-h-11 items-center px-1 font-semibold ${FOCUS_RING}`}>{copy.reciprocalAction}</Link>
             </p>
             <p className="mt-3 text-center text-[13px] text-muted-foreground">
-              <Link href="/" className={`inline-flex min-h-11 items-center px-1 font-medium text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}>Volver al inicio</Link>
+              <Link href={MARKETING_SITE_URL} className={`inline-flex min-h-11 items-center px-1 font-medium text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}>Volver al inicio</Link>
             </p>
           </>}
         </div>

@@ -111,7 +111,8 @@ func (s *Storage) Put(ctx context.Context, data []byte) (string, error) {
 }
 
 // PutStream uploads a video spool (seekable, so the SDK can sign and retry it)
-// of exactly size bytes, without reading it into memory.
+// of exactly size bytes, without reading it into memory. A provider failure is
+// ErrStorageUnavailable wrapping the SDK error (see providerError).
 func (s *Storage) PutStream(ctx context.Context, body io.ReadSeeker, size int64) (string, error) {
 	if size < 1 || size > app.MaxVideoBytes {
 		return "", app.ErrStorageUnavailable
@@ -122,7 +123,7 @@ func (s *Storage) PutStream(ctx context.Context, body io.ReadSeeker, size int64)
 	}
 	_, err = s.client.PutObject(ctx, &sdk.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key), Body: body, ContentLength: aws.Int64(size)}, s.streaming)
 	if err != nil {
-		return "", app.ErrStorageUnavailable
+		return "", unavailable("PutObject", err)
 	}
 	return key, nil
 }
@@ -249,10 +250,13 @@ func (o *object) Close() error {
 	o.closeBody()
 	return nil
 }
+
+// Delete removes key; a provider failure other than a missing object is
+// ErrStorageUnavailable wrapping the SDK error (see providerError).
 func (s *Storage) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &sdk.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	if err != nil {
-		return storageError(err)
+		return pendingError("DeleteObject", err)
 	}
 	return nil
 }

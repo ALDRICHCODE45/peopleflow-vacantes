@@ -48,6 +48,10 @@ and `POST /v2/me/stakeholder-invitations/accept` (see
   workload»; test `cmd/api/company_members_workload_integration_test.go`.
 - `POST /me/company/members` accepts `role: "stakeholder"` (owner fallback for
   tests and local scripts), audited as `CompanyMemberAdded` with that role.
+- The invitation link joins an employer account as a stakeholder or, with
+  `role: "recruiter"` on the create, as a recruiter (never an owner); see
+  [stakeholder-invitations.md](stakeholder-invitations.md). A recruiter sees
+  vacancies only once added to a vacancy team.
 - `PATCH` with `role: "stakeholder"`, or on a stakeholder target, returns 422
   `stakeholder_role_change_not_supported` (no write, no audit): remove and
   re-invite.

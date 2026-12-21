@@ -105,7 +105,7 @@ A **copyable invitation link** the owner creates and sends by any channel (Whats
 local, dev and production, and needs no email provider (D4).
 
 - `POST /v2/me/company/stakeholder-invitations` (owner) → 201
-  `{ "id", "url_token", "expires_at", "created_at", "note" }`. `url_token` is 32 random bytes, base64url, **shown once**;
+  `{ "id", "url_token", "expires_at", "created_at", "note", "role" }`. `url_token` is 32 random bytes, base64url, **shown once**;
   the database stores only its SHA-256. The frontend builds `https://<app>/empresa/invitacion/<url_token>`.
   Expiry 7 days; single use; at most 20 pending invitations per company (422 `invitation_limit_reached`).
 - **Optional note** (audit gap D11, migration `00065`): the create body is optional; `{ "note": "Consejo directivo" }`
@@ -116,13 +116,23 @@ local, dev and production, and needs no email provider (D4).
   "code": "invalid" }] }` and writes nothing; a body that is not one JSON object is 400 `invalid_request`. Unknown keys
   are ignored. The note is **not** copied into audit metadata (the catalog allows only ids and enums, §1.4): the
   frontend shows it from the invitation list.
+- **Role** (recruiter invitations, migration `00071`): the create body may carry `"role": "stakeholder" | "recruiter"`;
+  absent or `null` means `"stakeholder"`, so no body and `{}` keep creating stakeholder invitations, and every
+  invitation created before `00071` is a stakeholder invitation. Only those two exact strings are accepted: any other
+  value, `"owner"` included (an owner is never granted by link), a different case, padding or a non-string is 400
+  `{ "error": "validation failed", "code": "validation_error", "fields": [{ "field": "role", "code": "invalid" }] }` and
+  writes nothing. When both `note` and `role` are invalid, only one of them is reported (a non-string value is caught before content rules). The create and the list always
+  return `role`. The accept creates the member with the invitation's role. A recruiter who joins this way sees
+  vacancies only once added to a vacancy team ([`vacancy-team-v1.md`](vacancy-team-v1.md)); joining the company grants
+  no vacancy by itself. The routes, the table `stakeholder_invitations` and the event names keep the stakeholder name.
 - `GET /v2/me/company/stakeholder-invitations` (owner) → pending invitations
-  `{ "items": [{ "id", "created_at", "created_by", "expires_at", "note" }] }` (no token; `created_by` is the owner's
-  user id string; `note` is the stored note or `null`).
+  `{ "items": [{ "id", "created_at", "created_by", "expires_at", "note", "role" }] }` (no token; `created_by` is the
+  owner's user id string; `note` is the stored note or `null`; `role` is `"stakeholder"` or `"recruiter"`).
 - `DELETE /v2/me/company/stakeholder-invitations/{id}` (owner) → 204; revoking an already used, expired or revoked
   invitation, or an unknown or other-company id, also answers 204 and writes nothing (idempotent, reveals nothing).
 - `POST /v2/me/stakeholder-invitations/accept` (any signed-in user) body `{ "token" }`:
-  - 200 `{ "company_id", "member_id", "role": "stakeholder" }` and the membership exists.
+  - 200 `{ "company_id", "member_id", "role" }` and the membership exists; `role` is the invitation's role
+    (`"stakeholder"` or `"recruiter"`), the role the membership was created with.
   - **Replay (F2):** the same user accepting a token they already used, while that membership still exists, gets
     200 with the same body; nothing is written again and no audit row is added. A network retry is safe.
   - 404 `invitation_invalid` for unknown, expired or revoked tokens, and for a token used by **another** user or whose
@@ -154,10 +164,10 @@ New catalog events, company-scoped (category `members`, except `MetricsDetailVie
 
 | Event | Actor | Metadata |
 |---|---|---|
-| `StakeholderInvitationCreated` | owner | `invitation_id`, `expires_at` |
+| `StakeholderInvitationCreated` | owner | `invitation_id`, `expires_at`, `role` |
 | `StakeholderInvitationRevoked` | owner | `invitation_id` |
-| `StakeholderInvitationAccepted` | the new stakeholder | `invitation_id`, `member_user_id` |
-| `CompanyMemberAdded` (existing) | owner or the new stakeholder | `member_user_id`, `role: "stakeholder"` |
+| `StakeholderInvitationAccepted` | the new member | `invitation_id`, `member_user_id`, `role` |
+| `CompanyMemberAdded` (existing) | owner or the new member | `member_user_id`, `role` (the invitation's role on accept) |
 | `CompanyMemberOffboarded` (existing, unchanged) | owner | written by the plain DELETE that removes a stakeholder; its assignment and reassignment id lists are empty |
 | `MetricsDetailViewed` (sensitive read) | owner or stakeholder | `report` (`deliveries` \| `placements`), `vacancy_id` |
 

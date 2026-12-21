@@ -2,6 +2,7 @@ import * as React from "react";
 import { Briefcase } from "lucide-react";
 import { StateCard } from "@/components/feedback/state-card";
 import { UnavailableVacancyCard } from "@/features/candidate-applications/unavailable-vacancy";
+import { ClosedOnReturn } from "@/features/candidate-applications/closed-on-return";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -80,7 +81,8 @@ export default async function VacanteApplicationPage({
     throw new Error("La postulación no pudo cargarse");
   }
 
-  if (result.kind === "unavailable_vacancy") return <UnavailableVacancyCard vacancy={result.vacancy} headingLevel={1} />;
+  // S5: a candidate back from this vacancy's apply gate learns it closed meanwhile; everyone else gets the usual card.
+  if (result.kind === "unavailable_vacancy") return <ClosedOnReturn vacancy={result.vacancy}><UnavailableVacancyCard vacancy={result.vacancy} headingLevel={1} /></ClosedOnReturn>;
   if (result.job.source === "vacancy") return <VacancyApplicationShell job={result.job}><CandidateApplicationWizard job={result.job} channel={channel} /></VacancyApplicationShell>;
   // No endpoint accepts a legacy catalog row (POST /v2/jobs/{id}/applications only
   // knows vacancy processes), so a direct link gets an honest state, not a form.

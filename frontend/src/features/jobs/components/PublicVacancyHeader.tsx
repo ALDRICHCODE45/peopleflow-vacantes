@@ -24,11 +24,11 @@ export function PublicVacancyHeader({ job }: { job: PublicJobItem }) {
     return () => clearTimeout(timer);
   }, [job.published_at]);
   return <CardHeader className={PUBLIC_VACANCY_HEADER}>
-    <div className="col-start-1 row-span-2 row-start-1"><PublicCompanyAvatar company={job.company} /></div>
+    <div className="col-start-1 row-span-2 row-start-1 max-md:hidden"><PublicCompanyAvatar company={job.company} /></div>
     <CardTitle className={PUBLIC_VACANCY_TITLE}>
-      <h3 className="min-w-0 font-heading text-xl font-semibold tracking-tight break-words"><Link href={`/vacantes/${job.id}`} className="pf-public-title rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{job.title}</Link></h3>
+      <h3 className="min-w-0 font-heading text-xl font-semibold tracking-tight break-words max-md:text-lg max-md:leading-snug"><Link href={`/vacantes/${job.id}`} className="pf-public-title rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{job.title}</Link></h3>
     </CardTitle>
     <CardDescription className={PUBLIC_VACANCY_DESCRIPTION}>{job.company.name}</CardDescription>
-    <CardAction className="col-start-3">{now !== null && isNewPublication(job.published_at, now) && <Badge variant="secondary">Nueva</Badge>}</CardAction>
+    <CardAction className="col-start-3 max-md:col-start-2">{now !== null && isNewPublication(job.published_at, now) && <Badge variant="secondary">Nueva</Badge>}</CardAction>
   </CardHeader>;
 }

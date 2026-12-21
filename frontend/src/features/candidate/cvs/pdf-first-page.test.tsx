@@ -71,7 +71,8 @@ describe("PDF first-page preview", () => {
     expect(task.doc.getPage).toHaveBeenCalledWith(1);
     expect(task.doc.getPage).toHaveBeenCalledTimes(1);
     expect(task.page.render).toHaveBeenCalledWith(expect.objectContaining({ annotationMode: pdfjs.AnnotationMode.ENABLE }));
-    expect(drawImage).toHaveBeenCalledWith(task.rendered, 0, 0);
+    // The canvas is painted by the ready branch's ref callback after it commits.
+    await waitFor(() => expect(drawImage).toHaveBeenCalledWith(task.rendered, 0, 0));
     expect(task.destroy).toHaveBeenCalled();
   });
   it("hides the canvas from assistive technology and names the page with a visually hidden label", async () => {

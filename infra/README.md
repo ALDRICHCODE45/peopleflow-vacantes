@@ -9,7 +9,7 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 | Root | What it does | State |
 |---|---|---|
 | `bootstrap/` | State bucket (versioned, SSE, S3-native locking), GitHub OIDC provider, role `gha-deploy-staging`, optional `gha-ci-plan` (`create_ci_plan_role`, off by default), root Route 53 zone `peopleflow.tech` (`prevent_destroy`) | **Local** `bootstrap/terraform.tfstate` (git-ignored; keep a private copy) |
-| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms, SES domain identity (§9) | S3 `envs/staging/terraform.tfstate` |
+| `envs/staging/` | VPC, ALB + ACM, Route 53 subzone `staging.peopleflow.tech` (delegated from the root zone automatically), ECS Fargate API, scheduled purges, RDS, S3, Cognito, Amplify, alarms, SES domain identity (§9), static marketing site on S3 + CloudFront at the apex (§12) | S3 `envs/staging/terraform.tfstate` |
 | `modules/` | Shared modules; production will be another root under `envs/` calling them | — |
 
 Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
@@ -354,7 +354,8 @@ ToAddresses=<you@example.com> --content 'Simple={Subject={Data=Prueba},Body={Tex
 ### 9d. Switch the API to SES (`enable_ses_sending = true`)
 
 Once production access is granted and DKIM is verified: in `staging.tfvars` set
-`enable_ses_sending = true` and `api_image_tag` to the SHA currently deployed (§7), then
+`enable_ses_sending = true`, `notifications_email_postal_address` (legal footer line of every email, max 200
+characters) and `api_image_tag` to the SHA currently deployed (§7), then
 
 ```sh
 terraform plan -var-file=staging.tfvars -out=staging.tfplan   # new API task def revision (NOTIFICATIONS_MAILER=ses,
@@ -371,23 +372,111 @@ aws ecs wait services-stable --cluster "$(terraform output -raw ecs_cluster_name
 ```
 
 Check the startup log line `notifications email` shows `mailer=ses`, then trigger one notification
-email to your own account. With `NOTIFICATIONS_EMAIL_MAX_PER_SECOND` unset each task sends at most
-1/s (2/s with 2 tasks); raise it only within the SES quota (`floor(max send rate / tasks)`).
+email to your own account. Each task sends at most `notifications_email_max_per_second` (default 5,
+`NOTIFICATIONS_EMAIL_MAX_PER_SECOND`); keep `api_desired_count` x that rate under the SES maximum send rate
+(14/s after production access).
 
 **Rollback**: `enable_ses_sending = false`, apply, deploy (back to `log`): pending deliveries are then
 finalized by the log mailer (logged, not emailed). To keep them pending instead, the API needs
 `NOTIFICATIONS_MAILER=off` (no sender; kill switch).
 
-### 9e. Follow-ups (not implemented)
+### 9e. Cognito emails and follow-ups
 
-- **Bounce/complaint ingestion**: `terraform output ses_events_topic_arn` has no subscriber yet. A later
+- **Bounce/complaint ingestion** (not implemented): `terraform output ses_events_topic_arn` has no subscriber yet. A later
   task adds the consumer that inserts into `email_suppressions` (contract D18). Meanwhile the
   configuration set keeps bounced/complaining addresses on the SES account suppression list.
-- **Cognito verification email in Spanish** (`odd/tasks/backend-handoff-pre-aws.md`, Pending 2): the
-  staging user pool still uses Cognito's default sender and English template. Follow-up: set the pool's
-  `email_configuration` to `DEVELOPER` with this SES identity and `no-reply@staging.peopleflow.tech`, and
-  the verification message subject «Tu código de verificación de PeopleFlow», body «Tu código de
-  verificación es {####}.» (`modules/cognito`).
+- **Cognito emails through SES**: `cognito_email_via_ses = true` in `staging.tfvars` switches the pool to
+  `DEVELOPER` (sender `PeopleFlow <no-reply@staging.peopleflow.tech>`, SES quota and configuration set) with the
+  Spanish code template «Tu código de verificación es {####}.». The plan must show the user pool **updated
+  in-place**, never replaced (a replacement deletes every user). Cognito uses one code template for sign-up,
+  resend, password reset and email change; per-event copy and the brand design come from the custom message
+  trigger below.
+- **Cognito emails with the brand design** (custom message Lambda, `backend/cmd/custommessage`): one email per
+  event (sign-up, resend, password reset, email change, invitation) with the notification design. Terraform
+  owns the code (`infra/envs/staging/custom_message.tf`); there is no CD deploy. To enable:
+  1. From `backend/`: `make lambda-custommessage` (writes `backend/bin/lambda/custommessage.zip`, linux/arm64).
+     The zip must exist on the machine that runs plan/apply.
+  2. In `staging.tfvars`: `cognito_custom_message_enabled = true`.
+  3. `terraform plan -var-file=staging.tfvars`. Expect to **create** `module.custom_message[0]`
+     (`aws_lambda_function`, `aws_iam_role`, `aws_iam_role_policy` "logs", `aws_cloudwatch_log_group`
+     `/aws/lambda/peopleflow-staging-cognito-custom-message`) and `aws_lambda_permission.cognito_custom_message[0]`,
+     and the user pool `~ update in-place` adding only `lambda_config { custom_message = ... }`. Stop if the pool
+     shows `-/+` (must be replaced) or any other attribute change.
+  4. `terraform apply`, then test each email in staging: sign-up, resend code, forgot password, email change.
+     Errors and unknown triggers return the event unchanged, so Cognito sends the Spanish template instead;
+     check `/aws/lambda/peopleflow-staging-cognito-custom-message` if an email arrives without the design.
+
+  The zip is reproducible (no VCS stamp, fixed file time): rebuilding the same code on any machine gives the same
+  `source_code_hash`, so a code update in plan means the code really changed. The invoke permission allows any
+  Cognito pool of this account and region (`userpool/*`), and the pool reads the function ARN through it, so the
+  trigger is attached only after the permission exists (and removed before it is deleted).
+
+  To change the copy later: edit the backend, rebuild the zip (`make lambda-custommessage`) and plan/apply
+  (`source_code_hash` changes: function code update only). Rollback: `cognito_custom_message_enabled = false`
+  + apply (removes `lambda_config` in place, deletes the function; the pool falls back to the Spanish template).
+
+### 9f. Custom OAuth domain (`auth.staging.peopleflow.tech`)
+
+Social sign-in (`odd/tasks/social-idps.md`) sends users from the provider back to Cognito at
+`https://<oauth domain>/oauth2/idpresponse`; that URL is registered in every provider console, so it uses our domain
+instead of the `amazoncognito.com` prefix.
+
+- `cognito_custom_domain_enabled = true` creates `auth.<domain_name>` on the user pool with the existing wildcard
+  certificate (Cognito only accepts ACM certificates in us-east-1, staging's region), a Route 53 alias to the
+  CloudFront distribution Cognito manages, and a placeholder A record (`198.51.100.1`, TEST-NET) on `domain_name`:
+  Cognito refuses a custom domain whose parent has no A record. The prefix domain stays (a pool holds one of each).
+- The plan adds resources only: the user pool and the web client are untouched. The domain takes up to ~15 minutes
+  (CloudFront) before `https://auth.staging.peopleflow.tech/oauth2/authorize` answers.
+- `COGNITO_DOMAIN` of the frontend switches to the custom domain: start a new Amplify build so the environment
+  change reaches the app. Password sign-in is not affected (it uses the Cognito API, not the domain).
+- Rollback: `false` + apply (deletes the domain and both records; `COGNITO_DOMAIN` back to the prefix).
+
+### 9g. Account linking (PreSignUp Lambda)
+
+Without it, a social sign-in with the email of an existing password account creates a second, separate Cognito user.
+The PreSignUp trigger (`backend/cmd/presignup`, `infra/envs/staging/pre_sign_up.tf`) links the social identity to
+the existing account instead (`odd/tasks/social-idps.md` S1-S3):
+
+- It acts only on `PreSignUp_ExternalProvider`; password sign-ups and admin-created users pass through unchanged.
+- It links only when the provider asserts `email_verified=true` **and** exactly one native user with that email is
+  `CONFIRMED` with `email_verified=true` (no account takeover). Otherwise the sign-up continues as before.
+- After a link Cognito stops that sign-up with `PreSignUp failed with error account_linked.`; the user signs in
+  again with the provider and lands in the existing account (the frontend shows a retry notice). A Cognito API
+  failure stops it with `account_link_unavailable` (a federated user created then could never be linked later).
+- Only provider names in `cognito_link_providers` (default `["Google"]`, the pool's IdP names) are linked. Logs
+  carry trigger source, provider and outcome only, never emails or user names. Terraform validates the list with the
+  binary's rules (non-empty; names non-empty, trimmed, unique case-insensitively, no `_` or `,`, not `Cognito`).
+- **Allow-list a provider only when its mapped `email_verified` proves the user owns the email.** The link trusts that
+  claim; a provider whose verified flag does not prove ownership lets anyone with an account there take over the
+  native account with that email. Multi-tenant Microsoft Entra email claims do not prove ownership (any tenant can set
+  any email), so Microsoft stays out of the list unless its mapping is restricted to a verified claim (T6).
+- Every Cognito call is bounded by the invocation deadline minus 500 ms, so the function always answers before
+  Cognito's 5 s limit (`account_link_unavailable` when out of time). The link call is sent once (no SDK retry), and
+  Cognito's "already linked" answer counts as linked. A misconfigured function (bad env or AWS config) starts
+  degraded and logs outcome `degraded` per invocation.
+
+To enable (after the provider's IdP exists in the pool):
+
+1. From `backend/`: `make lambda-presignup` (writes `backend/bin/lambda/presignup.zip`, linux/arm64, reproducible).
+   The zip must exist on the machine that runs plan/apply.
+2. In `staging.tfvars`: `cognito_pre_sign_up_enabled = true` (and `cognito_link_providers` when adding LinkedIn or
+   Microsoft).
+3. `terraform plan -var-file=staging.tfvars`. Expect to **create** `module.pre_sign_up[0]` (`aws_lambda_function`,
+   `aws_iam_role`, `aws_iam_role_policy` "logs" and "extra", `aws_cloudwatch_log_group`
+   `/aws/lambda/peopleflow-staging-cognito-pre-sign-up`) and `aws_lambda_permission.cognito_pre_sign_up[0]`, and the
+   user pool `~ update in-place` changing only `lambda_config` (adding `pre_sign_up`; `custom_message` unchanged if
+   enabled). Stop if the pool shows `-/+` (must be replaced) or any other attribute change.
+4. `terraform apply`. Test in staging: a password sign-up still works; a social sign-in with the email of a
+   confirmed account shows the retry notice once, then signs in to that account; check
+   `/aws/lambda/peopleflow-staging-cognito-pre-sign-up` for the outcome.
+
+IAM: the function may call `cognito-idp:ListUsers` and `cognito-idp:AdminLinkProviderForUser` on
+`arn:aws:cognito-idp:<region>:<account>:userpool/*`, not on the pool ARN: the pool's `lambda_config` depends on the
+function, so a policy on the pool ARN would be a dependency cycle (staging has one pool in the account/region). The
+invoke permission uses the same pattern and, as in §9e, the trigger is attached only after it exists.
+
+Rollback: `cognito_pre_sign_up_enabled = false` + apply (removes `pre_sign_up` from `lambda_config` in place and
+deletes the function). Links already made stay; unlinking is `aws cognito-idp admin-disable-provider-for-user`.
 
 ## Open TODOs
 
@@ -399,8 +488,10 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
   `api healthcheck` subcommand. The ALB `/readyz` check is the health signal meanwhile.
 - **Secrets via Terraform**: move to write-only `secret_string_wo` + ephemeral random values once the
   version floor is Terraform >= 1.11.
-- **SES follow-ups** (§9): bounce/complaint ingestion from the SES events topic into `email_suppressions`; Cognito
-  verification email in Spanish through SES (below).
+- **SES bounce/complaint ingestion** (§9): still open — subscribe a consumer to the SES events topic that inserts
+  into `email_suppressions`. (Already done and documented in §9e: Cognito email through SES, PR #18, and the branded
+  custom message Lambda, PRs #20–#22.)
+- **Dev seed in production**: run §10 after the first production migrate.
 - App work from design §12: Cognito post-confirmation Lambda
   (`backend/cmd/postconfirmation`) not provisioned, `AUDIT_TRUSTED_PROXY_HOPS` for Amplify to verify.
 - Not enabled for cost: ALB access logs, VPC flow logs, RDS log exports, Container Insights.
@@ -412,3 +503,200 @@ finalized by the log mailer (logged, not emailed). To keep them pending instead,
   it: enabling it is a conscious decision. `ViewOnlyAccess` may also lack some read actions
   `terraform plan` needs; add them narrowly when the plan job is wired.
 - Bootstrap state lives in the state bucket under `bootstrap/terraform.tfstate` (migrated after the first apply; see `infra/bootstrap/backend.tf`). On a new machine: `cp backend.hcl.example backend.hcl`, fill the bucket, `terraform init -backend-config=backend.hcl`.
+
+## 10. Remove the dev-only demo catalog (staging now, production after its first migrate)
+
+Migration `00008_jobs_seed.sql` is a dev-only seed (3 fake companies, 6 "legacy" jobs) but, being a migration, it
+runs everywhere. Soft-delete it in deployed environments with the idempotent script `infra/ops/remove-dev-seed.sql`
+through the `db-admin` task (master credentials, private VPC). From `infra/envs/staging`:
+
+```sh
+OV=$(jq -cn --rawfile sql ../../ops/remove-dev-seed.sql \
+  '{containerOverrides:[{name:"db-admin",command:["sh","-c",("psql -v ON_ERROR_STOP=1 -1 <<'"'"'SQL'"'"'\n" + $sql + "\nSQL\n")]}]}')
+CLUSTER=$(terraform output -raw ecs_cluster_name)
+TASK=$(eval "$(terraform output -raw db_admin_command) --overrides \"\$OV\"")
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode'   # 0
+aws logs tail /peopleflow/staging/jobs --log-stream-name-prefix db-admin --since 15m
+```
+
+The log shows the before/after counts (jobs 6 → 0 live, companies 3 → 0). Dev and the integration tests keep the seed.
+
+## 11. Site media direct uploads (hero video and images): CORS and `pending/` lifecycle
+
+The careers-site hero video (≤ 20 MiB) and images (≤ 5 MiB) go from the browser straight to the site-media bucket with a
+presigned PUT, because Amplify caps request bodies at a few MB (`backend/docs/site-media.md` «Direct
+uploads»). `module.bucket_site_media` adds a CORS rule (`PUT` from `https://app.<domain_name>`, header
+`content-type`, exposes `ETag`, max age 3000 s) and lifecycle rules expiring `pending/` after 1 day
+(current and noncurrent versions, incomplete multipart uploads, leftover delete markers). The API task
+role already holds `s3:PutObject`/`GetObject`/`DeleteObject` on the bucket objects, which covers the
+presigned PUT, HeadObject/GetObject on `pending/`, the PutObject of the validated bytes to the final key
+and the DeleteObject of the pending key (no CopyObject); no IAM change. Other buckets are
+unchanged (both module inputs default to off).
+
+Apply **before** deploying the API revision that serves the new routes (migration 00072 runs with that
+deploy). From `infra/envs/staging`:
+
+```sh
+terraform plan -var-file=staging.tfvars -out=staging.tfplan
+# expect only: aws_s3_bucket_cors_configuration.this[0] (create) and
+# aws_s3_bucket_lifecycle_configuration.this (update in place, 2 new rules) in module.bucket_site_media
+terraform apply staging.tfplan
+```
+
+Manual smoke check (after the API deploy). Read-only bucket checks:
+
+```sh
+B=$(terraform state show -no-color 'module.bucket_site_media.aws_s3_bucket.this' | awk -F'"' '/^ *bucket *=/{print $2; exit}')
+aws s3api get-bucket-cors --bucket "$B"                  # AllowedOrigins [https://app.<domain>], AllowedMethods [PUT]
+aws s3api get-bucket-lifecycle-configuration --bucket "$B" \
+  --query 'Rules[].{id:ID,prefix:Filter.Prefix}'         # expire-pending and expire-pending-delete-markers on pending/
+curl -si -X OPTIONS "https://$B.s3.<aws_region>.amazonaws.com/pending/x" -H 'Origin: https://app.<domain_name>' \
+  -H 'Access-Control-Request-Method: PUT' -H 'Access-Control-Request-Headers: content-type' \
+  | grep -i '^access-control-allow'                       # allow-origin = the app origin, allow-methods PUT
+```
+
+Then, signed in to `https://app.<domain_name>` as a recruiter, upload a hero video of 5–20 MB (e.g. MP4
+1080p, 12 s, ~15 MB) in the careers-site editor: the browser's network tab shows `POST
+…/site/media/uploads` 201, a `PUT` to the bucket 200 with progress, then `POST …/uploads/{id}/complete`
+201; the video plays in the preview from `/v2/company-sites/media/{id}`, and `aws s3 ls "s3://$B/pending/"`
+no longer lists that key.
+
+## 12. Static marketing site
+
+The unified marketing site (Astro build of `marketing/`, `odd/tasks/static-marketing-site.md` T7) is served at the
+environment apex, `https://staging.peopleflow.tech`; the apps keep their subdomains (`app.`, `talento.`). Code:
+`envs/staging/marketing_site.tf` and `modules/static-site`, flag `marketing_site_enabled` (default `true`).
+
+What it creates:
+
+- **Bucket** `peopleflow-staging-marketing-site-<account id>` (`modules/s3-bucket`: SSE-S3, versioning, public
+  access blocked, TLS-only; noncurrent versions kept 30 days). Its policy adds one statement: `s3:GetObject` for
+  `cloudfront.amazonaws.com` only when `AWS:SourceArn` is this distribution. Nothing is public on S3.
+- **CloudFront distribution** with Origin Access Control (SigV4), aliases `staging.peopleflow.tech` (+
+  `www.staging.peopleflow.tech` with `marketing_site_www_enabled = true`), the existing us-east-1 wildcard
+  certificate of `module.dns` (no new certificate), TLS 1.2_2021, HTTP/2 + HTTP/3, IPv6, compression,
+  `PriceClass_100`, default root object `index.html`, GET/HEAD only.
+- **CloudFront Function** (viewer request): repeated slashes collapse first; `/` → `/index.html`; `/candidatos` →
+  `/candidatos/index.html` (any extensionless path gets `/index.html`); a trailing slash (`/candidatos/`) gets a 301
+  to `https://<apex>/candidatos` so each page has the one URL of its canonical (query kept); for `www.`, a 301 to the
+  apex with the same path and query. `/candidatos/index.html` itself still answers 200 (the canonical tag covers it).
+- **Errors**: S3 answers 403 for a missing key (CloudFront cannot list the bucket); 403 and 404 both serve
+  `/404.html` with status 404 (cached 60 s).
+- **Caching**: pages and other un-fingerprinted files (`/`, `og-image.png`, favicons) 300 s at the edge by default
+  (max 3600 s, the object's `s-maxage`/`max-age` wins inside that range); `/_astro/*` one year (content-hashed), and
+  the browser gets `Cache-Control: public, max-age=31536000, immutable` there when the object has none. No cookies,
+  headers or query strings in the cache key or to the origin.
+- **Security headers** on every response: HSTS 1 year (no `includeSubDomains`, no preload), `X-Content-Type-Options:
+  nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
+  denying camera/microphone/geolocation/payment/usb/interest-cohort, and the CSP below.
+- **DNS**: the apex A record `aws_route53_record.cognito_parent_a` changes **in place** from the placeholder
+  `198.51.100.1` to an alias of the distribution (same address, same state, one apply), plus a new AAAA alias
+  (and www A/AAAA when enabled).
+
+**Cognito**: the custom OAuth domain `auth.staging.peopleflow.tech` (§9f) requires an A record on its parent
+domain; any value works and Cognito only checks it when the domain is created or updated. The alias A satisfies it,
+and Route 53 swaps the value atomically (one change batch), so the apex never stops resolving. Never delete that
+record while `cognito_custom_domain_enabled = true`; turning the site off puts the placeholder back.
+
+**CSP** (default in `marketing_site.tf`, override with `marketing_site_content_security_policy`):
+
+```text
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;
+font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';
+frame-ancestors 'none'; upgrade-insecure-requests
+```
+
+`script-src 'unsafe-inline'` is deliberate: the build has an inline theme boot script (runs before first paint) and
+Astro inlines its small module scripts (header panel, theme toggle, `/talento` reveal); their hashes change with
+every code change, and pinning them here would make every marketing release need a Terraform apply (a stale hash
+silently breaks the theme and the menus). The site is static, cookie-free, takes no user input and loads no
+third-party script, so the residual XSS risk is low. Tightening later (marketing side, no infra change): enable
+Astro's CSP support so each build emits its own `<meta http-equiv="Content-Security-Policy">` with script hashes;
+browsers enforce both policies, so the meta tag removes the effect of `'unsafe-inline'` while this header keeps
+`frame-ancestors` and the rest. `style-src 'unsafe-inline'` covers the per-element `style="--c: …"` attributes.
+`img-src https:` allows the company logos of «Vacantes abiertas» (absolute https URLs); the jobs are fetched at build
+time, so the browser makes no API calls (`connect-src 'self'`).
+
+### 12a. Plan and apply (envs/staging)
+
+From a fresh checkout or worktree, copy your git-ignored files first (they never live in git), and build the two
+Lambda zips the plan reads (§9e, §9g; skip a zip only if its flag is false in your `staging.tfvars`):
+
+```sh
+cp <your main checkout>/infra/envs/staging/staging.tfvars infra/envs/staging/
+cp <your main checkout>/infra/envs/staging/backend.hcl    infra/envs/staging/
+(cd backend && make lambda-custommessage lambda-presignup)
+cd infra/envs/staging
+terraform init -backend-config=backend.hcl
+terraform plan -var-file=staging.tfvars -out=staging.tfplan
+```
+
+Expected plan (defaults, `marketing_site_www_enabled = false`, `cognito_custom_domain_enabled = true`):
+**15 to add, 1 to change, 0 to destroy**:
+
+- add, in `module.marketing_site[0]`: the bucket and its 6 settings resources in `module.bucket`
+  (`aws_s3_bucket`, ownership controls, public access block, versioning, encryption, lifecycle, policy),
+  `aws_cloudfront_origin_access_control.this`, `aws_cloudfront_function.viewer_request`,
+  `aws_cloudfront_cache_policy.html` and `.immutable`, `aws_cloudfront_response_headers_policy.this["site"]` and
+  `["assets"]`, `aws_cloudfront_distribution.this`; and `aws_route53_record.marketing_site_apex_aaaa[0]`;
+- change: `aws_route53_record.cognito_parent_a[0]` **update in place** (`records`/`ttl` removed, `alias` added).
+- «Changes to Outputs»: the four new `marketing_site_*` outputs and `github_environment_variables` (three new
+  `MARKETING_SITE_*` keys) — expected.
+
+With `marketing_site_www_enabled = true`: 17 to add (`aws_route53_record.marketing_site_www["A"]` and `["AAAA"]`).
+A drift you already know (e.g. the custom-message Lambda `source_code_hash`, L41) may appear on top; anything else
+(another bucket policy, the user pool, `-/+` on `cognito_parent_a`) means stop and check. Then:
+
+```sh
+terraform apply staging.tfplan            # the distribution takes ~5-15 min to deploy
+terraform output marketing_site_bucket_name marketing_site_distribution_id marketing_site_distribution_domain_name
+```
+
+Until the first upload the apex answers 403/404 (empty bucket): do the first deploy right after the apply. Check
+Cognito afterwards: `dig A staging.peopleflow.tech +short` returns CloudFront addresses and
+`https://auth.staging.peopleflow.tech/oauth2/authorize?...` still answers as before.
+
+### 12b. Deploy role (bootstrap)
+
+`gha-deploy-staging` gets the marketing permissions only when the distribution id is known. In
+`bootstrap/terraform.tfvars` set `staging_marketing_distribution_id = "<marketing_site_distribution_id>"`, then from
+`infra/bootstrap`: `terraform plan` (expect **1 to change**: `aws_iam_role_policy.deploy_staging` in place, statements
+`MarketingSiteList` `s3:ListBucket` on the site bucket, `MarketingSiteObjects` `s3:PutObject`/`s3:DeleteObject` on its
+objects, `MarketingSiteInvalidate` `cloudfront:CreateInvalidation`/`GetInvalidation` on that distribution) and
+`terraform apply`. No object reads, no other bucket or distribution. Add `MARKETING_SITE_URL`,
+`MARKETING_SITE_BUCKET` and `MARKETING_SITE_DISTRIBUTION_ID` from `terraform output -json github_environment_variables`
+to the GitHub environment `staging` (§7) for the marketing deploy workflow.
+
+### 12c. First deploy (by hand) and the deploy contract
+
+```sh
+B=$(terraform output -raw marketing_site_bucket_name)
+D=$(terraform output -raw marketing_site_distribution_id)
+cd ../../../marketing
+PUBLIC_SITE_URL=https://staging.peopleflow.tech PUBLIC_APP_URL=https://app.staging.peopleflow.tech \
+PUBLIC_TALENT_UPLOAD_URL=https://talento.staging.peopleflow.tech/sube-tu-cv/ \
+PUBLIC_TALENT_PANEL_URL=https://talento.staging.peopleflow.tech/panel/ \
+PUBLIC_API_URL=https://api.staging.peopleflow.tech pnpm build
+# 1) hashed assets first (never deleted here: old pages still cached may reference them)
+aws s3 sync dist/_astro "s3://$B/_astro" --cache-control "public, max-age=31536000, immutable"
+# 2) pages and the rest; --delete removes pages that no longer exist (the _astro/ prefix is excluded)
+aws s3 sync dist "s3://$B" --exclude "_astro/*" --delete --cache-control "public, max-age=0, s-maxage=300, must-revalidate"
+aws cloudfront create-invalidation --distribution-id "$D" --paths '/*' --query Invalidation.Id --output text
+curl -sI https://staging.peopleflow.tech/candidatos | grep -iE '^(HTTP|content-type|cache-control|content-security)'
+```
+
+Check `content-type` of `.css`/`.js` (`nosniff` blocks a wrong one) and that `/nope` returns 404 with the branded page.
+The GitHub Actions workflow (ships with the marketing site PR) does the same with `gha-deploy-staging`. Each `/*`
+invalidation counts as one path (first 1,000 paths per month free, then USD 0.005 each); a 15-minute scheduled
+rebuild could skip the invalidation and rely on `s-maxage=300` instead.
+
+### 12d. Rollback
+
+- **Content**: rebuild and sync the previous commit (step 12c), or restore objects from their noncurrent versions
+  (kept 30 days), then invalidate `/*`.
+- **DNS**: `marketing_site_dns_enabled = false` + apply: the apex A goes back to the `198.51.100.1` placeholder in
+  place (Cognito keeps its A record), the AAAA/www records are deleted; bucket and distribution stay for a later
+  switch back.
+- **Everything**: `marketing_site_enabled = false` destroys the distribution and records; the bucket is not
+  `force_destroy`, so empty it first (`aws s3 rm "s3://$B" --recursive` plus its object versions) or the apply fails.

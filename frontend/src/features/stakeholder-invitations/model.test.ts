@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  MAX_PENDING_INVITATIONS, acceptedSchema, outcomeFor, parseOutcome, createdInvitationSchema, creatorName, daysUntil, invitationUrl, pendingListSchema, NOTE_MAX_LENGTH, parseNote,
+  INVITATION_ROLES, MAX_PENDING_INVITATIONS, acceptedSchema, invitationRole, roleLabel, outcomeFor, parseOutcome, createdInvitationSchema, creatorName, daysUntil, invitationUrl, pendingListSchema, NOTE_MAX_LENGTH, parseNote,
 } from "./model";
 import { acceptBody, createdInvitation, ownerUserId, pendingInvitation, urlToken } from "./test-fixtures";
 
@@ -17,7 +17,8 @@ it.each([
   ["an additive created field", createdInvitationSchema, { ...createdInvitation(), extra: true }],
   ["a pending item that leaks a token", pendingListSchema, { items: [{ ...pendingInvitation(), url_token: urlToken }] }],
   ["a pending item with a person object as creator", pendingListSchema, { items: [{ ...pendingInvitation(), created_by: { user_id: ownerUserId, name: "Ana" } }] }],
-  ["an accept with another role", acceptedSchema, { ...acceptBody, role: "recruiter" }],
+  ["an accept with a role outside the invitation roles", acceptedSchema, { ...acceptBody, role: "owner" }],
+  ["a created invitation with an unknown role", createdInvitationSchema, createdInvitation({ role: "owner" as never })],
 ])("rejects %s", (_name, schema, value) => {
   expect(schema.safeParse(value).success).toBe(false);
 });
@@ -67,4 +68,14 @@ it("validates the optional note on the client: trimmed, 1..80, no control charac
   expect(parseNote("tab\there")).toEqual({ ok: false, reason: "control" });
   expect(parseNote("nul\u0000")).toEqual({ ok: false, reason: "control" });
   expect(parseNote("del\u007f")).toEqual({ ok: false, reason: "control" });
+});
+it("S6b: role is optional on create and list (stakeholder when absent or null) and defaults to stakeholder on accept", () => {
+  expect(INVITATION_ROLES).toEqual(["stakeholder", "recruiter"]);
+  expect(createdInvitationSchema.parse(createdInvitation({ role: "recruiter" })).role).toBe("recruiter");
+  expect(invitationRole(createdInvitation())).toBe("stakeholder");
+  expect(invitationRole(pendingInvitation({ role: null }))).toBe("stakeholder");
+  expect(invitationRole(pendingInvitation({ role: "recruiter" }))).toBe("recruiter");
+  expect(acceptedSchema.parse({ ...acceptBody, role: "recruiter" }).role).toBe("recruiter");
+  expect(acceptedSchema.parse({ company_id: acceptBody.company_id, member_id: acceptBody.member_id }).role).toBe("stakeholder");
+  expect([roleLabel("stakeholder"), roleLabel("recruiter")]).toEqual(["Stakeholder", "Reclutador"]);
 });

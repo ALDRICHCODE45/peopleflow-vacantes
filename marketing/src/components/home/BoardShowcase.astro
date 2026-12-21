@@ -1,0 +1,381 @@
+---
+/**
+ * «Tu tablero, en acción» (EmployerLanding.tsx ShowcaseSection #producto; example people from the vacantes inventory
+ * §4). A window mock with a 4-column board; below 900 px the board scrolls horizontally inside a focusable region.
+ * Colour (design/system.md «Presupuesto de color»): tinted people and score pills, pending columns in violet tonal,
+ * one cyan «current» card (Mateo, in screening) and green only for the hire (Javier, «Oferta aceptada»).
+ */
+import { STATE } from '../../lib/stage';
+
+interface Card {
+  name: string;
+  role: string;
+  color: string;
+  tags?: string[];
+  /** `success` = the real success pill (green); others are tinted. */
+  meta?: { text: string; score: string; success?: boolean; label?: string; tag?: boolean };
+  /** `current` = the one cyan card; `success` = the hired card. */
+  edge?: 'current' | 'success';
+}
+
+const { pending, success, tint, tintSoft } = STATE;
+
+const columns: Array<{ title: string; color: string; cards: Card[] }> = [
+  {
+    title: 'Nueva vacante',
+    color: pending,
+    cards: [
+      { name: 'Sofía Ramírez', role: 'Frontend Engineer', color: tint, tags: ['React', 'Remoto'] },
+      { name: 'Diego Herrera', role: 'Backend Engineer', color: tintSoft, tags: ['Go', 'Senior'] },
+      { name: 'Valeria Cruz', role: 'Fullstack', color: tint, tags: ['Node'] },
+    ],
+  },
+  {
+    title: 'Screening',
+    color: pending,
+    cards: [
+      { name: 'Mateo Gómez', role: 'Backend Engineer', color: tint, edge: 'current', meta: { text: 'Go · K8s', score: '92%', tag: true } },
+      { name: 'Camila Ríos', role: 'DevOps', color: tintSoft, meta: { text: 'AWS', score: '87%', tag: true } },
+    ],
+  },
+  {
+    title: 'Entrevista',
+    color: pending,
+    cards: [
+      { name: 'Andrés Vega', role: 'Backend Engineer', color: tint, meta: { text: 'Mié · 15:00', score: '90%' } },
+      { name: 'Lucía Peña', role: 'Frontend Engineer', color: tintSoft, meta: { text: 'Jue · 11:30', score: '88%' } },
+    ],
+  },
+  {
+    title: 'Contratado',
+    color: success,
+    cards: [
+      {
+        name: 'Javier Solís',
+        role: 'Backend Engineer',
+        color: tint,
+        edge: 'success',
+        meta: { text: 'Oferta aceptada', score: '✓', success: true, label: 'Contratado' },
+      },
+    ],
+  },
+];
+const summary = columns.map((column) => `${column.title} ${column.cards.length}`).join(', ');
+---
+
+<section class="section showcase" id="producto" aria-labelledby="prod-title">
+  <div class="container">
+    <div class="sec-head">
+      <p class="eyebrow">El producto</p>
+      <h2 class="display h2" id="prod-title">Tu tablero, en acción</h2>
+      <p class="lead">Arrastra candidatos entre etapas, deja comentarios y decide en equipo. Todo el proceso en una sola vista.</p>
+    </div>
+
+    <figure class="win" aria-label={`Ejemplo del tablero de una vacante: ${summary}`}>
+      <div class="win-bar" aria-hidden="true">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="url"><i></i>Vacante · Backend Developer (Senior)</span>
+        <span class="win-actions"><span class="soft">Filtrar</span><span class="soft solid">+ Candidato</span></span>
+      </div>
+      <div class="scroller" tabindex="0" role="region" aria-label="Tablero de ejemplo, desplázate para ver todas las etapas">
+        <div class="cols">
+          {
+            columns.map((column) => (
+              <div class="col">
+                <div class="col-h">
+                  <span>
+                    <i style={`--c:${column.color}`} />
+                    {column.title}
+                  </span>
+                  <small>{column.cards.length}</small>
+                </div>
+                {column.cards.map((card) => (
+                  <div class:list={['kc', card.edge]}>
+                    <div class="kc-top">
+                      <span class="a" style={`--c:${card.color}`} />
+                      <span>
+                        <b>{card.name}</b>
+                        <small>{card.role}</small>
+                      </span>
+                    </div>
+                    {card.tags && (
+                      <div class="kc-tags">
+                        {card.tags.map((tag) => (
+                          <span class="tg">{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                    {card.meta && (
+                      <div class="kc-meta">
+                        <span class:list={{ tg: card.meta.tag }}>{card.meta.text}</span>
+                        <span class:list={['pill', { success: card.meta.success }]}>
+                          {
+                            card.meta.label ? (
+                              <>
+                                <span aria-hidden="true">{card.meta.score}</span>
+                                <span class="sr-only">{card.meta.label}</span>
+                              </>
+                            ) : (
+                              card.meta.score
+                            )
+                          }
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </figure>
+    <p class="hint" aria-hidden="true">Desliza para ver todas las etapas →</p>
+  </div>
+</section>
+
+<style>
+  .showcase {
+    padding-top: 24px;
+  }
+
+  .win {
+    overflow: hidden;
+    border-radius: var(--r-xl);
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface) / 0.6);
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  }
+
+  :global([data-theme='light']) .win {
+    background: rgb(var(--pf-surface) / 0.9);
+    box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.2);
+  }
+
+  .win-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid rgb(var(--pf-line));
+  }
+
+  .lights {
+    display: flex;
+    gap: 8px;
+  }
+
+  .lights i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgb(var(--pf-tint) / 0.45);
+  }
+
+  .url {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin-left: 12px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-base) / 0.6);
+    font-size: 12px;
+    color: rgb(var(--pf-muted));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .url i {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: rgb(var(--pf-brand));
+  }
+
+  .win-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .soft {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    background: rgb(var(--pf-overlay) / 0.05);
+    color: rgb(var(--pf-muted));
+  }
+
+  .soft.solid {
+    background: rgb(var(--pf-brand));
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .scroller {
+    /* Containing block for the cards' absolute `.sr-only` labels, so they scroll with it instead of widening the page. */
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+
+  .scroller:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .col {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgb(var(--pf-base) / 0.5);
+    scroll-snap-align: start;
+  }
+
+  .col-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .col-h span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .col-h i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .col-h small {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgb(var(--pf-muted));
+  }
+
+  .kc {
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid rgb(var(--pf-line));
+    background: rgb(var(--pf-surface));
+  }
+
+  .kc.current {
+    border-color: rgb(var(--pf-cyan) / 0.6);
+  }
+
+  .kc.success {
+    border-color: rgb(var(--pf-grass) / 0.3);
+  }
+
+  .kc-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .a {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .kc b {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .kc small {
+    display: block;
+    font-size: 11px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .kc-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .tg {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    background: rgb(var(--pf-overlay) / 0.05);
+    color: rgb(var(--pf-muted));
+  }
+
+  .kc-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 12px;
+    font-size: 10.5px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .pill {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgb(var(--pf-tint) / 0.14);
+    color: rgb(var(--pf-ink));
+  }
+
+  .pill.success {
+    background: rgb(var(--pf-grass) / 0.16);
+    color: var(--pf-on-green);
+  }
+
+  .hint {
+    display: none;
+    margin-top: 12px;
+    font-size: 13px;
+    color: rgb(var(--pf-muted));
+  }
+
+  @media (max-width: 899.98px) {
+    .cols {
+      grid-template-columns: repeat(4, 220px);
+      width: max-content;
+      padding: 16px;
+    }
+
+    .win-actions {
+      display: none;
+    }
+
+    .hint {
+      display: block;
+    }
+  }
+</style>

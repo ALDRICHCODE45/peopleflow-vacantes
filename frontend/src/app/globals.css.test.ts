@@ -37,8 +37,9 @@ function cssBlock(selector: string): string {
 //   reference --top-glow-alpha    -> --pf-glow-alpha
 //   reference --grid-dot-alpha    -> --pf-grid-dot-alpha
 //
-// The violet accent family (primary, primary-foreground) is the configured
-// preset identity and stays untouched; chart tokens stay neutral.
+// The violet accent family (primary, primary-foreground) is the single brand
+// violet shared with the marketing site (asserted in «one brand violet» below);
+// chart tokens stay neutral.
 const REFERENCE_LIGHT = {
   base: "#F7F5FB",
   surface: "#FFFFFF",
@@ -133,9 +134,9 @@ describe("globals.css foundation tokens", () => {
   it("defines light semantic tokens from the approved reference palette", () => {
     const root = cssBlock(":root");
     expectBlockTokens(root, "light", REFERENCE_LIGHT);
-    // Preset identity (violet accent family, radius, focus ring) is preserved.
-    expect(root).toContain("--primary: oklch(0.491 0.27 292.581)");
-    expect(root).toContain("--primary-foreground: oklch(0.969 0.016 293.756)");
+    // Brand identity (one violet, radius, focus ring).
+    expect(root).toContain("--primary: #9336EA");
+    expect(root).toContain("--primary-foreground: #FFFFFF");
     expect(root).toContain("--radius: 0.625rem");
     expect(root).toContain("--ring:");
     // Reference ambient intensities for the light scheme.
@@ -146,8 +147,9 @@ describe("globals.css foundation tokens", () => {
   it("defines dark semantic tokens from the approved reference palette", () => {
     const dark = cssBlock(".dark");
     expectBlockTokens(dark, "dark", REFERENCE_DARK);
-    // Preset identity (dark violet accent family) is preserved.
-    expect(dark).toContain("--primary: oklch(0.432 0.232 292.759)");
+    // The same brand violet as light: dark mode is never a deeper, dimmer fill.
+    expect(dark).toContain("--primary: #9336EA");
+    expect(dark).toContain("--primary-foreground: #FFFFFF");
     // Reference ambient intensities for the dark scheme.
     expect(dark).toContain("--pf-glow-alpha: 0.22");
     expect(dark).toContain("--pf-grid-dot-alpha: 0.11");
@@ -167,7 +169,7 @@ describe("globals.css foundation tokens", () => {
     expect(css).toContain("outline-ring");
   });
 
-  it("applies Inter to the body and to headings", () => {
+  it("applies the app face (Geist) to the body and to headings", () => {
     expect(css).toContain("--font-heading: var(--font-sans)");
     expect(css).toContain("--font-sans: var(--font-sans)");
     expect(css).toMatch(/html\s*{\s*@apply font-sans/);
@@ -204,10 +206,19 @@ describe("pipeline reference presentation", () => {
 });
 
 describe("app typography", () => {
-  it("uses Inter for headings too; Clash Display stays scoped to the marketing landing", () => {
+  it("uses the app face (Geist) for headings too; no Clash Display in the app", () => {
     expect(css).toContain("--font-heading: var(--font-sans)");
     expect(css).not.toContain("Clash Display");
     expect(fontFaceBlocks).toHaveLength(0);
+  });
+
+  it("maps the mono role to Geist Mono with a system monospace fallback; no JetBrains Mono", () => {
+    expect(css).toMatch(/--font-mono: var\(--font-geist-mono\), ui-monospace,[^;]*monospace;/);
+    expect(css).not.toMatch(/JetBrains/i);
+  });
+
+  it("names Geist, not Inter, as the app face in its comments", () => {
+    expect(css).not.toMatch(/\bInter\b/u);
   });
 
   it("keeps no remote font dependency", () => {
@@ -263,5 +274,68 @@ describe("ambient depth for the public vacancy list", () => {
     expect(grid).toContain("var(--primary)");
     expect(grid).toContain("radial-gradient");
     expect(grid).toContain("mask-image");
+  });
+});
+
+// WCAG 2.x relative luminance and contrast ratio for #RRGGBB values.
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+/** sRGB mix of `a` over `b` at `weight` (a close stand-in for the oklab color-mix of a 10 % tint). */
+function mixHex(a: string, b: string, weight: number): string {
+  return `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * weight + parseInt(b.slice(i, i + 2), 16) * (1 - weight)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+describe("one brand violet shared with the marketing site (odd/tasks/ui-audit-fixes.md S3)", () => {
+  const BRAND = "#9336EA";
+  const TEXT_LIGHT = "#7B22C9";
+  const tokens = readFileSync(join(process.cwd(), "../marketing/src/styles/tokens.css"), "utf8");
+  const media = css.slice(css.indexOf("@media (prefers-color-scheme: dark)"));
+
+  it("fills the primary action with the site's violet in light, dark and system dark", () => {
+    // marketing `.btn-primary` is rgb(var(--pf-brand)) with #fff text.
+    expect(tokens).toContain("--pf-brand: 147 54 234;");
+    expect(BRAND.toLowerCase()).toBe(`#${[147, 54, 234].map((v) => v.toString(16).padStart(2, "0")).join("")}`);
+    for (const block of [cssBlock(":root"), cssBlock(".dark"), media]) {
+      expect(block).toContain(`--primary: ${BRAND}`);
+      expect(block).toContain("--primary-foreground: #FFFFFF");
+      expect(block).toContain("--sidebar-primary: var(--primary)");
+    }
+    expect(css).not.toMatch(/--primary: oklch/u);
+  });
+
+  it("mirrors the same violet in the marketing tokens (--primary is the brand channel in both themes)", () => {
+    expect(tokens.match(/--primary: rgb\(var\(--pf-brand\)\);/gu)).toHaveLength(2);
+    expect(tokens.match(/--primary-foreground: #ffffff;/giu)).toHaveLength(2);
+    expect(tokens).not.toMatch(/--primary: oklch/u);
+    expect(tokens).toContain(`--primary-text: ${TEXT_LIGHT};`);
+  });
+
+  it("takes small violet text from the deep brand step in light and the strong tone in dark", () => {
+    const tones = (opening: string) => {
+      const start = css.indexOf(opening);
+      expect(start, opening).toBeGreaterThanOrEqual(0);
+      return css.slice(start, css.indexOf("}", start));
+    };
+    expect(tones(":root {\n  --pf-tint-base")).toContain(`--primary-text: ${TEXT_LIGHT}`);
+    expect(tones(".dark {\n  --pf-tint-base")).toContain("--primary-text: var(--brand-decorative-strong)");
+  });
+
+  it("keeps white on the violet and violet text on the light surfaces at AA (>= 4.5:1)", () => {
+    expect(contrast("#FFFFFF", BRAND)).toBeGreaterThanOrEqual(4.5); // 5.31
+    for (const surface of ["#F7F5FB", "#FFFFFF", "#F1EEF7", mixHex(BRAND, "#FFFFFF", 0.1), mixHex(BRAND, "#FFFFFF", 0.12)]) {
+      expect(contrast(TEXT_LIGHT, surface), `${TEXT_LIGHT} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // The fill itself reads as a 3:1 shape on both page backgrounds (dark: 3.72, the old dark fill was 2.15).
+    expect(contrast(BRAND, "#F7F5FB")).toBeGreaterThanOrEqual(3);
+    expect(contrast(BRAND, "#0C0912")).toBeGreaterThanOrEqual(3);
   });
 });

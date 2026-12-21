@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import { BookmarkIcon } from "lucide-react";
@@ -21,8 +21,11 @@ import { VisitorSavePrompt } from "./visitor/save-prompt";
 
 type Props = { jobId: string; title: string; placement?: "card" | "detail"; children?: ReactNode;
   /** Optional host override for the visitor prompt. */
-  onVisitorSaveT3?: (jobId: string, returnTo: string) => void };
-function size(placement: Props["placement"]) { return placement === "detail" ? "size-12" : "size-10"; }
+  onVisitorSaveT3?: (jobId: string, returnTo: string) => void;
+  /** Card only: a recruiter's owner shortcut (S3 «Editar»), placed before the link in the bookmark's action bar. */
+  ownerAction?: ReactNode };
+// The card's bookmark: 40 px from 768 up, 44 px on phones (S11: every target on the phone board ≥ 44 px).
+function size(placement: Props["placement"]) { return placement === "detail" ? "size-12" : "size-10 max-md:size-11"; }
 
 /** Only this island resolves identity. Its children remain server-rendered public content. */
 export function SavedJobControl(props: Props) {
@@ -33,7 +36,11 @@ export function SavedJobControl(props: Props) {
 function ResolvedControl(props: Props & { identityState: ReturnType<typeof useIdentity> }) {
   const identity = props.identityState;
   if (identity.status === "loading") return <Layout {...props} control={<span aria-hidden="true" className={cn("block shrink-0", size(props.placement))} />} />;
-  if (identity.result?.ok && identity.result.data.role === "recruiter") return props.children ?? null;
+  if (identity.result?.ok && identity.result.data.role === "recruiter")
+    // Both nodes come from the server card (RSC): keyed, so React never reads them as an unkeyed list.
+    return props.ownerAction && props.placement !== "detail"
+      ? <ActionBar status={null}>{[<Fragment key="owner">{props.ownerAction}</Fragment>, <Fragment key="link">{props.children}</Fragment>]}</ActionBar>
+      : props.children ?? null;
   if (identity.status === "ready" && identity.result?.ok && identity.result.data.role === "candidate")
     return <CandidateControl key={identity.result.data.user.id} {...props} identity={identity.result.data} />;
   return <VisitorControl {...props} />;
