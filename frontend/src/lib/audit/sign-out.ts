@@ -1,3 +1,4 @@
+import { clearApplicationProgress } from "@/features/candidate-applications/application-progress";
 import { endSessionAction } from "./session-actions";
 
 type SignOutDeps = {
@@ -24,5 +25,7 @@ export async function signOutWithAudit(callbackUrl: string, deps: SignOutDeps = 
   const timeout = new Promise<void>(resolve => { timer = setTimeout(resolve, deps.timeoutMs); });
   try { await Promise.race([deps.endSession().catch(() => {}), timeout]); }
   finally { clearTimeout(timer); }
+  // Answers in progress belong to the person leaving, not to whoever uses this tab next.
+  clearApplicationProgress();
   await deps.signOut({ callbackUrl });
 }

@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: true, data: submitted });
   vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: [], next_cursor: null } });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { window.sessionStorage.clear(); cleanup(); vi.unstubAllGlobals(); });
 
 const mount = () => render(<CandidateApplicationWizard job={job} />);
 const stepper = () => screen.getByRole("navigation", { name: "Pasos de la postulación" });

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, FileText, Info, ListChecks, Lock, Mail, Pencil, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
@@ -27,6 +27,7 @@ import { CvPicker } from "./cv-picker";
 import { UnavailableVacancyCard } from "./unavailable-vacancy";
 import { ClosedWhileSigningUp } from "./closed-on-return";
 import { rememberPendingApplication, takePendingApplication } from "./pending-application";
+import { clearApplicationProgress, readApplicationProgress, saveApplicationProgress } from "./application-progress";
 import { RecruiterApplyCard } from "./recruiter-apply-card";
 import { failureCopy, uncertain } from "./feedback";
 import type { ApplicationBody, ApplicationChannel, Failure, Result, Screening, Submitted } from "./model";
@@ -90,6 +91,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   const [cvError, setCvError] = useState<string>();
   const [failure, setFailure] = useState<Failure>();
   const [notice, setNotice] = useState<string>();
+  const [restored, setRestored] = useState(false);
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -139,6 +141,26 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     }).catch(() => { if (active) setFailure(noResponse); });
     return () => { active = false; };
   }, [candidate, job.id]);
+  // Progress kept from before the page went away: read once, when there is a form and a CV library to check it against.
+  const progressRead = useRef(false);
+  useLayoutEffect(() => {
+    if (!candidate || !screening || !library || progressRead.current) return;
+    progressRead.current = true;
+    const progress = readApplicationProgress(candidate.id, job.id);
+    if (!progress) return;
+    const cvKept = library.items.some(cv => cv.id === progress.cvId);
+    const sameQuestions = progress.revision === screening.questionnaire_revision;
+    if (cvKept) setSelected(progress.cvId);
+    if (sameQuestions) setAnswers(progress.answers);
+    if (progress.cvId && !cvKept) { setCvError("Ese CV ya no está en tu biblioteca. Elige otro."); go("CV"); }
+    else if (!sameQuestions && screening.questions.length && (progress.step === "Preguntas" || progress.step === "Resumen")) { setNotice("Las preguntas cambiaron. Revisa tus respuestas."); go("Preguntas"); }
+    else { setRestored(true); go(progress.step === "Preguntas" && !screening.questions.length ? "Resumen" : progress.step); }
+  }, [candidate, screening, library, job.id]);
+  useEffect(() => {
+    if (sent || existing.application) { clearApplicationProgress(); return; }
+    if (!candidate || !screening || (!selected && !Object.keys(answers).length)) return;
+    saveApplicationProgress({ userId: candidate.id, jobId: job.id, revision: screening.questionnaire_revision, step, cvId: selected, answers });
+  }, [candidate, screening, selected, answers, step, sent, existing.application, job.id]);
   const countryGate = useCountryGate(job, !!candidate, failure);
   const steps: Step[] = screening?.questions.length === 0 ? ["Datos", "CV", "Resumen"] : ["Datos", "CV", "Preguntas", "Resumen"];
   const copy = failure ? failureCopy(failure) : undefined;
@@ -146,6 +168,8 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   const isUncertain = !!failure && uncertain(failure) && snapshot.current !== null;
   function report(result: Failure) {
     setFailure(result);
+    // The session card already says it, with the way back in.
+    if (result.reason === "unauthenticated" && candidate && readApplicationProgress(candidate.id, job.id)) return;
     notifyActionResult({ key: "application-submit", type: "error", ...failureCopy(result), reference: { ...result.reference, at: new Date().toISOString() } });
   }
   async function reloadQuestions(message: string) {
@@ -266,6 +290,8 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   if (failure?.reason === "vacancy_not_accepting_applications") return framed(<ResultCard icon={Lock} title="Vacante cerrada" state="Vacante cerrada" description={`${failureCopy(failure).title} No se envió tu postulación; tu CV sigue en tu biblioteca.`}><Link href="/vacantes" className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Ver otras vacantes</Link></ResultCard>, { closed: true });
   if (failure?.reason === "not_found") return <ResultCard title="Esta vacante ya no está disponible" state="No disponible" description="No puedes enviar una postulación a esta vacante. Puedes explorar otras oportunidades."><Link href="/vacantes" className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Explorar vacantes</Link></ResultCard>;
   if (!identity) return framed(<Loading />);
+  // The session ended with work in progress: say it is safe instead of offering a first sign-up.
+  if (failure?.reason === "unauthenticated" && candidate && readApplicationProgress(candidate.id, job.id)) return framed(<ResultCard title="Tu sesión expiró" state="Sesión requerida" tone="review" description="Guardamos tu avance en esta pestaña. Ingresa para continuar donde te quedaste."><Link href={candidateAuthHref("login", applyHref)} onClick={() => rememberPendingApplication(job.id)} className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Ingresar y continuar</Link></ResultCard>);
   // S5 gate: say why the profile helps, then sign-up (or login) with the vacancy as the candidate `next`.
   if ((!identity.ok && identity.reason === "unauthenticated") || failure?.reason === "unauthenticated") return framed(<ResultCard title="Crea tu perfil para postularte" state="Sesión requerida" tone="review" description="Así sigues el estado de tu postulación y reutilizas tu CV en otras vacantes. Te traemos de vuelta aquí al terminar."><div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><Link href={candidateAuthHref("registro", applyHref)} onClick={() => rememberPendingApplication(job.id)} className={buttonVariants({ className: "min-h-11 w-full sm:min-h-10 sm:w-auto" })}>Crear perfil y continuar</Link><Link href={candidateAuthHref("login", applyHref)} onClick={() => rememberPendingApplication(job.id)} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full sm:min-h-10 sm:w-auto")}>Ya tengo perfil · Ingresar</Link></div></ResultCard>);
   if ((identity.ok && identity.data.role === "recruiter") || failure?.reason === "wrong_role" || libraryError?.reason === "wrong_role") return <RecruiterApplyCard applyHref={applyHref} />;
@@ -313,6 +339,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
       </CardHeader>
       <CardContent className="flex flex-col gap-6" aria-busy={pending || undefined} inert={pending || undefined}>
         {countryGate.notice}
+        {restored && !notice && <ActionStatus id="application-restored" tone="info" text="Recuperamos el avance de tu postulación. Revísalo antes de enviar." />}
         {notice && <ActionStatus id="application-notice" tone="warning" text={notice} />}
         {step === "Datos" && <dl className="grid gap-4 sm:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound aria-hidden="true" className="size-4" />Nombre completo</dt><dd className="font-medium break-words">{candidate.full_name}</dd></div>

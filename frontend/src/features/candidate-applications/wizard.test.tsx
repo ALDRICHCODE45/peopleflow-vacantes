@@ -33,7 +33,7 @@ beforeEach(() => {
   // The already-applied pre-check (wizard-precheck.test.tsx) finds nothing here.
   vi.mocked(loadApplicationsAction).mockResolvedValue({ ok: true, data: { items: [], next_cursor: null } });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { window.sessionStorage.clear(); cleanup(); vi.unstubAllGlobals(); });
 const restrictedJob = { id, title: "Backend Go", company: { name: "Acme" }, work_mode: "remote", remote_scope: { kind: "countries" as const, countries: [{ id: "MX", name: "México" }, { id: "CO", name: "Colombia" }] } };
 function profileCountry(country: { id: string; name: string } | null) {
   vi.mocked(loadProfileAction).mockResolvedValue({ ok: true, data: { languages: { languages: [] }, profile: { user_id: id, salary_currency: "MXN", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", location: country ? { country, state: null, municipality: null, postal_code: null, label: country.name } : null } } });
@@ -398,7 +398,7 @@ it.each(["invalid_request", "idempotency_conflict", "invalid_idempotency_key", "
   expect(submitApplicationAction).toHaveBeenCalledTimes(1); expect(screen.getByRole("status")).toBeVisible(); expect(screen.getByRole("heading", { name: "Revisa y envía" })).toBeVisible(); expect(screen.getByText("Experiencia Go")).toBeVisible();
 });
 it("offers sign-in after a submit session expires", async () => {
-  vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount(); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" })); expect(await screen.findByRole("link", { name: "Ya tengo perfil · Ingresar" })).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
+  vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "unauthenticated", reference: {} }); mount(); await toSummary(); await user().click(screen.getByRole("button", { name: "Enviar postulación" })); expect(await screen.findByRole("link", { name: "Ingresar y continuar" })).toHaveAttribute("href", `/candidato/login?next=${encodeURIComponent(`/vacantes/${id}/postular`)}`);
 });
 it("maps invalid answer details and focuses first visually invalid question", async () => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: false, reason: "invalid_answers", reference: {}, details: [{ question_id: questionId, reason: "unknown_option" }, { question_id: id, reason: "too_long" }] });
