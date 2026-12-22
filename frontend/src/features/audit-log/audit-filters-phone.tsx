@@ -76,9 +76,9 @@ export function PhoneFilters({ filters, options, optionsFailed, onRetryOptions, 
       setCustom(false);
       onChange(choice ? presetRange(choice, today) : { from: undefined, to: undefined });
     }}>
-    {/* flex-auto: each choice is as wide as its text, so «Personalizado» stays inside the pill on a 390 px phone. */}
-    {PRESETS.map(preset => <ToggleGroupItem key={preset.key} value={preset.key} className="min-h-10 flex-auto px-1.5">{preset.label}</ToggleGroupItem>)}
-    <ToggleGroupItem value="custom" className="min-h-10 flex-auto px-1.5" aria-haspopup="dialog" onClick={() => openDrawer("main", true)}>Personalizado</ToggleGroupItem>
+    {/* flex-auto: each choice is as wide as its text, so «Personalizado» stays inside the pill; px-1.5! beats the segmented padding, which left a 390 px phone 2 px short of one row. Larger text wraps to a second row. */}
+    {PRESETS.map(preset => <ToggleGroupItem key={preset.key} value={preset.key} className="h-10! flex-auto px-1.5!">{preset.label}</ToggleGroupItem>)}
+    <ToggleGroupItem value="custom" className="h-10! flex-auto px-1.5!" aria-haspopup="dialog" onClick={() => openDrawer("main", true)}>Personalizado</ToggleGroupItem>
   </ToggleGroup>;
 
   const main = <>
@@ -93,7 +93,7 @@ export function PhoneFilters({ filters, options, optionsFailed, onRetryOptions, 
       <FilterRow label="Vacante" values={valuesOf(id => id === "vacancy_id")} empty="Todas las vacantes" onClick={() => setView("vacancy")} />
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">Rango de fechas</span>
-        {presets("h-12! w-full")}
+        {presets("h-auto! min-h-12 w-full flex-wrap")}
         {pressed === "custom" && <RangeFields idPrefix="audit-range" range={filters} onApply={onChange} />}
       </div>
     </div>
@@ -109,7 +109,7 @@ export function PhoneFilters({ filters, options, optionsFailed, onRetryOptions, 
         <SlidersHorizontal aria-hidden="true" />Filtros
         {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs leading-4 font-semibold text-primary-foreground dark:bg-primary-text dark:text-card">{count}<span className="sr-only">{count === 1 ? " activo" : " activos"}</span></span>}
       </Button>
-      {presets("h-12! w-full")}
+      {presets("h-auto! min-h-12 w-full flex-wrap")}
     </div>
     <OptionsNotice failed={optionsFailed} onRetry={onRetryOptions} />
     <ActiveChips chips={chips} onChange={onChange} onClear={onClear} onEmpty={focusFirstControl} />
