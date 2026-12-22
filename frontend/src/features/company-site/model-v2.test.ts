@@ -6,7 +6,7 @@ import { draftFieldErrors } from "./api/validation";
 import { defaultBlock, defaultBlockV2, defaultSiteDraft } from "./defaults";
 import {
   blockSchema, blockSchemaV2, createSiteDraftPayloadSchema, DEFAULT_SECTION_STYLE, HERO_BUTTON_DEFAULTS,
-  publishIssuesV2, siteDraftPayloadSchema, siteDraftReadSchema, siteDraftReadSchemaV2, siteDraftSchema, siteDraftSchemaV2,
+  heroBlockSchemaV2, publishIssuesV2, siteDraftPayloadSchema, siteDraftReadSchema, siteDraftReadSchemaV2, siteDraftSchema, siteDraftSchemaV2,
   type BlockTypeV2,
 } from "./model";
 import { SECTIONS_V2_ENABLED } from "./sections-v2";
@@ -221,7 +221,7 @@ describe("hero buttons", () => {
     const hero = heroV2();
     const content = { title: "Trabaja en Nexo", subtitle: null, cover: null };
     const parsed = blockSchemaV2.parse({ ...hero, content });
-    expect(parsed.type === "hero" && parsed.content).toEqual({ ...content, images: [], primary_label: "Ver vacantes", secondary_visible: true, secondary_label: "Conoce la empresa", secondary_target: null, background_video: null });
+    expect(parsed.type === "hero" && parsed.content).toEqual({ ...content, images: [], primary_label: "Ver vacantes", secondary_visible: true, secondary_label: "Conoce la empresa", secondary_target: null, background_video: null, eyebrow: null });
     expect(HERO_BUTTON_DEFAULTS).toEqual({ primary_label: "Ver vacantes", secondary_visible: true, secondary_label: "Conoce la empresa", secondary_target: null, background_video: null });
   });
   it.each(["primary_label", "secondary_label"])("%s: 24 code points inclusive, blank → null", field => {
@@ -538,6 +538,36 @@ describe("slice B: hero background video", () => {
     const parsed = off.safeParse(draft);
     expect(parsed.success).toBe(false);
     if (!parsed.success) expect(draftFieldErrors(parsed.error.issues)).toContainEqual({ field: "blocks[0].content.background_video", code: "not_allowed" });
+  });
+  it("flag on: a null eyebrow is omitted from the PUT body, a set one is sent (S9)", () => {
+    const on = createSiteDraftPayloadSchema(true);
+    const empty = on.parse(draftV2()) as ReturnType<typeof siteDraftSchemaV2.parse>;
+    expect(empty.blocks[0].content).not.toHaveProperty("eyebrow");
+    const draft = draftV2();
+    draft.blocks[0] = heroV2({ eyebrow: "Crece con nosotros" });
+    const sent = on.parse(draft) as ReturnType<typeof siteDraftSchemaV2.parse>;
+    expect(sent.blocks[0].content).toHaveProperty("eyebrow", "Crece con nosotros");
+  });
+  it("flag off: a null eyebrow keeps today's body; a set one is rejected (S9)", () => {
+    const off = createSiteDraftPayloadSchema(false);
+    const draft = draftV2();
+    const legacy = off.parse(draft) as ReturnType<typeof siteDraftSchema.parse>;
+    expect(legacy.blocks[0].content).toEqual({ title: "Trabaja en Nexo", subtitle: null, cover: null });
+    draft.blocks[0] = heroV2({ eyebrow: "Crece" });
+    const parsed = off.safeParse(draft);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(draftFieldErrors(parsed.error.issues)).toContainEqual({ field: "blocks[0].content.eyebrow", code: "not_allowed" });
+  });
+  it("eyebrow reads as null from a legacy document without the key (S9 read compatibility)", () => {
+    const legacy = { ...heroV2(), content: { title: "Trabaja en Nexo", subtitle: null, cover: null } };
+    const parsed = heroBlockSchemaV2.parse(legacy);
+    expect(parsed.content.eyebrow).toBeNull();
+  });
+  it("eyebrow rejects too_long at 61 characters (S9)", () => {
+    const draft = draftV2();
+    draft.blocks[0] = heroV2({ eyebrow: "界".repeat(61) });
+    const parsed = siteDraftSchemaV2.safeParse(draft);
+    expect(parsed.success).toBe(false);
   });
   it("the editor state decodes hero_video media (no pixel size, with duration)", () => {
     const state = { draft: draftV2(), draft_version: 1, published: null, has_unpublished_changes: false, updated_at: "2026-01-01T00:00:00Z",

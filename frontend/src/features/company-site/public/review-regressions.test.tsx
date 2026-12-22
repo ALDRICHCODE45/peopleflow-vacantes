@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { renderToString } from "react-dom/server";
 import "@testing-library/jest-dom/vitest";
 import { CompanySitePage } from "./company-site-page";
+import { heroEyebrow } from "./site-blocks-v2";
 import { SiteGallery } from "./site-gallery";
 import { visitorAnchors } from "./site-navigation";
 import { CompanyJobs } from "./company-jobs";
@@ -85,6 +86,37 @@ it("uses the separate text token for eyebrows and brand links, not primary fill"
   expect(css).toContain("--site-brand-text: var(--site-brand-text-light)");
   expect(css).toContain("--site-brand-text: var(--site-brand-text-dark)");
   expect(css).toContain("--primary: var(--site-brand-text)");
+});
+it("hero eyebrow shows «{Empresa} · {frase}» when present, only company name when absent (S9)", async () => {
+  const data = fullSite();
+  const hero = data.site.blocks[0] as Record<string, unknown>;
+  (hero.content as Record<string, unknown>).eyebrow = "Crece con nosotros";
+  const { container, unmount } = render(await CompanySitePage({ data, jobs: [] }));
+  const pill = container.querySelector(".tracking-widest.uppercase");
+  expect(pill?.textContent).toBe("Nexo · Crece con nosotros");
+  unmount();
+  (hero.content as Record<string, unknown>).eyebrow = null;
+  const { container: c2 } = render(await CompanySitePage({ data, jobs: [] }));
+  expect(c2.querySelector(".tracking-widest.uppercase")?.textContent).toBe("Nexo");
+});
+it.each(["background_loop", "photo_jobs", "collage"] as const)("hero %s variant eyebrow shows company phrase (S9)", async variant => {
+  const data = fullSite();
+  const hero = data.site.blocks[0] as Record<string, unknown>;
+  hero.variant = variant;
+  const content = hero.content as Record<string, unknown>;
+  content.eyebrow = "Innovamos juntos";
+  if (variant === "collage") content.images = [{ media_id: mediaId }];
+  const { container } = render(await CompanySitePage({ data, jobs: [] }));
+  const pill = container.querySelector(".tracking-widest.uppercase");
+  expect(pill?.textContent).toBe("Nexo · Innovamos juntos");
+});
+it.each([
+  ["Nexo", "Crece", "Nexo · Crece"],
+  ["Nexo", null, "Nexo"],
+  ["Nexo", undefined, "Nexo"],
+  ["Nexo", "", "Nexo"],
+])("heroEyebrow(%j, %j) = %j (S9)", (name, phrase, expected) => {
+  expect(heroEyebrow(name, phrase)).toBe(expected);
 });
 it("gives every navigation landmark a unique name, including repeated closing blocks", async () => {
   const data = fullSite(); data.site.blocks.push(blockSchema.parse({ ...defaultBlock("closing"), content: { title: "Un segundo cierre", text: null } }));

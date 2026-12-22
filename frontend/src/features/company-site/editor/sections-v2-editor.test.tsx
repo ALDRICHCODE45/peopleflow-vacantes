@@ -278,6 +278,15 @@ describe("properties panel", () => {
     hero = (await saved()).blocks[0];
     expect(hero.type === "hero" && hero.content.secondary_visible).toBe(false);
   });
+  it("edits the hero eyebrow phrase (S9)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await mount();
+    const field = within(properties()).getByLabelText("Frase de tu empresa");
+    expect(field).toHaveValue("");
+    fireEvent.change(field, { target: { value: "Crece con nosotros" } });
+    const hero = (await saved()).blocks[0];
+    expect(hero.type === "hero" && hero.content.eyebrow).toBe("Crece con nosotros");
+  });
   it("offers the new Portada layouts with their photos (collage up to three)", async () => {
     await mount();
     const layouts = within(properties()).getByRole("group", { name: "Diseño de sección" });

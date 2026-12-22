@@ -25,11 +25,11 @@ export function CompleteTarget({ name, children }: { name: string; children: Rea
 export function Counter({ count, max }: { count: number; max: number }) {
   return <Badge variant={count > max ? "danger" : count >= Math.ceil(max * .9) ? "review" : "secondary"} aria-label={`${count} de ${max} caracteres`}>{count}/{max}</Badge>;
 }
-export type TextFieldProps = { label: string; value: string | null; onChange: (value: string | null) => void; max: number; description: string; error?: string; multiline?: boolean; url?: boolean };
-export function TextField({ label, value, onChange, max, description, error, multiline, url }: TextFieldProps) {
+export type TextFieldProps = { label: string; value: string | null; onChange: (value: string | null) => void; max: number; description: string; error?: string; multiline?: boolean; url?: boolean; placeholder?: string };
+export function TextField({ label, value, onChange, max, description, error, multiline, url, placeholder }: TextFieldProps) {
   const id = useId(); const count = [...(value ?? "").trim()].length;
   const message = error ?? (count > max ? `Usa hasta ${max} caracteres.` : undefined);
-  const props = { id, value: value ?? "", onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value || null), "aria-invalid": !!message, "aria-describedby": `${id}-help${message ? ` ${id}-error` : ""}`, className: "min-h-10" };
+  const props = { id, value: value ?? "", placeholder, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value || null), "aria-invalid": !!message, "aria-describedby": `${id}-help${message ? ` ${id}-error` : ""}`, className: "min-h-10" };
   // No DOM maxLength: the wire contract counts code points, not UTF-16 units.
   // Keep over-limit pasted text editable instead of silently destroying it.
   return <Field data-invalid={!!message}><FieldLabel htmlFor={id}>{label}</FieldLabel>
