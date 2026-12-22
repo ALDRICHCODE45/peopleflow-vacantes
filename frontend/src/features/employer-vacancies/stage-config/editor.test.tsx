@@ -61,7 +61,7 @@ it("gives only movable rows a named, focus-visible, handle-only drag button", ()
   expect(screen.getAllByRole("button", { name: /^Arrastrar / })).toHaveLength(3);
   for (const name of ["Screening", "Screening OK", "En proceso"]) {
     const handle = screen.getByRole("button", { name: `Arrastrar ${name}` });
-    expect(handle).toHaveClass("size-10", "touch-none", "focus-visible:ring-3");
+    expect(handle).toHaveClass("size-10", "touch-none", "focus-visible:pf-focus-outline");
     expect(handle).toHaveAttribute("aria-roledescription", "Columna del pipeline");
   }
   expect(screen.queryByRole("button", { name: /Arrastrar Nuevos|Arrastrar Placement|Arrastrar Descartados/ })).not.toBeInTheDocument();

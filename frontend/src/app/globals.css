@@ -227,7 +227,7 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: #E4DFF0;
     --input: #E4DFF0;
-    --ring: oklch(0.708 0 0);
+    --ring: var(--primary-text);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -243,7 +243,7 @@
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-ring: var(--primary-text);
 }
 
 .dark {
@@ -271,7 +271,7 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: #262233;
     --input: #262233;
-    --ring: oklch(0.556 0 0);
+    --ring: var(--primary-text);
     --pf-glow-alpha: 0.22;
     --pf-grid-dot-alpha: 0.11;
     --chart-1: oklch(0.87 0 0);
@@ -286,7 +286,7 @@
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: var(--primary-text);
 }
 
 @layer base {
@@ -334,7 +334,7 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: #262233;
     --input: #262233;
-    --ring: oklch(0.556 0 0);
+    --ring: var(--primary-text);
     --pf-glow-alpha: 0.22;
     --pf-grid-dot-alpha: 0.11;
     --chart-1: oklch(0.87 0 0);
@@ -349,7 +349,7 @@
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: var(--primary-text);
   }
 }
 
@@ -700,6 +700,22 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
 }
 /* The one tinted card of a screen (catalog brand header): the glow over the selected → wash gradient at 135°, with
    the tinted-card ring. A utility, so `lg:` / `max-lg:` can place it on different boxes per breakpoint. */
+/* Focus ring (design/system.md «Brand purple» rule 6; audit A4, design/ui-audit/README.md #6): one visible indicator
+   for every control, a 2 px solid outline in --ring (the violet text step, light #7B22C9 6.66:1 on the page, dark
+   #A28CED 7.06:1) set 2 px outside the box. Use it behind a focus variant: `focus-visible:pf-focus-outline`,
+   `has-[…:focus-visible]:pf-focus-outline` on a group. The public careers site sets --ring to the company's colour. */
+@utility pf-focus-outline {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The same ring drawn just inside the box, for what fills a clipping parent or touches its neighbours (a scroll
+   viewport, a calendar day). */
+@utility pf-focus-outline-inset {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 @utility pf-brand-surface {
   background: var(--brand-glow), linear-gradient(135deg, var(--brand-selected-bg), var(--brand-wash));
   box-shadow: var(--brand-header-shadow);

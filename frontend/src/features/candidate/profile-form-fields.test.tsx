@@ -18,7 +18,7 @@ import { draftValueFromSelect, ProfileFormFields, toSelectItems } from "./profil
 
 const locationSpy = vi.hoisted(() => vi.fn());
 vi.mock("@/features/languages/use-language-catalog", () => ({ useLanguageCatalog: () => ({ status: "success", data: { items: [{ code: "es", name: "Español" }, { code: "en", name: "Inglés" }] }, retry: vi.fn() }) }));
-vi.mock("@/features/geo/optional-location-field", () => ({ OptionalLocationField: (props: unknown) => { locationSpy(props); return null; }, RemoveLocationButton: ({ onRemove }: { onRemove: () => void }) => <button type="button" className="min-h-10 focus-visible:ring-3" aria-label="Quitar ubicación" onClick={onRemove}>Quitar</button> }));
+vi.mock("@/features/geo/optional-location-field", () => ({ OptionalLocationField: (props: unknown) => { locationSpy(props); return null; }, RemoveLocationButton: ({ onRemove }: { onRemove: () => void }) => <button type="button" className="min-h-10 focus-visible:pf-focus-outline" aria-label="Quitar ubicación" onClick={onRemove}>Quitar</button> }));
 
 // Source as text, so the coupling, token and side-effect contracts stay asserted here.
 const SOURCE = readFileSync(join(process.cwd(), "src/features/candidate", "profile-form-fields.tsx"), "utf8");
@@ -346,8 +346,8 @@ describe("profile form fields contract", () => {
     for (const node of container.querySelectorAll("textarea")) expect(classes(node)).toContain("min-h-24");
     // Every editable control carries the visible focus ring itself, or inherits it from its input-group frame.
     for (const node of container.querySelectorAll("input:not([aria-hidden='true']), textarea, button")) {
-      const frameRing = classes(node.closest('[data-slot="input-group"]')).includes("focus-visible]:ring-3");
-      expect(classes(node).includes("focus-visible:ring-3") || frameRing, node.tagName).toBe(true);
+      const frameRing = classes(node.closest('[data-slot="input-group"]')).includes("focus-visible]:pf-focus-outline");
+      expect(classes(node).includes("focus-visible:pf-focus-outline") || frameRing, node.tagName).toBe(true);
     }
     const grids = Array.from(container.querySelectorAll("[data-pf-profile-fields-grid]"));
     expect(grids).toHaveLength(8);

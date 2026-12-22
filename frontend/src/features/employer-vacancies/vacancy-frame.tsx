@@ -34,7 +34,7 @@ export function vacancyTabsFor(audience: "employer" | "stakeholder"): readonly V
 
 const TAB_CLASS = cn(
   "-mb-px flex min-h-10 items-center justify-center rounded-sm border-b-2 border-transparent px-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors sm:min-h-11",
-  "hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 aria-[current=page]:border-primary-text aria-[current=page]:text-foreground",
+  "hover:text-foreground focus-visible:pf-focus-outline aria-[current=page]:border-primary-text aria-[current=page]:text-foreground",
   // Phones: the artboard's segmented control, the current segment raised on a muted track.
   "max-sm:mb-0 max-sm:rounded-[10px] max-sm:border-b-0 max-sm:px-2 max-sm:aria-[current=page]:bg-background max-sm:aria-[current=page]:shadow-sm dark:max-sm:aria-[current=page]:bg-foreground/10 dark:max-sm:aria-[current=page]:shadow-none",
 );
@@ -91,7 +91,7 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
       <div className="@container/main flex min-h-0 flex-1 flex-col">
         <DashboardPageContent width="screen-2xl" className="min-h-0 flex-1 gap-0">
           {/* The top-bar crumb reads as plain text on desktop: a stakeholder, who has no tabs to leave by, gets an explicit way back. */}
-          {audience === "stakeholder" && <Link href={STAKEHOLDER_VACANCIES} data-pf-vacancy-back="" className="mb-2 inline-flex min-h-10 w-fit shrink-0 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"><ArrowLeft aria-hidden="true" className="size-4" />Volver a Vacantes</Link>}
+          {audience === "stakeholder" && <Link href={STAKEHOLDER_VACANCIES} data-pf-vacancy-back="" className="mb-2 inline-flex min-h-10 w-fit shrink-0 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:pf-focus-outline"><ArrowLeft aria-hidden="true" className="size-4" />Volver a Vacantes</Link>}
           <div data-pf-vacancy-identity="" className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-1 max-sm:pb-3">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
               {loading

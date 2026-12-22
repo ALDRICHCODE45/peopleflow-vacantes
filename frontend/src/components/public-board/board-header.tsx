@@ -170,22 +170,22 @@ const CAPSULE = cn(
   "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_4%,transparent),0_10px_30px_-24px_color-mix(in_srgb,var(--foreground)_70%,transparent)]",
   "backdrop-blur-[16px] backdrop-saturate-[1.2]",
 );
-const BRAND = "mr-auto inline-flex min-h-10 shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11 xl:mr-5";
+const BRAND = "mr-auto inline-flex min-h-10 shrink-0 items-center rounded-lg outline-none focus-visible:pf-focus-outline max-md:min-h-11 xl:mr-5";
 /** 44 px icon button from 768 to 1279; on phones «≡ Menú» (board-phone-menu.tsx `PHONE_HEADER_BUTTON`). */
 const MENU_BUTTON = cn(
-  "inline-grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card/40 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 xl:hidden",
+  "inline-grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card/40 text-muted-foreground outline-none hover:text-foreground focus-visible:pf-focus-outline xl:hidden",
   "max-md:inline-flex max-md:w-auto max-md:gap-2 max-md:rounded-xl max-md:border-transparent max-md:bg-transparent max-md:px-3 max-md:text-sm max-md:font-medium max-md:text-foreground max-md:hover:bg-foreground/5",
 );
 const NAV_ITEM = cn(
   "group/nav inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-[15px] leading-none font-medium whitespace-nowrap text-muted-foreground outline-none",
-  "hover:bg-foreground/5 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+  "hover:bg-foreground/5 hover:text-foreground focus-visible:pf-focus-outline",
   "aria-[current]:bg-foreground/6 aria-[current]:font-semibold aria-[current]:text-foreground aria-expanded:text-foreground",
 );
 const PANEL = cn(
   "absolute top-[calc(100%+12px)] z-50 grid gap-0.5 rounded-2xl border border-border bg-popover/97 p-1.5 backdrop-blur-[14px]",
   "shadow-[0_24px_48px_-28px_rgb(0_0_0/0.55)] [&[hidden]]:hidden",
 );
-const PANEL_OPTION = "grid gap-0.5 rounded-[10px] px-3 py-2.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50";
+const PANEL_OPTION = "grid gap-0.5 rounded-[10px] px-3 py-2.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:pf-focus-outline";
 const OPTION_TITLE = "text-[15px] font-semibold text-foreground";
 const MOBILE_PANEL = cn(
   "absolute top-[calc(100%+8px)] right-5 left-5 z-50 sm:right-8 sm:left-8 grid max-h-[calc(100dvh-96px)] gap-2.5 overflow-y-auto overscroll-contain rounded-[18px] border border-border bg-background/97 p-3",
@@ -193,11 +193,11 @@ const MOBILE_PANEL = cn(
 );
 const MOBILE_GROUP = "mx-1 mt-2.5 mb-0.5 font-mono text-[11px] leading-none font-semibold tracking-[0.2em] text-muted-foreground uppercase";
 const MOBILE_OPTION = cn(
-  "flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card/70 p-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+  "flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card/70 p-3.5 outline-none focus-visible:pf-focus-outline",
   "aria-[current]:border-[rgb(150_132_200/0.7)] aria-[current]:bg-[rgb(150_132_200/0.08)]",
 );
-const GHOST_BUTTON = "inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-border bg-card px-6 text-[15px] font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-const ACCOUNT_ROW = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-foreground outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:text-muted-foreground";
+const GHOST_BUTTON = "inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-border bg-card px-6 text-[15px] font-semibold text-foreground outline-none focus-visible:pf-focus-outline";
+const ACCOUNT_ROW = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-foreground outline-none hover:bg-foreground/5 focus-visible:pf-focus-outline disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:text-muted-foreground";
 const MENU = "w-72 max-w-[calc(100vw-1.5rem)]";
 const ITEM = "min-h-10 whitespace-nowrap";
 

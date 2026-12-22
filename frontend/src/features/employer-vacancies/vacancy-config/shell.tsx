@@ -83,7 +83,7 @@ export function VacancyConfigShell({ draftId, children, teamEnabled = false }: {
                     const href = `/empresa/vacantes/${draftId}/configuracion/${slug}`;
                     const active = pathname === href;
                     return <li key={slug} className="min-w-0">
-                      <Link href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-10 min-w-0 items-start gap-2 rounded-2xl px-3 py-3 text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30", active ? "bg-card text-foreground shadow-sm ring-1 ring-primary/40" : "text-muted-foreground")}>
+                      <Link href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-10 min-w-0 items-start gap-2 rounded-2xl px-3 py-3 text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:pf-focus-outline", active ? "bg-card text-foreground shadow-sm ring-1 ring-primary/40" : "text-muted-foreground")}>
                         <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                         <span className="flex min-w-0 flex-col gap-1"><span className="font-medium">{title}</span><span className="text-xs text-muted-foreground">{description}</span></span>
                       </Link>

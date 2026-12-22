@@ -44,7 +44,7 @@ export function CvRow({ cv, selected, narrow, onSelect, onKeyDown, children }: {
   return <li data-pf-cv-row={cv.id} className={cn("relative min-w-0 rounded-xl", open && "bg-primary/6")}>
     <button type="button" data-pf-cv-select onClick={onSelect} onKeyDown={onKeyDown}
       aria-current={!narrow && selected ? "true" : undefined} aria-expanded={narrow ? selected : undefined} aria-controls={narrow ? (open ? detailId : undefined) : PREVIEW_ID}
-      className={cn("relative grid w-full min-w-0 grid-cols-[40px_minmax(0,1fr)_16px] items-center gap-3 rounded-xl px-2 py-2.5 text-left outline-none transition-colors duration-150 hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/40 motion-reduce:transition-none sm:grid-cols-[48px_minmax(0,1fr)_16px] sm:gap-3.5 sm:px-3 sm:py-3",
+      className={cn("relative grid w-full min-w-0 grid-cols-[40px_minmax(0,1fr)_16px] items-center gap-3 rounded-xl px-2 py-2.5 text-left outline-none transition-colors duration-150 hover:bg-muted/70 focus-visible:pf-focus-outline motion-reduce:transition-none sm:grid-cols-[48px_minmax(0,1fr)_16px] sm:gap-3.5 sm:px-3 sm:py-3",
         cv.in_use ? "min-h-19" : "min-h-16",
         !narrow && selected && "bg-primary/7 before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:content-['']")}>
       <FileTile cv={cv} />

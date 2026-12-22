@@ -261,10 +261,10 @@ describe("VacancyPortfolio interaction and source contract", () => {
   it("keeps interactive targets at least 40px with visible focus and token-only paint", () => {
     const { container } = renderPortfolio();
     expect(screen.getByLabelText("Buscar vacante").className).toContain("h-10");
-    for (const filter of container.querySelectorAll("[data-pf-vacancy-filter]")) expect(filter.className).toContain("focus-visible:ring");
+    for (const filter of container.querySelectorAll("[data-pf-vacancy-filter]")) expect(filter.className).toContain("focus-visible:pf-focus-outline");
     const action = screen.getByRole("button", { name: `Acciones de ${base.title}` });
     expect(action).toHaveClass("h-10");
-    expect(action.className).toContain("focus-visible:ring");
+    expect(action.className).toContain("focus-visible:pf-focus-outline");
     expect(RAW_COLOR.test(classesOf(container))).toBe(false);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });

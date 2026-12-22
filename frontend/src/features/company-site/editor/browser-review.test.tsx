@@ -189,7 +189,7 @@ it("uses a row-wide native selection hit area so pointer and keyboard feedback c
   expect(select).toHaveClass("absolute", "inset-0", "size-full");
   expect(select.closest('[data-slot="item-title"]')).toBeNull();
   expect(row).toHaveClass("relative", "ring-1", "ring-primary/40");
-  expect(select).toHaveClass("focus-visible:ring-3");
+  expect(select).toHaveClass("focus-visible:pf-focus-outline");
 });
 it("defaults below md to mobile but allows an explicit device change", async () => {
   vi.mocked(window.matchMedia).mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
@@ -232,7 +232,7 @@ it("makes the real preview viewport a named, visibly focusable keyboard scroll r
   const viewport = frame.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
   expect(viewport).toHaveAttribute("tabindex", "0");
   expect(screen.getByRole("region", { name: "Vista previa en vivo" })).toBe(viewport);
-  expect(viewport).toHaveClass("focus-visible:ring-[3px]", "focus-visible:ring-ring/50");
+  expect(viewport).toHaveClass("focus-visible:pf-focus-outline-inset");
   const user = userEvent.setup();
   act(() => screen.getByRole("button", { name: "Ocultar propiedades" }).focus());
   await user.tab(); expect(viewport).toHaveFocus();

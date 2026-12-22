@@ -35,7 +35,7 @@ function Line({ row, participations, openVersions }: { row: Extract<DocRow, { ki
     <TableCell className={title}><div className="flex items-center gap-3"><FormatBadge format={item.format} /><div className="min-w-0"><p className="truncate font-medium">{item.name}</p><p className="text-xs text-muted-foreground">{`${FORMAT_LABEL[item.format]} · ${sizeLabel(item.size)}`}</p></div></div></TableCell>
     <TableCell className={detail}><Owner owner={row.owner} participations={participations} /></TableCell>
     <TableCell className={detail}><div className="flex flex-wrap items-center gap-2"><span className="tabular-nums">v{item.version}</span>
-      {item.version_count > 1 && <button type="button" onClick={event => openVersions(row, event.currentTarget)} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-2 text-xs text-primary-text underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"><History aria-hidden="true" className="size-3.5" />{item.version_count} versiones</button>}</div></TableCell>
+      {item.version_count > 1 && <button type="button" onClick={event => openVersions(row, event.currentTarget)} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-2 text-xs text-primary-text underline-offset-4 hover:underline focus-visible:pf-focus-outline"><History aria-hidden="true" className="size-3.5" />{item.version_count} versiones</button>}</div></TableCell>
     <TableCell className={detail}><p>{item.updated_by.name}</p><p className="text-xs text-muted-foreground">{dateLabel(item.updated_at)}</p></TableCell>
   </>;
 }

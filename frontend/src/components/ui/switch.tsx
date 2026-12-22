@@ -25,7 +25,7 @@ function Switch({ className, ...props }: SwitchProps) {
       nativeButton
       render={<button />}
       className={cn(
-        "peer inline-flex h-10 w-14 shrink-0 items-center rounded-full p-1 outline-none select-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-primary data-unchecked:bg-input motion-reduce:transition-none",
+        "peer inline-flex h-10 w-14 shrink-0 items-center rounded-full p-1 outline-none select-none transition-colors focus-visible:pf-focus-outline disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-primary data-unchecked:bg-input motion-reduce:transition-none",
         className,
       )}
     >

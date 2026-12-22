@@ -24,7 +24,7 @@ export type CodeInputProps = {
   ref?: React.Ref<CodeInputHandle>;
 };
 
-const BOX_CLASS = "h-14 w-full min-w-0 rounded-xl border border-border bg-background text-center font-mono text-[22px] font-semibold text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-status-danger read-only:text-muted-foreground";
+const BOX_CLASS = "h-14 w-full min-w-0 rounded-xl border border-border bg-background text-center font-mono text-[22px] font-semibold text-foreground outline-none focus-visible:pf-focus-outline aria-invalid:border-status-danger read-only:text-muted-foreground";
 
 const digitsOf = (value: string) => value.replace(/[^0-9]/g, "");
 

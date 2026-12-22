@@ -44,7 +44,7 @@ export function QueueRow({ entry, selected, narrow, now, remove, onSelect, onKey
   return <li data-pf-saved-vacancy={item.job_id} className={cn("relative min-w-0 rounded-xl", narrow && selected && "bg-primary/6")}>
     <button type="button" data-pf-saved-select data-pf-saved-focus onClick={onSelect} onKeyDown={onKeyDown}
       aria-current={!narrow && selected ? "true" : undefined} aria-expanded={narrow ? selected : undefined} aria-controls={narrow ? (selected ? detailId : undefined) : PREVIEW_ID}
-      className={cn("relative grid w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-3 text-left outline-none transition-colors duration-150 hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/40 motion-reduce:transition-none sm:gap-3.5 sm:px-3",
+      className={cn("relative grid w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-3 text-left outline-none transition-colors duration-150 hover:bg-muted/70 focus-visible:pf-focus-outline motion-reduce:transition-none sm:gap-3.5 sm:px-3",
         rank === null ? "min-h-16" : "min-h-19", COLUMNS[narrow ? "narrow" : "wide"][rank === null ? "applied" : "queued"],
         !narrow && selected && "bg-primary/7 before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:content-['']")}>
       {rank !== null && <span aria-hidden="true" className={cn("text-center text-xl leading-6 font-semibold tabular-nums", selected ? "text-primary-text" : "text-muted-foreground/60")}>{rank}</span>}

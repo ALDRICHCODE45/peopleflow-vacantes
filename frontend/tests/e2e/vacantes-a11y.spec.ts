@@ -191,9 +191,9 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
       innerOutlineStyle: string;
       innerHasVisibleBoxShadow: boolean;
       innerBorderWidth: string;
-      wrapperBorderTopColor: string;
-      wrapperBorderTopWidth: string;
-      wrapperBoxShadow: string;
+      wrapperOutlineColor: string;
+      wrapperOutlineStyle: string;
+      wrapperOutlineWidth: string;
     } | null = null;
     for (let i = 0; i < 60 && found.size < wanted.length; i++) {
       await page.keyboard.press("Tab");
@@ -248,9 +248,9 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
               inner.boxShadow !== "none" &&
               innerShadowLengths.some((length) => length !== 0),
             innerBorderWidth: inner.borderTopWidth,
-            wrapperBorderTopColor: wrapper.borderTopColor,
-            wrapperBorderTopWidth: wrapper.borderTopWidth,
-            wrapperBoxShadow: wrapper.boxShadow,
+            wrapperOutlineColor: wrapper.outlineColor,
+            wrapperOutlineStyle: wrapper.outlineStyle,
+            wrapperOutlineWidth: wrapper.outlineWidth,
           };
         });
       }
@@ -269,8 +269,8 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
     }
 
     // The installed InputGroup owns focus: its inner input has no border,
-    // outline or shadow; the group uses the brand ring border and halo
-    // (design/system.md «Brand purple» rule 6).
+    // outline or shadow; the group draws the app's one focus ring, a 2 px
+    // solid outline in --ring (design/system.md «Brand purple» rule 6).
     expect(
       composedField,
       "search input must live inside a composed field wrapper",
@@ -278,19 +278,17 @@ test.describe("keyboard focus visibility on vacancy controls", () => {
     expect(composedField!.innerOutlineStyle).toBe("none");
     expect(composedField!.innerHasVisibleBoxShadow).toBe(false);
     expect(Number.parseFloat(composedField!.innerBorderWidth)).toBe(0);
-    expect(
-      Number.parseFloat(composedField!.wrapperBorderTopWidth),
-    ).toBeGreaterThan(0);
-    const primaryColor = await page.evaluate(() => {
+    const ringColor = await page.evaluate(() => {
       const probe = document.createElement("span");
       document.body.appendChild(probe);
-      probe.style.color = "var(--brand-ring)";
-      const primary = getComputedStyle(probe).color;
+      probe.style.color = "var(--ring)";
+      const ring = getComputedStyle(probe).color;
       probe.remove();
-      return primary;
+      return ring;
     });
-    expect(composedField!.wrapperBorderTopColor).toBe(primaryColor);
-    expect(hasVisibleRing({ outlineStyle: "none", outlineWidth: "0px", boxShadow: composedField!.wrapperBoxShadow })).toBe(true);
+    expect(composedField!.wrapperOutlineStyle).toBe("solid");
+    expect(composedField!.wrapperOutlineWidth).toBe("2px");
+    expect(composedField!.wrapperOutlineColor).toBe(ringColor);
   });
 });
 

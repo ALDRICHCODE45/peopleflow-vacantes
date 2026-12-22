@@ -238,7 +238,7 @@ export function DraftDescriptionEditor({
     <Field data-invalid={invalid} id="draft-description">
       <FieldLabel htmlFor="draft-description-content">{label} <PublicationRequired required={publicationRequired} /></FieldLabel>
       {/* Tiptap needs a contenteditable host; this frame is not a replacement form control. */}
-      <div data-pf-description-frame="" className="overflow-hidden rounded-2xl border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+      <div data-pf-description-frame="" className="overflow-hidden rounded-2xl border border-input focus-within:pf-focus-outline">
         <div
           role="toolbar"
           aria-label={toolbarLabel}

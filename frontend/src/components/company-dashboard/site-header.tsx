@@ -57,7 +57,7 @@ export function SiteHeader({
           >
             <Link
               href={parent.href}
-              className="truncate rounded-sm text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center max-sm:text-foreground"
+              className="truncate rounded-sm text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:pf-focus-outline max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center max-sm:text-foreground"
             >
               {/* Phones: compact back arrow; the parent label stays the accessible name. */}
               <ArrowLeftIcon

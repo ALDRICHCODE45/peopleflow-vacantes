@@ -63,7 +63,7 @@ export function JobsPhoneChips({ query, onCommit, onOpenSheet, sheetOpen, rowRef
   const count = groupsCount(query);
   const mode = selectedValues(query.work_mode)[0] ?? "";
   return <div ref={rowRef} role="group" aria-label="Filtros rápidos"
-    className="relative -mx-5 -mt-2 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] after:block after:w-3 after:shrink-0 sm:-mx-8 sm:px-8 md:hidden [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
+    className="relative -mx-5 -mt-3 -mb-1 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] after:block after:w-3 after:shrink-0 sm:-mx-8 sm:px-8 md:hidden [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
     <button type="button" aria-label={filtersLabel(count)} aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => onOpenSheet(null)} data-active={count > 0 ? "" : undefined} className={PHONE_CHIP}>
       <SlidersHorizontalIcon aria-hidden="true" className="size-4 text-brand-accent" />Filtros
       {count > 0 && <span aria-hidden="true" className={COUNT_PILL}>{count}</span>}

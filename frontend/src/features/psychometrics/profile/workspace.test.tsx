@@ -16,7 +16,7 @@ it("uses aligned active items with keyboard-only focus and explicit hover states
   const first = row("Planificación y seguimiento");
   const second = row("Seguimiento de acuerdos");
   for (const item of [first, second]) {
-    expect(item).toHaveClass("rounded-2xl", "px-3", "py-3", "outline-none", "transition-colors", "hover:bg-muted", "hover:text-foreground", "focus-visible:ring-3", "focus-visible:ring-ring/30");
+    expect(item).toHaveClass("rounded-2xl", "px-3", "py-3", "outline-none", "transition-colors", "hover:bg-muted", "hover:text-foreground", "focus-visible:pf-focus-outline");
     expect(item).not.toHaveAttribute("data-slot", "button");
   }
   expect(first).toHaveAttribute("aria-pressed", "true");

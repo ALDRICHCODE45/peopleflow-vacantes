@@ -228,7 +228,9 @@ test("keyboard, focus, hover and pressed: title → «Ver vacante» → save, vi
     await shot(page, "card-1440-focus-title", first);
     await page.keyboard.press("Tab");
     await expect(view).toBeFocused();
-    expect(await view.evaluate(node => getComputedStyle(node).boxShadow)).not.toBe("none");
+    // The app's one focus ring: a 2 px solid outline (design/ui-audit/README.md #6).
+    // Polled: the button's transition runs the width from the initial 3 px to 2 px.
+    await expect.poll(() => view.evaluate(node => { const style = getComputedStyle(node); return `${style.outlineStyle} ${style.outlineWidth}`; })).toBe("solid 2px");
     await shot(page, "card-1440-focus-ver-vacante", first);
     await page.keyboard.press("Tab");
     await expect(save).toBeFocused();

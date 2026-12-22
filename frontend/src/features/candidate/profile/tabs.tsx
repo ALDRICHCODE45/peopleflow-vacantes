@@ -59,7 +59,7 @@ export function ProfileTabs({ active, onSelect, changed, flagged, privateTabs }:
           const selected = key === active, error = flagged.includes(key), dirty = changed.includes(key);
           return <button key={key} ref={node => { tabs.current[key] = node; }} type="button" role="tab" id={tabId(key)} aria-controls={PANEL_ID} aria-selected={selected} tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(key)} onKeyDown={event => onKeyDown(event, index)}
-            className={cn("relative inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:text-foreground motion-reduce:transition-none", styles.tab)}>
+            className={cn("relative inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:pf-focus-outline aria-selected:text-foreground motion-reduce:transition-none", styles.tab)}>
             {title}
             {privateTabs.includes(key) && <span className="inline-flex text-muted-foreground"><Lock aria-hidden="true" className="size-3" strokeWidth={2.25} /><span className="sr-only"> (solo tú)</span></span>}
             {error ? <><span aria-hidden="true" data-pf-profile-tab-dot="error" className="size-1.5 shrink-0 rounded-full bg-destructive" /><span className="sr-only"> (revisa los datos)</span></>

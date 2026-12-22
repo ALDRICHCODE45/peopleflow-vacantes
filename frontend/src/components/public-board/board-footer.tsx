@@ -13,7 +13,7 @@ export function PublicBoardFooter() {
     <div className={BOARD_CONTAINER}>
       <div className="grid grid-cols-1 gap-8 min-[560px]:grid-cols-2 min-[560px]:gap-10 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div className="min-[560px]:col-span-full lg:col-span-1">
-          <a href={siteHref("")} aria-label="PeopleFlow, inicio" className="inline-flex min-h-10 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <a href={siteHref("")} aria-label="PeopleFlow, inicio" className="inline-flex min-h-10 items-center rounded-lg outline-none focus-visible:pf-focus-outline">
             <PeopleFlowLogo className="h-7 w-auto" />
           </a>
           <p className="mt-4 max-w-[36ch] text-[15px] text-muted-foreground">{BOARD_FOOTER.tagline}</p>

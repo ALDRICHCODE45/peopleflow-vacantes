@@ -32,7 +32,7 @@ export function CandidateVisitorFooter({ pending = false }: { pending?: boolean 
       <Link href={href} className={buttonVariants({ className: "min-h-10" })}>{pending ? "Completa tu cuenta" : "Crear cuenta"}</Link>
       {!pending && <Link href={href} className={cn(buttonVariants({ variant: "outline", className: "min-h-10" }))}>Iniciar sesión</Link>}
     </CardContent>
-    <CardFooter><Link href="/empresa/login" className="inline-flex min-h-10 items-center rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50">¿Eres empresa? Publica vacantes</Link></CardFooter>
+    <CardFooter><Link href="/empresa/login" className="inline-flex min-h-10 items-center rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-hidden focus-visible:pf-focus-outline">¿Eres empresa? Publica vacantes</Link></CardFooter>
   </Card>;
 }
 

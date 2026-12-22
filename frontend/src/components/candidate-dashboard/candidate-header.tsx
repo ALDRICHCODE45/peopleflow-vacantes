@@ -22,7 +22,7 @@ export function CandidateHeader({ title = "Dashboard", parent, heading = true }:
         <Separator orientation="vertical" className="mx-2 h-4 data-vertical:self-auto" />
         {heading ? <>
           {parent ? <nav aria-label="Ruta de navegación" className="flex min-w-0 items-center gap-2">
-            <Link href={parent.href} className="truncate rounded-sm text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Link href={parent.href} className="truncate rounded-sm text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:pf-focus-outline">
               {parent.label}
             </Link>
             <span aria-hidden="true" className="text-muted-foreground">/</span>
@@ -31,7 +31,7 @@ export function CandidateHeader({ title = "Dashboard", parent, heading = true }:
         </> : <nav aria-label="Ruta de navegación" className="flex min-w-0 items-center gap-2">
           {/* Phones show only a back link to the parent; the current crumb stays announced. */}
           {parent && <>
-            <Link href={parent.href} className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-sm text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:font-medium max-sm:text-foreground"><ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0 sm:hidden" /><span className="truncate">{parent.label}</span></Link>
+            <Link href={parent.href} className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-sm text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:pf-focus-outline max-sm:font-medium max-sm:text-foreground"><ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0 sm:hidden" /><span className="truncate">{parent.label}</span></Link>
             <span aria-hidden="true" className="shrink-0 text-muted-foreground max-sm:hidden">/</span>
           </>}
           <span aria-current="page" className={parent ? "min-w-0 truncate text-base font-medium max-sm:sr-only" : "min-w-0 truncate text-base font-medium"}>{title}</span>
