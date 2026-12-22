@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { publicDetail } from "./public-jobs.mjs";
 import product from "./site-product-model.cjs";
 import { receiveSiteMedia } from "./site-media.mjs";
-const { siteDraftSchema, defaultSiteDraft, publishIssues, validateSlug, draftFieldErrors } = product;
+const { siteDraftSchema, siteDraftSchemaV2, siteDraftPayloadSchema, defaultSiteDraft, publishIssuesV2, validateSlug, draftFieldErrors } = product;
 const initialTime = "2026-10-27T09:00:00Z";
 const colors = { orange: "#EA580C", green: "#15803D" };
 const referencedMedia = (document, available) => {
@@ -144,14 +144,15 @@ export function createCompanySitesFixture() {
       if (request.headers["if-match"] !== `"${version}"`) return conflict();
       if (typeof body?.slug === "string" && validateSlug(body.slug.trim()) === "reserved") return fail(422, "slug_reserved", { field: "slug" });
       if (typeof body?.slug === "string" && body.slug.trim() === "otra-empresa") return fail(409, "slug_taken", { field: "slug" });
-      const parsed = siteDraftSchema.safeParse(body);
+      // The API accepts sections v2 and never adds an absent hero option to the document.
+      const parsed = siteDraftPayloadSchema.safeParse(body);
       if (!parsed.success) return fail(400, "validation_error", { fields: draftFieldErrors(parsed.error.issues) });
       const refs = [...JSON.stringify(parsed.data).matchAll(/"media_id":"([^"]+)"/g)].map(match => match[1]);
       if (refs.some(id => !allMedia().some(item => item.id === id))) return fail(400, "validation_error", { fields: [{ field: "blocks", code: "invalid" }] });
       const stored = storedShape(parsed.data);
       if (JSON.stringify(stored) !== JSON.stringify(draft)) { draft = stored; changed(); }
     } else if (suffix === "/publish") {
-      const issues = publishIssues(draft, { name: company.name, logo_url: media[0].url });
+      const issues = publishIssuesV2(siteDraftSchemaV2.parse(draft), { name: company.name, logo_url: media[0].url });
       if (issues.length) return fail(422, "publish_blocked", { issues });
       if (published && published.slug !== draft.slug) history.add(published.slug);
       published = { version, slug: draft.slug, published_at: new Date().toISOString() };
