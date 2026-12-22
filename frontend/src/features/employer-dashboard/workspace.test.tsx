@@ -89,7 +89,7 @@ it("keeps the board when a section answers 404: that section fails with retry, n
 it("stops the header's scope placeholder once the summary failed (it would otherwise pulse forever)", async () => {
   actions.loadSummaryAction.mockImplementation(() => Promise.resolve({ ok: false, reason: "not_found", reference: { status: 404 } }));
   show();
-  expect(await screen.findByText("No pudimos cargar resumen")).toBeInTheDocument();
+  expect(await screen.findByText("No pudimos cargar el resumen")).toBeInTheDocument();
   expect(document.querySelector("header [data-slot=skeleton]")).toBeNull();
 });
 it("retries only the failed section", async () => {

@@ -34,7 +34,7 @@ const publishedLabel = (count: number) => seeLabel(count, "las", "vacante public
 
 /** «Resumen» (artboard 09): the in-process hero over two rows, published vacancies, pool additions and covered positions. */
 export function SummarySection({ state, window, drill }: { state: SectionState<SummaryData>; window: DashboardWindow; drill: Drill }) {
-  return <MetricsSection title="Resumen" state={state} help={{ title: "Cómo se calcula el resumen", body: <HelpList items={HELP} /> }} skeleton={<SummarySkeleton />}>
+  return <MetricsSection title="Resumen" subject="el resumen" state={state} help={{ title: "Cómo se calcula el resumen", body: <HelpList items={HELP} /> }} skeleton={<SummarySkeleton />}>
     {data => <Strip data={data} window={window} drill={drill} />}
   </MetricsSection>;
 }

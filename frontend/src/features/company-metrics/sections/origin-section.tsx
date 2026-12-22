@@ -18,7 +18,7 @@ const see = (count: number, tail = "") => `Ver ${count === 1 ? "la 1 postulació
 
 /** «Origen de las postulaciones» (artboard 07, last section): applications of the period by channel, sorted bars. */
 export function OriginSection({ state, filters, period }: SectionProps<OriginSectionData>) {
-  return <MetricsSection title="Origen de las postulaciones" state={state}
+  return <MetricsSection title="Origen de las postulaciones" subject="el origen de las postulaciones" state={state}
     help={{ title: "Cómo se calcula el origen", body: <dl className="flex flex-col gap-3">
       <div className="flex flex-col gap-1"><dt className="font-medium text-foreground">Postulaciones por canal</dt><dd>Postulaciones creadas en el periodo según el canal: portal de vacantes, sitio de carreras o registro manual.</dd></div>
       <div className="flex flex-col gap-1"><dt className="font-medium text-foreground">Sin distinguir</dt><dd>Postulaciones anteriores a que el portal y el sitio de carreras se separaran.</dd></div>

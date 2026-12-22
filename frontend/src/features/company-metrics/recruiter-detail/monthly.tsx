@@ -95,7 +95,7 @@ function MonthBars({ title, summary, months, segments, legend }: { title: string
 
 /** «Evolución mensual»: one card, three small plots (each with its own scale) and «Ver como tabla» (rule 8). */
 export function MonthlySection({ state, drill, who, period, today, filters = {} }: { state: DetailState; drill: Drill; who: Who; period: Period; today: string; filters?: { process_kind?: string } }) {
-  return <MetricsSection title="Evolución mensual" state={state} skeleton={<MonthlySkeleton />} help={{ title: "Cómo se calcula la evolución mensual", body: <HelpList items={[
+  return <MetricsSection title="Evolución mensual" subject="la evolución mensual" state={state} skeleton={<MonthlySkeleton />} help={{ title: "Cómo se calcula la evolución mensual", body: <HelpList items={[
     ["Meses del periodo", "La serie trae todos los meses del periodo, también los que quedan en cero. El primer y el último mes cuentan solo los días dentro del periodo."],
     ["Vacantes asignadas", "Una vacante cuenta en cada mes en que tuvo tramo, así que los meses no suman el total del periodo."],
     ["Entregas", "Por mes de la fecha compromiso."],

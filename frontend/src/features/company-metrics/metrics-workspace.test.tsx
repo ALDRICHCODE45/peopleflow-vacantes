@@ -127,7 +127,7 @@ describe("board (artboard 07)", () => {
     summary.mockResolvedValueOnce(failure("server_error")).mockResolvedValueOnce({ ok: true, data: summaryV2() });
     render(<CompanyMetricsPage />);
     const strip = await screen.findByRole("region", { name: "Resumen" });
-    expect(await within(strip).findByRole("alert")).toHaveTextContent("No pudimos cargar resumen");
+    expect(await within(strip).findByRole("alert")).toHaveTextContent("No pudimos cargar el resumen");
     expect(screen.getByRole("region", { name: "Cierres y entregas" })).toBeInTheDocument();
     await userEvent.click(within(strip).getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(within(strip).queryByRole("alert")).not.toBeInTheDocument());

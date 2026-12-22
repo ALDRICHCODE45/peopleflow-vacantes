@@ -79,7 +79,7 @@ describe("Resumen (artboard 09)", () => {
 
   it("has a skeleton of its shape and a retry on failure", async () => {
     const { unmount } = render(<SummarySection state={loading()} window={30} drill={drillFor(30)} />);
-    expect(screen.getByRole("status", { name: "Cargando resumen" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Cargando el resumen" })).toBeInTheDocument();
     unmount();
     const state = failed();
     render(<SummarySection state={state} window={30} drill={drillFor(30)} />);
