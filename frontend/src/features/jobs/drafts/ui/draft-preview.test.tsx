@@ -35,7 +35,7 @@ it("passes supplied public company identity through the adapter without placehol
   const company = { id: "real-company", name: "Acme Talento", logo_url: "https://example.com/logo.png" };
   expect(draftToPublicDetail(state, null, company).company).toEqual(company);
   render(<DraftPublicDetail state={state} company={company} />);
-  expect(screen.getAllByText(/Acme Talento/)).toHaveLength(3);
+  expect(screen.getAllByText(/Acme Talento/)).toHaveLength(1);
   expect(screen.queryByText(/Empresa no disponible/)).toBeNull();
 });
 

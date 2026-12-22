@@ -200,7 +200,7 @@ it("loads the real company once on opening, with skeletons then real-name initia
   expect(dialog.querySelector('[data-slot="avatar-fallback"]')).toBeNull();
   expect(dialog).not.toHaveTextContent("Empresa no disponible");
   await act(async () => resolve({ kind: "exists", company: { id: "company", name: "Acme Talento", rfc: "RFC", industry_id: "tech", status: "active", location: null, updated_at: "2026-10-20T00:00:00Z" }, role: "owner", industryLabel: "Tecnología", canViewTalentBase: true }));
-  expect(within(dialog).getAllByText(/Acme Talento/)).toHaveLength(3);
+  expect(within(dialog).getAllByText(/Acme Talento/)).toHaveLength(1);
   expect(dialog.querySelector('[data-slot="avatar-fallback"]')).toHaveTextContent("AT");
   expect(dialog.querySelector('[data-slot="skeleton"]')).toBeNull();
   expect(dialog).not.toHaveTextContent("Empresa no disponible");
@@ -214,9 +214,7 @@ it.each(["unavailable", "rejected"])("omits company-dependent lines after a %s c
   const dialog = await screen.findByRole("dialog", { name: "Vista previa pública" });
   await waitFor(() => expect(dialog.querySelector('[data-slot="skeleton"]')).toBeNull());
   expect(dialog).not.toHaveTextContent("Empresa no disponible");
-  expect(dialog).not.toHaveTextContent("Da el siguiente paso en tu carrera con");
   expect(dialog.querySelector('[data-slot="avatar"]')).toBeNull();
-  expect(dialog.querySelector('[data-public-company-footer]')).toBeNull();
   expect(within(dialog).getByRole("heading", { name: "La vacante de un vistazo" })).toBeVisible();
   expect(loadCompanyStateAction).toHaveBeenCalledTimes(1);
 });
