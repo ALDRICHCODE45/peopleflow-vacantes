@@ -12,6 +12,7 @@ import { DraftRichDescriptionContent } from "@/features/jobs/drafts/ui/draft-ric
 import type { PublicJobItem } from "@/features/jobs/types";
 import { HERO_BUTTON_DEFAULTS, type SiteBlockV2 } from "../model";
 import type { PublicSite } from "./schema";
+import { heroEyebrow } from "./site-blocks-v2";
 import { SITE_ICONS } from "./site-icons";
 import { SiteMedia } from "./site-media";
 import { SiteGallery } from "./site-gallery";
@@ -42,7 +43,7 @@ export function SiteBlockContent({ block, company, jobs, offices, jobsHref, seco
       const split = block.variant === "split";
       return <div data-layout={marker} className={cn("grid items-center gap-8 sm:gap-12", split && block.content.cover && "lg:grid-cols-2")}>
         <div className={cn("flex flex-col gap-6", !split && "mx-auto max-w-3xl items-center text-center")}>
-          <p className="text-xs font-medium tracking-widest text-(--site-brand-text) uppercase">{company.name} · Tu próximo capítulo</p>
+          <p className="text-xs font-medium tracking-widest text-(--site-brand-text) uppercase">{heroEyebrow(company.name, block.content.eyebrow)}</p>
           <TitleSlot empty={!block.content.title} id={`${siteAnchor(block)}-title`} className="w-full"><h1 id={`${siteAnchor(block)}-title`} className="text-4xl leading-[1.12] font-medium tracking-tight text-balance whitespace-pre-line sm:text-5xl lg:text-6xl">{block.content.title}</h1></TitleSlot>
           {block.content.subtitle && <p className="max-w-[48ch] text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">{block.content.subtitle}</p>}
           <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row"><JobsLink href={jobsHref} label={block.content.primary_label ?? HERO_BUTTON_DEFAULTS.primary_label} />{secondaryHref && <Button nativeButton={false} role="link" variant="ghost" className="min-h-10 w-full sm:w-auto" render={<a href={secondaryHref} />}>{block.content.secondary_label ?? HERO_BUTTON_DEFAULTS.secondary_label}<ArrowDown aria-hidden="true" data-icon="inline-end" /></Button>}</div>

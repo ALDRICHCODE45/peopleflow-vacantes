@@ -90,7 +90,7 @@ export function defaultBlockV2(type: BlockTypeV2): SiteBlockV2 {
   const style: SectionStyle = { ...DEFAULT_SECTION_STYLE };
   const common = { id: crypto.randomUUID(), hidden: false, style };
   switch (type) {
-    case "hero": return { ...common, type, variant: "photo", content: { title: null, subtitle: null, cover: null, images: [], ...HERO_BUTTON_DEFAULTS } };
+    case "hero": return { ...common, type, variant: "photo", content: { title: null, subtitle: null, cover: null, images: [], ...HERO_BUTTON_DEFAULTS, eyebrow: null } };
     case "team": return { ...common, type, variant: "grid", content: { title: null, intro: null, items: [] } };
     case "logos": return { ...common, type, variant: "strip", content: { title: null, items: [] } };
     case "areas": return { ...common, type, variant: "icon_cards", content: { title: null, intro: null, overrides: [] } };

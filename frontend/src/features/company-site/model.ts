@@ -222,6 +222,7 @@ const heroContentV2 = heroBlockSchema.shape.content.extend({
   secondary_target: z.string().uuid().transform(id => id.toLowerCase()).nullable().default(HERO_BUTTON_DEFAULTS.secondary_target),
   // Slice B: the «Fondo en movimiento» MP4 (media kind `hero_video`); missing and null both mean none.
   background_video: mediaRefSchema.default(HERO_BUTTON_DEFAULTS.background_video),
+  eyebrow: text(60).default(null),
 });
 export const heroBlockSchemaV2 = heroBlockSchema.extend({ variant: z.enum(["photo", "split", "centered", "background_loop", "photo_jobs", "collage"]), content: heroContentV2, ...styled });
 const decoratedVariants = ["bento", "big_icons"] as const;
@@ -347,9 +348,10 @@ function toLegacyDraft(draft: SiteDraftV2, ctx: z.RefinementCtx): SiteDraft {
     const { style, ...envelope } = block;
     if (!sameValue(style, DEFAULT_SECTION_STYLE)) reject(["blocks", index, "style"]);
     if (envelope.type === "hero") {
-      const { images, primary_label, secondary_visible, secondary_label, secondary_target, background_video, ...content } = envelope.content;
+      const { images, primary_label, secondary_visible, secondary_label, secondary_target, background_video, eyebrow, ...content } = envelope.content;
       if (images.length > 0) reject(["blocks", index, "content", "images"]);
       if (background_video !== null) reject(["blocks", index, "content", "background_video"]);
+      if (eyebrow !== null) reject(["blocks", index, "content", "eyebrow"]);
       const buttons = { primary_label, secondary_visible, secondary_label, secondary_target };
       for (const key of Object.keys(buttons) as (keyof typeof buttons)[]) if (buttons[key] !== HERO_BUTTON_DEFAULTS[key]) reject(["blocks", index, "content", key]);
       return { ...envelope, content };
@@ -366,17 +368,20 @@ function toLegacyDraft(draft: SiteDraftV2, ctx: z.RefinementCtx): SiteDraft {
 }
 /** Slice B: a null `background_video` is not sent (missing ≡ null on the backend), so the v2 body
  * only changes once a video is actually set — saves keep working against a backend without slice B. */
-function omitEmptyHeroVideo(draft: SiteDraftV2): SiteDraftV2 {
+function omitEmptyHeroOptionals(draft: SiteDraftV2): SiteDraftV2 {
   return { ...draft, blocks: draft.blocks.map(block => {
-    if (block.type !== "hero" || block.content.background_video !== null) return block;
-    const { background_video: _none, ...content } = block.content; void _none;
+    if (block.type !== "hero") return block;
+    const { background_video, eyebrow, ...rest } = block.content;
+    const content: Record<string, unknown> = { ...rest };
+    if (background_video !== null) content.background_video = background_video;
+    if (eyebrow !== null) content.eyebrow = eyebrow;
     return { ...block, content: content as typeof block.content };
   }) };
 }
 export type SiteDraftPayload = SiteDraft | SiteDraftV2;
 /** The draft PUT body for a v2 (or legacy) editor draft; flag off ⇒ exactly today's v1 document. */
 export function createSiteDraftPayloadSchema(enabled: boolean): z.ZodType<SiteDraftPayload, z.ZodTypeDef, unknown> {
-  return enabled ? siteDraftSchemaV2.transform(omitEmptyHeroVideo) : siteDraftSchemaV2.transform(toLegacyDraft);
+  return enabled ? siteDraftSchemaV2.transform(omitEmptyHeroOptionals) : siteDraftSchemaV2.transform(toLegacyDraft);
 }
 export const siteDraftPayloadSchema = createSiteDraftPayloadSchema(SECTIONS_V2_ENABLED);
 

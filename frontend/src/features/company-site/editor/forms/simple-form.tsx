@@ -47,6 +47,7 @@ export function SimpleForm({ block, dispatch, fieldErrors, reveal }: FormProps) 
     case "hero": return <>
       <CompleteTarget name="title"><TextField label="Título principal" value={block.content.title} onChange={title => change({ title })} max={80} description="Presenta tu empresa. Es necesario para publicar." error={error("title")} multiline /></CompleteTarget>
       <TextField label="Subtítulo" value={block.content.subtitle} onChange={subtitle => change({ subtitle })} max={200} description="Invita a las personas a conocer tu equipo. Es opcional." error={error("subtitle")} multiline />
+      {SECTIONS_V2_ENABLED && <TextField label="Frase de tu empresa" value={block.content.eyebrow} onChange={eyebrow => change({ eyebrow })} max={60} description="Aparece junto al nombre de la empresa, arriba del título. Es opcional." placeholder="Crece con nosotros" error={error("eyebrow")} />}
       {SECTIONS_V2_ENABLED && block.variant === "collage" ? <CollageField block={block} fieldErrors={fieldErrors} onChange={images => change({ images })} />
         : SECTIONS_V2_ENABLED && block.variant === "background_loop" ? <>
           <CompleteTarget name="background-video"><BackgroundVideoField label="Video de fondo" value={block.content.background_video} onChange={background_video => change({ background_video })} previewUrl={mediaUrl} error={error("background_video")} /></CompleteTarget>

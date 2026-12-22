@@ -59,7 +59,7 @@ function selectOnClick(event: React.MouseEvent, select: () => void) {
 /** Legacy (v1) blocks render exactly like their v2 read: default style and hero buttons. */
 export function toSiteBlockV2(block: SiteBlock | SiteBlockV2): SiteBlockV2 {
   if ("style" in block) return block;
-  if (block.type === "hero") return { ...block, style: { ...DEFAULT_SECTION_STYLE }, content: { images: [], ...HERO_BUTTON_DEFAULTS, ...block.content } };
+  if (block.type === "hero") return { ...block, style: { ...DEFAULT_SECTION_STYLE }, content: { images: [], ...HERO_BUTTON_DEFAULTS, eyebrow: null, ...block.content } };
   if (block.type === "testimonials") return { ...block, style: { ...DEFAULT_SECTION_STYLE }, content: { ...block.content, items: block.content.items.map(item => ({ video_url: null, ...item })) } };
   return { ...block, style: { ...DEFAULT_SECTION_STYLE } } as SiteBlockV2;
 }

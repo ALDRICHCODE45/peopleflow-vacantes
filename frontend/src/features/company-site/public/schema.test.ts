@@ -11,7 +11,7 @@ describe("public site read schema v2", () => {
     const parsed = publicSiteSchemaV2.parse(publishedFixture());
     for (const block of parsed.site.blocks) expect(block.style).toEqual(DEFAULT_SECTION_STYLE);
     const hero = parsed.site.blocks[0];
-    expect(hero.type === "hero" && hero.content).toMatchObject({ title: "Trabaja con Nexo", images: [], ...HERO_BUTTON_DEFAULTS });
+    expect(hero.type === "hero" && hero.content).toMatchObject({ title: "Trabaja con Nexo", images: [], ...HERO_BUTTON_DEFAULTS, eyebrow: null });
     expect(parsed).not.toHaveProperty("site.slug");
   });
   it("reads new section types, variants and logo media", () => {

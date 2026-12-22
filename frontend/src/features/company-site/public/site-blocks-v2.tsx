@@ -55,6 +55,9 @@ type HeroProps = { block: Of<"hero">; company: Company; jobs: PublicJobItem[]; j
 function HeroTitle({ block, className }: { block: Of<"hero">; className?: string }) {
   return <TitleSlot empty={!block.content.title} id={`${siteAnchor(block)}-title`} className="w-full"><h1 id={`${siteAnchor(block)}-title`} className={cn("text-4xl leading-[1.08] font-semibold tracking-tight text-balance whitespace-pre-line sm:text-6xl lg:text-7xl", className)}>{block.content.title}</h1></TitleSlot>;
 }
+export function heroEyebrow(companyName: string, phrase: string | null | undefined): string {
+  return phrase ? `${companyName} · ${phrase}` : companyName;
+}
 /** Both hero buttons: the primary always leads to the vacancies; the secondary to its target section. */
 export function HeroActions({ block, jobsHref, secondaryHref, centered = false, dark = false }: { block: Of<"hero">; jobsHref?: string; secondaryHref?: string; centered?: boolean; dark?: boolean }) {
   return <div className={cn("flex w-full flex-col gap-3 sm:w-auto sm:flex-row", centered ? "items-center sm:justify-center" : "items-stretch sm:items-center")}>
@@ -110,7 +113,7 @@ function HeroLoop({ block, company, jobs, jobsHref, secondaryHref }: HeroProps) 
     : animated ? <Button type="button" variant="outline" className="ms-auto min-h-10 bg-transparent" onClick={() => setPaused(value => !value)}>{paused ? <Play aria-hidden="true" data-icon="inline-start" /> : <Pause aria-hidden="true" data-icon="inline-start" />}{paused ? "Reanudar fondo animado" : "Pausar fondo animado"}</Button> : null;
   return <DarkPanel marker="hero-background_loop" className="flex min-h-[30rem] flex-col justify-between gap-10 px-6 py-10 sm:px-12 sm:py-14 lg:min-h-[36rem]" media={media}>
     <div className={cn("my-auto flex flex-col gap-6", centered ? "mx-auto max-w-3xl items-center text-center" : "max-w-3xl")}>
-      <p className="w-fit rounded-full border border-border px-4 py-1.5 text-xs font-medium tracking-widest uppercase">{company.name} · Tu próximo capítulo</p>
+      <p className="w-fit rounded-full border border-border px-4 py-1.5 text-xs font-medium tracking-widest uppercase">{heroEyebrow(company.name, block.content.eyebrow)}</p>
       <HeroTitle block={block} />
       {block.content.subtitle && <p className="max-w-[48ch] text-base leading-relaxed text-pretty sm:text-lg">{block.content.subtitle}</p>}
       <HeroActions block={block} jobsHref={jobsHref} secondaryHref={secondaryHref} centered={centered} dark />
@@ -130,7 +133,7 @@ function HeroPhotoJobs({ block, company, jobs, jobsHref, secondaryHref }: HeroPr
   return <DarkPanel marker="hero-photo_jobs" className="grid items-end gap-8 px-6 py-10 sm:px-12 sm:py-14 lg:min-h-[36rem] lg:grid-cols-[minmax(0,1fr)_22rem]"
     media={cover ? panelPhoto(cover) : <div className={cn("absolute inset-0", styles.heroGradient)} />}>
     <div className="flex max-w-3xl flex-col gap-6">
-      <p className="text-xs font-medium tracking-widest uppercase">{company.name} · Tu próximo capítulo</p>
+      <p className="text-xs font-medium tracking-widest uppercase">{heroEyebrow(company.name, block.content.eyebrow)}</p>
       <HeroTitle block={block} />
       {block.content.subtitle && <p className="max-w-[48ch] text-base leading-relaxed text-pretty sm:text-lg">{block.content.subtitle}</p>}
       <HeroActions block={block} jobsHref={jobsHref} secondaryHref={secondaryHref} dark />
@@ -153,7 +156,7 @@ function HeroCollage({ block, company, jobsHref, secondaryHref }: HeroProps) {
   const photos = (block.content.images.length ? block.content.images : block.content.cover ? [block.content.cover] : []).slice(0, 3);
   return <div data-layout="hero-collage" className={cn("grid items-center gap-8 sm:gap-12", photos.length > 0 && "lg:grid-cols-2")}>
     <div className="flex flex-col gap-6">
-      <p className="text-xs font-medium tracking-widest text-(--site-brand-text) uppercase">{company.name} · Tu próximo capítulo</p>
+      <p className="text-xs font-medium tracking-widest text-(--site-brand-text) uppercase">{heroEyebrow(company.name, block.content.eyebrow)}</p>
       <HeroTitle block={block} className="font-medium sm:text-5xl lg:text-6xl" />
       {block.content.subtitle && <p className="max-w-[48ch] text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">{block.content.subtitle}</p>}
       <HeroActions block={block} jobsHref={jobsHref} secondaryHref={secondaryHref} />
