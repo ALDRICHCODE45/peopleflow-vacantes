@@ -380,7 +380,7 @@ test.describe("rendered list layout and preset token fidelity", () => {
           computed(detail, "color"),
         ),
         controlRadius: {
-          probeValue: tokenValue("--radius-2xl", "border-radius"),
+          probeValue: tokenValue("--radius-lg", "border-radius"),
           buttonRadius: computed(button, "border-radius"),
           inputRadius: computed(
             document.querySelector<HTMLInputElement>("#jobs-search")!.closest('[data-slot="input-group"]')!,

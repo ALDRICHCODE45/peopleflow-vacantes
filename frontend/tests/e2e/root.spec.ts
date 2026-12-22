@@ -77,15 +77,9 @@ test.describe("preset b27M1Ev2 triangulation", () => {
   test("globals.css keeps Violet theme, Neutral chart tokens, and Default radius", () => {
     const css = readFrontendFile("src/app/globals.css");
 
-    // Violet theme: every --primary stop stays in the violet hue range.
-    const primaryHues = [
-      ...css.matchAll(/--primary:\s*oklch\(\s*[\d.]+\s+[\d.]+\s+([\d.]+)/g),
-    ].map((match) => Number.parseFloat(match[1]));
-    expect(primaryHues.length).toBeGreaterThanOrEqual(2);
-    for (const hue of primaryHues) {
-      expect(hue).toBeGreaterThan(280);
-      expect(hue).toBeLessThan(310);
-    }
+    // One brand violet in every scheme block (:root, .dark, system-dark).
+    const primaries = [...css.matchAll(/--primary:\s*([^;]+);/g)].map((match) => match[1]);
+    expect(primaries).toEqual(["#9336EA", "#9336EA", "#9336EA"]);
 
     // Neutral chart tokens: zero chroma across all five stops per scheme block
     // (5 stops × :root + .dark + system-dark media block = 15 declarations).
