@@ -159,7 +159,7 @@ export function ChecklistEditor({ draftId, checklist, etag: initialEtag, stages,
       </FieldGroup></CardContent>
       <CardFooter className="border-t text-xs text-muted-foreground">Hasta 50 criterios. Se contrastan con cada candidato.</CardFooter>
     </Card>
-    <Card id="checklist-detail" role="region" aria-label="Detalle del criterio" tabIndex={-1} className="min-w-0 scroll-mt-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+    <Card id="checklist-detail" role="region" aria-label="Detalle del criterio" tabIndex={-1} className="min-w-0 scroll-mt-5 outline-none focus-visible:pf-focus-outline">
       {criterion ? <><CardHeader className="border-b"><CardTitle><h4 className="flex items-center gap-2"><Check aria-hidden="true" className="size-4 shrink-0" />{criterion.label || "Nuevo criterio"}</h4></CardTitle><CardDescription>Criterio {index + 1} de {criteria.length} · {KIND_LABELS[criterion.kind]}</CardDescription><CardAction><CriterionMenu criterion={criterion} index={index} length={criteria.length} disabled={disabled} onAction={action => {
         if (disabled) return;
         edit({ ...body, criteria: applyCriterionAction(body.criteria, index, action) });

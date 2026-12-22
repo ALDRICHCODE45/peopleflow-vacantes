@@ -134,6 +134,10 @@ describe("S11 chips row", () => {
     const sheet = await openSheet("Ubicación");
     await waitFor(() => expect(sheet.getByRole("heading", { name: "Ubicación" })).toHaveFocus());
   });
+  it("leaves room in the horizontal scroller for the 2 px focus ring set 2 px out (audit #6: it was clipped top and bottom)", () => {
+    setup();
+    expect(classes(chips())).toEqual(expect.arrayContaining(["overflow-x-auto", "py-1", "-mt-3", "-mb-1"]));
+  });
   it("S13: is always shown, the empty catalog too (search and every chip), without a «0 vacantes» line there", () => {
     setup({}, { count: 0, capped: false });
     expect(within(chips()).getAllByRole("button").map(button => button.textContent?.trim())).toEqual(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);

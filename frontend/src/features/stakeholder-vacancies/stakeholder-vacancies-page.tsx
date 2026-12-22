@@ -77,7 +77,7 @@ function Row({ vacancy }: { vacancy: StakeholderVacancy }) {
     <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="min-w-0">
         {/* One link per row (stretched over the whole row): its name is the title. */}
-        <Link href={`/empresa/vacantes/${vacancy.id}/documentos`} className="break-words text-[14.5px] font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{title}</Link>
+        <Link href={`/empresa/vacantes/${vacancy.id}/documentos`} className="break-words text-[14.5px] font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:after:pf-focus-outline">{title}</Link>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:justify-end">
         <div className="flex flex-wrap items-center gap-1.5">

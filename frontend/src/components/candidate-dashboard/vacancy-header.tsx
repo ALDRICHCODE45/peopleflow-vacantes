@@ -16,7 +16,7 @@ export function VacancyBreadcrumb() {
   const postular = segments[2] === "postular";
   const parent = postular ? { label: "Detalle de la vacante", href: `/vacantes/${jobId}` } : { label: "Vacantes", href: "/vacantes" };
   return <nav aria-label="Ruta de navegación" className="-my-2 flex min-w-0 items-center gap-2 text-sm">
-    <Link href={parent.href} className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:font-medium max-sm:text-foreground">
+    <Link href={parent.href} className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:pf-focus-outline max-sm:font-medium max-sm:text-foreground">
       <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{parent.label}</span>
     </Link>
     <span aria-hidden="true" className="shrink-0 text-muted-foreground max-sm:hidden">/</span>

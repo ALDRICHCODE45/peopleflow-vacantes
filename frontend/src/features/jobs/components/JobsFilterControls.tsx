@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 import { JOBS_SORTS, type JobsSort } from "../url";
 
 /** «Brand purple» rule 6: every catalog control focuses with the purple outline. */
-export const BRAND_FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ring";
+/** design/system.md «Brand purple» rule 6: the shared 2 px outline (`--ring` is the brand ring since audit #6). It used to
+ * spell out `outline-2 … outline-brand-ring`, which a control with `outline-none` (Button) turned back into no outline. */
+export const BRAND_FOCUS = "focus-visible:pf-focus-outline";
 
 type Option = { value: string; label: string };
 

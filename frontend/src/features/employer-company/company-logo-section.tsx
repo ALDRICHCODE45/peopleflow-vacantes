@@ -390,7 +390,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
   const actionLabel = readOnly ? "Ver vista previa" : logo ? "Cambiar logo" : "Subir logo";
   return (
     <section ref={section} id={COMPANY_LOGO_ANCHOR} tabIndex={-1} aria-labelledby={`${id}-heading`} data-highlighted={highlighted || undefined}
-      className="scroll-mt-24 rounded-[1.25rem] outline-none transition-shadow motion-reduce:transition-none data-highlighted:ring-3 data-highlighted:ring-ring/40 focus-visible:ring-3 focus-visible:ring-ring/40">
+      className="scroll-mt-24 rounded-[1.25rem] outline-none transition-shadow motion-reduce:transition-none data-highlighted:ring-3 data-highlighted:ring-ring/40 focus-visible:pf-focus-outline">
       <h2 id={`${id}-heading`} className="px-2 pb-2 font-heading text-xs font-semibold tracking-wide text-muted-foreground">Logo de la empresa</h2>
       <Card data-logo-row="" data-dragging={dragging || undefined} {...rowDrop}
         className="gap-1 px-4 py-4 transition-colors duration-150 motion-reduce:transition-none md:px-5 data-dragging:bg-primary/9 data-dragging:ring-2 data-dragging:ring-selection">

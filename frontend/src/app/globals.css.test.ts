@@ -169,6 +169,26 @@ describe("globals.css foundation tokens", () => {
     expect(css).toContain("outline-ring");
   });
 
+  // Audit A4 (design/ui-audit/README.md #6): the grey `--ring` (oklch .708, a 50 % halo ≈ 1.5:1 on the page) becomes the
+  // violet text step (light #7B22C9 6.66:1 on the page, dark #A28CED 7.06:1), in every theme block, sidebar included,
+  // and one 2 px outline utility replaces the translucent halos.
+  it("points the focus ring tokens at the violet text step in every theme block", () => {
+    const mediaStart = css.indexOf("@media (prefers-color-scheme: dark)");
+    for (const block of [cssBlock(":root"), cssBlock(".dark"), css.slice(mediaStart, css.indexOf("}", css.indexOf("--ring:", mediaStart)))]) {
+      expect(block).toMatch(/--ring: var\(--primary-text\);/u);
+      expect(block).toMatch(/--sidebar-ring: var\(--primary-text\);/u);
+      expect(block).not.toMatch(/--ring: oklch/u);
+    }
+  });
+
+  it("defines one 2 px solid focus outline utility over --ring", () => {
+    const start = css.indexOf("@utility pf-focus-outline {");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const body = css.slice(start, css.indexOf("}", start));
+    expect(body).toContain("outline: 2px solid var(--ring);");
+    expect(body).toContain("outline-offset: 2px;");
+  });
+
   it("applies the app face (Geist) to the body and to headings", () => {
     expect(css).toContain("--font-heading: var(--font-sans)");
     expect(css).toContain("--font-sans: var(--font-sans)");

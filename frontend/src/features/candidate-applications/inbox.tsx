@@ -52,7 +52,7 @@ export function ApplicationRow({ item, assessment, selected, compact = false, un
   const active = selected && !compact;
   const chips = compact || item.message !== null || actionable;
   return <div data-pf-application-row data-selected={selected} onClick={event => onSelect(event.currentTarget.querySelector("a")!)}
-    className={cn("relative grid min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-3 transition-colors duration-150 hover:bg-muted/70 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/40 motion-reduce:transition-none sm:gap-3.5 sm:px-3",
+    className={cn("relative grid min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-3 transition-colors duration-150 hover:bg-muted/70 has-[a:focus-visible]:pf-focus-outline motion-reduce:transition-none sm:gap-3.5 sm:px-3",
       compact ? "grid-cols-[48px_minmax(0,1fr)_16px]" : "grid-cols-[48px_minmax(0,1fr)_auto_16px]", chips ? "min-h-19" : "min-h-16",
       active && "bg-primary/7 before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:content-['']")}>
     <PublicCompanyAvatar company={logo(item)} />

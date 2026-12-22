@@ -76,7 +76,7 @@ function VacancyRow({ draft, onPublished, onMadePublic, onLifecycleChanged, onSt
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-[13px] font-bold text-foreground">{initials(title)}</span>
         <div className="min-w-0">
           {/* A draft has no pipeline: its title opens the editor; every published vacancy's opens the pipeline. */}
-          <p className="break-words text-[14.5px] font-semibold text-foreground"><Link href={draft.status === "draft" ? vacancyEditorHref(draft.id) : vacancyPipelineHref(draft.id)} className="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/30">{title}</Link></p>
+          <p className="break-words text-[14.5px] font-semibold text-foreground"><Link href={draft.status === "draft" ? vacancyEditorHref(draft.id) : vacancyPipelineHref(draft.id)} className="rounded-sm outline-none hover:underline focus-visible:pf-focus-outline">{title}</Link></p>
           <p className={cn(META, "mt-0.5")}>{draft.team.mode === "shared" && !draft.team.responsible ? `Equipo · ${plural(draft.team.members_count, "persona", "personas")}` : <><span className="sr-only">Responsable: </span>{draft.team.responsible?.name ?? "Usuario dado de baja"}</>}</p>
           {draft.requester?.name && <p className={cn(META, "mt-0.5")}>Solicitante: {draft.requester.name}</p>}
           {toggle && <div className="mt-2">{toggle}</div>}
@@ -126,7 +126,7 @@ function VacancyRow({ draft, onPublished, onMadePublic, onLifecycleChanged, onSt
 
 /** S6: «N reemplazos» under the original. Opening it reads the drafts of that logical vacancy (`root_process_id`) and shows what was loaded meanwhile. */
 function ReplacementGroupToggle({ count, open, controls, onToggle }: { count: number; open: boolean; controls: string; onToggle: () => void }) {
-  return <button type="button" aria-expanded={open} aria-controls={open ? controls : undefined} onClick={onToggle} className="inline-flex min-h-10 items-center gap-1.5 rounded-md text-[12.5px] font-medium text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/30">
+  return <button type="button" aria-expanded={open} aria-controls={open ? controls : undefined} onClick={onToggle} className="inline-flex min-h-10 items-center gap-1.5 rounded-md text-[12.5px] font-medium text-foreground outline-none hover:underline focus-visible:pf-focus-outline">
     <GitFork aria-hidden="true" className="size-3.5" />{plural(count, "reemplazo", "reemplazos")}<ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
   </button>;
 }

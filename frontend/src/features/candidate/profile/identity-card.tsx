@@ -64,7 +64,7 @@ function Meter({ completeness, onGoto }: { completeness: Completeness; onGoto: (
     <div className="min-w-0">
       <b className="block text-[15px] leading-5 font-semibold tabular-nums">{completed} de {total}</b>
       {next
-        ? <button type="button" onClick={() => onGoto(next.key)} className="inline-flex min-h-6 items-center rounded-sm text-left text-[13px] leading-[18px] font-medium text-primary-text underline-offset-3 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{NEXT_STEP[next.key]}</button>
+        ? <button type="button" onClick={() => onGoto(next.key)} className="inline-flex min-h-6 items-center rounded-sm text-left text-[13px] leading-[18px] font-medium text-primary-text underline-offset-3 hover:underline focus-visible:pf-focus-outline">{NEXT_STEP[next.key]}</button>
         : <span className="block text-[13px] leading-[18px] text-muted-foreground">Perfil completo</span>}
     </div>
   </div>;
@@ -105,7 +105,7 @@ export function IdentityCard({ fullName, draft, baseline, completeness, onGoto }
         <ul aria-labelledby={skillsId} className="flex flex-wrap gap-1.5">
           {(allSkills ? skills : skills.slice(0, SKILLS_SHOWN)).map((skill, index) => <li key={`${skill}-${index}`} className="inline-flex min-h-[22px] items-center rounded-full bg-card px-2 py-[3px] text-xs leading-4 font-medium ring-1 ring-border ring-inset">{skill}</li>)}
           {hidden > 0 && <li><button ref={more} type="button" aria-expanded={allSkills} onClick={() => { setAllSkills(value => !value); more.current?.focus(); }}
-            className="inline-flex min-h-6 items-center rounded-full px-1.5 text-xs font-medium text-primary-text underline-offset-3 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{allSkills ? "Ver menos" : `+${hidden} más`}</button></li>}
+            className="inline-flex min-h-6 items-center rounded-full px-1.5 text-xs font-medium text-primary-text underline-offset-3 hover:underline focus-visible:pf-focus-outline">{allSkills ? "Ver menos" : `+${hidden} más`}</button></li>}
         </ul>
       </div>}
     </div>

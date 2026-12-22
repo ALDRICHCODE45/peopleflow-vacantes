@@ -14,6 +14,7 @@ const company = (n, name, logo_url = null) => ({ id: `0198f5a2-7c1b-7ddd-9c2e-c0
 const monthly = (min, max) => ({ mode: "range", amount: null, min, max, currency: "MXN", pay_period: "monthly", basis: "gross" });
 
 export function cardEdgeCaseItems(now = Date.now()) {
+  // Whole days for «Hace N días»: the label counts UTC calendar days, so extra hours change it near midnight UTC.
   const ago = (hours) => new Date(now - hours * HOUR).toISOString();
   // publicItem() drops the logo (its seeds have none): the edge cases set their own company afterwards.
   const base = (n, seed) => ({ ...publicItem({ id: id(n), title: seed.title, description: "Detalle completo en la vacante.", work_mode: seed.work_mode ?? "onsite",
@@ -24,7 +25,7 @@ export function cardEdgeCaseItems(now = Date.now()) {
     vacancy(1, { title: "Analista de Nómina", location: "Cuauhtémoc, Ciudad de México", work_mode: "hybrid", published_at: ago(3), company: company(1, "Grupo Altavista", CARD_LOGO_OK) },
       { skills_preview: ["Nómina", "IMSS", "CONTPAQi", "Excel"], skills_total: 4, compensation: monthly("22000.00", "26000.00") }),
     // 2. A 200-character title (the product maximum) and a very long company, a logo that fails (initials), six of nine skills, no salary, remote from 4 countries.
-    vacancy(2, { title: "Desarrollador(a) Backend Senior para la plataforma de pagos, cobranza y conciliación bancaria en tiempo real con equipos distribuidos en México, Colombia y Argentina; guardias rotativas, viajes cortos", work_mode: "remote", published_at: ago(4 * 24 + 2),
+    vacancy(2, { title: "Desarrollador(a) Backend Senior para la plataforma de pagos, cobranza y conciliación bancaria en tiempo real con equipos distribuidos en México, Colombia y Argentina; guardias rotativas, viajes cortos", work_mode: "remote", published_at: ago(4 * 24),
       company: company(2, "Soluciones Financieras Integrales del Bajío para la Banca de Desarrollo, el Comercio Exterior y los Servicios Fiduciarios de Inversión Regional, Sociedad Anónima Promotora de Inversión de C.V.", CARD_LOGO_BROKEN) },
     { location: null, location_label: null, remote_scope: { kind: "countries", countries: [{ id: "MX", name: "México" }, { id: "CO", name: "Colombia" }, { id: "AR", name: "Argentina" }, { id: "CL", name: "Chile" }] },
       skills_preview: ["Go", "PostgreSQL", "Kafka", "gRPC", "Kubernetes", "Terraform"], skills_total: 9, compensation: null }),

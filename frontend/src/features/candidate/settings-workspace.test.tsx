@@ -112,7 +112,7 @@ afterEach(() => {
 
 describe("settings switch primitive", () => {
   it("ships the official Base UI Switch with native button semantics, official slots and a 40px target", () => {
-    for (const part of ['from "@base-ui/react/switch"', "SwitchPrimitive.Thumb", 'data-slot="switch"', 'data-slot="switch-thumb"', "nativeButton", "render={<button />}", "h-10", "focus-visible:ring-3", "focus-visible:ring-ring/30", "disabled:opacity-50", "data-checked:bg-primary", "data-unchecked:bg-input"]) {
+    for (const part of ['from "@base-ui/react/switch"', "SwitchPrimitive.Thumb", 'data-slot="switch"', 'data-slot="switch-thumb"', "nativeButton", "render={<button />}", "h-10", "focus-visible:pf-focus-outline", "disabled:opacity-50", "data-checked:bg-primary", "data-unchecked:bg-input"]) {
       expect(SWITCH).toContain(part);
     }
     // The primitive owns the semantics and callers cannot replace its native root.
@@ -161,7 +161,7 @@ describe("settings workspace boundaries", () => {
     for (const link of links) {
       const value = link.getAttribute("class") ?? "";
       expect(value).toContain("min-h-10");
-      expect(value).toContain("focus-visible:ring-3");
+      expect(value).toContain("focus-visible:pf-focus-outline");
     }
     for (const [id, heading] of SECTIONS) {
       expect(container.querySelector(`#${id}`)).toHaveAttribute("aria-labelledby", `${id}-heading`);
