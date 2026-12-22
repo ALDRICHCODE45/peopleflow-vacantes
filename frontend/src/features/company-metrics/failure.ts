@@ -54,6 +54,6 @@ export function failureMessage(failure: MetricsFailure, subject = "las métricas
     case "unauthenticated": return `Tu sesión expiró. Inicia sesión de nuevo para consultar ${subject}.`;
     case "invalid_filter": return "No pudimos aplicar el periodo o los filtros. Revísalos o restablece la vista.";
     case "invalid_cursor": return "La lista se actualizó. Volvimos a la primera página.";
-    default: return `No pudimos calcular ${subject}. Nada cambió; puedes volver a intentarlo.`;
+    default: return `No pudimos calcular ${subject}. Vuelve a intentarlo.`;
   }
 }

@@ -159,3 +159,20 @@ test("audit log: every date choice stays inside its control and the screen (390,
     await page.screenshot({ path: test.info().outputPath(`audit-export-${viewport.width}.png`) });
   }
 });
+
+// Seen in the 768 px screenshots: beside the open sidebar, the talent search shrank to its icon and the metric names were cut.
+test("talent base: the search and the metric names stay readable beside the sidebar (768, 1024, 1440)", async ({ page, request }) => {
+  test.skip(!ON_FIXTURE_STACK, "Signs in against the mock Cognito of the fixture stack");
+  await signInOwner(page, request);
+  await page.goto("/empresa/talento");
+  const search = page.getByRole("searchbox", { name: "Buscar candidatos" });
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await expect(search).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`talent-${width}.png`) });
+    expect((await search.boundingBox())!.width, `search at ${width}`).toBeGreaterThanOrEqual(180);
+    const cut = await page.getByLabel("Métricas de candidatos").locator("[data-slot=item-description]").evaluateAll(names =>
+      names.filter(name => name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1).map(name => name.textContent));
+    expect(cut, `metric names cut at ${width}`).toEqual([]);
+  }
+});

@@ -23,13 +23,13 @@ type OffboardClient = ReturnType<typeof createOffboardApiClient> | ReturnType<ty
 
 const messages: Record<TeamFailure["reason"], { title: string; description: string }> = {
   unauthenticated: { title: "Tu sesión expiró", description: "Inicia sesión para consultar o administrar el equipo." },
-  not_found: { title: "No pudimos cargar el equipo", description: "El servidor no encontró la lista del equipo. Puedes reintentar la consulta sin cambiar los datos del equipo." },
+  not_found: { title: "No pudimos cargar el equipo", description: "El servidor no encontró la lista del equipo. Vuelve a intentarlo." },
   forbidden: { title: "No tienes permiso para esta acción", description: "Solo una cuenta con rol de dueño puede administrar el equipo. Tus datos no cambiaron." },
   invalid_request: { title: "No pudimos completar la acción", description: "Actualiza la lista antes de volver a intentarlo." },
   last_owner: { title: "La empresa debe conservar al menos un dueño", description: "Asigna a otra persona como dueña antes de cambiar este rol o quitarla del equipo." },
-  server_error: { title: "No pudimos cargar el equipo", description: "El servidor tuvo un problema. Es seguro reintentar esta consulta; no cambia los datos del equipo." },
-  no_response: { title: "No pudimos cargar el equipo", description: "No hubo respuesta del servidor. Puedes reintentar la consulta sin cambiar los datos del equipo." },
-  unrecognized_response: { title: "No pudimos cargar el equipo", description: "No pudimos leer la respuesta del servidor. Puedes volver a consultar sin cambiar los datos del equipo." },
+  server_error: { title: "No pudimos cargar el equipo", description: "El servidor tuvo un problema. Vuelve a intentarlo en unos minutos." },
+  no_response: { title: "No pudimos cargar el equipo", description: "No hubo respuesta del servidor. Revisa tu conexión y vuelve a intentarlo." },
+  unrecognized_response: { title: "No pudimos cargar el equipo", description: "No pudimos leer la respuesta del servidor. Vuelve a intentarlo." },
 };
 function TeamReadFailure({ failure, retry }: { failure: TeamFailure; retry: () => void }) {
   const message = messages[failure.reason];

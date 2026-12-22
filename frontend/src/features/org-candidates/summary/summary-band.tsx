@@ -38,7 +38,7 @@ export function SummaryBand({ data, pending, failure, onRetry }: SummaryBandProp
         <Card aria-label="Métricas de candidatos" aria-busy={pending}>
           {pending && <span className="sr-only" role="status">Cargando resumen</span>}
           <CardContent>
-            <ItemGroup role="presentation" className="grid gap-0 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+            <ItemGroup role="presentation" className="grid gap-0 divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {metrics.map(({ key, label, helper, Icon }) => (
                 <Item key={key} role="group" aria-labelledby={`${id}-${key}`}>
                   <ItemMedia variant="icon" className={`size-11 rounded-xl ${accentIconTile}`} aria-hidden="true">
