@@ -4,13 +4,13 @@ import { editorPublicationRequirements } from "../pipeline/publication-model";
 import { PublicationRequired } from "./publication-required";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor } from "@/components/ui/combobox";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LocationField } from "@/features/geo/location-field";
 import { ignoreEscapeClear } from "@/features/geo/escape-clear";
-import { remoteScopeErrorMessages, type GeographyErrors, type GeoReference } from "@/features/geo/model";
+import { remoteScopeErrorMessages, type GeographyErrors } from "@/features/geo/model";
 import { useGeoCatalog } from "@/features/geo/use-geo-catalog";
 import type { DraftFormState } from "./draft-form-state";
 
@@ -29,7 +29,6 @@ export function DraftGeographyField({ state, onChange, errors, remoteError, defa
   remoteError?: string;
 }) {
   const { countries } = useGeoCatalog(null, false);
-  const anchor = useComboboxAnchor();
   const remote = state.work_mode === "remote";
   const required = editorPublicationRequirements(state);
   const issue = errors?.remoteScope[0];
@@ -52,13 +51,14 @@ export function DraftGeographyField({ state, onChange, errors, remoteError, defa
         </Field>
         {state.remote_scope?.kind === "countries" && <Field data-invalid={!!message} aria-busy={countries.status === "loading"}>
           <FieldLabel htmlFor="draft-remote-countries">Países desde donde pueden postular <PublicationRequired required={required.remoteScope} /></FieldLabel>
-          {countries.status === "loading" || countries.status === "idle" ? <><Skeleton className="h-10 w-full" /><span role="status">Cargando países</span></> : <Combobox multiple items={countries.data?.items ?? []} value={state.remoteCountries} itemToStringLabel={(country: GeoReference) => country.name} itemToStringValue={(country: GeoReference) => country.id} isItemEqualToValue={(a, b) => a.id === b.id} onValueChange={ignoreEscapeClear((countries: GeoReference[]) => {
-            if (countries.length > 50 || new Set(countries.map(country => country.id)).size !== countries.length) return;
-            onChange({ remoteCountries: countries, remote_scope: { kind: "countries", countries: countries.map(country => country.id) } });
-          })}>
-            <ComboboxChips ref={anchor} className="min-h-10"><ComboboxValue>{state.remoteCountries.map(country => <ComboboxChip key={country.id}>{country.name}</ComboboxChip>)}</ComboboxValue><ComboboxChipsInput id="draft-remote-countries" aria-required aria-invalid={!!message} aria-describedby={message ? "draft-remote-countries-error" : "draft-remote-countries-help"} /></ComboboxChips>
-            <ComboboxContent anchor={anchor}><ComboboxEmpty>Sin coincidencias.</ComboboxEmpty><ComboboxList>{(country: GeoReference) => <ComboboxItem key={country.id} value={country} disabled={state.remoteCountries.length >= 50 && !state.remoteCountries.some(selected => selected.id === country.id)}>{country.name}</ComboboxItem>}</ComboboxList></ComboboxContent>
-          </Combobox>}
+          {countries.status === "loading" || countries.status === "idle" ? <><Skeleton className="h-10 w-full" /><span role="status">Cargando países</span></> : <MultiSelect chips max={50} required id="draft-remote-countries" label="Países desde donde pueden postular" placeholder="Elige países" searchLabel="Buscar país"
+            options={[...(countries.data?.items ?? []), ...state.remoteCountries.filter(chosen => !countries.data?.items.some(item => item.id === chosen.id))].map(country => ({ value: country.id, label: country.name }))}
+            value={state.remoteCountries.map(country => country.id)} invalid={!!message} describedBy={message ? "draft-remote-countries-error" : "draft-remote-countries-help"}
+            onChange={ids => {
+              const known = [...state.remoteCountries, ...(countries.data?.items ?? [])];
+              const next = ids.flatMap(id => known.find(country => country.id === id) ?? []);
+              onChange({ remoteCountries: next, remote_scope: { kind: "countries", countries: next.map(country => country.id) } });
+            }} />}
           <FieldDescription id="draft-remote-countries-help">Elige entre 1 y 50 países.</FieldDescription>
           {message && <FieldError id="draft-remote-countries-error">{message}</FieldError>}
           {countries.status === "error" && <><FieldError>No pudimos cargar países.</FieldError><Button type="button" variant="outline" onClick={countries.retry}>Reintentar</Button></>}

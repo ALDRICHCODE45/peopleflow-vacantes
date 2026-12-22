@@ -30,7 +30,8 @@ const questions = [{ id, type: "single_choice_evaluated" as const, prompt: "¿Vi
 const empty: Checklist = { version: "0", criteria: [], reminder_stage_ids: [] };
 function editor(checklist = empty) { return render(<ChecklistEditor draftId={id} checklist={checklist} etag={'"loaded"'} stages={stages} fields={{ min_years_of_experience: "3", skills: ["SQL"] }} questions={questions} />); }
 async function choose(label: string, text: string) {
-  const control = screen.getByRole("combobox", { name: label });
+  // With the popup rendered in place, Base UI names a multi-select field a button.
+  const control = screen.queryByRole("combobox", { name: label }) ?? screen.getByRole("button", { name: label });
   fireEvent.click(control);
   fireEvent.keyDown(control, { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("option", { name: text }));

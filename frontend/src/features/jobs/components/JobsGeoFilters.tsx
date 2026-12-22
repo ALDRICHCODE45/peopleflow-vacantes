@@ -3,15 +3,14 @@
 import * as React from "react";
 import { MapPinIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger } from "@/components/ui/combobox";
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { useGeoCatalog, useGeoResource } from "../../geo/use-geo-catalog";
 import { municipalitiesSchema, type Catalog, type GeoReference } from "../../geo/model";
 import { selectedValues, type JobsFilterPatch, type JobsQuery } from "../url";
 import { ignoreEscapeClear } from "@/features/geo/escape-clear";
-import { BRAND_FOCUS } from "./JobsFilterControls";
 import type { AppliedChip } from "./JobsAppliedChips";
 
 type Resource = { status: string; data?: Catalog; retry: () => void };
@@ -46,18 +45,11 @@ export function statePatch(query: JobsQuery, states: readonly string[]): JobsFil
   return { state: states, municipality: selectedValues(query.municipality).filter(code => !removed.includes(code.slice(0, 2))) };
 }
 
-/** Official popup Combobox composition: one compact trigger per dimension.
- * Selection indicators and keyboard multiselect are owned by ComboboxItem. */
+/** One multi-select per dimension over catalog references. */
 export function MultiFilter({ id, label, options, value, onChange, disabled = false, helper }: { id: string; label: string; options: GeoReference[]; value: readonly string[]; onChange: (values: string[]) => void; disabled?: boolean; helper?: string }) {
-  const selected = options.filter(item => value.includes(item.id));
   return <Field data-disabled={disabled}>
     <FieldLabel htmlFor={id}>{label}</FieldLabel>
-    <Combobox multiple items={options} value={selected} onValueChange={ignoreEscapeClear((items: GeoReference[]) => onChange(items.map(item => item.id)))} itemToStringLabel={item => item.name} itemToStringValue={item => item.id} isItemEqualToValue={(a, b) => a.id === b.id} disabled={disabled}>
-      <ComboboxTrigger id={id} aria-label={label} aria-describedby={helper ? `${id}-help` : undefined} render={<Button type="button" variant="outline" className={cn("min-h-10 w-full justify-between max-lg:min-h-11", selected.length && "border-brand-selected-edge bg-brand-wash", BRAND_FOCUS)} />}>
-        <span className="min-w-0 truncate">{selected.length ? selected.map(item => item.name).join(", ") : "Todas las opciones"}</span>
-      </ComboboxTrigger>
-      <ComboboxContent><ComboboxInput aria-label={`Buscar ${label.toLowerCase()}`} showTrigger={false} /><ComboboxEmpty>Sin coincidencias.</ComboboxEmpty><ComboboxList>{(item: GeoReference) => <ComboboxItem key={item.id} value={item}>{item.name}</ComboboxItem>}</ComboboxList></ComboboxContent>
-    </Combobox>
+    <MultiSelect id={id} label={label} options={options.map(item => ({ value: item.id, label: item.name }))} value={value} onChange={onChange} disabled={disabled} describedBy={helper ? `${id}-help` : undefined} />
     {helper && <FieldDescription id={`${id}-help`}>{helper}</FieldDescription>}
   </Field>;
 }
@@ -87,8 +79,6 @@ export function JobsGeoFields({ idPrefix, query, onChange, geo }: { idPrefix: st
   </div>;
 }
 
-type Place = GeoReference & { kind: "state" | "municipality" };
-
 /**
  * The brand header's location: one combobox over the states and the
  * municipalities of the chosen states (municipality catalogs load per state;
@@ -99,26 +89,20 @@ export function JobsLocationField({ query, geo, onChange }: { query: JobsQuery; 
   const stateItems = geo.states.data?.items ?? [];
   const states = selectedValues(query.state);
   const chosenMunicipalities = selectedValues(query.municipality);
-  const places: Place[] = [
-    ...stateItems.map(item => ({ ...item, kind: "state" as const })),
-    ...states.flatMap(state => (geo.municipalities[state]?.items ?? []).map(item => ({ id: item.id, name: `${item.name}, ${stateItems.find(entry => entry.id === state)?.name ?? ""}`.replace(/, $/u, ""), kind: "municipality" as const }))),
+  const places = [
+    ...stateItems.map(item => ({ value: `state:${item.id}`, label: item.name })),
+    ...states.flatMap(state => (geo.municipalities[state]?.items ?? []).map(item => ({ value: `municipality:${item.id}`, label: `${item.name}, ${stateItems.find(entry => entry.id === state)?.name ?? ""}`.replace(/, $/u, "") }))),
   ];
-  const selected = places.filter(place => place.kind === "state" ? states.includes(place.id) : chosenMunicipalities.includes(place.id));
-  const municipalityNames = selected.filter(place => place.kind === "municipality").map(place => place.name.split(",")[0]);
-  const summary = municipalityNames.length ? municipalityNames.join(", ") : selected.map(place => place.name).join(", ");
-  return <Combobox multiple items={places} value={selected} itemToStringLabel={item => item.name} itemToStringValue={item => `${item.kind}:${item.id}`} isItemEqualToValue={(a, b) => a.kind === b.kind && a.id === b.id}
-    onValueChange={ignoreEscapeClear((items: Place[]) => {
-      const nextStates = items.filter(item => item.kind === "state").map(item => item.id);
-      const patch = statePatch(query, nextStates);
-      const municipality = items.filter(item => item.kind === "municipality" && nextStates.includes(item.id.slice(0, 2))).map(item => item.id);
-      onChange({ ...patch, municipality });
-    })}>
-    <ComboboxTrigger aria-label="Estado o municipio" render={<button type="button" className={cn("flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-2xl px-4 text-left text-base transition-colors hover:bg-muted md:text-sm lg:text-base", BRAND_FOCUS)} />}>
-      <MapPinIcon aria-hidden="true" className="size-[18px] shrink-0 text-brand-accent" />
-      <span className={cn("min-w-0 flex-1 truncate", !summary && "text-muted-foreground")}>{summary || "Estado o municipio"}</span>
-    </ComboboxTrigger>
-    <ComboboxContent className="min-w-80"><ComboboxInput aria-label="Buscar estado o municipio" showTrigger={false} /><ComboboxEmpty>Sin coincidencias.</ComboboxEmpty><ComboboxList>{(item: Place) => <ComboboxItem key={`${item.kind}:${item.id}`} value={item}>{item.name}</ComboboxItem>}</ComboboxList></ComboboxContent>
-  </Combobox>;
+  // Municipalities first: they are the most specific part of the place, so they name the closed field.
+  const selected = [...chosenMunicipalities.map(id => `municipality:${id}`), ...states.map(id => `state:${id}`)];
+  const ids = (values: readonly string[], kind: string) => values.filter(value => value.startsWith(`${kind}:`)).map(value => value.slice(kind.length + 1));
+  return <MultiSelect variant="bare" label="Estado o municipio" searchLabel="Buscar estado o municipio" placeholder="Estado o municipio" options={places} value={selected}
+    icon={<MapPinIcon aria-hidden="true" className="size-[18px] shrink-0 text-brand-accent" />}
+    className="min-h-12 gap-2.5 rounded-2xl px-4 text-base hover:bg-muted md:text-sm lg:text-base" contentClassName="min-w-80"
+    onChange={next => {
+      const nextStates = ids(next, "state");
+      onChange({ ...statePatch(query, nextStates), municipality: ids(next, "municipality").filter(id => nextStates.includes(id.slice(0, 2))) });
+    }} />;
 }
 
 /** Applied «Ubicación» chips (state and municipality share the group's name) and «Postulo desde». */

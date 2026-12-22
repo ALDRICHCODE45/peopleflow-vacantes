@@ -126,8 +126,8 @@ it("filters by modalidad and estado through the real controls without a network 
   await user.click(screen.getByRole("button", { name: "Filtros" }));
   const panel = await screen.findByRole("dialog", { name: "Filtrar vacantes" });
   expect(panel.querySelector('[data-slot="sheet-header"] [data-slot="sheet-title"]')).not.toBeNull();
-  expect(within(panel).getByRole("combobox", { name: "Modalidad" })).toBeEnabled();
-  expect(within(panel).getByRole("combobox", { name: "Ubicación" })).toBeEnabled();
+  expect(within(panel).getByRole("button", { name: "Modalidad" })).toBeEnabled();
+  expect(within(panel).getByRole("button", { name: "Ubicación" })).toBeEnabled();
   fireEvent.click(within(panel).getByRole("option", { name: "Híbrido" }));
   fireEvent.click(within(panel).getByRole("option", { name: "Ciudad de México" }));
   expect(panel.querySelector('[data-slot="sheet-footer"] [role="status"]')).toHaveTextContent("1 vacante coincide");

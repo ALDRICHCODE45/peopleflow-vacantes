@@ -34,8 +34,8 @@ it("reads all vacancy pages and the geo/language catalogs, not facets of loaded 
  const change = vi.fn(); const user = userEvent.setup(); render(<CandidateFiltersBar filters={{ state: ["14"] }} onChange={change} onClear={vi.fn()} languages={languages} />);
  await user.click(screen.getByRole("button", { name: /^Filtros/ }));
  expect(listDraftsAction).toHaveBeenLastCalledWith({ limit: 50, cursor: "second" });
- const dialog = screen.getByRole("region", { name: "Filtrar candidatos" }); expect(within(dialog).getByRole("combobox", { name: "Municipio · Jalisco" })).toBeTruthy();
- await user.click(within(dialog).getByRole("combobox", { name: "Vacante" }));
+ const dialog = screen.getByRole("region", { name: "Filtrar candidatos" }); expect(within(dialog).getByRole("button", { name: "Municipio · Jalisco" })).toBeTruthy();
+ await user.click(within(dialog).getByRole("button", { name: "Vacante" }));
  await user.click(await screen.findByRole("option", { name: "Frontend React" })); expect(change).toHaveBeenLastCalledWith({ vacancy: ["b"] });
 });
 it("offers a single minimum education and selected-language minimum, with board copy", async () => {
@@ -57,7 +57,7 @@ it("offers catalog countries plus Sin dato, active-process toggle and removable 
  const user = userEvent.setup(); const change = vi.fn();
  const { rerender } = render(<CandidateFiltersBar filters={{}} onChange={change} onClear={vi.fn()} languages={languages} />);
  await user.click(screen.getByRole("button", { name: /^Filtros/ }));
- await user.click(screen.getByRole("combobox", { name: "País" }));
+ await user.click(screen.getByRole("button", { name: "País" }));
  await user.click(await screen.findByRole("option", { name: "México" }));
  expect(change).toHaveBeenLastCalledWith({ country: ["MX"] });
  await user.click(screen.getByRole("checkbox", { name: "Solo procesos activos" }));

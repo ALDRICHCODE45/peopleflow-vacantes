@@ -24,7 +24,7 @@ it("keeps ordered country selection and chips across mode switches", async () =>
   const user = userEvent.setup(); render(<Harness />);
   await user.click(screen.getByRole("button", { name: "Solo desde estos países" }));
   const group = screen.getByText("¿Desde dónde pueden postular?").closest("fieldset")!;
-  const input = within(group).getByRole("combobox", { name: "Países desde donde pueden postular" });
+  const input = within(group).getByRole("combobox", { name: "Buscar país" });
   await user.type(input, "Colombia"); await user.click(within(group).getByRole("option", { name: "Colombia" }));
   await user.clear(input); await user.type(input, "México"); await user.click(within(group).getByRole("option", { name: "México" }));
   expect(JSON.parse(screen.getByTestId("state").textContent!).remote_scope).toEqual({ kind: "countries", countries: ["CO", "MX"] });
@@ -39,17 +39,17 @@ it("keeps ordered country selection and chips across mode switches", async () =>
   await user.click(screen.getByRole("button", { name: "Solo desde estos países" }));
   expect(JSON.parse(screen.getByTestId("state").textContent!).remote_scope).toEqual({ kind: "countries", countries: ["MX"] });
 });
-it("renders optional remote location and the official chips composition with named countries", () => {
+it("renders optional remote location and one removable chip per named countries", () => {
  const state = initialDraftFormState(createDraftModel());
  state.work_mode = "remote";
  state.remote_scope = { kind: "countries", countries: ["CO"] };
  state.remoteCountries = [{ id: "CO", name: "Colombia" }];
- const { container } = render(<DraftGeographyField state={state} onChange={vi.fn()} />);
+ render(<DraftGeographyField state={state} onChange={vi.fn()} />);
  expect(screen.getByRole("group", { name: "Ubicación (opcional)" })).toBeInTheDocument();
  expect(screen.getByText("Para vacantes remotas la ubicación es opcional.")).toBeInTheDocument();
  expect(screen.getByText("¿Desde dónde pueden postular?")).toBeInTheDocument();
  expect(screen.getByRole("button", { name: "Quitar Colombia" })).toBeInTheDocument();
- expect(container.querySelector('[data-slot="combobox-chips"] [data-slot="combobox-chip"]')).not.toBeNull();
+ expect(screen.getByRole("list", { name: "Países desde donde pueden postular: 1 seleccionado" })).toHaveTextContent("Colombia");
 });
 it.each([
  ["empty", "Elige al menos un país."], ["duplicate", "Quita los países repetidos."], ["too_many", "Puedes elegir hasta 50 países."], ["unknown_country", "Elige países de la lista."],
@@ -57,7 +57,7 @@ it.each([
  const state = initialDraftFormState(createDraftModel()); state.work_mode = "remote"; state.remote_scope = { kind: "countries", countries: [] };
  render(<DraftGeographyField state={state} onChange={vi.fn()} errors={{ location: [], remoteScope: [{ field: "countries", index: 0, reason }] }} />);
  expect(screen.getByText(copy)).toHaveAttribute("data-slot", "field-error");
- expect(screen.getByRole("combobox", { name: "Países desde donde pueden postular" })).toHaveAttribute("aria-invalid", "true");
+ expect(screen.getByRole("button", { name: "Países desde donde pueden postular" })).toHaveAttribute("aria-invalid", "true");
 });
 it("hides scope onsite and marks MX levels required", () => {
  const state = initialDraftFormState(createDraftModel()); state.work_mode = "onsite"; state.location.country = "MX";
