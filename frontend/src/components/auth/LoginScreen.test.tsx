@@ -43,8 +43,8 @@ vi.mock("./EmployerAuthControls", () => ({
   ),
 }));
 
-vi.mock("./FloatingLines", () => ({
-  FloatingLines: ({ variant, className }: { variant: string; className?: string }) => (
+vi.mock("./lazy-floating-lines", () => ({
+  LazyFloatingLines: ({ variant, className }: { variant: string; className?: string }) => (
     <div data-floating-lines-host="" data-floating-lines-variant={variant} className={className} />
   ),
 }));
