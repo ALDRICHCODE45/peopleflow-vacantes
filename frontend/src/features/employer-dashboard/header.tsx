@@ -12,10 +12,11 @@ export const CREATE_VACANCY_HREF = "/empresa/vacantes/borradores/nuevo";
 
 /**
  * Board header (rules 2 and 11, artboard 09): greeting, scope, freshness once, the period control and one primary
- * action. It renders before any section answers; scope and freshness come from the summary header.
+ * action. It renders before any section answers; scope and freshness come from the summary header. When the summary
+ * failed (`failed`), the placeholder goes away: the summary section already says what happened and offers «Reintentar».
  */
-export function DashboardHeader({ greeting, name, header, window, now, onWindow }: {
-  greeting: string; name: string | null | undefined; header: Header | null; window: DashboardWindow; now: Date; onWindow: (next: DashboardWindow) => void;
+export function DashboardHeader({ greeting, name, header, failed = false, window, now, onWindow }: {
+  greeting: string; name: string | null | undefined; header: Header | null; failed?: boolean; window: DashboardWindow; now: Date; onWindow: (next: DashboardWindow) => void;
 }) {
   const first = firstName(name);
   return <header className="flex flex-wrap items-end justify-between gap-6">
@@ -24,7 +25,7 @@ export function DashboardHeader({ greeting, name, header, window, now, onWindow 
       {header ? <>
         <p className="text-sm text-muted-foreground">{scopeLabel(header.scope)}</p>
         <p className="text-xs text-muted-foreground">{freshness(header, now)}</p>
-      </> : <div aria-hidden="true" className="flex flex-col gap-2"><Skeleton className="h-5 w-40" /><Skeleton className="h-4 w-64" /></div>}
+      </> : failed ? null : <div aria-hidden="true" className="flex flex-col gap-2"><Skeleton className="h-5 w-40" /><Skeleton className="h-4 w-64" /></div>}
     </div>
     <div className="flex flex-wrap items-center gap-3">
       <div role="group" aria-label="Periodo" className="flex rounded-xl border bg-card p-0.5">
