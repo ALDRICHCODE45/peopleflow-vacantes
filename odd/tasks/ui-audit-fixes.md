@@ -136,3 +136,4 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   on the 12 employer routes, 16 screens captured at 390 / 360@115% / 768 / 1440 in both themes. The skeleton fix passes the 177
   profile tests. Not seen locally: the checklist editor multi-select, and dashboard, team, audit log and talent base with data.
   Pending from the user: validation, and whether application answers may stay in the tab's `sessionStorage`.
+- **L29 (user, 2026-12-22, verbatim, after trying `preview/overnight` on `:3300`):** «completamente, los multi selects son mucho mejores ahora, me gustan mucho. muy muy pero muy bien lo demas de igual forma, algo tan sencillo como los radious bien organizados y bien pensados cambia la ui mucho.» The visual result of the overnight branches is approved. The recovery of an application after the session expires was not part of this check (the local server has no application endpoints).
