@@ -28,7 +28,7 @@ con este proyecto.
 | Login con el user pool de Cognito de staging | Funciona en `app.staging.peopleflow.tech` | [`modules/cognito`](../../infra/modules/cognito/) |
 | Catálogo geográfico (países, estados, municipios, códigos postales) | Cargado con la tarea one-off `geoimport` (PR #6) | [`infra/README.md` §6b](../../infra/README.md) |
 | SES: identidad `staging.peopleflow.tech` (DKIM, MAIL FROM, DMARC) | Verificada | [`modules/ses`](../../infra/modules/ses/), [`infra/README.md` §9](../../infra/README.md) |
-| SES: envío real de correo | **Activo** desde 2026-12-02 (`enable_ses_sending = true`, `NOTIFICATIONS_MAILER=ses`); acceso a producción de la cuenta: sin verificar en el repo ([runbook](runbooks.md#ses-estado-y-etapa-2)) | [`infra/README.md` §9](../../infra/README.md) |
+| SES: envío real de correo | **Activo** desde 2026-12-02 (`enable_ses_sending = true`, `NOTIFICATIONS_MAILER=ses`); cuenta fuera del sandbox ([runbook](runbooks.md#ses-estado-y-etapa-2)) | [`infra/README.md` §9](../../infra/README.md) |
 | Cognito custom message Lambda | **Activo** (`cognito_custom_message_enabled`) | [`infra/README.md` §9e](../../infra/README.md) |
 | Cognito custom domain (`auth.staging`) | **Activo** (`cognito_custom_domain_enabled`) | [`infra/README.md` §9f](../../infra/README.md) |
 | Cognito PreSignUp Lambda (social linking) | **Off** en staging (`cognito_pre_sign_up_enabled = false`); Google sign-in pausado (falta cuenta Google de empresa) | [`infra/README.md` §9g](../../infra/README.md), [`odd/tasks/social-idps.md`](../../odd/tasks/social-idps.md) |

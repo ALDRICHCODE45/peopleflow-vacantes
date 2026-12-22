@@ -308,7 +308,7 @@ Estado al 2026-12-21:
 | Qué | Estado |
 |---|---|
 | Identidad `staging.peopleflow.tech` | Verificada: `verified=True`, DKIM `SUCCESS`, MAIL FROM `mail.staging.peopleflow.tech` `SUCCESS`; DMARC `p=none` publicado |
-| Acceso a producción (salir del sandbox) | Solicitado el 2026-12-01; la aprobación **no está registrada en el repo**: confirmarla con el comando de abajo |
+| Acceso a producción (salir del sandbox) | **Concedido**: `ProductionAccessEnabled = true`, comprobado el 2026-12-21 |
 | Envío desde la API | **Activo** desde 2026-12-02: `enable_ses_sending = true` → `NOTIFICATIONS_MAILER=ses` |
 | Cognito envía a través de SES | **Activo** (`cognito_email_via_ses = true`) |
 | Custom message Lambda | **Activo** (`cognito_custom_message_enabled`): emails de Cognito con diseño de marca |
