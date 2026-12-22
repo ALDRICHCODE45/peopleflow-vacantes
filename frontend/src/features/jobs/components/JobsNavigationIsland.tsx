@@ -171,9 +171,13 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     ...profileChips(query, languages),
   ];
   const count = total ? (total.capped ? `${total.count}+` : String(total.count)) : null;
-  const countNoun = total?.count === 1 && !total.capped ? "vacante con tu búsqueda" : "vacantes con tu búsqueda";
-  // Nothing published and nothing asked: no count line on phones (the empty card says it); the search and chips stay (S13).
-  const catalogEmpty = total?.count === 0 && !query.q && !sheetCount && !selectedValues(query.work_mode).length;
+  // A search is a query or any filter; the sort and the page are not (audit M7, design/ui-audit/README.md #4).
+  const searching = Boolean(query.q?.trim()) || sheetCount > 0 || selectedValues(query.work_mode).length > 0;
+  const one = total?.count === 1 && !total.capped;
+  const countNoun = searching ? (one ? "vacante con tu búsqueda" : "vacantes con tu búsqueda") : one ? "vacante publicada" : "vacantes publicadas";
+  // Nothing published and nothing asked: no count line (the empty card says it); the search and chips stay (S13).
+  const catalogEmpty = total?.count === 0 && !searching;
+  const heroCount = catalogEmpty ? null : count;
 
   return <div data-jobs-navigation-island onSubmitCapture={handleRootSubmitCapture} onClickCapture={handleRootClickCapture} className="flex flex-col gap-4 lg:gap-5">
     <BoardRays fadeFrom={heroTitleRef} fadeTo={heroEndRef} compactFadeTo={countRowRef} />
@@ -195,7 +199,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           {/* Where the phone search row starts sticking (8 px below the title: the island's 16 px gap minus its -8 px). */}
           <span ref={stickSentinelRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-2 h-px lg:hidden" />
         </div>
-        <div ref={count ? undefined : setHeroEnd} data-jobs-search-strip="" data-stuck={searchStuck ? "" : undefined} data-hidden={searchHidden ? "" : undefined}
+        <div ref={heroCount ? undefined : setHeroEnd} data-jobs-search-strip="" data-stuck={searchStuck ? "" : undefined} data-hidden={searchHidden ? "" : undefined}
           className={cn("sticky top-0 z-30 -mx-5 -mt-2 flex items-center gap-2 border-b px-5 py-2.5 sm:-mx-8 sm:px-8 lg:relative lg:mx-0 lg:mt-10 lg:self-stretch lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none",
             "max-md:py-2 max-md:transition-transform max-md:duration-200 max-md:ease-out max-md:data-[hidden]:not-focus-within:-translate-y-full motion-reduce:transition-none",
             searchStuck ? "bg-background/92 backdrop-blur-md" : "border-transparent")}>
@@ -204,7 +208,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
             {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
                 otherwise defaultValue keeps showing a search that no longer applies. */}
             <label htmlFor="jobs-search" className="sr-only">Buscar vacantes</label>
-            <InputGroup className="h-auto min-h-11 flex-1 bg-transparent px-1 max-md:min-h-12 max-md:px-2 focus-within:bg-brand-wash has-[[data-slot=input-group-control]:focus-visible]:border-brand-ring has-[[data-slot=input-group-control]:focus-visible]:ring-brand-ring-halo lg:min-h-12 lg:px-2">
+            <InputGroup className="h-auto min-h-11 flex-1 bg-transparent px-1 max-md:min-h-12 max-md:px-2 focus-within:bg-brand-wash lg:min-h-12 lg:px-2">
               <InputGroupAddon><SearchIcon aria-hidden="true" className="size-[18px] text-brand-accent" /></InputGroupAddon>
               <InputGroupInput key={query.q ?? ""} id="jobs-search" name="q" defaultValue={query.q ?? ""} placeholder="Puesto o palabra clave" autoComplete="off" enterKeyHint="search" className="min-h-11 text-base max-md:min-h-11.5 lg:min-h-12 lg:text-base" />
             </InputGroup>
@@ -219,7 +223,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           </SheetTrigger>
         </div>
         <JobsPhoneChips query={query} onCommit={commit} onOpenSheet={section => { setSheetSection(section); setFiltersOpen(true); }} sheetOpen={filtersOpen} />
-        {count && <p ref={setHeroEnd} className="relative text-sm text-(--pf-on-aurora-muted) max-md:hidden max-lg:-mt-2 lg:mt-4"><b data-jobs-total className="font-semibold text-foreground tabular-nums">{count}</b> {countNoun}</p>}
+        {heroCount && <p ref={setHeroEnd} className="relative text-sm text-(--pf-on-aurora-muted) max-md:hidden max-lg:-mt-2 lg:mt-4"><b data-jobs-total className="font-semibold text-foreground tabular-nums">{heroCount}</b> {countNoun}</p>}
       </section>
       {/* Filter bar: modality (both sizes), then the four live group panels (desktop). */}
       <div role="toolbar" aria-label="Filtros" className="flex flex-wrap items-center gap-2 max-md:hidden lg:sticky lg:top-0 lg:z-20 lg:-mx-8 lg:border-b lg:bg-background/94 lg:px-8 lg:py-3 lg:backdrop-blur-md">
@@ -237,7 +241,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
         <div ref={countRowRef} className="flex items-center justify-between gap-3">
           {/* Phones show the count in the heading's place (artboard 03); the heading's name stays the same. */}
           <h2 className={cn("font-heading text-xl font-semibold tracking-tight text-foreground", count && "max-lg:sr-only")}>Vacantes disponibles</h2>
-          {count && <p aria-hidden="true" data-jobs-count-line="" className={cn("text-sm text-muted-foreground max-md:whitespace-nowrap lg:hidden", catalogEmpty && "max-md:hidden")}><b className="font-semibold text-foreground tabular-nums">{count}</b> {total?.count === 1 && !total.capped ? "vacante" : "vacantes"}</p>}
+          {count && <p aria-hidden="true" data-jobs-count-line="" className={cn("text-sm text-muted-foreground max-md:whitespace-nowrap lg:hidden", catalogEmpty && "hidden")}><b className="font-semibold text-foreground tabular-nums">{count}</b> {total?.count === 1 && !total.capped ? "vacante" : "vacantes"}</p>}
           {/* Only a response that carries `total` comes from a backend that sorts; without it the sort control would offer orders the listing cannot apply. */}
           {total !== undefined && total.count > 0 && <JobsSortSelect value={jobsSortOf(query)} onChange={sort => commit({ sort })} />}
         </div>

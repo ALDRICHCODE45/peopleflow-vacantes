@@ -37,7 +37,7 @@ function AuditHeading({ export: exportButton, summary }: { export: ReactNode; su
         <Badge variant="neutral"><ShieldCheck aria-hidden="true" data-icon="inline-start" />Solo el dueño</Badge>
       </div>
       <p className="max-w-2xl text-sm text-muted-foreground max-sm:hidden">Quién hizo qué en tu empresa, cuándo y desde dónde. Los registros no se pueden editar.</p>
-      <p data-audit-summary className="min-h-5 text-sm text-muted-foreground">{summary}</p>
+      <div data-audit-summary className="min-h-5 text-sm text-muted-foreground">{summary}</div>
     </div>
     {exportButton}
   </header>;

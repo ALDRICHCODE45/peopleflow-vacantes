@@ -108,3 +108,16 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   cambios que te comento y veamos como se ve,»
   Decision: implement 03-A (violet tile/initials, violet icons, title violet on hover) WITHOUT violet salary; «Nueva»
   clearly distinct from skill chips; cards without skills drop the empty row.
+- **L20** (parent, 2026-12-21) T8 slice 1 resumed. #50 is in main; the compact card (#51) went into feat/brand-unify after #50
+  merged and reaches main through PR #53. Branch feat/ui-audit-usability merges main + the card. First full run on the merge:
+  typecheck and lint pass, 14612 tests pass, 3 fail (two route tests expect links before the session resolves, #7; the
+  legacy company-site markup snapshot). Items #3–#7 are written in the WIP; #8 and #9 were not started.
+- **L21** (parent) #8 decision, pending the user's dev-server check: the tabs already carry every count by status, so the five
+  cards become one line at every width with the only number the tabs lack, candidates in process. #9: measure first, then
+  defer the auth «FloatingLines» effect as the board already does with its rays; no numeric budget was requested.
+- **L22** (user) On the `:3300` dev server, asked about the #8 summary line: «Si, me sirve. esta bien, me gusta el resultado».
+  L21's #8 decision is final.
+- **L23** (parent) T8 slice 1 boundary: two PRs to main, each green alone and mergeable in any order. `fix/focus-outline` holds #6 (one
+  app-wide outline, 59 files); `fix/employer-usability` holds #3–#5, #7–#9 and the audit date choices and markup.
+  Items #16–#25 are slice 2. Dashboard, team and audit log were only seen locally in their error state (the fixture API
+  has no data for them): check them on staging after the merge.

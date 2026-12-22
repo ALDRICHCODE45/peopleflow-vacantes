@@ -69,10 +69,10 @@ function ExportPanel({ filters, options, onClose, phone }: { filters: AuditFilte
       <Description>Descarga los eventos con los filtros activos. La exportación queda registrada en la auditoría.</Description></div>
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">Rango de fechas <span className="font-normal text-muted-foreground">· obligatorio, máximo 366 días</span></span>
-      <ToggleGroup aria-label="Rango de la exportación" variant="segmented" className="h-11! w-full" value={[range.key]} onValueChange={(values: string[]) => choose(values[0] as RangeKey | undefined)}>
+      <ToggleGroup aria-label="Rango de la exportación" variant="segmented" className="h-auto! min-h-11 w-full flex-wrap" value={[range.key]} onValueChange={(values: string[]) => choose(values[0] as RangeKey | undefined)}>
         {/* flex-auto: each choice is as wide as its text, so «Personalizado» never spills out of its pill. */}
-        {PRESETS.map(preset => <ToggleGroupItem key={preset.key} value={preset.key} className="min-h-9 flex-auto px-2">{preset.label}</ToggleGroupItem>)}
-        <ToggleGroupItem value="custom" className="min-h-9 flex-auto px-2">Personalizado</ToggleGroupItem>
+        {PRESETS.map(preset => <ToggleGroupItem key={preset.key} value={preset.key} className="h-9! flex-auto px-1.5!">{preset.label}</ToggleGroupItem>)}
+        <ToggleGroupItem value="custom" className="h-9! flex-auto px-1.5!">Personalizado</ToggleGroupItem>
       </ToggleGroup>
     </div>
     {range.key === "custom" && <DateInputs idPrefix="audit-export" from={range.from} to={range.to} onChange={next => { setMessage(null); setRange({ key: "custom", ...next }); }} />}

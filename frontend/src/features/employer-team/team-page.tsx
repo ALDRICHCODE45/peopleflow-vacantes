@@ -23,7 +23,7 @@ type OffboardClient = ReturnType<typeof createOffboardApiClient> | ReturnType<ty
 
 const messages: Record<TeamFailure["reason"], { title: string; description: string }> = {
   unauthenticated: { title: "Tu sesión expiró", description: "Inicia sesión para consultar o administrar el equipo." },
-  not_member: { title: "No perteneces a esta empresa", description: "No encontramos tu acceso al equipo. Revisa la configuración de tu empresa o vuelve a comprobarlo." },
+  not_found: { title: "No pudimos cargar el equipo", description: "El servidor no encontró la lista del equipo. Puedes reintentar la consulta sin cambiar los datos del equipo." },
   forbidden: { title: "No tienes permiso para esta acción", description: "Solo una cuenta con rol de dueño puede administrar el equipo. Tus datos no cambiaron." },
   invalid_request: { title: "No pudimos completar la acción", description: "Actualiza la lista antes de volver a intentarlo." },
   last_owner: { title: "La empresa debe conservar al menos un dueño", description: "Asigna a otra persona como dueña antes de cambiar este rol o quitarla del equipo." },
@@ -35,7 +35,7 @@ function TeamReadFailure({ failure, retry }: { failure: TeamFailure; retry: () =
   const message = messages[failure.reason];
   return <StateCard icon={failure.reason === "unauthenticated" ? LogIn : CircleAlert} tone="error" title={message.title} description={message.description}
     primaryAction={{ label: "Reintentar", onClick: retry }}
-    secondaryAction={failure.reason === "unauthenticated" ? { label: "Iniciar sesión", href: "/empresa/login" } : failure.reason === "not_member" ? { label: "Configurar empresa", href: "/empresa/configuracion" } : undefined} />;
+    secondaryAction={failure.reason === "unauthenticated" ? { label: "Iniciar sesión", href: "/empresa/login" } : undefined} />;
 }
 
 /** Keyed lifetime prevents members, drafts and in-flight actions leaking across accounts or companies. */
@@ -135,13 +135,13 @@ function ConnectedTeam({ userId, role, companyId }: { userId: string; role: Team
       setSelection(null);
     } else {
       const uncertain = ["server_error", "no_response", "unrecognized_response"].includes(result.reason);
-      const title = uncertain ? "No pudimos confirmar el cambio" : result.reason === "not_member" ? "El miembro ya no está disponible" : messages[result.reason].title;
+      const title = uncertain ? "No pudimos confirmar el cambio" : result.reason === "not_found" ? "El miembro ya no está disponible" : messages[result.reason].title;
       setStatus({ tone: "error", text: title });
       notifyActionResult({ key: "team-member-write", type: "error", title,
-        description: uncertain ? "El cambio puede haberse aplicado. Consulta la lista antes de intentarlo otra vez; no repetiremos la acción automáticamente." : result.reason === "not_member" ? "Actualizamos el equipo para comprobar quién sigue perteneciendo a la empresa." : messages[result.reason].description,
+        description: uncertain ? "El cambio puede haberse aplicado. Consulta la lista antes de intentarlo otra vez; no repetiremos la acción automáticamente." : result.reason === "not_found" ? "Actualizamos el equipo para comprobar quién sigue perteneciendo a la empresa." : messages[result.reason].description,
         reference: { ...result.reference, at: new Date().toISOString() } });
       // Reconcile uncertain outcomes by reading once, never replaying a write.
-      if (uncertain || result.reason === "not_member" || result.reason === "last_owner") await team.refresh();
+      if (uncertain || result.reason === "not_found" || result.reason === "last_owner") await team.refresh();
       if (!active.current) return;
       setSelection(null);
     }

@@ -584,6 +584,23 @@ test("public company profile serves Nexo's identity in the backend companyPublic
   expect(locationReadSchema.parse(body.location)).not.toBeNull();
   expect(Object.keys(body)).not.toContain("rfc");
 });
+
+test("/__catalog-total adds the backend total to the unfiltered v2 catalog, models an empty one and resets off", async () => {
+  await json("/__reset");
+  expect((await json("/v2/jobs?limit=20&page=1")).total).toBeUndefined();
+  expect(await json("/__catalog-total?on=1")).toEqual({ ok: true, on: true, empty: false });
+  const all = await json("/v2/jobs?limit=20&page=1");
+  expect(all.total).toEqual({ count: all.items.length, capped: false });
+  expect(publicJobsListSchema.safeParse(all).success).toBe(true);
+  const remote = await json("/v2/jobs?limit=20&page=1&work_mode=remote");
+  expect(remote.total).toEqual({ count: remote.items.length, capped: false });
+  expect(await json("/__catalog-total?on=1&empty=1")).toEqual({ ok: true, on: true, empty: true });
+  expect(await json("/v2/jobs?limit=20&page=1")).toMatchObject({ items: [], total: { count: 0, capped: false } });
+  expect((await fetch(`${origin}/__catalog-total?on=yes`)).status).toBe(400);
+  await json("/__reset");
+  expect((await json("/v2/jobs?limit=20&page=1")).total).toBeUndefined();
+});
+
 test("T6 card edge cases decode with the product's public list schema and cover every rule", async () => {
   const list = publicJobsListSchema.parse(await json("/v2/jobs?q=tarjeta-casos"));
   expect(list.items).toHaveLength(6);

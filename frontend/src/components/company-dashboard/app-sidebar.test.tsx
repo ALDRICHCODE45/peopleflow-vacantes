@@ -51,6 +51,7 @@ vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: notifyMock 
 
 import { AppSidebar } from "./app-sidebar";
 import { SidebarProvider } from "./ui/sidebar";
+import { CompanyMembershipProvider } from "@/features/employer-company/company-membership-context";
 
 const CREATE_VACANCY_ROUTE = "/empresa/vacantes/borradores/nuevo";
 
@@ -498,10 +499,11 @@ describe("company dashboard sidebar account identity", () => {
     expect(companyMock).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the candidate account's neutral treatment while identity is loading", () => {
+  it("reserves the account block while identity is loading, without a placeholder name (audit M2)", () => {
     identityMock.mockReturnValue({ status: "loading" });
     renderSidebar();
-    expect(screen.getByRole("button", { name: /Mi cuenta/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mi cuenta/ })).toBeNull();
+    expect(document.querySelector("[data-pf-nav-user-skeleton]")).toHaveAttribute("aria-hidden", "true");
     expect(document.body).not.toHaveTextContent(/Ana Pérez|ana@empresa.mx|Tomás|Nexo Labs|Talent Lead/);
     expect(companyMock).not.toHaveBeenCalled();
   });
@@ -798,5 +800,61 @@ describe("company dashboard sidebar metrics (stakeholder-metrics-v1 §1.2, D2, F
     await act(async () => { renderSidebar("/empresa/invitacion"); });
     expect(screen.queryByRole("button", { name: "Nueva vacante" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Vacantes" })).toBeNull();
+  });
+});
+
+// Audit M2 (design/ui-audit/README.md #7): «Métricas», «Auditoría» and the account name appeared after the navigation was
+// painted (identity, then the membership, resolve in the browser). Until both are known inside the employer frame the
+// sidebar reserves its rows with skeletons of the same height; destinations never get inserted above or between rows.
+describe("company dashboard sidebar while the session resolves", () => {
+  beforeEach(stubBrowserApis);
+
+  function renderFramed(pathname = "/empresa/equipo") {
+    pathnameMock.mockReturnValue(pathname);
+    return render(<CompanyMembershipProvider><SidebarProvider><AppSidebar /></SidebarProvider></CompanyMembershipProvider>);
+  }
+  const skeletonRows = () => document.querySelectorAll("[data-pf-nav-skeleton] [data-sidebar=menu-button]");
+  const navLinks = () => Array.from(document.querySelectorAll("[data-sidebar=content] a[data-sidebar=menu-button]")).map(link => link.textContent?.trim());
+
+  it.each([
+    ["identity is loading", () => identityMock.mockReturnValue({ status: "loading" })],
+    ["the membership is loading", () => companyMock.mockReturnValue(new Promise(() => {}))],
+  ])("shows no destination, only reserved rows, while %s", async (_case, arrange) => {
+    arrange();
+    await act(async () => { renderFramed(); });
+    expect(navLinks()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Nueva vacante" })).toBeNull();
+    // Nueva vacante + three principal rows, and the owner's five organization rows (the longest list).
+    expect(skeletonRows()).toHaveLength(9);
+    expect(document.querySelector("[data-pf-nav-skeleton]")).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector("[data-sidebar=content]")).toHaveAttribute("aria-busy", "true");
+    expect(document.querySelector("[data-pf-nav-user-skeleton]")).not.toBeNull();
+    expect(screen.queryByText("Mi cuenta")).toBeNull();
+  });
+
+  it("paints an owner's whole navigation at once when the membership arrives, Métricas and Auditoría included", async () => {
+    let resolve!: (value: unknown) => void;
+    companyMock.mockReturnValue(new Promise(done => { resolve = done; }));
+    await act(async () => { renderFramed(); });
+    expect(navLinks()).toEqual([]);
+    await act(async () => { resolve({ ...realCompany, role: "owner", canViewTalentBase: true, canViewMetrics: true }); });
+    expect(skeletonRows()).toHaveLength(0);
+    expect(document.querySelector("[data-sidebar=content]")).not.toHaveAttribute("aria-busy");
+    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Sitio de empleo", "Configuración", "Métricas", "Auditoría"]);
+    expect(screen.getByRole("button", { name: /Ana Pérez/ })).toHaveTextContent("Empresa Real");
+  });
+
+  it("paints a recruiter's shorter list in the same rows (the spare reserved rows just go)", async () => {
+    companyMock.mockResolvedValue({ ...realCompany, role: "recruiter", canViewTalentBase: true, canViewMetrics: false });
+    await act(async () => { renderFramed(); });
+    expect(skeletonRows()).toHaveLength(0);
+    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Sitio de empleo", "Configuración"]);
+  });
+
+  it("falls back to the navigation it can show when the membership read fails, instead of waiting forever", async () => {
+    companyMock.mockResolvedValue({ kind: "server_error", reference: {} });
+    await act(async () => { renderFramed(); });
+    expect(skeletonRows()).toHaveLength(0);
+    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Sitio de empleo", "Configuración"]);
   });
 });

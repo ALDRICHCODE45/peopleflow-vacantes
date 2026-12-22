@@ -77,6 +77,21 @@ it.each([
   if (link) expect(screen.getByRole("link", { name: link })).toHaveAttribute("href", "/empresa/login");
 });
 
+// Audit M3 (design/ui-audit/README.md #3): a non-member gets 403 from the API; a 404 is a section that did not load.
+it("keeps the board when a section answers 404: that section fails with retry, nobody is told they lack access", async () => {
+  actions.loadAttentionAction.mockImplementation(() => Promise.resolve({ ok: false, reason: "not_found", reference: { status: 404 } }));
+  show();
+  expect(await screen.findByRole("region", { name: "Resumen" })).toBeInTheDocument();
+  await screen.findAllByText("143");
+  expect(screen.queryByText("No tienes acceso al dashboard")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Reintentar" }).length).toBeGreaterThan(0);
+});
+it("stops the header's scope placeholder once the summary failed (it would otherwise pulse forever)", async () => {
+  actions.loadSummaryAction.mockImplementation(() => Promise.resolve({ ok: false, reason: "not_found", reference: { status: 404 } }));
+  show();
+  expect(await screen.findByText("No pudimos cargar resumen")).toBeInTheDocument();
+  expect(document.querySelector("header [data-slot=skeleton]")).toBeNull();
+});
 it("retries only the failed section", async () => {
   actions.loadPipelineAction.mockImplementationOnce(() => Promise.resolve({ ok: false, reason: "server_error", reference: {} }));
   show();

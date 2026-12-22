@@ -32,15 +32,14 @@ it("S2 derives every filter and summary exclusively from real lifecycle rows", a
  ], nextCursor: null });
  const { container } = renderPortfolio(); await screen.findByText("Sin título");
  expect(Array.from(container.querySelectorAll("[data-pf-vacancy-filter]")).map(node => node.textContent)).toEqual(["Todas4", "Borradores1", "Activas1", "Pausadas1", "Cerradas1"]);
- expect(Array.from(container.querySelectorAll("[data-pf-vacancy-metric] h3")).map(node => node.textContent)).toEqual(["1", "1", "1", "4", "1"]);
+ expect(container.querySelector("[data-pf-vacancy-summary]")).toHaveTextContent(/4 candidatos en proceso/);
 });
 it("S2 loads every summary and status filter without claiming zero or an empty portfolio", async () => {
  vi.mocked(listDraftsAction).mockReturnValue(new Promise(() => {}));
  const { container } = renderPortfolio();
- for (const metric of container.querySelectorAll("[data-pf-vacancy-metric] h3")) {
-   expect(metric.querySelector('[data-slot="skeleton"]')).not.toBeNull();
-   expect(metric).not.toHaveTextContent(/\d/);
- }
+ const summary = container.querySelector("[data-pf-vacancy-summary]");
+ expect(summary).not.toBeNull();
+ expect(summary!.querySelector('[data-slot="skeleton"]')).not.toBeNull();
  for (const filter of container.querySelectorAll("[data-pf-vacancy-filter]")) expect(filter.querySelector('[data-slot="skeleton"]')).not.toBeNull();
  expect(container.querySelector("[data-pf-vacancy-empty]")).toBeNull();
  fireEvent.click(screen.getByRole("tab", { name: "Activas" }));
@@ -53,7 +52,7 @@ it("S2 shows failure as unavailable data rather than an empty portfolio or zero 
  expect(container.querySelector("[data-pf-vacancy-empty]")).toBeNull();
  expect(container).not.toHaveTextContent("Las demás vacantes siguen disponibles");
  expect(container.querySelectorAll("[data-pf-vacancy-row]")).toHaveLength(0);
- for (const metric of container.querySelectorAll("[data-pf-vacancy-metric] h3")) expect(metric).toHaveTextContent("—");
+ expect(container.querySelector("[data-pf-vacancy-summary]")).toBeNull();
 });
 it.each([["filled", "Cubierta"], ["cancelled", "Cancelada"], ["other", "Otro"], [null, "Sin motivo registrado"]] as const)("shows list close reason %s", async (reason, label) => {
  vi.mocked(listDraftsAction).mockResolvedValue({ ok: true, items: [{ ...row, status: "closed", process: "active", candidates, close_reason: reason, close_reason_note: reason === "other" ? "Cambio de planes" : null }], nextCursor: null });
@@ -112,7 +111,7 @@ it.each([1, 4])("E3 excludes finished candidates from active summaries (%s)", as
  const finished = container.querySelector(`[data-pf-vacancy-row="${id}"]`)!;
  expect(finished).toHaveTextContent(`${total} ${total === 1 ? "candidato" : "candidatos"}`);
  expect(finished).not.toHaveTextContent(/\d en proceso/);
- expect(container.querySelector('[data-pf-vacancy-metric="in-process"] h3')).toHaveTextContent(/^2$/);
+ expect(container.querySelector("[data-pf-vacancy-summary]")).toHaveTextContent(/2 candidatos en proceso/);
 });
 it("E6 keeps real stage pairs unbroken", async () => {
  vi.mocked(listDraftsAction).mockResolvedValue({ ok: true, items: [{ ...row, status: "published", process: "active", candidates }], nextCursor: null });
@@ -170,7 +169,7 @@ it("counts drafts in Todas, metric and filter; searches draft titles", async () 
  const { container } = renderPortfolio(); await screen.findByText(row.title);
  expect(screen.getByRole("tab", { name: "Todas 2" })).toBeVisible();
  expect(screen.getByRole("tab", { name: "Borradores 2" })).toBeVisible();
- expect(container.querySelector('[data-pf-vacancy-metric="draft"]')).toHaveTextContent("2Borradores");
+ expect(screen.getByRole("tab", { name: "Borradores 2" })).toBeVisible();
  fireEvent.click(screen.getByRole("tab", { name: "Borradores 2" }));
  expect(container.querySelectorAll("[data-pf-vacancy-row]")).toHaveLength(2);
  fireEvent.change(screen.getByLabelText("Buscar vacante"), { target: { value: "disenador" } });
@@ -302,5 +301,5 @@ it("reads like the validated rows: singular count, no zero counts, «Activa» an
   expect(screen.getByText("Sin candidatos todavía")).toBeVisible();
   expect(screen.queryByText("Publicada", { selector: '[data-slot="badge"]' })).toBeNull();
   expect(screen.getAllByText("Activa", { selector: '[data-slot="badge"]' })).toHaveLength(2);
-  expect(screen.getByText("Candidatos en proceso").closest("[data-slot=card]")).toHaveTextContent("1");
+  expect(screen.getByText(/1 candidato en proceso/)).toBeVisible();
 });

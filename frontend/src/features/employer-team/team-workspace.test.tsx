@@ -282,11 +282,21 @@ it("cancel never writes; failed writes keep persistent feedback and do not claim
   expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ type: "error", reference: expect.objectContaining({ status: 403 }) }));
   expect(listTeamMembersAction).toHaveBeenCalledTimes(1);
 });
-it.each([["unauthenticated", "Tu sesión expiró"], ["not_member", "No perteneces a esta empresa"], ["server_error", "No pudimos cargar el equipo"]] as const)("renders %s failure with retry", async (reason, title) => {
+it.each([["unauthenticated", "Tu sesión expiró"], ["not_found", "No pudimos cargar el equipo"], ["server_error", "No pudimos cargar el equipo"]] as const)("renders %s failure with retry", async (reason, title) => {
   vi.mocked(listTeamMembersAction).mockResolvedValueOnce({ ok: false, reason, reference: {} });
   mount(); expect(await screen.findByText(title)).toBeInTheDocument();
   await userEvent.setup().click(screen.getByRole("button", { name: "Reintentar" }));
   expect(await screen.findByText("José Real")).toBeInTheDocument();
+});
+// Audit M3 (design/ui-audit/README.md #3): the API answers a non-member with 403, never 404, so a 404 on the read is a
+// load failure, not a statement about who the user is.
+it("never turns a 404 on the team read into «No perteneces a esta empresa»", async () => {
+  vi.mocked(listTeamMembersAction).mockResolvedValueOnce({ ok: false, reason: "not_found", reference: { status: 404 } });
+  mount();
+  expect(await screen.findByText("No pudimos cargar el equipo")).toBeInTheDocument();
+  expect(screen.queryByText(/No perteneces/u)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Configurar empresa" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
 });
 it("shows loading skeletons and a genuine empty state", async () => {
   let resolve!: (value: Awaited<ReturnType<typeof listTeamMembersAction>>) => void;
@@ -310,7 +320,7 @@ it("does not reference an absent action status from the row menu", async () => {
 });
 it("a disappeared member is not misreported as lost company membership", async () => {
   const user = userEvent.setup();
-  vi.mocked(removeTeamMemberAction).mockResolvedValue({ ok: false, reason: "not_member", reference: { status: 404 } });
+  vi.mocked(removeTeamMemberAction).mockResolvedValue({ ok: false, reason: "not_found", reference: { status: 404 } });
   vi.mocked(listTeamMembersAction).mockResolvedValue({ ok: true, members: [...members, stakeholder] });
   mount(); await screen.findByText("Jorge Treviño");
   await user.click(screen.getByRole("button", { name: "Acciones de Jorge Treviño" }));

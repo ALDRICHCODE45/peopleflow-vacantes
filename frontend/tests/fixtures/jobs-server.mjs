@@ -27,6 +27,10 @@ const visibilityState = { hidden: false };
 // completed responses. It applies only to `/jobs` data responses, never to
 // the control endpoints.
 const delayState = { ms: 0 };
+// `/__catalog-total?on=1[&empty=1]`: the unfiltered v2 catalog answers with an exact `total` like the current backend
+// (and, with `empty=1`, as an empty catalog: no items, total 0). Off by default and after `/__reset`, so the legacy
+// no-total shape the other specs rely on is unchanged (audit M7, design/ui-audit/README.md #4).
+const catalogTotalState = { on: false, empty: false };
 // `/__failure?kind=timeout` answers only after this long, beyond the app's API timeout: playwright.config.ts pins
 // PEOPLEFLOW_API_TIMEOUT_MS=2000 for the e2e Next server (the default is 8000 ms) and docs/local-production-preview.md
 // uses 1000, so the read is always aborted and the page shows its error state.
@@ -459,7 +463,16 @@ const server = createServer((request, response) => {
     hiddenJobs.clear();
     visibilityState.hidden = false;
     delayState.ms = 0;
+    catalogTotalState.on = false;
+    catalogTotalState.empty = false;
     return send(response, 200, { ok: true });
+  }
+  if (url.pathname === "/__catalog-total") {
+    const on = url.searchParams.get("on");
+    if (on !== "0" && on !== "1") return send(response, 400, { error: "on must be 0 or 1" });
+    catalogTotalState.on = on === "1";
+    catalogTotalState.empty = catalogTotalState.on && url.searchParams.get("empty") === "1";
+    return send(response, 200, { ok: true, ...catalogTotalState });
   }
   if (url.pathname === "/__failure") {
     const kind = url.searchParams.get("kind");
@@ -609,11 +622,18 @@ const server = createServer((request, response) => {
       : q === "and-proof" ? andProofPool
       : q === "currency-proof" ? [currencyProofJob]
       : [job, richDetailJob, currencyProofJob, ...reactJobs, pendingSearchJob];
-    const items = pool
+    const items = catalogTotalState.empty ? [] : pool
       .filter(item => !isHidden(item.id) && matchesPublic(item, url.searchParams))
       .sort((a, b) => publicSearchRank(b, url.searchParams) - publicSearchRank(a, url.searchParams));
-    return respond(response, 200, pagedPublic(items, url.searchParams),
-      q === "pending-search" || isContinuation(url.searchParams) ? 300 : 0);
+    const page = pagedPublic(items, url.searchParams);
+    const minimumDelay = q === "pending-search" || isContinuation(url.searchParams) ? 300 : 0;
+    if (catalogTotalState.on) {
+      // publicPayload keeps only items and next_cursor, so the total is added after it (as `q=catalogo-paginado` does).
+      const body = { ...publicPayload(page), total: { count: items.length, capped: false } };
+      const ms = Math.max(delayState.ms, minimumDelay);
+      return ms > 0 ? setTimeout(() => sendJson(response, 200, body), ms) : sendJson(response, 200, body);
+    }
+    return respond(response, 200, page, minimumDelay);
   }
   // Task 6.2 GREEN — dedicated USD currency-proof vacancy for exact title/salary
   // evidence profile. Returns only this vacancy with no next_cursor.

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PeopleFlowLogo } from "../brand/logo";
 import { ThemeToggle } from "../theme/theme-toggle";
 import { AuthHeading } from "./auth-heading";
-import { FloatingLines } from "./FloatingLines";
+import { LazyFloatingLines } from "./lazy-floating-lines";
 import styles from "./login-screen.module.css";
 import { isInvitationReturn, withCallback, withCandidateNext } from "./sign-in/return-path";
 import { AUTH_PATHS } from "./sign-in/routes";
@@ -118,7 +118,7 @@ export function LoginScreen({ variant, authControls, screen = "signIn", callback
           both themes, so the panel wordmark is always the white one, with a soft
           shadow that keeps it legible over the light fallback base. */}
       <div aria-hidden="true" data-login-visual-panel="" className={`${styles.visualPanel} ${styles.visualPanel} relative hidden overflow-hidden border-r border-border lg:block`}>
-        <FloatingLines variant={variant} />
+        <LazyFloatingLines variant={variant} />
         <div className="pointer-events-none relative z-10 p-12">
           <span className="inline-block w-fit">
             <PeopleFlowLogo tone="onDark" className="h-7 w-auto drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />

@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BriefcaseBusiness, CirclePause, ChevronDown, ExternalLink, FilePenLine, GitFork, SearchIcon, SearchX, SquareKanban, Users, CircleCheck } from "lucide-react";
+import { ChevronDown, ExternalLink, FilePenLine, GitFork, SearchIcon, SearchX, SquareKanban, Users, BriefcaseBusiness } from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenuGroup, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { StateCard } from "@/components/feedback/state-card";
 import { Input } from "@/components/ui/input";
@@ -183,13 +183,7 @@ export function VacancyPortfolio() {
     paused: drafts.items.filter(item => item.status === "paused").length,
     closed: drafts.items.filter(item => item.status === "closed").length,
   };
-  const cards = [
-    { key: "active", label: "Activas", value: counts.active, icon: BriefcaseBusiness },
-    { key: "draft", label: "Borradores", value: draftCount, icon: FilePenLine },
-    { key: "paused", label: "Pausadas", value: counts.paused, icon: CirclePause },
-    { key: "in-process", label: "Candidatos en proceso", value: drafts.items.reduce((sum, item) => sum + (item.process === "finished" ? 0 : item.candidates?.in_process ?? 0), 0), icon: Users },
-    { key: "closed", label: "Cerradas", value: counts.closed, icon: CircleCheck },
-  ] as const;
+  const candidatesInProcess = drafts.items.reduce((sum, item) => sum + (item.process === "finished" ? 0 : item.candidates?.in_process ?? 0), 0);
   const needle = normalize(query);
   const results = drafts.items.filter(draft => (status === "all" || (draft.status === "published" ? "active" : draft.status) === status) && (!needle || normalize(draft.title || "Sin título").includes(needle)));
   // Replacements nest under their original when it is on screen; otherwise they list on their own (old backend: no kind ⇒ flat list).
@@ -214,11 +208,10 @@ export function VacancyPortfolio() {
   const recoveryHref = failure?.reason === "unauthenticated" ? "/empresa/login" : failure?.reason.startsWith("company_") ? "/empresa/configuracion" : null;
   return (
     <div data-pf-vacancy-portfolio className="flex flex-col gap-5">
-      <section data-pf-vacancy-summary aria-label="Resumen de vacantes" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-        {cards.map(card => <Card key={card.key} size="sm" data-pf-vacancy-metric={card.key} className="last:col-span-2 last:xl:col-span-1">
-          <CardHeader><CardTitle><h3 className="text-[26px] font-bold tabular-nums">{noSnapshot ? drafts.pending ? <Skeleton aria-hidden="true" className="h-8 w-10" /> : <span aria-label="No disponible">—</span> : card.value}</h3></CardTitle><CardDescription className="flex items-center gap-1.5"><card.icon aria-hidden="true" className="size-3.5" />{card.label}</CardDescription></CardHeader>
-        </Card>)}
-      </section>
+      {drafts.items.length > 0 || drafts.pending ? <p data-pf-vacancy-summary aria-label="Resumen de vacantes" className="min-h-6 text-sm text-muted-foreground tabular-nums">
+        {noSnapshot ? drafts.pending ? <span aria-hidden="true" data-slot="skeleton" className="inline-block h-4 w-48 animate-pulse rounded-2xl bg-muted align-middle" /> : null
+          : <><Users aria-hidden="true" className="mr-1.5 inline-block size-3.5 align-[-0.1875rem]" />{candidatesInProcess === 1 ? "1 candidato en proceso" : `${candidatesInProcess.toLocaleString("es-MX")} candidatos en proceso`}</>}
+      </p> : null}
       <Tabs value={status} onValueChange={value => setStatus(value as StatusFilter)} className="gap-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex flex-col gap-1.5">

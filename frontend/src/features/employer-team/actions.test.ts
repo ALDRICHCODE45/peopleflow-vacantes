@@ -52,7 +52,7 @@ it("rejects an unrecognized member response instead of rendering it", async () =
   fetchMock.mockResolvedValue(Response.json({ members: [{ ...members[0], role: "admin" }] }));
   expect(await listTeamMembersAction()).toMatchObject({ ok: false, reason: "unrecognized_response" });
 });
-it.each([[401, "unauthenticated"], [404, "not_member"], [403, "forbidden"], [500, "server_error"]])("classifies HTTP %s for reads and writes", async (status, reason) => {
+it.each([[401, "unauthenticated"], [404, "not_found"], [403, "forbidden"], [500, "server_error"]])("classifies HTTP %s for reads and writes", async (status, reason) => {
   fetchMock.mockImplementation(() => Promise.resolve(Response.json({ error: "private", code: "internal_error" }, { status: Number(status) })));
   for (const call of [listTeamMembersAction, () => changeTeamRoleAction(members[1].id, "owner"), () => removeTeamMemberAction(members[1].id)]) {
     const result = await call();

@@ -3,8 +3,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-vi.mock("@/components/auth/FloatingLines", () => ({
-  FloatingLines: ({ variant }: { variant: string }) => <div data-floating-lines-host="" data-floating-lines-variant={variant} />,
+vi.mock("@/components/auth/lazy-floating-lines", () => ({
+  LazyFloatingLines: ({ variant }: { variant: string }) => <div data-floating-lines-host="" data-floating-lines-variant={variant} />,
 }));
 vi.mock("@/components/auth/forgot-password/ForgotPasswordForm", () => ({
   ForgotPasswordForm: ({ audience }: { audience: string }) => <form data-testid="forgot-password-form" data-audience={audience} />,

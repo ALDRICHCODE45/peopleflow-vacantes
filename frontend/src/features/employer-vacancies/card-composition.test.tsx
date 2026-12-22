@@ -16,18 +16,20 @@ vi.mock("@/features/jobs/drafts/pipeline/delivery-actions", () => ({ loadDraftDe
 vi.mock("@/features/jobs/drafts/pipeline/publication-actions", () => ({ loadDraftPublicationAction: vi.fn(), publishDraftAction: vi.fn() }));
 afterEach(cleanup);
 
-it.each([
-  ["team", <TeamWorkspace key="team" members={[]} />, "data-pf-team-metric", 4],
-  ["vacancies", <VacancyPortfolio key="vacancies" />, "data-pf-vacancy-metric", 5],
-] as const)("composes %s metrics with title headings and supporting labels", (_name, view, attribute, count) => {
-  const { container } = render(view);
-  const cards = container.querySelectorAll(`[${attribute}]`);
-  expect(cards).toHaveLength(count);
+it("composes team metrics with title headings and supporting labels", () => {
+  const { container } = render(<TeamWorkspace members={[]} />);
+  const cards = container.querySelectorAll("[data-pf-team-metric]");
+  expect(cards).toHaveLength(4);
   for (const card of cards) {
     expect(card).toHaveAttribute("data-slot", "card");
     expect(card.querySelector(':scope > [data-slot="card-header"] > [data-slot="card-title"] h3')).not.toBeNull();
     expect(card.querySelector(':scope > [data-slot="card-header"] > [data-slot="card-description"]')).not.toBeNull();
   }
+});
+
+it("vacancy portfolio uses a summary line instead of metric cards", () => {
+  const { container } = render(<VacancyPortfolio />);
+  expect(container.querySelectorAll("[data-pf-vacancy-metric]")).toHaveLength(0);
 });
 
 it("composes current careers vacancy cards with a title, area, conditions and closing date", () => {

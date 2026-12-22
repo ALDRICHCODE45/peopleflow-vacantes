@@ -51,12 +51,14 @@ export function DashboardWorkspace() {
   const recent = useDashboardSection(() => loadRecentAction(), NOW, true);
   const origin = useDashboardSection(() => loadOriginAction(window), key, true);
   const drill = drillFor(window);
+  // Only what the API says about the session or the role replaces the board: a 404 (`not_found`) is a section that did not
+  // load and keeps its own failure with «Reintentar»; a non-member gets 403 from the API (audit M3, README #3).
   const blocking = [summary, attention, pipeline, vacancies, recent, origin].map(section => section.failure)
-    .find((failure): failure is MetricsFailure => failure !== null && ["unauthenticated", "forbidden", "not_found"].includes(failure.reason));
+    .find((failure): failure is MetricsFailure => failure !== null && ["unauthenticated", "forbidden"].includes(failure.reason));
   const empty = summary.status === "ready" && attention.status === "ready" && pipeline.status === "ready" && firstVisit(summary.data, attention.data, pipeline.data);
 
   return <div className="flex min-w-0 flex-col gap-10">
-    <DashboardHeader greeting={greeting(now)} name={name} header={summary.data} window={window} now={now} onWindow={(next: DashboardWindow) => update(next)} />
+    <DashboardHeader greeting={greeting(now)} name={name} header={summary.data} failed={summary.status === "failed"} window={window} now={now} onWindow={(next: DashboardWindow) => update(next)} />
     {blocking ? <AccessCard failure={blocking} />
       : empty ? <FirstVisit own={summary.data?.scope === "own_vacancies"} />
         : <>
