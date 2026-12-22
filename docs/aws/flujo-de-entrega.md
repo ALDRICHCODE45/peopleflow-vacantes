@@ -82,7 +82,7 @@ alineado con la versión menor de RDS de staging (motor `16` con actualizaciones
 
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
-| `e2e.yml` | Push a `main`; PR con label `e2e`; manual | Playwright con el mock de Cognito (~20+ min, timeout 45). **Informativo** hasta corregir las fallas conocidas de `vacantes.spec`. Sube el reporte si falla. Está fuera de `ci.yml` a propósito (T14). |
+| `e2e.yml` | Push a `main`; PR con label `e2e`; manual | Playwright con el mock de Cognito, dividido en 5 partes en paralelo (timeout de 45 min cada una). **Informativo** hasta corregir las fallas conocidas de `vacantes.spec`. Sube el reporte de cada parte que falla o se corta. Está fuera de `ci.yml` a propósito (T14). |
 | `infra.yml` | PR o push a `main` que toque `infra/**` | `terraform fmt -check`, `init -backend=false` + `validate` de `bootstrap` y `envs/staging`, `tflint`. Sin credenciales de AWS. |
 
 ### Tests inestables (flaky) en CI
