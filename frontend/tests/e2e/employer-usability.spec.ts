@@ -119,6 +119,8 @@ test("sidebar: an owner's navigation is painted once, complete, in the rows rese
     if (reserved) expect(reserved.rows, "reserved rows land where the real rows do").toEqual(painted.at(-1)!.rows);
     expect(frames.some(frame => frame.account.includes("Mi cuenta"))).toBe(false);
   }
+  // A prefetch still being fetched here would fail the next test with "route.fetch: Test ended".
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 /** The choices of a segmented control that leave its frame, its card or the screen, or whose text does not fit. */
