@@ -64,7 +64,7 @@ describe("page shell (same as the talent base)", () => {
     const description = within(header).getByText("Quién hizo qué en tu empresa, cuándo y desde dónde. Los registros no se pueden editar.");
     expect(description).toHaveClass("max-w-2xl");
     expect(description).not.toHaveClass("max-w-prose");
-    const summary = within(header).getByText(/hora de la Ciudad de México/).closest("p") as HTMLElement;
+    const summary = within(header).getByText(/hora de la Ciudad de México/).closest("[data-audit-summary]") as HTMLElement;
     expect(summary).toHaveTextContent("597 eventos · hora de la Ciudad de México");
     expect(within(summary).getByText("597").tagName).toBe("STRONG");
     expect(summary).not.toHaveTextContent(/desde el/);
@@ -80,6 +80,8 @@ describe("page shell (same as the talent base)", () => {
     const header = container.querySelector("[data-audit-header]") as HTMLElement;
     expect(header.querySelector("[data-audit-summary]")).toHaveClass("min-h-5");
     expect(header.querySelector("[data-audit-summary] [data-slot=skeleton]")).not.toBeNull();
+    // The skeleton is a div: inside a paragraph it is invalid HTML and breaks hydration.
+    expect(header.querySelector("p [data-slot=skeleton]")).toBeNull();
     await act(async () => { pending.resolve({ ok: true, data: auditPage([auditEvent()], { total: 3 }) }); });
     await screen.findByRole("table");
     expect(header.querySelector("[data-audit-summary]")).toHaveTextContent("3 eventos con estos filtros · hora de la Ciudad de México");
