@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor } from "@/components/ui/combobox";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { CONTRACT_TYPE_OPTIONS, PROFESSIONAL_AREA_OPTIONS, SENIORITY_OPTIONS, WORK_MODE_OPTIONS, WORK_SCHEDULE_OPTIONS } from "@/features/jobs/drafts/ui/draft-labels";
 import { publicJobConditions } from "@/features/jobs/components/public-job-facts";
@@ -72,15 +72,12 @@ function JobResults({ jobs, cards }: { jobs: PublicJobItem[]; cards: boolean }) 
   // The divider is the item's own border: a separator can't be a child of role=list (axe aria-required-children).
   return <ItemGroup className="gap-0">{jobs.map(job => <div key={job.id} role="listitem" className="border-b border-border last:border-b-0"><JobEntry job={job} cards={false} /></div>)}</ItemGroup>;
 }
-/** Official multiple combobox composition; labels come from the loaded public projection. */
+/** Labels come from the loaded public projection. */
 function Dimension({ label, help, options, values, onChange }: { label: string; help?: string; options: Option[]; values: string[]; onChange: (values: string[]) => void }) {
   const id = useId();
-  const anchor = useComboboxAnchor();
-  const selected = useMemo(() => options.filter(option => values.includes(option.value)), [options, values]);
-  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><Combobox multiple items={options} value={selected} onValueChange={items => onChange(items.map(item => item.value))} itemToStringLabel={item => item.label} itemToStringValue={item => item.value} isItemEqualToValue={(item, value) => item.value === value.value}>
-    <ComboboxChips ref={anchor} className="min-h-10"><ComboboxValue>{selected.map(item => <ComboboxChip key={item.value} aria-label={`Quitar filtro ${label}: ${item.label}`}>{item.label}</ComboboxChip>)}</ComboboxValue><ComboboxChipsInput id={id} aria-label={label} aria-describedby={help ? `${id}-help` : undefined} placeholder="Todas las opciones" /></ComboboxChips>
-    <ComboboxContent anchor={anchor}><ComboboxEmpty>No se encontraron opciones.</ComboboxEmpty><ComboboxList>{(item: Option) => <ComboboxItem key={item.value} value={item}>{item.label}</ComboboxItem>}</ComboboxList></ComboboxContent>
-  </Combobox>{help && <FieldDescription id={`${id}-help`}>{help}</FieldDescription>}</Field>;
+  return <Field><FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <MultiSelect id={id} label={label} options={options} value={values} onChange={onChange} describedBy={help ? `${id}-help` : undefined} />
+    {help && <FieldDescription id={`${id}-help`}>{help}</FieldDescription>}</Field>;
 }
 export function CompanyJobs({ jobs, variant = "list" }: { jobs: PublicJobItem[]; variant?: "list" | "cards" | "by_area" }) {
   const [local, setLocal] = useState(emptyFilters);

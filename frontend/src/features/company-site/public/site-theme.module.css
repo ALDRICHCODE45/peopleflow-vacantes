@@ -112,7 +112,7 @@
   --muted: var(--background);
   --site-field-border: var(--foreground);
 }
-.site :is([data-slot="sheet-content"], [data-slot="combobox-content"], [data-slot="popover-content"]) :is([data-slot="combobox-chips"], [data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *), [data-slot="textarea"]:not([data-slot="input-group"] *)) {
+.site :is([data-slot="sheet-content"], [data-slot="combobox-content"], [data-slot="popover-content"]) :is([data-slot="combobox-chips"], [data-slot="combobox-trigger"]:not([data-popup-open]), [data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *), [data-slot="textarea"]:not([data-slot="input-group"] *)) {
   border-color: var(--site-field-border);
 }
 /* Bare focusables need an outline, but primitives (including their inner

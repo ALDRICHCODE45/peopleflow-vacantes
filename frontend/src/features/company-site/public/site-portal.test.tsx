@@ -25,6 +25,7 @@ it("gives overlay field wrappers a visible opaque boundary even when input and p
   expect(overlay).toContain("--site-field-border: var(--foreground)");
   expect(css).toContain('border-color: var(--site-field-border)');
   expect(css).toContain('[data-slot="combobox-chips"]');
+  expect(css).toContain('[data-slot="combobox-trigger"]:not([data-popup-open])');
   expect(css).toContain('[data-slot="input-group"]');
 });
 it("keeps overlay field boundaries above 3:1 and text at AA in both themes", () => {

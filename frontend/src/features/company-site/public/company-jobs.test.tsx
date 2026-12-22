@@ -59,14 +59,14 @@ it("hides empty dimensions and labels location explicitly, not Estado", () => {
   render(<CompanyJobs jobs={[jobs[2]]} />);
   fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
   const panel = screen.getByRole("dialog");
-  expect(within(panel).getByRole("combobox", { name: "Modalidad" })).toBeEnabled();
-  for (const label of ["Área", "Ubicación", "Jornada", "Tipo de contrato", "Estado"]) expect(within(panel).queryByRole("combobox", { name: label })).toBeNull();
+  expect(within(panel).getByRole("button", { name: "Modalidad" })).toBeEnabled();
+  for (const label of ["Área", "Ubicación", "Jornada", "Tipo de contrato", "Estado"]) expect(within(panel).queryByRole("button", { name: label })).toBeNull();
 });
 it("shows all six dimensions, location help, live count, active value count and clearing", () => {
   render(<CompanyJobs jobs={jobs} />);
   fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
   const panel = screen.getByRole("dialog");
-  for (const name of ["Área", "Modalidad", "Ubicación", "Jornada", "Tipo de contrato", "Nivel"]) expect(within(panel).getByRole("combobox", { name })).toBeEnabled();
+  for (const name of ["Área", "Modalidad", "Ubicación", "Jornada", "Tipo de contrato", "Nivel"]) expect(within(panel).getByRole("button", { name })).toBeEnabled();
   expect(within(panel).getByText("Estado donde se ubica la vacante.")).toBeVisible();
   fireEvent.click(within(panel).getByRole("option", { name: "Ingeniería" }));
   fireEvent.click(within(panel).getByRole("option", { name: "Tiempo completo" }));
