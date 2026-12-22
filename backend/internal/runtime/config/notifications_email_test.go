@@ -469,8 +469,15 @@ func TestUnsubscribeKeyRedactedUnderEveryVerb(t *testing.T) {
 		}
 	}
 	var logged bytes.Buffer
-	slog.New(slog.NewJSONHandler(&logged, nil)).Info("k", "key", key, "ptr", &key, "keys", keys, "cfg", cfg)
-	slog.New(slog.NewTextHandler(&logged, nil)).Info("k", "key", key, "ptr", &key, "keys", keys, "cfg", cfg)
+	// Without the record time: its digits can contain "161" by chance.
+	noTime := &slog.HandlerOptions{ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+		if len(groups) == 0 && a.Key == slog.TimeKey {
+			return slog.Attr{}
+		}
+		return a
+	}}
+	slog.New(slog.NewJSONHandler(&logged, noTime)).Info("k", "key", key, "ptr", &key, "keys", keys, "cfg", cfg)
+	slog.New(slog.NewTextHandler(&logged, noTime)).Info("k", "key", key, "ptr", &key, "keys", keys, "cfg", cfg)
 	asJSON, err := json.Marshal(map[string]any{"key": key, "keys": keys, "cfg": cfg})
 	if err != nil {
 		t.Fatal(err)
