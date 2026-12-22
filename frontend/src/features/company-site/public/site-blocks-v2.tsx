@@ -113,7 +113,7 @@ function HeroLoop({ block, company, jobs, jobsHref, secondaryHref }: HeroProps) 
     : animated ? <Button type="button" variant="outline" className="ms-auto min-h-10 bg-transparent" onClick={() => setPaused(value => !value)}>{paused ? <Play aria-hidden="true" data-icon="inline-start" /> : <Pause aria-hidden="true" data-icon="inline-start" />}{paused ? "Reanudar fondo animado" : "Pausar fondo animado"}</Button> : null;
   return <DarkPanel marker="hero-background_loop" className="flex min-h-[30rem] flex-col justify-between gap-10 px-6 py-10 sm:px-12 sm:py-14 lg:min-h-[36rem]" media={media}>
     <div className={cn("my-auto flex flex-col gap-6", centered ? "mx-auto max-w-3xl items-center text-center" : "max-w-3xl")}>
-      <p className="w-fit rounded-full border border-border px-4 py-1.5 text-xs font-medium tracking-widest uppercase">{heroEyebrow(company.name, block.content.eyebrow)}</p>
+      <p className="w-fit rounded-3xl border border-border px-4 py-1.5 text-xs font-medium tracking-widest uppercase">{heroEyebrow(company.name, block.content.eyebrow)}</p>
       <HeroTitle block={block} />
       {block.content.subtitle && <p className="max-w-[48ch] text-base leading-relaxed text-pretty sm:text-lg">{block.content.subtitle}</p>}
       <HeroActions block={block} jobsHref={jobsHref} secondaryHref={secondaryHref} centered={centered} dark />
