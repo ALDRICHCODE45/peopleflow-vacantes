@@ -180,6 +180,7 @@ other block (missing strings → `null`, missing lists → `[]`).
 | key | rule | absent / blank means |
 | --- | --- | --- |
 | `images` | 0–3 non-null media refs (kind `gallery`); `null` → `[]` | `[]` |
+| `eyebrow` | string ≤ 60 or `null`; blank → `null`; absent stays absent | shown as «{company} · {eyebrow}» above the title; only the company name when empty |
 | `primary_label` | string ≤ 24 or `null`; blank → `null` | presentation falls back to «Ver vacantes» |
 | `secondary_label` | string ≤ 24 or `null`; blank → `null` | presentation falls back to «Conoce la empresa» |
 | `secondary_visible` | boolean (`null` is `invalid`) | `true` |
@@ -252,6 +253,7 @@ YouTube id `^[A-Za-z0-9_-]{11}$`, Vimeo id `^\d{1,12}$`. Anything else → `inva
 | unknown key in `style` | `p.style.<key>` | `unknown_key` |
 | `overlay` or `image` non-null while `background ≠ "image"` | `p.style.overlay` / `p.style.image` | `not_allowed` |
 | `style.image` malformed / not this company's `cover` media | `p.style.image.media_id` / `p.style.image` | `invalid` |
+| hero eyebrow over 60 / not a string | `p.content.eyebrow` | `too_long` / `invalid` |
 | hero label over 24 / not a string | `p.content.primary_label` (or `secondary_label`) | `too_long` / `invalid` |
 | `secondary_visible` not a boolean | `p.content.secondary_visible` | `invalid` |
 | `secondary_target` malformed, unknown or the hero itself | `p.content.secondary_target` | `invalid` |
