@@ -185,7 +185,7 @@ export function SettingsWorkspace() {
               <a
                 href={`#${section.id}`}
                 data-pf-settings-nav-link={section.id}
-                className="flex min-h-10 min-w-0 items-center gap-2 rounded-2xl px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:pf-focus-outline"
+                className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:pf-focus-outline"
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 truncate">{section.heading}</span>

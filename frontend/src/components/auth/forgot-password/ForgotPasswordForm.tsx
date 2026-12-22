@@ -36,7 +36,7 @@ import {
   type RecoverAlertKind,
 } from "./copy";
 
-const FIELD_CLASS = "h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
+const FIELD_CLASS = "h-12 w-full rounded-lg border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
 const CTA_CLASS = `${styles.cta} ${styles.cta} h-12 w-full gap-2.5 text-[15px] font-semibold aria-disabled:cursor-progress aria-disabled:opacity-75`;
 
 type Step = "request" | "reset";

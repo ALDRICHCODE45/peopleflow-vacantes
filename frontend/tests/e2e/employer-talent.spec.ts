@@ -305,7 +305,7 @@ test("search, facets, chips and reset compose with the same-application rule", a
   const seen = trackRequests(page);
   await page.setViewportSize(DESKTOP);
   await page.goto(ROUTE);
-  await expect(page.getByRole("heading", { level: 1, name: "Base de talento", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Candidatos de mi organización", exact: true })).toBeVisible();
   await expect(page.locator("[data-pf-talento-workspace]")).toBeVisible();
   await expect(rows(page)).toHaveCount(10);
 
@@ -1142,7 +1142,7 @@ test("talent route stays visible, overflow-clean and axe-clean at both widths @a
       await page.setViewportSize(viewport);
       await page.goto(ROUTE);
       const headingVisible = await page
-        .getByRole("heading", { level: 1, name: "Base de talento", exact: true })
+        .getByRole("heading", { level: 1, name: "Candidatos de mi organización", exact: true })
         .isVisible();
       const workspaceVisible = await page.locator("[data-pf-talento-workspace]").isVisible();
       if (!headingVisible || !workspaceVisible) failures.push(`${caseLabel} not visible`);

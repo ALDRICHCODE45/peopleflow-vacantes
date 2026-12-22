@@ -23,10 +23,11 @@ export function useReportDraftPageState(state: DraftPageState) {
   useEffect(() => { report?.(state); }, [report, state]);
 }
 
-/** «Editar borrador» only for a draft; a published vacancy (or one still loading) reads «Editar vacante». */
+/** «Editar borrador» only for a draft; a published vacancy (or one still loading) reads «Editar vacante».
+    The loaded editor brings its own `h1`; until then (loading, errors) this title is the page heading. */
 export function DraftPageHeader() {
   const state = useContext(Current);
-  return <SiteHeader title={state === "draft" ? "Editar borrador" : "Editar vacante"} parent={{ label: "Vacantes", href: "/empresa/vacantes" }} />;
+  return <SiteHeader title={state === "draft" ? "Editar borrador" : "Editar vacante"} heading={state === "unknown"} parent={{ label: "Vacantes", href: "/empresa/vacantes" }} />;
 }
 
 /** The pipeline columns are set up while it is a draft; a published vacancy configures them from its own Configuración tab. */

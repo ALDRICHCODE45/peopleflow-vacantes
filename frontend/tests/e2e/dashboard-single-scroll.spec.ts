@@ -54,12 +54,13 @@ async function signInOwner(page: Page, request: APIRequestContext) {
   await page.waitForURL("**/empresa/dashboard**");
 }
 
-/** How far the page itself can scroll, as loaded and with a long list ending in hidden text; and the region's own scroll. */
+/** How far the page itself can scroll, as loaded (down and sideways) and with a long list ending in hidden text; and the region's own scroll. */
 const measure = (page: Page, slot: string) => page.evaluate(name => {
   const region = document.querySelector<HTMLElement>(`[data-slot="${name}"]`);
   if (!region) return null;
   const pageScroll = () => document.documentElement.scrollHeight - document.documentElement.clientHeight;
   const loaded = pageScroll();
+  const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   const list = document.createElement("div");
   list.style.cssText = "flex: none; height: 3000px; display: flex; align-items: flex-end";
   list.innerHTML = '<span class="sr-only">Ir a la página siguiente</span>';
@@ -68,7 +69,7 @@ const measure = (page: Page, slot: string) => page.evaluate(name => {
   region.scrollTop = region.scrollHeight;
   const reachesEnd = region.scrollTop > 0 && Math.abs(list.getBoundingClientRect().bottom - region.getBoundingClientRect().bottom) <= 1;
   list.remove();
-  return { loaded, long, reachesEnd };
+  return { loaded, long, sideways, reachesEnd };
 }, slot);
 
 async function expectSingleScroll(page: Page, routes: string[], slot: string) {
@@ -83,7 +84,7 @@ async function expectSingleScroll(page: Page, routes: string[], slot: string) {
       found[`${new URL(page.url()).pathname} ${viewport.width}`] = await measure(page, slot);
     }
   }
-  const single = { loaded: 0, long: 0, reachesEnd: true };
+  const single = { loaded: 0, long: 0, sideways: 0, reachesEnd: true };
   expect(found).toEqual(Object.fromEntries(routes.flatMap(route => [[`${route} 1440`, single], [`${route} 768`, single]])));
 }
 

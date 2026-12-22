@@ -109,10 +109,10 @@ describe("/empresa/vacantes/borradores/nuevo employer route", () => {
 
     const header = document.querySelector("header");
     expect(header).not.toBeNull();
-    expect(within(header!).getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(within(header!).getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Nuevo borrador",
-    );
+    // The editor owns the only `h1`; the bar keeps the route title as the current crumb.
+    expect(within(header!).queryByRole("heading")).toBeNull();
+    expect(within(header!).getByText("Nuevo borrador")).toHaveAttribute("aria-current", "page");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(
       within(header!).getByRole("button", { name: /toggle sidebar/i }),
     ).toBeInTheDocument();

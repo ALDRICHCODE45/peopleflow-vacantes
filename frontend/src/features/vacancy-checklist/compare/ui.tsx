@@ -49,8 +49,10 @@ export function ComparisonPage({ jobId, ids }: { jobId: string; ids: string }) {
   }, [jobId, ids, attempt]);
   const back = `/empresa/vacantes/${jobId}/pipeline`;
   const data = state.kind === "ready" ? state.data : null;
+  // Only the report brings its own `h1`; loading, errors and empty states rely on the header's.
+  const reported = data !== null && data.model.groups.length > 0 && data.model.invalidIds.length === 0 && data.model.candidates.length >= 2 && data.model.candidates.length <= 5;
   return <div className="flex min-w-0 flex-col gap-4">
-    <SiteHeader title={data ? `${data.title} · Comparar` : "Comparar"} parent={{ label: "Pipeline", href: back }} />
+    <SiteHeader title={data ? `${data.title} · Comparar` : "Comparar"} heading={!reported} parent={{ label: "Pipeline", href: back }} />
     <DashboardPageContent width="screen-2xl" className="min-w-0 gap-5">
       {state.kind === "loading" ? <ComparisonSkeleton count={new Set(ids.split(",")).size} />
         : state.kind === "failed" ? <StateCard icon={CircleAlert} tone="error" title={state.reason === "unauthenticated" ? "Tu sesión expiró" : state.reason === "forbidden" ? "No tienes permiso para comparar" : "No pudimos cargar la comparación"} description="Tus datos no cambiaron. Vuelve a intentar o regresa al pipeline."
@@ -59,7 +61,7 @@ export function ComparisonPage({ jobId, ids }: { jobId: string; ids: string }) {
         : data && data.model.invalidIds.length > 0 ? <StateCard icon={Users} tone="empty" title="No encontramos todos los candidatos" description="Uno o más candidatos no están en el pipeline de esta vacante. Vuelve al tablero y selecciona de nuevo." primaryAction={{ label: "Volver al pipeline", href: back }} />
         : data && (data.model.candidates.length < 2 || data.model.candidates.length > 5) ? <StateCard icon={Users} tone="empty" title="Elige entre 2 y 5 candidatos" description="Selecciona al menos dos candidatos distintos en el pipeline para compararlos lado a lado." primaryAction={{ label: "Volver al pipeline", href: back }} />
         : data && <ComparisonReport {...data} />}
-      {data && data.model.groups.length > 0 && data.model.invalidIds.length === 0 && data.model.candidates.length >= 2 && data.model.candidates.length <= 5 && <Link href={back} data-comparison-controls className={buttonVariants({ variant: "ghost", className: "min-h-10 self-start" })}><ArrowLeft aria-hidden="true" data-icon="inline-start" />Volver al pipeline</Link>}
+      {reported && <Link href={back} data-comparison-controls className={buttonVariants({ variant: "ghost", className: "min-h-10 self-start" })}><ArrowLeft aria-hidden="true" data-icon="inline-start" />Volver al pipeline</Link>}
     </DashboardPageContent>
   </div>;
 }

@@ -22,9 +22,9 @@ import styles from "../login-screen.module.css";
 import { navigateTo } from "../sign-in/navigate";
 import { COMPANY_FIELD_ERRORS, COMPANY_STEP_ALERTS, COMPANY_STEP_COPY as COPY, type CompanyStepAlertKind } from "./copy";
 
-const FIELD_CLASS = "h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
+const FIELD_CLASS = "h-12 w-full rounded-lg border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
 /** FIELD_CLASS on the combobox box: same height, border, radius and type as the other auth fields (48 px ≥ 44 on phone). */
-const COMBOBOX_FIELD_CLASS = "h-12 rounded-2xl border-border bg-background [&_input]:h-full [&_input]:px-4 [&_input]:text-[15px] [&_input]:text-foreground [&_input]:placeholder:text-muted-foreground/70";
+const COMBOBOX_FIELD_CLASS = "h-12 rounded-lg border-border bg-background [&_input]:h-full [&_input]:px-4 [&_input]:text-[15px] [&_input]:text-foreground [&_input]:placeholder:text-muted-foreground/70";
 const DASHBOARD = "/empresa/dashboard";
 const LOGIN = `/empresa/login?callbackUrl=${encodeURIComponent(EMPLOYER_COMPANY_STEP)}`;
 const LOGOUT = "/api/auth/cognito/logout";

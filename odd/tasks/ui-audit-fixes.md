@@ -121,3 +121,10 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   app-wide outline, 59 files); `fix/employer-usability` holds #3–#5, #7–#9 and the audit date choices and markup.
   Items #16–#25 are slice 2. Dashboard, team and audit log were only seen locally in their error state (the fixture API
   has no data for them): check them on staging after the merge.
+- **L24** (user, 2026-12-22) T8 slice 1 merged (#55, #56). Slice 2 decisions, chosen from options: the career-site eyebrow
+  «{Empresa} · Tu próximo capítulo» → «Que cada empresa escriba el suyo» (new editor field, needs backend work, so its own
+  delivery); #23 marketing mocks → «Al final, en un PR aparte».
+- **L25** (parent) #21 is already done (compact card). Slice 2 order: (a) `feat/ui-polish-primitives` #17, #18, #22, #24;
+  (b) #16; (c) #19, #20, #25; (d) the career-site phrase; (e) #23. Each one is validated on the local server before its PR.
+- **L26 (user, 2026-12-22, verbatim):** «Me voy a ir a dormir, que te puedo dejar haciendo?? estaba pensando en que te quedaras haciendo una exploracion a profundidad de la ui de todo el sistema, mejorar la ux/ui, microanimaciones, con patrones de ux modernos, considerar edge cases, en fin, todo lo que se te ocurra que eleve el nivel de la interfaz del sistema actual.. que dices?» Overnight scope: explore every area, rank by impact, implement what needs no product decision in local commits of about 400 lines. No push, PR or deploy; L30 validation by the user stays required.
+- **L27 (user, 2026-12-22, verbatim):** «Por cierto, antes de irme a dormir quisiera decirte algo que no me gusta nada dentro del sistema, los multi selects, en especial los que se encuentran dentro de /vacantes para filtrar por estado o por cualquier cosa que permita multi selects, me parecen muy feos esteticamente.. considero que estaria muy bien mejorarlos tanto ahi como en todo el sistema, me sigues??» First overnight item: one shared multi-select design for /vacantes and every other multi-select, in its own local branch; the user validates it in the morning.

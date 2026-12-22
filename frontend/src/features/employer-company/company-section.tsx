@@ -88,10 +88,10 @@ function CompanyStrip({ company, role, industryLabel, onAdopt }: { company: Comp
   const status = STATUS[company.status];
   return (
     <section aria-label="Tu empresa">
-      <Card className="grid grid-cols-2 items-start gap-x-6 gap-y-4 py-4 max-md:px-4 md:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
-        <div className="col-span-2 flex min-w-0 items-center gap-3 md:contents">
-          <CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="list" shape="auto" className="text-[15px] md:self-center" />
-          <div className="flex min-w-0 flex-col items-start gap-1 md:self-center">
+      <Card className="grid grid-cols-2 items-start gap-x-6 gap-y-4 py-4 max-md:px-4 xl:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
+        <div className="col-span-2 flex min-w-0 items-center gap-3 xl:contents">
+          <CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="list" shape="auto" className="text-[15px] xl:self-center" />
+          <div className="flex min-w-0 flex-col items-start gap-1 xl:self-center">
             <h2 className="font-heading text-lg leading-6 font-semibold [overflow-wrap:anywhere]">{company.name}</h2>
             <Badge variant={status.variant} dot>{status.label}</Badge>
           </div>
@@ -99,8 +99,8 @@ function CompanyStrip({ company, role, industryLabel, onAdopt }: { company: Comp
         <dl className="contents">
           <Fact icon={Fingerprint} label="RFC">{company.rfc}</Fact>
           <Fact icon={UsersRound} label="Tu rol">{ROLE_LABEL[role]}</Fact>
-          <Fact icon={Factory} label="Industria" className="col-span-2 md:col-span-1">{industryLabel}</Fact>
-          <Fact icon={MapPin} label="Ubicación" className="col-span-2 md:col-span-1">
+          <Fact icon={Factory} label="Industria" className="col-span-2 xl:col-span-1">{industryLabel}</Fact>
+          <Fact icon={MapPin} label="Ubicación" className="col-span-2 xl:col-span-1">
             <span className={company.location ? undefined : "font-normal text-muted-foreground"}>{company.location?.label ?? "Sin ubicación"}</span>
             {role === "owner" && <CompanyLocationDialog company={company} onAdopt={onAdopt} />}
           </Fact>
@@ -116,13 +116,13 @@ function SettingsSkeleton() {
     <li key={key} className="flex items-center gap-3.5 px-4 py-3.5 md:px-5">
       <Skeleton className="size-10 rounded-[14px]" />
       <div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-3 w-3/5" /></div>
-      <Skeleton className="h-10 w-24 rounded-2xl" />
+      <Skeleton className="h-10 w-24 rounded-lg" />
     </li>
   );
   return (
     <div aria-busy="true" className="flex flex-col gap-6">
       <span role="status" className="sr-only">Cargando empresa</span>
-      <Card aria-hidden="true" className="grid grid-cols-2 items-center gap-x-6 gap-y-4 py-4 max-md:px-4 md:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
+      <Card aria-hidden="true" className="grid grid-cols-2 items-center gap-x-6 gap-y-4 py-4 max-md:px-4 xl:grid-cols-[auto_minmax(9rem,.9fr)_9.5rem_5.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)] md:px-6">
         <Skeleton className="size-12 rounded-xl" />
         <div className="flex flex-col gap-1.5"><Skeleton className="h-5 w-36" /><Skeleton className="h-5 w-14" /></div>
         {[0, 1, 2, 3].map(key => <div key={key} className="flex flex-col gap-1.5"><Skeleton className="h-3 w-12" /><Skeleton className="h-4 w-4/5" /></div>)}
