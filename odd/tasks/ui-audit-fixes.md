@@ -115,3 +115,9 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **L21** (parent) #8 decision, pending the user's dev-server check: the tabs already carry every count by status, so the five
   cards become one line at every width with the only number the tabs lack, candidates in process. #9: measure first, then
   defer the auth «FloatingLines» effect as the board already does with its rays; no numeric budget was requested.
+- **L22** (user) On the `:3300` dev server, asked about the #8 summary line: «Si, me sirve. esta bien, me gusta el resultado».
+  L21's #8 decision is final.
+- **L23** (parent) T8 slice 1 boundary: two PRs to main, each green alone and mergeable in any order. `fix/focus-outline` holds #6 (one
+  app-wide outline, 59 files); `fix/employer-usability` holds #3–#5, #7–#9 and the audit date choices and markup.
+  Items #16–#25 are slice 2. Dashboard, team and audit log were only seen locally in their error state (the fixture API
+  has no data for them): check them on staging after the merge.
