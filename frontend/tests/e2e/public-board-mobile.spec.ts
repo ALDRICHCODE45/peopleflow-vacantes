@@ -97,7 +97,7 @@ async function expectFiltersVisible(page: Page, label: string) {
   expect(await page.locator('form[role="search"]').evaluate(node => Math.round(node.getBoundingClientRect().height)), `${label} capsule`).toBeGreaterThanOrEqual(48);
   await expect(chips(page), label).toBeVisible();
   await expect(chips(page).getByRole("button"), label).toHaveText(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);
-  expect(await chips(page).evaluate(node => Math.round(node.getBoundingClientRect().height)), `${label} chips`).toBeGreaterThanOrEqual(44);
+  expect(await chips(page).getByRole("button").evaluateAll(nodes => Math.min(...nodes.map(node => Math.round(node.getBoundingClientRect().height)))), `${label} chips`).toBeGreaterThanOrEqual(44);
 }
 
 /** Visible count texts on the page above the results («76 vacantes», «0 vacantes con tu búsqueda»…), the sr-only status aside. */
@@ -120,7 +120,7 @@ test("S13 first screen: compact header, eyebrow 36 px under it, two-line 34 px d
         root: getComputedStyle(document.documentElement).fontSize, header: box("[data-pf-board-header]"), capsule: box("[data-pf-board-capsule]"), h1: box("#jobs-title"),
         h1Size: getComputedStyle(h1).fontSize, h1Leading: getComputedStyle(h1).lineHeight, eyebrow: rectOf(eyebrow), subtitle: rectOf(subtitle), subtitleSize: getComputedStyle(subtitle).fontSize,
         h1Lines: Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight)), form: box('form[role="search"]'),
-        chips: box('[aria-label="Filtros rápidos"]'), count: box("[data-jobs-count-line]"), first: box('ul[aria-label="Listado de vacantes"] > li'), rays: box("[data-board-rays]"),
+        chips: box('[aria-label="Filtros rápidos"]'), chipHeights: [...document.querySelectorAll('[aria-label="Filtros rápidos"] button')].map(node => Math.round(node.getBoundingClientRect().height)), count: box("[data-jobs-count-line]"), first: box('ul[aria-label="Listado de vacantes"] > li'), rays: box("[data-board-rays]"),
         // Visible count texts above the list («76 vacantes», «76 vacantes con tu búsqueda», «Página 1 de 4 · Mostrando…»).
         visibleCounts: [...document.querySelectorAll("main p, main span, main h2")].filter(node => {
           const list = document.querySelector('ul[aria-label="Listado de vacantes"]')!;
@@ -151,7 +151,9 @@ test("S13 first screen: compact header, eyebrow 36 px under it, two-line 34 px d
       expect(m.h1Size).toBe("34px");
       expect(m.h1Lines).toBe(2);
       expect(m.form!.height).toBe(48);
-      expect(m.chips!.height).toBe(44);
+      // The row is 4 px taller on each side than its 44 px chips, so their focus ring is not clipped (audit #6).
+      expect(new Set(m.chipHeights)).toEqual(new Set([44]));
+      expect(m.chips!.height).toBe(52);
       expect(m.first!.top, `${label} first result`).toBeGreaterThanOrEqual(380);
       expect(m.first!.top, `${label} first result`).toBeLessThanOrEqual(470);
       // The rays are the top's backdrop: full behind the header, dissolving behind the title and the search (S12, eased
