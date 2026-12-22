@@ -110,6 +110,33 @@ it("saves from any section and routes invalid values to the first field", async 
   fireEvent.click(nav("Preguntas de filtro")); fireEvent.click(save());
   await waitFor(() => expect(saveDraftV2Action).toHaveBeenCalledOnce());
 });
+// Audit A3 (design/ui-audit/README.md #5, WCAG 2.4.11): the sticky save bar never covers the field that has focus.
+it("scrolls a focused field out from under the sticky save bar, and leaves visible fields and the bar's own buttons alone", () => {
+  const { container } = render(<LocalDraftForm />);
+  const footer = container.querySelector<HTMLElement>("[data-pf-draft-save-bar]")!;
+  const title = screen.getByRole("textbox", { name: "Título" });
+  const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 390, width: 390, x: 0, y: top, toJSON() {} }) as DOMRect;
+  vi.spyOn(footer, "getBoundingClientRect").mockReturnValue(rect(704, 124));
+  const scroll = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+  try {
+    // The bar reserves its own height below every field, so «nearest» lands the field above it.
+    expect(container.querySelector("form")!.style.getPropertyValue("--pf-draft-bar-space")).not.toBe("");
+    const covered = vi.spyOn(title, "getBoundingClientRect").mockReturnValue(rect(774, 40));
+    act(() => title.focus());
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.instances[0]).toBe(title);
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+    title.blur(); scroll.mockClear();
+    covered.mockReturnValue(rect(400, 40));
+    act(() => title.focus());
+    expect(scroll).not.toHaveBeenCalled();
+    act(() => within(footer).getByRole("button", { name: "Guardar borrador" }).focus());
+    expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
+});
 it("keeps explicit save status and publish controls in the sticky bar", async () => {
   const { container } = render(<LocalDraftForm />);
   const footer = container.querySelector('[data-pf-draft-save-bar]')!;
@@ -118,7 +145,7 @@ it("keeps explicit save status and publish controls in the sticky bar", async ()
   const card = footer.querySelector('[data-slot="card"]')!;
   expect(card).toHaveClass("rounded-xl", "bg-card/95", "backdrop-blur", "ring-1", "ring-foreground/10", "shadow-sm");
   expect(card.querySelector('[data-slot="card-content"] [data-pf-action-bar]')).not.toBeNull();
-  expect(footer.querySelector('[data-pf-draft-save-actions]')).toHaveClass("flex-row", "w-full"); // compact on phones: the two actions share one row
+  expect(footer.querySelector('[data-pf-draft-save-actions]')).toHaveClass("flex-row", "flex-wrap", "w-full"); // compact on phones: the two actions share one row, and wrap when large text does not fit (360 px at 115 %)
   expect(container.querySelector('[data-pf-local-draft-notice]')).toBeNull();
   expect(footer).toHaveTextContent("Sin guardado automático");
   fireEvent.change(screen.getByRole("textbox", { name: "Título" }), { target: { value: "Backend" } });

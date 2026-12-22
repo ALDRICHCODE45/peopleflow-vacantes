@@ -109,6 +109,7 @@ import { useReportDraftPageState } from "./draft-page-chrome";
 import { loadDraftPublicationAction } from "../pipeline/publication-actions";
 import type { ScreeningQuestionV2 } from "../screening-v2/model";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
+import { useFocusClearOfSaveBar } from "./use-focus-clear-of-save-bar";
 
 /**
  * Complete local private-draft editor over the accepted 17-field model, shown
@@ -437,6 +438,8 @@ export function LocalDraftForm({
   const [serverMissing, setServerMissing] = React.useState<readonly string[] | null>(null);
   const [publishNotice, setPublishNotice] = React.useState(false);
   const formRef = React.useRef<HTMLFormElement>(null);
+  const saveBarRef = React.useRef<HTMLElement>(null);
+  useFocusClearOfSaveBar(formRef, saveBarRef);
   const readiness = editorReadiness(state, serverMissing);
   const publicationRequired = editorPublicationRequirements(state);
   const savedResultId = draftSave.result?.ok ? draftSave.result.draftId : undefined;
@@ -627,7 +630,7 @@ export function LocalDraftForm({
         <p className="max-w-prose">{LOCAL_ONLY_NOTICE}</p>
       </div>}
 
-      <form ref={formRef} noValidate aria-describedby="draft-publication-footnote" onSubmit={handleValidate} className="flex flex-col gap-6">
+      <form ref={formRef} noValidate aria-describedby="draft-publication-footnote" onSubmit={handleValidate} className="flex flex-col gap-6 [&_*]:scroll-mb-(--pf-draft-bar-space)">
         <DraftEditorShell state={state} published={published} publication={publication} process={initialLifecycle?.process} step={step} onStep={goToStep} readiness={readiness} stepInvalid={stepInvalid} actions={publishedActions}>
 
         <TabsContent value={0} keepMounted
@@ -966,7 +969,7 @@ export function LocalDraftForm({
         </div>
         <p id="draft-publication-footnote" className="mt-5 text-center text-sm text-muted-foreground"><span className="text-primary">*</span> Necesario para publicar, no para guardar tu borrador.</p>
         </DraftEditorShell>
-        <footer data-pf-draft-save-bar="" className="sticky bottom-4 z-20 w-full pb-[env(safe-area-inset-bottom)]">
+        <footer ref={saveBarRef} data-pf-draft-save-bar="" className="sticky bottom-4 z-20 w-full pb-[env(safe-area-inset-bottom)]">
           {/* A standalone action surface, like the toolbar Card in §13.12: no redundant heading or footer. */}
           <Card size="sm" className="rounded-xl bg-card/95 backdrop-blur ring-1 ring-foreground/10 shadow-sm">
           <CardContent className="[&>[data-pf-action-bar]]:flex-wrap [&_[data-pf-action-bar-actions]]:w-full sm:[&_[data-pf-action-bar-actions]]:w-auto">
@@ -977,7 +980,7 @@ export function LocalDraftForm({
           </div>}>
             <FieldError id="draft-model-error">{errors.model}</FieldError>
             {validated !== null && <p role="status" className="flex items-center gap-2 text-sm text-status-success"><CheckCircle2Icon aria-hidden="true" className="size-4" />{VALIDATION_SUCCESS}</p>}
-            <div data-pf-draft-save-actions="" className="flex w-full flex-row gap-2 max-sm:[&>*]:flex-1">
+            <div data-pf-draft-save-actions="" className="flex w-full flex-row flex-wrap gap-2 max-sm:[&>*]:flex-1">
               {isV2 ? <Button type="submit" variant={published === true ? "default" : "outline"} className="min-h-10" disabled={draftSave.pending} aria-busy={draftSave.pending} aria-describedby={draftSave.result ? "draft-save-status" : undefined}>
                 {draftSave.pending && <Spinner data-icon="inline-start" aria-hidden="true" />}
                 {draftSave.pending ? "Guardando…" : draftSave.saved ? "Guardar cambios" : "Guardar borrador"}
