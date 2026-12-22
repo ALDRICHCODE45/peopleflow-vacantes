@@ -17,6 +17,13 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **S6 Compact desktop vacancy card** (L1, L2): ~180 px with title, company, location · modality, salary, 3 skills, date and
   «Ver vacante»; description only on the detail. Design on canvas first, user validates on the dev server.
 - **S7 Usability fixes from the audit**: #3–#9 and #16–#25 of design/ui-audit/README.md, each validated visually.
+- **S9 Company phrase on the career site** (L31): «Que cada empresa escriba el suyo». A new optional hero text, `eyebrow`
+  (plain text, at most 60 characters, trimmed like the hero title), edited in the hero form of the career-site editor.
+  Written: «{Empresa} · {frase}». Empty, null or absent: only «{Empresa}», no separator. The fixed «Tu próximo capítulo»
+  disappears from all four hero renderers. The eyebrow keeps its look (uppercase, approved exception to #16) and a long
+  name plus a long phrase wraps without overflow at 360 px. Sites already saved or published without the field stay valid
+  for reading, editing and publishing. The backend must accept the field before the frontend sends it, and a frontend that
+  gets no `eyebrow`, or gets null, must not fail.
 
 ## Tasks
 
@@ -30,6 +37,7 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 | T6 | Compact desktop card (canvas → dev → PR) | S6 | | |
 | T7 | «Racha» redesign proposal | S5 | | |
 | T8 | Usability fixes | S7 | | |
+| T10 | Company phrase on the career site (backend, then editor and public page) | S9 | worker | |
 
 ## Log
 
@@ -138,3 +146,5 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   Pending from the user: validation, and whether application answers may stay in the tab's `sessionStorage`.
 - **L29 (user, 2026-12-22, verbatim, after trying `preview/overnight` on `:3300`):** «completamente, los multi selects son mucho mejores ahora, me gustan mucho. muy muy pero muy bien lo demas de igual forma, algo tan sencillo como los radious bien organizados y bien pensados cambia la ui mucho.» The visual result of the overnight branches is approved. The recovery of an application after the session expires was not part of this check (the local server has no application endpoints).
 - **L30 (user, 2026-12-22)** Application answers when the session expires: chose «Sí, guardarlas en la pestaña (recomendado)» (tab `sessionStorage`; removed on submit, sign-out or closing the tab). `fix/application-answers` may go to a PR.
+- **L31 (user, 2026-12-22, ask)** Career-site phrase. No phrase yet: «Solo el nombre de la empresa (recomendado)». With a
+  phrase: «Nombre · frase (recomendado)». Also approved: splitting the GitHub browser tests into parts in their own small PR.
