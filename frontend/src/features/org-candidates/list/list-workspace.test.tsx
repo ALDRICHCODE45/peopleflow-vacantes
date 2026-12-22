@@ -234,6 +234,8 @@ it("explains the owner's restriction without a retry when the talent base is res
  vi.mocked(listCandidatesAction).mockResolvedValue({ ok: false, reason: "forbidden", reference: { status: 403, code: "talent_base_restricted" } });
  render(<OrgCandidatesWorkspace />);
  expect(await screen.findByRole("heading", { name: "Base de talento restringida" })).toBeVisible();
+ // The summary band is gone here, so the page still needs its own h1 (the top bar no longer renders one).
+ expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
  expect(screen.getByText("El owner limitó el acceso a la Base de talento. Sigues viendo a los candidatos de tus vacantes desde su tablero.")).toBeVisible();
  expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
  expect(screen.queryByText("No pudimos cargar los candidatos")).toBeNull();

@@ -350,8 +350,9 @@ describe("company dashboard sidebar navigation", () => {
     renderSidebar();
 
     const cta = screen.getByRole("button", { name: "Nueva vacante" });
-    expect(cta.className).toContain("bg-primary");
-    expect(cta.className).toContain("text-primary-foreground");
+    // Solid violet is reserved for the page's own primary action.
+    expect(cta.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+    expect(cta.className).toContain("border-border");
     expect(cta.className).toContain("min-w-8");
 
     expect(screen.queryByText("Quick Create")).toBeNull();

@@ -154,6 +154,14 @@ describe("company dashboard header route context", () => {
     expect(within(document.querySelector("header")!).getByRole("heading", { level: 1 })).toHaveTextContent("Dashboard");
   });
 
+  it("with heading={false} keeps the title as the current crumb, not as a heading", () => {
+    renderHeaderWith({ title: "Base de talento", heading: false });
+
+    const header = document.querySelector("header")!;
+    expect(within(header).queryByRole("heading")).toBeNull();
+    expect(within(header).getByText("Base de talento")).toHaveAttribute("aria-current", "page");
+  });
+
   it("accepts a route title", () => {
     renderHeaderWith({ title: "Equipo" });
 

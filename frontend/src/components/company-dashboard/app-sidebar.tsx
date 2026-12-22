@@ -312,7 +312,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <SidebarMenuButton
                     type="submit"
                     tooltip="Nueva vacante"
-                    className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+                    className="min-w-8 border border-border bg-background font-medium duration-200 ease-linear [&_svg]:text-primary-text"
                   >
                     <IconCirclePlusFilled />
                     <span className="group-data-[collapsible=icon]:sr-only">Nueva vacante</span>

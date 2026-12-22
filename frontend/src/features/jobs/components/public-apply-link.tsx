@@ -44,7 +44,7 @@ export function PublicApplyBarGate({ jobId, children }: { jobId: string; childre
 
 function RecruiterApplySlot({ jobId, placement }: { jobId: string; placement: Placement }) {
   const ownership = useVacancyOwnership(jobId, "vacancy");
-  if (ownership.status === "pending" || ownership.status === "unknown") return <Skeleton data-testid="apply-slot-pending" aria-hidden="true" className="h-12 w-full rounded-2xl" />;
+  if (ownership.status === "pending" || ownership.status === "unknown") return <Skeleton data-testid="apply-slot-pending" aria-hidden="true" className="h-12 w-full rounded-lg" />;
   if (ownership.status === "owner") return <Link href={vacancyPipelineHref(jobId)} className={buttonVariants({ className: "h-12 w-full" })}><UsersIcon aria-hidden="true" data-icon="inline-start" />Ver postulantes</Link>;
   return placement === "bar" ? null : <CompanySessionNotice jobId={jobId} />;
 }

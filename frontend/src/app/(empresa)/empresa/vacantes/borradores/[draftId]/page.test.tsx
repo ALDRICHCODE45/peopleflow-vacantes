@@ -9,7 +9,7 @@ import Page, { dynamic } from "./page";
 vi.mock("@/features/jobs/drafts/reopen/load", () => ({loadDraftForEditAction:vi.fn()}));
 vi.mock("@/features/jobs/drafts/reopen/draft-edit-loader", () => ({DraftEditLoader:vi.fn(() => <div data-testid="draft-loader" />)}));
 vi.mock("next/navigation", () => ({notFound:vi.fn(() => {throw new Error("NEXT_NOT_FOUND");})}));
-vi.mock("@/components/company-dashboard/site-header", () => ({SiteHeader:({title,parent}:{title:string;parent:{label:string;href:string}}) => <header><h1>{title}</h1><a href={parent.href}>{parent.label}</a></header>}));
+vi.mock("@/components/company-dashboard/site-header", () => ({SiteHeader:({title,parent,heading=true}:{title:string;heading?:boolean;parent:{label:string;href:string}}) => <header>{heading ? <h1>{title}</h1> : <p aria-current="page">{title}</p>}<a href={parent.href}>{parent.label}</a></header>}));
 const id = "123e4567-e89b-42d3-a456-426614174000";
 beforeEach(() => {vi.clearAllMocks();});
 afterEach(cleanup);
@@ -26,7 +26,9 @@ it("awaits params, renders a generic header and delegates loading without fetchi
 it.each([["draft","Editar borrador",true],["vacancy","Editar vacante",false]] as const)("follows what the editor loaded: %s reads «%s» (columns link: %s)", async (state,title,columns) => {
   vi.mocked(DraftEditLoader).mockImplementationOnce(() => { useReportDraftPageState(state); return <div data-testid="draft-loader" />; });
   render(await Page({params:Promise.resolve({draftId:id})}));
-  expect(await screen.findByRole("heading",{level:1})).toHaveTextContent(title);
+  // The loaded editor owns the page `h1`, so the bar keeps the title only as the current crumb.
+  expect(await screen.findByText(title)).toHaveAttribute("aria-current","page");
+  expect(screen.queryByRole("heading",{level:1})).not.toBeInTheDocument();
   const link = screen.queryByRole("link", {name:"Configurar columnas"});
   if (columns) { expect(link).toHaveAttribute("href", `/empresa/vacantes/${id}/configuracion/columnas`); expect(link!.compareDocumentPosition(screen.getByTestId("draft-loader")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); }
   else expect(link).not.toBeInTheDocument();

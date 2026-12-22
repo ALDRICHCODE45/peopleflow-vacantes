@@ -72,7 +72,7 @@ export function VacancyConfigShell({ draftId, children, teamEnabled = false }: {
           {result === null ? (
             <section aria-label="Configuración de la vacante" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
               <span role="status" className="sr-only">Cargando configuración</span>
-              <div aria-hidden="true" className="min-w-0 lg:self-start"><ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-1">{modules.map(module => <li key={module.slug} className="flex min-h-10 min-w-0 items-start gap-2 rounded-2xl px-3 py-3"><Skeleton className="mt-0.5 size-4 shrink-0" /><span className="flex min-w-0 flex-1 flex-col gap-1"><Skeleton className="h-5 w-32 max-w-full" /><Skeleton className="h-8 w-full" /></span></li>)}</ul></div>
+              <div aria-hidden="true" className="min-w-0 lg:self-start"><ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-1">{modules.map(module => <li key={module.slug} className="flex min-h-10 min-w-0 items-start gap-2 rounded-lg px-3 py-3"><Skeleton className="mt-0.5 size-4 shrink-0" /><span className="flex min-w-0 flex-1 flex-col gap-1"><Skeleton className="h-5 w-32 max-w-full" /><Skeleton className="h-8 w-full" /></span></li>)}</ul></div>
               <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">{teamEnabled && pathname?.endsWith("/equipo") ? <TeamSkeleton /> : pathname?.endsWith("/psicometria") ? <ProfileSkeleton /> : pathname?.endsWith("/checklist") ? <ChecklistSkeleton /> : pathname?.endsWith("/entrega") ? <DeliverySkeleton /> : pathname?.endsWith("/solicitud") ? <ManagementSkeleton /> : <PipelineEditorSkeleton />}</div>
             </section>
           ) : (
@@ -83,7 +83,7 @@ export function VacancyConfigShell({ draftId, children, teamEnabled = false }: {
                     const href = `/empresa/vacantes/${draftId}/configuracion/${slug}`;
                     const active = pathname === href;
                     return <li key={slug} className="min-w-0">
-                      <Link href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-10 min-w-0 items-start gap-2 rounded-2xl px-3 py-3 text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:pf-focus-outline", active ? "bg-card text-foreground shadow-sm ring-1 ring-primary/40" : "text-muted-foreground")}>
+                      <Link href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-10 min-w-0 items-start gap-2 rounded-lg px-3 py-3 text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:pf-focus-outline", active ? "bg-card text-foreground shadow-sm ring-1 ring-primary/40" : "text-muted-foreground")}>
                         <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                         <span className="flex min-w-0 flex-col gap-1"><span className="font-medium">{title}</span><span className="text-xs text-muted-foreground">{description}</span></span>
                       </Link>

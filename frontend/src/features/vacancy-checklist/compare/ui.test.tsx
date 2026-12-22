@@ -8,7 +8,7 @@ vi.mock("@/features/employer-company/actions", () => ({ loadCompanyStateAction: 
 vi.mock("@/features/pipeline-movement/actions", () => ({ loadBoardAction: mocks.board }));
 vi.mock("../actions", () => ({ loadChecklistAction: mocks.checklist, loadChecklistMarksAction: mocks.marks }));
 vi.mock("@/features/jobs/drafts/reopen/load", () => ({ loadDraftForEditAction: mocks.draft }));
-vi.mock("@/components/company-dashboard/site-header", () => ({ SiteHeader: ({ title, parent }: { title: string; parent: { label: string } }) => <header>{parent.label} / {title}</header> }));
+vi.mock("@/components/company-dashboard/site-header", () => ({ SiteHeader: ({ title, parent, heading = true }: { title: string; parent: { label: string }; heading?: boolean }) => <header>{parent.label} / {title}{heading && <h1>{title}</h1>}</header> }));
 const ids = `${item.id},${id(15)}`;
 const criteria = [{ id: id(30), label: "SQL", importance: "required", kind: "skill", params: { name: "SQL" } }];
 beforeEach(() => {
@@ -20,6 +20,17 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 describe("comparison page", () => {
+ it("has one h1: the report's when it loads, the header's while there is no report", async () => {
+  const view = render(<ComparisonPage jobId={id(90)} ids={ids} />);
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  expect(await screen.findByRole("heading", { level: 1, name: "Comparar candidatos" })).toBeTruthy();
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  view.unmount();
+  mocks.checklist.mockResolvedValue({ ok: true, data: { version: "1", criteria: [], reminder_stage_ids: [] } });
+  render(<ComparisonPage jobId={id(90)} ids={ids} />);
+  expect(await screen.findByText("Todavía no hay criterios")).toBeTruthy();
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+ });
  it("sizes the criteria table from CSS variables so a 390 px phone shows candidate columns, not just the criterion", async () => {
   render(<ComparisonPage jobId={id(90)} ids={ids} />);
   const table = (await screen.findAllByRole("table"))[0];

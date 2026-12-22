@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
-      <SiteHeader title="Base de talento" />
+      <SiteHeader title="Base de talento" heading={false} />
       <div className="@container/main flex flex-1 flex-col">
         <OrgCandidatesPage />
       </div>

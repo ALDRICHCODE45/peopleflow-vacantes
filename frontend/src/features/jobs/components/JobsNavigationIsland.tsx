@@ -217,7 +217,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
             <Button type="submit" className={cn("min-h-12 px-6 max-lg:hidden", BRAND_FOCUS)}><SearchIcon aria-hidden="true" data-icon="inline-start" />Buscar</Button>
           </form>
           {/* On phones only once the bar sticks: at rest «Filtros» is the first chip below. */}
-          <SheetTrigger aria-label={filtersLabel(sheetCount)} onClick={() => setSheetSection(null)} render={<Button type="button" variant="outline" className={cn("min-h-11 shrink-0 gap-1.5 rounded-2xl px-3.5 lg:hidden", !searchStuck && "max-md:hidden", sheetCount > 0 && "border-brand-selected-edge bg-brand-wash font-semibold text-brand-selected-foreground", BRAND_FOCUS)} />}>
+          <SheetTrigger aria-label={filtersLabel(sheetCount)} onClick={() => setSheetSection(null)} render={<Button type="button" variant="outline" className={cn("min-h-11 shrink-0 gap-1.5 px-3.5 lg:hidden", !searchStuck && "max-md:hidden", sheetCount > 0 && "border-brand-selected-edge bg-brand-wash font-semibold text-brand-selected-foreground", BRAND_FOCUS)} />}>
             <SlidersHorizontalIcon aria-hidden="true" className="size-4 text-brand-accent" />Filtros
             {sheetCount > 0 && <span aria-hidden="true" className={COUNT_PILL}>{sheetCount}</span>}
           </SheetTrigger>

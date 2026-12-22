@@ -22,6 +22,7 @@ export default function Page() {
     <>
       <SiteHeader
         title="Nuevo borrador"
+        heading={false}
         parent={{ label: "Vacantes", href: "/empresa/vacantes" }}
       />
       <div className="@container/main flex flex-1 flex-col">

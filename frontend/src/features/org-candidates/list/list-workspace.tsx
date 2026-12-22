@@ -77,6 +77,7 @@ export function OrgCandidatesWorkspace({ onOpenCandidate, updatedCandidate }: { 
  </div> : undefined;
  // The owner restricted the base: nothing here can succeed, so the whole page explains it once, without a retry.
  if (failure && isTalentBaseRestricted(failure.reference)) return <DashboardPageContent width="screen-2xl" className="min-w-0 gap-5 md:gap-6">
+  <h1 className="sr-only">Candidatos de mi organización</h1>
   <StateCard icon={Lock} tone="forbidden" title={TALENT_BASE_RESTRICTED.title} description={TALENT_BASE_RESTRICTED.description} primaryAction={{ label: "Ir a mis vacantes", href: "/empresa/vacantes" }} />
  </DashboardPageContent>;
  return <DashboardPageContent width="screen-2xl" className="min-w-0 gap-5 md:gap-6">

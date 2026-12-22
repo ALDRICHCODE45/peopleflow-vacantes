@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathnameMock() }));
 
 // The organization list and its sheet own their transport and tests; the route only mounts them.
 vi.mock("@/features/org-candidates/org-candidates-page", () => ({
-  OrgCandidatesPage: () => <section data-pf-org-candidates=""><h2>Candidatos de mi organización</h2></section>,
+  OrgCandidatesPage: () => <section data-pf-org-candidates=""><h1>Candidatos de mi organización</h1></section>,
 }));
 
 import { EmployerShell } from "@/components/company-dashboard/employer-shell";
@@ -101,10 +101,8 @@ describe("/empresa/talento employer route", () => {
 
     const header = document.querySelector("header") as HTMLElement;
     expect(header).not.toBeNull();
-    expect(within(header).getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Base de talento",
-    );
+    expect(within(header).queryByRole("heading")).toBeNull();
+    expect(within(header).getByText("Base de talento")).toHaveAttribute("aria-current", "page");
     expect(
       within(header).getByRole("button", { name: /toggle sidebar/i }),
     ).toBeInTheDocument();
@@ -114,18 +112,18 @@ describe("/empresa/talento employer route", () => {
     expect(header.querySelector("[aria-label='Ruta de navegación']")).toBeNull();
   });
 
-  it("names the organization candidates with a real H2 under the single H1", () => {
+  it("names the organization candidates with the single H1 of the page", () => {
     render(<Page />);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 2, name: "Candidatos de mi organización" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Candidatos de mi organización" })).toBeVisible();
     expect(document.querySelectorAll("[data-pf-org-candidates]")).toHaveLength(1);
   });
 });
 
 describe("/empresa/talento composition boundary", () => {
   it("mounts the shared header, the page-content wrapper and the workspace", () => {
-    expect(pageSource).toContain('<SiteHeader title="Base de talento" />');
+    expect(pageSource).toContain('<SiteHeader title="Base de talento" heading={false} />');
     expect(pageSource).toContain("<OrgCandidatesPage />");
     expect(pageSource).not.toMatch(/employer-talent|TALENT_PEOPLE|prototype/u);
   });

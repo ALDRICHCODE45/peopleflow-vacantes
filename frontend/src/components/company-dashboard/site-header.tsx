@@ -30,16 +30,22 @@ export type SiteHeaderParent = {
  * `title={null}` (distinct from omitting it, which keeps «Dashboard») drops the
  * heading and the crumb's trailing separator: the vacancy frame owns the page
  * `h1` in its identity row and the bar keeps only menu, back crumb and theme.
+ *
+ * `heading={false}` keeps the title visible as the current crumb but not as a
+ * heading, for routes whose content already renders the page `h1`.
  */
 export function SiteHeader({
   title = "Dashboard",
   parent,
   status,
+  heading = true,
 }: {
   title?: string | null
   parent?: SiteHeaderParent
   status?: React.ReactNode
+  heading?: boolean
 }) {
+  const Title = heading ? "h1" : "p"
   return (
     // From md the bar is pinned to the top of the shell's card (its containing block is the
     // positioned inset, not the scroll area), so it never scrolls with the content.
@@ -77,13 +83,13 @@ export function SiteHeader({
           </nav>
         ) : null}
         {title !== null ? (
-          <h1
-            aria-current={parent ? "page" : undefined}
+          <Title
+            aria-current={parent || !heading ? "page" : undefined}
             title={title}
             className="truncate text-base font-medium max-sm:line-clamp-2 max-sm:min-w-0 max-sm:text-sm max-sm:leading-tight max-sm:whitespace-normal"
           >
             {title}
-          </h1>
+          </Title>
         ) : null}
         {status ? (
           <span className="flex shrink-0 items-center gap-1">{status}</span>
