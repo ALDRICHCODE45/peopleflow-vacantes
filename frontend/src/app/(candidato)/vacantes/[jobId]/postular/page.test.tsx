@@ -73,7 +73,7 @@ vi.mock("../../../../../lib/env/server", () => ({
   },
 }));
 
-afterEach(() => {
+afterEach(() => { window.sessionStorage.clear(); 
   cleanup();
   vi.unstubAllGlobals();
 });

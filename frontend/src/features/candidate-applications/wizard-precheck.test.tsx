@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.mocked(submitApplicationAction).mockResolvedValue({ ok: true, data: submitted });
   vi.mocked(loadApplicationsAction).mockResolvedValue(none);
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { window.sessionStorage.clear(); cleanup(); vi.unstubAllGlobals(); });
 
 it.each([
   ["submitted", "Enviada"],
