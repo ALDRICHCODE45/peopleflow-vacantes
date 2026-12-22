@@ -138,8 +138,8 @@ describe("S11 chips row", () => {
     setup({}, { count: 0, capped: false });
     expect(within(chips()).getAllByRole("button").map(button => button.textContent?.trim())).toEqual(["Filtros", "Presencial", "Híbrido", "Remoto", "Ubicación", "Salario"]);
     expect(screen.getByLabelText("Buscar vacantes")).toBeInTheDocument();
-    // The empty card already says «Aún no hay vacantes»: no count line on phones, no sort.
-    expect(classes(document.querySelector("[data-jobs-count-line]")!)).toContain("max-md:hidden");
+    // The empty card already says «Aún no hay vacantes»: no count line (at any width below lg since audit #4), no sort.
+    expect(classes(document.querySelector("[data-jobs-count-line]")!)).toContain("hidden");
     expect(screen.queryByRole("button", { name: "Ordenar vacantes" })).toBeNull();
   });
   it("S13: no results for a search keeps the chips and one «0 vacantes» line", () => {

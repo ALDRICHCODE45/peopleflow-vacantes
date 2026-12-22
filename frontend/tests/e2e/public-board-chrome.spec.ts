@@ -398,6 +398,36 @@ async function hideFixtureCatalog(request: import("@playwright/test").APIRequest
   return ids;
 }
 
+// Audit M7 / P7 (design/ui-audit/README.md #4): «con tu búsqueda» only when there is a query or a filter; an empty catalog
+// nobody searched shows no count at all (the empty card says it). The fixture's /__catalog-total sends the backend's total.
+test("hero count: «N vacantes publicadas» without a search, «con tu búsqueda» with one, nothing for an empty catalog", async ({ page, request }) => {
+  test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__catalog-total");
+  const hero = page.locator("[data-jobs-total]").locator("..");
+  try {
+    expect((await request.get(`${FIXTURE_API}/__catalog-total?on=1`)).status()).toBe(200);
+    for (const viewport of [DESKTOP, { width: 768, height: 1024 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/vacantes");
+      await expect(hero).toHaveText(/^\d+ vacantes publicadas$/u);
+      await page.goto("/vacantes?q=react");
+      await expect(hero).toHaveText(/^\d+ vacantes? con tu búsqueda$/u);
+      await page.goto("/vacantes?work_mode=remote");
+      await expect(hero).toHaveText(/^\d+ vacantes? con tu búsqueda$/u);
+    }
+    expect((await request.get(`${FIXTURE_API}/__catalog-total?on=1&empty=1`)).status()).toBe(200);
+    for (const viewport of [DESKTOP, { width: 768, height: 1024 }, PHONE]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/vacantes");
+      await expect(page.getByRole("heading", { name: /Todavía no hay vacantes publicadas|Aún no hay vacantes/u })).toBeVisible();
+      await expect(page.getByText(/con tu búsqueda/u)).toHaveCount(0);
+      await expect(page.locator("[data-jobs-total]")).toHaveCount(0);
+      await expect(page.locator("[data-jobs-count-line]")).toBeHidden();
+    }
+  } finally {
+    await request.get(`${FIXTURE_API}/__catalog-total?on=0`);
+  }
+});
+
 test("empty board: «Ir al inicio» and the outlined «Deja tu CV» (1440); «Deja tu CV» first on phones (390, S11)", async ({ page, request }) => {
   test.skip(!ARM_FIXTURE, "Needs the fixture stack's /__visibility");
   // Hide every published vacancy of the fixture catalog, then restore them.

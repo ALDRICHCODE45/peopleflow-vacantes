@@ -100,9 +100,9 @@ async function expectFiltersVisible(page: Page, label: string) {
   expect(await chips(page).evaluate(node => Math.round(node.getBoundingClientRect().height)), `${label} chips`).toBeGreaterThanOrEqual(44);
 }
 
-/** Visible count texts on the page above the results («76 vacantes», «0 vacantes con tu búsqueda»…), the sr-only status aside. */
+/** Visible count texts on the page above the results («76 vacantes», «0 vacantes con tu búsqueda», «76 vacantes publicadas»…), the sr-only status aside. */
 const visibleCountTexts = (page: Page) => page.evaluate(() => [...document.querySelectorAll("main p, main span, main h2")]
-  .filter(node => /^(\d+\+? vacantes?( con tu búsqueda)?|Página \d+ de \d+.*)$/u.test(node.textContent!.trim()) && node.checkVisibility() && node.getBoundingClientRect().width > 1 && !node.closest(".sr-only"))
+  .filter(node => /^(\d+\+? vacantes?( con tu búsqueda| publicadas?)?|Página \d+ de \d+.*)$/u.test(node.textContent!.trim()) && node.checkVisibility() && node.getBoundingClientRect().width > 1 && !node.closest(".sr-only"))
   .map(node => node.textContent!.trim()));
 
 test("S13 first screen: compact header, eyebrow 36 px under it, two-line 34 px display h1, subtitle, 48 px capsule, 44 px chips, one count (first result reported, 380–470 at 390×844)", async ({ browser }) => {
@@ -124,7 +124,7 @@ test("S13 first screen: compact header, eyebrow 36 px under it, two-line 34 px d
         // Visible count texts above the list («76 vacantes», «76 vacantes con tu búsqueda», «Página 1 de 4 · Mostrando…»).
         visibleCounts: [...document.querySelectorAll("main p, main span, main h2")].filter(node => {
           const list = document.querySelector('ul[aria-label="Listado de vacantes"]')!;
-          return /^(\d+\+? vacantes?( con tu búsqueda)?|Página \d+ de \d+.*)$/u.test(node.textContent!.trim()) && node.checkVisibility() && node.getBoundingClientRect().width > 1
+          return /^(\d+\+? vacantes?( con tu búsqueda| publicadas?)?|Página \d+ de \d+.*)$/u.test(node.textContent!.trim()) && node.checkVisibility() && node.getBoundingClientRect().width > 1
             && !node.closest(".sr-only") && Boolean(node.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
         }).map(node => node.textContent!.trim()),
       };

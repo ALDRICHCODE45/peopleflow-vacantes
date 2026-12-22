@@ -293,7 +293,37 @@ describe("pending state and the persistent status", () => {
   it("shows the total as the header's large count", () => {
     setup();
     expect(document.querySelector("[data-jobs-total]")).toHaveTextContent("37");
-    expect(screen.getAllByText("vacantes con tu búsqueda").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("vacantes publicadas").length).toBeGreaterThan(0);
+  });
+});
+
+// Audit M7 / P7 (design/ui-audit/README.md #4): «con tu búsqueda» only when there is one (a query or a filter).
+describe("hero count wording", () => {
+  const heroCount = () => document.querySelector("[data-jobs-total]")?.parentElement ?? null;
+  const show = (query: JobsQuery, count: number, capped = false) =>
+    render(<JobsNavigationIsland routeKey={buildJobsUrl(query)} query={query} total={{ count, capped }}><ul aria-label="Listado de vacantes" /></JobsNavigationIsland>);
+  it.each([
+    ["nothing asked", {}, 37, false, "37 vacantes publicadas"],
+    ["nothing asked, one vacancy", {}, 1, false, "1 vacante publicada"],
+    ["nothing asked, a capped total", {}, 1000, true, "1000+ vacantes publicadas"],
+    ["only a sort (not a search)", { sort: "salary_desc" }, 37, false, "37 vacantes publicadas"],
+    ["only a page", { pagina: "2" }, 37, false, "37 vacantes publicadas"],
+    ["a query", { q: "Go" }, 5, false, "5 vacantes con tu búsqueda"],
+    ["a query with one result", { q: "Go" }, 1, false, "1 vacante con tu búsqueda"],
+    ["a query with no result", { q: "Go" }, 0, false, "0 vacantes con tu búsqueda"],
+    ["only the modality", { work_mode: ["remote"] }, 4, false, "4 vacantes con tu búsqueda"],
+    ["only a group filter", { contract_type: "indefinite" }, 4, false, "4 vacantes con tu búsqueda"],
+    ["only a state", { state: ["09"] }, 0, false, "0 vacantes con tu búsqueda"],
+  ] as const)("%s", (_case, query, count, capped, text) => {
+    show(query as JobsQuery, count, capped);
+    expect(heroCount()).toHaveTextContent(new RegExp(`^${text.replace("+", "\\+")}$`, "u"));
+  });
+  it("shows no hero count for an empty catalog nobody searched: the empty card says it", () => {
+    show({}, 0);
+    expect(heroCount()).toBeNull();
+    expect(screen.queryByText(/con tu búsqueda/u)).toBeNull();
+    // The compact count row's line hides at every width below lg too (it used to show «0 vacantes» from 768 px).
+    expect(document.querySelector("[data-jobs-count-line]")).toHaveClass("hidden");
   });
 });
 
@@ -336,10 +366,10 @@ describe("board hero «Side Rays»", () => {
     expect(eyebrow.className).toMatch(/\buppercase\b/);
     expect(within(hero).getByText("Busca por puesto y lugar; afina con los filtros de abajo.")).toBeVisible();
     const form = hero.querySelector('form[role="search"]')!;
-    const count = within(hero).getByText("vacantes con tu búsqueda");
-    expect(count).toHaveTextContent(/^37 vacantes con tu búsqueda$/u);
+    const count = within(hero).getByText("vacantes publicadas");
+    expect(count).toHaveTextContent(/^37 vacantes publicadas$/u);
     // One count for every width, after the search (it used to sit in the card's corner on desktop and in the title on phones).
-    expect(within(hero).getAllByText(/vacantes? con tu búsqueda/u)).toHaveLength(1);
+    expect(within(hero).getAllByText(/vacantes? (publicadas?|con tu búsqueda)/u)).toHaveLength(1);
     expect(form.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -360,7 +390,7 @@ describe("board hero «Side Rays»", () => {
     setup();
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.parentElement!.className).toMatch(/\brelative\b/);
-    expect(screen.getByText("vacantes con tu búsqueda").className).toMatch(/\brelative\b/);
+    expect(screen.getByText("vacantes publicadas").className).toMatch(/\brelative\b/);
     expect(document.querySelector('form[role="search"]')!.parentElement!.className).toMatch(/\blg:relative\b/);
   });
 });
