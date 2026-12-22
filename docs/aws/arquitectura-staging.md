@@ -34,7 +34,8 @@ flowchart TB
     end
 
     s3[(S3: site-media · documents · cvs)]
-    cognito[Cognito user pool staging]
+    cognito[Cognito user pool staging<br/>custom domain auth.staging]
+    custmsg["Lambda cognito-custom-message<br/>(emails con diseño de marca)"]
     sm[Secrets Manager]
     ecr[ECR peopleflow-staging-api]
     sched[EventBridge Scheduler<br/>purgas diarias]
@@ -42,9 +43,13 @@ flowchart TB
     sns[SNS → correo]
     budget[AWS Budgets USD 130]
     amplify["Amplify Hosting · Next.js SSR<br/>app d1bx36059ypj0t<br/>app.staging.peopleflow.tech"]
+    cf["CloudFront · marketing<br/>staging.peopleflow.tech"]
+    s3mkt[(S3: marketing-site)]
     github[(GitHub · rama main)]
-    ses["SES · identidad staging.peopleflow.tech<br/>(envío apagado)"]
+    ses["SES · identidad staging.peopleflow.tech<br/>(envío activo desde 2026-12-02)"]
 
+    user -- "staging.peopleflow.tech" --> cf
+    cf -- "OAC SigV4" --> s3mkt
     user -- "app.staging.peopleflow.tech" --> amplify
     user -- "api.staging.peopleflow.tech" --> sub
     sub -- "alias A" --> alb
@@ -66,7 +71,11 @@ flowchart TB
     amplify -- "fetch del servidor (SSR/BFF)" --> sub
     amplify -- "login (OAuth code)" --> cognito
     sub -. "DKIM · MAIL FROM · DMARC" .-> ses
-    api -. "cuando enable_ses_sending = true" .-> ses
+    api -- "ses:SendEmail" --> ses
+    cognito -- "pide el contenido del correo" --> custmsg
+    cognito -- "correos de cuenta" --> ses
+    gha -- "s3 sync" --> s3mkt
+    gha -- "invalidación" --> cf
 ```
 
 ## Componentes
@@ -85,7 +94,7 @@ flowchart TB
 | **Imagen** | Una sola imagen distroless (`backend/Dockerfile`) con `api`, `migrate`, `geoimport` y las tres purgas, más los CSV del catálogo geográfico en `/app/db/geo` (~500 KB, solo lectura); corre como `nonroot`. | [`backend/Dockerfile`](../../backend/Dockerfile) |
 | **RDS PostgreSQL 16** | `db.t4g.micro`, gp3 20 GB (autoescala hasta 50), una sola AZ, cifrado, `rds.force_ssl=1`, backups 7 días, deletion protection, Performance Insights 7 días, actualizaciones menores automáticas. Contraseña maestra administrada por RDS. | `modules/rds` |
 | **S3** | Tres buckets privados: `site-media`, `documents` y `cvs` (`peopleflow-staging-<tipo>-<cuenta>`). SSE-S3, versionado, acceso público bloqueado, ciclo de vida para versiones viejas. Los CVs se guardan aquí (`CV_STORAGE=s3`, T7). | `modules/s3-bucket` |
-| **Cognito** | User pool **nuevo** de staging (el pool de desarrollo «User pool - shqlba» no se toca). Login por correo, cliente web con secreto y flujo `code`, dominio prefijo `peopleflow-staging`. | `modules/cognito` |
+| **Cognito** | User pool **nuevo** de staging (el pool de desarrollo «User pool - shqlba» no se toca). Login por correo, cliente web con secreto y flujo `code`. Dominio personalizado `auth.staging.peopleflow.tech` (`cognito_custom_domain_enabled`); trigger custom message activo (emails con diseño de marca). | `modules/cognito` |
 | **Secrets Manager** | `db-app` (DSN de la API), `notifications-unsubscribe-keys`, `audit-proxy-secret`, `nextauth-secret`; además el secreto maestro que administra RDS. Terraform crea los contenedores, **nunca los valores**. | `envs/staging/secretsmanager.tf` |
 | **EventBridge Scheduler** | Tres purgas diarias en UTC: `notifications-purge` 03:15, `audit-purge` 03:30, `psychometric-purge` 03:45. Usan la última revisión de la task definition de la API. | `envs/staging/jobs.tf` |
 | **Catálogo geográfico** | Las migraciones crean las tablas geo **vacías**. Los datos (249 países, 32 estados, 2,478 municipios, 31,867 códigos postales) se cargan con la tarea one-off `geoimport` (output `geo_import_command`), que usa la task definition de la API. Es idempotente: una transacción, upserts, nunca borra. Fuentes en `backend/db/geo/sources.json` (CLDR/pycountry, INEGI, SEPOMEX). | `envs/staging/outputs.tf`, [`backend/db/geo/`](../../backend/db/geo/) |
@@ -94,7 +103,12 @@ flowchart TB
 | **SNS** | Tópico `peopleflow-staging-alarms` → correo (hay que confirmar la suscripción). | `modules/observability` |
 | **AWS Budgets** | `peopleflow-monthly`, USD 130 para **toda la cuenta**: correo al 80 % real y al 100 % pronosticado. | `infra/bootstrap/budget.tf` |
 | **Amplify Hosting** | App `d1bx36059ypj0t`, plataforma `WEB_COMPUTE` (Next.js SSR), raíz del monorepo `frontend/`, rama `main` con build automático en cada push. Clona el repo con la **Amplify GitHub App** (instalada solo para este repositorio). Dominio `app.staging.peopleflow.tech`; Amplify crea sus propios registros en la subzona (`manage_dns_records = false`). Variables no secretas a nivel app (Terraform); las secretas (`NEXTAUTH_SECRET`, `COGNITO_CLIENT_SECRET`, `AUDIT_PROXY_SECRET`) a nivel rama, cargadas a mano (Terraform las ignora). El build escribe las variables en `.env.production` porque el SSR de Amplify solo ve lo que existe al construir. | `modules/amplify`, `envs/staging/main.tf` |
-| **SES** | Identidad de dominio `staging.peopleflow.tech` **verificada** (Easy DKIM, MAIL FROM `mail.staging.peopleflow.tech`, DMARC `p=none`), configuration set `peopleflow-staging` (TLS obligatorio, supresión de rebotes y quejas) y tópico SNS `peopleflow-staging-ses-events`. Remitente `PeopleFlow <no-reply@staging.peopleflow.tech>`. Acceso a producción **solicitado, en espera**; el envío sigue apagado (`enable_ses_sending = false`, `NOTIFICATIONS_MAILER=log`). Cognito todavía usa su remitente por defecto. | `modules/ses`, [`infra/README.md` §9](../../infra/README.md) |
+| **SES** | Identidad de dominio `staging.peopleflow.tech` **verificada** (Easy DKIM, MAIL FROM `mail.staging.peopleflow.tech`, DMARC `p=none`), configuration set `peopleflow-staging` (TLS obligatorio, supresión de rebotes y quejas) y tópico SNS `peopleflow-staging-ses-events`. Remitente `PeopleFlow <no-reply@staging.peopleflow.tech>`. **Envío activo** desde 2026-12-02 (`enable_ses_sending = true`, `NOTIFICATIONS_MAILER=ses`). Cognito también envía a través de SES (`cognito_email_via_ses = true`). Pendiente: ingestión de rebotes/quejas (suscripción al tópico SNS). | `modules/ses`, [`infra/README.md` §9](../../infra/README.md) |
+| **Lambda custom message** | `peopleflow-staging-cognito-custom-message` (Go, arm64): renderiza cada correo de Cognito (verificación, código, olvidé contraseña, cambio de email) con el diseño de marca. Flag `cognito_custom_message_enabled`. Errores y triggers desconocidos caen al template estándar de Cognito. | `envs/staging/custom_message.tf`, [`infra/README.md` §9e](../../infra/README.md) |
+| **Custom OAuth domain** | `auth.staging.peopleflow.tech` sobre el user pool (cert ACM + alias Route 53). Flag `cognito_custom_domain_enabled` (activo en staging). Necesario para sign-in social. | `envs/staging/main.tf`, [`infra/README.md` §9f](../../infra/README.md) |
+| **Lambda PreSignUp** | `peopleflow-staging-cognito-presignup` (Go, arm64): vincula una cuenta social a la nativa existente si ambos emails están verificados. Flag `cognito_pre_sign_up_enabled` (default `false`, **off** en staging: Google sign-in pausado en espera de cuenta Google de empresa). | `envs/staging/pre_sign_up.tf`, [`infra/README.md` §9g](../../infra/README.md) |
+| **CloudFront + S3 (marketing)** | Sitio estático Astro en `https://staging.peopleflow.tech`: bucket privado con OAC (SigV4), CloudFront Function para www → apex y directory index. HTML con caching corto (invalidación en cada deploy); `/_astro/*` inmutable 1 año. Security headers (HSTS, CSP, nosniff). Deploy: `deploy-marketing.yml` (s3 sync + invalidación). Flag `marketing_site_enabled` / `marketing_site_dns_enabled`. | `modules/static-site`, `envs/staging/marketing_site.tf`, [`infra/README.md` §12](../../infra/README.md) |
+| **Media directa (presigned PUT)** | El hero video (≤ 20 MiB) y las imágenes del sitio de carreras suben directo del navegador a S3 con un presigned PUT (la API lo emite y completa la subida con validación). Bucket `site-media` con CORS para `https://app.<dominio>` y lifecycle que expira `pending/` en 1 día. El video se sirve a través del proxy frontend `/media/sitios/[id]` en rangos de 2 MiB (Amplify cap de respuesta). | [`infra/README.md` §11](../../infra/README.md), [`frontend/src/app/media/sitios/[id]/route.ts`](../../frontend/src/app/media/sitios/%5Bid%5D/route.ts) |
 
 ## Camino de una petición
 
@@ -104,7 +118,7 @@ flowchart TB
    Amplify Hosting, que termina TLS con su propio certificado.
 2. Next.js renderiza en el servidor (SSR). Si la página necesita datos, el servidor de Next.js llama a
    `PEOPLEFLOW_API_BASE_URL` (`https://api.staging.peopleflow.tech`): sigue el camino de la API de abajo.
-3. El login redirige al dominio de Cognito de staging (flujo `code`); al volver, NextAuth crea la sesión con
+3. El login redirige a `auth.staging.peopleflow.tech` (dominio personalizado de Cognito, flujo `code`); al volver, NextAuth crea la sesión con
    `NEXTAUTH_SECRET`. Solo `https://app.staging.peopleflow.tech` está registrado como callback: la URL
    `*.amplifyapp.com` no sirve para probar el login.
 
@@ -129,13 +143,13 @@ flowchart TB
 | SG de RDS | Entrada 5432 solo desde el SG de las tareas. `publicly_accessible = false`. |
 | TLS hacia la BD | `rds.force_ssl=1`; la app usa `sslmode=require` (cifra, no verifica la CA; la imagen no trae el bundle de RDS). |
 | GitHub → AWS | OIDC, sin llaves guardadas. El rol `gha-deploy-staging` solo confía en el subject `repo:<owner>/<repo>:environment:staging`; el environment `staging` de GitHub solo acepta la rama `main`. |
-| Mínimo privilegio del deploy | El rol puede: subir a **un** repositorio ECR, correr tareas solo de la familia `peopleflow-staging-api` en el cluster de staging, actualizar servicios de ese cluster, pasar solo los dos roles de la API, iniciar builds de **una** app Amplify (`d1bx36059ypj0t`). No puede tocar `db-admin` ni el secreto maestro, ni leer logs. |
+| Mínimo privilegio del deploy | El rol puede: subir a **un** repositorio ECR, correr tareas solo de la familia `peopleflow-staging-api` en el cluster de staging, actualizar servicios de ese cluster, pasar solo los dos roles de la API, iniciar builds de **una** app Amplify (`d1bx36059ypj0t`), y sync/invalidar **un** bucket y distribución de marketing. No puede tocar `db-admin` ni el secreto maestro, ni leer logs. |
 | Rol de la tarea API | Leer/escribir objetos en los tres buckets; leer solo los secretos que se le inyectan (rol de ejecución). |
 | Secretos fuera del state | Contraseña maestra administrada por RDS (`manage_master_user_password`); los demás valores se cargan con `aws secretsmanager put-secret-value`. Excepción conocida: el secreto del cliente web de Cognito **sí** está en el state. |
 | Datos | Buckets con acceso público bloqueado y SSE; RDS cifrado; staging usa solo datos sintéticos, nunca copias de producción. |
 | Amplify ↔ GitHub | La Amplify GitHub App está instalada solo en este repositorio. El token clásico (`admin:repo_hook`) se usó únicamente en el apply que creó la app y se revocó enseguida; Terraform ya no lo necesita. |
 | Deploy → Amplify | `gha-deploy-staging` solo puede `StartJob`/`GetJob`/`GetBranch` en `apps/d1bx36059ypj0t/branches/main` (variable `staging_amplify_app_id` del bootstrap, que empezó en `"*"`). |
-| SES | Hasta `enable_ses_sending = true`, el rol de la API **no** tiene `ses:SendEmail`; después, solo sobre la identidad y el configuration set. |
+| SES | Con `enable_ses_sending = true` (activo), el rol de la API tiene `ses:SendEmail` / `ses:SendRawEmail` solo sobre la identidad y el configuration set de staging. |
 | Rol `gha-ci-plan` | No existe (`create_ci_plan_role = false`); habilitarlo es una decisión consciente porque podría leer el state. |
 
 ## Costo mensual
@@ -152,9 +166,12 @@ sabiendas de que supera el tope original de ~USD 100 (S2).
 | Amplify Hosting (builds + poco tráfico SSR; ya activo) | ~5 |
 | CloudWatch logs + alarmas | ~5 |
 | Secrets Manager (~5 secretos) | ~2 |
-| Route 53, ECR, S3, Scheduler, llaves KMS por defecto | ~3 |
+| Route 53, ECR, S3 (buckets de datos), Scheduler, llaves KMS por defecto | ~3 |
 | NAT Gateway (incluye IPv4 y datos) | ~37 |
-| **Fijo estimado** | **~109** |
+| SES | por correo enviado |
+| CloudFront + S3 (marketing) | por peticiones, transferencia y almacenamiento |
+| Lambda (custom message) | por invocación y duración |
+| **Fijo estimado** (sin los tres renglones por uso) | **~109** |
 | Uso variable (tráfico, datos por NAT, almacenamiento) | +~2–5 |
 
 El presupuesto de AWS Budgets (USD 130) cubre la cuenta completa y avisa por correo antes de pasarse. Cómo revisarlo:
@@ -183,9 +200,9 @@ definitions, pipeline, alarmas, forma de IAM— es idéntico: producción será 
 
 Resumen de [`infra/README.md` → Open TODOs](../../infra/README.md) y diseño §12:
 
-- SES etapa 2 (T8): esperar el acceso a producción y activar `enable_ses_sending`; consumidor de rebotes/quejas del
-  tópico SNS; correo de verificación de Cognito en español vía SES. **Pendiente** ([runbook](runbooks.md#ses-estado-y-etapa-2)).
+- SES: ingestión de rebotes/quejas (suscripción al tópico SNS `peopleflow-staging-ses-events`). **Pendiente** ([runbook](runbooks.md#ses-estado-y-etapa-2)).
 - Lambda post-confirmation de Cognito (`backend/cmd/postconfirmation`). **Pendiente.**
+- Google sign-in (PreSignUp Lambda listo, `cognito_pre_sign_up_enabled = false`): espera cuenta Google de empresa. **Pendiente.**
 - `AUDIT_TRUSTED_PROXY_HOPS` está en `"0"`: falta medir si la API registra la IP del visitante o una de AWS detrás de
   Amplify (`docs/decision-frontend-hosting.md` §7). **Pendiente.**
 - Aviso de redistribución de los datos de SEPOMEX (códigos postales) y riesgo si el repositorio es público:

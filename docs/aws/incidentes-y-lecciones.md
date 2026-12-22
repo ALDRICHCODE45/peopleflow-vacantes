@@ -1,7 +1,7 @@
 # Incidentes y lecciones al levantar staging
 
-Lo que falló (o casi falla) entre el diseño (2026-11-29), el primer deploy automático de la API (2026-11-30) y staging
-completo con frontend en Amplify (2026-12-01), cómo se arregló y qué nos llevamos. Evidencia: el log L1–L17 de
+Lo que falló (o casi falla) entre el diseño (2026-11-29), el primer deploy automático de la API (2026-11-30) y el
+estado actual de staging (2026-12-21), cómo se arregló y qué nos llevamos. Evidencia: el log L1–L19 de
 [`odd/tasks/aws-phase-design.md`](../../odd/tasks/aws-phase-design.md) y los commits en `main` (`git show --stat <sha>`).
 
 Cada incidente sigue el mismo formato: **síntoma** (lo que se vio), **causa**, **arreglo** (con commit o PR) y
@@ -29,6 +29,12 @@ Cada incidente sigue el mismo formato: **síntoma** (lo que se vio), **causa**, 
 | 16 | Catálogo geográfico vacío: «No pudimos cargar estados» | Primer uso de la UI en staging | `geoimport` en la imagen + tarea one-off | `a6b72a95` (PR #6) |
 | 17 | «Tasks can not be blank» / outputs vacíos | Operación desde la terminal | Correr Terraform en su root; `apply` para registrar outputs nuevos; `init` tras módulo nuevo | (operación, sin commit) |
 | 18 | Un merge no siempre despliega; Amplify publica aunque CI falle | Merges del 2026-12-01 en `main` | Solo mergear PRs en verde; re-run en `main` | (proceso, sin commit) |
+| 19 | Build de Amplify sin memoria (OOM) | Amplify console | Ajustar `NODE_OPTIONS --max-old-space-size` en la config de build | PR #16 |
+| 20 | Lambda zip obsoleto con un binario del mismo tamaño | Revisión del build del Lambda | Borrar y recrear el zip en `make lambda-custommessage` | PR #22 |
+| 21 | Upload de hero video fallaba: body cap de Amplify (~4–6 MB) | Staging, usuario intentó subir video de fondo | Presigned PUT directo a S3 (browser → S3) | PR #28, PR #29 |
+| 22 | `POST .../complete` respondía 500 sin causa en log | Staging, después de que el PUT a S3 exitoso | Fargate montaba `/tmp` como root; el contenedor `nonroot` no podía escribir. Fix: `VOLUME ["/tmp"]` en Dockerfile | PR #30 |
+| 23 | Video 413 al servirlo por Amplify | Staging, reproducción de hero video | Proxy frontend `/media/sitios/[id]` con rangos de 2 MiB | PR #31 |
+| 24 | PR apilado mergeado en su base en vez de en `main` | PR #51 mergeado en `feat/brand-unify` 10 min después de que #50 aterrizó en `main` | Recuperado con PR #53. Lección: retargetear el hijo a `main` antes de mergear, o mergear el hijo primero | PR #53 |
 
 ## Detalle
 
@@ -216,6 +222,66 @@ después del apply es requisito; si no, los cambios reales se esconden entre los
   proceso: **solo mergear PRs con CI en verde**.
 - **Lección**: con dos caminos de entrega (API por GitHub Actions, frontend por Amplify) hay que saber qué vigila
   cada uno. Explicación de push/PR/merge en [flujo de entrega](flujo-de-entrega.md#antes-de-empezar-push-pull-request-y-merge).
+
+### 19. Build de Amplify sin memoria (OOM)
+
+- **Síntoma**: el build de Amplify fallaba con una señal de out-of-memory al correr `pnpm build` del frontend.
+- **Causa**: el heap por defecto de Node (~2 GB) se agota en el chequeo de tipos de `next build`, aunque el host
+  Standard de Amplify tiene 8 GB.
+- **Arreglo** (PR #16): `NODE_OPTIONS=--max-old-space-size=6144 pnpm build` en `infra/modules/amplify/main.tf`.
+- **Lección**: que el host tenga memoria no significa que Node la use; el límite del heap se configura aparte.
+
+### 20. Lambda zip obsoleto
+
+- **Síntoma**: tras cambiar el código Go del Lambda y reconstruirlo, el zip podía conservar el binario anterior.
+- **Causa**: el binario lleva una fecha fija para que el zip sea reproducible, y `zip -FS` decide si actualiza por fecha
+  y tamaño: si el binario nuevo pesaba lo mismo, dejaba el viejo.
+- **Arreglo** (PR #22): `make lambda-custommessage` borra el zip y lo crea de nuevo ([`backend/Makefile`](../../backend/Makefile)).
+- **Lección**: si fijas las fechas para tener builds reproducibles, no uses herramientas que detectan cambios por fecha.
+  Y reconstruye el zip antes del plan: Terraform solo ve el archivo local (`source_code_hash`).
+
+### 21. Upload de hero video bloqueado por body cap de Amplify
+
+- **Síntoma**: el usuario no podía subir un video de fondo en staging (MP4, ~14.7 MB). La petición `POST .../media`
+  fallaba o se truncaba.
+- **Causa**: Amplify `WEB_COMPUTE` limita request bodies a ~4–6 MB. El flujo original pasaba el archivo por la API.
+- **Arreglo** (PR #28, PR #29): presigned PUT directo del navegador a S3, con la API emitiendo el URL y completando la
+  subida con validación. Bucket CORS para `https://app.<dominio>`, lifecycle `pending/` de 1 día
+  ([`infra/README.md` §11](../../infra/README.md)).
+- **Lección**: cualquier archivo que supere unos pocos MB debe ir directo a S3 en un entorno Amplify.
+
+### 22. Upload complete 500: `/tmp` root-owned en Fargate
+
+- **Síntoma**: `POST /v2/me/company/site/media/uploads/{id}/complete` respondía 500 en ~100–140 ms sin causa en el log,
+  después de que el PUT a S3 había sido exitoso.
+- **Causa**: Fargate monta `/tmp` con el dueño `root`; la imagen distroless corre como `nonroot` (uid 65532) y no podía
+  escribir archivos temporales ahí (el paso `complete` descarga, valida y re-sube el archivo).
+- **Arreglo** (PR #30): `VOLUME ["/tmp"]` en [`backend/Dockerfile`](../../backend/Dockerfile): al declararlo en
+  la misma ruta del montaje, Fargate copia al volumen el `/tmp` de la imagen con sus permisos (`1777`, escribible por
+  cualquier usuario).
+- **Lección**: en imágenes distroless con `readonlyRootFilesystem`, declarar `VOLUME` para cada ruta escribible que
+  necesite el usuario no-root.
+
+### 23. Video 413 al servirse por Amplify
+
+- **Síntoma**: el hero video del sitio de carreras devolvía 413 al reproducirse en el navegador.
+- **Causa**: Amplify `WEB_COMPUTE` también limita **response** bodies (~5.7 MB): el video completo supera ese límite
+  y Amplify responde 413 con el body vacío.
+- **Arreglo** (PR #31): proxy frontend [`frontend/src/app/media/sitios/[id]/route.ts`](../../frontend/src/app/media/sitios/%5Bid%5D/route.ts)
+  que sirve el video en rangos de hasta 2 MiB (`MAX_CHUNK`). El navegador pide el siguiente rango automáticamente
+  después de cada 206.
+- **Lección**: en Amplify WEB_COMPUTE, archivos grandes deben servirse en byte ranges; nunca asumir que el response body
+  no tiene límite.
+
+### 24. PR apilado mergeado en su rama base en vez de en `main`
+
+- **Síntoma**: PR #51 se mergeó en `feat/brand-unify` (su rama base) ~10 minutos después de que PR #50 (que era
+  `feat/brand-unify`) ya había aterrizado en `main`. Los cambios de #51 no llegaron a `main`.
+- **Causa**: mergear #50 no cambió la base de #51, que seguía apuntando a `feat/brand-unify` y se mergeó ahí.
+  GitHub solo cambia la base del PR hijo cuando se borra la rama base después de mergearla.
+- **Arreglo**: PR #53, abierto desde la misma `feat/brand-unify` hacia `main`, llevó los cambios.
+- **Lección**: antes de mergear un PR apilado, retargetear el hijo a `main`. O mergear el hijo
+  primero en la base y después la base en `main`.
 
 ## Otras lecciones del camino
 

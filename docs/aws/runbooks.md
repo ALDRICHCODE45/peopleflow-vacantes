@@ -56,9 +56,13 @@ Ya se hizo una vez (L9–L15). Sirve para recrear staging o como plantilla de pr
 | 7b | Cargar el catálogo geográfico (tarea `geoimport`) | §6b |
 | 8 | Crear el environment `staging` en GitHub (solo rama `main`) y sus variables | §7 |
 | 9 | Frontend en Amplify: **primero** instalar la Amplify GitHub App, luego `enable_amplify = true` + apply con token, variables secretas de rama, acotar el bootstrap al app id | §8 |
-| 10 | SES: identidad (`enable_ses_sending = false`), esperar DKIM, pedir acceso a producción | §9a–§9c |
+| 10 | SES: identidad, esperar DKIM, pedir acceso a producción, activar envío (`enable_ses_sending = true`) | §9a–§9d |
+| 11 | Cognito custom message Lambda (`cognito_custom_message_enabled`) | §9e |
+| 12 | Custom OAuth domain (`cognito_custom_domain_enabled`) | §9f |
+| 13 | Sitio de marketing (`marketing_site_enabled`, `marketing_site_dns_enabled`) | §12 |
+| 14 | Eliminar dev seed en staging (`infra/ops/remove-dev-seed.sql` vía db-admin) | §10 |
 
-Estado al 2026-12-01: pasos 1–10 hechos; falta §9d (activar el envío) cuando AWS apruebe el acceso a producción.
+Estado al 2026-12-21: pasos 1–14 hechos. Pendiente: ingestión de rebotes/quejas SES (suscripción al tópico SNS).
 
 Hasta el paso 7 las purgas nocturnas fallan (no hay imagen) y llega un correo por cada una: es esperado.
 
@@ -299,13 +303,16 @@ hizo para la app actual; repetirlo si la app se recrea.
 
 ## SES: estado y etapa 2
 
-Estado al 2026-12-01:
+Estado al 2026-12-21:
 
 | Qué | Estado |
 |---|---|
 | Identidad `staging.peopleflow.tech` | Verificada: `verified=True`, DKIM `SUCCESS`, MAIL FROM `mail.staging.peopleflow.tech` `SUCCESS`; DMARC `p=none` publicado |
-| Acceso a producción (salir del sandbox) | Solicitado; AWS responde `PENDING` |
-| Envío desde la API | **Apagado**: `enable_ses_sending = false` → `NOTIFICATIONS_MAILER=log` |
+| Acceso a producción (salir del sandbox) | Solicitado el 2026-12-01; la aprobación **no está registrada en el repo**: confirmarla con el comando de abajo |
+| Envío desde la API | **Activo** desde 2026-12-02: `enable_ses_sending = true` → `NOTIFICATIONS_MAILER=ses` |
+| Cognito envía a través de SES | **Activo** (`cognito_email_via_ses = true`) |
+| Custom message Lambda | **Activo** (`cognito_custom_message_enabled`): emails de Cognito con diseño de marca |
+| Ingestión de rebotes/quejas | **Pendiente**: el tópico SNS `peopleflow-staging-ses-events` existe pero no tiene suscriptor |
 
 Revisar:
 
@@ -315,17 +322,7 @@ aws sesv2 get-email-identity --email-identity staging.peopleflow.tech \
 aws sesv2 get-account --query '{production:ProductionAccessEnabled,review:Details.ReviewDetails.Status,quota:SendQuota}'
 ```
 
-**Etapa 2** (cuando `production` sea `true`), detalle en [`infra/README.md` §9d](../../infra/README.md):
-
-1. En `staging.tfvars`: `enable_ses_sending = true` y `api_image_tag` = SHA desplegado hoy ([deploy manual](#deploy-manual)
-   muestra cómo verlo).
-2. `terraform plan -var-file=staging.tfvars -out=staging.tfplan` → revisión nueva de la task definition
-   (`NOTIFICATIONS_MAILER=ses`, región y configuration set) + política `ses-send`; `terraform apply staging.tfplan`.
-3. Desplegar esa revisión (el servicio ignora el cambio): `gh workflow run deploy-staging.yml --ref main -f image_tag=<SHA>`.
-4. Confirmar en el log de arranque la línea `notifications email` con `mailer=ses` y provocar un correo hacia una cuenta
-   propia.
-
-Rollback: `enable_ses_sending = false`, apply y deploy (regresa a `log`).
+Rollback: `enable_ses_sending = false`, apply y deploy (regresa a `log`, detalle en [`infra/README.md` §9d](../../infra/README.md)).
 
 ## CI falló en main y no hubo deploy
 

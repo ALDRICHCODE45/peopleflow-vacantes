@@ -46,10 +46,13 @@ flowchart LR
     cd --> stg[API staging]
     main -- "Amplify GitHub App<br/>(no espera a CI)" --> amp[Build de Amplify]
     amp --> web[Frontend staging]
+    main -- "push que toca marketing/**" --> mkt[deploy-marketing.yml]
+    mkt --> mktsite[Marketing staging]
 ```
 
-Hay **dos caminos independientes** desde `main`: la API pasa por CI y `deploy-staging`; el frontend lo construye
-Amplify directamente en cada push a `main`, sin esperar a CI (ver [§5](#5-frontend-amplify)).
+Hay **tres caminos independientes** desde `main`: la API pasa por CI y `deploy-staging`; el frontend lo construye
+Amplify directamente en cada push a `main`, sin esperar a CI (ver [§5](#5-frontend-amplify)); y el marketing se
+despliega con `deploy-marketing.yml` cuando el push toca `marketing/` (ver [§6](#6-marketing-deploy-marketingyml)).
 
 ## 1. Pull request → `ci.yml`
 
@@ -63,8 +66,10 @@ Corre en cada PR y en cada push a `main`, **sin acceso a AWS**. En un PR, un pus
 | `frontend-unit` | `pnpm test --shard=i/5` en una matriz de 5 jobs | ~12.6k tests en ~730 archivos; de ~25–28 min en serie a 3–6.5 min por shard (L13) |
 | `docker-image` | Construye la imagen arm64 del backend sin subirla | Detecta un `Dockerfile` roto antes del merge |
 
-Según el comentario de `ci.yml`, los checks requeridos para mergear son `backend`, `backend-integration`, `frontend`,
-`frontend-unit` (todos los shards) y `docker-image`. La protección de rama se configura en GitHub, no en el repo.
+Según el comentario de `ci.yml`, los checks requeridos son `backend`, `backend-integration`, `frontend`,
+`frontend-unit` (todos los shards) y `docker-image` (el comentario pide sumar `marketing`, que ya
+corre en `main`). Al 2026-12-21 GitHub reporta `main` como **«Branch not protected»**: estos checks son
+una convención; GitHub no impide mergear con uno en rojo.
 
 **Postgres fijo en 16.16**: no se usa el tag flotante `16` para que CI cambie de versión solo a propósito. Mantenerlo
 alineado con la versión menor de RDS de staging (motor `16` con actualizaciones menores automáticas). Ver
@@ -176,3 +181,28 @@ Cómo seguir un build: [runbooks → builds de Amplify](runbooks.md#seguir-un-bu
 
 **Primer cambio de UI por el flujo completo**: el rediseño móvil de la landing (PR #9, merge `3e385d8f`) pasó por PR
 → CI → merge → build de Amplify sin intervención manual.
+
+## 6. Marketing (`deploy-marketing.yml`)
+
+El sitio de marketing (Astro, `marketing/`) se despliega a S3 + CloudFront con [`deploy-marketing.yml`](../../.github/workflows/deploy-marketing.yml).
+
+| Trigger | Qué hace |
+|---|---|
+| Push a `main` que toca `marketing/**` o el propio workflow | Build, `s3 sync` (assets inmutables primero, páginas con `--delete` después), invalidación `/*` |
+| `workflow_dispatch` (manual, solo `main`) | Igual que arriba |
+| Schedule cada 15 min | Rebuild (las vacantes abiertas se obtienen de la API en build time); sync sin invalidación (las páginas llevan `s-maxage=300`, CloudFront las renueva en ≤5 min). Si el fetch de vacantes falla, se salta el sync y la versión anterior se mantiene. |
+
+`deploy-marketing.yml` **no espera a CI**: es independiente de `ci.yml`. Las variables de entorno de Astro vienen del
+environment `staging` de GitHub (`MARKETING_SITE_BUCKET`, `MARKETING_SITE_DISTRIBUTION_ID`, etc.).
+
+CI sí tiene un job `marketing` (test, check, build de verificación), pero su resultado no frena este deploy.
+
+## 7. Orden de merge cuando hay dependencia frontend → API
+
+Cuando un cambio de UI depende de un endpoint nuevo de la API, mergear primero el PR de la API (o el
+PR full-stack), esperar a que `deploy-staging` termine y luego mergear el PR del frontend. Esto porque
+Amplify construye en cada push sin esperar a CI ni al deploy de la API.
+
+Ejemplo observado (2026-12-21, PR #52): merge a las 23:34 UTC, `deploy-staging` inició a las 23:44
+(tras ~10 min de CI en `main`) y terminó a las 23:48: ~15 min del merge a la API en línea.
+Amplify construye en paralelo, así que el frontend puede estar listo antes que la API.
