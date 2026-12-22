@@ -11,6 +11,12 @@ import candidateTheme from "@/components/candidate-dashboard/candidate-theme.mod
 import dashboardTheme from "./dashboard-01-theme.module.css";
 import { EmployerShell } from "./employer-shell";
 import { SidebarTrigger } from "./ui/sidebar";
+import { IdentityContext } from "@/features/identity/identity-session";
+
+// A signed-in employer: with identity still loading the sidebar shows reserved rows instead of links (audit M2), so the
+// frame's own contract is checked with a resolved identity; the membership read stays pending outside the provider.
+vi.mock("@/features/employer-company/actions", () => ({ loadCompanyStateAction: () => new Promise(() => {}) }));
+const employer = { status: "ready", email: "ana@empresa.mx", name: "Ana Pérez", retry() {}, update() {}, result: { ok: true, data: { role: "recruiter", user: { id: "user-1", full_name: "Ana Pérez", email: "ana@empresa.mx" } } } } as never;
 
 // jsdom implements neither matchMedia nor ResizeObserver; the sidebar reads the
 // first through `useIsMobile`, so both are stubbed to the requested branch.
@@ -32,10 +38,12 @@ const cookie = (name: string) =>
 function renderShell(defaultOpen?: boolean, innerWidth = 1280) {
   stubBrowserApis(innerWidth);
   return render(
-    <EmployerShell defaultOpen={defaultOpen}>
-      <SidebarTrigger />
-      <p>contenido de la ruta</p>
-    </EmployerShell>,
+    <IdentityContext.Provider value={employer}>
+      <EmployerShell defaultOpen={defaultOpen}>
+        <SidebarTrigger />
+        <p>contenido de la ruta</p>
+      </EmployerShell>
+    </IdentityContext.Provider>,
   );
 }
 

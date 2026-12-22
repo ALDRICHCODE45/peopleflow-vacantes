@@ -13,6 +13,7 @@ import { useCompanyMembership } from "@/features/employer-company/use-company-me
 import { useCompanyMembershipState } from "@/features/employer-company/company-membership-context"
 import { STAKEHOLDER_HOME, STAKEHOLDER_VACANCIES, isInvitationRoute } from "@/features/identity/stakeholder-routes"
 import { NavUser } from "./nav-user"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Sidebar,
   SidebarContent,
@@ -169,9 +170,68 @@ const ACCOUNT_MENU = [
   { title: "Sitio de empleo", href: "/empresa/sitio", icon: <IconWorld /> },
 ] as const
 
+/**
+ * Audit M2 (design/ui-audit/README.md #7): until identity and the membership are known, the navigation is not painted
+ * (an owner's «Métricas» and «Auditoría» used to appear after it, pushing nothing but growing the list). These rows
+ * reserve its shape with the real row components, so each skeleton is exactly as tall as the row that replaces it:
+ * «Nueva vacante» and three principal rows, then the owner's five organization rows, the longest list. A recruiter's
+ * list is shorter: its spare skeleton rows at the end just go, and nothing above them moves.
+ */
+const SKELETON_WIDTHS = { principal: ["w-28", "w-20", "w-16", "w-24"], organization: ["w-16", "w-24", "w-24", "w-16", "w-20"] } as const
+
+function SkeletonRow({ width }: { width: string }) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton render={<div />} className="pointer-events-none hover:bg-transparent">
+        <Skeleton className="size-4 shrink-0 rounded-md" />
+        <Skeleton className={`h-3.5 ${width} group-data-[collapsible=icon]:hidden`} />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
+
+function NavigationSkeleton() {
+  return (
+    <div data-pf-nav-skeleton="" aria-hidden="true" className="contents">
+      <SidebarGroup>
+        <SidebarGroupLabel><Skeleton className="h-3 w-16" /></SidebarGroupLabel>
+        <SidebarGroupContent className="flex flex-col gap-2">
+          <SidebarMenu><SkeletonRow width={SKELETON_WIDTHS.principal[0]} /></SidebarMenu>
+          <SidebarMenu>{SKELETON_WIDTHS.principal.slice(1).map((width, index) => <SkeletonRow key={index} width={width} />)}</SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+      <SidebarGroup>
+        <SidebarGroupLabel><Skeleton className="h-3 w-24" /></SidebarGroupLabel>
+        <SidebarGroupContent>
+          <SidebarMenu>{SKELETON_WIDTHS.organization.map((width, index) => <SkeletonRow key={index} width={width} />)}</SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </div>
+  )
+}
+
+/** The account block's final shape (initials, name, email, company) while the session resolves; no placeholder name. */
+function NavUserSkeleton() {
+  return (
+    <SidebarMenu data-pf-nav-user-skeleton="" aria-hidden="true">
+      <SidebarMenuItem>
+        <SidebarMenuButton render={<div />} size="lg" className="pointer-events-none h-auto min-h-12 hover:bg-transparent">
+          <Skeleton className="size-8 shrink-0 rounded-lg" />
+          {/* One line box per text line of NavUser (text-sm, then two text-xs, all leading-tight), so the heights match. */}
+          <div className="grid flex-1 text-sm leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="flex items-center"><span className="invisible">&nbsp;</span><Skeleton className="h-3 w-28" /></span>
+            <span className="flex items-center text-xs"><span className="invisible">&nbsp;</span><Skeleton className="h-2.5 w-36" /></span>
+            <span className="flex items-center text-xs"><span className="invisible">&nbsp;</span><Skeleton className="h-2.5 w-20" /></span>
+          </div>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
-  const { result } = useIdentity()
+  const { status, result } = useIdentity()
   const user = result?.ok ? result.data.user : null
   const employer = result?.ok && result.data.role === "recruiter"
   const membership = useCompanyMembership(employer ? user?.id ?? null : null)
@@ -180,7 +240,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // Inside the employer frame the membership is known before the recruiting entries show, so a stakeholder never
   // sees them flash; someone opening an invitation is not a member of that company yet and gets no employer navigation.
   const membershipPending = shared !== null && employer && shared.userId !== null && shared.state === null
-  const showNavigation = (!result?.ok || employer) && !membershipPending && !(isInvitationRoute(pathname) && !stakeholder)
+  // Identity still resolving: who is looking (and so which destinations exist) is not known yet (audit M2).
+  const identityPending = status === "loading"
+  const sessionPending = identityPending || membershipPending
+  const showNavigation = (!result?.ok || employer) && !sessionPending && !(isInvitationRoute(pathname) && !stakeholder)
   const account = {
     name: user?.full_name ?? "Mi cuenta",
     email: user?.email ?? "",
@@ -226,7 +289,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent aria-busy={sessionPending && !isInvitationRoute(pathname) ? true : undefined}>
+        {sessionPending && !isInvitationRoute(pathname) && <NavigationSkeleton />}
         {showNavigation && stakeholder && <NavGroup label={account.company} items={[METRICS_ITEM, STAKEHOLDER_VACANCIES_ITEM]} pathname={pathname} />}
         {showNavigation && !stakeholder && <>
         <SidebarGroup>
@@ -271,7 +335,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </>}
       </SidebarContent>
       <SidebarFooter>
-        {stakeholder ? (
+        {sessionPending ? <NavUserSkeleton /> : stakeholder ? (
           // «Mi cuenta» for the stakeholder: its account menu holds only «Cerrar sesión» (F8).
           <NavUser
             user={account}

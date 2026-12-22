@@ -18,15 +18,21 @@ vi.mock("@/features/org-candidates/org-candidates-page", () => ({
 }));
 
 import { EmployerShell } from "@/components/company-dashboard/employer-shell";
+import { IdentityContext } from "@/features/identity/identity-session";
 
 import PageContent, { metadata } from "./page";
+
+vi.mock("@/features/employer-company/actions", () => ({ loadCompanyStateAction: () => new Promise(() => {}) }));
+const employer = { status: "ready", email: "ana@empresa.mx", name: "Ana Pérez", retry() {}, update() {}, result: { ok: true, data: { role: "recruiter", user: { id: "user-1", full_name: "Ana Pérez", email: "ana@empresa.mx" } } } } as never;
 
 // Mirrors the (empresa) layout: the shell wraps the route content.
 function Page() {
   return (
-    <EmployerShell>
-      <PageContent />
-    </EmployerShell>
+    <IdentityContext.Provider value={employer}>
+      <EmployerShell>
+        <PageContent />
+      </EmployerShell>
+    </IdentityContext.Provider>
   );
 }
 

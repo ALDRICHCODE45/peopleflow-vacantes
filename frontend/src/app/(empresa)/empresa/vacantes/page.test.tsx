@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { EmployerShell } from "@/components/company-dashboard/employer-shell";
+import { IdentityContext } from "@/features/identity/identity-session";
 
 import PageContent, { metadata } from "./page";
 
@@ -20,13 +21,17 @@ const FORMER_PROTOTYPE_VACANCIES = [
 ] as const;
 
 vi.mock("@/features/jobs/drafts/list/actions", () => ({ listDraftsAction: vi.fn(() => new Promise(() => {})) }));
+vi.mock("@/features/employer-company/actions", () => ({ loadCompanyStateAction: () => new Promise(() => {}) }));
+const employer = { status: "ready", email: "ana@empresa.mx", name: "Ana Pérez", retry() {}, update() {}, result: { ok: true, data: { role: "recruiter", user: { id: "user-1", full_name: "Ana Pérez", email: "ana@empresa.mx" } } } } as never;
 
 // Mirrors the (empresa) layout: the shell wraps the route content.
 function Page() {
   return (
-    <EmployerShell>
-      <PageContent />
-    </EmployerShell>
+    <IdentityContext.Provider value={employer}>
+      <EmployerShell>
+        <PageContent />
+      </EmployerShell>
+    </IdentityContext.Provider>
   );
 }
 
