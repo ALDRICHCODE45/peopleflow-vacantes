@@ -74,13 +74,12 @@ it("titles open the pipeline; a draft's title opens its editor", () => {
   expect(screen.getByRole("link", { name: "Ingeniero backend" })).toHaveAttribute("href", "/empresa/vacantes/pub-1/pipeline");
   expect(screen.getByRole("link", { name: "Borrador" })).toHaveAttribute("href", "/empresa/vacantes/borradores/draft-1");
 });
-it("shows the stat cards in two columns on phones", () => {
+it("shows the summary line instead of metric cards", () => {
   vi.mocked(usePortfolioDrafts).mockReturnValue({ items: [row({})], pending: false, failure: null, capped: false, retried: false, retry: vi.fn(), published: vi.fn(), madePublic: vi.fn(), lifecycleChanged: vi.fn() } as never);
   const { container } = render(<VacancyPortfolio />);
-  const summary = container.querySelector("[data-pf-vacancy-summary]")!;
-  expect(summary).toHaveClass("grid-cols-2");
-  expect(summary).not.toHaveClass("grid-cols-1");
-  expect(container.querySelector('[data-pf-vacancy-metric="closed"]')).toHaveClass("last:col-span-2");
+  const summary = container.querySelector("[data-pf-vacancy-summary]");
+  expect(summary).not.toBeNull();
+  expect(container.querySelectorAll("[data-pf-vacancy-metric]")).toHaveLength(0);
 });
 it("«Copiar enlace» in the row's Compartir submenu copies the absolute public URL tagged as shared", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);

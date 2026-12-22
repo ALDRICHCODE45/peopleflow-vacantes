@@ -42,14 +42,39 @@ const renderPortfolio = () => render(<VacancyPortfolio />);
 const rowIds = (container: HTMLElement) => Array.from(container.querySelectorAll("[data-pf-vacancy-row]")).map(row => row.getAttribute("data-pf-vacancy-row"));
 const filterButton = (name: RegExp) => screen.getByRole("tab", { name });
 
-describe("VacancyPortfolio summary metrics", () => {
-  it("renders five truthful summary cards derived only from authenticated rows", () => {
+describe("VacancyPortfolio summary line", () => {
+  it("shows a single candidates-in-process summary derived from authenticated rows", () => {
     const { container } = renderPortfolio();
-    const metrics = container.querySelectorAll("[data-pf-vacancy-metric]");
-    expect(metrics).toHaveLength(5);
-    expect(Array.from(metrics).map(metric => metric.textContent)).toEqual([
-      "2Activas", "1Borradores", "1Pausadas", "15Candidatos en proceso", "1Cerradas",
-    ]);
+    const summary = container.querySelector("[data-pf-vacancy-summary]");
+    expect(summary).not.toBeNull();
+    expect(summary!.textContent).toContain("15 candidatos en proceso");
+    expect(container.querySelectorAll("[data-pf-vacancy-metric]")).toHaveLength(0);
+  });
+
+  it("uses correct singular when there is exactly one candidate", () => {
+    vi.mocked(usePortfolioDrafts).mockReturnValue(snapshot([{ ...items[1], candidates: { ...candidates, in_process: 1 } }]));
+    const { container } = renderPortfolio();
+    expect(container.querySelector("[data-pf-vacancy-summary]")!.textContent).toContain("1 candidato en proceso");
+  });
+
+  it("shows zero when no candidates are in process", () => {
+    vi.mocked(usePortfolioDrafts).mockReturnValue(snapshot([{ ...items[1], candidates: { ...candidates, in_process: 0 } }]));
+    const { container } = renderPortfolio();
+    expect(container.querySelector("[data-pf-vacancy-summary]")!.textContent).toContain("0 candidatos en proceso");
+  });
+
+  it("shows a skeleton while loading and nothing on failure", () => {
+    vi.mocked(usePortfolioDrafts).mockReturnValue({ ...snapshot([]), pending: true, failure: null });
+    const { container } = renderPortfolio();
+    const summary = container.querySelector("[data-pf-vacancy-summary]");
+    expect(summary).not.toBeNull();
+    expect(summary!.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+  });
+
+  it("hides the line when there are no vacancies and not loading", () => {
+    vi.mocked(usePortfolioDrafts).mockReturnValue(snapshot([]));
+    const { container } = renderPortfolio();
+    expect(container.querySelector("[data-pf-vacancy-summary]")).toBeNull();
   });
 });
 
@@ -210,7 +235,7 @@ describe("VacancyPortfolio empty states", () => {
     expect(empty.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
     expect(within(empty).queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Limpiar filtros" })).toBeNull();
-    expect(Array.from(container.querySelectorAll("[data-pf-vacancy-metric] h3")).map(metric => metric.textContent)).toEqual(["0", "0", "0", "0", "0"]);
+    expect(container.querySelector("[data-pf-vacancy-summary]")).toBeNull();
   });
 
   it("can clear active filters even when the confirmed portfolio is empty", async () => {
