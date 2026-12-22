@@ -168,6 +168,8 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   const isUncertain = !!failure && uncertain(failure) && snapshot.current !== null;
   function report(result: Failure) {
     setFailure(result);
+    // The session card already says it, with the way back in.
+    if (result.reason === "unauthenticated" && candidate && readApplicationProgress(candidate.id, job.id)) return;
     notifyActionResult({ key: "application-submit", type: "error", ...failureCopy(result), reference: { ...result.reference, at: new Date().toISOString() } });
   }
   async function reloadQuestions(message: string) {

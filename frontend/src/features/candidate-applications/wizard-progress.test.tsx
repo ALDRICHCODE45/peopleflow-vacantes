@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { notifyActionResult } from "@/components/feedback/notify";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
@@ -55,6 +56,7 @@ it("keeps the step, CV and answers when the session expires on submit", async ()
   await user().click(screen.getByRole("button", { name: "Enviar postulación" }));
   expect(await screen.findByText("Tu sesión expiró")).toBeVisible();
   expect(screen.getByText("Guardamos tu avance en esta pestaña. Ingresa para continuar donde te quedaste.")).toBeVisible();
+  expect(notifyActionResult).not.toHaveBeenCalled();
   cleanup();
 
   mount();
