@@ -108,3 +108,10 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   cambios que te comento y veamos como se ve,»
   Decision: implement 03-A (violet tile/initials, violet icons, title violet on hover) WITHOUT violet salary; «Nueva»
   clearly distinct from skill chips; cards without skills drop the empty row.
+- **L20** (parent, 2026-12-21) T8 slice 1 resumed. #50 is in main; the compact card (#51) went into feat/brand-unify after #50
+  merged and reaches main through PR #53. Branch feat/ui-audit-usability merges main + the card. First full run on the merge:
+  typecheck and lint pass, 14612 tests pass, 3 fail (two route tests expect links before the session resolves, #7; the
+  legacy company-site markup snapshot). Items #3–#7 are written in the WIP; #8 and #9 were not started.
+- **L21** (parent) #8 decision, pending the user's dev-server check: the tabs already carry every count by status, so the five
+  cards become one line at every width with the only number the tabs lack, candidates in process. #9: measure first, then
+  defer the auth «FloatingLines» effect as the board already does with its rays; no numeric budget was requested.
