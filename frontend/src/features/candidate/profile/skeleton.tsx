@@ -23,7 +23,7 @@ export function ProfileSkeleton() {
           </div>
         </div>
         <div className={TAB_CARD}>
-          <div className="flex gap-6 overflow-hidden border-b border-border px-6 pt-4 pb-3.5 max-sm:border-b-0 max-sm:px-3">{["w-16", "w-20", "w-20", "w-24", "w-14"].map(width => <Skeleton key={width} className={cn("h-4 shrink-0", width)} />)}</div>
+          <div className="flex gap-6 overflow-hidden border-b border-border px-6 pt-4 pb-3.5 max-sm:border-b-0 max-sm:px-3">{["w-16", "w-20", "w-20", "w-24", "w-14"].map((width, index) => <Skeleton key={index} className={cn("h-4 shrink-0", width)} />)}</div>
           <div className="flex flex-col gap-5 p-4 sm:px-7 sm:pt-5 sm:pb-7">
             <div className="flex items-center justify-between gap-3"><Skeleton className="h-3.5 w-52" /><Skeleton className="h-10 w-24" /></div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-5 min-[480px]:grid-cols-2">{[0, 1, 2, 3, 4, 5].map(cell => <div key={cell} className="flex flex-col gap-2"><Skeleton className="h-3 w-2/5" /><Skeleton className="h-4 w-3/5" /></div>)}</div>
