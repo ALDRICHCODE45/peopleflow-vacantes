@@ -51,5 +51,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-${{ matrix.shard }}
-          path: frontend/playwright-report
+          path: frontend/test-results
           retention-days: 7
