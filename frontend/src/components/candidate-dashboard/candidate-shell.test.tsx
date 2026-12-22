@@ -77,7 +77,7 @@ describe("candidate shell frame", () => {
     expect(inset.className).toContain("overflow-x-clip");
     expect(inset.className).not.toContain("overflow-x-hidden");
     expect(wrapper).toHaveClass("md:py-3");
-    for (const token of ["md:peer-data-[variant=inset]:my-0", "md:peer-data-[variant=inset]:mr-3", "md:peer-data-[variant=inset]:rounded-3xl", "md:ring-1", "md:ring-primary/15", "md:peer-data-[variant=inset]:shadow-md"]) {
+    for (const token of ["md:overflow-clip", "md:peer-data-[variant=inset]:my-0", "md:peer-data-[variant=inset]:mr-3", "md:peer-data-[variant=inset]:rounded-3xl", "md:ring-1", "md:ring-primary/15", "md:peer-data-[variant=inset]:shadow-md"]) {
       expect(inset.className).toContain(token);
     }
     expect(SHELL).toContain('"--sidebar-width": "calc(var(--spacing) * 72)"');
