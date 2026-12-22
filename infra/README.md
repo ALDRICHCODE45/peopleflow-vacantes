@@ -14,7 +14,7 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 
 Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
 (staging, `peopleflow.tech` + `staging.peopleflow.tech` → `app.staging.peopleflow.tech`,
-`api.staging.peopleflow.tech`), `egress_mode` (D1, OPEN: `public_subnets` or `nat_gateway`).
+`api.staging.peopleflow.tech`), `egress_mode` (D1, decided: `nat_gateway` for staging, like production; `public_subnets` remains available).
 Names follow `peopleflow-<env>-*`; the bootstrap deploy role is scoped to that convention.
 
 Prerequisites: Terraform >= 1.10, AWS CLI v2, `jq`, `openssl`, Docker with buildx.
