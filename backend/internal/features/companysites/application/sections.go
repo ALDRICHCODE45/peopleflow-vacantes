@@ -125,6 +125,8 @@ func (v *validator) heroField(m map[string]any, k, p string) {
 	switch k {
 	case "primary_label", "secondary_label":
 		v.text(m, k, p, maxButtonLabel)
+	case "eyebrow":
+		v.text(m, k, p, 60)
 	case "secondary_visible":
 		if _, ok := m[k].(bool); !ok {
 			v.fail(path(p, k), "invalid")

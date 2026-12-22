@@ -298,6 +298,49 @@ func TestSectionsV2HeroFields(t *testing.T) {
 	}
 }
 
+func TestSectionsV2HeroEyebrow(t *testing.T) {
+	cases := []struct {
+		name        string
+		content     map[string]any
+		field, code string
+		want        map[string]any
+	}{
+		{"absent stays absent", map[string]any{}, "", "", map[string]any{}},
+		{"written", map[string]any{"eyebrow": "Crece con nosotros"}, "", "", map[string]any{"eyebrow": "Crece con nosotros"}},
+		{"blank becomes null", map[string]any{"eyebrow": "  "}, "", "", map[string]any{"eyebrow": nil}},
+		{"null stays null", map[string]any{"eyebrow": nil}, "", "", map[string]any{"eyebrow": nil}},
+		{"trimmed", map[string]any{"eyebrow": " Hola "}, "", "", map[string]any{"eyebrow": "Hola"}},
+		{"boundary 60", map[string]any{"eyebrow": strings.Repeat("界", 60)}, "", "", nil},
+		{"over 61", map[string]any{"eyebrow": strings.Repeat("界", 61)}, "blocks[0].content.eyebrow", "too_long", nil},
+		{"not string", map[string]any{"eyebrow": 42}, "blocks[0].content.eyebrow", "invalid", nil},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			m := input(t)
+			hero(m)["content"] = tt.content
+			doc, fs := ValidateDocument(m)
+			if tt.code != "" {
+				if !hasField(fs, tt.field, tt.code) {
+					t.Fatal(fs)
+				}
+				return
+			}
+			if len(fs) > 0 {
+				t.Fatal(fs)
+			}
+			if tt.want == nil {
+				return
+			}
+			c := hero(doc.Value)["content"].(map[string]any)
+			want, expected := tt.want["eyebrow"]
+			got, present := c["eyebrow"]
+			if present != expected || !reflect.DeepEqual(got, want) {
+				t.Fatalf("eyebrow=%#v present=%v", got, present)
+			}
+		})
+	}
+}
+
 func TestSectionsV2SecondaryTarget(t *testing.T) {
 	m := input(t)
 	jobsID := m["blocks"].([]any)[1].(map[string]any)["id"].(string)
@@ -645,7 +688,7 @@ func TestSectionsV2StoredV1DocumentReadsUnchanged(t *testing.T) {
 	// And the public projection (hidden blocks dropped) stays byte-stable as well.
 	value, _ = testDecode([]byte(v1StoredDocument))
 	visible, err := NewValidator(fakeRich).VisibleDocument(value)
-	if err != nil || strings.Contains(string(visible.Canonical), `"style"`) || strings.Contains(string(visible.Canonical), `"primary_label"`) || strings.Contains(string(visible.Canonical), "44444444") {
+	if err != nil || strings.Contains(string(visible.Canonical), `"style"`) || strings.Contains(string(visible.Canonical), `"primary_label"`) || strings.Contains(string(visible.Canonical), `"eyebrow"`) || strings.Contains(string(visible.Canonical), "44444444") {
 		t.Fatal(err, string(visible.Canonical))
 	}
 }
