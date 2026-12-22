@@ -1,7 +1,8 @@
 # Playwright end-to-end tests (informational until the known vacantes.spec
 # failures in odd/tasks/frontend-backlog.md are fixed). Kept out of ci.yml on
 # purpose: deploy-staging is triggered when the whole ci workflow completes,
-# and this suite takes 20+ minutes, so it must never sit on the deploy path.
+# and this suite is slow, so it must never sit on the deploy path. It is split
+# into shards because one job no longer finishes within its 45 minutes.
 name: e2e
 
 on:
@@ -20,10 +21,15 @@ concurrency:
 
 jobs:
   e2e:
-    name: frontend e2e (informational)
+    name: frontend e2e ${{ matrix.shard }}/5 (informational)
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      # One failing shard must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     defaults:
       run:
         working-directory: frontend
@@ -39,10 +45,11 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
-      - if: failure()
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/5
+      # A timeout counts as cancelled; its report is still worth keeping.
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
-          path: frontend/playwright-report
+          name: playwright-report-${{ matrix.shard }}
+          path: frontend/test-results
           retention-days: 7
