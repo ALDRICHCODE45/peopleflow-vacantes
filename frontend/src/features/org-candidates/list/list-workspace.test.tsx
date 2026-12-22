@@ -182,8 +182,8 @@ it("groups search, filters and view in one desktop toolbar and puts the count ab
  expect(row).toContainElement(filters); expect(row).toContainElement(toggle);
  expect(row).toContainElement(screen.getByRole("button", { name: "Columnas" }));
  expect(row).toContainElement(screen.getByRole("button", { name: "Restablecer vista" }));
- expect(row).toHaveClass("md:flex-nowrap");
- expect(search.closest('[data-slot="field"]')).toHaveClass("w-full", "md:flex-1");
+ expect(row).toHaveClass("lg:flex-nowrap");
+ expect(search.closest('[data-slot="field"]')).toHaveClass("w-full", "lg:flex-1");
  expect(within(screen.getByRole("region", { name: "Resultados de candidatos" })).getByText(/candidatos en tu base de talento/u)).toHaveTextContent('37 candidatos en tu base de talento');
 });
 it.each(["table", "cards"])("forces mobile cards without rewriting the %s URL preference or filters", async view => {

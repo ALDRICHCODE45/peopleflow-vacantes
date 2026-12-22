@@ -307,7 +307,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   return <ApplicationFrame ref={root} job={job} stepper={<ApplicationStepper steps={stepItems} />} progress={<ApplicationProgress rows={progressRows} />}>
     <Card data-pf-application-step aria-labelledby="application-step-title">
       <CardHeader className="border-b">
-        <p className="text-xs leading-4 font-semibold tracking-wide text-primary-text uppercase">Paso {position + 1} de {steps.length}</p>
+        <p className="text-xs leading-4 font-semibold text-primary-text">Paso {position + 1} de {steps.length}</p>
         <CardTitle><h2 id="application-step-title" ref={heading} tabIndex={-1} className="font-heading text-xl font-semibold tracking-tight">{meta[step][0]}</h2></CardTitle>
         <CardDescription className="max-w-prose">{meta[step][1]}</CardDescription>
       </CardHeader>

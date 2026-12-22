@@ -126,7 +126,7 @@ describe("states", () => {
   it("loads and fails each card on its own", async () => {
     const state = failed();
     show({ attention: loading(), pipeline: state });
-    expect(screen.getByRole("status", { name: "Cargando necesita atención" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Cargando lo que necesita atención" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(state.retry).toHaveBeenCalled();
   });

@@ -31,20 +31,20 @@ export function SnapshotSheet({ snapshot, from, to, open, onOpenChange }: { snap
       </SheetHeader>
       <div data-slot="snapshot-body" className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
         <section aria-label="Avance de entrega" className="flex flex-col gap-3">
-          <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"><ChartNoAxesCombined aria-hidden="true" className="size-4" />Entrega</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><ChartNoAxesCombined aria-hidden="true" className="size-4" />Entrega</h3>
           <Progress value={ratio(delivery.delivered, delivery.target)}><ProgressLabel className="text-lg tabular-nums">{delivery.target === null ? `${plural(delivery.delivered, "candidato", "candidatos")} · Sin objetivo` : `${delivery.delivered} de ${plural(delivery.target, "candidato", "candidatos")}`}</ProgressLabel></Progress>
           <p className="text-xs text-muted-foreground">Fecha compromiso: {formatDate(delivery.commitment_date)}</p>
           {delivery.fulfilled_at && <p className="text-xs text-muted-foreground">Entrega cumplida el {formatDate(delivery.fulfilled_at)}</p>}
         </section>
         <Separator />
         <section aria-label="Tiempo utilizado" className="flex flex-col gap-3">
-          <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"><Clock3 aria-hidden="true" className="size-4" />Tiempo utilizado</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><Clock3 aria-hidden="true" className="size-4" />Tiempo utilizado</h3>
           {tramo.business_days_total === null ? <p className="text-lg font-medium tabular-nums">{tramo.business_days_elapsed === null ? "Sin dato" : plural(tramo.business_days_elapsed, "día hábil usado", "días hábiles usados")} · sin plazo definido</p> : <Progress value={ratio(tramo.business_days_elapsed, tramo.business_days_total)}><ProgressLabel className="text-lg tabular-nums">{tramo.business_days_elapsed ?? "Sin dato"} de {plural(tramo.business_days_total, "día hábil", "días hábiles")}</ProgressLabel></Progress>}
           <p className="text-xs text-muted-foreground">Plazo: {formatDate(tramo.effective_deadline)} · {sourceLabel[tramo.deadline_source].toLocaleLowerCase("es-MX")}</p>
         </section>
         <Separator />
         <section aria-label="Candidatos por etapa" className="flex flex-col gap-4">
-          <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"><Users aria-hidden="true" className="size-4" />Candidatos por etapa</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><Users aria-hidden="true" className="size-4" />Candidatos por etapa</h3>
           {!stages.length && <p className="text-sm text-muted-foreground">Aún no había candidatos</p>}
           {stages.map(stage => {
             // Older fixtures may omit kind; real snapshots always carry the captured pipeline kind.

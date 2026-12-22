@@ -26,7 +26,7 @@ export function FollowUpSection({ attention, pipeline, drill, today }: {
   const threshold = pipeline.data?.stalled_threshold_business_days ?? attention.data?.stalled.threshold_business_days;
   return <DashboardSection title="Seguimiento" help={{ title: "Cómo se calcula el seguimiento", body: <HelpList items={help(threshold)} /> }} loads={[attention, pipeline]}>
     <div className="grid gap-6 lg:grid-cols-12">
-      <CardSlot state={attention} subject="necesita atención" className="lg:col-span-8" skeleton={<ListSkeleton tabs rows={5} />}>
+      <CardSlot state={attention} subject="lo que necesita atención" className="lg:col-span-8" skeleton={<ListSkeleton tabs rows={5} />}>
         {data => <AttentionCard data={data} drill={drill} today={today} />}
       </CardSlot>
       <CardSlot state={pipeline} subject="el pipeline por etapa" className="lg:col-span-4" skeleton={<ListSkeleton rows={6} />}>

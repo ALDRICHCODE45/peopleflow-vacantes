@@ -58,10 +58,11 @@ it("renders the detail hero, glance facts, data-only anchors and benefits icons"
   expect(container.querySelector("#habilidades")).toHaveTextContent("GoSQL");
   expect(container.querySelector("aside")).toHaveClass("row-start-1", "lg:col-start-2", "lg:sticky");
   const aside = container.querySelector("aside")!;
-  expect(within(aside).getByRole("heading", { name: "¿Te ves en este equipo?" })).toBeVisible();
-  expect(aside).toHaveTextContent("Da el siguiente paso en tu carrera con Acme.");
+  expect(aside).not.toHaveTextContent(/Te ves en este equipo|siguiente paso/u);
   expect(within(aside).getByRole("link", { name: "Postularme" })).toHaveClass("h-12");
-  expect(aside.querySelector('[data-slot="card-footer"]')).toHaveTextContent("Ciudad de México · Híbrido");
+  // Company, place and work mode already open the page: the rail does not repeat them.
+  expect(aside.querySelector('[data-slot="card-footer"]')).toBeNull();
+  expect(aside).not.toHaveTextContent(/Acme|Ciudad de México|Híbrido/u);
 });
 
 it("omits unavailable sections and facts for legacy, without inventing payment cadence", () => {
@@ -75,9 +76,6 @@ it("omits unavailable sections and facts for legacy, without inventing payment c
   expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
   const note = within(container.querySelector("aside")!).getByText("Esta vacante no recibe postulaciones en línea.");
   expect(note).toHaveClass("text-sm", "text-muted-foreground");
-  // The "next step" pitch would contradict the note, so a legacy row omits it.
-  expect(screen.queryByRole("heading", { name: "¿Te ves en este equipo?" })).toBeNull();
-  expect(container).not.toHaveTextContent("Da el siguiente paso en tu carrera");
 });
 
 it("preserves authored rich lists, ordered starts and paragraph-only requirements", () => {

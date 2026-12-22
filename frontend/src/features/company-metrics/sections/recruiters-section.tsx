@@ -46,7 +46,7 @@ export function RecruitersSection({ state, filters, period }: SectionProps<Recru
   const items = state.data ?? [];
   const href: Href = (target, count) => drilldownHref(target, { ...filters, ...period } satisfies MetricsFilters, { count });
   const scope = { ...period, process_kind: filters.process_kind };
-  return <MetricsSection title="Desempeño por reclutador" state={state} helpFirst
+  return <MetricsSection title="Desempeño por reclutador" subject="el desempeño por reclutador" state={state} helpFirst
     help={{ title: "Cómo se calcula por reclutador", body: <dl className="flex flex-col gap-3">
       {HELP.map(([term, text]) => <div key={term} className="flex flex-col gap-1"><dt className="font-medium text-foreground">{term}</dt><dd>{text}</dd></div>)}
     </dl> }}

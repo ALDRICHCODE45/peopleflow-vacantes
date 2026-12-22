@@ -77,9 +77,9 @@ export function CandidateFiltersBar({ filters, onChange, onClear, languages, sea
   const added = filters.added_from || filters.added_to ? [{ key: "added", value: "dates", label: `Agregados a la base: ${addedLabel(filters)}` }] : [];
   const chips = [...added, ...Object.entries(filters).filter(([name]) => name !== "added_from" && name !== "added_to").flatMap(([key, raw]) => (Array.isArray(raw) ? raw : raw ? [raw] : []).map(value => ({ key, value, label: `${labels[key] ?? key}: ${key === "education_in_progress" || key === "active_process" ? "Sí" : options[key]?.find(option => option.value === value)?.label ?? (value === "none" ? "Sin dato" : value)}` })))];
   return <section aria-label="Filtros de candidatos" className="flex min-w-0 flex-col gap-3">
-    <div data-candidates-toolbar className="flex min-w-0 flex-wrap items-end gap-3 md:flex-nowrap">
+    <div data-candidates-toolbar className="flex min-w-0 flex-wrap items-end gap-3 lg:flex-nowrap">
       {search}
-      <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 md:ml-auto md:w-auto">
+      <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 lg:ml-auto lg:w-auto">
         <Button type="button" variant="outline" className="min-h-10" aria-expanded={open} aria-controls="org-candidate-filters" onClick={() => setOpen(value => !value)}><SlidersHorizontal aria-hidden="true" data-icon="inline-start" />Filtros{chips.length > 0 && <Badge variant="secondary">{chips.length}</Badge>}</Button>
         {viewToggle}
       </div>

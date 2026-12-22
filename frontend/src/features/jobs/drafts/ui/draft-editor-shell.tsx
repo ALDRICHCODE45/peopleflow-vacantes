@@ -84,10 +84,10 @@ export function DraftEditorShell({ state, published, publication = published ===
     <header className="flex flex-wrap items-start justify-between gap-5">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-xl font-semibold">{live ? "Editar vacante" : "Construye tu próxima oportunidad"}</h1>
+          <h1 className="font-heading text-xl font-semibold">{live ? "Editar vacante" : "Nueva vacante"}</h1>
           <Badge variant={status.variant} dot={publication !== undefined}>{status.label}</Badge>
         </div>
-        <p className="text-sm text-muted-foreground">{live ? "Ajusta los datos de tu vacante y guarda para conservar los cambios." : "Una buena contratación empieza con una vacante clara. Dale forma a la tuya."}</p>
+        <p className="text-sm text-muted-foreground">{live ? "Ajusta los datos de tu vacante y guarda para conservar los cambios." : "Completa los datos y publícala cuando esté lista."}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {actions}

@@ -104,7 +104,7 @@ function CreditSection({ vacancyId, detail, credit, onDetail, onAccessEnded }: P
   const status = notice ? <ActionStatus id="credit-action-status" tone={notice.tone} text={notice.text} /> : null;
   function open(action: "void" | "restore") { attempt.current = null; setNotice(null); setDialog(action); }
   return <section aria-label="Crédito del placement" className="flex flex-col gap-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">Crédito del placement</h3><CreditBadge status={shown.status} /></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-foreground">Crédito del placement</h3><CreditBadge status={shown.status} /></div>
     <p className="text-xs leading-5 text-muted-foreground">Colocado el <MovementDate value={shown.hired_at} /> por {shown.hired_by.name} · {shown.team_mode === "with_responsible" ? "Con responsable" : "Equipo sin responsable"}</p>
     <ul className="flex flex-col gap-3">{[...shown.recipients].sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]).map(recipient => <li key={recipient.user_id} className="flex min-w-0 items-center gap-3">
       {/* No photo in the frozen credit contract: use the installed Avatar's initials fallback. */}

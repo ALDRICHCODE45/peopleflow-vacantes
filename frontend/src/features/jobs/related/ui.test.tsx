@@ -19,8 +19,11 @@ const slots = (node: Element) => Array.from(node.querySelectorAll('[data-slot^="
 describe("detail exploration", () => {
   it.each([null, "Creamos herramientas para pequeños negocios."])("renders company identity and rows with description %s", description => {
     const { container } = render(<CompanySection company={ok({ ...company, description })} vacancies={ok(jobs)} />);
-    const region = screen.getByRole("region", { name: "Sobre Acme" });
-    expect(within(region).getByRole("heading", { level: 2 })).toHaveTextContent("Sobre Acme");
+    const name = description ? "Sobre Acme" : "Más vacantes de Acme";
+    const region = screen.getByRole("region", { name });
+    expect(within(region).getByRole("heading", { level: 2 })).toHaveTextContent(name);
+    expect(within(region).getAllByText("Más vacantes de Acme")).toHaveLength(1);
+    expect(within(region).getByRole("heading", { level: description ? 4 : 3, name: "Vacante 0" })).toBeVisible();
     expect(within(region).getAllByRole("link")).toHaveLength(3);
     expect(within(region).getByRole("link", { name: /Vacante 0/ })).toHaveAttribute("href", "/vacantes/other-0");
     within(region).getAllByRole("link").forEach(link => {
@@ -37,6 +40,7 @@ describe("detail exploration", () => {
   it("links to a careers site only when published and keeps a profile without rows", () => {
     render(<CompanySection company={ok({ ...company, careersHref: "/empresas/acme" })} vacancies={ok([])} />);
     expect(screen.getByRole("link", { name: /Conoce la empresa/ })).toHaveAttribute("href", "/empresas/acme");
+    expect(screen.getByRole("region", { name: "Acme" })).toBeVisible();
   });
   it.each([ok([]), { ok: false } as const])("omits a company with neither profile nor other vacancies", vacancies => {
     const { container } = render(<CompanySection company={ok(company)} vacancies={vacancies} />);
@@ -44,7 +48,7 @@ describe("detail exploration", () => {
   });
   it("omits a failed company profile without hiding similar vacancies", () => {
     render(<><CompanySection company={{ ok: false }} vacancies={ok(jobs)} /><SimilarSection result={ok(jobs)} /></>);
-    expect(screen.queryByRole("region", { name: "Sobre Acme" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Acme/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Vacantes similares" })).toBeVisible();
   });
   it("keeps a published description when company vacancies fail", () => {
@@ -92,7 +96,7 @@ describe("detail exploration", () => {
     await act(async () => {});
     expect(await screen.findByRole("heading", { name: "Vacantes similares" })).toBeVisible();
     await act(async () => { resolveCompany(ok(company)); resolveVacancies(ok(jobs)); });
-    const region = await screen.findByRole("region", { name: "Sobre Acme" });
+    const region = await screen.findByRole("region", { name: "Más vacantes de Acme" });
     const grid = region.closest('[data-slot="public-job-detail"]')!.lastElementChild!;
     expect(grid.children[0]).toContainElement(region);
     expect(grid.children[1]).toHaveAttribute("aria-label", "Compensación y postulación");

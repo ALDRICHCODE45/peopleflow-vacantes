@@ -15,8 +15,10 @@ import type { SectionState } from "./use-section";
  * numbers stay visible and dimmed so nothing jumps. `helpFirst` puts «Cómo se calcula» before the actions, as the
  * recruiter page's artboard 10 does and every section with actions now follows.
  */
-export function MetricsSection<T>({ title, help, state, skeleton, actions, helpFirst = false, children }: {
+export function MetricsSection<T>({ title, subject, help, state, skeleton, actions, helpFirst = false, children }: {
   title: string;
+  /** The section inside a sentence, with its article: «No pudimos cargar {subject}». */
+  subject: string;
   help: { title: string; body: ReactNode };
   state: Pick<SectionState<T>, "status" | "data" | "stale" | "failure" | "ref" | "retry">;
   skeleton: ReactNode;
@@ -40,9 +42,9 @@ export function MetricsSection<T>({ title, help, state, skeleton, actions, helpF
     {state.data !== null && state.status !== "failed"
       ? <div className={cn("min-w-0 transition-opacity motion-reduce:transition-none", state.stale && "opacity-60")}>{children(state.data)}</div>
       : state.status === "failed" && state.failure
-        ? <Card><CardContent><SectionEmpty icon={TriangleAlert} tone="empty" role="alert" title={`No pudimos cargar ${title.toLowerCase()}`}
-          description={failureMessage(state.failure, title.toLowerCase())} primaryAction={{ label: "Reintentar", onClick: state.retry }} /></CardContent></Card>
-        : <div role="status" aria-label={`Cargando ${title.toLowerCase()}`}>{skeleton}</div>}
+        ? <Card><CardContent><SectionEmpty icon={TriangleAlert} tone="empty" role="alert" title={`No pudimos cargar ${subject}`}
+          description={failureMessage(state.failure, subject)} primaryAction={{ label: "Reintentar", onClick: state.retry }} /></CardContent></Card>
+        : <div role="status" aria-label={`Cargando ${subject}`}>{skeleton}</div>}
   </section>;
 }
 

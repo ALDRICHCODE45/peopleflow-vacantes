@@ -97,7 +97,7 @@ function ProfileLoader({ identity }: { identity: CandidateIdentity }) {
     return () => { active = false; };
   }, [attempt]);
   if (state === null) return <ProfileSkeleton />;
-  if ("ok" in state) return <DashboardPageContent width="screen-2xl"><StateCard icon={CircleAlert} tone="error" title="No pudimos cargar tu perfil" description="Tus datos no cambiaron."
+  if ("ok" in state) return <DashboardPageContent width="screen-2xl"><StateCard icon={CircleAlert} tone="error" title="No pudimos cargar tu perfil" description={state.reason === "unauthenticated" ? "Tu sesión expiró. Inicia sesión para continuar." : "Reintenta en un momento para ver y editar tus datos."}
     primaryAction={state.reason === "unauthenticated" ? { label: "Iniciar sesión", href: "/candidato/login" } : { label: "Reintentar", onClick: () => { setState(null); setAttempt(value => value + 1); } }}
     secondaryAction={{ label: "Ir al panel", href: "/candidato" }} /></DashboardPageContent>;
   return <ProfileEditor identity={identity} initial={state.baseline} initiallyNew={state.isNew} />;

@@ -114,6 +114,6 @@ describe("Pipeline por etapa (artboard 07)", () => {
 
   it("shows a skeleton shaped like the two cards while loading", () => {
     render(<PipelineSection state={{ status: "loading", data: null, stale: false, failure: null, ref: vi.fn(), retry: vi.fn(), activate: vi.fn() }} filters={{}} period={period} />);
-    expect(screen.getByRole("status", { name: "Cargando pipeline por etapa" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Cargando el pipeline por etapa" })).toBeInTheDocument();
   });
 });

@@ -25,7 +25,7 @@ export function DashboardSection({ title, help, loads, children }: { title: stri
   const [first, second] = loads;
   const ref = useCallback((node: Element | null) => { first.ref(node); second.ref(node); }, [first.ref, second.ref]); // eslint-disable-line react-hooks/exhaustive-deps
   const shell = useMemo(() => ({ status: "ready" as const, data: true, stale: false, failure: null, ref, retry: () => {} }), [ref]);
-  return <MetricsSection title={title} help={help} state={shell} skeleton={null}>{() => children}</MetricsSection>;
+  return <MetricsSection title={title} subject={title} help={help} state={shell} skeleton={null}>{() => children}</MetricsSection>;
 }
 
 /** One card's state (rules 15, 17): its skeleton, its failure with retry, or its data, dimmed while stale. */

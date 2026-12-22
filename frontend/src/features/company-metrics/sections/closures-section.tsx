@@ -79,7 +79,7 @@ const STATUS: { key: DeliveryTone; label: string; see: (count: number) => string
 /** «Cierres y entregas» (artboard 07): monthly closures as the main chart (8 columns) beside the delivery status (4). */
 export function ClosuresSection({ state, filters, period }: SectionProps<ClosuresSectionData>) {
   const drill = drillFor(filters, period);
-  return <MetricsSection title="Cierres y entregas" state={state} help={{ title: "Cómo se calculan cierres y entregas", body: <ClosuresHelp /> }} skeleton={<ClosuresSkeleton />}>
+  return <MetricsSection title="Cierres y entregas" subject="los cierres y las entregas" state={state} help={{ title: "Cómo se calculan cierres y entregas", body: <ClosuresHelp /> }} skeleton={<ClosuresSkeleton />}>
     {data => <div className="grid gap-6 lg:grid-cols-12">
       <ClosuresCard months={data.closed_by_month} drill={drill} filters={filters} />
       <DeliveryStatusCard status={data.delivery_status} drill={drill} />

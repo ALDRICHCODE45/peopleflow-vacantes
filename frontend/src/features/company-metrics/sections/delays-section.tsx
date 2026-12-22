@@ -43,7 +43,7 @@ function DelayCard({ title, caption, note, children }: { title: string; caption?
 /** «Retrasos y reasignaciones» (artboard 07): closing target, the most overdue deliveries and reassignments by reason. */
 export function DelaysSection({ state, filters, period }: SectionProps<DelaysSectionData>) {
   const href: Href = (target, count) => drilldownHref(target, { ...filters, ...period }, { count });
-  return <MetricsSection title="Retrasos y reasignaciones" state={state}
+  return <MetricsSection title="Retrasos y reasignaciones" subject="los retrasos y las reasignaciones" state={state}
     help={{ title: "Cómo se calculan retrasos y reasignaciones", body: <dl className="flex flex-col gap-3">
       {HELP.map(([term, text]) => <div key={term} className="flex flex-col gap-1"><dt className="font-medium text-foreground">{term}</dt><dd>{text}</dd></div>)}
     </dl> }}

@@ -103,7 +103,7 @@ const MISSING = "text-base leading-10 font-medium text-muted-foreground";
 /** «Resumen» (artboard 07): the on-time hero spanning two rows, then a 2×2 of headline counts with their change (N1). */
 export function SummaryStrip({ state, filters, period }: SectionProps<MetricsSummary>) {
   const drill = drillFor(filters, period);
-  return <MetricsSection title="Resumen" state={state} help={{ title: "Cómo se calcula el resumen", body: <SummaryHelp /> }} skeleton={<SummarySkeleton />}>
+  return <MetricsSection title="Resumen" subject="el resumen" state={state} help={{ title: "Cómo se calcula el resumen", body: <SummaryHelp /> }} skeleton={<SummarySkeleton />}>
     {data => <Strip data={data} drill={drill} filters={filters} />}
   </MetricsSection>;
 }

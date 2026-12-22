@@ -41,7 +41,7 @@ const PAIR = "grid gap-6 lg:grid-cols-12";
 
 /** «Resumen»: four KPIs, one context line each, no ⓘ (rule 6). */
 export function SummarySection({ state, drill, who, filters = {} }: Props) {
-  return <MetricsSection title="Resumen" state={state} skeleton={<StripSkeleton />} help={{ title: "Cómo se calcula el resumen", body: <HelpList items={[
+  return <MetricsSection title="Resumen" subject="el resumen" state={state} skeleton={<StripSkeleton />} help={{ title: "Cómo se calcula el resumen", body: <HelpList items={[
     ["Vacantes asignadas", `Vacantes publicadas al menos una vez con un tramo de ${who.first} que se cruza con el periodo. Cuenta una vez aunque haya salido y vuelto. «Nuevas» son las que empezaron en el periodo.`],
     ["Entregas a tiempo", "Entregas a tiempo entre las ya juzgadas: a tiempo, tarde y vencidas. Las pendientes todavía no cuentan."],
     ["Conversión a placement", `Vacantes con al menos un placement acreditado a ${who.first} entre las que tuvo asignadas y cerraron en el periodo. Si ninguna cerró, no hay porcentaje.`],
@@ -107,7 +107,7 @@ const DELIVERY_KEYS = [
 
 /** «Entregas y placements»: the delivery split against its dates (rule 9 palette) and the placements by credit. */
 export function DeliveriesSection({ state, drill, who }: Props) {
-  return <MetricsSection title="Entregas y placements" state={state} skeleton={<PairSkeleton />} help={{ title: "Cómo se calculan entregas y placements", body: <HelpList items={[
+  return <MetricsSection title="Entregas y placements" subject="las entregas y los placements" state={state} skeleton={<PairSkeleton />} help={{ title: "Cómo se calculan entregas y placements", body: <HelpList items={[
     ["Entregas con fecha cumplida", "Se juzga con el día en que el candidato que completó la meta llegó a la etapa de corte. A tiempo: igual o antes de la fecha compromiso vigente. Tarde: después. Vencida: sin cumplir y la fecha ya pasó."],
     ["Mediana a la meta", "Mediana de días hábiles entre la primera publicación y el día en que se completó la meta. Sin entregas cumplidas no hay mediana."],
     ["Candidatos entregados en su tramo", `Candidatos que ${who.first} movió a la etapa de corte mientras tenía la vacante asignada. Las postulaciones que llegan directo a esa etapa cuentan para la vacante, no para la persona.`],
@@ -173,7 +173,7 @@ function CreditCard({ data, drill, who }: { data: RecruiterDetail; drill: Drill;
 
 /** «Carga de trabajo»: the role split, the reassignments and the business days in tramos. */
 export function WorkloadSection({ state, drill, who, filters = {} }: Props) {
-  return <MetricsSection title="Carga de trabajo" state={state} skeleton={<WorkloadSkeleton />} help={{ title: "Cómo se calcula la carga de trabajo", body: <HelpList items={[
+  return <MetricsSection title="Carga de trabajo" subject="la carga de trabajo" state={state} skeleton={<WorkloadSkeleton />} help={{ title: "Cómo se calcula la carga de trabajo", body: <HelpList items={[
     ["Vacantes por función", "Función que tuvo en cada vacante: responsable, colaborador o miembro. Una vacante puede contar en más de una función, así que la suma puede ser mayor que el total."],
     ["Reasignaciones", "Recibidas: pasó a ser responsable. Perdidas: dejó de serlo, incluidas las bajas de la empresa. Sumar o quitar colaboradores no es una reasignación."],
     ["Tiempo en tramos", "Días hábiles con un tramo en cada vacante dentro del periodo, sumados por vacante."],

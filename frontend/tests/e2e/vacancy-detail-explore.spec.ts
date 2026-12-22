@@ -73,7 +73,7 @@ for (const width of [375, 1440]) {
 
 test("a company without a published slug shows only its other vacancies", async ({ page }) => {
   await page.goto("/vacantes/0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e");
-  const company = page.getByRole("region", { name: "Sobre Acme" });
+  const company = page.getByRole("region", { name: "Más vacantes de Acme" });
   await expect(company).toBeVisible();
   await expect(company.getByRole("heading", { name: "Más vacantes de Acme" })).toBeVisible();
   await expect(company.getByRole("link").first()).toHaveAttribute("href", /^\/vacantes\//);
@@ -86,5 +86,5 @@ test("failed company profile omits only that region, preserving detail and simil
   await page.goto(`/vacantes/${acmeJob}`);
   await expect(page.getByRole("heading", { level: 1, name: "Desarrolladora Go" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Vacantes similares" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Sobre Acme" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /Acme/ })).toHaveCount(0);
 });

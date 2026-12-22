@@ -191,7 +191,7 @@ const MOBILE_PANEL = cn(
   "absolute top-[calc(100%+8px)] right-5 left-5 z-50 sm:right-8 sm:left-8 grid max-h-[calc(100dvh-96px)] gap-2.5 overflow-y-auto overscroll-contain rounded-[18px] border border-border bg-background/97 p-3",
   "shadow-[0_24px_48px_-28px_rgb(0_0_0/0.55)] backdrop-blur-[14px] xl:hidden [&[hidden]]:hidden",
 );
-const MOBILE_GROUP = "mx-1 mt-2.5 mb-0.5 font-mono text-[11px] leading-none font-semibold tracking-[0.2em] text-muted-foreground uppercase";
+const MOBILE_GROUP = "mx-1 mt-2.5 mb-0.5 text-xs leading-none font-semibold text-muted-foreground";
 const MOBILE_OPTION = cn(
   "flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card/70 p-3.5 outline-none focus-visible:pf-focus-outline",
   "aria-[current]:border-[rgb(150_132_200/0.7)] aria-[current]:bg-[rgb(150_132_200/0.08)]",

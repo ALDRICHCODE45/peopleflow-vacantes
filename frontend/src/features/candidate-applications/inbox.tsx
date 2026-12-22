@@ -154,7 +154,7 @@ export function FirstApplication() {
   </div>;
   return <section aria-labelledby="applications-empty-title" className={cn(CARD, "grid items-center gap-5 overflow-hidden px-5 py-6 sm:gap-8 sm:p-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)] xl:px-12 xl:py-10", motion.empty, motion.rise)}>
     <div className="flex max-w-[520px] flex-col gap-3">
-      <p className="flex items-center gap-2 text-xs leading-4 font-semibold tracking-wider text-primary-text uppercase before:size-1.5 before:rounded-full before:bg-primary before:content-['']">Tu seguimiento</p>
+      <p className="flex items-center gap-2 text-xs leading-4 font-semibold text-primary-text before:size-1.5 before:rounded-full before:bg-primary before:content-['']">Tu seguimiento</p>
       <h3 id="applications-empty-title" className="text-xl leading-7 font-semibold tracking-tight text-balance sm:text-2xl sm:leading-8">Todavía no te postulas a ninguna vacante</h3>
       <p className="text-sm leading-[22px] text-muted-foreground sm:text-[15px] sm:leading-6">Cuando envíes tu primera postulación, aquí verás su estado, la actividad del proceso y los mensajes de la empresa.</p>
       <div className="mt-2 flex flex-wrap gap-2">

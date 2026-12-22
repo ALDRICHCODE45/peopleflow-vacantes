@@ -81,7 +81,7 @@ export const NextStep = memo(function NextStep({ steps, onRead }: { steps: Step[
   return <>
     {current && <section aria-labelledby={id} className={cn(FRAME, motion.next, entrance)}>
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <p id={id} className="flex items-center gap-2 text-xs font-semibold tracking-[0.04em] text-primary-text uppercase"><span aria-hidden="true" className="size-1.5 rounded-full bg-primary-text" />Siguiente paso</p>
+        <p id={id} className="flex items-center gap-2 text-xs font-semibold text-primary-text"><span aria-hidden="true" className="size-1.5 rounded-full bg-primary-text" />Siguiente paso</p>
         {rest.length > 0 && <Popover open={more} onOpenChange={setMore}>
           <PopoverTrigger render={<Button variant="ghost" className="-my-1.5 -mr-2.5 min-h-9 text-muted-foreground" aria-label={`${rest.length} ${rest.length === 1 ? "pendiente más" : "pendientes más"}`} />}>
             +{rest.length} más<ChevronDown aria-hidden="true" data-icon="inline-end" />

@@ -5,7 +5,7 @@ import styles from "./login-screen.module.css";
 export function AuthHeading({ eyebrow, heading, subheading }: { eyebrow: string; heading: string; subheading: React.ReactNode }) {
   return (
     <>
-      <p className={`${styles.accentText} ${styles.accentText} mb-3 font-mono text-[11px] font-semibold uppercase tracking-widest`}>{eyebrow}</p>
+      <p className={`${styles.accentText} ${styles.accentText} mb-3 text-xs font-semibold`}>{eyebrow}</p>
       <h1 className="font-heading text-[32px] font-bold tracking-tight text-foreground">{heading}</h1>
       <p className="mt-2 text-[15px] text-muted-foreground [overflow-wrap:anywhere]">{subheading}</p>
     </>

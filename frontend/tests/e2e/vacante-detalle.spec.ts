@@ -159,7 +159,7 @@ test("renders only validated contract data", async ({ page }) => {
   ).toBeVisible();
   // V2 uses company text rather than the legacy enriched company link.
   await expect(detailRegion(page, "header").getByText("Acme", { exact: true })).toBeVisible();
-  await expect(article.locator("[data-public-company-footer]").getByText("Acme", { exact: true })).toBeVisible();
+  await expect(article.getByText("Acme", { exact: true }).first()).toBeVisible();
   for (const [key, value] of [
     ["work_mode", "Remoto"],
     ["work_schedule", "Tiempo completo"],
@@ -590,8 +590,8 @@ test("rich detail keeps the complete safe description and separately scoped comp
     content.locator("script, img, iframe, object, embed, b, em"),
   ).toHaveCount(0);
   // V2 company context stays outside the complete wire description; no invented verification claim.
-  await expect(rail.locator("[data-public-company-footer]")).toContainText("Acme");
-  await expect(rail.locator("[data-public-company-footer]")).toContainText("Monterrey, Nuevo León · Híbrido");
+  // The hero and the facts card already carry company, place and mode (audit #20).
+  await expect(rail).not.toContainText("Monterrey, Nuevo León");
   await expect(content.getByText("Acme", { exact: true })).toHaveCount(0);
   await expect(articleOf(page).getByText("Verificada por PeopleFlow")).toHaveCount(0);
 });

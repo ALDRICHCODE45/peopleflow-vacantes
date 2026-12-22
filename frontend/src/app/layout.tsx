@@ -36,7 +36,7 @@ export const metadata: Metadata = {
         template: "%s | PeopleFlow",
     },
     description:
-        "Descubre vacantes en PeopleFlow y encuentra tu próxima oportunidad.",
+        "Busca vacantes, postúlate y sigue tus postulaciones en PeopleFlow.",
 };
 
 export default function RootLayout({

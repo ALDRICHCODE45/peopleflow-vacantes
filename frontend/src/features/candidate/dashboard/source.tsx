@@ -39,7 +39,7 @@ export function SourceError({ failure, retry, label }: { failure: Failure; retry
   if (isWrongRole(failure)) return <RoleBlocked kind="recruiter" />;
   return <div role="alert" className="flex flex-col items-start gap-2">
     <p className="flex items-center gap-2 text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />No pudimos cargar {label}</p>
-    <p className="text-xs text-muted-foreground">Tus datos no cambiaron.</p>
+    {failure.reason === "unauthenticated" && <p className="text-xs text-muted-foreground">Tu sesión expiró.</p>}
     {failure.reason === "unauthenticated" ? <Link className={cn(buttonVariants({ variant: "outline" }), "min-h-10")} href="/candidato/login?next=%2Fcandidato%2Fdashboard">Iniciar sesión</Link> : <Button variant="outline" className="min-h-10" onClick={retry}>Reintentar</Button>}
   </div>;
 }

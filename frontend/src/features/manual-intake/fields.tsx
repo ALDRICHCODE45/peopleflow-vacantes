@@ -22,7 +22,7 @@ const profileKeys = ["professional_title", "current_company", "years_of_experien
 function Required() { return <span aria-hidden="true" className="text-primary"> *</span>; }
 function dataCount(count: number) { return `${count} ${count === 1 ? "dato" : "datos"}`; }
 function Section({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
- return <FieldSet><FieldLegend className="text-xs uppercase tracking-wide text-muted-foreground"><span className="flex items-center gap-2"><Icon className="size-4" aria-hidden="true" />{title}{title === "Estudios" && <Required />}</span></FieldLegend><FieldGroup>{children}</FieldGroup></FieldSet>;
+ return <FieldSet><FieldLegend className="text-sm font-semibold text-foreground"><span className="flex items-center gap-2"><Icon className="size-4" aria-hidden="true" />{title}{title === "Estudios" && <Required />}</span></FieldLegend><FieldGroup>{children}</FieldGroup></FieldSet>;
 }
 export function Choice({ name, label, value, options, onChange, error }: { name: string; label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; error?: string }) {
  const id = `intake-${name}`;

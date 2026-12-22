@@ -291,12 +291,12 @@ describe("recruiter detail (artboard 10)", () => {
     let resolve!: (value: MetricsResult<RecruiterDetail>) => void;
     recruiter.mockReturnValue(new Promise(next => { resolve = next; }));
     render(<RecruiterDetailPage userId={U} />);
-    for (const name of ["Cargando resumen", "Cargando entregas y placements", "Cargando carga de trabajo", "Cargando evolución mensual"]) {
+    for (const name of ["Cargando el resumen", "Cargando las entregas y los placements", "Cargando la carga de trabajo", "Cargando la evolución mensual"]) {
       expect(await screen.findByRole("status", { name })).toBeInTheDocument();
     }
     resolve({ ok: true, data: detail() });
     expect(await screen.findByRole("heading", { name: "Mariana Torres" })).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "Cargando resumen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Cargando el resumen" })).not.toBeInTheDocument();
   });
 
   it("explains a person without history and sends a recruiter to the restricted card", async () => {

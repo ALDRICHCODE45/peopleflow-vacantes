@@ -205,7 +205,7 @@ it("makes publication the primary shell action and keeps state in the header", a
 it("does not label a reopened vacancy as draft before its publication state is known", () => {
   vi.mocked(loadDraftPublicationAction).mockReturnValue(new Promise(() => {}));
   render(<LocalDraftForm initialIdentity={{ draftId: key, etag: '"draft"' }} />);
-  const header = screen.getByRole("heading", { name: "Construye tu próxima oportunidad" }).closest('header')!;
+  const header = screen.getByRole("heading", { name: "Nueva vacante" }).closest('header')!;
   expect(header.querySelector('[data-slot="badge"]')).toHaveTextContent("Estado por confirmar");
 });
 it("already published editor keeps saving content but hides Publicar", async () => {

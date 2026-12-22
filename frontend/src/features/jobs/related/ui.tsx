@@ -34,18 +34,21 @@ export function CompanySection({ company, vacancies }: CompanyProps) {
   const jobs = vacancies.ok ? vacancies.data.slice(0, 3) : [];
   const description = profile.description?.trim();
   if (!description && !profile.careersHref && jobs.length === 0) return null;
+  // The heading names what the card holds: "Sobre" would promise a description that may not exist.
+  const heading = description ? `Sobre ${profile.name}` : jobs.length > 0 ? `Más vacantes de ${profile.name}` : profile.name;
+  const JobTitle = description ? "h4" : "h3";
   return <section aria-labelledby="related-company-heading">
     <Card>
       <CardHeader>
-        <CardTitle className="flex min-w-0 items-center gap-3"><PublicCompanyAvatar company={profile} /><h2 id="related-company-heading" className="min-w-0 break-words text-lg font-semibold">Sobre {profile.name}</h2></CardTitle>
+        <CardTitle className="flex min-w-0 items-center gap-3"><PublicCompanyAvatar company={profile} /><h2 id="related-company-heading" className="min-w-0 break-words text-lg font-semibold">{heading}</h2></CardTitle>
         {description && <CardDescription className="whitespace-pre-wrap break-words leading-relaxed">{profile.description}</CardDescription>}
       </CardHeader>
       {jobs.length > 0 && <CardContent>
-        <h3 className="mb-3 font-semibold">Más vacantes de {profile.name}</h3>
+        {description && <h3 className="mb-3 font-semibold">Más vacantes de {profile.name}</h3>}
         <ul className="flex flex-col gap-3">{jobs.map(job => <li key={job.id} className="min-w-0 border-t border-border pt-3">
           <Link href={`/vacantes/${job.id}`} className={`flex min-w-0 items-start gap-3 p-1 hover:bg-muted ${focus}`}>
             <PublicCompanyAvatar company={job.company} />
-            <div className="flex min-w-0 flex-1 flex-col gap-2"><h4 className="font-medium break-words">{job.title}</h4><Conditions job={job} /><Salary job={job} /></div>
+            <div className="flex min-w-0 flex-1 flex-col gap-2"><JobTitle className="font-medium break-words">{job.title}</JobTitle><Conditions job={job} /><Salary job={job} /></div>
           </Link>
         </li>)}</ul>
       </CardContent>}

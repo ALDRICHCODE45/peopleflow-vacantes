@@ -463,7 +463,7 @@ describe("artboard 01 «Identidad a la izquierda y pestañas»", () => {
     const { container } = render(<ProfileWorkspace />);
     expect(await screen.findByText("No pudimos cargar tu perfil")).toBeInTheDocument();
     expect(container.querySelector('[data-slot="card"] [data-slot="empty-header"] [data-slot="empty-icon"]')).not.toBeNull();
-    expect(screen.getByText("Tus datos no cambiaron.")).toBeVisible();
+    expect(screen.getByText(reason === "unauthenticated" ? "Tu sesión expiró. Inicia sesión para continuar." : "Reintenta en un momento para ver y editar tus datos.")).toBeVisible();
     if (reason !== "unauthenticated") expect(screen.getByRole("link", { name: "Ir al panel" })).toHaveAttribute("href", "/candidato");
     expect(screen.queryByRole("button", { name: "Guardar perfil" })).not.toBeInTheDocument();
     expect(screen.getByRole(reason === "unauthenticated" ? "link" : "button", { name: reason === "unauthenticated" ? "Iniciar sesión" : "Reintentar" })).toBeInTheDocument();

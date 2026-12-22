@@ -27,19 +27,18 @@ export function SummaryBand({ data, pending, failure, onRetry }: SummaryBandProp
   return (
     <section className="flex min-w-0 flex-col gap-6" aria-label="Resumen de tu red de talento">
       <header className="flex flex-col gap-2">
-        <p className="flex items-center gap-2 text-xs tracking-widest text-muted-foreground">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="size-1.5 rounded-xs bg-primary" aria-hidden="true" />
-          TU RED DE TALENTO
+          Tu red de talento
         </p>
         <h1 className="font-heading text-2xl font-semibold tracking-tight text-balance">Candidatos de mi organización</h1>
-        <p className="max-w-prose text-sm text-muted-foreground">Cada persona, una posibilidad. Todo tu talento, en un solo lugar.</p>
       </header>
       {(data || pending) && (
         // Overview-only Card: the page heading labels the surface, so no redundant card header.
         <Card aria-label="Métricas de candidatos" aria-busy={pending}>
           {pending && <span className="sr-only" role="status">Cargando resumen</span>}
           <CardContent>
-            <ItemGroup role="presentation" className="grid gap-0 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+            <ItemGroup role="presentation" className="grid gap-0 divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {metrics.map(({ key, label, helper, Icon }) => (
                 <Item key={key} role="group" aria-labelledby={`${id}-${key}`}>
                   <ItemMedia variant="icon" className={`size-11 rounded-xl ${accentIconTile}`} aria-hidden="true">

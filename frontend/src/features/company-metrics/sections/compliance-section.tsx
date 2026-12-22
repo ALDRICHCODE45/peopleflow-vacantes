@@ -35,7 +35,7 @@ export function periodRate(months: MonthRate[]): Rate {
 /** «Cumplimiento de entregas» (artboard 07): the period on-time rate with late deliveries by days late, and the monthly line. */
 export function ComplianceSection({ state, filters, period }: SectionProps<ComplianceSectionData>) {
   const drill = drillFor(filters, period);
-  return <MetricsSection title="Cumplimiento de entregas" state={state} help={{ title: "Cómo se calcula el cumplimiento", body: <ComplianceHelp /> }} skeleton={<ComplianceSkeleton />}>
+  return <MetricsSection title="Cumplimiento de entregas" subject="el cumplimiento de entregas" state={state} help={{ title: "Cómo se calcula el cumplimiento", body: <ComplianceHelp /> }} skeleton={<ComplianceSkeleton />}>
     {data => <div className="grid gap-6 lg:grid-cols-12">
       <RateCard data={data} drill={drill} />
       <MonthlyCard months={data.on_time_by_month} drill={drill} />

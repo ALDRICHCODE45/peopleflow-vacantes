@@ -266,7 +266,7 @@ function CorrectedValue({ corrected, children }: { corrected: boolean; children:
   return corrected ? <div className="flex min-w-0 flex-wrap items-center gap-2">{children}<Badge variant="accent">Corregido</Badge></div> : children;
 }
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">{children}</h3>;
+  return <h3 className="text-sm font-semibold text-foreground">{children}</h3>;
 }
 function DiscardNotes({ comment, message, showEmpty = false }: { comment: string | null; message: string | null; showEmpty?: boolean }) {
   return <dl className="flex flex-col gap-4 text-sm">

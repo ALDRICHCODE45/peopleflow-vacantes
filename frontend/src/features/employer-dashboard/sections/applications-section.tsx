@@ -30,7 +30,7 @@ const see = (count: number, kind: "orgánicas" | "manuales", tail: string) => `V
 
 /** «Postulaciones» (artboard 09, last): applications per day, organic vs manual; a 7-day trailing average for 30 and 90 days. */
 export function ApplicationsSection({ state, window, drill }: { state: SectionState<OriginSection>; window: DashboardWindow; drill: Drill }) {
-  return <MetricsSection title="Postulaciones" state={state} help={{ title: "Cómo se calculan las postulaciones", body: <HelpList items={HELP} /> }} skeleton={<ApplicationsSkeleton />}>
+  return <MetricsSection title="Postulaciones" subject="las postulaciones" state={state} help={{ title: "Cómo se calculan las postulaciones", body: <HelpList items={HELP} /> }} skeleton={<ApplicationsSkeleton />}>
     {data => <ApplicationsCard data={data} window={window} drill={drill} />}
   </MetricsSection>;
 }

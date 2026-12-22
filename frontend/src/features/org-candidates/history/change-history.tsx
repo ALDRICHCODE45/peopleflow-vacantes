@@ -53,7 +53,7 @@ function HistorySession({ candidate: { kind, id }, refreshKey, onViewSummary }: 
   }, [read, refreshKey]);
   const retry = () => { if (!inFlight.current) void read(failure?.cursor); };
   return <section aria-label="Historial de cambios" aria-busy={pending} className="flex min-w-0 flex-col gap-5">
-    <h3 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">Historial de cambios</h3>
+    <h3 className="text-sm font-semibold text-foreground">Historial de cambios</h3>
     {!page && pending && <HistorySkeleton />}
     {page && page.items.length > 0 && <ItemGroup className="gap-0">{page.items.map(entry => <HistoryItem key={entry.id} entry={entry} languages={catalog.data?.items ?? []} />)}</ItemGroup>}
     {page && page.items.length === 0 && !failure && <SectionEmpty icon={History} tone="empty" title="Todavía no hay cambios" description="Aquí aparecerán las correcciones de datos y CV que haga tu equipo. Si necesitas revisar la información actual, vuelve a Resumen." primaryAction={onViewSummary ? { label: "Ver resumen", onClick: onViewSummary } : undefined} />}

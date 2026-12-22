@@ -19,7 +19,7 @@ export function PublicBoardFooter() {
           <p className="mt-4 max-w-[36ch] text-[15px] text-muted-foreground">{BOARD_FOOTER.tagline}</p>
         </div>
         {BOARD_FOOTER.columns.map(column => <nav key={column.title} aria-label={column.title}>
-          <h2 className="mb-3.5 font-mono text-[11px] leading-[1.3] font-semibold tracking-[0.2em] text-foreground uppercase">{column.title}</h2>
+          <h2 className="mb-3.5 text-xs leading-[1.3] font-semibold text-foreground">{column.title}</h2>
           <ul>
             {column.links.map(link => <li key={link.label + link.href}>
               <a href={link.href} className="block py-1.5 text-[15px] text-muted-foreground hover:text-foreground hover:underline">

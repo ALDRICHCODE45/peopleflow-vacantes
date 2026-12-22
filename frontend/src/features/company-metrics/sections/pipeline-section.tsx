@@ -53,7 +53,7 @@ function PipelineCard({ title, caption, className, children }: { title: string; 
 /** «Pipeline por etapa» (artboard 07): candidates by stage kind today and the open vacancies with most candidates. */
 export function PipelineSection({ state, filters, period }: SectionProps<PipelineSectionData>) {
   const href: Href = (target, count) => drilldownHref(target, { ...filters, ...period }, { count });
-  return <MetricsSection title="Pipeline por etapa" state={state}
+  return <MetricsSection title="Pipeline por etapa" subject="el pipeline por etapa" state={state}
     help={{ title: "Cómo se calcula el pipeline", body: help(state.data?.stalled_threshold_business_days) }}
     skeleton={<PipelineSkeleton />}>
     {data => <div className="grid gap-6 xl:grid-cols-12">
