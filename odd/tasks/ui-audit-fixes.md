@@ -128,3 +128,11 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   (b) #16; (c) #19, #20, #25; (d) the career-site phrase; (e) #23. Each one is validated on the local server before its PR.
 - **L26 (user, 2026-12-22, verbatim):** «Me voy a ir a dormir, que te puedo dejar haciendo?? estaba pensando en que te quedaras haciendo una exploracion a profundidad de la ui de todo el sistema, mejorar la ux/ui, microanimaciones, con patrones de ux modernos, considerar edge cases, en fin, todo lo que se te ocurra que eleve el nivel de la interfaz del sistema actual.. que dices?» Overnight scope: explore every area, rank by impact, implement what needs no product decision in local commits of about 400 lines. No push, PR or deploy; L30 validation by the user stays required.
 - **L27 (user, 2026-12-22, verbatim):** «Por cierto, antes de irme a dormir quisiera decirte algo que no me gusta nada dentro del sistema, los multi selects, en especial los que se encuentran dentro de /vacantes para filtrar por estado o por cualquier cosa que permita multi selects, me parecen muy feos esteticamente.. considero que estaria muy bien mejorarlos tanto ahi como en todo el sistema, me sigues??» First overnight item: one shared multi-select design for /vacantes and every other multi-select, in its own local branch; the user validates it in the morning.
+- **L28 (parent, 2026-12-22) overnight result, local commits only, nothing pushed.** Stack: `feat/ui-polish-primitives` (#17, #18,
+  #22, #24) → `feat/sentence-case-labels` (#16) → `feat/plain-copy` (#19, #20, #25) → `fix/talent-base-tablet`; `feat/multi-select`
+  (L27) sits on the first one; `fix/application-answers` and `fix/profile-skeleton-keys` start from main. Each branch is its own
+  delivery slice. `preview/overnight` merges them only so the user can try everything on `:3300`; it is not for delivery.
+  Evidence on the combined branch, before the skeleton fix: 14644 unit tests, ESLint without errors, 35 browser tests, one scroll
+  on the 12 employer routes, 16 screens captured at 390 / 360@115% / 768 / 1440 in both themes. The skeleton fix passes the 177
+  profile tests. Not seen locally: the checklist editor multi-select, and dashboard, team, audit log and talent base with data.
+  Pending from the user: validation, and whether application answers may stay in the tab's `sessionStorage`.
