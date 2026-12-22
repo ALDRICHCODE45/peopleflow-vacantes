@@ -39,7 +39,7 @@ const metaRow = "flex items-center gap-1.5";
 const cardClass = "group [overflow-wrap:anywhere] transition-[translate,box-shadow] duration-200 ease-out hover:shadow-lg hover:shadow-primary/5 motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5 motion-reduce:translate-none motion-reduce:transition-none";
 /** Closing salary metadata and the single detail CTA share the native footer. */
 const railClass = "flex min-w-0 flex-wrap justify-between gap-3 border-t";
-const railLabel = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+const railLabel = "text-xs font-semibold text-muted-foreground";
 const ctaClass = `${focusRing} inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3.5 text-sm font-semibold text-foreground transition-colors duration-150 hover:border-primary/50 hover:bg-muted`;
 const bookmarkClass = `${focusRing} grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-background text-muted-foreground`;
 

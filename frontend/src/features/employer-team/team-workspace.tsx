@@ -19,8 +19,8 @@ import { hasBackendWorkload, memberName, memberRowActions, memberWorkload, type 
 const META = "text-[12.5px] text-muted-foreground";
 const GRID_COLUMNS = "lg:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_2.5rem]";
 const GRID = cn("grid grid-cols-1 gap-3 px-4 py-4 sm:px-5 lg:items-center lg:gap-4", GRID_COLUMNS);
-const HEADER = cn("hidden items-center gap-4 border-b border-border px-5 py-3 text-[12px] font-semibold tracking-wide text-muted-foreground uppercase lg:grid", GRID_COLUMNS);
-const NARROW_LABEL = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase lg:sr-only";
+const HEADER = cn("hidden items-center gap-4 border-b border-border px-5 py-3 text-xs font-semibold text-muted-foreground lg:grid", GRID_COLUMNS);
+const NARROW_LABEL = "text-xs font-semibold text-muted-foreground lg:sr-only";
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase().trim();
 const initials = (name: string) => name.split(/\s+/u).slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase();
 const plural = (count: number, singular: string, pluralForm: string) => `${count} ${count === 1 ? singular : pluralForm}`;

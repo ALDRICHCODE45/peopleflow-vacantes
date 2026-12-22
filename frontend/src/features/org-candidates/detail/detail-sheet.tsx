@@ -161,7 +161,7 @@ function CorrectedBadge() {
   return <Badge variant="accent"><Check aria-hidden="true" data-icon="inline-start" />Corregido</Badge>;
 }
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">{children}</h3>;
+  return <h3 className="text-sm font-semibold text-foreground">{children}</h3>;
 }
 const missing = <span className="text-muted-foreground">Sin dato</span>;
 function FactRows({ rows }: { rows: { label: string; icon: typeof Mail; value: ReactNode; corrected?: boolean }[] }) {

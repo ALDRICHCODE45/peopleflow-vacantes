@@ -117,7 +117,7 @@ export function VacancyPreview({ entry, now, remove }: { entry: Entry; now: numb
   const { item, rank, status } = entry;
   return <aside id={PREVIEW_ID} aria-labelledby="saved-preview-title" data-pf-saved-enter style={{ "--d": 1 } as CSSProperties}
     className={cn(CARD, "pf-kpi-hero sticky top-4 gap-5 overflow-hidden bg-foreground p-7 text-background shadow-none ring-0", motion.hero, motion.rise)}>
-    <p className="flex items-center gap-2 text-xs leading-4 font-semibold tracking-wider text-(--hero-accent) uppercase before:size-1.5 before:rounded-full before:bg-current before:content-['']">{rank === null ? "Ya te postulaste" : `Número ${rank} para postularte`}</p>
+    <p className="flex items-center gap-2 text-xs leading-4 font-semibold text-(--hero-accent) before:size-1.5 before:rounded-full before:bg-current before:content-['']">{rank === null ? "Ya te postulaste" : `Número ${rank} para postularte`}</p>
     <div className="flex min-w-0 items-center gap-3.5"><PublicCompanyAvatar company={item.job.company} detail />
       <div className="min-w-0"><p className="text-background/65">{item.job.company.name}</p><h3 id="saved-preview-title" className="text-[22px] leading-7 font-semibold tracking-tight text-balance break-words">{item.job.title}</h3></div>
     </div>
@@ -165,7 +165,7 @@ export function EmptySaved() {
   </div>;
   return <section aria-labelledby="saved-empty-title" data-pf-saved-enter className={cn(CARD, "grid items-center gap-5 overflow-hidden px-5 py-6 sm:gap-8 sm:p-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)] xl:px-12 xl:py-10", motion.empty, motion.rise)}>
     <div className="flex max-w-[520px] flex-col gap-3">
-      <p className="flex items-center gap-2 text-xs leading-4 font-semibold tracking-wider text-primary-text uppercase before:size-1.5 before:rounded-full before:bg-primary before:content-['']">Tu lista para decidir</p>
+      <p className="flex items-center gap-2 text-xs leading-4 font-semibold text-primary-text before:size-1.5 before:rounded-full before:bg-primary before:content-['']">Tu lista para decidir</p>
       <h3 id="saved-empty-title" className="text-xl leading-7 font-semibold tracking-tight text-balance sm:text-2xl sm:leading-8">Todavía no guardas vacantes</h3>
       <p className="text-sm leading-[22px] text-muted-foreground sm:text-[15px] sm:leading-6">Cuando una te llame la atención, toca el marcador y aparecerá aquí con su salario, ubicación y modalidad a la vista. Así comparas con calma y te postulas cuando quieras.</p>
       <div className="mt-2 flex flex-wrap gap-2">

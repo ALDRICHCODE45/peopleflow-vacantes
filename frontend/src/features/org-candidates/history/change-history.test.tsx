@@ -15,7 +15,7 @@ it("uses the sheet's section and Item composition, actor attribution, short and 
   open();
   const actor = await screen.findByText("Tomás Ríos");
   expect(screen.getByRole("region", { name: "Historial de cambios" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Historial de cambios" })).toHaveClass("uppercase", "text-muted-foreground");
+  expect(screen.getByRole("heading", { name: "Historial de cambios" })).toHaveClass("text-sm", "font-semibold", "text-foreground");
   expect(actor.closest('[data-slot="item-title"]')?.closest('[data-slot="item-content"]')?.closest('[data-slot="item"]')?.closest('[data-slot="item-group"]')).not.toBeNull();
   expect(screen.getByText("Usuario dado de baja")).toBeVisible();
   expect(screen.getByText(/22 oct 2026/)).toBeVisible(); expect(screen.getByText(/hace 2 días/)).toBeVisible();

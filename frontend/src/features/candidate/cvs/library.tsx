@@ -188,7 +188,7 @@ export function EmptyCvs({ limits, disabled, upload, picker, describedBy, motion
   const rules = [[FileText, `${limits.content_types.map(type => type === "application/pdf" ? "PDF" : "Word (.docx)").join(" o ")}`], [Upload, `Hasta ${maxMegabytes(limits)} MB · o arrástralo aquí`], [ShieldCheck, "Lo que envíes no cambia"]] as const;
   return <section aria-labelledby="cv-empty-title" className={cn(CARD, saved.empty, "grid items-center gap-5 overflow-hidden px-5 py-6 sm:gap-8 sm:p-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)] xl:px-12 xl:py-10", motion)}>
     <div className="flex max-w-[520px] min-w-0 flex-col gap-3">
-      <p className="flex items-center gap-2 text-xs leading-4 font-semibold tracking-wider text-primary-text uppercase before:size-1.5 before:rounded-full before:bg-primary before:content-['']">Tu biblioteca de CVs</p>
+      <p className="flex items-center gap-2 text-xs leading-4 font-semibold text-primary-text before:size-1.5 before:rounded-full before:bg-primary before:content-['']">Tu biblioteca de CVs</p>
       <h3 id="cv-empty-title" className="text-xl leading-7 font-semibold tracking-tight text-balance sm:text-2xl sm:leading-8">Sube tu primer CV</h3>
       <p className="text-sm leading-[22px] text-muted-foreground sm:text-[15px] sm:leading-6">Revisa cada versión antes de enviarla: aquí ves su formato, su tamaño y si ya la usaste en una postulación. Hasta {limits.max_cvs} CVs.</p>
       {upload.uploading && upload.file ? <div className="mt-2 max-w-80"><UploadProgress file={upload.file} /></div>
