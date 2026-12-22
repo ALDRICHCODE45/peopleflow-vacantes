@@ -66,10 +66,13 @@ Corre en cada PR y en cada push a `main`, **sin acceso a AWS**. En un PR, un pus
 | `frontend-unit` | `pnpm test --shard=i/5` en una matriz de 5 jobs | ~12.6k tests en ~730 archivos; de ~25–28 min en serie a 3–6.5 min por shard (L13) |
 | `docker-image` | Construye la imagen arm64 del backend sin subirla | Detecta un `Dockerfile` roto antes del merge |
 
-Según el comentario de `ci.yml`, los checks requeridos son `backend`, `backend-integration`, `frontend`,
-`frontend-unit` (todos los shards) y `docker-image` (el comentario pide sumar `marketing`, que ya
-corre en `main`). Al 2026-12-21 GitHub reporta `main` como **«Branch not protected»**: estos checks son
-una convención; GitHub no impide mergear con uno en rojo.
+Desde el 2026-12-21, el ruleset «main: CI en verde» de GitHub (**Settings → Rules → Rulesets**) exige estos checks para
+entrar a `main`: `backend`, `backend-integration`, `frontend`, `frontend-unit` (los 5 shards), `marketing` y
+`docker-image`. También impide borrar la rama y hacerle force push, y aplica a los administradores. No exige que el PR
+esté al día con `main` ni la aprobación de otra persona, y e2e queda fuera por ser informativo.
+
+La regla identifica cada check por el `name` del job: si renombras un job o cambias el número de shards, actualiza el
+ruleset, o los PR se quedan esperando un check que ya no existe.
 
 **Postgres fijo en 16.16**: no se usa el tag flotante `16` para que CI cambie de versión solo a propósito. Mantenerlo
 alineado con la versión menor de RDS de staging (motor `16` con actualizaciones menores automáticas). Ver
