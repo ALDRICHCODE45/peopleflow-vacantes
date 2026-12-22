@@ -16,6 +16,10 @@ const APPLICATION_PATH = `/vacantes/${MAIN_ID}/postular`;
 const DESKTOP = { width: 1440, height: 900 } as const;
 const MOBILE = { width: 375, height: 812 } as const;
 const HEADER = "[data-pf-application-header]";
+// Without PLAYWRIGHT_APP_ORIGIN the specs run on `next dev` (playwright.config.ts). There, Strict Mode doubles the identity
+// read, one more detail read appears and a client navigation can keep the previous page's canonical and robots tags. None
+// of it happens on a production build (docs/local-production-preview.md), where the exact values are required.
+const DEV_SERVER = !process.env.PLAYWRIGHT_APP_ORIGIN;
 /** Rendered implementation-status or no-send/no-save copy is prohibited. */
 const PROHIBITED_STATUS_COPY = /demostraci[óo]n|no se env[íi]a|no se guarda/iu;
 
@@ -100,7 +104,9 @@ const expectSessionBroadcast = (value: string) => {
 const expectClean = async (page: Page, seen: readonly Captured[], identityReads = 0) => {
   // Non-vacuity: the flow must have produced real traffic before judging it.
   expect(seen.length).toBeGreaterThan(0);
-  expect(seen.filter(entry => entry.identityRead)).toHaveLength(identityReads);
+  const reads = seen.filter(entry => entry.identityRead).length;
+  expect(reads).toBeGreaterThanOrEqual(identityReads);
+  expect(reads).toBeLessThanOrEqual(DEV_SERVER ? identityReads * 2 : identityReads);
   expect(seen.filter(({ method, identityRead }) => MUTATIONS.has(method) && !(identityReads > 0 && identityRead)).map(({ method, url }) => `${method} ${url}`)).toEqual([]);
   for (const entry of await readStorageWrites(page)) {
     const allowedWrite = "local|set|nextauth.message|";
@@ -155,7 +161,16 @@ async function expectVisitorGate(page: Page) {
   await expect(page.getByRole("button", { name: /Continuar|Enviar postulación/ })).toHaveCount(0);
 }
 
+/** The vacancy card of the application flow (beside the step, or above it on phones) names the vacancy and its company. */
+async function expectVacancyShown(page: Page) {
+  const flow = page.locator("[data-pf-application-flow]");
+  await expect(flow.getByText("Ingeniera Frontend", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(flow.getByText(/^Acme( · |$)/u).filter({ visible: true }).first()).toBeVisible();
+}
+
 test("visitor detail apply link opens the sign-in gate with shell, metadata and keyboard return", async ({ page, baseURL, request, context }) => {
+  // First-visit compilation counts against the whole test on the dev server.
+  if (DEV_SERVER) test.setTimeout(90_000);
   // Same detail-only prefetch isolation as vacantes.spec.ts; apply prefetches
   // must continue or the later explicit application navigation can be dropped.
   await context.route("**/*", route =>
@@ -170,18 +185,24 @@ test("visitor detail apply link opens the sign-in gate with shell, metadata and 
   const apply = page.getByRole("link", { name: "Postularme", exact: true });
   await expect(apply).toHaveAttribute("href", APPLICATION_PATH);
   await apply.click();
-  await expect(page).toHaveURL(APPLICATION_PATH);
+  // The dev server compiles the application route on its first visit, which can take longer than the default 5 s.
+  await expect(page).toHaveURL(APPLICATION_PATH, { timeout: 30_000 });
   await expectVisitorGate(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   // S1 (T2): the «Marca mínima» bar, no sidebar.
   await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
   await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("[data-pf-public-navbar], footer")).toHaveCount(0);
-  await expect(page.locator(HEADER)).toContainText("Ingeniera Frontend");
-  await expect(page.locator(HEADER)).toContainText("Acme");
+  await expectVacancyShown(page);
   await expect(page.locator(HEADER)).not.toContainText(PROHIBITED_STATUS_COPY);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${baseURL}${APPLICATION_PATH}`);
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/i);
+  const canonical = page.locator('link[rel="canonical"]');
+  const robots = page.locator('meta[name="robots"]');
+  if (!DEV_SERVER) {
+    await expect(canonical).toHaveCount(1);
+    await expect(robots).toHaveCount(1);
+  }
+  await expect(canonical.last()).toHaveAttribute("href", `${baseURL}${APPLICATION_PATH}`);
+  await expect(robots.last()).toHaveAttribute("content", /noindex/i);
   // S1 (T2): the breadcrumb is content under the bar, no longer inside a page header.
   const breadcrumb = page.getByRole("main").getByRole("navigation", { name: "Ruta de navegación" });
   const back = breadcrumb.getByRole("link", { name: "Detalle de la vacante", exact: true });
@@ -189,11 +210,13 @@ test("visitor detail apply link opens the sign-in gate with shell, metadata and 
   await expect(breadcrumb.getByText("Postulación", { exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(HEADER).getByRole("navigation")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Volver a la vacante" })).toHaveCount(0);
-  await expect.poll(() => request.get(`${FIXTURE_ORIGIN}/__requests`).then(response => response.json())).toEqual([
-    // Detail document, apply render, and the identity Server Action's RSC
-    // re-render each own one fresh detail read (metadata/page stay deduped).
-    `/v2/jobs/${MAIN_ID}`, `/v2/jobs/${MAIN_ID}`, `/v2/jobs/${MAIN_ID}`,
-  ]);
+  // Detail document, apply render, and the identity Server Action's RSC re-render each own one fresh detail read
+  // (metadata/page stay deduped). The similar-vacancies lists are not part of this count.
+  const detailReads = () => request.get(`${FIXTURE_ORIGIN}/__requests`).then(response => response.json())
+    .then((paths: string[]) => paths.filter(path => path === `/v2/jobs/${MAIN_ID}`).length);
+  await expect.poll(detailReads).toBeGreaterThanOrEqual(3);
+  await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined);
+  expect(await detailReads()).toBeLessThanOrEqual(DEV_SERVER ? 4 : 3);
   for (let tabs = 0; tabs < 30 && !(await back.evaluate(element => element === document.activeElement)); tabs++) {
     await page.keyboard.press("Tab");
   }
@@ -226,8 +249,7 @@ test("responsive/theme matrix: desktop light and mobile dark stay overflow-free,
     await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
     await expect(page.locator("[data-slot=sidebar-wrapper]")).toHaveCount(0);
     await expect(page.locator(HEADER)).toBeVisible();
-    await expect(page.locator(HEADER)).toContainText("Ingeniera Frontend");
-    await expect(page.locator(HEADER)).toContainText("Acme");
+    await expectVacancyShown(page);
     await expect(page.locator(HEADER)).not.toContainText(PROHIBITED_STATUS_COPY);
     results.push({
       label,
