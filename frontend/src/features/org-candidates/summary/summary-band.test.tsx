@@ -9,8 +9,8 @@ const labels = ["Total de candidatos", "En procesos activos", "Agregados esta se
 it("renders the page heading and three labelled metric groups without an add button", () => {
   render(<SummaryBand data={summary} pending={false} failure={null} onRetry={vi.fn()} />);
   expect(screen.getByRole("heading", { name: "Candidatos de mi organización" })).toBeVisible();
-  expect(screen.getByText("TU RED DE TALENTO")).toBeVisible();
-  expect(screen.getByText("Cada persona, una posibilidad. Todo tu talento, en un solo lugar.")).toBeVisible();
+  expect(screen.getByText("Tu red de talento")).toBeVisible();
+  expect(screen.queryByText(/una posibilidad/u)).toBeNull();
   labels.forEach((label, i) => {
     const group = screen.getByRole("group", { name: label });
     expect(within(group).getByText(String([8, 7, 3][i]))).toHaveClass("tabular-nums");

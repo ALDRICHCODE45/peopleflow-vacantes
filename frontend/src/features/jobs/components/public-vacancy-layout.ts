@@ -108,4 +108,3 @@ export const PUBLIC_DETAIL_BODY = "pf-job-body flex flex-col gap-8 text-[15px] l
 export const PUBLIC_DETAIL_SECTION = "flex scroll-mt-6 flex-col gap-5";
 export const PUBLIC_DETAIL_BENEFITS = "grid gap-x-5 gap-y-5 sm:grid-cols-2";
 export const PUBLIC_ACTION_CARD = "min-w-0 rounded-[18px] [--card-spacing:--spacing(6)] [overflow-wrap:anywhere]";
-export const PUBLIC_COMPANY_FOOTER = "gap-3 rounded-b-[18px] border-t bg-muted/40 -mb-(--card-spacing) pb-(--card-spacing)";

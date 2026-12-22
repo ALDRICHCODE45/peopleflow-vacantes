@@ -118,7 +118,7 @@ export function TeamView({ client, writesAvailable = true }: { client: TeamClien
   }
   if (failed?.code === "team_access_ended") return <TeamAccessEnded />;
   if (failed?.status === 404 || failed?.status === 401) return <DraftEditErrorState reason={failed.status === 401 ? "unauthenticated" : "not_found"} onRetry={() => { setFailed(null); setAttempt(value => value + 1); }} />;
-  if (failed) return <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar el equipo" description="Tus datos no cambiaron. Reintenta para consultar el equipo y sus movimientos." primaryAction={{ label: "Reintentar", onClick: () => { setFailed(null); setAttempt(value => value + 1); } }} />;
+  if (failed) return <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar el equipo" description="Reintenta para consultar el equipo y sus movimientos." primaryAction={{ label: "Reintentar", onClick: () => { setFailed(null); setAttempt(value => value + 1); } }} />;
   if (!loaded) return <TeamSkeleton />;
   if (left) return <StateCard icon={LogOut} tone="info" title="Saliste del equipo de esta vacante" description="Tu tramo terminó. El trabajo que hiciste sigue a tu nombre." primaryAction={{ label: "Ir a mis vacantes", href: "/empresa/vacantes" }} />;
   const { team, company, history } = loaded;

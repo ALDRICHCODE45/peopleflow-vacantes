@@ -1,9 +1,9 @@
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { SavedJobControl } from "@/features/saved-vacancies/save-control";
-import { BanknoteIcon, Building2Icon, CalendarDaysIcon } from "lucide-react";
+import { BanknoteIcon, CalendarDaysIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card as SurfaceCard, CardContent as SurfaceContent, CardDescription as SurfaceDescription, CardFooter as SurfaceFooter, CardHeader as SurfaceHeader, CardTitle as SurfaceTitle } from "@/components/ui/card";
+import { Card as SurfaceCard, CardContent as SurfaceContent, CardDescription as SurfaceDescription, CardHeader as SurfaceHeader, CardTitle as SurfaceTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -20,13 +20,12 @@ import { publicDetailBenefits, publicDetailSections } from "./public-detail-cont
 import { PublicRequirementsProfile } from "./public-requirements-profile";
 import { PublicSalary } from "./public-salary";
 import { PublicShareButton } from "./public-share-button";
-import { PUBLIC_ACTION_CARD, PUBLIC_COMPANY_FOOTER, PUBLIC_DETAIL_ASIDE, PUBLIC_DETAIL_BENEFITS, PUBLIC_DETAIL_BODY, PUBLIC_DETAIL_CARD, PUBLIC_DETAIL_GRID, PUBLIC_DETAIL_HEADER, PUBLIC_DETAIL_HERO, PUBLIC_DETAIL_SECTION, IDLE_STATUS_SLOT_COLLAPSED } from "./public-vacancy-layout";
+import { PUBLIC_ACTION_CARD, PUBLIC_DETAIL_ASIDE, PUBLIC_DETAIL_BENEFITS, PUBLIC_DETAIL_BODY, PUBLIC_DETAIL_CARD, PUBLIC_DETAIL_GRID, PUBLIC_DETAIL_HEADER, PUBLIC_DETAIL_HERO, PUBLIC_DETAIL_SECTION, IDLE_STATUS_SLOT_COLLAPSED } from "./public-vacancy-layout";
 
 /** The modal owns the surface in previews: semantic groups, not nested Cards. */
 function PreviewSection({ children }: ComponentProps<"div">) { return <section className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">{children}</section>; }
 function PreviewHeader({ children, className }: ComponentProps<"div">) { return <header className={cn("grid auto-rows-min items-start gap-2", className)}>{children}</header>; }
 function PreviewContent({ children, className }: ComponentProps<"div">) { return <div className={cn("flex min-w-0 flex-col gap-6", className)}>{children}</div>; }
-function PreviewFooter({ children }: ComponentProps<"div">) { return <footer className="flex items-center gap-3">{children}</footer>; }
 function PreviewText({ children, className }: ComponentProps<"div">) { return <div className={className}>{children}</div>; }
 
 type Props = ({ job: PublicJobDetail; preview?: false; companyLoading?: never } | { job: DraftPublicDetail; preview: true; companyLoading?: boolean }) & { belowContent?: ReactNode };
@@ -38,12 +37,10 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
   const Card = preview ? PreviewSection : SurfaceCard;
   const CardHeader = preview ? PreviewHeader : SurfaceHeader;
   const CardContent = preview ? PreviewContent : SurfaceContent;
-  const CardFooter = preview ? PreviewFooter : SurfaceFooter;
   const CardTitle = preview ? PreviewText : SurfaceTitle;
   const CardDescription = preview ? PreviewText : SurfaceDescription;
   const sections = publicDetailSections(job);
   const benefits = publicDetailBenefits(job);
-  const companyContext = [job.location_label, publicJobHeroFacts(job).find(fact => fact.key === "work_mode")?.value].filter(Boolean).join(" · ");
   return <article data-slot="public-job-detail" className="flex w-full flex-col gap-6">
     {companyLoading && <span role="status" className="sr-only">Cargando empresa</span>}
     <Card className={PUBLIC_DETAIL_HERO}>
@@ -107,7 +104,6 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
           <CardContent className="flex flex-col gap-6">
             <PublicSalary job={job} detail />
             <Separator />
-            {companyLoading ? <div className="flex flex-col gap-3"><Skeleton aria-hidden="true" className="h-5 w-48 max-w-full" /><Skeleton aria-hidden="true" className="h-10 w-full" /></div> : company && job.source !== "legacy" && <div className="flex flex-col gap-3"><h3 className="font-semibold">¿Te ves en este equipo?</h3><p className="text-sm leading-relaxed text-muted-foreground">Da el siguiente paso en tu carrera con {company.name}.</p></div>}
             {/* The idle status slot under the apply row reserves 40 px: it gives that height back (never display:none, so its live region stays mounted). */}
             <div data-public-actions="" className={cn("flex flex-col gap-2", IDLE_STATUS_SLOT_COLLAPSED)}>
               {/* Legacy catalog rows have no apply endpoint: an honest note, never a dead-end CTA. */}
@@ -122,7 +118,6 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
               </div>}
             </div>
           </CardContent>
-          {hasCompanySlot && <CardFooter className={PUBLIC_COMPANY_FOOTER}>{companyLoading ? <><Skeleton aria-hidden="true" className="size-5 shrink-0" /><div className="flex min-w-0 flex-col gap-1"><Skeleton aria-hidden="true" className="h-5 w-36 max-w-full" /><Skeleton aria-hidden="true" className="h-5 w-44 max-w-full" /></div></> : company && <><Building2Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" /><div data-public-company-footer="" className="flex min-w-0 flex-col gap-1"><p className="text-sm font-medium break-words">{company.name}</p>{companyContext && <p className="text-sm text-muted-foreground">{companyContext}</p>}</div></>}</CardFooter>}
         </Card>
       </aside>
     </div>

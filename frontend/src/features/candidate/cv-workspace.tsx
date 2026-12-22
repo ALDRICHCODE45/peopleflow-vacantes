@@ -188,7 +188,7 @@ export function CvWorkspace() {
     </ActionBar>}
     {loading ? <LoadingCvs narrow={narrow} />
       : !library ? status?.failure?.reason === "storage_unavailable" ? <CvStorageUnavailable retry={() => void refresh()} pending={refreshing} status={resultStatus} statusId={STATUS_ID} />
-        : <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar tus CVs" description="Tus documentos no cambiaron. Vuelve a consultar para verlos."
+        : <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar tus CVs" description="Siguen en tu cuenta. Reintenta para verlos."
           primaryAction={status?.failure?.reason === "unauthenticated" ? { label: "Iniciar sesión", href: "/candidato/login" } : { label: refreshing ? "Cargando…" : "Reintentar", disabled: refreshing, onClick: () => void refresh() }}
           secondaryAction={{ label: "Ir al panel", href: "/candidato" }} />
         : items.length === 0 ? <EmptyCvs limits={library.limits} disabled={uploadDisabled} upload={upload} picker={picker} describedBy={describedBy} motion={cardMotion} onPick={pick} />

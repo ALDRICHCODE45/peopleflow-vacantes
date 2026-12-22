@@ -157,7 +157,7 @@ function CandidateSavedJobs({ identity }: { identity: Identity }) {
     </header>
     {/* Mounted only with a result: an empty reserved slot (min-h-10) plus two gaps left ~80px above the groups. */}
     {status && !confirm && <ActionBar status={status}>{null}</ActionBar>}
-    {!list.data ? list.isPending ? <LoadingSavedJobs /> : <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar tus vacantes guardadas" description="Tus guardadas no cambiaron. Vuelve a consultar para verlas." primaryAction={{ label: list.isFetching ? "Cargando…" : "Reintentar", disabled: list.isFetching, onClick: () => void list.refetch() }} />
+    {!list.data ? list.isPending ? <LoadingSavedJobs /> : <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar tus vacantes guardadas" description="Siguen en tu cuenta. Reintenta para verlas." primaryAction={{ label: list.isFetching ? "Cargando…" : "Reintentar", disabled: list.isFetching, onClick: () => void list.refetch() }} />
       : items.length === 0 ? <EmptySaved />
         : <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex min-w-0 flex-col gap-6">

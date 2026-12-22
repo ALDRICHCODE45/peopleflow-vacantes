@@ -138,7 +138,7 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
     <StandaloneAssessments items={assessments?.ok ? assessments.data.items.filter(item => item.application_id === null) : []} />
     {!data && !failure ? <ApplicationsSkeleton /> : <>
       {data?.items.length === 0 && !failure && <FirstApplication />}
-      {!data && failure && <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar las postulaciones" description="Tus postulaciones no cambiaron. Vuelve a consultar para verlas."
+      {!data && failure && <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar las postulaciones" description="Siguen en tu cuenta. Reintenta para verlas."
         primaryAction={failure.reason === "unauthenticated" ? { label: "Iniciar sesión", href: "/candidato/ingresar" } : { label: pending ? "Cargando…" : "Reintentar", onClick: () => void loadMore(), disabled: pending }}
         secondaryAction={{ label: "Ir al panel", href: "/candidato" }} />}
       {!!data?.items.length && <div className={cn("grid items-start gap-6", selected && "lg:grid-cols-[minmax(0,1fr)_400px]")}>
