@@ -154,3 +154,8 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   pending, both logins drop an Enter without a message; the test now waits for the form, and the app change waits for the user.
   Unexplained: the submit button stayed disabled twice on a fresh dev server (once over 30 s). It did not happen again in 60 loads
   on the dev server nor in 100 loads of the production build. Pending: the run on GitHub.
+- **L33 (user, 2026-12-22, verbatim, asked whether the login should remember an Enter pressed during the session check):**
+  «1. Bien, adelante.» Own PR, branch `fix/login-early-enter` (`16c7faf4`). Found on the way: an Enter before React ran put the
+  email and password in the address on both logins and both sign-ups; the same branch fixes it.
+- **Evidence (2026-12-22): PR #66 on GitHub**, `9252a9aa`, run 51222927698: `login.spec.ts:186` failed three times because it read
+  the canvas after the theme change without waiting for the reveal, while the animation is paused. The test now waits for it.

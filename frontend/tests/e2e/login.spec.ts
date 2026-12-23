@@ -107,8 +107,16 @@ async function shaderSample(page: Page, theme?: "light" | "dark"): Promise<Sampl
   }, theme ?? null);
 }
 
-/** Fails loudly if the shader buffer is empty, so tint-only panels cannot pass. */async function litSample(page: Page, theme?: "light" | "dark"): Promise<Sample> {
-  const sample = await shaderSample(page, theme);
+/**
+ * Fails loudly if the shader buffer is empty, so tint-only panels cannot pass.
+ * The animation pauses during the theme reveal and draws at most 30 frames per
+ * second, so a frame it skipped reads as empty: wait for the reveal to end and
+ * give it a few frames. A static redraw (`theme`) happens in the sampled frame.
+ */
+async function litSample(page: Page, theme?: "light" | "dark"): Promise<Sample> {
+  await expect(page.locator("html")).not.toHaveAttribute("data-pf-theme-vt", "active", { timeout: 15_000 });
+  let sample = await shaderSample(page, theme);
+  for (let frame = 0; !theme && sample.lit === 0 && frame < 20; frame += 1) sample = await shaderSample(page);
   expect(sample.lit, `shader buffer must contain real lit pixels: ${JSON.stringify(sample)}`).toBeGreaterThan(0);
   return sample;
 }
