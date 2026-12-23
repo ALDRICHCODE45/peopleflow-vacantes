@@ -27,8 +27,8 @@ const { done, current, pending, tint, tintSoft } = STATE;
 const stage: [StageNode, StageNode, StageNode, StageNode] = [
   { title: 'Explora', foot: 'A tu manera', count: '01', color: done, avatars: [tint, tintSoft] },
   { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: current, tone: 'cy', avatars: [tint] },
-  { title: 'En revisión', foot: 'Conoce la etapa', count: '03', color: pending, avatars: [tintSoft] },
-  { title: 'Próximo paso', foot: 'Continúa tu camino', count: '04', color: pending, avatars: [tintSoft] },
+  { title: 'En proceso', foot: 'Aviso por correo', count: '03', color: pending, avatars: [tintSoft] },
+  { title: 'Cerrada', foot: 'Queda en tu lista', count: '04', color: pending, avatars: [tintSoft] },
 ];
 ---
 
@@ -48,7 +48,7 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     <PipelineStage
       slot="stage"
       nodes={stage}
-      label="Vista ilustrativa de las etapas de una postulación: Explora, Postúlate, En revisión, Próximo paso"
+      label="Vista ilustrativa de una postulación: Explora, Postúlate, En proceso, Cerrada"
     />
     <StatsStrip
       slot="stats"
@@ -70,12 +70,12 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     proofs={[
       { title: 'Filtros para enfocar tu búsqueda.', text: 'Modalidad y requisitos a primera vista.' },
       { title: 'Conoce a tu próximo equipo.', text: 'Un espacio para conocer a cada empresa antes de postularte.' },
-      { title: 'Tus postulaciones, a la vista.', text: 'Consulta la etapa de cada proceso desde tu perfil.' },
+      { title: 'Tus postulaciones, a la vista.', text: 'Ves si cada una está enviada, en proceso o cerrada.' },
     ]}
     steps={[
       { title: 'Explora', foot: 'A tu manera', count: '01', color: pending },
       { title: 'Postúlate', foot: 'Presenta tu perfil', count: '02', color: pending },
-      { title: 'Sigue tu proceso', foot: 'Conoce la etapa', count: '03', color: pending },
+      { title: 'Sigue tu proceso', foot: 'Conoce su estado', count: '03', color: pending },
     ]}
     kick="Empieza aquí"
     primary={explore}
@@ -92,22 +92,22 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
       heading="Tus postulaciones"
       rows={[
         {
-          lead: { kind: 'avatar', initials: 'AA', color: STATE.avatar },
+          lead: { kind: 'avatar', initials: 'LC', color: STATE.avatar },
           title: 'Auxiliar de almacén',
-          sub: 'Empresa de ejemplo · León, Gto.',
-          end: { kind: 'chip', text: 'En revisión', tone: 'cyan' },
+          sub: 'Logística Cumbre · Postulada hace 3 días',
+          end: { kind: 'chip', text: 'En proceso', tone: 'cyan' },
         },
         {
-          lead: { kind: 'avatar', initials: 'EC', color: STATE.avatar },
+          lead: { kind: 'avatar', initials: 'CL', color: STATE.avatar },
           title: 'Ejecutiva de atención',
-          sub: 'Empresa de ejemplo · Guadalajara',
-          end: { kind: 'chip', text: 'Postulada' },
+          sub: 'Café Lindero · Postulada hoy',
+          end: { kind: 'chip', text: 'Enviada' },
         },
         {
-          lead: { kind: 'avatar', initials: 'DB', color: STATE.avatar },
+          lead: { kind: 'avatar', initials: 'EN', color: STATE.avatar },
           title: 'Desarrollador backend',
-          sub: 'Empresa de ejemplo · Remoto',
-          end: { kind: 'chip', text: 'Próximo paso', tone: 'brand' },
+          sub: 'Estudio Nodo · Postulada hace 20 días',
+          end: { kind: 'chip', text: 'Cerrada' },
         },
       ]}
     />

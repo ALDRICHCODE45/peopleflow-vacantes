@@ -92,3 +92,25 @@ describe('L39: job paths are labelled «Con registro» / «Sin registro», never
   });
 });
 
+
+describe('mocks and claims match the product (ui-audit-fixes S1, #23)', () => {
+  // CSS percentages live in <style>; only markup and data are copy.
+  const copy = (source: string) => source.replace(/<style>[\s\S]*?<\/style>/g, '');
+
+  it('`/` claims no AI, percentage scores, interview calendar, offers or comment threads', () => {
+    for (const forbidden of [/\bIA\b/, /scoring/i, /score: '\d+ ?%'/, /Agendada/i, /\b\d{1,2}:\d{2}\b/, /Oferta (enviada|aceptada)/i, /comentarios/i, /−68/]) {
+      expect(copy(employer)).not.toMatch(forbidden);
+    }
+  });
+
+  it('`/` names the pipeline stages the product creates', () => {
+    expect(copy(employer)).not.toMatch(/'(Nueva vacante|Entrevista|Contratado)', (foot|color)|title: '(Nueva vacante|Entrevista|Contratado)'/);
+    for (const stage of ['Nuevos', 'Screening', 'En proceso', 'Placement']) expect(employer).toContain(`title: '${stage}'`);
+    expect(employer).toMatch(/Obligatorios \d\/\d/);
+  });
+
+  it('`/candidatos` shows only the application statuses a candidate sees', () => {
+    expect(candidate).not.toMatch(/En revisión|text: 'Postulada'|Próximo paso|Conoce la etapa|la etapa de cada proceso|Empresa de ejemplo/);
+    for (const status of ['Enviada', 'En proceso', 'Cerrada']) expect(candidate).toContain(`text: '${status}'`);
+  });
+});

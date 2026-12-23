@@ -1,22 +1,23 @@
 ---
 /**
  * «Todo el proceso, bajo tu control» bento (EmployerLanding.tsx ValuePropsSection; copy: vacantes inventory §3).
- * Three cards with CSS-only mini visuals: mini board, scored list, team stack. Visuals are decorative (aria-hidden).
+ * Three cards with mini visuals that repeat what the product shows (ui-audit #23): the vacancy board, the requirement
+ * checklist and the vacancy team. Example people; visuals are decorative (aria-hidden).
  * Colour (design/system.md «Presupuesto de color»): column dots carry the state (pending violet tonal, current cyan,
- * hired green); people are tinted neutrals; scores are tinted pills with one violet tonal highlight (the best match).
+ * hired green); people are tinted neutrals; requirement counts are tinted pills with one violet tonal highlight (all met).
  */
 import { STATE } from '../../lib/stage';
 
 const { pending, current, success, avatar, tint, tintSoft } = STATE;
 const board = [
-  { title: 'Nueva vacante', color: pending, rows: [[tint, 64, 40], [tintSoft, 56, 40], [tint, 64, 36], [tintSoft, 48, 44]] },
-  { title: 'Screening', color: current, rows: [[tint, 64, 36], [tintSoft, 56, 36]] },
-  { title: 'Contratado', color: success, rows: [[tint, 56, 40]] },
+  { title: 'Nuevos', color: pending, rows: [[tint, 'Sofía', '17 oct'], [tintSoft, 'Diego', '17 oct'], [tint, 'Valeria', '16 oct'], [tintSoft, 'Bruno', '15 oct']] },
+  { title: 'Screening', color: current, rows: [[tint, 'Mateo', '14 oct'], [tintSoft, 'Camila', '13 oct']] },
+  { title: 'Placement', color: success, rows: [[tint, 'Javier', '2 oct']] },
 ] as const;
-const scored = [
-  { color: tint, widths: [96, 56], score: '94%', top: true },
-  { color: tintSoft, widths: [80, 48], score: '88%', top: false },
-  { color: tint, widths: [96, 44], score: '76%', top: false },
+const checklist = [
+  { color: tint, name: 'Mateo Gómez', extra: 'Deseables 2/3', required: 'Obligatorios 4/4', top: true },
+  { color: tintSoft, name: 'Camila Ríos', extra: 'Deseables 3/3', required: 'Obligatorios 3/4', top: false },
+  { color: tint, name: 'Diego Herrera', extra: 'Deseables 1/3', required: 'Obligatorios 2/4', top: false },
 ] as const;
 const team = [avatar, tint, tintSoft, tint];
 ---
@@ -42,12 +43,12 @@ const team = [avatar, tint, tintSoft, tint];
                   <i style={`--c:${column.color}`} />
                   {column.title}
                 </span>
-                {column.rows.map(([color, w1, w2]) => (
+                {column.rows.map(([color, name, applied]) => (
                   <div class="mk-row">
                     <span class="a" style={`--c:${color}`} />
-                    <span class="ln">
-                      <i style={`--w:${w1}px`} />
-                      <i style={`--w:${w2}px`} />
+                    <span class="tx">
+                      <b>{name}</b>
+                      <small>Postuló {applied}</small>
                     </span>
                   </div>
                 ))}
@@ -60,19 +61,19 @@ const team = [avatar, tint, tintSoft, tint];
       <div class="vp-col">
         <article class="glass vp-card sm lift">
           <div>
-            <h3>Screening con IA</h3>
-            <p>La IA filtra y ordena los mejores perfiles. La decisión final siempre es tuya.</p>
+            <h3>Checklist de requisitos</h3>
+            <p>Cada perfil se compara con lo que pide tu vacante. La decisión final siempre es tuya.</p>
           </div>
           <div class="sc" aria-hidden="true">
             {
-              scored.map((row) => (
+              checklist.map((row) => (
                 <div class="sc-row">
                   <span class="a" style={`--c:${row.color}`} />
-                  <span class="ln">
-                    <i style={`--w:${row.widths[0]}px`} />
-                    <i style={`--w:${row.widths[1]}px`} />
+                  <span class="tx">
+                    <b>{row.name}</b>
+                    <small>{row.extra}</small>
                   </span>
-                  <span class:list={['pill', { top: row.top }]}>{row.score}</span>
+                  <span class:list={['pill', { top: row.top }]}>{row.required}</span>
                 </div>
               ))
             }
@@ -81,13 +82,13 @@ const team = [avatar, tint, tintSoft, tint];
         <article class="glass vp-card sm lift">
           <div>
             <h3>Tu equipo, coordinado</h3>
-            <p>Comentarios, evaluaciones y decisiones en un solo lugar. Todos alineados, sin correos perdidos.</p>
+            <p>Responsable y colaboradores en cada vacante, con avisos cuando llegan postulaciones nuevas.</p>
           </div>
           <div class="team" aria-hidden="true">
             <span class="stack">{team.map((color) => <i style={`--c:${color}`} />)}</span>
-            <span class="ln">
-              <i style="--w:128px"></i>
-              <i style="--w:80px"></i>
+            <span class="tx">
+              <b>Laura Méndez</b>
+              <small>Responsable · 3 colaboradores</small>
             </span>
           </div>
         </article>
@@ -154,25 +155,27 @@ const team = [avatar, tint, tintSoft, tint];
     background: var(--c);
   }
 
-  .ln {
+  .tx {
     display: grid;
-    gap: 6px;
+    gap: 2px;
     flex: 1;
     min-width: 0;
+    font-size: 13px;
+    line-height: 1.3;
   }
 
-  .ln i {
-    display: block;
-    width: var(--w);
-    max-width: 100%;
-    height: 6px;
-    border-radius: 4px;
-    background: rgb(var(--pf-line));
+  .tx b {
+    font-weight: 600;
+    color: rgb(var(--pf-ink));
   }
 
-  .ln i + i {
-    height: 4px;
-    background: rgb(var(--pf-line) / 0.7);
+  .tx small {
+    font-size: 12px;
+    color: rgb(var(--pf-muted));
+  }
+
+  .vp-card {
+    container-type: inline-size;
   }
 
   .mk {
@@ -218,7 +221,7 @@ const team = [avatar, tint, tintSoft, tint];
   }
 
   :global([data-theme='light']) .mk-row,
-  :global([data-theme='light']) .team .ln {
+  :global([data-theme='light']) .team .tx {
     box-shadow: 0 1px 2px rgb(26 22 38 / 0.06);
   }
 
@@ -239,14 +242,6 @@ const team = [avatar, tint, tintSoft, tint];
   .sc-row .a {
     width: 28px;
     height: 28px;
-  }
-
-  .sc-row .ln i {
-    height: 8px;
-  }
-
-  .sc-row .ln i + i {
-    height: 6px;
   }
 
   .pill {
@@ -290,7 +285,7 @@ const team = [avatar, tint, tintSoft, tint];
     margin-left: -10px;
   }
 
-  .team .ln {
+  .team .tx {
     padding: 12px;
     border-radius: 8px;
     background: rgb(var(--pf-elevated));
@@ -329,10 +324,47 @@ const team = [avatar, tint, tintSoft, tint];
     .mk-row {
       padding: 8px;
     }
+  }
 
-    .mk-row .a {
-      width: 16px;
-      height: 16px;
+  /* Narrow board: three columns still fit a first name, so the date, the avatar and the dot's own space go. */
+  @container (max-width: 460px) {
+    .mk-row .a,
+    .mk-row small {
+      display: none;
+    }
+
+    .mk-h {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+  }
+
+  /* Small phone or enlarged text: the pill and the owner move under their row, and the longest stage name still fits. */
+  @container (max-width: 270px) {
+    .mk {
+      gap: 4px;
+    }
+
+    .mk-col {
+      padding: 8px 4px;
+    }
+
+    .mk-h {
+      font-size: 10px;
+    }
+
+    .sc-row {
+      flex-wrap: wrap;
+    }
+
+    .sc-row .pill {
+      margin-left: 40px;
+    }
+
+    .team {
+      flex-direction: column;
+      align-items: stretch;
     }
   }
 </style>

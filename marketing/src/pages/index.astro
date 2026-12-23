@@ -19,16 +19,16 @@ import { STATE, type StageNode } from '../lib/stage';
 
 const title = 'PeopleFlow para empresas';
 const description =
-  'Publica vacantes y llega a candidatos. Cada postulación entra directo a tu pipeline: screening con IA, scoring, entrevistas y decisiones del equipo en un solo lugar.';
+  'Publica vacantes y llega a candidatos. Cada postulación entra directo a tu pipeline, con su CV, sus respuestas y los requisitos que cumple.';
 
 const signUp = { label: 'Empezar gratis', href: appHref(config.appUrl, '/empresa/registro') };
-// State (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal, hired green.
+// Stages are the product's own (backend pipelineconfig); «Placement» is its word for a hire. State (design/system.md «Presupuesto de color»): done violet, current cyan, pending violet tonal, hired green.
 const { done, current, pending, success, tint, tintSoft } = STATE;
 const stage: [StageNode, StageNode, StageNode, StageNode] = [
-  { title: 'Nueva vacante', foot: '+21', count: '24', color: done, avatars: [tint, tintSoft, tint] },
-  { title: 'Screening', foot: 'IA + filtros', count: '8', color: current, tone: 'cy', avatars: [tint, tintSoft, tint] },
-  { title: 'Entrevista', foot: 'Agendadas', count: '3', color: pending, avatars: [tintSoft, tint, tintSoft] },
-  { title: 'Contratado', foot: 'Oferta enviada', count: '1', color: success, tone: 'gr', avatars: [tint] },
+  { title: 'Nuevos', foot: '+21', count: '24', color: done, avatars: [tint, tintSoft, tint] },
+  { title: 'Screening', foot: 'Obligatorios 3/4', count: '8', color: current, tone: 'cy', avatars: [tint, tintSoft, tint] },
+  { title: 'En proceso', foot: 'Entrevista RH', count: '3', color: pending, avatars: [tintSoft, tint, tintSoft] },
+  { title: 'Placement', foot: '1 de 2 plazas', count: '1', color: success, tone: 'gr', avatars: [tint] },
 ];
 ---
 
@@ -45,13 +45,13 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     <PipelineStage
       slot="stage"
       nodes={stage}
-      label="Ejemplo ilustrativo de un pipeline: Nueva vacante 24, Screening 8, Entrevista 3, Contratado 1"
+      label="Ejemplo ilustrativo de un pipeline: Nuevos 24, Screening 8, En proceso 3, Placement 1"
     />
     <StatsStrip
       slot="stats"
       label="PeopleFlow en números"
       stats={[
-        { value: '−68%', label: 'tiempo por vacante' },
+        { value: '5 pasos', label: 'para publicar una vacante' },
         { value: '100%', label: 'del pipeline, siempre visible' },
         { value: '1', label: 'solo lugar para todo el equipo' },
       ]}
@@ -68,8 +68,8 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     lead="Publica tu primera vacante en la bolsa y sigue cada postulación en tu pipeline. Sin tarjeta, sin fricción."
     proofs={[
       { title: 'Bolsa y ATS, conectados.', text: 'Cada postulación entra sola a tu pipeline.' },
-      { title: 'Screening con IA y scoring.', text: 'La decisión final siempre es tuya.' },
-      { title: 'Tu equipo, coordinado.', text: 'Comentarios, evaluaciones y decisiones en un solo lugar.' },
+      { title: 'Requisitos a la vista.', text: 'Ves quién cumple los obligatorios y tú decides.' },
+      { title: 'Tu equipo, coordinado.', text: 'Responsable y colaboradores en cada vacante.' },
     ]}
     steps={[
       { title: 'Publica', foot: 'En la bolsa de trabajo', count: '01', color: pending },
@@ -92,12 +92,12 @@ const stage: [StageNode, StageNode, StageNode, StageNode] = [
     <PreviewCard
       slot="preview"
       label="Ejemplo ilustrativo del tablero: candidatos por etapa"
-      heading="Tu tablero · Screening"
+      heading="Tu tablero · Backend Developer"
       rows={[
-        { lead: { kind: 'avatar', initials: 'MG', color: STATE.avatar }, title: 'Mateo Gómez', sub: 'Screening con IA', end: { kind: 'score', text: '92%' } },
-        { lead: { kind: 'avatar', initials: 'CR', color: STATE.avatar }, title: 'Camila Ríos', sub: 'Screening con IA', end: { kind: 'score', text: '87%' } },
-        { lead: { kind: 'avatar', initials: 'AV', color: STATE.avatar }, title: 'Andrés Vega', sub: 'Entrevista · Mié · 15:00' },
-        { lead: { kind: 'avatar', initials: 'JS', color: STATE.avatarSuccess }, title: 'Javier Solís', sub: 'Contratado · Oferta aceptada' },
+        { lead: { kind: 'avatar', initials: 'MG', color: STATE.avatar }, title: 'Mateo Gómez', sub: 'Screening · Obligatorios 4/4' },
+        { lead: { kind: 'avatar', initials: 'CR', color: STATE.avatar }, title: 'Camila Ríos', sub: 'Screening · Obligatorios 3/4' },
+        { lead: { kind: 'avatar', initials: 'AV', color: STATE.avatar }, title: 'Andrés Vega', sub: 'En proceso · Entrevista técnica' },
+        { lead: { kind: 'avatar', initials: 'JS', color: STATE.avatarSuccess }, title: 'Javier Solís', sub: 'Placement · 1 de 2 plazas' },
       ]}
     />
     <span slot="secondary" class="sec">
