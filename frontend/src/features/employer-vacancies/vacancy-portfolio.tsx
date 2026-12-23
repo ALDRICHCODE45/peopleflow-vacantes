@@ -208,7 +208,7 @@ export function VacancyPortfolio() {
   const recoveryHref = failure?.reason === "unauthenticated" ? "/empresa/login" : failure?.reason.startsWith("company_") ? "/empresa/configuracion" : null;
   return (
     <div data-pf-vacancy-portfolio className="flex flex-col gap-5">
-      {drafts.items.length > 0 || drafts.pending ? <p data-pf-vacancy-summary aria-label="Resumen de vacantes" className="min-h-6 text-sm text-muted-foreground tabular-nums">
+      {drafts.items.length > 0 || drafts.pending ? <p data-pf-vacancy-summary className="min-h-6 text-sm text-muted-foreground tabular-nums">
         {noSnapshot ? drafts.pending ? <span aria-hidden="true" data-slot="skeleton" className="inline-block h-4 w-48 animate-pulse rounded-2xl bg-muted align-middle" /> : null
           : <><Users aria-hidden="true" className="mr-1.5 inline-block size-3.5 align-[-0.1875rem]" />{candidatesInProcess === 1 ? "1 candidato en proceso" : `${candidatesInProcess.toLocaleString("es-MX")} candidatos en proceso`}</>}
       </p> : null}
