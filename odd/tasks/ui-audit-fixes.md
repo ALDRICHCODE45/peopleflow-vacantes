@@ -165,3 +165,12 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **Evidence (2026-12-22): #23**, branch `feat/marketing-real-mocks`. Stage names are the product defaults (`pipelineconfig.Defaults`:
   Nuevos, Screening, En proceso, Placement); requirement counts use the checklist format «Obligatorios 3/4»; candidate statuses are
   Enviada, En proceso and Cerrada. `copy.test.ts` pins it. `/talento` is untouched: its CV form keeps the grey bars.
+- **L35 (user, 2026-12-22, verbatim):** «Bien, ya subi las dos rmas, 3: si, adelante con lo que recomiendes. 4. Ya lo revise, todo
+  bien.» Item 3 is the patch to Next for the `useId` bug; item 4 is the staging check with real data. #69 (review follow-ups,
+  `88258721`) and #68 (#23, `bb23ae53`) merged.
+- **Evidence (2026-12-22): `useId` patch**, branch `fix/next-useid-replay`. Likely cause of the one-off id mismatch in the
+  `/vacantes` location filter (run 51222927698): React lost its position when a lazy component arrived just after hydration reached
+  it (facebook/react#35518). `next-use-id-replay.test.ts` fails without `patches/next@15.5.25.patch` and passes with it, in both
+  bundles; the production build serves the fixed copy to every App Router page. Not reproduced in the app itself.
+- **Left for the Next 16 upgrade:** facebook/react#35494 (two nested lazy components make React discard the server HTML). Seen only
+  in an isolated script.

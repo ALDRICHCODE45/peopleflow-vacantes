@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  next@15.5.25:
+    hash: 20f3a824f29d965c28d690193f0e767e12e892245e2922a8d653f0aac28f2269
+    path: patches/next@15.5.25.patch
+
 importers:
 
   .:
@@ -76,10 +81,10 @@ importers:
         version: 1.39.0(react@19.1.9)
       next:
         specifier: 15.5.25
-        version: 15.5.25(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9)
+        version: 15.5.25(patch_hash=20f3a824f29d965c28d690193f0e767e12e892245e2922a8d653f0aac28f2269)(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9)
       next-auth:
         specifier: 4.24.15
-        version: 4.24.15(next@15.5.25(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9))(react-dom@19.1.9(react@19.1.9))(react@19.1.9)
+        version: 4.24.15(next@15.5.25(patch_hash=20f3a824f29d965c28d690193f0e767e12e892245e2922a8d653f0aac28f2269)(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9))(react-dom@19.1.9(react@19.1.9))(react@19.1.9)
       ogl:
         specifier: 1.0.11
         version: 1.0.11
@@ -7250,13 +7255,13 @@ snapshots:
     dependencies:
       content-type: 2.1.0
 
-  next-auth@4.24.15(next@15.5.25(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9))(react-dom@19.1.9(react@19.1.9))(react@19.1.9):
+  next-auth@4.24.15(next@15.5.25(patch_hash=20f3a824f29d965c28d690193f0e767e12e892245e2922a8d653f0aac28f2269)(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9))(react-dom@19.1.9(react@19.1.9))(react@19.1.9):
     dependencies:
       '@babel/runtime': 7.29.7
       '@panva/hkdf': 1.2.1
       cookie: 0.7.2
       jose: 4.15.9
-      next: 15.5.25(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9)
+      next: 15.5.25(patch_hash=20f3a824f29d965c28d690193f0e767e12e892245e2922a8d653f0aac28f2269)(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9)
       oauth: 0.9.15
       openid-client: 5.7.1
       preact: 10.29.8(preact-render-to-string@5.2.6)
@@ -7265,7 +7270,7 @@ snapshots:
       react-dom: 19.1.9(react@19.1.9)
       uuid: 11.1.1
 
-  next@15.5.25(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9):
+  next@15.5.25(patch_hash=20f3a824f29d965c28d690193f0e767e12e892245e2922a8d653f0aac28f2269)(@babel/core@7.29.7)(@playwright/test@1.62.1)(@types/node@22.20.1)(react-dom@19.1.9(react@19.1.9))(react@19.1.9):
     dependencies:
       '@next/env': 15.5.25
       '@swc/helpers': 0.5.15
