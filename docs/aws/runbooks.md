@@ -37,7 +37,7 @@ Nombres fijos de staging (útiles cuando no se quiere leer outputs):
 Índice: [primer despliegue](#primer-despliegue-orden) · [deploy manual](#deploy-manual) · [rollback](#rollback) ·
 [migraciones](#correr-migraciones-a-mano) · [catálogo geo](#cargar-o-refrescar-el-catálogo-geográfico) ·
 [db-admin](#correr-db-admin) · [secretos](#rotar-secretos) · [Amplify](#seguir-un-build-de-amplify) ·
-[SES](#ses-estado-y-etapa-2) · [CI en rojo en main](#ci-falló-en-main-y-no-hubo-deploy) · [escalar](#escalar-la-api) · [logs y alarmas](#logs-y-alarmas) · [drift](#revisar-drift) ·
+[SES](#ses-estado-y-etapa-2) · [deploy de la API fallido](#el-deploy-de-la-api-falló) · [escalar](#escalar-la-api) · [logs y alarmas](#logs-y-alarmas) · [drift](#revisar-drift) ·
 [costos](#costos-y-presupuesto) · [emergencias](#emergencias)
 
 ## Primer despliegue (orden)
@@ -324,18 +324,18 @@ aws sesv2 get-account --query '{production:ProductionAccessEnabled,review:Detail
 
 Rollback: `enable_ses_sending = false`, apply y deploy (regresa a `log`, detalle en [`infra/README.md` §9d](../../infra/README.md)).
 
-## CI falló en main y no hubo deploy
+## El deploy de la API falló
 
-Un merge **no** despliega la API si la corrida de `ci` en `main` falla ([flujo de entrega](flujo-de-entrega.md#si-ci-falla-en-main)).
+`deploy-staging` corre con cada merge que toca `backend/**` ([flujo de entrega](flujo-de-entrega.md#si-el-deploy-falla)).
 
 ```sh
-gh run list --workflow ci.yml --branch main --limit 3
-gh run rerun <run-id> --failed              # re-run solo de los jobs fallidos
-gh run list --workflow deploy-staging.yml --limit 3   # al quedar verde, deploy-staging arranca solo
+gh run list --workflow deploy-staging.yml --limit 3
+gh run view <run-id> --log-failed
+gh run rerun <run-id> --failed              # solo si la falla fue pasajera (red, runner)
+gh workflow run ci.yml --ref main           # prueba main completo si se sospecha de dos PRs juntos
 ```
 
-Solo re-correr si la falla es inestable (carrera de un test, runner). Si un test falla de verdad, corregirlo con otro
-PR. Ojo: Amplify ya publicó el frontend de ese merge aunque CI esté en rojo.
+Si la falla es del código o de una migración, corregirla con otro PR. Ojo: Amplify ya publicó el frontend de ese merge.
 
 ## Escalar la API
 

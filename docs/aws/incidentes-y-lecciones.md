@@ -212,6 +212,9 @@ después del apply es requisito; si no, los cambios reales se esconden entre los
 
 ### 18. Merge ≠ deploy, y Amplify no espera a CI
 
+> Desde el 2026-12-23 `ci` ya no corre en `main` y el deploy no depende de él; ver
+> [flujo de entrega](flujo-de-entrega.md#2-merge--deploy-stagingyml).
+
 - **Síntoma**: un PR ya mergeado no llegó a la API de staging porque la corrida de `ci` en `main` falló por un test
   inestable; al re-correr el job fallido y quedar en verde, el deploy arrancó solo. Amplify, en cambio, construye el
   frontend de cualquier push a `main`, con o sin CI en verde.

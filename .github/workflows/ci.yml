@@ -1,16 +1,15 @@
 # Continuous integration. No AWS access: every job runs on the GitHub runner,
 # integration tests use a disposable Postgres service container.
-# Required checks for merging into main: backend, backend-integration,
-# frontend, frontend-unit (all shards), docker-image (add marketing once this
-# job is on main). Playwright e2e lives in
-# e2e.yml: deploy-staging waits for this whole workflow (workflow_run), so a
-# slow informational job here would delay every deploy.
+# Runs on pull requests only, and tests only the areas each one changes
+# (.github/scripts/changed-areas.sh). Merging does not repeat it: main is tested
+# by hand (Run workflow), which always runs everything.
+# Required checks for merging into main: every job here except `changes`. GitHub
+# counts a skipped job as passed, but a matrix skipped as a whole never reports
+# its shards, so frontend-unit skips its steps instead.
 name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,8 +20,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: changed areas
+    runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      marketing: ${{ steps.areas.outputs.marketing }}
+    steps:
+      # On a pull request this is the merge commit; its first parent is main.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: bash .github/scripts/changed-areas.test.sh
+      - id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          # An empty list means "test everything".
+          files=""
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+          fi
+          printf '%s\n' "$files"
+          printf '%s\n' "$files" | bash .github/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
+
+  # `!= 'false'` on purpose: if `changes` fails, everything is tested.
   backend:
     name: backend (fmt, vet, build, unit, sqlc, archguard)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -45,6 +73,8 @@ jobs:
 
   backend-integration:
     name: backend integration (disposable Postgres)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -78,6 +108,8 @@ jobs:
 
   frontend:
     name: frontend (lint, typecheck, build)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -119,6 +151,10 @@ jobs:
     # 4-core runner, so the suite is split into parallel shards (each keeps the
     # project's serial --no-file-parallelism; only the files are divided).
     name: frontend unit (shard ${{ matrix.shard }}/5)
+    needs: changes
+    if: ${{ !cancelled() }}
+    env:
+      FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend != 'false' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -128,20 +164,27 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - if: env.FRONTEND_CHANGED == 'true'
+        uses: actions/checkout@v4
+      - if: env.FRONTEND_CHANGED == 'true'
+        uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - if: env.FRONTEND_CHANGED == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version-file: frontend/.nvmrc
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test --shard=${{ matrix.shard }}/5
+      - if: env.FRONTEND_CHANGED == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: env.FRONTEND_CHANGED == 'true'
+        run: pnpm test --shard=${{ matrix.shard }}/5
 
   marketing:
     name: marketing (test, check, build)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.marketing != 'false' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -177,6 +220,8 @@ jobs:
 
   docker-image:
     name: backend image builds (no push)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

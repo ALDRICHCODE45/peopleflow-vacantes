@@ -1,15 +1,9 @@
-# Playwright end-to-end tests (informational until the known vacantes.spec
-# failures in odd/tasks/frontend-backlog.md are fixed). Kept out of ci.yml on
-# purpose: deploy-staging is triggered when the whole ci workflow completes,
-# and this suite is slow, so it must never sit on the deploy path. It is split
-# into shards because one job no longer finishes within its 45 minutes.
+# Playwright end-to-end tests, informational. Run by hand (Run workflow, on any
+# branch) before an important delivery. Split into shards because one job no
+# longer finishes within its 45 minutes.
 name: e2e
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    types: [labeled, synchronize, opened, reopened]
   workflow_dispatch:
 
 permissions:
@@ -22,7 +16,6 @@ concurrency:
 jobs:
   e2e:
     name: frontend e2e ${{ matrix.shard }}/5 (informational)
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
