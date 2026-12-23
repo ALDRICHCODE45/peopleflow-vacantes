@@ -19,6 +19,7 @@ import { forgetPendingEmail, rememberPendingEmail, takeSignInHandoff, type SignI
 import { ProviderIcon } from "./provider-icons";
 import { EMPLOYER_HOME, withCallback, withCandidateNext } from "./return-path";
 import { AUTH_PATHS, type SignInAudience } from "./routes";
+import { FIELD_CLASS } from "../field-class";
 
 /** Notices the page derives from the session or the URL (never reflected text). */
 export type SignInNotice = "expired" | "callback" | "email_in_use";
@@ -48,7 +49,6 @@ export const SIGN_IN_TIMEOUT_MS = 10_000;
 const TIMED_OUT = Symbol("timed-out");
 
 const FOCUS_RING = "rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const FIELD_CLASS = "h-12 w-full rounded-lg border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
 const TONE_CLASS = { danger: styles.alertDanger, review: styles.alertReview, info: styles.alertInfo, success: styles.alertSuccess } as const;
 const TONE_ICON = { danger: CircleAlertIcon, review: HourglassIcon, info: InfoIcon, success: CircleCheckIcon } as const;
 
