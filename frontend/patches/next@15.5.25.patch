@@ -1,0 +1,104 @@
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index 4376913076151ad78dcc4059ad4152fad25478da..ed698be50d6894af8f063cbe4cda5275ae27c7dc 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -4095,7 +4095,7 @@
+           (workInProgress.deletions = null),
+           (workInProgress.actualDuration = -0),
+           (workInProgress.actualStartTime = -1.1));
+-      workInProgress.flags = current.flags & 65011712;
++      workInProgress.flags = current.flags & 66060288;
+       workInProgress.childLanes = current.childLanes;
+       workInProgress.lanes = current.lanes;
+       workInProgress.child = current.child;
+@@ -4133,7 +4133,7 @@
+       return workInProgress;
+     }
+     function resetWorkInProgress(workInProgress, renderLanes) {
+-      workInProgress.flags &= 65011714;
++      workInProgress.flags &= 66060290;
+       var current = workInProgress.alternate;
+       null === current
+         ? ((workInProgress.childLanes = 0),
+@@ -6836,7 +6836,7 @@
+           null;
+       hookTypesUpdateIndexDev = -1;
+       null !== current &&
+-        (current.flags & 65011712) !== (workInProgress.flags & 65011712) &&
++        (current.flags & 66060288) !== (workInProgress.flags & 66060288) &&
+         console.error(
+           "Internal React error: Expected static flag was missing. Please notify the React team."
+         );
+@@ -10187,7 +10187,7 @@
+             }
+           )),
+           (JSCompiler_object_inline_stack_2533.subtreeFlags =
+-            componentStack.subtreeFlags & 65011712),
++            componentStack.subtreeFlags & 66060288),
+           null !== JSCompiler_object_inline_componentStack_2534
+             ? (nextPrimaryChildren = createWorkInProgress(
+                 JSCompiler_object_inline_componentStack_2534,
+@@ -11463,8 +11463,8 @@
+ 
+           )
+             (newChildLanes |= _child2.lanes | _child2.childLanes),
+-              (subtreeFlags |= _child2.subtreeFlags & 65011712),
+-              (subtreeFlags |= _child2.flags & 65011712),
++              (subtreeFlags |= _child2.subtreeFlags & 66060288),
++              (subtreeFlags |= _child2.flags & 66060288),
+               (_treeBaseDuration += _child2.treeBaseDuration),
+               (_child2 = _child2.sibling);
+           completedWork.treeBaseDuration = _treeBaseDuration;
+@@ -11476,8 +11476,8 @@
+           )
+             (newChildLanes |=
+               _treeBaseDuration.lanes | _treeBaseDuration.childLanes),
+-              (subtreeFlags |= _treeBaseDuration.subtreeFlags & 65011712),
+-              (subtreeFlags |= _treeBaseDuration.flags & 65011712),
++              (subtreeFlags |= _treeBaseDuration.subtreeFlags & 66060288),
++              (subtreeFlags |= _treeBaseDuration.flags & 66060288),
+               (_treeBaseDuration.return = completedWork),
+               (_treeBaseDuration = _treeBaseDuration.sibling);
+       else if ((completedWork.mode & ProfileMode) !== NoMode) {
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..94bb50a8aff7384094fbf91bd3b475d79bfcdcf3 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -2472,7 +2472,7 @@ function createWorkInProgress(current, pendingProps) {
+       (workInProgress.flags = 0),
+       (workInProgress.subtreeFlags = 0),
+       (workInProgress.deletions = null));
+-  workInProgress.flags = current.flags & 65011712;
++  workInProgress.flags = current.flags & 66060288;
+   workInProgress.childLanes = current.childLanes;
+   workInProgress.lanes = current.lanes;
+   workInProgress.child = current.child;
+@@ -2491,7 +2491,7 @@ function createWorkInProgress(current, pendingProps) {
+   return workInProgress;
+ }
+ function resetWorkInProgress(workInProgress, renderLanes) {
+-  workInProgress.flags &= 65011714;
++  workInProgress.flags &= 66060290;
+   var current = workInProgress.alternate;
+   null === current
+     ? ((workInProgress.childLanes = 0),
+@@ -6995,7 +6995,7 @@ function updateSuspenseComponent(current, workInProgress, renderLanes) {
+         mode: "hidden",
+         children: nextProps.children
+       })),
+-      (nextProps.subtreeFlags = prevState.subtreeFlags & 65011712),
++      (nextProps.subtreeFlags = prevState.subtreeFlags & 66060288),
+       null !== digest
+         ? (nextPrimaryChildren = createWorkInProgress(
+             digest,
+@@ -7893,8 +7893,8 @@ function bubbleProperties(completedWork) {
+   if (didBailout)
+     for (var child$106 = completedWork.child; null !== child$106; )
+       (newChildLanes |= child$106.lanes | child$106.childLanes),
+-        (subtreeFlags |= child$106.subtreeFlags & 65011712),
+-        (subtreeFlags |= child$106.flags & 65011712),
++        (subtreeFlags |= child$106.subtreeFlags & 66060288),
++        (subtreeFlags |= child$106.flags & 66060288),
+         (child$106.return = completedWork),
+         (child$106 = child$106.sibling);
+   else
