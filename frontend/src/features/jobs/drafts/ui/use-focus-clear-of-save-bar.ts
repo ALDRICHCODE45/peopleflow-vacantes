@@ -25,16 +25,21 @@ export function useFocusClearOfSaveBar(formRef: React.RefObject<HTMLFormElement 
     if (!form || !bar) return;
     const reserve = () => form.style.setProperty("--pf-draft-bar-space", `${Math.ceil(bar.getBoundingClientRect().height) + BAR_OFFSET_PX + AIR_PX}px`);
     reserve();
+    // The bar changes height without a focus change: a rotated phone, a longer status text.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserve);
+    observer?.observe(bar);
     function onFocusIn(event: FocusEvent) {
       const target = event.target;
       if (!(target instanceof HTMLElement) || !bar || bar.contains(target)) return;
       const field = target.getBoundingClientRect();
       // Nothing to do for a field with no box (a visually hidden input) or one that already ends above the bar.
       if (field.height === 0 || field.bottom <= bar.getBoundingClientRect().top - AIR_PX) return;
-      reserve();
       target.scrollIntoView?.({ block: "nearest" });
     }
     form.addEventListener("focusin", onFocusIn);
-    return () => form.removeEventListener("focusin", onFocusIn);
+    return () => {
+      observer?.disconnect();
+      form.removeEventListener("focusin", onFocusIn);
+    };
   }, [formRef, barRef]);
 }

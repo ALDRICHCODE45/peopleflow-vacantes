@@ -44,8 +44,7 @@ import {
   type VerifyAlertKind,
 } from "./copy";
 import { useCooldown } from "./use-cooldown";
-
-const FIELD_CLASS = "h-12 w-full rounded-lg border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
+import { FIELD_CLASS } from "../field-class";
 
 type Arrival = { email: string | null; origin: PendingOrigin | null };
 type ResendMode = "arrival" | "button" | "expired";

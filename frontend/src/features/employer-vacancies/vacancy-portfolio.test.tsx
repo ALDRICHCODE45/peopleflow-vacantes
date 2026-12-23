@@ -48,6 +48,8 @@ describe("VacancyPortfolio summary line", () => {
     const summary = container.querySelector("[data-pf-vacancy-summary]");
     expect(summary).not.toBeNull();
     expect(summary!.textContent).toContain("15 candidatos en proceso");
+    // A paragraph cannot carry an accessible name: a label could be read instead of the figure.
+    expect(summary).not.toHaveAttribute("aria-label");
     expect(container.querySelectorAll("[data-pf-vacancy-metric]")).toHaveLength(0);
   });
 

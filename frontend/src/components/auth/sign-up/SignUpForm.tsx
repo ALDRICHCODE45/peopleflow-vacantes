@@ -21,8 +21,7 @@ import { withReturnPath } from "../sign-in/return-path";
 import { AUTH_PATHS, type SignInAudience } from "../sign-in/routes";
 import { FIELD_ERRORS, LEGAL_COPY, SIGN_UP_ALERTS, SIGN_UP_FIELD_COPY, TERMS_LABEL, type SignUpAlertKind } from "./copy";
 import { PasswordRequirements } from "./PasswordRequirements";
-
-const FIELD_CLASS = "h-12 w-full rounded-lg border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground/70 read-only:text-muted-foreground md:text-[15px]";
+import { FIELD_CLASS } from "../field-class";
 
 type FieldName = SignUpField;
 type FieldErrors = Partial<Record<FieldName, string>>;

@@ -169,7 +169,6 @@ it("counts drafts in Todas, metric and filter; searches draft titles", async () 
  const { container } = renderPortfolio(); await screen.findByText(row.title);
  expect(screen.getByRole("tab", { name: "Todas 2" })).toBeVisible();
  expect(screen.getByRole("tab", { name: "Borradores 2" })).toBeVisible();
- expect(screen.getByRole("tab", { name: "Borradores 2" })).toBeVisible();
  fireEvent.click(screen.getByRole("tab", { name: "Borradores 2" }));
  expect(container.querySelectorAll("[data-pf-vacancy-row]")).toHaveLength(2);
  fireEvent.change(screen.getByLabelText("Buscar vacante"), { target: { value: "disenador" } });
