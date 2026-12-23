@@ -37,7 +37,7 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 | T6 | Compact desktop card (canvas → dev → PR) | S6 | | |
 | T7 | «Racha» redesign proposal | S5 | | |
 | T8 | Usability fixes | S7 | | |
-| T10 | Company phrase on the career site (backend, then editor and public page) | S9 | worker | |
+| T10 | Company phrase on the career site (backend, then editor and public page) | S9 | worker | #64 `f137c29c`, #65 `5314c0b5` |
 
 ## Log
 
@@ -148,3 +148,14 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **L30 (user, 2026-12-22)** Application answers when the session expires: chose «Sí, guardarlas en la pestaña (recomendado)» (tab `sessionStorage`; removed on submit, sign-out or closing the tab). `fix/application-answers` may go to a PR.
 - **L31 (user, 2026-12-22, ask)** Career-site phrase. No phrase yet: «Solo el nombre de la empresa (recomendado)». With a
   phrase: «Nombre · frase (recomendado)». Also approved: splitting the GitHub browser tests into parts in their own small PR.
+- **L32 (user, 2026-12-22, verbatim, after trying the company phrase on `:3300`):** «Si hermano, me gusta.» S9 merged as #64 (API) and #65 (frontend).
+- **Evidence (2026-12-22): browser tests that failed on GitHub**, branch `fix/e2e-on-github` from `5314c0b5`, one delivery slice:
+  tests and this log only, mostly the removal (`b599dc73`) of two specs of screens that no longer exist. While the session check is
+  pending, both logins drop an Enter without a message; the test now waits for the form, and the app change waits for the user.
+  Unexplained: the submit button stayed disabled twice on a fresh dev server (once over 30 s). It did not happen again in 60 loads
+  on the dev server nor in 100 loads of the production build. Pending: the run on GitHub.
+- **L33 (user, 2026-12-22, verbatim, asked whether the login should remember an Enter pressed during the session check):**
+  «1. Bien, adelante.» Own PR, branch `fix/login-early-enter` (`16c7faf4`). Found on the way: an Enter before React ran put the
+  email and password in the address on both logins and both sign-ups; the same branch fixes it.
+- **Evidence (2026-12-22): PR #66 on GitHub**, `9252a9aa`, run 51222927698: `login.spec.ts:186` failed three times because it read
+  the canvas after the theme change without waiting for the reveal, while the animation is paused. The test now waits for it.

@@ -1,37 +1,17 @@
-import { expect as baseExpect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Locator, type Page } from "@playwright/test";
+
+import { signInOwner } from "./employer-session";
 
 // Usability fixes from the UI audit (odd/tasks/ui-audit-fixes.md S7, design/ui-audit/README.md #5, #7, #8) in the employer
 // panel. Sessions are real sign-ins against the mock Cognito and the fixture API (tests/fixtures/README.md «E2e stack»),
 // as in public-board-chrome.spec.ts: a fresh owner with a fresh company per test.
 
-const COGNITO = process.env.COGNITO_MOCK_ORIGIN ?? "http://127.0.0.1:4599";
-const PASSWORD = "Mariposa!71";
 const ON_FIXTURE_STACK = !process.env.PLAYWRIGHT_APP_ORIGIN;
 
 test.describe.configure({ mode: "serial" });
 // Dev-mode first compiles of the auth and panel routes are slow; the checks themselves are short.
 test.setTimeout(240_000);
 const expect = baseExpect.configure({ timeout: 30_000 });
-
-let sequence = 0;
-const uniqueEmail = (label: string) => `${label}.${Date.now().toString(36)}${(sequence += 1)}@e2e.peopleflow.test`;
-const uniqueRfc = () => `${Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("")}200101${String(Math.floor(Math.random() * 900) + 100)}`;
-
-async function signInOwner(page: Page, request: APIRequestContext) {
-  const email = uniqueEmail("mariana");
-  expect((await request.post(`${COGNITO}/__cognito/users`, { data: { email, password: PASSWORD, name: "Mariana Ortiz" } })).status()).toBe(201);
-  await page.goto("/empresa/login");
-  await page.getByLabel("Correo corporativo", { exact: true }).fill(email);
-  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-  await page.waitForURL("**/empresa/registro/empresa**");
-  await page.getByLabel("Nombre comercial").fill("Grupo Altavista");
-  await page.getByLabel("RFC").fill(uniqueRfc());
-  await page.getByRole("combobox", { name: "Industria", exact: true }).click();
-  await page.getByRole("option", { name: "Tecnología", exact: true }).click();
-  await page.getByRole("button", { name: "Crear empresa" }).click();
-  await page.waitForURL("**/empresa/dashboard**");
-}
 
 /** The focused element, and whether the sticky save bar paints over its top, middle or bottom edge (WCAG 2.4.11). */
 const focusedUnderBar = (page: Page) => page.evaluate(() => {
