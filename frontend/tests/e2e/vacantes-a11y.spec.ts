@@ -623,10 +623,8 @@ test.describe("reduced motion on vacancy controls", () => {
     release();
     await expect(page).toHaveURL(/q=pending-search/, { timeout: 15_000 });
     await expect(status).not.toHaveText(/cargando/i);
-    // Focus retention is proven while pending is announced; after the
-    // navigation completes the island currently resets focus to body (an
-    // app-level gap, out of this slice's test-only scope), so only the
-    // control state and results are asserted here.
+    // Focus is still in the field once the results have replaced the old ones.
+    await expect(search).toBeFocused();
     await expect(search).toBeEnabled();
     await expect(search).toHaveValue("pending-search");
     await expect(

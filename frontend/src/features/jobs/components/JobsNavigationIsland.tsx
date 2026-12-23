@@ -27,7 +27,7 @@ import { useScrollingDown } from "./use-hide-on-scroll";
 
 export { jobsTotalLabel };
 
-type Pending = { routeKey: string; target: string; submitter: HTMLButtonElement | null; link: HTMLAnchorElement | null };
+type Pending = { routeKey: string; target: string; submitter: HTMLButtonElement | null; submitterFocused: boolean; link: HTMLAnchorElement | null };
 /** `page`: a page link or page-size change (focus moves to the new position line); `filter`: a filter, search or sort commit (scroll kept); `plain`: a generic form or link. */
 type NavigationKind = "page" | "filter" | "plain";
 
@@ -99,18 +99,38 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
     // Done when the route changed, or when a navigation back to the very same
     // URL (no new route key) finished its transition.
     if (pending.routeKey === routeKey && !(pending.target === routeKey && !transitioning)) return;
-    if (pending.submitter) pending.submitter.disabled = false;
+    if (pending.submitter) {
+      pending.submitter.disabled = false;
+      // Browsers drop focus from a button once it is disabled; give it back unless the user moved on.
+      if (pending.submitterFocused && document.activeElement === document.body) pending.submitter.focus({ preventScroll: true });
+    }
     pending.link?.removeAttribute("aria-busy");
     setPending(null);
   }, [pending, routeKey, transitioning]);
+
+  // The search field stays mounted when the URL's search changes, so it keeps focus; only its text follows the URL,
+  // unless the user kept typing after sending the search.
+  const urlSearch = query?.q ?? "";
+  const searchRef = React.useRef<HTMLInputElement>(null);
+  const shownSearch = React.useRef(urlSearch);
+  const sentSearch = React.useRef<{ q: string; edited: boolean } | null>(null);
+  React.useLayoutEffect(() => {
+    if (shownSearch.current === urlSearch) return;
+    shownSearch.current = urlSearch;
+    const field = searchRef.current;
+    const typing = sentSearch.current?.edited && document.activeElement === field;
+    if (field && !typing && field.value !== urlSearch) field.value = urlSearch;
+    if (sentSearch.current?.q === urlSearch) sentSearch.current = null;
+  }, [urlSearch]);
 
   // A change made while another is still loading builds on the URL already requested.
   const currentUrl = pending?.target ?? routeKey;
   function startNavigation(url: string, kind: NavigationKind, submitter: HTMLButtonElement | null = null, link: HTMLAnchorElement | null = null) {
     if (!link && url === currentUrl) return;
+    const submitterFocused = submitter !== null && document.activeElement === submitter;
     if (submitter) submitter.disabled = true;
     link?.setAttribute("aria-busy", "true");
-    setPending({ routeKey, target: url, submitter, link });
+    setPending({ routeKey, target: url, submitter, submitterFocused, link });
     if (kind === "page") requestJobsPageFocus();
     startTransition(() => kind === "plain" ? router.push(url) : router.push(url, { scroll: false }));
   }
@@ -121,8 +141,12 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
   }
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const q = new FormData(event.currentTarget).get("q");
-    startNavigation(buildFilterCommitUrl(currentUrl, { q: typeof q === "string" ? q : "" }), "filter", submitterOf(event));
+    const value = new FormData(event.currentTarget).get("q");
+    const q = typeof value === "string" ? value : "";
+    sentSearch.current = q.trim() === urlSearch ? null : { q: q.trim(), edited: false };
+    startNavigation(buildFilterCommitUrl(currentUrl, { q }), "filter", submitterOf(event));
+    // On touch screens a focused field keeps the keyboard over the results.
+    if (window.matchMedia?.("(pointer: coarse)").matches) searchRef.current?.blur();
   }
   function applySheet() {
     const salary = validateSalaryFilter(draft);
@@ -205,12 +229,10 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
             searchStuck ? "bg-background/92 backdrop-blur-md" : "border-transparent")}>
           <form role="search" data-nav-intent="search" onSubmit={handleSearchSubmit}
             className="flex min-w-0 flex-1 items-center rounded-2xl bg-card ring-1 ring-foreground/5 shadow-sm max-md:rounded-[1.125rem] max-md:shadow-(--pf-shadow-float) lg:rounded-[22px] lg:p-1.5 lg:shadow-(--pf-shadow-float) dark:ring-foreground/10">
-            {/* Uncontrolled field: remount when the URL's search changes (e.g. browser Back),
-                otherwise defaultValue keeps showing a search that no longer applies. */}
             <label htmlFor="jobs-search" className="sr-only">Buscar vacantes</label>
             <InputGroup className="h-auto min-h-11 flex-1 bg-transparent px-1 max-md:min-h-12 max-md:px-2 focus-within:bg-brand-wash lg:min-h-12 lg:px-2">
               <InputGroupAddon><SearchIcon aria-hidden="true" className="size-[18px] text-brand-accent" /></InputGroupAddon>
-              <InputGroupInput key={query.q ?? ""} id="jobs-search" name="q" defaultValue={query.q ?? ""} placeholder="Puesto o palabra clave" autoComplete="off" enterKeyHint="search" className="min-h-11 text-base max-md:min-h-11.5 lg:min-h-12 lg:text-base" />
+              <InputGroupInput ref={searchRef} id="jobs-search" name="q" defaultValue={urlSearch} onChange={() => { if (sentSearch.current) sentSearch.current.edited = true; }} placeholder="Puesto o palabra clave" autoComplete="off" enterKeyHint="search" className="min-h-11 text-base max-md:min-h-11.5 lg:min-h-12 lg:text-base" />
             </InputGroup>
             <span aria-hidden="true" className="h-7 w-px shrink-0 bg-border max-lg:hidden" />
             <div className="w-80 shrink-0 max-lg:hidden"><JobsLocationField query={query} geo={geo} onChange={commit} /></div>

@@ -174,3 +174,9 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   bundles; the production build serves the fixed copy to every App Router page. Not reproduced in the app itself.
 - **Left for the Next 16 upgrade:** facebook/react#35494 (two nested lazy components make React discard the server HTML). Seen only
   in an isolated script.
+- **L36 (user, 2026-12-23, verbatim):** «1. si, 2. ya lo subi. 3. como lo recomiendes.» Item 1 approves reducing CI (branch
+  `ci/only-what-changed`), item 2 is #71 (search test), item 3 is keeping focus after a search, in its own PR. #70 merged
+  (`3a5b74c3`) and its patched React confirmed on staging. Making the repository private stays on hold.
+- **Evidence (2026-12-23): focus after a search**, branch `fix/search-keeps-focus`. The `/vacantes` search field had
+  `key={query.q}`, so every search replaced it and dropped focus. It now stays mounted and only its text follows the URL. «Buscar»
+  gets focus back when it started the search; on touch screens the field is left so the keyboard does not cover the results.
