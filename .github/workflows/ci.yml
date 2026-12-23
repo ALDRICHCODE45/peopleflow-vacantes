@@ -154,7 +154,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     env:
-      RUN_TESTS: ${{ needs.changes.outputs.frontend != 'false' }}
+      FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend != 'false' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -164,21 +164,21 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - if: env.RUN_TESTS == 'true'
+      - if: env.FRONTEND_CHANGED == 'true'
         uses: actions/checkout@v4
-      - if: env.RUN_TESTS == 'true'
+      - if: env.FRONTEND_CHANGED == 'true'
         uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json
-      - if: env.RUN_TESTS == 'true'
+      - if: env.FRONTEND_CHANGED == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: frontend/.nvmrc
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - if: env.RUN_TESTS == 'true'
+      - if: env.FRONTEND_CHANGED == 'true'
         run: pnpm install --frozen-lockfile
-      - if: env.RUN_TESTS == 'true'
+      - if: env.FRONTEND_CHANGED == 'true'
         run: pnpm test --shard=${{ matrix.shard }}/5
 
   marketing:

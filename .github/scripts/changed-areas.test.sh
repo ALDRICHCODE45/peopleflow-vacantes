@@ -23,5 +23,9 @@ expect "true true true" .github/workflows/ci.yml
 expect "true true true" .github/scripts/changed-areas.sh
 expect "true true true" something-new/file.txt
 expect "true true true" ""
+# `pnpm test` runs "${RUN_TESTS:-} vitest": that variable set to "true" in CI passes without running a test.
+if grep -nE '^ *RUN_TESTS:' ../workflows/*.yml; then
+  echo "FAIL: RUN_TESTS is the test scripts' command prefix; use another name" >&2; failed=1
+fi
 [ "$failed" = 0 ] && echo "changed-areas: ok"
 exit "$failed"
