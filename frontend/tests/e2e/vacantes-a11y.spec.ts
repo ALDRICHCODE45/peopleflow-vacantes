@@ -593,6 +593,13 @@ test.describe("reduced motion on vacancy controls", () => {
     // The S6 footer has a «Buscar empleo» navigation: name the search field exactly.
     const search = page.getByRole("textbox", { name: "Buscar vacantes", exact: true });
     const submit = page.getByRole("button", { name: /^buscar$/i });
+    // Hold the results until the pending state is checked: the fixture's 300 ms delay is too short on a slow machine.
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(url => url.pathname === "/vacantes" && url.searchParams.get("q") === "pending-search", async route => {
+      await held;
+      await route.continue();
+    });
     await search.fill("pending-search");
     // Keyboard-only submission: Enter from the focused search input.
     await search.press("Enter");
@@ -613,7 +620,8 @@ test.describe("reduced motion on vacancy controls", () => {
       page.getByRole("toolbar", { name: "Filtros" }).getByRole("button", { name: "Condiciones" }),
     ).toBeEnabled();
 
-    await expect(page).toHaveURL(/q=pending-search/);
+    release();
+    await expect(page).toHaveURL(/q=pending-search/, { timeout: 15_000 });
     await expect(status).not.toHaveText(/cargando/i);
     // Focus retention is proven while pending is announced; after the
     // navigation completes the island currently resets focus to body (an
