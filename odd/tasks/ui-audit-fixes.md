@@ -37,7 +37,7 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 | T6 | Compact desktop card (canvas → dev → PR) | S6 | | |
 | T7 | «Racha» redesign proposal | S5 | | |
 | T8 | Usability fixes | S7 | | |
-| T10 | Company phrase on the career site (backend, then editor and public page) | S9 | worker | |
+| T10 | Company phrase on the career site (backend, then editor and public page) | S9 | worker | #64 `f137c29c`, #65 `5314c0b5` |
 
 ## Log
 
@@ -148,3 +148,4 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **L30 (user, 2026-12-22)** Application answers when the session expires: chose «Sí, guardarlas en la pestaña (recomendado)» (tab `sessionStorage`; removed on submit, sign-out or closing the tab). `fix/application-answers` may go to a PR.
 - **L31 (user, 2026-12-22, ask)** Career-site phrase. No phrase yet: «Solo el nombre de la empresa (recomendado)». With a
   phrase: «Nombre · frase (recomendado)». Also approved: splitting the GitHub browser tests into parts in their own small PR.
+- **L32 (user, 2026-12-22, verbatim, after trying the company phrase on `:3300`):** «Si hermano, me gusta.» S9 merged as #64 (API) and #65 (frontend).
