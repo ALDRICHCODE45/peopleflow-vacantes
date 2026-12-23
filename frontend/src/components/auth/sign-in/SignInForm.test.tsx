@@ -584,11 +584,51 @@ describe("social buttons", () => {
   });
 });
 
-describe("disabled while the session is loading", () => {
-  it("does not submit while disabled", () => {
-    renderForm({ disabled: true });
+describe("submitting while the session is loading", () => {
+  const form = (disabled: boolean) => <SignInForm audience="employer" callbackUrl="/empresa/dashboard" socialProviders={[GOOGLE]} disabled={disabled} />;
+
+  it("waits without sending, then sends once when the check ends", async () => {
+    const { rerender } = render(form(true));
     fill();
     submit();
+    const busy = screen.getByRole("button", { name: "Ingresando…" });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Contraseña")).toHaveAttribute("readonly");
+    fireEvent.click(busy);
+    expect(auth.signIn).not.toHaveBeenCalled();
+
+    rerender(form(false));
+    await waitFor(() => expect(auth.assign).toHaveBeenCalledExactlyOnceWith("/empresa/dashboard"));
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith("password", { redirect: false, email: "laura@empresa.mx", password: PASSWORD, callbackUrl: "/empresa/dashboard" });
+  });
+
+  it("marks empty fields at once and sends nothing when the check ends", () => {
+    const { rerender } = render(form(true));
+    submit();
+    expect(screen.getByText("Escribe tu correo.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Correo/)).toHaveFocus();
+    rerender(form(false));
+    expect(screen.getByRole("button", { name: "Ingresar" })).toBeInTheDocument();
+    expect(auth.signIn).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the check finds a session and the page removes the form", () => {
+    const { unmount } = render(form(true));
+    fill();
+    submit();
+    unmount();
+    expect(auth.signIn).not.toHaveBeenCalled();
+  });
+
+  it("stops waiting after 10 s, keeps the data and does not send later", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(form(true));
+    fill();
+    submit();
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos conectarnos.");
+    expect(screen.getByLabelText("Contraseña")).toHaveValue(PASSWORD);
+    rerender(form(false));
     expect(auth.signIn).not.toHaveBeenCalled();
   });
 });

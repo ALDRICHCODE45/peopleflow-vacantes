@@ -12,6 +12,7 @@ import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Spinner } from "../../ui/spinner";
 import styles from "../login-screen.module.css";
+import { useHydrated } from "../use-hydrated";
 import { ALERT_COPY, FIELD_COPY, MISSING_EMAIL, MISSING_PASSWORD, PROVIDER_LABEL, type SignInAlertKind } from "./copy";
 import { navigateTo } from "./navigate";
 import { classifySignInResult } from "./outcome";
@@ -32,7 +33,7 @@ export type SignInFormProps = {
   /** Enabled on the server (resolveSocialProviders); filtered per audience here. */
   socialProviders: readonly SocialProvider[];
   notice?: SignInNotice | null;
-  /** True while the session state is loading. */
+  /** True while the session state is loading: a complete submit waits for it, then goes out by itself. */
   disabled?: boolean;
 };
 
@@ -79,6 +80,9 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
   const [handoffNotice, setHandoffNotice] = React.useState<SignInHandoff["notice"] | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [focusRequest, setFocusRequest] = React.useState<{ target: FocusTarget; n: number } | null>(null);
+  // Submitted while the session was still loading.
+  const [queued, setQueued] = React.useState(false);
+  const hydrated = useHydrated();
   const lock = React.useRef(false);
   // Only the latest attempt may navigate after a late settle (L21).
   const attempts = React.useRef(0);
@@ -95,6 +99,14 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
     // refs are stable; only a new request moves focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest]);
+
+  React.useLayoutEffect(() => {
+    // Typed (or filled in by the browser) before React took over: the fields hold it, the state does not yet.
+    if (refs.email.current?.value) setEmail(refs.email.current.value);
+    if (refs.password.current?.value) setPassword(refs.password.current.value);
+    // refs are stable; only the first commit can find something.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   React.useEffect(() => {
     // Back from «Verifica tu correo» or «Recupera tu acceso»: the email is filled in, the password is next.
@@ -140,9 +152,9 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
     if (focus) requestFocus(focus);
   }
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || disabled) return;
+    if (lock.current) return;
     const typedEmail = email.trim();
     const missing: FieldErrors = { email: typedEmail === "", password: password === "" };
     if (missing.email || missing.password) {
@@ -156,8 +168,30 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
     forgetPendingEmail();
     // The password never stays visible into the next screen.
     setShowPassword(false);
-    const attempt = startAttempt("password");
+    startAttempt("password");
+    if (disabled) setQueued(true);
+    else void sendPassword();
+  }
 
+  React.useEffect(() => {
+    if (!queued) return;
+    if (!disabled) {
+      setQueued(false);
+      void sendPassword();
+      return;
+    }
+    const timer = setTimeout(() => {
+      setQueued(false);
+      endAttempt("network", "alert");
+    }, SIGN_IN_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+    // Only the queue and the session check decide; the fields are read-only meanwhile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, disabled]);
+
+  async function sendPassword() {
+    const typedEmail = email.trim();
+    const attempt = attempts.current;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let answer: Awaited<ReturnType<typeof signIn>> | typeof TIMED_OUT;
     const request = signIn("password", { redirect: false, email: typedEmail, password, callbackUrl });
@@ -321,8 +355,9 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
 
         <Button
           type="submit"
-          aria-disabled={pending === "password" || disabled || undefined}
-          className={`${styles.cta} ${styles.cta} mt-1 h-12 w-full gap-2.5 text-[15px] font-semibold aria-disabled:cursor-progress aria-disabled:opacity-75`}
+          disabled={!hydrated}
+          aria-disabled={pending === "password" || undefined}
+          className={`${styles.cta} ${styles.cta} mt-1 h-12 w-full gap-2.5 text-[15px] font-semibold disabled:opacity-75 aria-disabled:cursor-progress aria-disabled:opacity-75`}
         >
           {pending === "password" ? <><Spinner aria-hidden="true" />Ingresando…</> : "Ingresar"}
         </Button>
