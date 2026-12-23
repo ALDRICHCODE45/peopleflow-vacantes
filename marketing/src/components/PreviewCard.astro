@@ -10,8 +10,8 @@ interface Row {
   sub: string;
   /** Leading visual: initials avatar, a check, a lock, or a file badge. */
   lead: { kind: 'avatar'; initials: string; color: string } | { kind: 'check' | 'lock' } | { kind: 'file'; label: string };
-  /** Trailing visual: a score or a chip. */
-  end?: { kind: 'score'; text: string } | { kind: 'chip'; text: string; tone?: 'brand' | 'cyan' | 'success' };
+  /** Trailing chip. */
+  end?: { kind: 'chip'; text: string; tone?: 'brand' | 'cyan' | 'success' };
 }
 
 interface Props {
@@ -54,7 +54,6 @@ const { label, heading, rows } = Astro.props;
             <b>{row.title}</b>
             <small>{row.sub}</small>
           </span>
-          {row.end?.kind === 'score' && <span class="score">{row.end.text}</span>}
           {row.end?.kind === 'chip' && (
             <span class:list={['chip', row.end.tone && `chip-${row.end.tone}`, 'end-chip']}>{row.end.text}</span>
           )}
@@ -161,14 +160,6 @@ const { label, heading, rows } = Astro.props;
     display: block;
     font-size: 12px;
     color: rgb(var(--pf-muted));
-  }
-
-  .score {
-    margin-left: auto;
-    font-size: 14px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: rgb(var(--pf-ink));
   }
 
   .end-chip {

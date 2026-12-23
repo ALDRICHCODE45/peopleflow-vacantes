@@ -2,8 +2,8 @@
 /**
  * «Tu tablero, en acción» (EmployerLanding.tsx ShowcaseSection #producto; example people from the vacantes inventory
  * §4). A window mock with a 4-column board; below 900 px the board scrolls horizontally inside a focusable region.
- * Colour (design/system.md «Presupuesto de color»): tinted people and score pills, pending columns in violet tonal,
- * one cyan «current» card (Mateo, in screening) and green only for the hire (Javier, «Oferta aceptada»).
+ * Colour (design/system.md «Presupuesto de color»): tinted people and requirement pills, pending columns in violet tonal,
+ * one cyan «current» card (Mateo, in screening) and green only for the hire (Javier, «Plaza cubierta»).
  */
 import { STATE } from '../../lib/stage';
 
@@ -13,7 +13,7 @@ interface Card {
   color: string;
   tags?: string[];
   /** `success` = the real success pill (green); others are tinted. */
-  meta?: { text: string; score: string; success?: boolean; label?: string; tag?: boolean };
+  meta?: { text: string; score: string; success?: boolean; label?: string };
   /** `current` = the one cyan card; `success` = the hired card. */
   edge?: 'current' | 'success';
 }
@@ -22,7 +22,7 @@ const { pending, success, tint, tintSoft } = STATE;
 
 const columns: Array<{ title: string; color: string; cards: Card[] }> = [
   {
-    title: 'Nueva vacante',
+    title: 'Nuevos',
     color: pending,
     cards: [
       { name: 'Sofía Ramírez', role: 'Frontend Engineer', color: tint, tags: ['React', 'Remoto'] },
@@ -34,20 +34,20 @@ const columns: Array<{ title: string; color: string; cards: Card[] }> = [
     title: 'Screening',
     color: pending,
     cards: [
-      { name: 'Mateo Gómez', role: 'Backend Engineer', color: tint, edge: 'current', meta: { text: 'Go · K8s', score: '92%', tag: true } },
-      { name: 'Camila Ríos', role: 'DevOps', color: tintSoft, meta: { text: 'AWS', score: '87%', tag: true } },
+      { name: 'Mateo Gómez', role: 'Backend Engineer', color: tint, edge: 'current', meta: { text: 'Obligatorios', score: '4/4' } },
+      { name: 'Camila Ríos', role: 'DevOps', color: tintSoft, meta: { text: 'Obligatorios', score: '3/4' } },
     ],
   },
   {
-    title: 'Entrevista',
+    title: 'En proceso',
     color: pending,
     cards: [
-      { name: 'Andrés Vega', role: 'Backend Engineer', color: tint, meta: { text: 'Mié · 15:00', score: '90%' } },
-      { name: 'Lucía Peña', role: 'Frontend Engineer', color: tintSoft, meta: { text: 'Jue · 11:30', score: '88%' } },
+      { name: 'Andrés Vega', role: 'Backend Engineer', color: tint, meta: { text: 'Entrevista técnica', score: '4/4', label: 'Obligatorios 4/4' } },
+      { name: 'Lucía Peña', role: 'Frontend Engineer', color: tintSoft, meta: { text: 'Entrevista RH', score: '3/4', label: 'Obligatorios 3/4' } },
     ],
   },
   {
-    title: 'Contratado',
+    title: 'Placement',
     color: success,
     cards: [
       {
@@ -55,7 +55,7 @@ const columns: Array<{ title: string; color: string; cards: Card[] }> = [
         role: 'Backend Engineer',
         color: tint,
         edge: 'success',
-        meta: { text: 'Oferta aceptada', score: '✓', success: true, label: 'Contratado' },
+        meta: { text: 'Plaza cubierta', score: '✓', success: true, label: 'Contratado' },
       },
     ],
   },
@@ -68,7 +68,7 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
     <div class="sec-head">
       <p class="eyebrow">El producto</p>
       <h2 class="display h2" id="prod-title">Tu tablero, en acción</h2>
-      <p class="lead">Arrastra candidatos entre etapas, deja comentarios y decide en equipo. Todo el proceso en una sola vista.</p>
+      <p class="lead">Arrastra candidatos entre etapas, filtra por requisitos y compara perfiles. Todo el proceso en una sola vista.</p>
     </div>
 
     <figure class="win" aria-label={`Ejemplo del tablero de una vacante: ${summary}`}>
@@ -107,7 +107,7 @@ const summary = columns.map((column) => `${column.title} ${column.cards.length}`
                     )}
                     {card.meta && (
                       <div class="kc-meta">
-                        <span class:list={{ tg: card.meta.tag }}>{card.meta.text}</span>
+                        <span>{card.meta.text}</span>
                         <span class:list={['pill', { success: card.meta.success }]}>
                           {
                             card.meta.label ? (

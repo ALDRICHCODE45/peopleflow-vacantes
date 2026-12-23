@@ -159,3 +159,9 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
   email and password in the address on both logins and both sign-ups; the same branch fixes it.
 - **Evidence (2026-12-22): PR #66 on GitHub**, `9252a9aa`, run 51222927698: `login.spec.ts:186` failed three times because it read
   the canvas after the theme change without waiting for the reveal, while the animation is paused. The test now waits for it.
+- **L34** (user, 2026-12-22) #66 (`8c25c0f7`) and #67 (`33ee0812`) merged. Save bar of `fix/review-followups` approved: «me gusta la
+  barra de guardado». #23 scope, chosen from options: «Imágenes y textos falsos» (mocks plus the false claims: AI, scores, interview
+  calendar, offers, comments and «−68%»; other copy stays) and, for «Tu tablero, en acción», «Corregir solo los datos».
+- **Evidence (2026-12-22): #23**, branch `feat/marketing-real-mocks`. Stage names are the product defaults (`pipelineconfig.Defaults`:
+  Nuevos, Screening, En proceso, Placement); requirement counts use the checklist format «Obligatorios 3/4»; candidate statuses are
+  Enviada, En proceso and Cerrada. `copy.test.ts` pins it. `/talento` is untouched: its CV form keeps the grey bars.
