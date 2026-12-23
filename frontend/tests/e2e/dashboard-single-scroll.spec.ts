@@ -1,12 +1,11 @@
 import { expect as baseExpect, test, type APIRequestContext, type Page } from "@playwright/test";
 
+import { signInNewUser, signInOwner } from "./employer-session";
+
 // From 768 px the dashboard card is viewport-tall and its content region is the only vertical scroller. Text hidden for
 // screen readers (`sr-only` is position: absolute) resolves against the card, not the region, so in a long list it used to
 // hang below the card and make the whole page scroll too (staging, /empresa/auditoria). Each route is checked as it loads
 // and again with a long list ending in hidden text, so the result does not depend on how much data the fixture serves.
-
-const COGNITO = process.env.COGNITO_MOCK_ORIGIN ?? "http://127.0.0.1:4599";
-const PASSWORD = "Mariposa!71";
 
 test.describe.configure({ mode: "serial" });
 // Dev-mode first compiles of the auth and panel routes are slow; the checks themselves are short.
@@ -23,35 +22,11 @@ const CANDIDATE_ROUTES = [
   "/candidato/configuracion", "/candidato/configuracion/notificaciones",
 ];
 
-let sequence = 0;
-const uniqueEmail = (label: string) => `${label}.${Date.now().toString(36)}${(sequence += 1)}@e2e.peopleflow.test`;
-const uniqueRfc = () => `${Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("")}200101${String(Math.floor(Math.random() * 900) + 100)}`;
-
-async function signIn(page: Page, request: APIRequestContext, label: string, name: string, login: string, emailLabel: string) {
-  const email = uniqueEmail(label);
-  expect((await request.post(`${COGNITO}/__cognito/users`, { data: { email, password: PASSWORD, name } })).status()).toBe(201);
-  await page.goto(login);
-  await page.getByLabel(emailLabel, { exact: true }).fill(email);
-  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-}
-
 async function signInCandidate(page: Page, request: APIRequestContext) {
-  await signIn(page, request, "diego", "Diego Ramírez Soto", "/candidato/login", "Correo");
+  await signInNewUser(page, request, { label: "diego", name: "Diego Ramírez Soto", login: "/candidato/login", emailLabel: "Correo" });
   await page.waitForURL("**/candidato/ingresar**");
   await page.getByRole("button", { name: "Crear mi cuenta de candidato" }).click();
   await page.waitForURL("**/candidato/dashboard**");
-}
-
-async function signInOwner(page: Page, request: APIRequestContext) {
-  await signIn(page, request, "mariana", "Mariana Ortiz", "/empresa/login", "Correo corporativo");
-  await page.waitForURL("**/empresa/registro/empresa**");
-  await page.getByLabel("Nombre comercial").fill("Grupo Altavista");
-  await page.getByLabel("RFC").fill(uniqueRfc());
-  await page.getByRole("combobox", { name: "Industria", exact: true }).click();
-  await page.getByRole("option", { name: "Tecnología", exact: true }).click();
-  await page.getByRole("button", { name: "Crear empresa" }).click();
-  await page.waitForURL("**/empresa/dashboard**");
 }
 
 /** How far the page itself can scroll, as loaded (down and sideways) and with a long list ending in hidden text; and the region's own scroll. */

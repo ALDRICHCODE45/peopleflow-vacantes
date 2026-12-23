@@ -29,7 +29,7 @@ const ROLE_HINT = "peopleflow.role-hint";
 const SITE_NAV = ["Para empresas", "Busca empleo", "Vacantes"];
 const JOB_OPTIONS = [["Buscar empleo", `${MARKETING}candidatos`], ["Deja tu CV", `${MARKETING}talento`]] as const;
 
-test.describe.configure({ mode: "serial" });
+// Not serial: every test signs in and restores the fixture by itself, so a failure retries that test and not the whole file.
 // Dev-mode first compiles of the auth and board routes are slow; the checks themselves are short.
 test.setTimeout(240_000);
 const expect = baseExpect.configure({ timeout: 30_000 });
@@ -635,7 +635,11 @@ test("the detail's title row never moves while the session and the owner read re
         if (rows.length !== 1 && !tolerated) moved.push(`${size} ${who}: ${rows.join(" → ")}`);
         // Frames painted while the hero was still streaming in: the title already sits where it stays.
         const early = await distinctEarlyTitles(page);
-        if (early.some(title => !titles.has(title))) moved.push(`${size} ${who} while streaming: ${early.join(" → ")} then ${[...titles].join(" → ")}`);
+        // Width is left out: until the actions beside it are parsed the title's box spans the row, and its left-aligned text
+        // stays put (a different wrap would change the height).
+        const place = (title: string) => { const [x, y, , height] = title.split(","); return `${x},${y},${height}`; };
+        const places = new Set([...titles].map(place));
+        if (early.some(title => !places.has(place(title)))) moved.push(`${size} ${who} while streaming: ${early.join(" → ")} then ${[...titles].join(" → ")}`);
         if (rows.length !== 1 || early.length > 0) {
           const details = await page.evaluate(() => (window as unknown as { __titleRowDetails: Record<string, string> }).__titleRowDetails);
           const streaming = early.map(title => `${title},(streaming)`);

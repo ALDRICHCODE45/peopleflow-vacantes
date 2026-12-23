@@ -18,7 +18,9 @@ const PANEL = "[data-login-visual-panel]";
 const CANVAS = "[data-floating-lines-host] canvas";
 
 test.describe.configure({ mode: "serial" });
-test.use({ viewport: { width: 1280, height: 800 } });
+// Reduced motion paints one still frame of the lines: without a GPU (GitHub) the animation makes every step many times
+// slower. The animation itself is covered by login.spec.ts.
+test.use({ viewport: { width: 1280, height: 800 }, contextOptions: { reducedMotion: "reduce" } });
 // Dev-mode first compiles of each auth route are slow; the flows themselves are short.
 test.setTimeout(180_000);
 const expect = baseExpect.configure({ timeout: 30_000 });
