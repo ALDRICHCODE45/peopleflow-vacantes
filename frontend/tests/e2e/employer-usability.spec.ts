@@ -80,6 +80,33 @@ test("draft editor: no keyboard stop of any section lands under the sticky save 
   }
 });
 
+// The space was only measured on load and on focus: after a rotation it kept the height of the previous orientation.
+test("draft editor: the space kept for the save bar follows its height when the phone rotates", async ({ page, request }) => {
+  test.skip(!ON_FIXTURE_STACK, "Signs in against the mock Cognito of the fixture stack");
+  await signInOwner(page, request);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/empresa/vacantes/borradores/nuevo");
+  await expect(page.getByRole("textbox", { name: "Título" })).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 115% !important; }" });
+  const bar = page.locator("[data-pf-draft-save-bar]");
+  const measure = () => bar.evaluate(element => ({
+    height: Math.ceil(element.getBoundingClientRect().height),
+    space: Number.parseFloat(element.closest("form")!.style.getPropertyValue("--pf-draft-bar-space")),
+  }));
+  // 32 px: the bar's offset from the edge plus the air above it.
+  const inStep = () => expect.poll(async () => { const { height, space } = await measure(); return space - height; }).toBe(32);
+  await inStep();
+  const portrait = await measure();
+  await page.screenshot({ path: test.info().outputPath("save-bar-portrait.png") });
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect.poll(async () => (await measure()).height, "the bar needs fewer rows in landscape").toBeLessThan(portrait.height);
+  await inStep();
+  await page.screenshot({ path: test.info().outputPath("save-bar-landscape.png") });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect.poll(async () => (await measure()).height).toBe(portrait.height);
+  await inStep();
+});
+
 // Audit M2 (README #7): «Métricas» and «Auditoría» were added to an owner's sidebar after it was painted, and the account
 // read «Mi cuenta» first. Every frame of a full load is recorded: the first list of destinations is already the final one,
 // and the reserved rows sit exactly where the real rows land.
