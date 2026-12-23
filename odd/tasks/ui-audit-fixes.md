@@ -149,3 +149,8 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **L31 (user, 2026-12-22, ask)** Career-site phrase. No phrase yet: «Solo el nombre de la empresa (recomendado)». With a
   phrase: «Nombre · frase (recomendado)». Also approved: splitting the GitHub browser tests into parts in their own small PR.
 - **L32 (user, 2026-12-22, verbatim, after trying the company phrase on `:3300`):** «Si hermano, me gusta.» S9 merged as #64 (API) and #65 (frontend).
+- **Evidence (2026-12-22): browser tests that failed on GitHub**, branch `fix/e2e-on-github` from `5314c0b5`, one delivery slice:
+  tests and this log only, mostly the removal (`b599dc73`) of two specs of screens that no longer exist. While the session check is
+  pending, both logins drop an Enter without a message; the test now waits for the form, and the app change waits for the user.
+  Unexplained: the submit button stayed disabled twice on a fresh dev server (once over 30 s). It did not happen again in 60 loads
+  on the dev server nor in 100 loads of the production build. Pending: the run on GitHub.

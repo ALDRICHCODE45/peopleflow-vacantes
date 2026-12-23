@@ -13,6 +13,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const APP_ORIGIN = process.env.PLAYWRIGHT_APP_ORIGIN ?? "http://127.0.0.1:3100";
 const DESKTOP = { width: 1280, height: 720 } as const;
+// One still frame of the lines: without a GPU (GitHub) the animation makes every key press take seconds. The animation
+// itself is covered by login.spec.ts.
+const STILL = { reducedMotion: "reduce" } as const;
 const MOBILE = { width: 375, height: 812 } as const;
 const PANEL = "[data-login-visual-panel]";
 const FRAMEWORK_DIAGNOSTIC = "/__nextjs_original-stack-frames";
@@ -28,7 +31,8 @@ type Route = (typeof ROUTES)[number];
 async function openHydrated(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => undefined);
-  await page.waitForTimeout(100);
+  // The form ignores submits until the session check answers; a quiet network does not prove it did.
+  await expect(page.locator('main form button[type="submit"]')).toBeEnabled({ timeout: 30_000 });
 }
 
 type Request = { method: string; url: string };
@@ -161,7 +165,7 @@ for (const route of ROUTES) {
   for (const scheme of ["light", "dark"] as const) {
     for (const [label, viewport] of [["desktop", DESKTOP], ["mobile", MOBILE]] as const) {
       test.describe(`${route.path} — ${scheme} ${label}`, () => {
-        test.use({ colorScheme: scheme, viewport });
+        test.use({ colorScheme: scheme, viewport, contextOptions: STILL });
         test("has a truthful sign-in form and no serious/critical axe violations @a11y", async ({ page }) => {
           // axe walks the page while the desktop shader animates; give it room on a dev server.
           test.setTimeout(120_000);
@@ -178,7 +182,7 @@ for (const route of ROUTES) {
 }
 
 test.describe("login acceptance boundaries", () => {
-  test.use({ viewport: DESKTOP });
+  test.use({ viewport: DESKTOP, contextOptions: STILL });
   test("emits zero business mutations and no foreign reads on both routes", async ({ page }) => {
     const seen = track(page);
     for (const route of ROUTES) await openHydrated(page, route.path);
@@ -253,7 +257,7 @@ test.describe("login acceptance boundaries", () => {
 // Keyboard focus: every sign-in control is a real Tab stop, in reading order,
 // with a visible outline or ring, reached with genuine keyboard modality.
 test.describe("login keyboard focus order", () => {
-  test.use({ viewport: DESKTOP });
+  test.use({ viewport: DESKTOP, contextOptions: STILL });
   for (const route of ROUTES) {
     test(`${route.path} reaches every sign-in control over real Tab, in order, with visible focus @a11y`, async ({ page }) => {
       await openHydrated(page, route.path);
