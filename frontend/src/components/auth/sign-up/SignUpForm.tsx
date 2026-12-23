@@ -15,6 +15,7 @@ import { Spinner } from "../../ui/spinner";
 import { AUTH_FOCUS_RING, AUTH_LINK_CLASS, AuthAlert } from "../auth-alert";
 import styles from "../login-screen.module.css";
 import { navigateTo } from "../sign-in/navigate";
+import { useHydrated } from "../use-hydrated";
 import { rememberPendingEmail, rememberVerifiedEmail } from "../sign-in/pending-email";
 import { withReturnPath } from "../sign-in/return-path";
 import { AUTH_PATHS, type SignInAudience } from "../sign-in/routes";
@@ -65,6 +66,7 @@ export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [alertKind, setAlertKind] = React.useState<SignUpAlertKind | null>(null);
   const [focusRequest, setFocusRequest] = React.useState<{ target: FocusTarget; n: number } | null>(null);
+  const hydrated = useHydrated();
   const lock = React.useRef(false);
   const refs: Record<FocusTarget, React.RefObject<HTMLElement | null>> = {
     name: React.useRef<HTMLInputElement>(null),
@@ -81,6 +83,17 @@ export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience
     // refs are stable; only a new request moves focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest]);
+
+  React.useLayoutEffect(() => {
+    // Typed (or filled in by the browser) before React took over: the fields hold it, the state does not yet.
+    const field = (target: FieldName) => refs[target].current as HTMLInputElement | null;
+    if (field("name")?.value) setName(field("name")!.value);
+    if (field("email")?.value) setEmail(field("email")!.value);
+    if (field("password")?.value) setPassword(field("password")!.value);
+    if (field("terms")?.checked) setTerms(true);
+    // refs are stable; only the first commit can find something.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function localErrors(): FieldErrors {
     const found: FieldErrors = {};
@@ -283,8 +296,9 @@ export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience
 
         <Button
           type="submit"
+          disabled={!hydrated}
           aria-disabled={pending || undefined}
-          className={`${styles.cta} ${styles.cta} mt-1 h-12 w-full gap-2.5 text-[15px] font-semibold aria-disabled:cursor-progress aria-disabled:opacity-75`}
+          className={`${styles.cta} ${styles.cta} mt-1 h-12 w-full gap-2.5 text-[15px] font-semibold disabled:opacity-75 aria-disabled:cursor-progress aria-disabled:opacity-75`}
         >
           {pending ? <><Spinner aria-hidden="true" />{copy.pending}</> : copy.submit}
         </Button>
