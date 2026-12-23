@@ -1,7 +1,8 @@
 # Continuous deployment of the backend API to staging (ECS Fargate).
 #
-# Runs after CI succeeds on main, or by hand with an image tag to roll back or
-# redeploy. Authenticates to AWS through GitHub OIDC (no stored AWS keys).
+# Runs when a merge to main changes the backend, or by hand with an image tag to
+# roll back or redeploy. The tests ran on the pull request (ci.yml).
+# Authenticates to AWS through GitHub OIDC (no stored AWS keys).
 #
 # Configuration lives in the GitHub environment "staging" as variables
 # (values come from `terraform output` in infra/envs/staging):
@@ -23,10 +24,11 @@
 name: deploy-staging
 
 on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
+  push:
     branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-staging.yml"
   workflow_dispatch:
     inputs:
       image_tag:
@@ -44,14 +46,6 @@ concurrency:
 
 jobs:
   deploy:
-    # workflow_run: only successful CI runs of a push to main in this repository
-    # (a fork PR from a branch named "main" would otherwise pass the branch filter).
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     environment: staging
     env:
@@ -60,11 +54,10 @@ jobs:
       - name: Resolve commit and image tag
         id: ref
         env:
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           INPUT_TAG: ${{ inputs.image_tag }}
         run: |
           set -euo pipefail
-          sha="${RUN_SHA:-$GITHUB_SHA}"
+          sha="$GITHUB_SHA"
           tag="${INPUT_TAG:-$sha}"
           # The tag is reused in later scripts: accept only a git SHA.
           if ! [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
