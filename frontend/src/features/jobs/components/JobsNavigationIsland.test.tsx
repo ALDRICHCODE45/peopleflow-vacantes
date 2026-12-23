@@ -340,6 +340,47 @@ describe("brand header: search and location", () => {
     view.rerender(<JobsNavigationIsland routeKey="/vacantes" query={{}}><p>resultados</p></JobsNavigationIsland>);
     expect(screen.getByLabelText("Buscar vacantes")).toHaveValue("");
   });
+  describe("focus after a search", () => {
+    const field = () => screen.getByLabelText<HTMLInputElement>("Buscar vacantes");
+    /** Types and submits, then delivers the results of `q`. */
+    function search(typed: string, beforeResults = () => {}) {
+      const view = setup();
+      field().focus();
+      fireEvent.change(field(), { target: { value: typed } });
+      fireEvent.submit(view.container.querySelector('form[role="search"]')!);
+      beforeResults();
+      const q = typed.trim();
+      view.rerender(<JobsNavigationIsland routeKey={buildJobsUrl({ q })} query={{ q }} total={total}><p>resultados</p></JobsNavigationIsland>);
+    }
+    it("stays in the search field, which shows the URL's search", () => {
+      search(" Go ");
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveValue("Go");
+    });
+    it("keeps what was typed while the results were loading", () => {
+      search("Go", () => fireEvent.change(field(), { target: { value: "Go senior" } }));
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveValue("Go senior");
+    });
+    it("leaves the field on touch screens, so the keyboard does not cover the results", () => {
+      vi.stubGlobal("matchMedia", vi.fn((media: string) => ({ matches: media === "(pointer: coarse)", media, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
+      search("Go");
+      expect(field()).not.toHaveFocus();
+    });
+    it("returns to «Buscar» when it started the search: browsers drop focus from a disabled button", () => {
+      const view = setup();
+      const button = within(view.container.querySelector<HTMLElement>('form[role="search"]')!).getByRole<HTMLButtonElement>("button", { name: "Buscar" });
+      fireEvent.change(field(), { target: { value: "Go" } });
+      button.focus();
+      fireEvent.click(button);
+      expect(button).toBeDisabled();
+      button.blur();
+      (document.activeElement as HTMLElement | null)?.blur();
+      view.rerender(<JobsNavigationIsland routeKey="/vacantes?q=Go" query={{ q: "Go" }} total={total}><p>resultados</p></JobsNavigationIsland>);
+      expect(button).toBeEnabled();
+      expect(button).toHaveFocus();
+    });
+  });
   it("labels the location field and shows the chosen state", () => {
     setup({ state: ["09"] });
     expect(screen.getByRole("combobox", { name: "Estado o municipio" })).toHaveTextContent("Ciudad de México");
