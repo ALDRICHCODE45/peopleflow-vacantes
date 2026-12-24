@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PublicCompanyAvatar } from "../components/PublicCompanyAvatar";
-import { PublicApplyBarGate, PublicApplyLink } from "../components/public-apply-link";
+import { PublicApplyLink } from "../components/public-apply-link";
 import { ApplyBarPay } from "../components/apply-bar-pay";
 import { PublicBarSalary } from "../components/public-salary";
 import { SavedJobControl } from "@/features/saved-vacancies/save-control";
@@ -119,15 +119,13 @@ export function RelatedSearches({ job }: { job: PublicJobDetail }) {
 /** Below `lg` the only «Postularme» and bookmark; `globals.css` leaves its height free after the footer and under the toasts. */
 export function MobileApplyBar({ job }: { job: PublicJobDetail }) {
   if (job.source === "legacy") return null;
-  return <PublicApplyBarGate jobId={job.id}>
-    <section data-pf-apply-bar="" aria-labelledby="mobile-apply-heading" className="group/bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] motion-safe:[&_a]:active:scale-[.98] motion-safe:[&_button]:active:scale-[.94] lg:hidden">
-      <h2 id="mobile-apply-heading" className="sr-only">Postulación móvil</h2>
-      <div className="mx-auto max-w-lg">
-        <ApplyBarPay><PublicBarSalary job={job} /></ApplyBarPay>
-        <SavedJobControl jobId={job.id} title={job.title} placement="bar"><PublicApplyLink jobId={job.id} placement="bar" /></SavedJobControl>
-      </div>
-    </section>
-  </PublicApplyBarGate>;
+  return <section data-pf-apply-bar="" aria-labelledby="mobile-apply-heading" className="group/bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] motion-safe:[&_a]:active:scale-[.98] motion-safe:[&_button]:active:scale-[.94] lg:hidden">
+    <h2 id="mobile-apply-heading" className="sr-only">Postulación móvil</h2>
+    <div className="mx-auto max-w-lg">
+      <ApplyBarPay><PublicBarSalary job={job} /></ApplyBarPay>
+      <SavedJobControl jobId={job.id} title={job.title} placement="bar"><PublicApplyLink jobId={job.id} placement="bar" /></SavedJobControl>
+    </div>
+  </section>;
 }
 function PendingCompany({ company, companyVacancies }: Pick<ExploreProps, "company" | "companyVacancies">) {
   const profile = use(company);

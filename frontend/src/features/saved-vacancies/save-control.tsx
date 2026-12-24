@@ -52,7 +52,7 @@ function Layout({ placement, children, control, status }: Props & { control: Rea
   // The phone's apply bar: bookmark first; results go to the toast, so the bar keeps its height.
   if (placement === "bar") return <div className="flex min-w-0 flex-col gap-1">
     {status}
-    <div className="flex min-w-0 items-center gap-2.5"><div className="shrink-0 group-has-[[data-applied]]/bar:hidden">{control}</div><div className="min-w-0 flex-1">{children}</div></div>
+    <div className="flex min-w-0 items-center gap-2.5"><div className="shrink-0 group-has-[[data-applied],[data-company-session]]/bar:hidden">{control}</div><div className="min-w-0 flex-1">{children}</div></div>
   </div>;
   // Direction 03 explicitly joins the detail actions and places the status below
   // this split pair. The listing uses the standard compact ActionBar (§12).

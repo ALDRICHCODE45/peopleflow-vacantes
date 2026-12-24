@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { legacyDetail, listItem, vacancyDetail } from "../api/public-fixtures";
 import { PublicJobDetailView } from "../components/PublicJobDetailView";
@@ -158,10 +158,14 @@ describe("detail exploration", () => {
     expect(bar).toHaveTextContent("Salario no publicado"); expect(bar).not.toHaveTextContent(/MXN|30,000/);
     expect(within(bar).getByRole("link", { name: "Postularme" })).toHaveAttribute("href", `/vacantes/${vacancyDetail.id}/postular`);
   });
-  it("a recruiter on another company's vacancy gets no phone bar (the side card carries the S4 notice) and never «Postularme»", async () => {
+  it("a recruiter on another company's vacancy gets the short S4 notice in the phone bar, without the candidate's pay or bookmark, and never «Postularme»", async () => {
     identity.role = "recruiter";
     render(<MobileApplyBar job={vacancyDetail} />);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Postulación móvil" })).toBeNull());
+    const bar = screen.getByRole("region", { name: "Postulación móvil" });
+    await within(bar).findByRole("button", { name: "Cambiar de cuenta" });
+    // jsdom applies no stylesheet: the marker is what hides the pay (group-has in ApplyBarPay) and the bookmark.
+    expect(bar.querySelector("[data-company-session]")).not.toBeNull();
+    expect(bar.querySelector("[data-pf-bar-pay]")).toHaveClass("group-has-[[data-applied],[data-company-session]]/bar:hidden");
     expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
   });
   it("has no mobile bar for legacy rows or preview", () => {

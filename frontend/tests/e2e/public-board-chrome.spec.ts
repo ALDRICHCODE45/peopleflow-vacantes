@@ -297,11 +297,14 @@ test("recruiter: account menu with their panel; on another company's vacancy the
     await open(page, `/vacantes/${OTHER_ID}`);
     await expectBoardChrome(page);
     const aside = page.getByRole("complementary", { name: "Compensación y postulación" });
-    await expect(aside.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+    const bar = page.getByRole("region", { name: "Postulación móvil" });
+    // Phones say it in the fixed bar, in short, so nothing is pushed down when the session arrives.
+    if (size === "390") await expect(bar.getByRole("button", { name: "Cambiar de cuenta" })).toBeVisible();
+    else await expect(bar).toHaveCount(0);
+    await expect(aside.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible({ visible: size !== "390" });
     await expect(page.getByRole("link", { name: /Postularme/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Editar vacante/ })).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Postulación móvil" })).toHaveCount(0);
-    await aside.scrollIntoViewIfNeeded();
+    if (size !== "390") await aside.scrollIntoViewIfNeeded();
     await screenshot(page, `${size}-recruiter-other-detail`);
   }
   await page.setViewportSize(DESKTOP);
@@ -639,7 +642,7 @@ test("the detail's title row never moves while the session and the owner read re
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await sessionResolved(page);
         if (who === "recruiter-own") await expect(page.getByRole("link", { name: /^Editar vacante/ })).toBeVisible();
-        if (who === "recruiter-other") await expect(page.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+        if (who === "recruiter-other") await expect(size === "390" ? page.getByRole("button", { name: "Cambiar de cuenta" }) : page.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
         await page.waitForTimeout(400);
         const rows = await distinctTitleRows(page);
         finals[`${size} ${who}`] = rows.at(-1)!;

@@ -1,7 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import Link from "next/link";
 import { ArrowRightIcon, UsersIcon } from "lucide-react";
 import { useIdentity } from "@/features/identity/identity-session";
@@ -35,18 +35,11 @@ export function PublicApplyLink({ jobId, placement = "detail" }: { jobId: string
   return <ApplyLink jobId={jobId} />;
 }
 
-/** The phone bar only exists where it has a verb to carry: for a recruiter on another company's vacancy the side card
-    (right under the title on phones) already holds the full company-session notice. */
-export function PublicApplyBarGate({ jobId, children }: { jobId: string; children: ReactNode }) {
-  const ownership = useVacancyOwnership(jobId, "vacancy");
-  return ownership.status === "none" && ownership.recruiter ? null : <>{children}</>;
-}
-
 function RecruiterApplySlot({ jobId, placement }: { jobId: string; placement: Placement }) {
   const ownership = useVacancyOwnership(jobId, "vacancy");
   if (ownership.status === "pending" || ownership.status === "unknown") return <Skeleton data-testid="apply-slot-pending" aria-hidden="true" className="h-12 w-full rounded-lg" />;
   if (ownership.status === "owner") return <Link href={vacancyPipelineHref(jobId)} className={buttonVariants({ className: "h-12 w-full" })}><UsersIcon aria-hidden="true" data-icon="inline-start" />Ver postulantes</Link>;
-  return placement === "bar" ? null : <CompanySessionNotice jobId={jobId} />;
+  return placement === "bar" ? <CompanySessionBar jobId={jobId} /> : <CompanySessionNotice jobId={jobId} />;
 }
 
 /** S4: one role per email, so applying needs another (candidate) account; the shared logout keeps this vacancy as the next step. */
@@ -62,6 +55,22 @@ function CompanySessionNotice({ jobId }: { jobId: string }) {
     </Button>
     <Link href={panelPathForRole("recruiter")} className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full" }))}>{COMPANY_SESSION_COPY.panel}</Link>
     {failed && <ActionStatus id={statusId} tone="error" text={COMPANY_SESSION_COPY.failed} />}
+  </div>;
+}
+
+/**
+ * The same notice in the phone bar, in short: the full one arrived after the session and pushed the vacancy down about 150 px.
+ * `data-company-session` hides the bar's pay and bookmark, which are a candidate's.
+ */
+function CompanySessionBar({ jobId }: { jobId: string }) {
+  const channel = useApplicationChannel();
+  const { pending, logout } = useCompanySessionLogout(vacancyApplicationHref(jobId, channel)); // a failure shows its own notification
+  const textId = useId();
+  return <div data-company-session="" className="flex items-center justify-between gap-3">
+    <p id={textId} className="min-w-0 text-sm leading-5"><span className="font-medium">{COMPANY_SESSION_COPY.title}</span>{" "}<span className="block text-xs leading-4 text-muted-foreground">{COMPANY_SESSION_COPY.short}</span></p>
+    <Button type="button" className="h-12 shrink-0" disabled={pending} aria-busy={pending || undefined} aria-describedby={textId} onClick={() => void logout()}>
+      {pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{COMPANY_SESSION_COPY.change}
+    </Button>
   </div>;
 }
 

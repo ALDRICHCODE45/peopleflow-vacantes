@@ -21,7 +21,7 @@ export function ApplyBarPay({ children }: { children: ReactNode }) {
     observer.observe(pay);
     return () => observer.disconnect();
   }, [reading]);
-  return <div data-pf-bar-pay="" data-shown={shown} aria-hidden={shown ? undefined : true} className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] group-has-[[data-applied]]/bar:hidden data-[shown=true]:grid-rows-[1fr] data-[shown=true]:opacity-100 motion-reduce:transition-none">
+  return <div data-pf-bar-pay="" data-shown={shown} aria-hidden={shown ? undefined : true} className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] group-has-[[data-applied],[data-company-session]]/bar:hidden data-[shown=true]:grid-rows-[1fr] data-[shown=true]:opacity-100 motion-reduce:transition-none">
     <div className="overflow-hidden">{children}</div>
   </div>;
 }
