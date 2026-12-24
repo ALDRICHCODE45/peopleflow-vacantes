@@ -21,6 +21,11 @@ function fill({ name = "Ximena Ruiz", email = "ximena.ruiz@gmail.com", password 
   const checkbox = screen.getByRole("checkbox", { name: /Acepto los Términos y el Aviso de privacidad/ });
   if ((checkbox as HTMLInputElement).checked !== terms) fireEvent.click(checkbox);
 }
+it("says on the keyboard that Enter creates the account", () => {
+  render(<SignUpForm audience="candidate" />);
+  expect(screen.getByLabelText("Contraseña")).toHaveAttribute("enterkeyhint", "go");
+});
+
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Crear perfil" }));
 
 beforeEach(() => {

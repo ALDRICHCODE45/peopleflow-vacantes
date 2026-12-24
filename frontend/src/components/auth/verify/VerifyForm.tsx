@@ -271,6 +271,7 @@ export function VerifyForm({ audience, callbackUrl, vacancyTitle = null }: { aud
                   type="email"
                   inputMode="email"
                   autoComplete="email"
+                  enterKeyHint="go"
                   value={typedEmail}
                   onChange={(event) => setTypedEmail(event.target.value)}
                   aria-invalid={emailError || undefined}

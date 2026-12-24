@@ -129,7 +129,7 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
         {/* Below sm a 2×2 grid keeps all four filters and counts in view; sm and up keep the single segmented row. */}
         <ToggleGroup variant="segmented" className="max-sm:grid max-sm:h-auto! max-sm:w-full max-sm:grid-cols-2 sm:h-11!" value={[filter]} onValueChange={values => { if (values[0]) { setFilter(values[0] as Filter); setMobileOpen(false); } }} aria-label="Filtrar postulaciones">{filters.map(option => <ToggleGroupItem key={option.value} value={option.value} className="max-sm:h-9!">{option.label}<Badge variant="secondary">{count(option.value)}</Badge></ToggleGroupItem>)}</ToggleGroup>
         <label htmlFor="applications-search" className="sr-only">Buscar por puesto o empresa</label>
-        <InputGroup className="h-11 w-full sm:w-60"><InputGroupInput id="applications-search" type="search" placeholder="Puesto o empresa" value={query} onChange={event => setQuery(event.target.value)} /><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon></InputGroup>
+        <InputGroup className="h-11 w-full sm:w-60"><InputGroupInput id="applications-search" type="search" enterKeyHint="search" placeholder="Puesto o empresa" value={query} onChange={event => setQuery(event.target.value)} /><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon></InputGroup>
       </div>}
     </header>
     {!!data?.items.length && data.next_cursor && <p className="text-sm text-muted-foreground">{needle !== "" ? "La búsqueda cubre las postulaciones cargadas. Carga más para buscar en el resto." : "Los conteos cubren las postulaciones cargadas. Carga más para consultar el resto."}</p>}
