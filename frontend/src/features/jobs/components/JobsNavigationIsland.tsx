@@ -217,7 +217,7 @@ export function JobsNavigationIsland({ children, routeKey, query, total }: { chi
           eased, no line); the stuck bar hides going down and comes back going up with «Filtros» next to the capsule. */}
       <section aria-labelledby="jobs-title" className="contents lg:flex lg:flex-col lg:items-start lg:pt-2">
         <div ref={heroTitleRef} className="relative flex flex-col items-start gap-4 max-md:gap-3 lg:gap-6">
-          <p className="font-mono text-[11px] leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase lg:text-xs lg:tracking-[0.28em]">Bolsa de trabajo</p>
+          <p className="font-mono text-xs leading-[1.4] font-semibold tracking-[0.22em] text-(--pf-on-aurora-muted) uppercase lg:tracking-[0.28em]">Bolsa de trabajo</p>
           <h1 id="jobs-title" className="font-heading text-[40px] leading-[0.98] font-[650] tracking-[-0.035em] text-balance text-foreground max-md:text-[2.125rem] max-md:leading-[1.08] max-md:tracking-[-0.035em] lg:text-[64px] lg:leading-none">Encuentra tu próximo <span className="text-(--pf-text-brand)">trabajo.</span></h1>
           <p className="max-w-[54ch] text-base leading-[1.65] text-(--pf-on-aurora-muted) max-md:leading-normal lg:text-lg">Busca por puesto y lugar; afina con los filtros de abajo.</p>
           {/* Where the phone search row starts sticking (8 px below the title: the island's 16 px gap minus its -8 px). */}

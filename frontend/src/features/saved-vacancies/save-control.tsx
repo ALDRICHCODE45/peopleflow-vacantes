@@ -133,9 +133,9 @@ export function CandidateControl(props: Props & { identity: Identity; returnInte
   });
   const readError = ids.isError && !ids.data;
   const status = line ? <ActionStatus id={statusId} tone={line.tone} text={line.text} action={line.action === "saved"
-    ? <Link href="/candidato/guardadas" className="inline-flex min-h-10 items-center underline underline-offset-4">Ver guardadas</Link>
-    : line.action && <Button type="button" variant="link" className="min-h-10" disabled={pending} onClick={line.action.onClick}>{line.action.title}</Button>} />
-    : readError ? <ActionStatus id={statusId} tone="error" text="No pudimos cargar tus guardadas" action={<Button type="button" variant="link" className="min-h-10" disabled={ids.isFetching} onClick={() => void ids.refetch()}>Reintentar</Button>} /> : null;
+    ? <Link href="/candidato/guardadas" className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-10">Ver guardadas</Link>
+    : line.action && <Button type="button" variant="link" className="min-h-11 sm:min-h-10" disabled={pending} onClick={line.action.onClick}>{line.action.title}</Button>} />
+    : readError ? <ActionStatus id={statusId} tone="error" text="No pudimos cargar tus guardadas" action={<Button type="button" variant="link" className="min-h-11 sm:min-h-10" disabled={ids.isFetching} onClick={() => void ids.refetch()}>Reintentar</Button>} /> : null;
   if (props.returnIntent) return <ActionStatusSlot>{pending
     ? <span className="inline-flex items-center gap-2" role="status"><Spinner aria-hidden="true" />Guardando vacante…</span> : status}</ActionStatusSlot>;
   return <Layout {...props} status={props.placement === "bar" && !readError ? null : status} control={<Button type="button" variant={outlined(props.placement) ? "outline" : "ghost"} size="icon"

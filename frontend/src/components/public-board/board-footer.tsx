@@ -13,7 +13,7 @@ export function PublicBoardFooter() {
     <div className={BOARD_CONTAINER}>
       <div className="grid grid-cols-1 gap-8 min-[560px]:grid-cols-2 min-[560px]:gap-10 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div className="min-[560px]:col-span-full lg:col-span-1">
-          <a href={siteHref("")} aria-label="PeopleFlow, inicio" className="inline-flex min-h-10 items-center rounded-lg outline-none focus-visible:pf-focus-outline">
+          <a href={siteHref("")} aria-label="PeopleFlow, inicio" className="inline-flex min-h-11 items-center rounded-lg lg:min-h-10 outline-none focus-visible:pf-focus-outline">
             <PeopleFlowLogo className="h-7 w-auto" />
           </a>
           <p className="mt-4 max-w-[36ch] text-[15px] text-muted-foreground">{BOARD_FOOTER.tagline}</p>
@@ -22,7 +22,7 @@ export function PublicBoardFooter() {
           <h2 className="mb-3.5 text-xs leading-[1.3] font-semibold text-foreground">{column.title}</h2>
           <ul>
             {column.links.map(link => <li key={link.label + link.href}>
-              <a href={link.href} className="block py-1.5 text-[15px] text-muted-foreground hover:text-foreground hover:underline">
+              <a href={link.href} className="block py-1.5 text-[15px] max-lg:flex max-lg:min-h-11 max-lg:flex-col max-lg:justify-center text-muted-foreground hover:text-foreground hover:underline">
                 {link.label}
                 {link.note && <small className="block text-xs">{link.note}</small>}
               </a>
@@ -34,7 +34,7 @@ export function PublicBoardFooter() {
         <span>© {year} PeopleFlow — Todos los derechos reservados.</span>
         <nav aria-label="Legal">
           <ul className="flex gap-5">
-            {BOARD_FOOTER.legal.map(link => <li key={link.href}><a href={link.href} className="inline-block py-2 underline underline-offset-2 hover:text-foreground">{link.label}</a></li>)}
+            {BOARD_FOOTER.legal.map(link => <li key={link.href}><a href={link.href} className="inline-flex min-h-11 items-center underline lg:min-h-9 underline-offset-2 hover:text-foreground">{link.label}</a></li>)}
           </ul>
         </nav>
       </div>

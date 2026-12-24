@@ -48,3 +48,23 @@ it("says the search covers only loaded pages while more remain", async () => {
   fireEvent.change(search, { target: { value: "acme" } });
   expect(screen.getByText("La búsqueda cubre las postulaciones cargadas. Carga más para buscar en el resto.")).toBeVisible();
 });
+
+it("announces how many applications match, once, and stays silent without a filter", async () => {
+  render(<ApplicationsWorkspace />);
+  const search = await screen.findByRole("searchbox", { name: "Buscar por puesto o empresa" });
+  const announced = () => screen.getAllByRole("status").map(node => node.textContent).filter(Boolean);
+  expect(announced()).toEqual([]);
+  fireEvent.change(search, { target: { value: "acme" } });
+  expect(announced()).toEqual(["1 postulación encontrada"]);
+  fireEvent.change(search, { target: { value: "" } });
+  expect(announced()).toEqual([]);
+  fireEvent.change(search, { target: { value: "a" } });
+  expect(announced()).toEqual(["2 postulaciones encontradas"]);
+  fireEvent.click(screen.getByRole("button", { name: /^Cerradas/ }));
+  expect(announced()).toEqual(["Ninguna postulación encontrada"]);
+});
+
+it("gives the filters a 44 px target on a phone", async () => {
+  render(<ApplicationsWorkspace />);
+  expect(await screen.findByRole("button", { name: /^En proceso/ })).toHaveClass("max-sm:h-11!");
+});

@@ -379,3 +379,8 @@ describe("states", () => {
     expect(removeSavedJobAction).not.toHaveBeenCalled();
   });
 });
+
+it("shows a saved vacancy pressed under the finger", async () => {
+  await loaded();
+  expect(select(A.job_id)).toHaveClass("active:bg-muted");
+});
