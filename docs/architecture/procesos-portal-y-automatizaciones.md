@@ -364,9 +364,10 @@ tienen su primer consumidor.
 - Dos decisiones a la vez guardan una sola, y la segunda persona ve lo que pasó.
 - El avance automático aparece en el historial con su motivo, y deshacerlo devuelve al candidato a su etapa anterior.
 
-### 7.1 Lo que las pantallas agregaron (2026-12-24, propuesto)
+### 7.1 Lo que las pantallas agregaron (2026-12-24)
 
-Pantallas en `design/client-approval/`. Cada punto sale de un problema visto al usarlas, y falta que el dueño del producto lo apruebe:
+Pantallas en `design/client-approval/`. Cada punto sale de un problema visto al usarlas. El dueño del producto
+aprobó cuatro: los 10 minutos, preguntar sin decidir, que enviar mueva de etapa y que decida el primero. El resto sigue propuesto:
 
 | Punto | Qué cambia |
 | --- | --- |
