@@ -83,12 +83,35 @@
 .pf-job-section-nav a:hover {
   color: var(--brand-decorative-strong);
 }
+/* Below lg the tabs follow the page (aria-current), so the last jump must not stay marked. */
+@media (width >= 64rem) {
 [data-slot="card"]:has(#descripcion:target) .pf-job-section-nav a[href="#descripcion"],
 [data-slot="card"]:has(#requisitos:target) .pf-job-section-nav a[href="#requisitos"],
 [data-slot="card"]:has(#beneficios:target) .pf-job-section-nav a[href="#beneficios"],
 [data-slot="card"]:has(#habilidades:target) .pf-job-section-nav a[href="#habilidades"] {
   color: var(--brand-decorative-strong);
   border-bottom-color: var(--primary);
+}
+}
+@media (width < 64rem) {
+  .pf-job-section-nav {
+    gap: 20px;
+    scrollbar-width: none;
+  }
+  .pf-job-section-nav a {
+    align-items: center;
+    min-height: 48px;
+    padding-block: 2px 0;
+    font-size: 15px;
+    transition: color 150ms, border-color 150ms;
+  }
+  .pf-job-section-nav a:active {
+    opacity: 0.7;
+  }
+  .pf-job-section-nav a[aria-current] {
+    color: var(--foreground);
+    border-bottom-color: var(--primary-text);
+  }
 }
 /* Scope the reference's reading rhythm to this view, preserving authored marks
    and ordered numbering from the shared safe rich-description renderer. */

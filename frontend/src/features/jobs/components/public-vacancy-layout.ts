@@ -106,5 +106,20 @@ export const PUBLIC_DETAIL_ASIDE = "row-start-1 min-w-0 lg:col-start-2 lg:sticky
 export const PUBLIC_DETAIL_FACTS = "grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3";
 export const PUBLIC_DETAIL_BODY = "pf-job-body flex flex-col gap-8 text-[15px] leading-[1.65]";
 export const PUBLIC_DETAIL_SECTION = "flex scroll-mt-6 flex-col gap-5";
-export const PUBLIC_DETAIL_BENEFITS = "grid gap-x-5 gap-y-5 sm:grid-cols-2";
+export const PUBLIC_DETAIL_BENEFITS = "grid gap-x-5 lg:gap-y-5 lg:grid-cols-2";
 export const PUBLIC_ACTION_CARD = "min-w-0 rounded-[18px] [--card-spacing:--spacing(6)] [overflow-wrap:anywhere]";
+/**
+ * The vacancy below `lg` (odd/tasks/vacancy-phone.md S3, design/vacancy-phone/01 «Lectura continua»): the cards dissolve
+ * (`display: contents`) and their parts become rows of the article in reading order: company and title, pay, facts, sections.
+ * Only for the real page: a preview modal keeps its own layout. Every class is `max-lg:`, so desktop does not change.
+ */
+export const READING_ARTICLE = "max-lg:gap-5";
+export const READING_FLAT = "max-lg:contents";
+export const READING_HEADER = "max-lg:grid-cols-[3rem_minmax(0,1fr)] max-lg:gap-x-3 max-lg:gap-y-4 max-lg:rounded-none max-lg:px-0";
+export const READING_PAY = "max-lg:order-1 max-lg:static max-lg:flex max-lg:flex-col max-lg:gap-3 [&_[data-public-salary]>span:first-child]:max-lg:text-[1.375rem]";
+export const READING_FACTS = "max-lg:order-2 max-lg:flex max-lg:flex-col max-lg:gap-4 max-lg:px-0";
+export const READING_BODY = "max-lg:order-3 max-lg:mt-1 max-lg:gap-7";
+/** Under the header (56 px on phones, 74 px from `md`); full-bleed, so the text passes behind it. */
+export const READING_TABS = "max-lg:sticky max-lg:top-14 md:max-lg:top-[calc(4.5rem+2px)] max-lg:z-20 max-lg:-mx-5 max-lg:rounded-none max-lg:bg-background max-lg:px-5 sm:max-lg:-mx-8 sm:max-lg:px-8";
+/** A section that is jumped to stops below the header and the tabs. */
+export const READING_ANCHOR = "max-lg:scroll-mt-32 md:max-lg:scroll-mt-37";

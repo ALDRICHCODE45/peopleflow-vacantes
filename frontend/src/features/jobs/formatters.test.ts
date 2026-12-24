@@ -57,20 +57,23 @@ describe("jobs es-MX formatters", () => {
     expect(seniorityLabel("lead")).toBe("Líder");
   });
 
-  it("formats publication dates deterministically in long es-MX UTC form", () => {
+  it("formats publication dates as the Mexico City calendar day", () => {
     expect(formatPublishedDate("2026-01-15T12:00:00Z")).toBe(
       "15 de enero de 2026",
     );
-    // Deterministic regardless of the source offset: rendered in UTC.
-    expect(formatPublishedDate("2026-01-15T06:00:00-06:00")).toBe(
+    // 18:27 on the 23rd in Mexico City is already the 24th in UTC.
+    expect(formatPublishedDate("2026-12-24T00:27:05Z")).toBe(
+      "23 de diciembre de 2026",
+    );
+    // Midnight in Mexico City starts the next day, whatever the source offset.
+    expect(formatPublishedDate("2026-01-15T05:59:59Z")).toBe(
+      "14 de enero de 2026",
+    );
+    expect(formatPublishedDate("2026-01-15T06:00:00Z")).toBe(
       "15 de enero de 2026",
     );
-    // Explicit offsets crossing the UTC calendar boundary prove the UTC rendering:
     expect(formatPublishedDate("2026-01-15T23:30:00-06:00")).toBe(
-      "16 de enero de 2026",
-    );
-    expect(formatPublishedDate("2026-01-15T02:30:00+05:00")).toBe(
-      "14 de enero de 2026",
+      "15 de enero de 2026",
     );
   });
 

@@ -78,7 +78,7 @@ it("omits unavailable sections and facts for legacy, without inventing payment c
   expect(note).toHaveClass("text-sm", "text-muted-foreground");
 });
 
-it("preserves authored rich lists, ordered starts and paragraph-only requirements", () => {
+it("preserves authored rich lists, ordered starts and one requirement per line", () => {
   const description = { schema_version: 1 as const, document: { type: "doc" as const, content: [
     { type: "bulletList" as const, content: [{ type: "listItem" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "Construir servicios" }] }] }] },
     { type: "orderedList" as const, attrs: { start: 3, type: null }, content: [{ type: "listItem" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "Revisar el código" }] }] }] },
@@ -88,7 +88,8 @@ it("preserves authored rich lists, ordered starts and paragraph-only requirement
   const content = view.container.querySelector(".pf-job-description")!;
   expect(content.querySelector("ul > li")).toHaveTextContent("Construir servicios");
   expect(content.querySelector("ol")).toHaveAttribute("start", "3");
-  expect(screen.getByText(/Primera línea/)).toHaveClass("whitespace-pre-wrap");
+  // One requirement per line reads as a list (vacancy-phone S6).
+  expect(within(view.container.querySelector<HTMLElement>("#requisitos")!).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Primera línea", "Segunda línea"]);
   expect(screen.queryByRole("heading", { name: "También valoramos" })).toBeNull();
   view.unmount();
 });

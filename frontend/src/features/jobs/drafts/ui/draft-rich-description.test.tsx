@@ -67,6 +67,21 @@ describe("literal rich-text whitespace", () => {
     for (const paragraph of paragraphs) expect(paragraph).toHaveClass("whitespace-pre-wrap");
     expect(input).toStrictEqual(before);
   });
+
+  // vacancy-phone S6: pasted text often starts with spaces, which read as a stray indent.
+  it("drops the spaces that start a paragraph, only when showing it", () => {
+    const input = envelope(doc([
+      paragraph([text("  Dirigir la  operación", [{ type: "bold" }]), text(" diaria")]),
+      { type: "orderedList", attrs: { start: 1, type: null }, content: [
+        { type: "listItem", content: [paragraph([text(" \u00a0Mes 1")])] },
+      ] },
+    ]));
+    const before = structuredClone(input);
+    const { container } = render(<DraftRichDescriptionContent description={ready(input)} />);
+
+    expect([...container.querySelectorAll("p")].map((node) => node.textContent)).toEqual(["Dirigir la  operación diaria", "Mes 1"]);
+    expect(input).toStrictEqual(before);
+  });
 });
 
 describe("resolveDraftRichDescription", () => {

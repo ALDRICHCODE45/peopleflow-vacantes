@@ -296,3 +296,22 @@ describe("S7: the header renders from data the server has without a session", ()
     }
   });
 });
+
+describe("a vacancy below lg (vacancy-phone S3)", () => {
+  it("stays on top with the way back and room for the title and «Compartir»; the logo returns on desktop", () => {
+    path.pathname = "/vacantes/abc";
+    render(<PublicBoardHeader />);
+    expect(banner()).toHaveClass("max-lg:sticky", "max-lg:top-0");
+    expect(within(banner()).getByRole("link", { name: "Volver a vacantes" })).toHaveAttribute("href", "/vacantes");
+    expect(logo()).toHaveClass("max-lg:hidden");
+    expect(banner().querySelector("[data-pf-board-title]")).toHaveAttribute("aria-hidden", "true");
+    expect(banner().querySelector("[data-pf-board-share]")).toBeEmptyDOMElement();
+  });
+  it.each(["/vacantes", "/vacantes/abc/postular"])("leaves %s as it was", (pathname) => {
+    path.pathname = pathname;
+    render(<PublicBoardHeader />);
+    expect(banner()).not.toHaveClass("max-lg:sticky");
+    expect(within(banner()).queryByRole("link", { name: "Volver a vacantes" })).toBeNull();
+    expect(logo()).not.toHaveClass("max-lg:hidden");
+  });
+});

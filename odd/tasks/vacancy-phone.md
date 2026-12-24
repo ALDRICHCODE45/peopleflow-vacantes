@@ -1,0 +1,77 @@
+# Candidate experience on a phone, and the company logo
+
+Phone-first polish of what a candidate sees: the vacancy, the company logo, dates, the application form and the lists.
+Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 lines. Approved design:
+`design/vacancy-phone/` (01 the page, 04 states and edge cases, 05 the logo). 02 and 03 are the rejected directions.
+
+## Specs
+
+- **S1** (user, verbatim) «la version mobile debe estar, pulida no, lo siguiente a eso, hay que meterle mucho carino,
+  mucha atencion a los detalles»; «si tu analizis dice que hay que mejorar mas cosas y no solo esto, adelante, pero
+  siempre con cabeza, con respaldo, utilizando evidencia de ux/ui, haciendo investigacion sobre los patrones mas
+  utilizados, micro interacciones, todos los detalles mas especificos que pueda haber para mejorar la experiencia del
+  candidato (del usuario que no es reclutador)».
+- **S2** Logo (user, verbatim) «se ve raro por lo menos, no ocupa todo el espacio de su contenedor, es mas, no me gusta
+  su contenedor».
+- **S3** Vacancy below `lg`, direction 01 «Lectura continua»: no cards, all text visible, sections separated by space
+  and hairlines; the pay high on the page; section tabs that stay under the header and mark the current section; the
+  vacancy title in the sticky header once the `h1` has scrolled away; a long benefits list expands on request.
+  Desktop (`lg` and up) keeps its layout.
+- **S4** One «Postularme» on the first screen, always at hand in the fixed bar. The pay is not repeated there: it
+  appears in the bar only once the main pay has scrolled away. The bar respects the safe area and never covers the last
+  content.
+- **S5** Saving responds at once, with «Vacante guardada» and «Deshacer». A failure restores the previous state and
+  says so.
+- **S6** Requirements read as a list when the text is one item per line, and as paragraphs otherwise. No text is lost
+  or rewritten.
+- **S7** States: open, saved, already applied, closed, no published salary, no logo, very long title and company name,
+  many skills, 360 px at 115 % text, dark theme. Copy as in artboard 04.
+- **S8** Touch: targets of at least 44 px, a visible pressed state, motion of 100–200 ms that respects
+  `prefers-reduced-motion`.
+- **S9** Logo tile: the logo's own background fills the square and its excess margin goes away; transparent logos sit
+  on white, also in the dark theme; wide wordmarks fit whole; no logo shows initials on a brand tone. Logos already
+  uploaded improve without a new upload where that is safe.
+- **S10** Upload gets an adjust step: size control, candidate previews, «Usar este logo», «Elegir otro archivo».
+- **S11** Publication dates use the Mexico City calendar day, not UTC: a vacancy published after 18:00 must not show
+  tomorrow's date. «Ayer» and «Hace n días» count the same days. Date-only values (closing, commitment) do not move.
+- **S12** Application form: `autoComplete`, `inputMode` and `enterKeyHint` suited to each field, and no zoom on focus
+  in iOS.
+- **S13** List, saved, applications and profile on a phone: touch response, spoken result counts when filtering, and
+  what the in-depth review confirms.
+
+## Tasks
+
+| Task | Specs | Route | Commit |
+| --- | --- | --- | --- |
+| T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | |
+| T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | |
+| T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | |
+| T4 Logo tile that fills its square | S2, S9 | inline, test-first | |
+| T5 Logo adjust step | S2, S10 | inline, test-first | |
+| T6 Application form keyboards and autofill | S12 | inline, test-first | |
+| T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | |
+
+Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the user validates on `:3300`.
+
+## Log
+
+- **L1** (user, 2026-12-23, original request, verbatim) «te queria pasar esto: [images] asi es como se ve una vacante
+  desde el celular, no esta mal, para nada, sin embargo, considero que la mayoria de los usuarios se ve a meter a
+  buscar trabajo (o directamente al sistema) en un celular, por lo que la version mobile debe estar, pulida no, lo
+  siguiente a eso, hay que meterle mucho carino, mucha atencion a los detalles.. al menos eso es lo que yo creo.. me
+  parece que hay margen de mejora, ojo, recuerda que estamos en una version staging que no ocupa nadie, por lo que si
+  tu analizis dice que hay que mejorar mas cosas y no solo esto, adelante, pero siempre con cabeza, con respaldo,
+  utilizando evidencia de ux/ui, haciendo investigacion sobre los patrones mas utilizados, micro interacciones, todos
+  los detalles mas especificos que pueda haber para mejorar la experiencia del candidato (del usuario que no es
+  reclutador) quiero realmente eso.. me sigues?? Un tema tambien que no entiendo del todo por que se ve asi es el logo
+  de la empresa: [image] se ve raro por lo menos, no ocupa todo el espacio de su contenedor, es mas, no me gusta su
+  contenedor, no se.. igualmente creo que hay un area de oportunidad alli. que dices?»
+- **L2** (evidence, staging at 390×844) The detail is 5,881 px high, about 7 screens; pay and apply appear twice on the
+  first screen; section tabs are 40 px high; requirements render as one paragraph. The logo is a 2400×1350 opaque PNG
+  whose symbol is 750 px wide: contained in a white tile with 8 % padding, the symbol ends up about 17 px in 64.
+  `published_at` `2026-12-24T00:27:05Z` (18:27 on the 23rd in Mexico City) shows as the 24th.
+- **L3** (research) Mobile is the main channel in Mexico (OCC 2025: 8 of 10 candidates use mobile apps); pay and
+  qualifications are read first (LinkedIn via SHRM); sticky headers help on long pages when small (NN/g). No solid
+  evidence was found for continuous text against collapsible sections: that choice is judgment, and the user was told.
+- **L4** (user, 2026-12-23, verbatim) «Si, estoy de acuerdo en todo, ya hice el merge de ese pr.» Approves direction
+  01, the logo with its adjust step, and the order of work.
