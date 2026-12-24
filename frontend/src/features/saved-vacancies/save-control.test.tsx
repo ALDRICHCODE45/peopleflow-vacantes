@@ -154,22 +154,24 @@ it("shares one ids read across cards and detail, including legacy, and preserves
   expect(buttons[1]).toHaveClass("size-12");
   expect(screen.getAllByRole("link", { name: "Ver vacante" })).toHaveLength(2);
 });
-it("keeps the toggle unchanged and disabled with a ring until confirmation; save, remove, undo and navigation are real", async () => {
+// vacancy-phone S5: the bookmark answers the tap at once; the message still waits for the confirmation.
+it("marks the vacancy at once and announces it once confirmed; save, remove and both undos are real", async () => {
   let finish!: (value: typeof success) => void;
   vi.mocked(saveJobAction).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   mount();
   const button = await screen.findByRole("button", { name: `Guardar ${title}` });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
-  await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
-  expect(button).toHaveAttribute("aria-pressed", "false"); expect(button).toBeDisabled();
-  expect(button.querySelector(".animate-spin")).not.toBeNull();
+  await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "true"));
+  expect(button).toHaveAttribute("aria-busy", "true"); expect(button).toBeEnabled();
+  expect(button.querySelector(".animate-spin")).toBeNull();
+  // A second tap while the first is on its way neither flips it back nor queues another write.
+  fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "true"); expect(removeSavedJobAction).not.toHaveBeenCalled();
   expect(notifyActionResult).not.toHaveBeenCalled();
   await act(async () => finish(success));
   expect(await screen.findByRole("button", { name: `Quitar ${title} de guardadas` })).toHaveAttribute("aria-pressed", "true");
-  expect(notifyActionResult).toHaveBeenLastCalledWith(expect.objectContaining({ key: `saved-job:${id}`, type: "success", title: "Vacante guardada", description: "La encontrarás en Vacantes guardadas.", action: expect.objectContaining({ title: "Ver guardadas" }) }));
-  act(() => vi.mocked(notifyActionResult).mock.calls.at(-1)![0].action!.onClick());
-  expect(push).toHaveBeenCalledWith("/candidato/guardadas");
+  expect(notifyActionResult).toHaveBeenLastCalledWith(expect.objectContaining({ key: `saved-job:${id}`, type: "success", title: "Vacante guardada", description: "La encontrarás en Vacantes guardadas.", action: expect.objectContaining({ title: "Deshacer" }) }));
   expect(screen.getByRole("link", { name: "Ver guardadas" })).toHaveAttribute("href", "/candidato/guardadas");
   fireEvent.click(screen.getByRole("button", { name: `Quitar ${title} de guardadas` }));
   await waitFor(() => expect(removeSavedJobAction).toHaveBeenCalledWith(id));
@@ -178,7 +180,33 @@ it("keeps the toggle unchanged and disabled with a ring until confirmation; save
   fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
   await screen.findByRole("button", { name: `Quitar ${title} de guardadas` });
   expect(saveJobAction).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole("status")).toHaveTextContent("Vacante guardada");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Vacante guardada"));
+  act(() => vi.mocked(notifyActionResult).mock.calls.at(-1)![0].action!.onClick());
+  await waitFor(() => expect(removeSavedJobAction).toHaveBeenCalledTimes(2));
+  expect(await screen.findByRole("button", { name: `Guardar ${title}` })).toHaveAttribute("aria-pressed", "false");
+});
+it("puts a vacancy back among the saved ones when removing it fails", async () => {
+  vi.mocked(loadSavedJobIdsAction).mockResolvedValue({ ok: true, data: { job_ids: [id] } });
+  let finish!: (value: Awaited<ReturnType<typeof removeSavedJobAction>>) => void;
+  vi.mocked(removeSavedJobAction).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  mount();
+  const button = await screen.findByRole("button", { name: `Quitar ${title} de guardadas` });
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "false"));
+  await act(async () => finish({ ok: false, reason: "server_error", reference: { status: 503 } }));
+  await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "true"));
+  expect(notifyActionResult).toHaveBeenLastCalledWith(expect.objectContaining({ type: "error", action: expect.objectContaining({ title: "Reintentar" }) }));
+});
+it("the phone bar keeps the bookmark first, leaves results to the toast, and offers a retry when the saved list fails", async () => {
+  vi.mocked(loadSavedJobIdsAction).mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} });
+  mount(identity(), <SavedJobControl jobId={id} title={title} placement="bar"><a href="/postular">Postularme</a></SavedJobControl>);
+  fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+  const button = screen.getByRole("button", { name: `Guardar ${title}` });
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(button.compareDocumentPosition(screen.getByRole("link", { name: "Postularme" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(() => expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ title: "Vacante guardada" })));
+  expect(screen.queryByRole("status")).toBeNull();
 });
 it.each([
   ["saved_jobs_limit", 409, "Llegaste al límite de 200 vacantes guardadas", "Quita alguna que ya no te interese para guardar otra."],

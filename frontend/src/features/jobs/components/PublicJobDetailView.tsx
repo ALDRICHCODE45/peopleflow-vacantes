@@ -106,7 +106,7 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
         <Card className={cn(PUBLIC_ACTION_CARD, reading(READING_FLAT))}>
           <CardHeader className={reading("max-lg:sr-only")}><CardTitle><h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><BanknoteIcon aria-hidden="true" className="size-5" />Compensación</h2></CardTitle></CardHeader>
           <CardContent className={cn("flex flex-col gap-6", reading("max-lg:gap-4 max-lg:px-0"))}>
-            <PublicSalary job={job} detail />
+            <div data-pf-main-pay=""><PublicSalary job={job} detail /></div>
             <Separator className={reading("max-lg:hidden")} />
             {/* The idle status slot under the apply row reserves 40 px: it gives that height back (never display:none, so its live region stays mounted). */}
             <div data-public-actions="" className={cn("flex flex-col gap-2", IDLE_STATUS_SLOT_COLLAPSED)}>
@@ -114,10 +114,12 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
               {preview ? <Button type="button" disabled className="h-12 w-full">Disponible al publicar</Button> : job.source === "legacy" ? <>
                 <p className="text-sm text-muted-foreground">Esta vacante no recibe postulaciones en línea.</p>
                 <SavedJobControl jobId={job.id} title={job.title} placement="detail" />
-              </> : <SavedJobControl jobId={job.id} title={job.title} placement="detail"><PublicApplyLink jobId={job.id} /></SavedJobControl>}
+              </> :
+                // Wherever the phone bar is on the page, it carries these two (vacancy-phone S4).
+                <div className="max-lg:[body:has([data-pf-apply-bar])_&]:hidden"><SavedJobControl jobId={job.id} title={job.title} placement="detail"><PublicApplyLink jobId={job.id} /></SavedJobControl></div>}
               {/* Below lg «Compartir» lives in the header. */}
               {!preview && <div className="max-lg:hidden"><PublicShareButton title={job.title} company={company?.name} /></div>}
-              {(job.applicants !== null || job.screening_questions !== null) && <div data-public-application-info="" className="flex flex-col items-center gap-1.5 pt-1 text-sm text-muted-foreground">
+              {(job.applicants !== null || job.screening_questions !== null) && <div data-public-application-info="" className={cn("flex flex-col items-center gap-1.5 pt-1 text-sm text-muted-foreground", reading("max-lg:items-start max-lg:pt-0"))}>
                 <PublicApplicants applicants={job.applicants} />
                 <PublicScreeningInfo count={job.screening_questions} />
               </div>}

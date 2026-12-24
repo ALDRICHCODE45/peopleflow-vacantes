@@ -116,6 +116,15 @@ it.each([
   expect(view).toHaveAccessibleDescription(`Ya te postulaste ${label}`);
   expect(screen.queryByRole("link", { name: "Postularme" })).toBeNull();
 });
+it("in the phone bar, an applied candidate reads the state beside a quieter link", async () => {
+  candidate();
+  vi.mocked(loadApplicationsAction).mockResolvedValue(page([application("submitted")]));
+  const { container } = render(<PublicApplyLink jobId={jobId} placement="bar" />);
+  const view = await screen.findByRole("link", { name: "Ver mi postulación" });
+  expect(view).not.toHaveClass("bg-primary");
+  expect(view).toHaveAccessibleDescription("Ya te postulaste Enviada");
+  expect(container.querySelector("[data-applied]")).toContainElement(view);
+});
 it("pages the candidate applications until it finds this vacancy, matching its id case-insensitively", async () => {
   candidate();
   vi.mocked(loadApplicationsAction)

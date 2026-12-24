@@ -31,7 +31,7 @@ type Placement = "detail" | "bar";
 export function PublicApplyLink({ jobId, placement = "detail" }: { jobId: string; placement?: Placement }) {
   const { status, result } = useIdentity();
   if (status !== "loading" && status !== "unauthenticated" && result?.ok && result.data.role === "recruiter") return <RecruiterApplySlot jobId={jobId} placement={placement} />;
-  if (status === "ready" && result?.ok && result.data.role === "candidate") return <CandidateApplyLink key={result.data.user.id} jobId={jobId} identity={result.data} />;
+  if (status === "ready" && result?.ok && result.data.role === "candidate") return <CandidateApplyLink key={result.data.user.id} jobId={jobId} identity={result.data} placement={placement} />;
   return <ApplyLink jobId={jobId} />;
 }
 
@@ -76,11 +76,16 @@ function ApplyLink({ jobId }: { jobId: string }) {
  * «Postularme» stays (no skeleton swap for the common not-applied case); /postular pre-checks before step 1 and the
  * 409 at submit remains the final guard.
  */
-function CandidateApplyLink({ jobId, identity }: { jobId: string; identity: Identity }) {
+function CandidateApplyLink({ jobId, identity, placement }: { jobId: string; identity: Identity; placement: Placement }) {
   const statusId = useId();
   const { application } = useApplicationForJob(jobId, savedJobsQueryClient(identity));
   if (!application) return <ApplyLink jobId={jobId} />;
   const badge = applicationBadge(application);
+  // The bar has nothing left to ask for: the state leads, and `data-applied` hides its pay and bookmark.
+  if (placement === "bar") return <div data-applied="" className="flex items-center justify-between gap-3">
+    <p id={statusId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">Ya te postulaste{" "}<Badge variant={badge.variant}>{badge.label}</Badge></p>
+    <Link href={applicationHref(application.id)} aria-describedby={statusId} className={cn(buttonVariants({ variant: "outline", className: "h-12 shrink-0" }))}>Ver mi postulación</Link>
+  </div>;
   // The link stays the first child so the detail split pair keeps joining it to the save control; the status sits below.
   return <>
     <Link href={applicationHref(application.id)} aria-describedby={statusId} className={buttonVariants({ className: "h-12 w-full" })}>Ver mi postulación<ArrowRightIcon aria-hidden="true" data-icon="inline-end" /></Link>
