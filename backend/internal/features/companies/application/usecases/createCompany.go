@@ -96,5 +96,17 @@ func buildCompanyProfile(p dtos.CreateCompanyDto) (entities.CompanyProfile, erro
 		profile.FoundedYear = &year
 	}
 
+	if err := validateCompanyURLs(companyURLs{
+		website:   p.Website,
+		logo:      p.LogoURL,
+		linkedIn:  p.LinkedInURL,
+		instagram: p.InstagramURL,
+		facebook:  p.FacebookURL,
+		twitter:   p.TwitterURL,
+		cover:     p.CoverImageURL,
+	}); err != nil {
+		return entities.CompanyProfile{}, err
+	}
+
 	return profile, nil
 }
