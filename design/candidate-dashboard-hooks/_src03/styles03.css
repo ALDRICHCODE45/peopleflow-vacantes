@@ -1,0 +1,172 @@
+/* ---- 03 · edge cases on top of 02 (same tokens: design/system.md) ---- */
+.frame.w360{width:360px}
+.frame.pane{border-radius:24px;overflow:hidden;box-shadow:0 0 0 1px #D8D3E3}
+.frame.pane>.pane-in{background:var(--background);padding:24px}
+.frame.pane.phone>.pane-in{padding:16px}
+.row-frames{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;padding:8px 40px 0}
+.cap-out{font-size:13px;line-height:18px;font-weight:600;color:#4E4862;margin:0 0 10px 4px;max-width:720px}
+.cap-out span{font-weight:400}
+
+/* text at 115 % (system text-size setting): only type grows, spacing stays */
+.t115{font-size:16px;line-height:23px}
+.t115 .err p span,.t115 .offline,.t115 .ev-note,.t115 .vco,.t115 .cap,.t115 .vmeta,.t115 .vfoot,.t115 .ev3 small,.t115 .ev3 .ev-sub,.t115 .req,.t115 .day,.t115 .badge,.t115 .ev-quote,.t115 .ctx{font-size:14px;line-height:19px}
+.t115 .head h3,.t115 .grp-h h4,.t115 .vtitle a,.t115 .empty h4{font-size:17px;line-height:25px}
+.t115 .fit{font-size:15px}
+.t115 .greet h2{font-size:28px;line-height:36px}
+.t115 .req{height:auto;min-height:26px}
+
+/* line clamps: desktop / phone (container = frame) */
+.cl{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cl1{-webkit-line-clamp:1}.cl2{-webkit-line-clamp:2}
+.ell{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@container frame (max-width:560px){.cl1p2{-webkit-line-clamp:2}.cl2p3{-webkit-line-clamp:3}}
+
+/* «Para ti» row · 03 anatomy: title (2/3 lines) · company (1 line) · place · mode · pay (2 lines) */
+.vrow .vtitle a{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;-webkit-line-clamp:2;overflow-wrap:anywhere}
+@container frame (max-width:560px){.vrow .vtitle a{-webkit-line-clamp:3}}
+.vco{font-size:12px;line-height:16px;color:var(--foreground);margin-top:2px}
+/* place: own run, 1 line with «…»; mode · pay never cut, they drop to the next line when they don't fit */
+.vrow .vmeta{display:flex;flex-wrap:wrap;column-gap:0;min-width:0}
+.vmeta .place{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vmeta>span:not(:last-child)::after{content:" ·\00a0";white-space:pre}
+.vmeta .seg{white-space:nowrap}
+.vgone{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 10px;white-space:nowrap;font-size:12px;font-weight:500;color:var(--muted-foreground)}
+.vrow.closed .vtitle a{color:var(--muted-foreground);text-decoration:line-through;text-decoration-thickness:1px}
+.noreq{grid-column:2 / -1;font-size:12px;line-height:16px;color:var(--muted-foreground);margin-top:4px}
+.fit-none{font-weight:500;color:var(--muted-foreground)}
+@container frame (max-width:560px){.noreq{grid-column:1 / -1}}
+
+/* chips: unmet → met → unknown, one row (desktop) / two rows (phone), then «+N más» */
+.reqs{align-items:center}
+.reqs.open{max-height:none}
+.req .rt{white-space:nowrap;display:inline-flex;min-width:0}
+.req .rl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.req .rn{flex:none}
+.more-chip{position:relative;height:24px;padding:0 10px;border-radius:999px;border:0;background:var(--muted);color:var(--foreground);font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.more-chip::after{content:"";position:absolute;inset:-10px -4px}
+.more-chip:hover{background:color-mix(in oklab,var(--foreground) 10%,var(--muted))}
+.more-chip svg.i{width:12px;height:12px}
+.t115 .more-chip{font-size:14px;height:auto;min-height:26px}
+
+/* event row · 03 anatomy: what happened (never cut) · vacancy · company + time (time never cut) */
+.ev3{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:10px 0;min-height:64px}
+.ev3+.ev3{border-top:1px solid var(--border)}
+.ev3 .ic{grid-row:1 / span 4;align-self:start;margin-top:2px;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:var(--muted-foreground);background:var(--muted)}
+.ev3 .ic.v{color:var(--primary-text);background:var(--brand-selected-bg)}
+.ev3 .ev-txt{grid-column:2;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ev-what{font-weight:500;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ev3.unread .ev-what{font-weight:600}
+.ev3.unread .ev-what::before{content:"";width:8px;height:8px;border-radius:99px;background:var(--chart-accent);flex:none;order:-1}
+.ev-vac{min-width:0}
+.ev-sub{display:flex;min-width:0;gap:0;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.ev-sub .ev-co{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-sub .ev-time{flex:none;white-space:nowrap}
+.ev-sub .ev-time::before{content:" · ";white-space:pre}
+.ev-quote{font-size:12px;line-height:16px;color:var(--muted-foreground);font-style:italic}
+.ev-note{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.ev-warn{display:inline-flex;align-items:center;gap:4px;color:var(--status-review);font-weight:600;font-size:12px;line-height:16px}
+.ev-warn svg.i{width:14px;height:14px}
+.ev3 .act{grid-column:3;grid-row:1 / span 4;display:flex;align-items:center}
+.ev3 .act .link{padding:0 10px;margin-right:-10px}
+@container frame (max-width:560px){
+  .ev3{grid-template-columns:36px minmax(0,1fr)}
+  .ev3 .act{grid-column:2;grid-row:auto;justify-self:start;margin:2px 0 -6px -10px}
+  .ev3 .act .btn{margin-left:10px}
+  .ev3 .act:has(.btn){justify-self:stretch}
+  .ev3 .act .btn{width:calc(100% - 10px)}
+}
+.ev3 .act .btn{white-space:nowrap}
+.flist ul{display:flex;flex-direction:column}
+.less{align-self:flex-start}
+.allink{align-self:flex-start;margin-top:-4px}
+
+/* skeleton · loading */
+.sk{display:block;background:var(--muted);border-radius:8px}
+.dark .sk{background:color-mix(in oklab,var(--foreground) 9%,var(--card))}
+.skrow{display:grid;grid-template-columns:36px minmax(0,1fr) 96px;gap:8px 12px;align-items:center;padding:12px 0}
+.skrow+.skrow{border-top:1px solid var(--border)}
+@media (prefers-reduced-motion:no-preference){.sk{animation:pfpulse 1.6s ease-in-out infinite}}
+.rm .sk{animation:none}
+@keyframes pfpulse{50%{opacity:.55}}
+
+/* inline error · offline */
+.err{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 12px 12px 14px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--border)}
+.err .ei{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted-foreground);background:var(--muted)}
+.err p b{display:block;font-weight:600}
+.err p span{display:block;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+@container frame (max-width:560px){.err{grid-template-columns:auto minmax(0,1fr)}.err .btn{grid-column:1 / -1}}
+.offline{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--muted);font-size:13px;line-height:18px}
+.offline svg.i{color:var(--muted-foreground)}
+.save[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.save[aria-pressed="true"]{color:var(--primary-text)}
+.save[aria-pressed="true"] svg.i{fill:currentColor}
+.save.is-hover{background:var(--muted);color:var(--foreground)}
+.save.is-focus{outline:2px solid var(--brand-ring);outline-offset:2px}
+.save.is-active{background:color-mix(in oklab,var(--foreground) 12%,var(--muted))}
+.btn-ghost.is-active,.link.is-active{background:color-mix(in oklab,var(--foreground) 12%,var(--muted))}
+.link.is-focus,.btn.is-focus{outline:2px solid var(--brand-ring);outline-offset:2px}
+
+/* toast (Sileo fallback look: --popover + border ring) */
+.toast{position:absolute;z-index:100;right:16px;bottom:16px;width:min(380px,calc(100% - 32px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 10px 10px 14px;border-radius:18px;background:var(--popover);
+  box-shadow:0 0 0 1px var(--border),0 12px 32px color-mix(in srgb,#1A1626 16%,transparent)}
+.toast p{font-size:13px;line-height:18px}
+.toast .ti{color:var(--muted-foreground)}
+
+/* bottom sheet (phone) */
+.scrim{position:absolute;inset:0;z-index:50;background:color-mix(in srgb,var(--foreground) 8%,transparent)}
+.sheet{position:absolute;z-index:51;left:8px;right:8px;bottom:8px;background:var(--popover);border-radius:18px;padding:8px 20px 20px;display:flex;flex-direction:column;gap:12px;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--border) 60%,transparent),0 -8px 32px color-mix(in srgb,#1A1626 14%,transparent)}
+.sheet .grab{width:40px;height:4px;border-radius:99px;background:var(--mark-off);align-self:center;margin:4px 0}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sheet-h h4{font-size:16px;line-height:24px;font-weight:500}
+.sheet dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.sheet dd{margin:0;color:var(--muted-foreground)}
+.sheet p{color:var(--muted-foreground)}
+.pop.static{position:absolute}
+
+/* focus order markers (annotation only) */
+.fo{position:absolute;z-index:60;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#1A1626;color:#fff;font-size:11px;line-height:20px;font-weight:700;text-align:center;pointer-events:none}
+.has-fo{position:relative}
+
+/* spec tables (annotation, outside product frames) */
+.spec{margin:8px 40px 0;max-width:1360px;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px #D8D3E3;font-size:13px;line-height:18px;color:#1A1626}
+.spec th,.spec td{padding:8px 14px;text-align:left;vertical-align:top;border-top:1px solid #E4DFF0}
+.spec th{background:#F7F5FB;font-weight:600;border-top:0}
+.spec td:first-child{font-weight:500;white-space:nowrap}
+
+/* «Reglas» panel (03-rules.md, rendered at build time) */
+.rules{margin:8px 40px 0;padding:32px 40px;background:#fff;border-radius:24px;box-shadow:0 0 0 1px #D8D3E3;color:#1A1626;columns:2 560px;column-gap:56px;max-width:1360px}
+.rules h1{font-size:22px;line-height:30px;font-weight:600;column-span:all;margin-bottom:4px}
+.rules h2{font-size:16px;line-height:24px;font-weight:600;margin:20px 0 6px;break-after:avoid}
+.rules p{margin:0 0 8px;color:#4E4862;column-span:all;max-width:980px}
+.rules ul,.rules ol{margin:0;padding-left:18px;list-style:disc}
+.rules ol{list-style:decimal}
+.rules li{margin:0 0 6px;font-size:13px;line-height:19px;break-inside:avoid}
+.rules code{font-size:12px;background:#F1EEF7;border-radius:4px;padding:0 4px}
+
+/* placeholder for the unchanged side column (annotation inside desktop frames) */
+.card.ph{border:1px dashed var(--border);background:transparent;box-shadow:none;color:var(--muted-foreground);min-height:240px;justify-content:center;text-align:center;font-size:13px}
+.btn-more-todo{align-self:flex-start;margin:-2px 0 -6px -12px}
+.strip{display:flex;flex-wrap:wrap;gap:24px 32px;align-items:flex-end}
+.strip figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.strip figcaption{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.fodemo [data-fo]{position:relative}
+.fodemo [data-fo]::before{content:attr(data-fo);position:absolute;z-index:60;top:-6px;left:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#1A1626;color:#fff;font-size:10px;line-height:18px;font-weight:700;text-align:center;font-style:normal;text-decoration:none}
+.dark .fodemo [data-fo]::before{background:#F6F2FF;color:#1A1626}
+.link.is-hover{text-decoration:underline;text-underline-offset:3px}
+.more-chip.is-hover{background:color-mix(in oklab,var(--foreground) 10%,var(--muted))}
+.more-chip.is-focus{outline:2px solid var(--brand-ring);outline-offset:2px}
+.btn-ghost.is-focus{color:var(--foreground)}
+
+.ev-sub.plain{display:block}
+/* phone: the time gets its own line, so the company keeps a full line */
+@container frame (max-width:560px){
+  .ev-sub{flex-direction:column}
+  .ev-sub .ev-time::before{content:none}
+  .req{max-width:calc(100% - 84px)}
+  .fit-unk{white-space:normal;line-height:18px;padding:0}
+}
+@container frame (max-width:560px){.vgone{height:32px;padding:0}}
+.strip .link{padding:0 10px}
+.dark .more-chip{background:color-mix(in oklab,var(--foreground) 12%,var(--card))}
+.dark .more-chip:hover,.dark .more-chip.is-hover{background:color-mix(in oklab,var(--foreground) 20%,var(--card))}
