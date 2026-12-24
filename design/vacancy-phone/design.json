@@ -1,0 +1,41 @@
+{
+  "title": "Vacante en celular y logo de la empresa",
+  "brief": "Detalle público de la vacante para candidatos en celular, con sus estados, y un logo que llene su espacio",
+  "artboards": [
+    {
+      "file": "01-lectura-continua.html",
+      "title": "01 · Lectura continua (recomendada)",
+      "tradeoff": "Sin tarjetas y con todo el texto visible; la página sigue siendo larga, con secciones fijas para saltar",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-secciones-plegables.html",
+      "title": "02 · Secciones plegables",
+      "tradeoff": "La más corta; esconde requisitos y beneficios detrás de un toque",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-tarjetas-actuales-ordenadas.html",
+      "title": "03 · Tarjetas actuales, ordenadas",
+      "tradeoff": "La más parecida a hoy; pierde ancho de lectura en los márgenes",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-estados-y-casos-limite.html",
+      "title": "04 · Estados y casos límite",
+      "tradeoff": "Claro, oscuro, 360 px, textos largos, guardada, enviada y cerrada",
+      "width": 1440,
+      "height": 1760
+    },
+    {
+      "file": "05-logo-de-la-empresa.html",
+      "title": "05 · Logo de la empresa",
+      "tradeoff": "Llena el cuadro; pide un paso de ajuste al subirlo",
+      "width": 1440,
+      "height": 1500
+    }
+  ]
+}
