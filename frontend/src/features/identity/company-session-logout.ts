@@ -11,6 +11,8 @@ export const COMPANY_SESSION_COPY = {
   title: "Tu sesión es de empresa",
   description: "Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede postularse a vacantes.",
   logout: "Cerrar sesión y postularme como candidato",
+  short: "Para postularte usa una cuenta de candidato.",
+  change: "Cambiar de cuenta",
   panel: "Ir a mi panel de empresa",
   failed: "No se cerró la sesión. Intenta nuevamente.",
 } as const;
