@@ -52,7 +52,7 @@ export function ApplicationRow({ item, assessment, selected, compact = false, un
   const active = selected && !compact;
   const chips = compact || item.message !== null || actionable;
   return <div data-pf-application-row data-selected={selected} onClick={event => onSelect(event.currentTarget.querySelector("a")!)}
-    className={cn("relative grid min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-3 transition-colors duration-150 hover:bg-muted/70 has-[a:focus-visible]:pf-focus-outline motion-reduce:transition-none sm:gap-3.5 sm:px-3",
+    className={cn("relative grid min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-3 transition-colors duration-150 hover:bg-muted/70 active:bg-muted has-[a:focus-visible]:pf-focus-outline motion-reduce:transition-none sm:gap-3.5 sm:px-3",
       compact ? "grid-cols-[48px_minmax(0,1fr)_16px]" : "grid-cols-[48px_minmax(0,1fr)_auto_16px]", chips ? "min-h-19" : "min-h-16",
       active && "bg-primary/7 before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:content-['']")}>
     <PublicCompanyAvatar company={logo(item)} />
@@ -64,7 +64,7 @@ export function ApplicationRow({ item, assessment, selected, compact = false, un
       {chips && <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
         {compact && <Status item={item} />}
         {item.message !== null && <span data-pf-application-message-chip className={cn(CHIP, unread ? "bg-primary/9 text-primary-text" : "bg-muted text-muted-foreground")}><Mail aria-hidden="true" className="size-3 shrink-0" />{unread ? "Mensaje nuevo" : "Mensaje de la empresa"}</span>}
-        {actionable && <Button variant="outline" className="relative min-h-10" onClick={event => { event.stopPropagation(); onSelect(event.currentTarget); }}>{assessment.status === "in_progress" ? `Evaluación · ${assessment.answered_count} de ${assessment.total_count}` : "Evaluación pendiente"}</Button>}
+        {actionable && <Button variant="outline" className="relative min-h-11 sm:min-h-10" onClick={event => { event.stopPropagation(); onSelect(event.currentTarget); }}>{assessment.status === "in_progress" ? `Evaluación · ${assessment.answered_count} de ${assessment.total_count}` : "Evaluación pendiente"}</Button>}
       </span>}
     </span>
     {!compact && <span className="justify-self-end"><Status item={item} /></span>}
@@ -108,14 +108,14 @@ export function ApplicationDetail({ item, assessment, mobileOpen, onClose, retur
     {/* Controlled, no Trigger: either row or chip opens this full-screen mobile record (R6).
         Dialog owns focus trapping/inert background; no nested cards in the modal. */}
     <DialogContent id="application-detail" showCloseButton={false} finalFocus={returnFocus} className="inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:max-w-none">
-      <div className="shrink-0 px-2 pt-2"><Button variant="ghost" className="min-h-10" onClick={onClose}><ArrowLeft aria-hidden="true" />Volver a mis postulaciones</Button></div>
+      <div className="shrink-0 px-2 pt-2"><Button variant="ghost" className="min-h-11" onClick={onClose}><ArrowLeft aria-hidden="true" />Volver a mis postulaciones</Button></div>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-3 pb-6">
         <div className="flex min-w-0 items-center gap-3.5"><PublicCompanyAvatar company={logo(item)} detail />
           <div className="flex min-w-0 flex-col gap-0.5"><DialogDescription>{item.company.name}</DialogDescription><DialogTitle className="text-xl leading-7 font-semibold tracking-tight text-balance break-words">{item.vacancy.title}</DialogTitle></div>
         </div>
         <DetailBody item={item} assessment={assessment} level="h3" />
       </div>
-      <DialogFooter className="m-0 shrink-0 border-t border-border bg-background px-4 pt-3 pb-4"><VacancyLink item={item} /></DialogFooter>
+      <DialogFooter className="m-0 shrink-0 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"><VacancyLink item={item} /></DialogFooter>
     </DialogContent>
   </Dialog> : <aside id="application-detail" aria-label="Detalle de postulación" style={{ "--d": 1 } as CSSProperties} className={cn(CARD, "sticky top-4 hidden gap-5 p-7 lg:flex", motion.rise)}>
     <div className="flex min-w-0 items-center gap-3.5"><PublicCompanyAvatar company={logo(item)} detail />

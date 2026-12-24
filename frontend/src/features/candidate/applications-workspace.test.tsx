@@ -252,5 +252,5 @@ it("shows all four filters with their counts in a 2×2 grid below sm instead of 
   expect(group.parentElement).not.toHaveClass("overflow-x-auto");
   const filters = within(group).getAllByRole("button");
   expect(filters.map(filter => filter.textContent)).toEqual(["Todas2", "Por atender0", "En proceso0", "Cerradas1"]);
-  for (const filter of filters) expect(filter).toHaveClass("max-sm:h-9!");
+  for (const filter of filters) expect(filter).toHaveClass("max-sm:h-11!");
 });

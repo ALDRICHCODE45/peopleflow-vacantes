@@ -36,7 +36,7 @@ function Action({ action, variant = "default" }: { action: StateCardAction; vari
   return <Button {...props} type={href ? undefined : "button"} variant={variant}
     nativeButton={href ? false : undefined} role={href ? "link" : undefined}
     render={href ? <Link href={href} /> : undefined}
-    className="h-auto min-h-10 w-full whitespace-normal sm:w-auto">{label}</Button>;
+    className="h-auto min-h-10 w-full whitespace-normal max-sm:min-h-11 sm:w-auto">{label}</Button>;
 }
 
 const iconTone = (tone: StateCardProps["tone"]) => cn(
