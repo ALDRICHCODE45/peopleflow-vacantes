@@ -122,4 +122,4 @@ export const READING_BODY = "max-lg:order-3 max-lg:mt-1 max-lg:gap-7";
 /** Under the header (56 px on phones, 74 px from `md`); full-bleed, so the text passes behind it. */
 export const READING_TABS = "max-lg:sticky max-lg:top-14 md:max-lg:top-[calc(4.5rem+2px)] max-lg:z-20 max-lg:-mx-5 max-lg:rounded-none max-lg:bg-background max-lg:px-5 sm:max-lg:-mx-8 sm:max-lg:px-8";
 /** A section that is jumped to stops below the header and the tabs. */
-export const READING_ANCHOR = "max-lg:scroll-mt-32 md:max-lg:scroll-mt-37";
+export const READING_ANCHOR = "max-lg:scroll-mt-[calc(5rem+49px)] md:max-lg:scroll-mt-[calc(6rem+51px)]";

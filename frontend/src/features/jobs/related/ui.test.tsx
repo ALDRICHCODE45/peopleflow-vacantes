@@ -122,19 +122,40 @@ describe("detail exploration", () => {
     expect(within(skeleton).queryByRole("link")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(vacancyDetail.title);
   });
-  it("reuses the aside apply href in the mobile-only bar and reserves bottom space", () => {
+  it("reuses the aside apply href in the mobile-only bar", () => {
     render(<MobileApplyBar job={vacancyDetail} />);
     const bar = screen.getByRole("region", { name: "Postulación móvil" });
     expect(bar).toHaveClass("fixed", "bottom-0", "lg:hidden");
     expect(within(bar).getByRole("link", { name: "Postularme" })).toHaveAttribute("href", `/vacantes/${vacancyDetail.id}/postular`);
-    expect(bar.parentElement).toHaveClass("pb-32", "lg:pb-0");
     expect(bar).toHaveTextContent("$30,000 – $40,000 MXN");
     expect(bar).toHaveTextContent("Mensual · Bruto");
   });
-  it("omits mobile salary when the public projection has no compensation (absent or hidden)", () => {
+  // vacancy-phone S4: the pay is on the first screen; the bar repeats it only once that one has scrolled away.
+  it("shows the pay in the bar only after the main pay scrolls above the screen", () => {
+    let notify!: (entries: unknown[]) => void; let watched: Element | undefined;
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: (entries: unknown[]) => void) { notify = callback; }
+      observe(element: Element) { if (element.closest("aside")) watched = element; }
+      disconnect() {}
+    });
+    try {
+      render(<><aside data-pf-main-pay=""><p>pay</p></aside><MobileApplyBar job={vacancyDetail} /></>);
+      const pay = screen.getByRole("region", { name: "Postulación móvil" }).querySelector("[data-pf-bar-pay]")!;
+      expect(watched).toHaveAttribute("data-pf-main-pay");
+      expect(pay).toHaveAttribute("data-shown", "false"); expect(pay).toHaveAttribute("aria-hidden", "true");
+      act(() => notify([{ isIntersecting: false, boundingClientRect: { top: 900 } }]));
+      expect(pay).toHaveAttribute("data-shown", "false");
+      act(() => notify([{ isIntersecting: false, boundingClientRect: { top: -40 } }]));
+      expect(pay).toHaveAttribute("data-shown", "true"); expect(pay).not.toHaveAttribute("aria-hidden");
+      act(() => notify([{ isIntersecting: true, boundingClientRect: { top: 80 } }]));
+      expect(pay).toHaveAttribute("data-shown", "false");
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("says «Salario no publicado» in the bar when the public projection has no compensation (absent or hidden)", () => {
     render(<MobileApplyBar job={{ ...vacancyDetail, compensation: null }} />);
     const bar = screen.getByRole("region", { name: "Postulación móvil" });
-    expect(bar).not.toHaveTextContent(/MXN|Salario no publicado|30,000/);
+    expect(bar).toHaveTextContent("Salario no publicado"); expect(bar).not.toHaveTextContent(/MXN|30,000/);
     expect(within(bar).getByRole("link", { name: "Postularme" })).toHaveAttribute("href", `/vacantes/${vacancyDetail.id}/postular`);
   });
   it("a recruiter on another company's vacancy gets no phone bar (the side card carries the S4 notice) and never «Postularme»", async () => {

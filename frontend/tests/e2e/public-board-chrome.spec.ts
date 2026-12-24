@@ -487,7 +487,10 @@ test("recruiter on their own vacancy: «Editar vacante», «⋯» from allowed_a
     const title = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
     await expect(page.getByRole("link", { name: `Editar vacante ${title}` })).toHaveAttribute("href", `/empresa/vacantes/borradores/${OWN_ID}`);
     const aside = page.getByRole("complementary", { name: "Compensación y postulación" });
-    await expect(aside.getByRole("link", { name: "Ver postulantes" })).toHaveAttribute("href", `/empresa/vacantes/${OWN_ID}/pipeline`);
+    // One «Ver postulantes»: in the side card on desktop, in the fixed bar on a phone (vacancy-phone S4).
+    const place = size === "390" ? page.getByRole("region", { name: "Postulación móvil" }) : aside;
+    await expect(place.getByRole("link", { name: "Ver postulantes" })).toHaveAttribute("href", `/empresa/vacantes/${OWN_ID}/pipeline`);
+    await expect(page.getByRole("link", { name: "Ver postulantes" })).toHaveCount(1);
     await expect(page.getByRole("link", { name: /Postularme/ })).toHaveCount(0);
     await screenshot(page, `${size}-recruiter-own-detail`);
     const more = page.getByRole("button", { name: `Más acciones para ${title}` });

@@ -43,8 +43,8 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | |
-| T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | |
+| T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | 371e9879 |
+| T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | bfbe4818, 1abb6087 |
 | T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | |
 | T4 Logo tile that fills its square | S2, S9 | inline, test-first | |
 | T5 Logo adjust step | S2, S10 | inline, test-first | |
@@ -75,3 +75,12 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
   evidence was found for continuous text against collapsible sections: that choice is judgment, and the user was told.
 - **L4** (user, 2026-12-23, verbatim) «Si, estoy de acuerdo en todo, ya hice el merge de ese pr.» Approves direction
   01, the logo with its adjust step, and the order of work.
+- **L5** (evidence, T3, local stack at 390 and 360 px at 115 % text, both themes; 768 and 1440) Saving marks the bookmark
+  within 250 ms; «Deshacer» unmarks it; a 503 restores it and offers «Reintentar». An applied candidate reads «Ya te
+  postulaste» with the state and «Ver mi postulación». The footer's legal links clear the bar. Found and fixed: the
+  section hairline showed under the tabs at 115 % text (tabs are 49 px, the anchor margin was only in rem), and the bar
+  was 4 px off the text margin. Open: the shared toast prints its title under the description and sits off centre.
+- **L6** (evidence, e2e) T2 was committed without the e2e of the board header and the detail: 6 were outdated for a phone (logo,
+  «Compartir», top gap, and a hero that has no box there, so its bottom always read 0). Updated. Open, a design decision: on a
+  phone, a recruiter on another company's vacancy sees the content under the title move (the tabs went 577 → 557 → 725 px)
+  when «Tu sesión es de empresa» arrives above them. The notice already sat above the content before this feature.
