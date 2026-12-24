@@ -47,7 +47,7 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 | T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | bfbe4818, 1abb6087 |
 | T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | dd62407c + outline fix |
 | T4 Logo tile that fills its square | S2, S9 | worker, then reworked inline, test-first | 4aa9cd11 |
-| T5 Logo adjust step | S2, S10 | inline, test-first | |
+| T5 Logo adjust step | S2, S10 | worker, then reworked inline, test-first | cd8f631f |
 | T6 Application form keyboards and autofill | S12 | inline, test-first | |
 | T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | |
 
@@ -95,3 +95,12 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
   both themes, 390 and 1440 px; not in Safari. `object-view-box` was discarded: missing in Firefox and in Safari before 27.3. Full unit
   suite: 14,717 passed, 2 failed (the card's initials border and the careers site's initials colour), both fixed in the code; the 28
   files around the logo then passed. A test-runner timeout during that run came with browsers running at the same time.
+- **L11** (decision, T5) The tile trims margins by itself (T4), so a size baked as margin would be undone. The backend stores the pixels
+  as sent and has no per-logo metadata; adding it needs a migration. Chosen: the adjust step saves a file whose longest side is exactly
+  1021 px, a signature nobody produces by chance; for those files the tile reads the margin as the chosen size instead of excess. If a
+  future re-encode loses the signature, the logo falls back to the automatic size. Discarded: trusting small margins (ignores every
+  choice smaller than the automatic size) and square files (wide wordmarks would lose their shape on the careers header). The slider
+  stops before the logo is cropped (S9), not at the 1.6 of artboard 05.
+- **L12** (evidence, T5) In Chromium and Firefox at 390 and 1280 px, the real logo, a transparent one and a wordmark set to 70 % and saved
+  read back at that size, in square and wide tiles. The upload was simulated: check it once against staging. 2,540 tests of the affected
+  areas pass; the full suite runs in CI.

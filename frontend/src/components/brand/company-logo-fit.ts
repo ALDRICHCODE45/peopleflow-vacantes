@@ -97,15 +97,43 @@ const MARGIN = 0.125;
 /** The image whole takes at least this share of the tile, as it does without a fit (8 % padding). */
 const WHOLE_IMAGE = 0.84;
 
+/** What the logo's longest side takes of a square tile at size 1. */
+export const LOGO_SHARE = 1 - 2 * MARGIN;
+/** With a chosen size the logo still keeps this much free on each side, so it is never cropped. */
+const EDGE = 0.03;
+
+/**
+ * Longest side of the files the adjust step saves, a signature nobody produces by chance: their margin is the size the company chose, not
+ * excess to trim. Without it (a future re-encode) the logo falls back to the automatic size.
+ */
+export const ADJUSTED_SIDE = 1021;
+/** Sizes the adjust step offers, over the automatic fit (1). */
+export const LOGO_SIZE = { min: 0.5, max: 1.2, step: 0.01 } as const;
+
+/** The size chosen in the adjust step, or undefined for any other file. */
+export function readLogoSize(box: ContentBox, width: number, height: number): number | undefined {
+  if (Math.max(width, height) !== ADJUSTED_SIDE) return undefined;
+  return Math.max(width * (1 - box.left - box.right), height * (1 - box.top - box.bottom)) / ADJUSTED_SIDE / LOGO_SHARE;
+}
+
+/** The size a logo gets by itself in a square tile: above 1 when showing the whole image is larger than the fit. */
+export function autoLogoSize(box: ContentBox, imageRatio: number): number {
+  const content = Math.max(imageRatio * (1 - box.left - box.right), 1 - box.top - box.bottom);
+  return Math.max(1, WHOLE_IMAGE * Math.min(1 / imageRatio, 1) * content / LOGO_SHARE);
+}
+
 /**
  * Size and position of the image, in percent of a tile of that width ÷ height, so the logo sits centred and whole in it: as large as the
  * margin allows, and never smaller than showing the whole image. Plain CSS: `object-view-box` is missing in Firefox and older iPhones.
+ * A chosen `size` multiplies the fit instead, up to the tile's edge.
  */
-export function placeLogo(box: ContentBox, imageRatio: number, tileRatio: number) {
+export function placeLogo(box: ContentBox, imageRatio: number, tileRatio: number, size?: number) {
   const contentWidth = imageRatio * (1 - box.left - box.right), contentHeight = 1 - box.top - box.bottom;
   // In units of the tile's height; the image is `imageRatio` wide and 1 high before scaling.
-  const fitted = Math.min((tileRatio - 2 * MARGIN) / contentWidth, (1 - 2 * MARGIN) / contentHeight);
-  const scale = Math.max(fitted, WHOLE_IMAGE * Math.min(tileRatio / imageRatio, 1));
+  const within = (margin: number) => Math.min((tileRatio - 2 * margin) / contentWidth, (1 - 2 * margin) / contentHeight);
+  const scale = size === undefined
+    ? Math.max(within(MARGIN), WHOLE_IMAGE * Math.min(tileRatio / imageRatio, 1))
+    : Math.min(within(MARGIN) * size, within(EDGE));
   const percent = (value: number) => `${Math.round(value * 1e4) / 100}%`;
   return {
     width: percent(imageRatio * scale / tileRatio),
