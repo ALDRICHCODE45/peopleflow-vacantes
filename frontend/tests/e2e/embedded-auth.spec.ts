@@ -27,6 +27,8 @@ const expect = baseExpect.configure({ timeout: 30_000 });
 
 let sequence = 0;
 const uniqueEmail = (label: string) => `${label}.${Date.now().toString(36)}${(sequence += 1)}@e2e.peopleflow.test`;
+// The fixture API keeps registered companies until the stack stops: a retry with the same RFC would always be rejected.
+const uniqueRfc = () => `ADN200101${Date.now().toString(36).slice(-3).toUpperCase()}`;
 
 /** Every URL the page requested or navigated to, for the «nothing secret in a URL» check. */
 function recordUrls(page: Page): string[] {
@@ -163,7 +165,7 @@ test("employer: sign-up → code → login → «Tu empresa» → dashboard", as
   await expect(page.getByText("Registro de empresa · Paso 3 de 3")).toBeVisible();
   await expectFloatingLines(page);
   await page.getByLabel("Nombre comercial").fill("Andamios del Norte");
-  await page.getByLabel("RFC").fill("ADN200101AB1");
+  await page.getByLabel("RFC").fill(uniqueRfc());
   const industry = page.getByRole("combobox", { name: "Industria", exact: true });
   await industry.click();
   await page.getByRole("option", { name: "Tecnología", exact: true }).click();
