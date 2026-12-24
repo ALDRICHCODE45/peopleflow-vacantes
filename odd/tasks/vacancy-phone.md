@@ -48,7 +48,7 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 | T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | dd62407c + outline fix |
 | T4 Logo tile that fills its square | S2, S9 | worker, then reworked inline, test-first | 4aa9cd11 |
 | T5 Logo adjust step | S2, S10 | worker, then reworked inline, test-first | cd8f631f |
-| T6 Application form keyboards and autofill | S12 | inline, test-first | |
+| T6 Application form keyboards and autofill | S12 | inline, test-first | 2f3e7513 |
 | T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | |
 
 Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the user validates on `:3300`.
@@ -104,3 +104,5 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
 - **L12** (evidence, T5) In Chromium and Firefox at 390 and 1280 px, the real logo, a transparent one and a wordmark set to 70 % and saved
   read back at that size, in square and wide tiles. The upload was simulated: check it once against staging. 2,540 tests of the affected
   areas pass; the full suite runs in CI.
+- **L13** (evidence, T6) Measured in Chromium at 390 px: every sign-in, sign-up, recovery and search field is 16 px. Keyboards and
+  autofill are attributes checked by tests; they still need a look on a real iPhone. 1,273 tests of the affected areas pass.
