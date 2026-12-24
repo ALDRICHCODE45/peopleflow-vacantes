@@ -104,4 +104,5 @@ Las entregas 1 a 4 construyen justo eso.
 - Que el cliente prefiera un enlace antes que contestar por correo o WhatsApp.
 - Que tres perfiles supuestos representen al mercado.
 
-**Se comprueba barato:** mostrar las pantallas de la entrega 1 a dos o tres agencias reales antes de programarla.
+**Se comprueba barato:** hay prototipos que se pueden usar en `design/client-approval/`. Mostrarlos a agencias reales no es un
+requisito, porque será difícil: los prueba primero el dueño del producto, que trabajó en una.

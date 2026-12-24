@@ -1,0 +1,5 @@
+const BG={nu:[['Raúl Ibarra Montes','Coordinador de Embarques','RI'],['Karla Quintanilla','Analista de Compras','KQ'],['Óscar Treviño Garza','Supervisor de Patio','OT']],sc:[['Daniel Peña Lozano','Jefe de Almacén','DP'],['Sonia Cavazos','Planeadora de Rutas','SC']]};
+const plainK=x=>`<li><div class="k"><div class="h"><span class="av" aria-hidden="true">${x[2]}</span><div><b>${x[0]}</b><small>${x[1]}</small></div></div></div></li>`;
+const col=(n,c,items,cnt)=>`<section class="col" style="--c:${c}"><header>${n}<span class="num">${cnt}</span></header><ul>${items}</ul></section>`;
+const bar0=x=>`<header class="wt"><span class="mu">Vacantes /</span><b>${JOB.title}</b><span class="tag" style="font-size:12px;padding:2px 8px;border-radius:8px;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ok) 40%,transparent);--t:var(--ok)">Activa</span><span class="sp"></span>${x||''}</header>`;
+const vt=fn=>document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches?document.startViewTransition(fn):(fn(),0);

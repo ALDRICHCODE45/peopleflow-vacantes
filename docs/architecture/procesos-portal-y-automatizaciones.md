@@ -364,6 +364,21 @@ tienen su primer consumidor.
 - Dos decisiones a la vez guardan una sola, y la segunda persona ve lo que pasó.
 - El avance automático aparece en el historial con su motivo, y deshacerlo devuelve al candidato a su etapa anterior.
 
+### 7.1 Lo que las pantallas agregaron (2026-12-24, propuesto)
+
+Pantallas en `design/client-approval/`. Cada punto sale de un problema visto al usarlas, y falta que el dueño del producto lo apruebe:
+
+| Punto | Qué cambia |
+| --- | --- |
+| **10 minutos para cambiar la respuesta** | La decisión se guarda al instante, pero avanzar y avisar ocurre al terminar ese plazo (`effective_at`). La reclutadora recibe un aviso por los tres, no tres avisos |
+| **Preguntar sin decidir** | El cliente puede escribirle a la reclutadora y dejar el envío abierto. Pide una tabla `submission_messages`. Sin esto, una duda termina en WhatsApp |
+| **Enviar mueve a la etapa del cliente** | Opción encendida por defecto. Si no, aprobar avanzaría a «Visto bueno del cliente» en vez de a la entrevista |
+| **Lo que pediste** | Usa la lista de requisitos de la vacante (`vacancy-checklist-v1.md`): cumple, no cumple o por confirmar. Sus notas hoy son internas: la reclutadora las revisa y decide si se muestran |
+| **Decide el primero** | Con varios contactos, la primera respuesta vale; los demás ven quién respondió |
+| **Reabrir el mismo correo siempre funciona** | Con sesión, entra directo. Sin sesión, ofrece un enlace nuevo. Las aplicaciones de correo usan su propio navegador, con cookies aparte |
+| **Los correos al cliente no nombran candidatos** | Un correo se reenvía con facilidad; los nombres se ven solo dentro del portal |
+| **El CV se muestra como páginas dentro del portal** | Un PDF incrustado no se lee bien en teléfonos, y así no hace falta descargarlo |
+
 ## 8. Alternativas descartadas
 
 | Alternativa | Por qué no |
