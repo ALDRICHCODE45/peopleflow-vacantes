@@ -191,7 +191,7 @@ func (h *CompanyHandler) createCompany(w http.ResponseWriter, r *http.Request) {
 		CoverImageURL: req.CoverImageURL,
 	})
 	if err != nil {
-		if writeInvalidLocation(w, err) {
+		if writeInvalidLocation(w, err) || writeInvalidCompanyURLs(w, err) {
 			return
 		}
 		def := classifyCreateCompanyError(err)
@@ -276,6 +276,20 @@ func toCompanyPublicResponse(c *entities.Company, location *geo.ReadLocation, si
 		TwitterURL:    c.TwitterURL,
 		CoverImageURL: c.CoverImageURL,
 	}
+}
+
+// writeInvalidCompanyURLs answers 400 validation_error naming every rejected URL.
+func writeInvalidCompanyURLs(w http.ResponseWriter, err error) bool {
+	var invalid *usecases.CompanyURLsError
+	if !errors.As(err, &invalid) {
+		return false
+	}
+	fields := make([]httpjson.ValidationField, len(invalid.Issues))
+	for i, issue := range invalid.Issues {
+		fields[i] = httpjson.ValidationField{Field: issue.Field, Code: issue.Code}
+	}
+	httpjson.WriteValidationError(w, fields)
+	return true
 }
 
 func writeInvalidLocation(w http.ResponseWriter, err error) bool {
@@ -440,7 +454,7 @@ func (h *CompanyHandler) updateCompany(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		if writeInvalidLocation(w, err) {
+		if writeInvalidLocation(w, err) || writeInvalidCompanyURLs(w, err) {
 			return
 		}
 		def := classifyUpdateCompanyError(err)

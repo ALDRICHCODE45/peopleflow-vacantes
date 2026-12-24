@@ -24,6 +24,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/repositories"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/valueobjects"
 	geo "github.com/aldrichcode45/peopleflow-vacantes/internal/features/geo/application"
+	sharedvalueobjects "github.com/aldrichcode45/peopleflow-vacantes/internal/shared/valueobjects"
 	"github.com/google/uuid"
 )
 
@@ -164,6 +165,25 @@ func (s *CompanyService) UpdateCompany(
 		patch.FoundedYear.Set = true
 		patch.FoundedYear.Valid = true
 		patch.FoundedYear.Value = v
+	}
+
+	// null clears a URL and absent keeps it; only a sent value is validated.
+	sent := func(o sharedvalueobjects.Optional[string]) *string {
+		if !o.Set || !o.Valid {
+			return nil
+		}
+		return &o.Value
+	}
+	if err := validateCompanyURLs(companyURLs{
+		website:   sent(in.Website),
+		logo:      sent(in.LogoURL),
+		linkedIn:  sent(in.LinkedInURL),
+		instagram: sent(in.InstagramURL),
+		facebook:  sent(in.FacebookURL),
+		twitter:   sent(in.TwitterURL),
+		cover:     sent(in.CoverImageURL),
+	}); err != nil {
+		return nil, err
 	}
 
 	// Prepare both success and lost-race editor locations before any write.

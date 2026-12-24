@@ -73,6 +73,36 @@ post-write catalog lookup.
 Review create/reload, absent/null/object PATCH, postal mismatch after changing
 municipality, and two-tab conflicts. See [G3 test map and migration risks](geo-profiles.md).
 
+## Profile URLs
+
+`POST /companies` and `PATCH /me/company` validate every URL they receive. The
+stored value is exactly the one sent; nothing is trimmed or completed.
+
+| Fields | Accepted |
+| --- | --- |
+| `website`, `linkedin_url`, `instagram_url`, `facebook_url`, `twitter_url` | Absolute `https://` or `http://` URL |
+| `logo_url`, `cover_image_url` | Absolute `https://` URL only |
+
+All of them need a host, a port up to 65535 if present, no credentials, no
+whitespace, control characters or backslashes, and at most 2048 characters. On PATCH, absent
+keeps the value and `null` clears it; on POST both mean no value. An empty string
+is `invalid`, not a clear.
+
+A rejected write changes nothing and answers 400 with every bad URL at once, in
+this order: `website`, `logo_url`, `linkedin_url`, `instagram_url`,
+`facebook_url`, `twitter_url`, `cover_image_url`. The per-field code is `invalid`
+or `too_long`:
+
+```json
+{"error":"validation failed","code":"validation_error",
+ "fields":[{"field":"website","code":"invalid"},{"field":"logo_url","code":"invalid"}]}
+```
+
+On PATCH, URLs are checked last: a stale token (409), an invalid location (422)
+and the other profile rules (400 `invalid_request`) answer first. Rows stored
+before this rule are not modified, and a PATCH that does not send a URL never
+re-checks it.
+
 ## Company logo
 
 Owner-only `PUT /v2/me/company/logo` and `DELETE /v2/me/company/logo`
@@ -108,5 +138,5 @@ row. It does not need `APP_BASE_URL`.
 as the notifications mailer). It is **optional** for the API: a missing or
 invalid value logs `company logo base URL unavailable` (static reason, never the
 value) and only `PUT` fails closed. The media check is SQL in the companies
-repository (no import of the companysites feature). `PATCH /me/company` still
-accepts any `logo_url` string unvalidated (pre-existing gap, out of scope).
+repository (no import of the companysites feature). A `logo_url` sent
+through `PATCH /me/company` follows [Profile URLs](#profile-urls) instead.
