@@ -15,6 +15,16 @@ export function PublicSalary({ job, detail = false }: { job: PublicItemPresentat
   </div>;
 }
 
+/** One line for the phone's apply bar, under the main pay's own words. */
+export function PublicBarSalary({ job }: { job: PublicItemPresentation }) {
+  const salary = previewSalaryParts(job);
+  if (salary === null) return <p className="pb-2 text-sm text-muted-foreground">Salario no publicado</p>;
+  return <p className="flex flex-wrap items-baseline gap-x-1.5 pb-2 text-sm">
+    <span className="font-semibold tabular-nums">{salary.amount} {salary.currency}</span>{" "}
+    {salary.cadence !== null && <span className="text-xs text-muted-foreground">{salary.cadence}</span>}
+  </p>;
+}
+
 /**
  * The list card's salary (T6, design/board-desktop-card/01). Phones (S11) get exactly PublicSalary's markup; from 768 px the
  * amount is 18 px, each end of a range stays on one line (a very large range may break only after the dash), and the

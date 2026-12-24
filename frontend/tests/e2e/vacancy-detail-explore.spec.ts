@@ -48,7 +48,9 @@ for (const width of [375, 1440]) {
       const mobile = page.locator('[aria-labelledby="mobile-apply-heading"]');
       if (width < 1024) {
         await expect(mobile).toBeVisible();
-        await expect(mobile.getByRole("link", { name: "Postularme" })).toHaveAttribute("href", await rail.getByRole("link", { name: "Postularme" }).getAttribute("href") as string);
+        await expect(mobile.getByRole("link", { name: "Postularme" })).toHaveAttribute("href", /^\/vacantes\/[^/]+\/postular/);
+        // One «Postularme» on a phone: the bar's.
+        await expect(rail.getByRole("link", { name: "Postularme" })).toHaveCount(0);
         // scrollIntoViewIfNeeded treats fixed overlays as visible viewport.
         // At the document end, reserved space must clear the sticky bar.
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -56,6 +58,8 @@ for (const width of [375, 1440]) {
         const contentBox = await last.boundingBox();
         const barBox = await mobile.boundingBox();
         expect(contentBox!.y + contentBox!.height).toBeLessThanOrEqual(barBox!.y);
+        const legalBox = await page.locator("[data-pf-board-footer] a").last().boundingBox();
+        expect(legalBox!.y + legalBox!.height).toBeLessThanOrEqual(barBox!.y);
       } else {
         await expect(mobile).toBeHidden();
         const geometry = await company.evaluate(element => {

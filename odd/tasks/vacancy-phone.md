@@ -43,13 +43,13 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 
 | Task | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | |
-| T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | |
-| T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | |
-| T4 Logo tile that fills its square | S2, S9 | inline, test-first | |
-| T5 Logo adjust step | S2, S10 | inline, test-first | |
-| T6 Application form keyboards and autofill | S12 | inline, test-first | |
-| T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | |
+| T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | 371e9879 |
+| T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | bfbe4818, 1abb6087 |
+| T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | dd62407c + outline fix |
+| T4 Logo tile that fills its square | S2, S9 | worker, then reworked inline, test-first | 4aa9cd11 |
+| T5 Logo adjust step | S2, S10 | worker, then reworked inline, test-first | cd8f631f |
+| T6 Application form keyboards and autofill | S12 | inline, test-first | 2f3e7513 |
+| T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | 70776430 |
 
 Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the user validates on `:3300`.
 
@@ -75,3 +75,37 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
   evidence was found for continuous text against collapsible sections: that choice is judgment, and the user was told.
 - **L4** (user, 2026-12-23, verbatim) «Si, estoy de acuerdo en todo, ya hice el merge de ese pr.» Approves direction
   01, the logo with its adjust step, and the order of work.
+- **L5** (evidence, T3, local stack at 390 and 360 px at 115 % text, both themes; 768 and 1440) Saving marks the bookmark
+  within 250 ms; «Deshacer» unmarks it; a 503 restores it and offers «Reintentar». An applied candidate reads «Ya te
+  postulaste» with the state and «Ver mi postulación». The footer's legal links clear the bar. Found and fixed: the
+  section hairline showed under the tabs at 115 % text (tabs are 49 px, the anchor margin was only in rem), and the bar
+  was 4 px off the text margin. Open: the shared toast prints its title under the description and sits off centre.
+- **L6** (evidence, e2e) T2 was committed without the e2e of the board header and the detail: 6 were outdated for a phone (logo,
+  «Compartir», top gap, and a hero that has no box there, so its bottom always read 0). Updated. Open, a design decision: on a
+  phone, a recruiter on another company's vacancy sees the content under the title move (the tabs went 577 → 557 → 725 px)
+  when «Tu sesión es de empresa» arrives above them. The notice already sat above the content before this feature.
+- **L7** (slices) PR 1 = T1 + T2, up to de41b500; PR 2 = T3, dd62407c. The user validates T1–T3 on `:3300` first.
+- **L8** (evidence, full unit suite on 5dbe68f1) 14,699 passed, 2 skipped, 1 failed: two outline links added by T3 did not merge
+  their classes, so they had no border («Ver mi postulación» in the bar, «Iniciar sesión» in the save prompt). Fixed in the
+  commit that adds this entry, which belongs to PR 2; that check and the related tests pass. The full suite was not rerun.
+- **L9** (user, 2026-12-24, verbatim) «Lo veo bien, adelante con los pasos recomendados.» T1–T3 validated on `:3300`. PR 1 is
+  `feat/vacancy-phone-page` (up to de41b500), PR 2 is `feat/vacancy-phone` on top of it; T4 on `feat/company-logo-fill`.
+- **L10** (evidence, T4) `/media/sitios/<id>` is served by the app itself, so the browser may read the pixels of logos already
+  uploaded. The real 2400×1350 file goes from about a quarter to 75 % of the square, as in artboard 05. Checked in Chromium and Firefox,
+  both themes, 390 and 1440 px; not in Safari. `object-view-box` was discarded: missing in Firefox and in Safari before 27.3. Full unit
+  suite: 14,717 passed, 2 failed (the card's initials border and the careers site's initials colour), both fixed in the code; the 28
+  files around the logo then passed. A test-runner timeout during that run came with browsers running at the same time.
+- **L11** (decision, T5) The tile trims margins by itself (T4), so a size baked as margin would be undone. The backend stores the pixels
+  as sent and has no per-logo metadata; adding it needs a migration. Chosen: the adjust step saves a file whose longest side is exactly
+  1021 px, a signature nobody produces by chance; for those files the tile reads the margin as the chosen size instead of excess. If a
+  future re-encode loses the signature, the logo falls back to the automatic size. Discarded: trusting small margins (ignores every
+  choice smaller than the automatic size) and square files (wide wordmarks would lose their shape on the careers header). The slider
+  stops before the logo is cropped (S9), not at the 1.6 of artboard 05.
+- **L12** (evidence, T5) In Chromium and Firefox at 390 and 1280 px, the real logo, a transparent one and a wordmark set to 70 % and saved
+  read back at that size, in square and wide tiles. The upload was simulated: check it once against staging. 2,540 tests of the affected
+  areas pass; the full suite runs in CI.
+- **L13** (evidence, T6) Measured in Chromium at 390 px: every sign-in, sign-up, recovery and search field is 16 px. Keyboards and
+  autofill are attributes checked by tests; they still need a look on a real iPhone. 1,273 tests of the affected areas pass.
+- **L14** (evidence, T7) The list was measured in Chromium at 390 px and at 360 px with 115 % text: no overflow. Saved, applications and
+  profile were reviewed in the code, not in a signed-in browser. Left as they are: the card title (23 px tall; «Ver vacante» beside it is
+  44 px) and the saved summary (it has no filter, and removing one is already announced).

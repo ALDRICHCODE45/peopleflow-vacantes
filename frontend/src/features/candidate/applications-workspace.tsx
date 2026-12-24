@@ -127,11 +127,13 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
       </div>
       {!!data?.items.length && <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
         {/* Below sm a 2×2 grid keeps all four filters and counts in view; sm and up keep the single segmented row. */}
-        <ToggleGroup variant="segmented" className="max-sm:grid max-sm:h-auto! max-sm:w-full max-sm:grid-cols-2 sm:h-11!" value={[filter]} onValueChange={values => { if (values[0]) { setFilter(values[0] as Filter); setMobileOpen(false); } }} aria-label="Filtrar postulaciones">{filters.map(option => <ToggleGroupItem key={option.value} value={option.value} className="max-sm:h-9!">{option.label}<Badge variant="secondary">{count(option.value)}</Badge></ToggleGroupItem>)}</ToggleGroup>
+        <ToggleGroup variant="segmented" className="max-sm:grid max-sm:h-auto! max-sm:w-full max-sm:grid-cols-2 sm:h-11!" value={[filter]} onValueChange={values => { if (values[0]) { setFilter(values[0] as Filter); setMobileOpen(false); } }} aria-label="Filtrar postulaciones">{filters.map(option => <ToggleGroupItem key={option.value} value={option.value} className="max-sm:h-11!">{option.label}<Badge variant="secondary">{count(option.value)}</Badge></ToggleGroupItem>)}</ToggleGroup>
         <label htmlFor="applications-search" className="sr-only">Buscar por puesto o empresa</label>
-        <InputGroup className="h-11 w-full sm:w-60"><InputGroupInput id="applications-search" type="search" placeholder="Puesto o empresa" value={query} onChange={event => setQuery(event.target.value)} /><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon></InputGroup>
+        <InputGroup className="h-11 w-full sm:w-60"><InputGroupInput id="applications-search" type="search" enterKeyHint="search" placeholder="Puesto o empresa" value={query} onChange={event => setQuery(event.target.value)} /><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon></InputGroup>
       </div>}
     </header>
+    {/* The visible count is in the list's heading; this says it when a filter or the search changes it. */}
+    <p role="status" className="sr-only">{filter === "all" && needle === "" ? "" : visible.length === 0 ? "Ninguna postulación encontrada" : `${visible.length} ${plural(visible.length, "postulación encontrada", "postulaciones encontradas")}`}</p>
     {!!data?.items.length && data.next_cursor && <p className="text-sm text-muted-foreground">{needle !== "" ? "La búsqueda cubre las postulaciones cargadas. Carga más para buscar en el resto." : "Los conteos cubren las postulaciones cargadas. Carga más para consultar el resto."}</p>}
     {!assessments && <AssessmentsLoading />}
     {assessments && !assessments.ok && <StateCard icon={CircleAlert} tone="error" title="No pudimos cargar las evaluaciones" description="Tus respuestas guardadas se conservan. Vuelve a abrir Postulaciones para consultar tus evaluaciones." primaryAction={{ label: "Consultar de nuevo", href: "/candidato/postulaciones" }} />}
@@ -154,8 +156,8 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
         </section>
         {selected && <ApplicationDetail item={selected} assessment={assessmentFor(selected)} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} returnFocus={returnFocus} />}
       </div>}
-      {data && (failure || loaded || data.next_cursor) && <ActionBar status={failure ? <ActionStatus id="applications-status" tone="error" text="No pudimos cargar las postulaciones" action={failure.reason === "unauthenticated" ? <Link href="/candidato/ingresar" className="inline-flex min-h-10 items-center underline">Ingresar como candidato</Link> : undefined} /> : loaded ? <ActionStatus id="applications-status" tone="success" text="Postulaciones cargadas" /> : null}>
-        {(failure || data?.next_cursor) && <Button variant="outline" className="min-h-10" disabled={pending} aria-busy={pending} aria-describedby={failure || loaded ? "applications-status" : undefined} onClick={() => void loadMore()}>{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{failure ? "Reintentar" : "Cargar más"}</Button>}
+      {data && (failure || loaded || data.next_cursor) && <ActionBar status={failure ? <ActionStatus id="applications-status" tone="error" text="No pudimos cargar las postulaciones" action={failure.reason === "unauthenticated" ? <Link href="/candidato/ingresar" className="inline-flex min-h-11 items-center underline sm:min-h-10">Ingresar como candidato</Link> : undefined} /> : loaded ? <ActionStatus id="applications-status" tone="success" text="Postulaciones cargadas" /> : null}>
+        {(failure || data?.next_cursor) && <Button variant="outline" className="min-h-11 sm:min-h-10" disabled={pending} aria-busy={pending} aria-describedby={failure || loaded ? "applications-status" : undefined} onClick={() => void loadMore()}>{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{failure ? "Reintentar" : "Cargar más"}</Button>}
       </ActionBar>}
     </>}
   </DashboardPageContent>;

@@ -81,7 +81,7 @@ export function CvDialog({ cv, mode, onClose, onSaved, onCheck, onWrongRole }: {
         <form onSubmit={event => { event.preventDefault(); void submit(); }} className="flex flex-col gap-6">
           {isRename && <FieldGroup><Field data-invalid={!!fieldError} data-disabled={pending || checking}>
             <FieldLabel htmlFor="cv-rename">Nombre del CV</FieldLabel>
-            <Input ref={input} id="cv-rename" value={name} disabled={pending || checking} aria-invalid={!!fieldError} aria-describedby={fieldError ? "cv-name-error" : undefined} onChange={event => { setName(event.target.value); setFieldError(undefined); }} className="min-h-10" />
+            <Input ref={input} id="cv-rename" enterKeyHint="done" value={name} disabled={pending || checking} aria-invalid={!!fieldError} aria-describedby={fieldError ? "cv-name-error" : undefined} onChange={event => { setName(event.target.value); setFieldError(undefined); }} className="min-h-10" />
             {fieldError && <FieldError id="cv-name-error">{fieldError}</FieldError>}
           </Field></FieldGroup>}
           <DialogFooter className="[&_[data-pf-action-bar-actions]]:min-w-0 [&_[data-pf-action-bar-actions]]:shrink [&_[data-pf-action-bar-actions]]:max-sm:flex-1 [&_[data-pf-action-bar-actions]]:max-sm:flex-col">

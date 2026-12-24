@@ -103,6 +103,18 @@ describe("S2 owner actions on the detail", () => {
     expect(document.body).not.toHaveTextContent("Duplicar");
   });
 
+  it("another company's vacancy: the phone bar says so in short, with one action and no second heading", async () => {
+    as("recruiter"); getLifecycleAction.mockResolvedValue(failure("not_found", 404));
+    detail();
+    const bar = screen.getByRole("region", { name: "Postulación móvil" });
+    const change = await within(bar).findByRole("button", { name: "Cambiar de cuenta" });
+    expect(change).toHaveAccessibleDescription("Tu sesión es de empresa Para postularte usa una cuenta de candidato.");
+    expect(within(bar).queryByRole("heading", { name: "Tu sesión es de empresa" })).toBeNull();
+    expect(within(bar).queryByRole("link", { name: /Postularme/ })).toBeNull();
+    // The full notice stays in the side card, which the bar's presence hides below lg.
+    expect(within(aside()).getByRole("heading", { name: "Tu sesión es de empresa" }).closest('[class*="has([data-pf-apply-bar])"]')).not.toBeNull();
+  });
+
   it("opening «⋯» reads the lifecycle again (no local transition table) and «Pausar publicación» hands that snapshot to the panel's dialog", async () => {
     as("recruiter"); getLifecycleAction.mockResolvedValue(lifecycle(["pause"]));
     detail();
@@ -227,7 +239,7 @@ describe("S2 owner actions on the detail", () => {
 });
 
 describe("S4 recruiter on another company's vacancy", () => {
-  it("the side card explains the company session, logs out keeping the vacancy, and leads to the panel; the phone bar steps aside", async () => {
+  it("the side card explains the company session, logs out keeping the vacancy, and leads to the panel; the phone bar logs out the same way", async () => {
     as("recruiter"); getLifecycleAction.mockResolvedValue(failure("not_found", 404));
     detail();
     const card = aside();
@@ -235,13 +247,16 @@ describe("S4 recruiter on another company's vacancy", () => {
     expect(card).toHaveTextContent("Para postularte necesitas una cuenta de candidato con otro correo. Una cuenta de empresa no puede postularse a vacantes.");
     expect(within(card).getByRole("link", { name: "Ir a mi panel de empresa" })).toHaveAttribute("href", "/empresa/dashboard");
     expect(screen.queryByRole("link", { name: /Postularme/ })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Postulación móvil" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Cerrar sesión y postularme como candidato" }));
     // The /postular logout (T5): the Cognito logout ends a hosted session too; the login gets the vacancy back as `next`.
     await waitFor(() => expect(signOut).toHaveBeenCalledWith("/api/auth/cognito/logout?to=candidato"));
     expect(takeCandidateReturn()).toBe(`/vacantes/${id}/postular`);
     // The layout-only role hint leaves with the session (L11).
     expect(steps).toEqual(["clearRoleHint", "signOut"]);
+    signOut.mockClear();
+    fireEvent.click(await within(screen.getByRole("region", { name: "Postulación móvil" })).findByRole("button", { name: "Cambiar de cuenta" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledExactlyOnceWith("/api/auth/cognito/logout?to=candidato"));
+    expect(takeCandidateReturn()).toBe(`/vacantes/${id}/postular`);
   });
 });
 

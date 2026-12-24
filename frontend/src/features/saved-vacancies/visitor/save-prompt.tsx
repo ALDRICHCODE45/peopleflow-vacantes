@@ -1,7 +1,7 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { useState, type ReactElement } from "react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverTrigger, PopoverContent, PopoverHeader, PopoverTitle, PopoverDescription } from "@/components/ui/popover";
 import { candidateAuthHref, safeReturnTo } from "@/features/identity/return-to";
@@ -23,8 +23,8 @@ export function VisitorSavePrompt({ jobId, returnTo, trigger }: { jobId: string;
         <PopoverDescription>Crea una cuenta o inicia sesión. Volverás a esta misma página y la vacante quedará guardada.</PopoverDescription>
       </PopoverHeader>
       <div className="flex flex-wrap gap-2">
-        <Link className={buttonVariants({ size: "lg" })} href={candidateAuthHref("ingresar", next)}>Crear cuenta</Link>
-        <Link className={cn(buttonVariants({ variant: "outline", size: "lg" }))} href={candidateAuthHref("login", next)}>Iniciar sesión</Link>
+        <Link className={buttonVariants({ size: "lg", className: "max-lg:min-h-11" })} href={candidateAuthHref("ingresar", next)}>Crear cuenta</Link>
+        <Link className={cn(buttonVariants({ variant: "outline", size: "lg", className: "max-lg:min-h-11" }))} href={candidateAuthHref("login", next)}>Iniciar sesión</Link>
       </div></>}
     </PopoverContent>
   </Popover>;

@@ -138,7 +138,7 @@ function CandidateSavedJobs({ identity }: { identity: Identity }) {
   const row = (entry: Entry) => <QueueRow key={entry.item.job_id} entry={entry} narrow={narrow} now={now} selected={current?.item.job_id === entry.item.job_id}
     remove={removeControl(entry.item, selectableItems)} onSelect={() => select(entry.item.job_id)} onKeyDown={event => move(event, entry.item.job_id)} />;
 
-  const status = line ? <ActionStatus id={STATUS_ID} tone={line.tone} text={line.text} action={line.action && <Button type="button" variant="link" className="min-h-10" disabled={!!busy} onClick={line.action.onClick}>{line.action.title}</Button>} /> : null;
+  const status = line ? <ActionStatus id={STATUS_ID} tone={line.tone} text={line.text} action={line.action && <Button type="button" variant="link" className="min-h-11 sm:min-h-10" disabled={!!busy} onClick={line.action.onClick}>{line.action.title}</Button>} /> : null;
   return <DashboardPageContent ref={root} data-pf-saved-vacancies-workspace width="screen-2xl" className={cn("gap-6", entrance === "on" && motion.enter)}>
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="grid min-w-0 gap-1">
@@ -172,7 +172,7 @@ function CandidateSavedJobs({ identity }: { identity: Identity }) {
             {applied.length > 0 && <section aria-labelledby="saved-applied" data-pf-saved-enter style={{ "--d": 2 } as CSSProperties} className={cn(CARD, "gap-1 px-1.5 pt-4 pb-1.5 sm:px-3 sm:pt-5 sm:pb-2", motion.rise)}>
               <div className="flex flex-wrap items-start justify-between gap-x-3 px-2.5 pb-2 sm:px-3">
                 <h3 id="saved-applied" className="flex items-center gap-2 text-lg leading-7 font-semibold">Ya te postulaste <Badge variant="neutral">{applied.length}</Badge></h3>
-                <Link href="/candidato/postulaciones" className={cn(buttonVariants({ variant: "ghost" }), "-mt-1.5 -mr-1 min-h-10 text-muted-foreground")}>Ver postulaciones</Link>
+                <Link href="/candidato/postulaciones" className={cn(buttonVariants({ variant: "ghost" }), "-mt-1.5 -mr-1 min-h-11 sm:min-h-10 text-muted-foreground")}>Ver postulaciones</Link>
               </div>
               <ul aria-label="Ya te postulaste" className="flex flex-col gap-1">{selectable.slice(queue.length).map(row)}</ul>
             </section>}
@@ -180,7 +180,7 @@ function CandidateSavedJobs({ identity }: { identity: Identity }) {
               <AccordionTrigger className="min-h-14 items-center text-sm font-semibold hover:no-underline">Ya no disponibles <Badge variant="neutral">{closed.length}</Badge></AccordionTrigger>
               <AccordionContent>
                 <ul aria-label="Ya no disponibles" className="flex flex-col divide-y">{closed.map(item => <ClosedRow key={item.job_id} item={item} remove={removeControl(item, closed)} />)}</ul>
-                <ActionBar status={null}><Button ref={bulkButton} type="button" variant="ghost" className="mt-2 min-h-10 max-w-full whitespace-normal text-left" disabled={!!busy} onClick={() => setConfirm(true)}>Quitar las que ya no están disponibles</Button></ActionBar>
+                <ActionBar status={null}><Button ref={bulkButton} type="button" variant="ghost" className="mt-2 min-h-11 sm:min-h-10 max-w-full whitespace-normal text-left" disabled={!!busy} onClick={() => setConfirm(true)}>Quitar las que ya no están disponibles</Button></ActionBar>
               </AccordionContent>
             </AccordionItem></Accordion>}
           </div>

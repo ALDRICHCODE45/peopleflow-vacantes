@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PublicCompanyAvatar } from "../components/PublicCompanyAvatar";
-import { PublicApplyBarGate, PublicApplyLink } from "../components/public-apply-link";
-import { PublicSalary } from "../components/public-salary";
+import { PublicApplyLink } from "../components/public-apply-link";
+import { ApplyBarPay } from "../components/apply-bar-pay";
+import { PublicBarSalary } from "../components/public-salary";
+import { SavedJobControl } from "@/features/saved-vacancies/save-control";
 import { PublicJobDetailView } from "../components/PublicJobDetailView";
 import { SectionTab } from "../components/section-tabs";
 import { READING_ANCHOR } from "../components/public-vacancy-layout";
@@ -114,17 +116,16 @@ export function RelatedSearches({ job }: { job: PublicJobDetail }) {
     <nav aria-label="Búsquedas relacionadas" className="flex flex-wrap gap-2">{chips.map(chip => <Link key={chip.href} href={chip.href} className={cn(buttonVariants({ variant: "outline", className: "min-h-10 max-w-full max-lg:min-h-11" }))}><SearchIcon aria-hidden="true" data-icon="inline-start" /><span className="min-w-0 truncate" title={chip.label}>{chip.label}</span></Link>)}</nav>
   </section>;
 }
+/** Below `lg` the only «Postularme» and bookmark; `globals.css` leaves its height free after the footer and under the toasts. */
 export function MobileApplyBar({ job }: { job: PublicJobDetail }) {
   if (job.source === "legacy") return null;
-  return <PublicApplyBarGate jobId={job.id}><div className="pb-32 lg:pb-0">
-    <section aria-labelledby="mobile-apply-heading" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <h2 id="mobile-apply-heading" className="sr-only">Postulación móvil</h2>
-      <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-        {job.compensation !== null && <div className="min-w-0 flex-1 [&_[data-public-salary]>span:first-child]:text-sm [&_p]:text-xs"><PublicSalary job={job} /></div>}
-        <div className={cn("min-w-0", job.compensation === null ? "w-full" : "max-w-52 shrink-0")}><PublicApplyLink jobId={job.id} placement="bar" /></div>
-      </div>
-    </section>
-  </div></PublicApplyBarGate>;
+  return <section data-pf-apply-bar="" aria-labelledby="mobile-apply-heading" className="group/bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] motion-safe:[&_a]:active:scale-[.98] motion-safe:[&_button]:active:scale-[.94] lg:hidden">
+    <h2 id="mobile-apply-heading" className="sr-only">Postulación móvil</h2>
+    <div className="mx-auto max-w-lg">
+      <ApplyBarPay><PublicBarSalary job={job} /></ApplyBarPay>
+      <SavedJobControl jobId={job.id} title={job.title} placement="bar"><PublicApplyLink jobId={job.id} placement="bar" /></SavedJobControl>
+    </div>
+  </section>;
 }
 function PendingCompany({ company, companyVacancies }: Pick<ExploreProps, "company" | "companyVacancies">) {
   const profile = use(company);

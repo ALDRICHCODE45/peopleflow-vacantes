@@ -76,19 +76,19 @@ export function LogoStage({ src, label, tag }: { src: string; label: string; tag
 
 export const stageTag = { preview: <><Eye aria-hidden="true" />Vista previa · aún no se guarda</>, uploaded: <><CircleCheck aria-hidden="true" />Subido · falta guardar</> };
 
-function PreviewColumn({ theme, name, logoUrl }: { theme: "light" | "dark"; name: string; logoUrl?: string | null }) {
+function PreviewColumn({ theme, name, logoUrl, logoSize }: { theme: "light" | "dark"; name: string; logoUrl?: string | null; logoSize?: number }) {
   const Icon = theme === "light" ? Sun : Moon;
   return (
     <div data-preview-theme={theme} style={theme === "light" ? LIGHT : DARK} className="flex min-w-0 flex-col gap-2.5 rounded-[14px] bg-background p-2.5 text-foreground ring-1 ring-border">
       <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Icon aria-hidden="true" className="size-3" />{theme === "light" ? "Fondo claro" : "Fondo oscuro"}</span>
       <div role="img" aria-label={`Encabezado de tu sitio de empleo con tu logo y el nombre ${name}, en fondo ${theme === "light" ? "claro" : "oscuro"}`}
         className="flex min-w-0 items-center gap-2 rounded-xl bg-card p-2 text-[13px] leading-[18px] font-semibold ring-1 ring-border">
-        <CompanyLogoTile name={name} logoUrl={logoUrl} size="mini" shape="auto" decorative />
+        <CompanyLogoTile name={name} logoUrl={logoUrl} size="mini" shape="auto" decorative logoSize={logoSize} />
         <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
       </div>
       <div role="img" aria-label={`Tarjeta de vacante con tu logo, en fondo ${theme === "light" ? "claro" : "oscuro"}`}
         className="flex min-w-0 items-start gap-2 rounded-xl bg-card px-2 py-2.5 ring-1 ring-border">
-        <CompanyLogoTile name={name} logoUrl={logoUrl} size="header" decorative />
+        <CompanyLogoTile name={name} logoUrl={logoUrl} size="header" decorative logoSize={logoSize} />
         <span className="flex min-w-0 flex-col">
           <b className="text-[13px] leading-[18px] font-semibold">Título de tu vacante</b>
           <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{name}</span>
@@ -99,13 +99,13 @@ function PreviewColumn({ theme, name, logoUrl }: { theme: "light" | "dark"; name
 }
 
 /** «Así lo ven los candidatos»: the careers header and a vacancy card, on light and dark, side by side. */
-export function CandidatePreviews({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
+export function CandidatePreviews({ name, logoUrl, logoSize }: { name: string; logoUrl?: string | null; logoSize?: number }) {
   return (
     <section aria-label="Así lo ven los candidatos" className="flex flex-col gap-2.5">
       <p className="text-sm font-semibold">Así lo ven los candidatos</p>
       <div className="grid grid-cols-2 gap-2.5 max-[22rem]:grid-cols-1">
-        <PreviewColumn theme="light" name={name} logoUrl={logoUrl} />
-        <PreviewColumn theme="dark" name={name} logoUrl={logoUrl} />
+        <PreviewColumn theme="light" name={name} logoUrl={logoUrl} logoSize={logoSize} />
+        <PreviewColumn theme="dark" name={name} logoUrl={logoUrl} logoSize={logoSize} />
       </div>
     </section>
   );
