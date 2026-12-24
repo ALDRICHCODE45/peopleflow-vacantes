@@ -46,7 +46,7 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 | T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | 371e9879 |
 | T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | bfbe4818, 1abb6087 |
 | T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | dd62407c + outline fix |
-| T4 Logo tile that fills its square | S2, S9 | inline, test-first | |
+| T4 Logo tile that fills its square | S2, S9 | worker, then reworked inline, test-first | 4aa9cd11 |
 | T5 Logo adjust step | S2, S10 | inline, test-first | |
 | T6 Application form keyboards and autofill | S12 | inline, test-first | |
 | T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | |
@@ -88,3 +88,10 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
 - **L8** (evidence, full unit suite on 5dbe68f1) 14,699 passed, 2 skipped, 1 failed: two outline links added by T3 did not merge
   their classes, so they had no border («Ver mi postulación» in the bar, «Iniciar sesión» in the save prompt). Fixed in the
   commit that adds this entry, which belongs to PR 2; that check and the related tests pass. The full suite was not rerun.
+- **L9** (user, 2026-12-24, verbatim) «Lo veo bien, adelante con los pasos recomendados.» T1–T3 validated on `:3300`. PR 1 is
+  `feat/vacancy-phone-page` (up to de41b500), PR 2 is `feat/vacancy-phone` on top of it; T4 on `feat/company-logo-fill`.
+- **L10** (evidence, T4) `/media/sitios/<id>` is served by the app itself, so the browser may read the pixels of logos already
+  uploaded. The real 2400×1350 file goes from about a quarter to 75 % of the square, as in artboard 05. Checked in Chromium and Firefox,
+  both themes, 390 and 1440 px; not in Safari. `object-view-box` was discarded: missing in Firefox and in Safari before 27.3. Full unit
+  suite: 14,717 passed, 2 failed (the card's initials border and the careers site's initials colour), both fixed in the code; the 28
+  files around the logo then passed. A test-runner timeout during that run came with browsers running at the same time.

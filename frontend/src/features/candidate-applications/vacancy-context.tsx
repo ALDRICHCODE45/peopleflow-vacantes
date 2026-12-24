@@ -2,7 +2,7 @@
 import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 import { ArrowRight, Banknote, CircleCheck, Clock3, FileText, Globe2, ListChecks, UserRound, type LucideIcon } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyLogoTile } from "@/components/brand/company-logo-tile";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { previewSalaryParts } from "@/features/jobs/create/form/preview-salary";
@@ -36,10 +36,7 @@ function salaryOf(job: ApplicationJob) {
 }
 
 function CompanyLogo({ company, size }: { company: ApplicationJob["company"]; size: "sm" | "lg" }) {
-  return <Avatar aria-hidden="true" className={cn(size === "lg" ? "size-12" : "size-10", "rounded-xl after:rounded-xl")}>
-    {company.logo_url ? <AvatarImage className="rounded-[inherit] object-contain" src={company.logo_url} referrerPolicy="no-referrer" loading="lazy" alt="" /> : null}
-    <AvatarFallback className="pf-public-accent rounded-[inherit] border border-border bg-background font-semibold text-primary">{companyInitials(company.name)}</AvatarFallback>
-  </Avatar>;
+  return <CompanyLogoTile name={company.name} logoUrl={company.logo_url} size={size === "lg" ? "list" : "header"} decorative initials={companyInitials(company.name)} loading="lazy" referrerPolicy="no-referrer" />;
 }
 
 function Chip({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {

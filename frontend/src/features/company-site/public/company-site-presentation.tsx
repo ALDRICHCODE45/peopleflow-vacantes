@@ -160,7 +160,7 @@ export function CompanySitePresentation({ site, company, jobs, jobsAvailable = t
     <header className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-6 sm:px-10 lg:px-16">
       {/* Below xl only ☰ and share sit on the right and never shrink; the brand gives way instead: the name wraps to two
           lines (clamped visually, full name in the text and the tooltip), so it never runs under the menu. */}
-      <div className="flex min-w-0 items-center gap-3 xl:shrink-0"><CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="header" shape="auto" className="max-sm:max-w-24" /><p title={company.name} className="line-clamp-2 max-w-[16ch] min-w-0 text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{company.name}</p></div>
+      <div className="flex min-w-0 items-center gap-3 xl:shrink-0"><CompanyLogoTile name={company.name} logoUrl={company.logo_url} size="header" shape="auto" className="max-sm:max-w-24" fallbackClassName="border-border bg-background text-foreground" /><p title={company.name} className="line-clamp-2 max-w-[16ch] min-w-0 text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{company.name}</p></div>
       <div className="flex min-w-0 items-center justify-end gap-2 max-xl:shrink-0">
         <SiteNavigation blocks={blocks} companyName={company.name} />
         {/* Only the live page is shareable: the editor preview has no public URL. */}
