@@ -1,12 +1,17 @@
 # Seguir el proyecto en otra máquina (laptop)
 
+> **Actualizado el 2026-12-23.** Backend y frontend se trabajan en un solo worktree, `peopleflow-vacantes`; el worktree
+> `peopleflow-vacantes-frontend` ya no se usa. Las secciones A a C describen el traslado del 2026-10-28: sus ramas ya
+> están en `main`, y las `feat/vacancy-checklist*` ya no existen en GitHub. El dump y el tar de `.transfer/` no están en
+> `main`, así que los pasos B.3, B.5 (restaurar) y B.6 solo sirven si llevás esos archivos a mano. Para staging, seguí la
+> sección D.
+
 Guía para continuar en otra computadora exactamente donde quedó el trabajo del 2026-10-28:
 backend en `feat/vacancy-checklist-backend` y frontend en `feat/vacancy-checklist` (incluye
 `chore/backlog-small-fixes`), con la misma base de datos y los mismos archivos subidos.
 
-El dump de la base (migración 48) y el tar de CVs/imágenes **sí viajan con el clone**: están
-commiteados en `.transfer/` de la rama `feat/vacancy-checklist-backend` (decisión del usuario:
-repo privado, datos solo de prueba). El resto de `.transfer/` sigue ignorado por git.
+El dump de la base (migración 48) y el tar de CVs/imágenes **no viajan con el clone**: estaban
+commiteados en `.transfer/` de la rama `feat/vacancy-checklist-backend`, que ya no existe en GitHub.
 
 Lo que **no** viaja con `git clone` y hay que llevar a mano (USB o nube privada; **nunca** al
 repo ni dentro de `.transfer/`, porque tiene credenciales):
@@ -14,23 +19,23 @@ repo ni dentro de `.transfer/`, porque tiene credenciales):
 | Qué | Dónde está hoy |
 | --- | --- |
 | `backend/.env` | `peopleflow-vacantes/backend/.env` |
-| `frontend/.env` y `frontend/.env.local` | `peopleflow-vacantes-frontend/frontend/` |
-| Sesión de Playwright (opcional) | `peopleflow-vacantes-frontend/frontend/.playwright-auth/` |
+| `frontend/.env` y `frontend/.env.local` | `peopleflow-vacantes/frontend/` |
+| Sesión de Playwright (opcional) | `peopleflow-vacantes/frontend/.playwright-auth/` |
 
 ## A. En esta máquina, antes de salir
 
 ```bash
 cd ~/Desktop/workspace/peopleflow-vacantes
 
-# 1. Subir las tres ramas (main ya está en GitHub).
-git push -u origin chore/backlog-small-fixes feat/vacancy-checklist feat/vacancy-checklist-backend
+# 1. Subir la rama en curso (main ya está en GitHub).
+git push -u origin HEAD
 
 # 2. Juntar los .env en una carpeta FUERA del repo y llevarla por USB o nube privada.
 mkdir -p ~/peopleflow-env && chmod 700 ~/peopleflow-env
 cp backend/.env ~/peopleflow-env/backend.env
-cp ../peopleflow-vacantes-frontend/frontend/.env ~/peopleflow-env/frontend.env
-cp ../peopleflow-vacantes-frontend/frontend/.env.local ~/peopleflow-env/frontend.env.local
-cp -r ../peopleflow-vacantes-frontend/frontend/.playwright-auth ~/peopleflow-env/playwright-auth   # opcional
+cp frontend/.env ~/peopleflow-env/frontend.env
+cp frontend/.env.local ~/peopleflow-env/frontend.env.local
+cp -r frontend/.playwright-auth ~/peopleflow-env/playwright-auth   # opcional
 ls -la ~/peopleflow-env
 ```
 
@@ -45,23 +50,22 @@ Requisitos: git con tu llave SSH de GitHub, Docker, Go 1.26.1, Node 22 (el front
 `>=22 <23`) y Corepack (trae pnpm 10.34.5).
 
 ```bash
-# 1. Clonar: el worktree principal es el backend.
+# 1. Clonar: backend y frontend viven en el mismo worktree.
 mkdir -p ~/Desktop/workspace && cd ~/Desktop/workspace
 git clone git@github.com:ALDRICHCODE45/peopleflow-vacantes.git peopleflow-vacantes
 cd peopleflow-vacantes
-git switch feat/vacancy-checklist-backend
 
-# 2. Worktree del frontend, en su rama (una rama no puede estar en dos worktrees).
-git worktree add ../peopleflow-vacantes-frontend feat/vacancy-checklist
+# 2. Pasar a la rama en curso, si no es main.
+git switch <rama>
 
-# 3. El dump y el tar llegaron con el clone: verificar.
+# 3. Copiá el dump y el tar a .transfer/ y verificalos.
 sha256sum .transfer/*.dump .transfer/*.tar.gz
 
 # 4. Archivos .env (copiá ~/peopleflow-env desde tu USB o nube privada).
 cp ~/peopleflow-env/backend.env backend/.env
-cp ~/peopleflow-env/frontend.env ../peopleflow-vacantes-frontend/frontend/.env
-cp ~/peopleflow-env/frontend.env.local ../peopleflow-vacantes-frontend/frontend/.env.local
-cp -r ~/peopleflow-env/playwright-auth ../peopleflow-vacantes-frontend/frontend/.playwright-auth   # opcional
+cp ~/peopleflow-env/frontend.env frontend/.env
+cp ~/peopleflow-env/frontend.env.local frontend/.env.local
+cp -r ~/peopleflow-env/playwright-auth frontend/.playwright-auth   # opcional
 
 # 5. Base de datos: Postgres 16 vacío y restaurar el dump.
 #    NO corras `make db-migrate` antes: el dump ya trae el esquema y goose en la versión 48.
@@ -84,7 +88,7 @@ go run ./cmd/api
 curl -s localhost:8080/healthz && curl -s localhost:8080/readyz
 
 # 8. Frontend en :3000 (otra terminal).
-cd ~/Desktop/workspace/peopleflow-vacantes-frontend/frontend
+cd ~/Desktop/workspace/peopleflow-vacantes/frontend
 corepack enable
 pnpm install
 pnpm dev
@@ -104,12 +108,9 @@ sigue siendo `http://localhost:3000`, así que las URLs de Cognito no cambian.
 
 ## Notas
 
-- `peopleflow-vacantes-frontend` es un worktree del mismo clone: commits, ramas y stash se
-  comparten. Abrí una sesión del agente en cada carpeta (backend y frontend) como acá.
+- Un solo worktree para todo: abrí una única sesión del agente en `peopleflow-vacantes`.
 - MinIO (`backend/docker-compose.minio.yml`, `backend/docs/site-media.md`) solo hace falta con
   `SITE_MEDIA_STORAGE=s3`; hoy la API usa modo disco y no lo necesita.
-- Cuando apruebes el checklist, las dos ramas se mergean a `main` en el worktree principal
-  (backend) y el push lo hacés vos.
 
 ## D. Fase AWS: operar staging desde cualquier máquina
 

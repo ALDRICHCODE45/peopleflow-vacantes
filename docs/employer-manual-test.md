@@ -69,7 +69,7 @@ curl -s localhost:8080/readyz    # 200
 
 ## 3. Levantar el frontend
 
-En `peopleflow-vacantes-frontend/frontend/`, con Node 22:
+En `peopleflow-vacantes/frontend/`, con Node 22:
 
 - `PEOPLEFLOW_API_BASE_URL` apunta al origen de la API Go (por ejemplo
   `http://localhost:8080`).
