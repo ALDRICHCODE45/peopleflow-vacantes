@@ -64,6 +64,15 @@ describe("optional website (A4.5 «Tu empresa»)", () => {
     expect(validateCompany({ ...valid, website: raw })).toEqual({ value: { name: "Acme México", rfc: "AAA010101AAA", industryId: "industry-1", website }, fields: {} });
   });
 
+  // The API refuses them too: without this check the person only saw «Resultado sin confirmar».
+  it.each(["grupo.mx/a\\b", "https://grupo.mx\\empleos", "grupo.mx:65536", "https://grupo.mx:99999/empleos", "grupo.mx/a\u0007b"])("rejects %j, which the API refuses", raw => {
+    expect(normalizeWebsite(raw)).toBeNull();
+  });
+
+  it("keeps a valid port", () => {
+    expect(normalizeWebsite("grupo.mx:65535/empleos")).toBe("https://grupo.mx:65535/empleos");
+  });
+
   it.each(["grupoaltavista", "https://", "grupo altavista.mx", "javascript:alert(1)", "ftp://grupo.mx", "-grupo.mx", "grupo..mx", `${"a".repeat(250)}.mx`])("rejects %j, which does not look like a domain", raw => {
     expect(normalizeWebsite(raw)).toBeNull();
     expect(validateCompany({ ...valid, website: raw }).fields).toEqual({ website: "Escribe un sitio válido, como grupoaltavista.mx." });

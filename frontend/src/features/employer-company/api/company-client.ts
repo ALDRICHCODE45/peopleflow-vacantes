@@ -23,7 +23,7 @@ const industriesSchema = z.array(z.object({ id: z.string(), label_es: z.string()
 // `can` is always present from talent-base-visibility v1; an older backend omits it and keeps today's open base.
 // Stakeholder metrics v1 (§1.2) adds the read-only `stakeholder` role and `can.view_metrics` (owner and stakeholder).
 const membershipSchema = z.object({ company_id: z.string(), role: z.enum(["owner", "recruiter", "stakeholder"]), company: companySchema, can: z.object({ view_talent_base: z.boolean(), view_metrics: z.boolean().optional() }).optional() });
-const errorSchema = z.object({ error: z.string(), code: z.string(), details: z.unknown().optional(), data: editorSchema.optional() });
+const errorSchema = z.object({ error: z.string(), code: z.string(), details: z.unknown().optional(), data: editorSchema.optional(), fields: z.array(z.object({ field: z.string(), code: z.string() })).optional().catch(undefined) });
 export type Company = z.infer<typeof companySchema>;
 export type Industry = z.infer<typeof industriesSchema>[number];
 export type Membership = z.infer<typeof membershipSchema>;

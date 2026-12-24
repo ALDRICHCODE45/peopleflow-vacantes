@@ -1,7 +1,7 @@
 import "server-only";
 import { createCompany, type CompanyFailure } from "./api/company-client";
 import type { CompanyUnavailable, CreateCompanyState, Reference } from "./actions";
-import { companyGeographyErrors, validateCompany, type CompanyInput } from "./validation";
+import { companyGeographyErrors, validateCompany, WEBSITE_ERROR, type CompanyInput } from "./validation";
 
 /*
  * Server-only helpers behind the company Server Actions. Kept outside the
@@ -39,6 +39,7 @@ export async function createCompanyWithToken(token: string, input: CompanyInput)
     case 403: return { kind: "forbidden", reference: ref };
     case 400:
       if (code === "invalid_request" && result.envelope?.error) return { kind: "invalid", message: result.envelope.error, reference: ref };
+      if (code === "validation_error" && result.envelope?.fields?.some(issue => issue.field === "website")) return { kind: "invalid", fields: { website: WEBSITE_ERROR }, reference: ref };
       break;
     case 409:
       if (code === "already_exists" || code === "industry_unavailable") return { kind: code, reference: ref };
