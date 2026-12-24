@@ -158,3 +158,12 @@ describe("toast placement styles", () => {
     expect(css).toMatch(/body:has\(\[data-pf-draft-save-bar\]\) \[data-pf-toaster\] \[data-sileo-viewport\]\[data-position\] \{[^}]*bottom: var\(--pf-toast-bottom, calc\(env\(safe-area-inset-bottom, 0px\) \+ 6\.5rem\)\)/);
   });
 });
+
+it("reads title first although toasts open from the bottom edge", () => {
+  const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+  const rule = (selector: string) => { const start = css.indexOf(`${selector} {`); expect(start, selector).toBeGreaterThan(-1); return css.slice(start, css.indexOf("}", start)); };
+  // Sileo pins these to the bottom and mirrors the drawing for data-edge="top" (a toast that opens upwards).
+  for (const part of ["canvas", "header"]) expect(rule(`[data-pf-toaster] [data-sileo-${part}][data-edge="top"]`)).toMatch(/top: 0;\s+bottom: auto;/);
+  expect(rule('[data-pf-toaster] [data-sileo-canvas][data-edge="top"]')).not.toContain("scaleY");
+  expect(rule('[data-pf-toaster] [data-sileo-content][data-edge="top"]')).toContain("top: var(--sileo-height);");
+});

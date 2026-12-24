@@ -571,6 +571,21 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
   text-transform: none;
 }
 
+/* From the bottom edge Sileo opens a toast upwards, which left the title under its own description. The card still grows
+   from the bottom, but it reads title first, as from the top edge. */
+[data-pf-toaster] [data-sileo-canvas][data-edge="top"] {
+  top: 0;
+  bottom: auto;
+  transform: translateZ(0);
+}
+[data-pf-toaster] [data-sileo-header][data-edge="top"] {
+  top: 0;
+  bottom: auto;
+}
+[data-pf-toaster] [data-sileo-content][data-edge="top"] {
+  top: var(--sileo-height);
+}
+
 [data-pf-toaster] [data-sileo-toast]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
@@ -587,6 +602,10 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
     background: var(--popover);
     border-radius: var(--radius-xl);
     box-shadow: 0 0 0 1px var(--border);
+  }
+  /* Without the drawn pill the title lines up with the description. */
+  [data-pf-toaster] [data-sileo-header] {
+    left: 0.5rem;
   }
 }
 
