@@ -54,6 +54,36 @@ export function publicJobHeroFacts(job: PublicItemPresentation): Fact[] {
   return publicJobFacts(job).filter(fact => ["work_mode", "work_schedule", "legacy_employment_type", "professional_area"].includes(fact.key));
 }
 
+/** Contract as the end of a sentence: «Tiempo completo, contrato indefinido», «Tiempo completo, servicios profesionales». */
+const contractPhrase = (value: string) => ["Indefinido", "Temporal"].includes(value) ? `contrato ${value.toLowerCase()}` : value.toLowerCase();
+
+/** The hero's short list below `lg` (S3): what is read together shares a line, and what is missing leaves no gap. */
+export function publicPhoneFacts(job: PublicItemPresentation): Fact[] {
+  const facts = new Map(publicJobFacts(job).map(fact => [fact.key, fact]));
+  const join = (first: string, second: string, phrase = (value: string) => value.toLowerCase()): Fact[] => {
+    const [a, b] = [facts.get(first), facts.get(second)];
+    if (a && b) return [{ ...a, value: `${a.value}, ${phrase(b.value)}`, title: b.title && `${a.value}, ${phrase(b.title)}` }];
+    return a ? [a] : b ? [b] : [];
+  };
+  const alone = (key: string) => { const fact = facts.get(key); return fact ? [fact] : []; };
+  return [
+    ...alone("location"),
+    // Country names keep their capitals.
+    ...join("work_mode", "remote_scope", value => value.charAt(0).toLowerCase() + value.slice(1)),
+    ...alone("legacy_employment_type"),
+    ...join("work_schedule", "contract_type", contractPhrase),
+    ...join("seniority", "professional_area"),
+  ];
+}
+
+export function PublicPhoneFacts({ job }: { job: PublicItemPresentation }) {
+  return <ul aria-label="Datos de la vacante" className="grid gap-2.5 text-base lg:hidden">
+    {publicPhoneFacts(job).map(({ key, value, title, Icon }) => <li key={key} className="flex min-w-0 items-start gap-2.5">
+      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} /><span className="min-w-0 break-words">{title ?? value}</span>
+    </li>)}
+  </ul>;
+}
+
 export function PublicJobFacts({ job }: { job: PublicItemPresentation }) {
   return <dl className={PUBLIC_DETAIL_FACTS}>
     {publicJobFacts(job).map(({ key, label, value, title, Icon }) => <div key={key} data-fact={key} className="flex min-w-0 flex-col gap-2">
