@@ -385,3 +385,23 @@ describe("profile form fields contract", () => {
     expect(SOURCE).not.toMatch(/from "react|from "react-dom/u);
   });
 });
+
+describe("phone keyboards and autofill (vacancy-phone S12)", () => {
+  it.each([
+    ["phone", { autocomplete: "tel-national", type: "tel" }],
+    ["linkedinUrl", { autocomplete: "off", type: "url" }],
+    ["portfolioUrl", { autocomplete: "url", type: "url" }],
+    ["professionalTitle", { autocomplete: "organization-title" }],
+    ["currentCompany", { autocomplete: "organization" }],
+    ["yearsOfExperience", { inputmode: "decimal", type: "number" }],
+    ["currentSalaryGross", { inputmode: "numeric", type: "number" }],
+    ["currentSalaryNet", { inputmode: "numeric", type: "number" }],
+    ["expectedSalary", { inputmode: "numeric", type: "number" }],
+    ["salaryCurrency", { autocapitalize: "characters", autocomplete: "off" }],
+  ])("%s", (path, attributes) => {
+    const { container } = render(<ProfileFormFields draft={draft()} issues={[]} onChange={() => {}} />);
+    const field = container.querySelector(`input[data-pf-profile-field="${path}"]`)!;
+    for (const [name, value] of Object.entries(attributes)) expect(field, name).toHaveAttribute(name, value);
+    expect(field).toHaveAttribute("enterkeyhint", "done"); // Enter saves the section
+  });
+});

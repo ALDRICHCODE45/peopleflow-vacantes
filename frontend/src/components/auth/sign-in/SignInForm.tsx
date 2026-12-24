@@ -325,6 +325,7 @@ export function SignInForm({ audience, callbackUrl, returnTo = null, socialProvi
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
+              enterKeyHint="go"
               placeholder="••••••••"
               value={password}
               onChange={(event) => setPassword(event.target.value)}

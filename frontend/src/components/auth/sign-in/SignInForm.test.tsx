@@ -24,6 +24,11 @@ function fill(email = "laura@empresa.mx", password = PASSWORD) {
   fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: password } });
 }
 
+it("says on the keyboard that Enter signs in", () => {
+  renderForm();
+  expect(screen.getByLabelText("Contraseña")).toHaveAttribute("enterkeyhint", "go");
+});
+
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Ingresar" }));
 
 beforeEach(() => {
