@@ -1,6 +1,7 @@
 # Ideas: pendientes, portal del cliente y automatizaciones
 
 **Estado:** ideas en conversación (2026-12-24). Nada de esto está aprobado para construir.
+**Continúa en:** [visión](vision-procesos-y-portal.md) y [arquitectura](../architecture/procesos-portal-y-automatizaciones.md).
 Las citas son del dueño del producto, tal cual. Lo marcado como **propuesta** es del agente y falta decidirlo.
 
 ## La visión
@@ -118,9 +119,13 @@ reclutadores separados, y una de volumen. Hablar con dos o tres agencias reales 
 4. Portal completo.
 5. Condiciones comerciales y cobros.
 
+## Preguntas que ya se respondieron (2026-12-24)
+
+- Al aprobar el cliente, el candidato avanza solo y se puede deshacer. Descartar y contratar nunca se hacen solos.
+- Las automatizaciones de la empresa las crea el dueño; el responsable las apaga o ajusta en su vacante.
+- El solicitante sigue siendo cliente o área interna, y los dos pueden usar el portal.
+- El cliente entra con un enlace por correo, sin contraseña.
+
 ## Preguntas abiertas
 
-- ¿Qué movimientos se hacen solos y cuáles solo se sugieren?
-- ¿Quién puede crear reglas: solo el dueño, o también un responsable de vacante?
 - ¿Quién valida, y en qué pasos?
-- ¿El solicitante queda solo como «Cliente»?
