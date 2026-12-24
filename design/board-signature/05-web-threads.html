@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=1520"><title>Web Threads · Firma de la bolsa</title>
+<style>
+.lt{
+  --background:#F7F5FB;--foreground:#1A1626;--card:#FFFFFF;--popover:#FFFFFF;
+  --primary:oklch(0.491 0.27 292.581);--primary-foreground:oklch(0.969 0.016 293.756);
+  --secondary:#F1EEF7;--muted:#F1EEF7;--muted-foreground:#6B6480;--border:#E4DFF0;--input:#E4DFF0;
+  --brand-decorative-strong:oklch(0.54 0.15 292.581);--primary-text:var(--primary);
+  --brand-wash:color-mix(in oklab,var(--primary) 6%,var(--card));
+  --brand-selected-bg:color-mix(in oklab,var(--primary) 10%,var(--card));
+  --brand-selected-edge:color-mix(in oklab,var(--primary) 40%,var(--card));
+  --brand-ring:var(--primary-text);--brand-accent:var(--primary-text);--brand-solid:var(--primary);--brand-solid-fg:var(--primary-foreground);
+  --brand-glow:radial-gradient(38% 160% at 100% 0%,color-mix(in oklab,var(--primary-text) 12%,transparent),transparent 72%),radial-gradient(30% 120% at 0% 100%,color-mix(in oklab,var(--primary-text) 5%,transparent),transparent 70%);
+  --brand-header-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 16%,var(--border)),0 10px 24px -18px color-mix(in srgb,var(--primary) 55%,transparent);
+  --shadow-sm:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1);
+  --shadow-float:0 18px 40px -24px rgb(26 22 38 / .35),0 2px 6px -2px rgb(26 22 38 / .08);
+  --card-ring:color-mix(in srgb,var(--foreground) 5%,transparent);
+  --overlay:0 0 0;
+  /* marketing/src/styles/tokens.css (light) */
+  --pf-text-brand:rgb(147 54 234);--pf-on-aurora-muted:color-mix(in srgb,var(--muted-foreground) 72%,var(--foreground));--pf-base:247 245 251;
+  --aurora-blend:multiply;--aurora-opacity:.85;--pf-aurora-scrim:.5;
+  color-scheme:light;
+}
+.dark{
+  --background:#0C0912;--foreground:#F6F2FF;--card:#15121F;--popover:#1A1626;
+  --primary:oklch(0.432 0.232 292.759);--primary-foreground:oklch(0.969 0.016 293.756);
+  --secondary:#171226;--muted:#171226;--muted-foreground:#A79FBF;--border:#262233;--input:#262233;
+  --brand-decorative-strong:oklch(0.70 0.14 292.759);--primary-text:var(--brand-decorative-strong);
+  --brand-wash:color-mix(in oklab,var(--primary) 11%,var(--card));
+  --brand-selected-bg:color-mix(in oklab,var(--primary) 24%,var(--card));
+  --brand-selected-edge:color-mix(in oklab,var(--brand-decorative-strong) 55%,var(--card));
+  --brand-ring:var(--primary-text);--brand-accent:var(--primary-text);--brand-solid:var(--primary);--brand-solid-fg:var(--primary-foreground);
+  --brand-glow:radial-gradient(38% 160% at 100% 0%,color-mix(in oklab,var(--primary-text) 22%,transparent),transparent 72%),radial-gradient(30% 120% at 0% 100%,color-mix(in oklab,var(--primary-text) 9%,transparent),transparent 70%);
+  --brand-header-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 34%,var(--border));
+  --shadow-sm:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1);
+  --shadow-float:0 24px 48px -28px rgb(0 0 0 / .9),0 0 0 1px color-mix(in srgb,var(--foreground) 10%,transparent);
+  --card-ring:color-mix(in srgb,var(--foreground) 10%,transparent);
+  --overlay:255 255 255;
+  /* marketing/src/styles/tokens.css (dark) */
+  --pf-text-brand:rgb(192 132 252);--pf-on-aurora-muted:color-mix(in srgb,var(--muted-foreground) 72%,var(--foreground));--pf-base:12 9 18;
+  --aurora-blend:screen;--aurora-opacity:.9;--pf-aurora-scrim:.5;
+  color-scheme:dark;
+}
+:root{--font-sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+ul,ol{list-style:none}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+html{background:#F1EEF7}
+body{font-family:var(--font-sans);font-size:14px;line-height:1.5;color:#1A1626;-webkit-font-smoothing:antialiased}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--brand-ring,#7008E7);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- artboard chrome (outside the mocks) ---------- */
+.ab{width:1520px;padding:40px 40px 72px;display:flex;flex-direction:column;gap:48px}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) 600px;gap:40px;align-items:start}
+.intro .kicker{font:600 12px/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:#6B6480}
+.intro h1{margin-top:12px;font-size:34px;line-height:40px;font-weight:650;letter-spacing:-.03em;color:#1A1626}
+.intro .tradeoff{margin-top:12px;font-size:16px;line-height:26px;color:#1A1626;max-width:720px}
+.intro .shows{margin-top:16px;display:grid;gap:6px;font-size:14px;line-height:22px;color:#6B6480;max-width:720px}
+.intro .shows b{color:#1A1626;font-weight:600}
+.motion{margin-top:20px;display:flex;align-items:center;gap:12px;font-size:14px;color:#1A1626}
+.motion .seg2{display:inline-flex;gap:2px;padding:3px;border-radius:14px;background:#FFFFFF;box-shadow:inset 0 0 0 1px #E4DFF0}
+.motion button{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:none;font-size:14px;font-weight:500;color:#1A1626}
+.motion button[aria-pressed="true"]{background:#1A1626;color:#FFFFFF}
+.motion small{font-size:13px;color:#6B6480}
+.cost{padding:22px 24px;border-radius:18px;background:#FFFFFF;box-shadow:0 0 0 1px #E4DFF0}
+.cost h2{font:600 12px/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:#6B6480}
+.cost dl{margin-top:14px;display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px 16px}
+.cost dt{font-size:13px;line-height:20px;font-weight:600;color:#1A1626}
+.cost dd{font-size:13px;line-height:20px;color:#1A1626}
+.cost dd small{display:block;color:#6B6480;font-size:12px;line-height:18px}
+.frame{display:flex;flex-direction:column;gap:12px}
+.cap-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;font-size:15px;line-height:22px;font-weight:600;color:#1A1626}
+.cap-l span{font-size:14px;font-weight:400;color:#6B6480}
+.mock{border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px #E4DFF0,0 18px 40px -30px rgb(26 22 38 / .45);width:max-content}
+.phones{display:flex;gap:48px;align-items:flex-start}
+.phones .mock{border-radius:32px}
+
+/* ---------- page mock ---------- */
+.pg{position:relative;isolation:isolate;overflow:hidden;background:var(--background);color:var(--foreground);font-family:var(--font-sans)}
+.w1440{width:1440px}.w390{width:390px}
+.fx{position:absolute;left:0;right:0;top:0;z-index:0;pointer-events:none}
+.fx canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.fx-aurora{mix-blend-mode:var(--aurora-blend);opacity:var(--aurora-opacity);background:var(--still-d) 0 0 / 100% 100% no-repeat}
+.lt .fx-aurora{background-image:var(--still-l)}
+.w390 .fx-aurora{background-image:var(--still-dm)}
+.w390.lt .fx-aurora{background-image:var(--still-lm)}
+.fx-aurora canvas{opacity:0}
+.fx-aurora canvas.is-live{opacity:1}
+@media (prefers-reduced-motion:no-preference){.fx-aurora canvas{transition:opacity .8s ease}}
+.fx-rays{height:900px;-webkit-mask-image:linear-gradient(#000 var(--fa,40%),transparent var(--fb,90%));mask-image:linear-gradient(#000 var(--fa,40%),transparent var(--fb,90%))}
+.w390 .fx-rays{height:760px}
+/* Web Threads: the wrap fades the layer out before the results; inside, the threads keep full strength in a band
+   through the (opaque) search bar and at the outer sides, and 16 % behind the copy. Stops are set in px by the mount. */
+.fx-tw{-webkit-mask-image:linear-gradient(#000 var(--fa,70%),transparent var(--fb,90%));mask-image:linear-gradient(#000 var(--fa,70%),transparent var(--fb,90%))}
+.fx-tw .fx-threads{position:absolute;inset:0;--dim:rgb(0 0 0 / .16);--band:linear-gradient(var(--dim) var(--b0,40%),#000 var(--b1,46%),#000 var(--b2,54%),var(--dim) var(--b3,60%));-webkit-mask-image:var(--band),linear-gradient(to right,#000 8%,transparent 18%,transparent 82%,#000 92%);mask-image:var(--band),linear-gradient(to right,#000 8%,transparent 18%,transparent 82%,#000 92%)}
+.w390 .fx-tw .fx-threads{-webkit-mask-image:var(--band);mask-image:var(--band)}
+.ho.ctr .sb,.ho.ctr .prow{text-align:left}
+.pg>*:not(.fx){position:relative;z-index:1}
+
+/* header (marketing Header.astro, board mirror; S6, S8) */
+.sh{padding:16px 32px 0}
+.w390 .sh{padding:12px 20px 0}
+.cp{max-width:1216px;margin:0 auto;display:flex;align-items:center;gap:6px;min-height:60px;padding:8px 8px 8px 20px;border:1px solid color-mix(in srgb,var(--border) 85%,transparent);border-radius:18px;background:color-mix(in srgb,var(--card) 94%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);box-shadow:inset 0 1px 0 rgb(var(--overlay) / .04),0 10px 30px -24px rgb(var(--overlay) / .7)}
+.logo{display:inline-block;width:112px;height:28px;background:var(--logo-l) left center / contain no-repeat}
+.dark .logo{background-image:var(--logo-d)}
+.brand{display:inline-flex;align-items:center;min-height:40px;margin-right:20px}
+.nav{display:flex;align-items:center;gap:2px;margin-right:auto}
+.ni{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:0;border-radius:12px;background:none;font:500 15px/1 var(--font-sans);color:var(--muted-foreground);white-space:nowrap}
+.ni:hover{color:var(--foreground);background:rgb(var(--overlay) / .05)}
+.ni[aria-current="page"]{color:var(--foreground);background:rgb(var(--overlay) / .06);font-weight:600}
+.ni .i{width:14px;height:14px}
+.ib{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:color-mix(in srgb,var(--card) 40%,transparent);color:var(--muted-foreground)}
+.ib .i{width:18px;height:18px}
+.w390 .cp{padding:8px 8px 8px 16px}
+.w390 .brand{margin-right:auto}
+
+/* board column (board-frame.ts BOARD_MAIN: 1216 content, 32 px gutters, 88 px from the bar; 20 / 36 px on phones) */
+.bm{max-width:1280px;margin:0 auto;padding:88px 32px 24px;display:flex;flex-direction:column;gap:24px}
+.w390 .bm{padding:36px 20px 24px;gap:16px}
+
+/* hero A: today's card (JobsNavigationIsland) */
+.hc{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:40px;row-gap:24px;padding:28px 32px;border-radius:24px;background:var(--brand-glow),linear-gradient(135deg,var(--brand-selected-bg),var(--brand-wash));box-shadow:var(--brand-header-shadow)}
+.hc.aur{background:var(--brand-wash)}
+.hc .fx{inset:0 0 -150px 0;height:auto;z-index:-1}
+.eb{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.025em;text-transform:uppercase;color:var(--brand-accent)}
+.eb::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--brand-accent)}
+.hc h1{margin-top:4px;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.025em}
+.hc .sub{margin-top:2px;font-size:15px;line-height:24px;color:var(--muted-foreground)}
+.hc.aur .sub,.hc.aur .cnt span{color:var(--pf-on-aurora-muted)}
+.hc .cnt{display:grid;justify-items:end;gap:2px;text-align:right}
+.hc .cnt b{font-size:40px;line-height:44px;font-weight:600;letter-spacing:-.025em;color:var(--primary-text)}
+.hc .cnt span{font-size:13px;line-height:18px;color:var(--muted-foreground)}
+.w390 .hc{display:block;padding:16px;border-radius:22px}
+.w390 .hc h1{font-size:22px;line-height:28px}
+.w390 .hc .fx{inset:0 0 -120px 0}
+.pcnt{margin-top:2px;font-size:13px;line-height:18px;color:var(--muted-foreground)}
+.pcnt b{font-weight:600;color:var(--primary-text)}
+.hc.aur .pcnt{position:relative;isolation:isolate;color:var(--pf-on-aurora-muted)}
+
+/* hero B: open hero in the site's display style (PageHero.astro: eyebrow, .display h1, .lead) */
+.ho{display:flex;flex-direction:column;align-items:flex-start;padding-top:8px}
+.ho.ctr{align-items:center;text-align:center}
+.em{font:600 12px/1.4 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--pf-on-aurora-muted)}
+.disp{margin-top:24px;font-family:var(--font-sans);font-weight:650;letter-spacing:-.035em;font-size:64px;line-height:1;color:var(--foreground);text-wrap:balance}
+.hl{color:var(--pf-text-brand)}
+.lead{position:relative;isolation:isolate;margin-top:24px;max-width:54ch;font-size:18px;line-height:1.65;color:var(--pf-on-aurora-muted)}
+.scrim::before{content:"";position:absolute;z-index:-1;inset:-20px -40px;pointer-events:none;background:rgb(var(--pf-base) / var(--pf-aurora-scrim));-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent),linear-gradient(transparent,#000 20px,#000 calc(100% - 20px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent),linear-gradient(transparent,#000 20px,#000 calc(100% - 20px),transparent);mask-composite:intersect}
+.ho .sb{margin-top:40px;width:100%}
+.ho.ctr .sb{max-width:960px}
+.ocnt{position:relative;isolation:isolate;margin-top:16px;font-size:14px;color:var(--pf-on-aurora-muted)}
+.ocnt b{font-weight:600;color:var(--foreground)}
+.w390 .em{font-size:11px;letter-spacing:.22em}
+.w390 .disp{margin-top:16px;font-size:40px;line-height:.98}
+.w390 .lead{margin-top:16px;font-size:16px}
+.w390 .ho .sb{margin-top:24px}
+
+/* search (desktop bar, phone row) */
+.sb{display:flex;align-items:center;padding:6px;border-radius:22px;background:var(--card);box-shadow:var(--shadow-sm),0 0 0 1px var(--card-ring)}
+.hc .sb{grid-column:1 / -1;background:var(--background)}
+.lt .hc .sb{background:var(--card)}
+.sb.float{box-shadow:var(--shadow-float),0 0 0 1px var(--card-ring)}
+.sf{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;border-radius:18px;font-size:16px;color:var(--muted-foreground)}
+.sf .i{width:18px;height:18px;color:var(--brand-accent)}
+.sf input{all:unset;flex:1;min-width:0;color:var(--foreground)}
+.sf input::placeholder{color:var(--muted-foreground)}
+.sf.loc{flex:none;width:320px;border:0;background:none;text-align:left}
+.sf.loc .i:last-child{margin-left:auto;color:var(--muted-foreground);width:16px;height:16px}
+.vsep{width:1px;height:28px;background:var(--border);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:18px;font-size:14px;font-weight:500;border:1px solid transparent;background:transparent;white-space:nowrap;text-align:center}
+.btn-primary{background:var(--brand-solid);color:var(--brand-solid-fg)}
+.btn-outline{background:var(--background);border-color:var(--border)}
+.btn-ghost{color:var(--foreground)}
+.btn-ic{width:40px;padding:0}
+.sb .btn-primary{min-height:48px;padding:0 24px}
+.prow{display:flex;gap:8px;width:100%}
+.prow .sf{min-height:48px;padding:0 14px;border-radius:18px;background:var(--card);box-shadow:var(--shadow-sm),0 0 0 1px var(--card-ring)}
+.prow .btn{min-height:48px;border-radius:18px;padding:0 14px;background:var(--card);border-color:var(--border)}
+.prow .btn .i{color:var(--brand-accent)}
+
+/* filters (Catalog filters) */
+.tb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 -32px;padding:0 32px 14px;border-bottom:1px solid var(--border)}
+.w390 .tb{margin:0 -20px;padding:0 20px 14px}
+.seg{display:inline-flex;align-items:center;gap:2px;height:44px;padding:3px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--border)}
+.seg button{display:inline-flex;align-items:center;gap:6px;height:100%;padding:0 14px;border:0;border-radius:10px;background:none;font-size:14px;font-weight:500;color:color-mix(in srgb,var(--foreground) 80%,transparent)}
+.seg button .i{display:none;width:14px;height:14px}
+.seg button[aria-checked="true"]{background:var(--brand-solid);color:var(--brand-solid-fg);font-weight:600}
+.dark .seg button[aria-checked="true"]{box-shadow:0 0 0 1px var(--brand-selected-edge)}
+.seg button[aria-checked="true"] .i{display:block}
+.w390 .seg{display:flex;width:100%}
+.w390 .seg button{flex:1;justify-content:center;padding:0 6px}
+.gb{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:14px;border:1px solid var(--border);background:var(--card);font-size:14px;font-weight:500}
+.gb .i:first-child{color:var(--brand-accent)}
+.gb .i:last-child{width:14px;height:14px;color:var(--muted-foreground)}
+
+/* results */
+.rh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rh h2{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.02em}
+.sort{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:18px;border:0;background:color-mix(in srgb,var(--input) 50%,transparent);font-size:14px}
+.sort .k{color:var(--muted-foreground)}
+.pos{font-size:14px;color:var(--muted-foreground)}
+.pos b{color:var(--foreground);font-weight:600}
+.vlist{display:flex;flex-direction:column;gap:16px}
+.vc{background:var(--card);border-radius:18px;box-shadow:var(--shadow-sm),0 0 0 1px var(--card-ring);display:flex;flex-direction:column;gap:24px;padding-top:24px;overflow-wrap:anywhere;min-width:0}
+.vc-h{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:16px;row-gap:2px;padding:0 24px}
+.vc-logo{grid-row:1 / span 2;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;border:1px solid var(--border);background:var(--background);color:var(--primary-text);font-weight:600;font-size:15px}
+.vc-t{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.015em}
+.vc-co{grid-column:2;font-size:14px;color:var(--muted-foreground)}
+.vc-act{grid-column:3;grid-row:1}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:8px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;background:var(--secondary);color:var(--foreground)}
+.vc-b{padding:0 24px;display:flex;flex-direction:column;gap:20px;min-width:0}
+.vc-cond{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;font-size:14px}
+.vc-cond li{display:flex;align-items:center;gap:8px;min-width:0}
+.vc-cond .i{color:var(--muted-foreground)}
+.vc-ex{font-size:14px;line-height:1.625;color:var(--muted-foreground);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vc-sec{font-size:14px;color:var(--muted-foreground)}
+.vc-sk{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vc-sk>span:first-child{margin-right:4px;font-size:14px;color:var(--muted-foreground)}
+.vc-ben{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.625;color:var(--muted-foreground)}
+.vc-ben .i{margin-top:3px}
+.vc-ben a{color:var(--primary-text);text-decoration:underline;text-underline-offset:4px}
+.vc-f{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:24px;padding:24px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--muted) 40%,var(--card));border-radius:0 0 18px 18px}
+.vc-sal{display:flex;flex-direction:column;gap:4px;min-width:0}
+.vc-sal p:first-child{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.vc-sal .amt{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.vc-sal .cur,.vc-sal .cad{font-size:14px;color:var(--muted-foreground)}
+.vc-cta{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.vc-cta .bar{display:flex;align-items:center;gap:4px}
+.vc-cta .btn-primary{min-height:44px;padding:0 20px}
+.vc-scr{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted-foreground)}
+.w390 .vc-f{flex-direction:column;align-items:stretch;gap:20px}
+.w390 .vc-cta{align-items:stretch}
+.w390 .vc-cta .bar .btn-primary{flex:1}
+.w390 .vc-cond{gap:10px 16px}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;border-top:1px solid var(--border)}
+.pager .l{display:flex;align-items:center;gap:16px;font-size:14px;color:var(--muted-foreground)}
+.pager .r{display:flex;align-items:center;gap:4px}
+.pg-b{display:grid;place-items:center;min-width:40px;height:40px;padding:0 8px;border-radius:18px;border:1px solid var(--border);background:var(--background);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.pg-b.ghost{border-color:transparent;background:transparent}
+.pg-b[aria-current="page"]{background:var(--brand-solid);color:var(--brand-solid-fg);border-color:transparent}
+.pg-b[aria-disabled="true"]{opacity:.5}
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:56px 24px;border-radius:24px;background:var(--card);box-shadow:var(--shadow-sm),0 0 0 1px var(--card-ring)}
+.state .tile{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:var(--muted);color:var(--foreground)}
+.state h3{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+.state p{max-width:360px;font-size:14px;line-height:1.7;color:var(--muted-foreground)}
+.state .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.state .btn-outline{background:var(--card)}
+.w390 .state{padding:40px 20px}
+.w390 .state .acts{flex-direction:column;align-self:stretch;align-items:center}
+.w390 .state .btn{min-height:44px;width:100%;max-width:240px}
+
+/* footer (marketing Footer.astro, under the board) */
+.ft{margin-top:64px;border-top:1px solid var(--border);padding:64px 32px 40px}
+.ft-in{max-width:1216px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:40px}
+.ft-brand p{margin-top:16px;max-width:330px;font-size:15px;line-height:1.55;color:var(--muted-foreground)}
+.ft-h{font:700 11px/1 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--foreground)}
+.ft ul{margin-top:24px;display:grid;gap:14px}
+.ft li a{font-size:15px;color:var(--muted-foreground)}
+.ft li small{display:block;font-size:12px;color:var(--muted-foreground)}
+.ft-legal{max-width:1216px;margin:48px auto 0;padding-top:28px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:15px;color:var(--muted-foreground)}
+.ft-legal nav{display:flex;gap:20px}
+.ft-legal a{text-decoration:underline;text-underline-offset:3px}
+
+.pg{--logo-d:url(data:image/webp;base64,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);--logo-l:url(data:image/webp;base64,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)}
+
+</style></head>
+<body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-first" viewBox="0 0 24 24"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></symbol>
+<symbol id="i-last" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5M13 17l5-5-5-5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+<symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><path d="M12 12h.01M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M22 13a18.15 18.15 0 0 1-20 0"/><rect x="2" y="6" width="20" height="14" rx="2"/></symbol>
+<symbol id="i-case" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-listc" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+</svg><main class="ab">
+<header class="intro"><div><p class="kicker">Firma de la bolsa · 05 de 05</p><h1>Web Threads</h1><p class="tradeoff">Tu opción llamativa: hilos de luz al centro de la página que se cruzan justo en el buscador y reaccionan al ratón (el hilo más cercano se enciende; un clic en el fondo manda un pulso). Es la más memorable; a cambio pasa por detrás del texto, de la barra y del inicio de los resultados, es la más cara en GPU y en celular no hay ratón.</p>
+  <div class="shows"><p><b>Qué cambia:</b> hero centrado; Web Threads de React Bits con sus parámetros por defecto y solo los colores cambiados (#9336EA / #C89BFF con núcleo #F6F2FF; en claro #7B22C9 / #9336EA en <code>lightMode</code> con los ajustes claros del propio demo). El nudo de los hilos cae en el buscador.</p><p><b>Legibilidad:</b> con los valores por defecto los hilos cruzan el título y el texto (contraste 1:1 medido en el núcleo blanco). Aquí una máscara los deja a toda intensidad en la franja del buscador (opaco) y en los costados, al 16 % detrás del texto, y los apaga en la fila de filtros; el párrafo y el conteo llevan el velo local del sitio. Contraste medido: audit/contrast.json.</p></div><div class="motion"><span id="mo-l">Movimiento</span><div class="seg2" role="group" aria-labelledby="mo-l" data-motion-switch><button type="button" value="full" aria-pressed="true">Animado</button><button type="button" value="reduce" aria-pressed="false">Reducido</button></div><small>«Reducido» simula <code>prefers-reduced-motion: reduce</code>; también se respeta el ajuste del sistema.</small></div></div>
+  <aside class="cost" aria-labelledby="cost-h"><h2 id="cost-h">Por qué / costo</h2><dl><dt>JS</dt><dd>≈ 16,0 KB min · 6,4 KB gzip<small>WebThreads.jsx de React Bits, sin dependencias (WebGL2 directo). React ya está en la app.</small></dd><dt>GPU</dt><dd>Bucle de 6 hilos con sin/cos/pow por píxel, DPR ≤ 2, 60 fps continuo<small>Sin sondeo ni bajada de calidad. Medido aquí con SwiftShader (CPU, solo para comparar): 329.4 ms por cuadro a 1440x801; a 60 fps es ~80× el trabajo por segundo de la aurora de 01 y ~10× el de Side Rays. Para producción: DPR 1, 30 fps, sondeo como la aurora y fotograma fijo en celular.</small></dd><dt>Movimiento reducido</dt><dd>Un solo fotograma sin intro ni fase<small>En el artboard el ratón tampoco enciende hilos con «Reducido» (el original sí). El original deja un requestAnimationFrame vacío a 60 Hz aunque no dibuje: en producción hay que cortarlo.</small></dd><dt>Celular</dt><dd>Sin hover: solo la fase lenta; un toque en el fondo manda un pulso<small>Lo que la define (reaccionar al ratón) no existe en táctil; conviene fotograma fijo.</small></dd><dt>Presupuesto de color</dt><dd>Escalera violeta, sin el rosa del original<small>Es luz interactiva sobre el contenido: rompe «la aurora y el CTA mandan» (regla 8) y es un bucle (regla 7).</small></dd><dt>Caché CDN (S7)</dt><dd>Solo cliente<small>Sin cambio: el HTML de /vacantes sigue siendo igual para todos (sin cookie, cabecera ni sesión). Componente con next/dynamic ssr:false; la interacción es local al visitante.</small></dd></dl></aside></header>
+<section class="frame" aria-labelledby="a-cap"><p class="cap-l" id="a-cap">1440 · oscuro · con vacantes <span>Pie del sitio igual que hoy.</span></p><div class="mock"><div class="pg w1440 dark" data-theme="dark"><div class="fx fx-tw" aria-hidden="true"><div class="fx-threads" data-seed="0.6" data-props="{&quot;colors&quot;:[&quot;#9336EA&quot;,&quot;#C89BFF&quot;],&quot;coreColor&quot;:&quot;#F6F2FF&quot;}"></div></div><header class="sh"><div class="cp"><a class="brand" href="#" aria-label="PeopleFlow, ir al sitio"><span class="logo" role="img" aria-label="PeopleFlow"></span></a>
+    <nav class="nav" aria-label="Sitio"><a class="ni" href="#">Para empresas</a><button type="button" class="ni" aria-expanded="false">Busca empleo<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button><a class="ni" href="#" aria-current="page">Vacantes</a></nav>
+    <button type="button" class="ni" aria-expanded="false" aria-haspopup="menu">Ingresar<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+    <button type="button" class="ib" aria-label="Tema: según el sistema. Cambiar tema"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></button></div></header><div class="bm"><section class="ho ctr" aria-labelledby="a-h1">
+  <p class="em">Bolsa de trabajo</p>
+  <h1 class="disp" id="a-h1">Encuentra tu próximo <span class="hl">trabajo.</span></h1>
+  <p class="lead scrim">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+  <form class="sb float" role="search" aria-label="Buscar vacantes" onsubmit="return false">
+  <label class="sf" for="a-q"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span class="sr-only">Puesto o palabra clave</span><input id="a-q" placeholder="Puesto o palabra clave" autocomplete="off"></label>
+  <span class="vsep" aria-hidden="true"></span>
+  <button type="button" class="sf loc" aria-haspopup="listbox"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Estado o municipio<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+  <button type="submit" class="btn btn-primary"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-search"/></svg>Buscar</button></form>
+  <p class="ocnt scrim"><b class="num">128</b> vacantes con tu búsqueda</p></section><div class="tb" role="toolbar" aria-label="Filtros"><div class="seg" role="radiogroup" aria-label="Modalidad"><button type="button" role="radio" aria-checked="true" tabindex="0"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Todas</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Presencial</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Híbrido</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Remoto</button></div><span class="vsep" aria-hidden="true" style="margin:0 4px"></span>
+    <button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Ubicación<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button><button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-brief"/></svg>Condiciones<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+    <button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-cash"/></svg>Salario<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button><button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Tu perfil<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div><div class="rh"><h2>Vacantes disponibles</h2><button type="button" class="sort" aria-haspopup="listbox" aria-label="Ordenar: Recientes"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-sort"/></svg><span class="k">Ordenar:</span><b>Recientes</b><svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div>
+  <p class="pos num">Página 1 de 13 · 1–10 de 128</p>
+  <ul class="vlist" aria-label="Listado de vacantes"><li><article class="vc" aria-labelledby="a-nomina">
+  <div class="vc-h"><span class="vc-logo" aria-hidden="true">GA</span><h3 class="vc-t" id="a-nomina"><a href="#">Analista de Nómina</a></h3><p class="vc-co">Grupo Altavista</p><span class="vc-act"><span class="badge">Nueva</span></span></div>
+  <div class="vc-b"><ul class="vc-cond" aria-label="Condiciones principales"><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-globe"/></svg>Híbrido</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Cuauhtémoc, Ciudad de México</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Tiempo completo</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-users"/></svg>Menos de 10 postulantes</li></ul><p class="vc-ex">Nuestra Dirección de Capital Humano busca un(a) Analista de Nómina para el corporativo en la colonia Juárez. Calcularás nóminas quincenales y semanales de más de 300 colaboradores, determinarás cuotas IMSS e INFONAVIT y prepararás la dispersión bancaria cada periodo.</p><p class="vc-sec">Indefinido · Junior · Recursos humanos</p>
+    <div class="vc-sk" aria-label="Habilidades"><span>Habilidades</span><span class="badge">Nómina</span><span class="badge">IMSS</span><span class="badge">CONTPAQi</span><span class="badge">Excel avanzado</span></div>
+    <p class="vc-ben" aria-label="Beneficios"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-gift"/></svg><span>Seguro de gastos médicos · Horario flexible · Bono anual <a href="#">y 2 beneficios más</a></span></p></div>
+  <div class="vc-f"><div class="vc-sal"><p><span class="amt">$22,000 – $26,000</span> <span class="cur">MXN</span></p><p class="cad">Mensual · Bruto</p></div>
+    <div class="vc-cta"><div class="bar"><button type="button" class="btn btn-ghost btn-ic" aria-label="Guardar Analista de Nómina" aria-pressed="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></button><a class="btn btn-primary" href="#">Ver vacante<svg class="i " aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></div><p class="vc-scr"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-listc"/></svg>3 preguntas de filtro</p></div></div>
+</article></li><li><article class="vc" aria-labelledby="a-montacargas">
+  <div class="vc-h"><span class="vc-logo" aria-hidden="true">LN</span><h3 class="vc-t" id="a-montacargas"><a href="#">Operador(a) de Montacargas</a></h3><p class="vc-co">Logística Norteña del Golfo</p><span class="vc-act"><span class="badge">Nueva</span></span></div>
+  <div class="vc-b"><ul class="vc-cond" aria-label="Condiciones principales"><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-globe"/></svg>Presencial</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Apodaca, Nuevo León</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Tiempo completo</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-users"/></svg>Más de 10 postulantes</li></ul><p class="vc-ex">Centro de distribución en el parque industrial Stiva busca operador(a) de montacargas para el turno matutino. Moverás tarimas entre andenes y racks, llevarás el conteo cíclico en el escáner y cuidarás las rutas de seguridad del almacén.</p><p class="vc-sec">Indefinido · Junior · Logística y cadena de suministro</p>
+    <div class="vc-sk" aria-label="Habilidades"><span>Habilidades</span><span class="badge">Montacargas</span><span class="badge">Inventarios</span><span class="badge">Seguridad industrial</span></div>
+    <p class="vc-ben" aria-label="Beneficios"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-gift"/></svg><span>Vales de despensa · Fondo de ahorro · Comedor <a href="#">y 1 beneficios más</a></span></p></div>
+  <div class="vc-f"><div class="vc-sal"><p><span class="amt">$14,500 – $16,000</span> <span class="cur">MXN</span></p><p class="cad">Mensual · Bruto</p></div>
+    <div class="vc-cta"><div class="bar"><button type="button" class="btn btn-ghost btn-ic" aria-label="Guardar Operador(a) de Montacargas" aria-pressed="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></button><a class="btn btn-primary" href="#">Ver vacante<svg class="i " aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></div><p class="vc-scr"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-zap"/></svg>Postulación rápida</p></div></div>
+</article></li><li><article class="vc" aria-labelledby="a-frontend">
+  <div class="vc-h"><span class="vc-logo" aria-hidden="true">TP</span><h3 class="vc-t" id="a-frontend"><a href="#">Desarrollador(a) Frontend React</a></h3><p class="vc-co">Trust People Company</p></div>
+  <div class="vc-b"><ul class="vc-cond" aria-label="Condiciones principales"><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-globe"/></svg>Remoto</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Tiempo completo</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-users"/></svg>Más de 25 postulantes</li></ul><p class="vc-ex">Te sumarás al equipo de producto para construir el portal de candidatos con React y Next.js. Trabajarás en componentes accesibles, pruebas automatizadas y despliegues continuos desde cualquier estado de la república.</p><p class="vc-sec">Indefinido · Senior · Tecnología y sistemas</p>
+    <div class="vc-sk" aria-label="Habilidades"><span>Habilidades</span><span class="badge">React</span><span class="badge">TypeScript</span><span class="badge">Next.js</span><span class="badge">Testing Library</span><span class="badge">Accesibilidad</span><span class="badge">Git</span><span class="badge">+2</span></div>
+    <p class="vc-ben" aria-label="Beneficios"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-gift"/></svg><span>Seguro de gastos médicos · Equipo de cómputo · Horario flexible <a href="#">y 3 beneficios más</a></span></p></div>
+  <div class="vc-f"><div class="vc-sal"><p><span class="amt">$48,000 – $58,000</span> <span class="cur">MXN</span></p><p class="cad">Mensual · Bruto</p></div>
+    <div class="vc-cta"><div class="bar"><button type="button" class="btn btn-ghost btn-ic" aria-label="Guardar Desarrollador(a) Frontend React" aria-pressed="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></button><a class="btn btn-primary" href="#">Ver vacante<svg class="i " aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></div><p class="vc-scr"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-listc"/></svg>2 preguntas de filtro</p></div></div>
+</article></li></ul><nav class="pager" aria-label="Paginación de vacantes"><div class="l"><span class="num">Mostrando 1–10 de 128</span></div><div class="r"><a class="pg-b" href="#" aria-label="Primera página" aria-disabled="true"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-first"/></svg></a><a class="pg-b" href="#" aria-label="Página anterior" aria-disabled="true"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-left"/></svg></a><ul aria-label="Páginas" style="display:flex;gap:4px"><li><a class="pg-b ghost" href="#" aria-label="Página 1" aria-current="page">1</a></li><li><a class="pg-b ghost" href="#" aria-label="Página 2">2</a></li><li><a class="pg-b ghost" href="#" aria-label="Página 3">3</a></li><li class="pg-b ghost" aria-hidden="true">…</li><li><a class="pg-b ghost" href="#" aria-label="Página 13">13</a></li></ul><a class="pg-b" href="#" aria-label="Página siguiente"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-right"/></svg></a><a class="pg-b" href="#" aria-label="Última página"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-last"/></svg></a></div></nav></div><footer class="ft"><div class="ft-in"><div class="ft-brand"><span class="logo" role="img" aria-label="PeopleFlow"></span><p>De la vacante publicada en la bolsa al candidato contratado en tu pipeline — un solo ecosistema.</p></div>
+  <nav aria-label="Para empresas"><p class="ft-h">Para empresas</p><ul><li><a href="#">Bolsa de trabajo</a></li><li><a href="#">Pipeline</a></li><li><a href="#">Registrar empresa</a></li><li><a href="#">Ingresar como empresa</a></li><li><a href="#">Acceso a la base de talento</a><small>Para reclutadores</small></li></ul></nav>
+  <nav aria-label="Buscar empleo"><p class="ft-h">Buscar empleo</p><ul><li><a href="#">Cómo funciona</a><small>Con registro</small></li><li><a href="#">Vacantes</a></li><li><a href="#">Ingresar a mi perfil</a></li></ul></nav>
+  <nav aria-label="Talento PeopleFlow"><p class="ft-h">Talento PeopleFlow</p><ul><li><a href="#">Cómo funciona</a><small>Sin registro</small></li><li><a href="#">Subir mi CV</a></li></ul></nav></div>
+  <div class="ft-legal"><p>© 2026 PeopleFlow — Todos los derechos reservados.</p><nav aria-label="Legal"><a href="#">Aviso de privacidad</a><a href="#">Términos</a></nav></div></footer></div></div></section>
+<section class="frame" aria-labelledby="b-cap"><p class="cap-l" id="b-cap">1440 · claro · sin vacantes <span>Estado vacío con «Ir al inicio» y «Deja tu CV» (S6).</span></p><div class="mock"><div class="pg w1440 lt" data-theme="light"><div class="fx fx-tw" aria-hidden="true"><div class="fx-threads" data-seed="0.6" data-props="{&quot;colors&quot;:[&quot;#7B22C9&quot;,&quot;#9336EA&quot;],&quot;lightMode&quot;:true,&quot;glow&quot;:0.018,&quot;brightness&quot;:0.82,&quot;grain&quot;:0.015}"></div></div><header class="sh"><div class="cp"><a class="brand" href="#" aria-label="PeopleFlow, ir al sitio"><span class="logo" role="img" aria-label="PeopleFlow"></span></a>
+    <nav class="nav" aria-label="Sitio"><a class="ni" href="#">Para empresas</a><button type="button" class="ni" aria-expanded="false">Busca empleo<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button><a class="ni" href="#" aria-current="page">Vacantes</a></nav>
+    <button type="button" class="ni" aria-expanded="false" aria-haspopup="menu">Ingresar<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+    <button type="button" class="ib" aria-label="Tema: según el sistema. Cambiar tema"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></button></div></header><div class="bm"><section class="ho ctr" aria-labelledby="b-h1">
+  <p class="em">Bolsa de trabajo</p>
+  <h1 class="disp" id="b-h1">Encuentra tu próximo <span class="hl">trabajo.</span></h1>
+  <p class="lead scrim">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+  <form class="sb float" role="search" aria-label="Buscar vacantes" onsubmit="return false">
+  <label class="sf" for="b-q"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span class="sr-only">Puesto o palabra clave</span><input id="b-q" placeholder="Puesto o palabra clave" autocomplete="off"></label>
+  <span class="vsep" aria-hidden="true"></span>
+  <button type="button" class="sf loc" aria-haspopup="listbox"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Estado o municipio<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+  <button type="submit" class="btn btn-primary"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-search"/></svg>Buscar</button></form>
+  <p class="ocnt scrim"><b class="num">0</b> vacantes con tu búsqueda</p></section><div class="tb" role="toolbar" aria-label="Filtros"><div class="seg" role="radiogroup" aria-label="Modalidad"><button type="button" role="radio" aria-checked="true" tabindex="0"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Todas</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Presencial</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Híbrido</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Remoto</button></div><span class="vsep" aria-hidden="true" style="margin:0 4px"></span>
+    <button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Ubicación<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button><button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-brief"/></svg>Condiciones<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+    <button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-cash"/></svg>Salario<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button><button type="button" class="gb"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Tu perfil<svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div><div class="rh"><h2>Vacantes disponibles</h2></div><div class="state" role="region" aria-labelledby="b-empty"><span class="tile" aria-hidden="true"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-case"/></svg></span>
+  <h3 id="b-empty">Todavía no hay vacantes publicadas</h3>
+  <p>Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow.</p>
+  <div class="acts"><a class="btn btn-primary" href="#">Ir al inicio</a><a class="btn btn-outline" href="#">Deja tu CV</a></div></div></div><footer class="ft"><div class="ft-in"><div class="ft-brand"><span class="logo" role="img" aria-label="PeopleFlow"></span><p>De la vacante publicada en la bolsa al candidato contratado en tu pipeline — un solo ecosistema.</p></div>
+  <nav aria-label="Para empresas"><p class="ft-h">Para empresas</p><ul><li><a href="#">Bolsa de trabajo</a></li><li><a href="#">Pipeline</a></li><li><a href="#">Registrar empresa</a></li><li><a href="#">Ingresar como empresa</a></li><li><a href="#">Acceso a la base de talento</a><small>Para reclutadores</small></li></ul></nav>
+  <nav aria-label="Buscar empleo"><p class="ft-h">Buscar empleo</p><ul><li><a href="#">Cómo funciona</a><small>Con registro</small></li><li><a href="#">Vacantes</a></li><li><a href="#">Ingresar a mi perfil</a></li></ul></nav>
+  <nav aria-label="Talento PeopleFlow"><p class="ft-h">Talento PeopleFlow</p><ul><li><a href="#">Cómo funciona</a><small>Sin registro</small></li><li><a href="#">Subir mi CV</a></li></ul></nav></div>
+  <div class="ft-legal"><p>© 2026 PeopleFlow — Todos los derechos reservados.</p><nav aria-label="Legal"><a href="#">Aviso de privacidad</a><a href="#">Términos</a></nav></div></footer></div></div></section>
+<div class="phones"><section class="frame" aria-labelledby="c-cap"><p class="cap-l" id="c-cap">390 · oscuro · con vacantes <span>Pie omitido (igual que hoy).</span></p><div class="mock"><div class="pg w390 dark" data-theme="dark"><div class="fx fx-tw" aria-hidden="true"><div class="fx-threads" data-seed="0.6" data-props="{&quot;colors&quot;:[&quot;#9336EA&quot;,&quot;#C89BFF&quot;],&quot;coreColor&quot;:&quot;#F6F2FF&quot;}"></div></div><header class="sh"><div class="cp"><a class="brand" href="#" aria-label="PeopleFlow, ir al sitio"><span class="logo" role="img" aria-label="PeopleFlow"></span></a>
+    <button type="button" class="ib" aria-label="Tema: según el sistema. Cambiar tema"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></button>
+    <button type="button" class="ib" aria-label="Abrir menú" aria-expanded="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button></div></header><div class="bm"><section class="ho ctr" aria-labelledby="c-h1">
+  <p class="em">Bolsa de trabajo</p>
+  <h1 class="disp" id="c-h1">Encuentra tu próximo <span class="hl">trabajo.</span></h1>
+  <p class="lead scrim">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+  <div class="prow sb-p" role="search" aria-label="Buscar vacantes"><label class="sf" for="c-q"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span class="sr-only">Puesto o palabra clave</span><input id="c-q" placeholder="Puesto o palabra clave" autocomplete="off"></label><button type="button" class="btn"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg>Filtros</button></div>
+  <p class="ocnt scrim"><b class="num">128</b> vacantes con tu búsqueda</p></section><div class="tb"><div class="seg" role="radiogroup" aria-label="Modalidad"><button type="button" role="radio" aria-checked="true" tabindex="0"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Todas</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Presencial</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Híbrido</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Remoto</button></div></div><div class="rh"><h2>Vacantes disponibles</h2><button type="button" class="sort" aria-haspopup="listbox" aria-label="Ordenar: Recientes"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-sort"/></svg><b>Recientes</b><svg class="i " aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div>
+  <p class="pos"><b class="num">128</b> vacantes · página 1 de 13</p>
+  <ul class="vlist" aria-label="Listado de vacantes"><li><article class="vc" aria-labelledby="c-nomina">
+  <div class="vc-h"><span class="vc-logo" aria-hidden="true">GA</span><h3 class="vc-t" id="c-nomina"><a href="#">Analista de Nómina</a></h3><p class="vc-co">Grupo Altavista</p><span class="vc-act"><span class="badge">Nueva</span></span></div>
+  <div class="vc-b"><ul class="vc-cond" aria-label="Condiciones principales"><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-globe"/></svg>Híbrido</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Cuauhtémoc, Ciudad de México</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Tiempo completo</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-users"/></svg>Menos de 10 postulantes</li></ul><p class="vc-ex">Nuestra Dirección de Capital Humano busca un(a) Analista de Nómina para el corporativo en la colonia Juárez. Calcularás nóminas quincenales y semanales de más de 300 colaboradores, determinarás cuotas IMSS e INFONAVIT y prepararás la dispersión bancaria cada periodo.</p><p class="vc-sec">Indefinido · Junior · Recursos humanos</p>
+    <div class="vc-sk" aria-label="Habilidades"><span>Habilidades</span><span class="badge">Nómina</span><span class="badge">IMSS</span><span class="badge">CONTPAQi</span><span class="badge">Excel avanzado</span></div>
+    <p class="vc-ben" aria-label="Beneficios"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-gift"/></svg><span>Seguro de gastos médicos · Horario flexible · Bono anual <a href="#">y 2 beneficios más</a></span></p></div>
+  <div class="vc-f"><div class="vc-sal"><p><span class="amt">$22,000 – $26,000</span> <span class="cur">MXN</span></p><p class="cad">Mensual · Bruto</p></div>
+    <div class="vc-cta"><div class="bar"><button type="button" class="btn btn-ghost btn-ic" aria-label="Guardar Analista de Nómina" aria-pressed="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></button><a class="btn btn-primary" href="#">Ver vacante<svg class="i " aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></div><p class="vc-scr"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-listc"/></svg>3 preguntas de filtro</p></div></div>
+</article></li><li><article class="vc" aria-labelledby="c-montacargas">
+  <div class="vc-h"><span class="vc-logo" aria-hidden="true">LN</span><h3 class="vc-t" id="c-montacargas"><a href="#">Operador(a) de Montacargas</a></h3><p class="vc-co">Logística Norteña del Golfo</p><span class="vc-act"><span class="badge">Nueva</span></span></div>
+  <div class="vc-b"><ul class="vc-cond" aria-label="Condiciones principales"><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-globe"/></svg>Presencial</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>Apodaca, Nuevo León</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Tiempo completo</li><li><svg class="i " aria-hidden="true" focusable="false"><use href="#i-users"/></svg>Más de 10 postulantes</li></ul><p class="vc-ex">Centro de distribución en el parque industrial Stiva busca operador(a) de montacargas para el turno matutino. Moverás tarimas entre andenes y racks, llevarás el conteo cíclico en el escáner y cuidarás las rutas de seguridad del almacén.</p><p class="vc-sec">Indefinido · Junior · Logística y cadena de suministro</p>
+    <div class="vc-sk" aria-label="Habilidades"><span>Habilidades</span><span class="badge">Montacargas</span><span class="badge">Inventarios</span><span class="badge">Seguridad industrial</span></div>
+    <p class="vc-ben" aria-label="Beneficios"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-gift"/></svg><span>Vales de despensa · Fondo de ahorro · Comedor <a href="#">y 1 beneficios más</a></span></p></div>
+  <div class="vc-f"><div class="vc-sal"><p><span class="amt">$14,500 – $16,000</span> <span class="cur">MXN</span></p><p class="cad">Mensual · Bruto</p></div>
+    <div class="vc-cta"><div class="bar"><button type="button" class="btn btn-ghost btn-ic" aria-label="Guardar Operador(a) de Montacargas" aria-pressed="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></button><a class="btn btn-primary" href="#">Ver vacante<svg class="i " aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg></a></div><p class="vc-scr"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-zap"/></svg>Postulación rápida</p></div></div>
+</article></li></ul></div></div></div></section>
+<section class="frame" aria-labelledby="d-cap"><p class="cap-l" id="d-cap">390 · oscuro · sin vacantes</p><div class="mock"><div class="pg w390 dark" data-theme="dark"><div class="fx fx-tw" aria-hidden="true"><div class="fx-threads" data-seed="0.6" data-props="{&quot;colors&quot;:[&quot;#9336EA&quot;,&quot;#C89BFF&quot;],&quot;coreColor&quot;:&quot;#F6F2FF&quot;}"></div></div><header class="sh"><div class="cp"><a class="brand" href="#" aria-label="PeopleFlow, ir al sitio"><span class="logo" role="img" aria-label="PeopleFlow"></span></a>
+    <button type="button" class="ib" aria-label="Tema: según el sistema. Cambiar tema"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></button>
+    <button type="button" class="ib" aria-label="Abrir menú" aria-expanded="false"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button></div></header><div class="bm"><section class="ho ctr" aria-labelledby="d-h1">
+  <p class="em">Bolsa de trabajo</p>
+  <h1 class="disp" id="d-h1">Encuentra tu próximo <span class="hl">trabajo.</span></h1>
+  <p class="lead scrim">Busca por puesto y lugar; afina con los filtros de abajo.</p>
+  <div class="prow sb-p" role="search" aria-label="Buscar vacantes"><label class="sf" for="d-q"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span class="sr-only">Puesto o palabra clave</span><input id="d-q" placeholder="Puesto o palabra clave" autocomplete="off"></label><button type="button" class="btn"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg>Filtros</button></div>
+  <p class="ocnt scrim"><b class="num">0</b> vacantes con tu búsqueda</p></section><div class="tb"><div class="seg" role="radiogroup" aria-label="Modalidad"><button type="button" role="radio" aria-checked="true" tabindex="0"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Todas</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Presencial</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Híbrido</button><button type="button" role="radio" aria-checked="false" tabindex="-1"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Remoto</button></div></div><div class="rh"><h2>Vacantes disponibles</h2></div><div class="state" role="region" aria-labelledby="d-empty"><span class="tile" aria-hidden="true"><svg class="i " aria-hidden="true" focusable="false"><use href="#i-case"/></svg></span>
+  <h3 id="d-empty">Todavía no hay vacantes publicadas</h3>
+  <p>Las oportunidades aparecerán aquí cuando las empresas las publiquen. No hay ninguna disponible por ahora; puedes volver al inicio de PeopleFlow.</p>
+  <div class="acts"><a class="btn btn-primary" href="#">Ir al inicio</a><a class="btn btn-outline" href="#">Deja tu CV</a></div></div></div></div></div></section></div>
+</main><script>/* Shared runtime for the board-signature artboards: reduced-motion state (the OS setting, or the artboard's
+   «Movimiento» switch that simulates it), theme of a host, band alignment and instance registry. */
+window.PFX = (function () {
+  var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var forced = null;
+  var subs = [];
+  var api = {
+    instances: [],
+    reduced: function () { return forced === null ? mq.matches : forced; },
+    force: function (value) { forced = value; subs.forEach(function (f) { f(); }); },
+    onMotion: function (f) { subs.push(f); },
+    themeOf: function (el) {
+      var t = el.closest('[data-theme]');
+      return t && t.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    },
+    /* Places an effect host (absolute child of the page mock) so its vertical centre sits on `target`'s centre,
+       from `top` (px from the page mock's top). Artboard layout helper; in product this is CSS. */
+    centreOn: function (host, target, top) {
+      var page = host.offsetParent;
+      if (!page || !target) return;
+      var pr = page.getBoundingClientRect();
+      var tr = target.getBoundingClientRect();
+      var centre = tr.top + tr.height / 2 - pr.top;
+      host.style.top = top + 'px';
+      host.style.height = Math.max(0, 2 * (centre - top)) + 'px';
+    },
+    /* Mounts `factory(host)` on every `selector`, re-mounting when the motion preference flips. */
+    mountAll: function (selector, factory) {
+      document.querySelectorAll(selector).forEach(function (host) {
+        var inst = null;
+        var start = function () {
+          if (inst) inst.destroy();
+          inst = factory(host);
+          inst.host = host;
+          var i = api.instances.indexOf(entry);
+          if (i < 0) api.instances.push(entry);
+        };
+        var entry = { host: host, get: function () { return inst; } };
+        start();
+        api.onMotion(start);
+      });
+    }
+  };
+  if (mq.addEventListener) mq.addEventListener('change', function () { subs.forEach(function (f) { f(); }); });
+  return api;
+})();
+
+/* Artboard «Movimiento» switch: Animado / Reducido (simulates prefers-reduced-motion: reduce). */
+document.querySelectorAll('[data-motion-switch]').forEach(function (group) {
+  var buttons = group.querySelectorAll('button');
+  var sync = function () {
+    var reduced = PFX.reduced();
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String((b.value === 'reduce') === reduced)); });
+  };
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { PFX.force(b.value === 'reduce'); });
+  });
+  PFX.onMotion(sync);
+  sync();
+});
+</script><script>/* Web Threads: plain-JS port of React Bits «WebThreads» (github.com/DavidHDev/react-bits,
+   src/content/Backgrounds/WebThreads/WebThreads.jsx, MIT + Commons Clause; © David Haz). Shader, settings mapping,
+   intro, focus (nearest thread lights up), click surges, quiet-frame rule and DPR unchanged; only the React wrapper is
+   replaced by a mount function. Props come from the host's data-props (JSON); defaults are the component's. */
+(function () {
+  var MAX_THREADS = 24, MAX_COLORS = 6, MAX_SURGES = 3, SURGE_SECONDS = 1.6, SURGE_STAGGER = 0.05, STROKE_SECONDS = 1.25;
+  var TAU = Math.PI * 2;
+  var VERTEX = `#version 300 es
+in vec2 aPosition;
+void main() {
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}`;
+  var FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 uResolution;
+uniform float uPhase;
+uniform float uClock;
+uniform int uCount;
+uniform float uFrequency;
+uniform float uSpread;
+uniform float uTaper;
+uniform float uPosition;
+uniform float uPinch;
+uniform float uNodes;
+uniform vec2 uAngle;
+uniform float uGlow;
+uniform float uFalloff;
+uniform float uThickness;
+uniform float uBrightness;
+uniform float uOpacity;
+uniform float uMirror;
+uniform float uShimmer;
+uniform float uDepth;
+uniform float uPulses;
+uniform float uFade;
+uniform float uGrain;
+uniform vec3 uColors[${MAX_COLORS}];
+uniform int uColorCount;
+uniform vec3 uCore;
+uniform vec3 uBackground;
+uniform float uOpaque;
+uniform float uLight;
+uniform vec4 uIntro;
+uniform float uFocus[${MAX_THREADS}];
+uniform vec2 uFocusState;
+uniform vec4 uSurges[${MAX_SURGES}];
+out vec4 outColor;
+
+const float PI = 3.14159265;
+const float TAU = 6.28318530;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float easeInOut(float t) {
+  return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) * 0.5;
+}
+
+vec3 palette(float t) {
+  if (uColorCount <= 1) return uColors[0];
+  float scaled = clamp(t, 0.0, 1.0) * float(uColorCount - 1);
+  int index = int(min(floor(scaled), float(uColorCount - 2)));
+  return mix(uColors[index], uColors[index + 1], scaled - float(index));
+}
+
+vec2 envelope(float x) {
+  float dx = x - uPinch;
+  if (uNodes <= 1.0) return vec2(uSpread * abs(dx), uSpread * sign(dx));
+  float k = PI * uNodes;
+  float c = cos(k * (dx + 0.5));
+  return vec2(uSpread * 0.5 * abs(c), -uSpread * 0.5 * k * sin(k * (dx + 0.5)) * sign(c));
+}
+
+vec2 space(vec2 p, float aspect) {
+  vec2 q = (p - 0.5) * vec2(aspect, 1.0);
+  q = vec2(q.x * uAngle.x + q.y * uAngle.y, -q.x * uAngle.y + q.y * uAngle.x);
+  return vec2(q.x / aspect + 0.5, q.y + 0.5);
+}
+
+float hubAt(float x) {
+  if (uNodes <= 1.0) return uPinch;
+  float spacing = 1.0 / uNodes;
+  return uPinch - 0.5 + (floor((x - uPinch + 0.5) / spacing) + 0.5) * spacing;
+}
+
+vec3 thread(float x, float i, float n) {
+  float lane = uNodes <= 1.0 ? x - uPinch : (x - uPinch + 0.5) * uNodes - 0.5;
+  float side = uMirror > 0.5 ? (mod(floor(lane), 2.0) < 0.5 ? -1.0 : 1.0) : 1.0;
+  vec2 env = envelope(x);
+  float amp = 1.0 + i * uTaper;
+  float shimmer = uShimmer > 0.5 ? sin(uClock * 1.7 + i * 1.3) * 0.35 : 0.0;
+  float angle = x * uFrequency + (uPhase + i * TAU / max(n, 1.0)) * side + shimmer;
+  float wave = sin(angle);
+  float y = uPosition - env.x * amp * wave;
+  float slope = -(env.y * amp * wave + env.x * amp * cos(angle) * uFrequency);
+  return vec3(y, slope, angle);
+}
+
+void main() {
+  vec2 p = gl_FragCoord.xy / uResolution;
+  float aspect = uResolution.x / uResolution.y;
+  vec2 s = space(p, aspect);
+  float x = s.x;
+  float y = s.y;
+  float n = float(uCount);
+  float pixel = 1.0 / uResolution.y;
+  float hub = hubAt(x);
+  float presence = uFocusState.x;
+  float settle = uFocusState.y;
+
+  vec3 color = vec3(0.0);
+  float energy = 0.0;
+  float ink = 0.0;
+  vec3 inkColor = vec3(0.0);
+
+  for (int idx = 0; idx < ${MAX_THREADS}; idx++) {
+    if (idx >= uCount) break;
+    float i = float(idx);
+    float ci = n > 1.0 ? i / (n - 1.0) : 0.0;
+
+    float head = 2.0;
+    float bead = 0.0;
+    float born = 1.0;
+    if (uIntro.w > 0.5) {
+      float progress = clamp((uIntro.x - i * uIntro.y) / uIntro.z, 0.0, 1.0);
+      head = mix(-0.06, 1.06, easeInOut(progress));
+      bead = sin(PI * progress);
+      born = progress > 0.0 ? smoothstep(-0.05, 0.03, head) : 0.0;
+    }
+    if (born <= 0.0) continue;
+
+    bool tip = x > head;
+    vec3 lead = bead > 0.0 || tip ? thread(head, i, n) : vec3(0.0);
+    vec3 t = tip ? lead : thread(x, i, n);
+
+    float focus = uFocus[idx];
+    float spot = tip ? head : x;
+    float twist = uDepth * smoothstep(0.0, 0.07, abs(spot - hubAt(spot)));
+    float depth = 0.5 + 0.5 * cos(t.z);
+    float front = mix(1.0, 0.3 + 0.7 * depth, twist);
+    float width = uThickness * mix(1.0, 0.55 + 0.7 * depth, twist) * (1.0 + 0.3 * focus * presence);
+
+    float d;
+    if (tip) {
+      float back = head - 0.02;
+      vec2 a = vec2(back * aspect, thread(back, i, n).x);
+      vec2 b = vec2(head * aspect, lead.x);
+      vec2 pa = vec2(x * aspect, y) - a;
+      vec2 ba = b - a;
+      d = length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0));
+    } else {
+      float bend = t.y * smoothstep(0.0, 0.04, abs(x - hub));
+      d = abs(y - t.x) / sqrt(1.0 + bend * bend / (aspect * aspect));
+    }
+    float g = uGlow / pow(max(d / width, pixel * 0.35), uFalloff) * front * born;
+    float onLine = exp(-d / (width * 0.012));
+
+    if (bead > 0.0) {
+      vec2 near = vec2((x - head) * aspect, y - lead.x);
+      g *= 1.0 + bead * 1.6 * exp(-dot(near, near) / 0.0025);
+    }
+
+    float light = 0.0;
+    for (int k = 0; k < ${MAX_SURGES}; k++) {
+      vec4 surge = uSurges[k];
+      if (surge.w <= 0.0) continue;
+      float progress = clamp((surge.y - i * ${SURGE_STAGGER.toFixed(3)}) / ${SURGE_SECONDS.toFixed(2)}, 0.0, 1.0);
+      if (progress <= 0.0 || progress >= 1.0) continue;
+      float lead = mix(surge.x, surge.z > 0.0 ? 1.12 : -0.12, easeInOut(progress));
+      float along = (x - lead) * surge.z * aspect;
+      float trail = along < 0.0 ? exp(along / 0.24) : exp(-along * along / 0.0009);
+      light += trail * sin(PI * progress);
+    }
+    g *= 1.0 + light * (0.12 + 2.8 * onLine);
+
+    if (uPulses > 0.0) {
+      float travel = abs(x - hub);
+      float pulse = pow(0.5 + 0.5 * sin(travel * 16.0 + uClock * 2.2 + i * 1.9), 24.0);
+      g *= 1.0 + uPulses * 5.0 * pulse * onLine;
+    }
+
+    float sheen = pow(0.5 + 0.5 * sin(abs(x - hub) * 11.0 + uClock * 1.4), 10.0);
+    float lift = focus * presence;
+    g *= (1.0 - settle * (1.0 - focus)) * (1.0 + lift * (0.9 + 1.4 * sheen * onLine));
+
+    vec3 tint = mix(palette(ci), uCore, 0.3 * lift);
+    color += g * tint;
+    energy += g;
+    float stroke = smoothstep(0.45, 1.3, g);
+    inkColor += tint * stroke;
+    ink += stroke;
+  }
+
+  float fade = 1.0;
+  if (uFade > 0.0) {
+    float edge = min(x, 1.0 - x);
+    float f = clamp(edge / max(uFade * 0.5, 0.001), 0.0, 1.0);
+    fade = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  }
+  float core = smoothstep(0.5, 2.2, energy);
+  color = mix(color, uCore * energy, core * 0.5);
+  color *= uBrightness * fade;
+  float alpha = clamp(energy * fade, 0.0, 1.0) * uOpacity;
+  float grain = (hash(gl_FragCoord.xy + fract(uClock) * 97.0) - 0.5) * uGrain;
+
+  if (uLight < 0.5) {
+    vec3 rgb = max(color * alpha * (1.0 + grain * 2.0), 0.0);
+    if (uOpaque > 0.5) {
+      outColor = vec4(min(uBackground * (1.0 - alpha) + rgb, 1.0), 1.0);
+    } else {
+      outColor = vec4(rgb, alpha);
+    }
+  } else {
+    ink *= fade;
+    vec3 hue = ink > 0.0001 ? inkColor / ink : palette(0.5);
+    float body = clamp(ink, 0.0, 1.0);
+    float haze = clamp(1.0 - exp(-energy * fade * 0.3), 0.0, 1.0) * 0.12;
+    float focal = smoothstep(2.0, 9.0, energy * fade) * 0.25;
+    float cover = clamp((body * 0.9 + (haze + focal) * (1.0 - body)) * (1.0 + grain * 2.0), 0.0, 0.95) * uOpacity;
+    vec3 stroke = hue;
+    if (uOpaque > 0.5) {
+      outColor = vec4(mix(uBackground, stroke, cover), 1.0);
+    } else {
+      outColor = vec4(stroke * cover, cover);
+    }
+  }
+}`;
+
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  var mod = function (v, b) { return ((v % b) + b) % b; };
+  var probe = null;
+  var parseColor = function (value, fallback) {
+    if (value === 'transparent') return null;
+    if (!probe) probe = document.createElement('canvas').getContext('2d');
+    if (!probe) return fallback;
+    probe.fillStyle = '#000000';
+    probe.fillStyle = value;
+    var text = probe.fillStyle;
+    if (text.charAt(0) === '#') { var h = parseInt(text.slice(1), 16); return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
+    var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(text);
+    if (!m) return fallback;
+    if (m[4] !== undefined && Number(m[4]) === 0) return null;
+    return [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
+  };
+  var staggerFor = function (count) { return Math.min(0.12, 0.9 / Math.max(count - 1, 1)); };
+  var toThreadSpace = function (point, aspect, angle) {
+    var qx = (point[0] - 0.5) * aspect, qy = 0.5 - point[1], c = Math.cos(angle), sn = Math.sin(angle);
+    return [(qx * c + qy * sn) / aspect + 0.5, -qx * sn + qy * c + 0.5];
+  };
+  var threadY = function (s, x, index, phase, clock) {
+    var lane = s.nodes <= 1 ? x - s.pinch : (x - s.pinch + 0.5) * s.nodes - 0.5;
+    var side = s.mirror ? (mod(Math.floor(lane), 2) < 0.5 ? -1 : 1) : 1;
+    var dx = x - s.pinch;
+    var env = s.nodes <= 1 ? s.spread * Math.abs(dx) : s.spread * 0.5 * Math.abs(Math.cos(Math.PI * s.nodes * (dx + 0.5)));
+    var shimmer = s.shimmer ? Math.sin(clock * 1.7 + index * 1.3) * 0.35 : 0;
+    var angle = x * s.frequency + (phase + (index * TAU) / Math.max(s.count, 1)) * side + shimmer;
+    return s.position - env * (1 + index * s.taper) * Math.sin(angle);
+  };
+  var compile = function (gl, type, src) {
+    var sh = gl.createShader(type); if (!sh) return null;
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
+    return sh;
+  };
+
+  window.PFXWebThreads = function (host) {
+    var p = Object.assign({
+      colors: ['#5227FF', '#FF9FFC'], coreColor: '#FFFFFF', backgroundColor: 'transparent', lightMode: false, threadCount: 6,
+      speed: 0.2, frequency: 5, spread: 0.18, taper: 1, position: 0.5, pinch: 0.5, nodes: 1, angle: 0, glow: 0.02,
+      falloff: 0.6, thickness: 1.1, brightness: 0.6, opacity: 1, depth: 0, pulses: 0, mirror: true, shimmer: false, fade: 0,
+      grain: 0.05, intro: true, mouseInteraction: true, mouseStrength: 0.5, pulseOnClick: true, paused: false, dpr: 2
+    }, JSON.parse(host.dataset.props || '{}'));
+    var palette = p.colors.slice(0, MAX_COLORS).map(function (v) { return parseColor(v, [1, 1, 1]) || [1, 1, 1]; });
+    var s = {
+      palette: palette.length ? palette : [[1, 1, 1]], core: parseColor(p.coreColor, [1, 1, 1]) || [1, 1, 1],
+      paper: parseColor(p.backgroundColor, null), lightMode: p.lightMode, count: clamp(Math.round(p.threadCount), 1, MAX_THREADS),
+      speed: p.speed, frequency: p.frequency, spread: p.spread, taper: p.taper, position: p.position, pinch: p.pinch,
+      nodes: clamp(Math.round(p.nodes), 1, 6), angle: (p.angle * Math.PI) / 180, glow: Math.max(0, p.glow),
+      falloff: Math.max(0.05, p.falloff), thickness: Math.max(0.05, p.thickness), brightness: Math.max(0, p.brightness),
+      opacity: clamp(p.opacity, 0, 1), depth: clamp(p.depth, 0, 1), pulses: Math.max(0, p.pulses), mirror: p.mirror,
+      shimmer: p.shimmer, fade: clamp(p.fade, 0, 1), grain: typeof p.grain === 'number' ? Math.max(0, p.grain) : p.grain ? 0.05 : 0,
+      intro: p.intro, mouseInteraction: p.mouseInteraction, mouseStrength: clamp(p.mouseStrength, 0, 1),
+      pulseOnClick: p.pulseOnClick, paused: p.paused, dpr: Math.max(0.5, p.dpr)
+    };
+    var api = { kind: 'web-threads', bench: function () { return null; }, destroy: function () {} };
+    var canvas = document.createElement('canvas');
+    canvas.className = 'web-threads-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    host.appendChild(canvas);
+    var gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    if (!gl) { canvas.remove(); host.dataset.state = 'off (sin WebGL2)'; return api; }
+    var vertex = compile(gl, gl.VERTEX_SHADER, VERTEX), fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT), program = gl.createProgram();
+    if (!vertex || !fragment || !program) { canvas.remove(); host.dataset.state = 'off (shader)'; return api; }
+    gl.attachShader(program, vertex); gl.attachShader(program, fragment);
+    gl.bindAttribLocation(program, 0, 'aPosition');
+    gl.linkProgram(program);
+    gl.deleteShader(vertex); gl.deleteShader(fragment);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl.deleteProgram(program); canvas.remove(); host.dataset.state = 'off (link)'; return api; }
+    var u = {};
+    ['uResolution', 'uPhase', 'uClock', 'uCount', 'uFrequency', 'uSpread', 'uTaper', 'uPosition', 'uPinch', 'uNodes', 'uAngle',
+      'uGlow', 'uFalloff', 'uThickness', 'uBrightness', 'uOpacity', 'uMirror', 'uShimmer', 'uDepth', 'uPulses', 'uFade', 'uGrain',
+      'uColors', 'uColorCount', 'uCore', 'uBackground', 'uOpaque', 'uLight', 'uIntro', 'uFocus', 'uFocusState', 'uSurges'
+    ].forEach(function (n) { u[n] = gl.getUniformLocation(program, n); });
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.useProgram(program);
+
+    var colorData = new Float32Array(MAX_COLORS * 3), surgeData = new Float32Array(MAX_SURGES * 4), focus = new Float32Array(MAX_THREADS);
+    var st = { width: 1, height: 1, phase: Number(host.dataset.seed || 0), clock: 0, last: 0, raf: 0, visible: false, introAt: -1, pointer: [0.5, 0.5], inside: false, presence: 0, settle: 0, target: -1, surges: [], quiet: 0, seen: false };
+    var reducedNow = function () { return PFX.reduced(); };
+    host.dataset.state = reducedNow() ? 'static (movimiento reducido)' : 'live';
+
+    var resize = function () {
+      var ratio = Math.min(window.devicePixelRatio || 1, s.dpr);
+      var width = Math.max(1, Math.round(host.clientWidth * ratio)), height = Math.max(1, Math.round(host.clientHeight * ratio));
+      if (width === st.width && height === st.height) return;
+      st.quiet = 0; st.width = width; st.height = height; canvas.width = width; canvas.height = height;
+    };
+    var introLength = function () { return (s.count - 1) * staggerFor(s.count) + STROKE_SECONDS; };
+    var updateFocus = function (dt, reduced) {
+      var wanted = s.mouseInteraction && st.inside;
+      if (wanted) {
+        var aspect = st.width / Math.max(st.height, 1);
+        var c = toThreadSpace(st.pointer, aspect, s.angle);
+        var best = -1, bestDistance = Infinity;
+        for (var i = 0; i < s.count; i++) {
+          var dist = Math.abs(threadY(s, c[0], i, st.phase, reduced ? 0 : st.clock) - c[1]);
+          var reach = i === st.target ? 0.11 : 0.085;
+          if (dist < reach && dist < bestDistance) { best = i; bestDistance = dist; }
+        }
+        st.target = best;
+      } else st.target = -1;
+      var ease = 1 - Math.exp(-dt / 0.22), strongest = 0;
+      for (var j = 0; j < MAX_THREADS; j++) { focus[j] += ((j === st.target ? 1 : 0) - focus[j]) * ease; strongest = Math.max(strongest, focus[j]); }
+      st.presence += ((wanted ? 1 : 0) - st.presence) * (1 - Math.exp(-dt / 0.3));
+      var settleGoal = s.mouseStrength * 0.65 * strongest * st.presence;
+      st.settle += (settleGoal - st.settle) * (1 - Math.exp(-dt / 0.3));
+      return strongest > 0.002 || st.presence > 0.002 || st.settle > 0.002;
+    };
+    var render = function (reduced) {
+      var introClock = st.introAt < 0 ? 0 : st.clock - st.introAt;
+      var introRunning = s.intro && !reduced && introClock < introLength();
+      gl.viewport(0, 0, st.width, st.height);
+      gl.uniform2f(u.uResolution, st.width, st.height);
+      gl.uniform1f(u.uPhase, st.phase);
+      gl.uniform1f(u.uClock, reduced ? 0 : st.clock);
+      gl.uniform1i(u.uCount, s.count);
+      gl.uniform1f(u.uFrequency, s.frequency);
+      gl.uniform1f(u.uSpread, s.spread);
+      gl.uniform1f(u.uTaper, s.taper);
+      gl.uniform1f(u.uPosition, s.position);
+      gl.uniform1f(u.uPinch, s.pinch);
+      gl.uniform1f(u.uNodes, s.nodes);
+      gl.uniform2f(u.uAngle, Math.cos(s.angle), Math.sin(s.angle));
+      gl.uniform1f(u.uGlow, s.glow * Math.sqrt(6 / Math.max(s.count, 6)));
+      gl.uniform1f(u.uFalloff, s.falloff);
+      gl.uniform1f(u.uThickness, s.thickness);
+      gl.uniform1f(u.uBrightness, s.brightness);
+      gl.uniform1f(u.uOpacity, s.opacity);
+      gl.uniform1f(u.uMirror, s.mirror ? 1 : 0);
+      gl.uniform1f(u.uShimmer, s.shimmer && !reduced ? 1 : 0);
+      gl.uniform1f(u.uDepth, s.depth);
+      gl.uniform1f(u.uPulses, s.pulses);
+      gl.uniform1f(u.uFade, s.fade);
+      gl.uniform1f(u.uGrain, s.grain);
+      colorData.fill(0);
+      s.palette.slice(0, MAX_COLORS).forEach(function (rgb, i) { colorData.set(rgb, i * 3); });
+      gl.uniform3fv(u.uColors, colorData);
+      gl.uniform1i(u.uColorCount, Math.min(s.palette.length, MAX_COLORS));
+      gl.uniform3f(u.uCore, s.core[0], s.core[1], s.core[2]);
+      var paper = s.paper || [0, 0, 0];
+      gl.uniform3f(u.uBackground, paper[0], paper[1], paper[2]);
+      gl.uniform1f(u.uOpaque, s.paper ? 1 : 0);
+      gl.uniform1f(u.uLight, s.lightMode ? 1 : 0);
+      gl.uniform4f(u.uIntro, introClock, staggerFor(s.count), STROKE_SECONDS, introRunning ? 1 : 0);
+      gl.uniform1fv(u.uFocus, focus);
+      gl.uniform2f(u.uFocusState, st.presence * (0.4 + 0.6 * s.mouseStrength), st.settle);
+      surgeData.fill(0);
+      st.surges.slice(-MAX_SURGES).forEach(function (sg, i) { surgeData.set([sg.x, st.clock - sg.at, sg.direction, 1], i * 4); });
+      gl.uniform4fv(u.uSurges, surgeData);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    var tick = function (now) {
+      st.raf = requestAnimationFrame(tick);
+      if (!st.visible || document.hidden) { st.last = now; return; }
+      var dt = st.last ? Math.min((now - st.last) / 1000, 0.1) : 1 / 60;
+      st.last = now;
+      var reduced = reducedNow();
+      st.clock += dt;
+      if (st.introAt < 0) st.introAt = st.clock;
+      if (!s.paused && !reduced) st.phase += dt * s.speed;
+      var focusing = updateFocus(dt, reduced);
+      st.surges = st.surges.filter(function (sg) { return st.clock - sg.at < SURGE_SECONDS + (s.count - 1) * SURGE_STAGGER; });
+      var still = s.paused || reduced;
+      var transient = st.surges.length > 0 || (s.intro && !reduced && st.clock - st.introAt < introLength()) || focusing;
+      if (!st.seen || transient || !still) st.quiet = 0; else st.quiet += 1;
+      st.seen = true;
+      if (st.quiet > 3) return;
+      resize();
+      render(reduced);
+    };
+    var local = function (e) {
+      var r = host.getBoundingClientRect();
+      return { x: (e.clientX - r.left) / Math.max(r.width, 1), y: (e.clientY - r.top) / Math.max(r.height, 1), inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
+    };
+    /* Artboard change: with reduced motion the pointer does not light threads (the original keeps that fade). */
+    var onMove = function (e) { if (reducedNow()) { st.inside = false; return; } var pt = local(e); st.inside = pt.inside; if (pt.inside) st.pointer = [pt.x, pt.y]; };
+    var onLeave = function () { st.inside = false; };
+    var onDown = function (e) {
+      if (!s.pulseOnClick || e.button !== 0 || reducedNow()) return;
+      if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select, label, [role="button"]')) return;
+      var pt = local(e);
+      if (!pt.inside) return;
+      var aspect = st.width / Math.max(st.height, 1);
+      var x = toThreadSpace([pt.x, pt.y], aspect, s.angle)[0];
+      st.surges.push({ x: x, direction: x <= s.pinch ? 1 : -1, at: st.clock });
+      if (st.surges.length > MAX_SURGES) st.surges.shift();
+    };
+    var io = new IntersectionObserver(function (entries) { st.visible = entries.some(function (x) { return x.isIntersecting; }); });
+    io.observe(host);
+    var ro = new ResizeObserver(function () { st.quiet = 0; });
+    ro.observe(host);
+    resize();
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown);
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    st.raf = requestAnimationFrame(tick);
+
+    api.bench = function (n) {
+      var px = new Uint8Array(4), xs = [];
+      resize();
+      for (var i = 0; i < (n || 12); i++) { var t0 = performance.now(); render(false); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); xs.push(performance.now() - t0); }
+      xs = xs.slice(1).sort(function (a, b) { return a - b; });
+      return { ms: Math.round(xs[xs.length >> 1] * 100) / 100, buffer: canvas.width + 'x' + canvas.height };
+    };
+    api.destroy = function () {
+      cancelAnimationFrame(st.raf);
+      io.disconnect(); ro.disconnect();
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      gl.deleteProgram(program); gl.deleteBuffer(buffer); gl.deleteVertexArray(vao);
+      var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+      canvas.remove();
+    };
+    return api;
+  };
+})();
+</script><script>PFX.mountAll('.fx-threads',function(h){var w=h.parentNode,pg=w.parentNode,sb=pg.querySelector('.sb,.sb-p'),tb=pg.querySelector('.tb');PFX.centreOn(w,sb,0);var t=w.getBoundingClientRect().top,s=sb.getBoundingClientRect(),b=tb.getBoundingClientRect();w.style.setProperty('--fa',(b.top-t)+'px');w.style.setProperty('--fb',(b.bottom+12-t)+'px');var ld=pg.querySelector('.lead').getBoundingClientRect(),oc=pg.querySelector('.ocnt').getBoundingClientRect();h.style.setProperty('--b0',(Math.max(ld.bottom+4,s.top-34)-t)+'px');h.style.setProperty('--b1',(s.top-2-t)+'px');h.style.setProperty('--b2',(s.bottom+2-t)+'px');h.style.setProperty('--b3',(Math.min(oc.top-4,s.bottom+14)-t)+'px');return PFXWebThreads(h);});</script></body></html>
