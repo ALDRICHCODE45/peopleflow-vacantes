@@ -36,7 +36,7 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 | T5 | Candidate auth violet | S4 | | |
 | T6 | Compact desktop card (canvas → dev → PR) | S6 | | |
 | T7 | «Racha» redesign proposal | S5 | | |
-| T8 | Usability fixes | S7 | | |
+| T8 | Usability fixes | S7 | worker | #55-#57 (slice 1), #58-#62 (slice 2), #69 (follow-ups) |
 | T10 | Company phrase on the career site (backend, then editor and public page) | S9 | worker | #64 `f137c29c`, #65 `5314c0b5` |
 
 ## Log
@@ -180,3 +180,8 @@ candidate auth in brand violet, compact desktop card, a better «Racha», then t
 - **Evidence (2026-12-23): focus after a search**, branch `fix/search-keeps-focus`. The `/vacantes` search field had
   `key={query.q}`, so every search replaced it and dropped focus. It now stays mounted and only its text follows the URL. «Buscar»
   gets focus back when it started the search; on touch screens the field is left so the keyboard does not cover the results.
+- **Evidence (2026-12-23): merged.** #71 `ca58984c` (`main` green, browser tests 5/5), #73 `65f19f2f` (focus), #72 `165f246a` (CI).
+- **CI after #72:** a pull request tests only the areas it changes, the API deploys straight from the merge, and browser tests run by
+  hand (`docs/aws/flujo-de-entrega.md`). The first run of #72 showed the frontend shards passing in 20 seconds without running a
+  test: `RUN_TESTS=true` replaced the test command, because `pnpm test` uses that variable as its prefix. It was renamed and
+  `changed-areas.test.sh` rejects the name. Lesson: for a CI change, count the tests that ran, not only the green checks.
