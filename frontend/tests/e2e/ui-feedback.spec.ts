@@ -29,6 +29,8 @@ for (const theme of ["light", "dark"] as const) {
     });
     expect(colors.actual).toBe(colors.expected);
     await expect(page.locator("[data-sileo-title]")).toHaveCSS("text-transform", "none");
+    const [title, description] = await Promise.all(["title", "description"].map(part => page.locator(`[data-sileo-${part}]`).boundingBox()));
+    expect(title!.y + title!.height).toBeLessThanOrEqual(description!.y);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 }
