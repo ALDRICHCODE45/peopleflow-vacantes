@@ -95,3 +95,9 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
   both themes, 390 and 1440 px; not in Safari. `object-view-box` was discarded: missing in Firefox and in Safari before 27.3. Full unit
   suite: 14,717 passed, 2 failed (the card's initials border and the careers site's initials colour), both fixed in the code; the 28
   files around the logo then passed. A test-runner timeout during that run came with browsers running at the same time.
+- **L11** (decision, T5) The tile trims margins by itself (T4), so a size baked as margin would be undone. The backend stores the pixels
+  as sent and has no per-logo metadata; adding it needs a migration. Chosen: the adjust step saves a file whose longest side is exactly
+  1021 px, a signature nobody produces by chance; for those files the tile reads the margin as the chosen size instead of excess. If a
+  future re-encode loses the signature, the logo falls back to the automatic size. Discarded: trusting small margins (ignores every
+  choice smaller than the automatic size) and square files (wide wordmarks would lose their shape on the careers header). The slider
+  stops before the logo is cropped (S9), not at the 1.6 of artboard 05.
