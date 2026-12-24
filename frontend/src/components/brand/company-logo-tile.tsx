@@ -3,7 +3,7 @@
 import { useCallback, useState, type ComponentProps } from "react";
 import { cn } from "cn";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { contentRatio, NO_FIT, placeLogo, readLogoFit, type LogoFit } from "./company-logo-fit";
+import { contentRatio, NO_FIT, placeLogo, readLogoFit, readLogoSize, type LogoFit } from "./company-logo-fit";
 
 /**
  * Sizes by place (design/company-logo-settings/02, L11): 14 px radius up to 48 px, a softer 16 px from 64 px.
@@ -47,6 +47,8 @@ export type CompanyLogoTileProps = {
   fallbackClassName?: string;
   loading?: ComponentProps<"img">["loading"];
   referrerPolicy?: ComponentProps<"img">["referrerPolicy"];
+  /** The size being chosen in the adjust step; otherwise the one saved in the file, or the automatic fit. */
+  logoSize?: number;
 };
 
 /**
@@ -55,7 +57,7 @@ export type CompanyLogoTileProps = {
  * image that cannot be read (a photo, another origin) shows whole on a white plate. Until the image loads, and when it is missing or
  * fails, the tile shows the initials on the brand tone.
  */
-export function CompanyLogoTile({ name, logoUrl, size = "list", shape = "square", alt, decorative = false, initials, className, fallbackClassName, loading, referrerPolicy }: CompanyLogoTileProps) {
+export function CompanyLogoTile({ name, logoUrl, size = "list", shape = "square", alt, decorative = false, initials, className, fallbackClassName, loading, referrerPolicy, logoSize }: CompanyLogoTileProps) {
   const auto = shape === "auto";
   const { logo, measure, onLoad } = useLoadedLogo(logoUrl);
   const fit = logo && logo.fit.type !== "passthrough" ? logo.fit : null;
@@ -66,7 +68,7 @@ export function CompanyLogoTile({ name, logoUrl, size = "list", shape = "square"
       style={{ aspectRatio: auto ? String(tileRatio) : undefined, backgroundColor: fit ? fit.type === "solid-bg" ? fit.color : "rgb(255, 255, 255)" : undefined }}
       className={cn("shrink-0 overflow-hidden font-semibold tracking-wide", auto ? `${box.auto} w-auto max-w-full` : box.square, box.shape, className)}>
       {logoUrl && <AvatarImage ref={measure} onLoad={onLoad} src={logoUrl} alt={decorative ? "" : alt ?? `Logo de ${name}`} loading={loading} referrerPolicy={referrerPolicy}
-        style={logo && fit ? placeLogo(fit.contentBox, logo.ratio, tileRatio) : undefined}
+        style={logo && fit ? placeLogo(fit.contentBox, logo.ratio, tileRatio, logoSize ?? readLogoSize(fit.contentBox, logo.width, logo.height)) : undefined}
         className={fit ? "absolute max-w-none rounded-none object-contain" : cn("rounded-[inherit] bg-white object-contain", auto ? box.pad : "p-[8%]")} />}
       <AvatarFallback className={cn("rounded-[inherit] border", fallbackClassName ?? "border-transparent bg-brand-selected text-primary-text", "[font-size:inherit]")}>
         {initials ?? companyLogoInitials(name)}
@@ -82,12 +84,12 @@ const clampRatio = (ratio: number) => Math.round(Math.min(COMPANY_LOGO_MAX_RATIO
  * so the image is usually ready on mount and the tile is right from its first paint; `onLoad` covers a browser that decodes it later.
  */
 function useLoadedLogo(src: string | null | undefined) {
-  const [loaded, setLoaded] = useState<{ src: string; ratio: number; fit: LogoFit } | null>(null);
+  const [loaded, setLoaded] = useState<{ src: string; ratio: number; width: number; height: number; fit: LogoFit } | null>(null);
   const read = useCallback((image: HTMLImageElement, complete: boolean) => {
     if (!src || !image.naturalWidth || !image.naturalHeight) return;
     // A half-downloaded image already knows its size, but its pixels would read as blank.
     const fit = complete ? readLogoFit(src, image) : NO_FIT;
-    setLoaded(current => current?.src === src && current.fit === fit ? current : { src, ratio: image.naturalWidth / image.naturalHeight, fit });
+    setLoaded(current => current?.src === src && current.fit === fit ? current : { src, ratio: image.naturalWidth / image.naturalHeight, width: image.naturalWidth, height: image.naturalHeight, fit });
   }, [src]);
   const measure = useCallback((image: HTMLImageElement | null) => { if (image) read(image, image.complete); }, [read]);
   const onLoad = useCallback((event: { currentTarget: HTMLImageElement }) => read(event.currentTarget, true), [read]);

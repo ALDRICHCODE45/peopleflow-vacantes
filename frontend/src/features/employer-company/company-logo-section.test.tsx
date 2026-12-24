@@ -7,6 +7,8 @@ vi.mock("./logo-actions", () => ({ setCompanyLogoAction: vi.fn(), removeCompanyL
 // The transport is covered in logo-upload.test; here it only reports progress and a media id.
 vi.mock("./logo-upload", async importOriginal => ({ ...await importOriginal<typeof import("./logo-upload")>(), uploadLogo: vi.fn(), readLogoImage: vi.fn() }));
 vi.mock("@/features/company-site/editor/media/crop-image", () => ({ cropImage: vi.fn() }));
+vi.mock("./adjust-logo", () => ({ adjustLogo: vi.fn() }));
+vi.mock("@/components/brand/company-logo-fit", async importOriginal => ({ ...await importOriginal<typeof import("@/components/brand/company-logo-fit")>(), readLogoFit: vi.fn() }));
 // jsdom has no layout: the cropper only reports a crop area.
 vi.mock("react-easy-crop", () => ({
   default: ({ onCropComplete }: { onCropComplete: (area: unknown, pixels: unknown) => void }) => (
@@ -16,7 +18,9 @@ vi.mock("react-easy-crop", () => ({
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "s"), error: vi.fn(() => "e"), dismiss: vi.fn() } }));
 import { sileo } from "sileo";
 import { cropImage } from "@/features/company-site/editor/media/crop-image";
+import { readLogoFit, type LogoFit } from "@/components/brand/company-logo-fit";
 import type { UploadedMedia } from "@/features/company-site/media";
+import { adjustLogo } from "./adjust-logo";
 import { loadSitePublishedAction, removeCompanyLogoAction, setCompanyLogoAction } from "./logo-actions";
 import { readLogoImage, uploadLogo, type LogoUploadOptions, type LogoUploadResult } from "./logo-upload";
 import { CompanyLogoSection } from "./company-logo-section";
@@ -42,6 +46,8 @@ beforeEach(() => {
   vi.mocked(readLogoImage).mockResolvedValue({ naturalWidth: 512, naturalHeight: 212 } as HTMLImageElement);
   vi.mocked(uploadLogo).mockImplementation((file, options) => new Promise(done => { uploads.push({ file, options, done }); }));
   vi.mocked(loadSitePublishedAction).mockResolvedValue(false);
+  vi.mocked(readLogoFit).mockReturnValue({ type: "solid-bg", color: "rgb(255, 255, 255)", contentBox: { top: 0.2, right: 0.2, bottom: 0.2, left: 0.2 } });
+  vi.mocked(adjustLogo).mockImplementation(async (_image, _fit, _size, name) => new File([new Uint8Array(10)], name, { type: "image/png" }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -204,7 +210,7 @@ describe("step 2 · upload, review and save", () => {
     expect(onSaved).not.toHaveBeenCalled();
     const pending = deferred<Awaited<ReturnType<typeof setCompanyLogoAction>>>();
     vi.mocked(setCompanyLogoAction).mockReturnValue(pending.promise);
-    await user.click(within(sheet()).getByRole("button", { name: "Guardar logo" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
     expect(setCompanyLogoAction).toHaveBeenCalledExactlyOnceWith(media.id);
     expect(within(sheet()).getByRole("button", { name: "Guardando…" })).toBeDisabled();
     await act(async () => pending.resolve({ kind: "updated", logo: saved }));
@@ -244,12 +250,12 @@ describe("step 2 · upload, review and save", () => {
     const user = await openAndUpload();
     await act(async () => uploads[0].done({ kind: "done", media }));
     vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "invalid_media", reference: { status: 400, code: "validation_error" } });
-    await user.click(within(sheet()).getByRole("button", { name: "Guardar logo" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
     expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
     render(<>{vi.mocked(sileo.error).mock.lastCall![0].description}</>);
     expect(screen.getByText("Sube el logo de nuevo. La imagen no es un logo válido de tu empresa.")).toBeInTheDocument();
     expect(within(sheet()).getByRole("status")).toHaveTextContent("No se guardó · ver aviso");
-    expect(within(sheet()).getByRole("button", { name: "Guardar logo" })).toBeEnabled();
+    expect(within(sheet()).getByRole("button", { name: "Usar este logo" })).toBeEnabled();
     expect(onSaved).not.toHaveBeenCalled();
   });
 
@@ -433,8 +439,144 @@ describe("change and remove", () => {
     const user = userEvent.setup();
     mount({ logo: LOGO });
     await user.click(screen.getByRole("button", { name: "Cambiar logo" }));
-    expect(within(sheet()).getByRole("button", { name: "Elegir otro" })).toBeInTheDocument();
+    expect(within(sheet()).getByRole("button", { name: "Elegir otro archivo" })).toBeInTheDocument();
     await pick(png("nuevo.png"));
     await waitFor(() => expect(uploads.map(upload => upload.file.name)).toEqual(["nuevo.png"]));
+  });
+});
+
+describe("adjust step", () => {
+  const solidFit: LogoFit = { type: "solid-bg", color: "rgb(255, 255, 255)", contentBox: { top: 0.2, right: 0.2, bottom: 0.2, left: 0.2 } };
+
+  async function openAndUploadToReview(user = userEvent.setup()) {
+    await user.click(screen.getByRole("button", { name: "Subir logo" }));
+    await pick(png());
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    await act(async () => uploads[0].done({ kind: "done", media }));
+    return user;
+  }
+
+  const adjusted: UploadedMedia = { ...media, id: "22345678-1234-4123-8123-123456789abc" };
+  // Base UI keeps the thumb hidden until it measures the track, which jsdom never lays out: read the native range input directly.
+  const range = () => sheet().querySelector<HTMLInputElement>('input[type="range"]')!;
+  // jsdom has no layout to drag the thumb: the native range input takes the change, as with the keyboard.
+  const moveSlider = () => fireEvent.change(range(), { target: { value: "0.8" } });
+
+  it("shows «Ajusta tu logo», the margin explanation and a «Tamaño» slider when the image has a detectable background", async () => {
+    vi.mocked(readLogoFit).mockReturnValue(solidFit);
+    mount();
+    await openAndUploadToReview();
+    expect(within(sheet()).getByText("Ajusta tu logo")).toBeInTheDocument();
+    expect(within(sheet()).getByText(/Quitamos el margen sobrante/)).toBeInTheDocument();
+    expect(within(sheet()).getByText("Tamaño")).toBeInTheDocument();
+    expect(document.getElementById(range().getAttribute("aria-labelledby")!)).toHaveTextContent("Tamaño");
+    expect(range()).toHaveAttribute("aria-valuetext", expect.stringMatching(/^100\s?%$/));
+    expect(within(sheet()).getByRole("button", { name: "Usar este logo" })).toBeEnabled();
+    expect(within(sheet()).getByRole("button", { name: /Elegir otro/ })).toBeInTheDocument();
+    expect(within(sheet()).getByRole("button", { name: "Recortar" })).toBeInTheDocument();
+  });
+
+  it("hides the slider and margin text when the image is a photo (NO_FIT)", async () => {
+    vi.mocked(readLogoFit).mockReturnValue({ type: "passthrough" });
+    mount();
+    await openAndUploadToReview();
+    expect(sheet().querySelector('[data-slot="slider"]')).toBeNull();
+    expect(within(sheet()).queryByText(/Quitamos el margen sobrante/)).toBeNull();
+    expect(within(sheet()).getByRole("button", { name: "Usar este logo" })).toBeEnabled();
+  });
+
+  it("slider untouched saves the already uploaded media with no second upload", async () => {
+    vi.mocked(readLogoFit).mockReturnValue(solidFit);
+    vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "updated", logo: saved });
+    const { onSaved } = mount();
+    const user = await openAndUploadToReview();
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    expect(setCompanyLogoAction).toHaveBeenCalledExactlyOnceWith(media.id);
+    expect(uploads).toHaveLength(1);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
+  });
+
+  it("slider moved: «Usar este logo» uploads the adjusted file and saves that one", async () => {
+    vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "updated", logo: saved });
+    const { onSaved } = mount();
+    const user = await openAndUploadToReview();
+    moveSlider();
+    expect(uploads).toHaveLength(1); // nothing is uploaded while choosing
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    expect(adjustLogo).toHaveBeenCalledExactlyOnceWith(expect.anything(), solidFit, 0.8, "aldrich-logo.png");
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    await act(async () => uploads[1].done({ kind: "done", media: adjusted }));
+    expect(setCompanyLogoAction).toHaveBeenCalledExactlyOnceWith(adjusted.id);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
+  });
+
+  it("a failed upload says so and keeps the chosen size for the retry", async () => {
+    mount();
+    const user = await openAndUploadToReview();
+    moveSlider();
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    await act(async () => uploads[1].done({ kind: "failed", message: "Error de red." }));
+    expect(sileo.error).toHaveBeenCalledOnce();
+    expect(setCompanyLogoAction).not.toHaveBeenCalled();
+    expect(range()).toHaveValue("0.8");
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    await waitFor(() => expect(uploads).toHaveLength(3));
+  });
+
+  it("retrying a failed save does not upload the adjusted file again", async () => {
+    vi.mocked(setCompanyLogoAction).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ kind: "updated", logo: saved });
+    const { onSaved } = mount();
+    const user = await openAndUploadToReview();
+    moveSlider();
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    await act(async () => uploads[1].done({ kind: "done", media: adjusted }));
+    expect(onSaved).not.toHaveBeenCalled();
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(uploads).toHaveLength(2);
+    expect(setCompanyLogoAction).toHaveBeenLastCalledWith(adjusted.id);
+  });
+
+  it("a logo adjusted before starts at the size it was saved with", async () => {
+    vi.mocked(readLogoImage).mockResolvedValue({ naturalWidth: 1021, naturalHeight: 1021 } as HTMLImageElement);
+    mount(); // 60 % of the side: size 0.8
+    await openAndUploadToReview();
+    expect(range()).toHaveValue("0.8");
+  });
+
+  it("choosing another file resets the slider to the new image's starting value", async () => {
+    vi.mocked(readLogoFit).mockReturnValue(solidFit);
+    mount();
+    const user = await openAndUploadToReview();
+    moveSlider();
+    // Pick another file
+    await pick(png("nuevo.png"));
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    await act(async () => uploads[1].done({ kind: "done", media }));
+    // Slider should be at starting value → «Usar este logo» saves without baking
+    vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "updated", logo: saved });
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    expect(adjustLogo).not.toHaveBeenCalled();
+    expect(setCompanyLogoAction).toHaveBeenCalledExactlyOnceWith(media.id);
+  });
+
+  it("cropping resets the slider to the new image's starting value", async () => {
+    vi.mocked(readLogoFit).mockReturnValue(solidFit);
+    vi.mocked(cropImage).mockResolvedValue(new Blob([new Uint8Array(10)], { type: "image/png" }));
+    mount();
+    const user = await openAndUploadToReview();
+    moveSlider();
+    // Crop
+    await user.click(within(sheet()).getByRole("button", { name: "Recortar" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Encuadre de prueba" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Guardar recorte" }));
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    await act(async () => uploads[1].done({ kind: "done", media }));
+    // Slider should be reset → save without baking
+    vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "updated", logo: saved });
+    await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
+    expect(adjustLogo).not.toHaveBeenCalled();
   });
 });
