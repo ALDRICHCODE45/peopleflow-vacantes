@@ -162,3 +162,11 @@ it("rejects an invalid website before posting", async () => {
   expect(await createCompanyAction({ ...valid, website: "empresa" })).toEqual({ kind: "invalid", fields: { website: "Escribe un sitio válido, como grupoaltavista.mx." }, reference: {} });
   expect(createCompany).not.toHaveBeenCalled();
 });
+
+it("points at the website when the API refuses it, and keeps any other refusal as unconfirmed", async () => {
+  const refusal = (field: string) => ({ ...fail(400, "validation_error"), envelope: { error: "Revisa los datos.", code: "validation_error", fields: [{ field, code: "invalid" }] } });
+  vi.mocked(createCompany).mockResolvedValue(refusal("website"));
+  expect(await createCompanyAction({ ...valid, website: "grupo.mx" })).toEqual({ kind: "invalid", fields: { website: "Escribe un sitio válido, como grupoaltavista.mx." }, reference: { status: 400, code: "validation_error" } });
+  vi.mocked(createCompany).mockResolvedValue(refusal("logo_url"));
+  expect(await createCompanyAction(valid)).toEqual({ kind: "unrecognized_response", reference: { status: 400, code: "validation_error" } });
+});
