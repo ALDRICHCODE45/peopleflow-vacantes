@@ -359,10 +359,12 @@ for (const [label, viewport] of [
     const article = page.getByRole("article");
     await expect(article).toBeVisible();
     expect(await documentOverflowPx(page)).toBeLessThanOrEqual(0);
-    await expect(article.getByRole("button")).toHaveCount(1);
-    await expect(article.getByRole("button", { name: "Compartir vacante", exact: true })).toBeVisible();
-    await expect(article.getByRole("status")).toHaveCount(1);
-    await expect(article.getByRole("status")).toBeEmpty();
+    // Below lg «Compartir» lives in the header (odd/tasks/vacancy-phone.md S3); on desktop it is the article's only button.
+    const place = label === "narrow" ? page.getByRole("banner") : article;
+    await expect(place.getByRole("button", { name: "Compartir vacante", exact: true })).toBeVisible();
+    await expect(article.getByRole("button")).toHaveCount(label === "narrow" ? 0 : 1);
+    await expect(place.getByRole("status")).toHaveCount(1);
+    await expect(place.getByRole("status")).toBeEmpty();
   });
 }
 
