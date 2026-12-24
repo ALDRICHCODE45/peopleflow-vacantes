@@ -1,6 +1,6 @@
 import { COMPENSATION_PAY_PERIODS, normalizeCompensationMoney } from "@/features/jobs/drafts/compensation";
 import { PAY_PERIOD_OPTIONS } from "@/features/jobs/drafts/ui/draft-labels";
-import { formatPublishedDate, formatRelativePublishedDate } from "@/features/jobs/formatters";
+import { formatPublishedDate, formatRelativePublishedDate, publicationDaysSince } from "@/features/jobs/formatters";
 import type { SavedJobItem } from "@/features/saved-vacancies/model";
 
 /**
@@ -20,9 +20,8 @@ type Job = SavedJobItem["job"];
 type Basis = "gross" | "net";
 type Pay = { min: string | null; max: string | null; top: string; currency: string; period: (typeof COMPENSATION_PAY_PERIODS)[number] | null; basis: Basis | null };
 
-const DAY = 86_400_000;
-/** UTC calendar days, like `formatRelativePublishedDate`, so a row and its facts never disagree. */
-export const daysSince = (value: string, now: number) => Math.max(0, Math.floor(now / DAY) - Math.floor(Date.parse(value) / DAY));
+/** Mexico City calendar days, like `formatRelativePublishedDate`, so a row and its facts never disagree. */
+export const daysSince = (value: string, now: number) => Math.max(0, publicationDaysSince(value, now));
 const plural = (n: number, singular: string, multiple: string) => `${n} ${n === 1 ? singular : multiple}`;
 const lowerFirst = (value: string) => value.charAt(0).toLowerCase() + value.slice(1);
 const BASIS: Record<Basis, string> = { gross: "bruto", net: "neto" };
