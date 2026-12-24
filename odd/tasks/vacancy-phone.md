@@ -49,7 +49,7 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 | T4 Logo tile that fills its square | S2, S9 | worker, then reworked inline, test-first | 4aa9cd11 |
 | T5 Logo adjust step | S2, S10 | worker, then reworked inline, test-first | cd8f631f |
 | T6 Application form keyboards and autofill | S12 | inline, test-first | 2f3e7513 |
-| T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | |
+| T7 In-depth phone review of list, saved, applications and profile, then fixes | S13 | explorer, then inline | 70776430 |
 
 Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the user validates on `:3300`.
 
@@ -106,3 +106,6 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
   areas pass; the full suite runs in CI.
 - **L13** (evidence, T6) Measured in Chromium at 390 px: every sign-in, sign-up, recovery and search field is 16 px. Keyboards and
   autofill are attributes checked by tests; they still need a look on a real iPhone. 1,273 tests of the affected areas pass.
+- **L14** (evidence, T7) The list was measured in Chromium at 390 px and at 360 px with 115 % text: no overflow. Saved, applications and
+  profile were reviewed in the code, not in a signed-in browser. Left as they are: the card title (23 px tall; «Ver vacante» beside it is
+  44 px) and the saved summary (it has no filter, and removing one is already announced).
