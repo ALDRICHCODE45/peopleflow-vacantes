@@ -45,7 +45,7 @@ Branch `feat/vacancy-phone` from `main` (4dd39456), split into PRs of about 400 
 | --- | --- | --- | --- |
 | T1 Publication dates in Mexico City time. Risk: item 3 (shared formatters) | S11 | inline, test-first | 371e9879 |
 | T2 Vacancy on a phone: page structure, tabs, header title, requirements | S1, S3, S6–S8 | inline, test-first | bfbe4818, 1abb6087 |
-| T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | dd62407c |
+| T3 Vacancy on a phone: apply bar and saving | S4, S5, S7, S8 | inline, test-first | dd62407c + outline fix |
 | T4 Logo tile that fills its square | S2, S9 | inline, test-first | |
 | T5 Logo adjust step | S2, S10 | inline, test-first | |
 | T6 Application form keyboards and autofill | S12 | inline, test-first | |
@@ -85,3 +85,6 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
   phone, a recruiter on another company's vacancy sees the content under the title move (the tabs went 577 → 557 → 725 px)
   when «Tu sesión es de empresa» arrives above them. The notice already sat above the content before this feature.
 - **L7** (slices) PR 1 = T1 + T2, up to de41b500; PR 2 = T3, dd62407c. The user validates T1–T3 on `:3300` first.
+- **L8** (evidence, full unit suite on 5dbe68f1) 14,699 passed, 2 skipped, 1 failed: two outline links added by T3 did not merge
+  their classes, so they had no border («Ver mi postulación» in the bar, «Iniciar sesión» in the save prompt). Fixed in the
+  commit that adds this entry, which belongs to PR 2; that check and the related tests pass. The full suite was not rerun.

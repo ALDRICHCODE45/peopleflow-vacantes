@@ -84,7 +84,7 @@ function CandidateApplyLink({ jobId, identity, placement }: { jobId: string; ide
   // The bar has nothing left to ask for: the state leads, and `data-applied` hides its pay and bookmark.
   if (placement === "bar") return <div data-applied="" className="flex items-center justify-between gap-3">
     <p id={statusId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">Ya te postulaste{" "}<Badge variant={badge.variant}>{badge.label}</Badge></p>
-    <Link href={applicationHref(application.id)} aria-describedby={statusId} className={buttonVariants({ variant: "outline", className: "h-12 shrink-0" })}>Ver mi postulación</Link>
+    <Link href={applicationHref(application.id)} aria-describedby={statusId} className={cn(buttonVariants({ variant: "outline", className: "h-12 shrink-0" }))}>Ver mi postulación</Link>
   </div>;
   // The link stays the first child so the detail split pair keeps joining it to the save control; the status sits below.
   return <>
