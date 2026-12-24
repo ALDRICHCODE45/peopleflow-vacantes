@@ -562,7 +562,7 @@ reduced motion collapses animation and transition to `.01ms`.
   `opacity-50`, `active` nudges 1 px down, focus `ring-3 ring-ring/30`. Sizes `default` `h-8 px-3`, `xs` h-6, `sm` h-7,
   `lg` h-9 px-4, icons `icon` size-8, `icon-xs` 6, `icon-sm` 7, `icon-lg` 9; product call sites set `min-h-10` (40 px)
   and `min-h-11` (44 px) for the main action of a card or any button below `sm`. Variants `default` (primary,
-  hover `primary/80`), `outline` (border, `--background` fill), `secondary`, `ghost` (muted-foreground text for header
+  hover 12 % darker, never lighter: white text needs 4.5:1), `outline` (border, `--background` fill), `secondary`, `ghost` (muted-foreground text for header
   and card-head links), `destructive` (`destructive/10` fill, destructive text), `link` (text `--primary-text`, never `--primary`: dark
   `--primary` is a 3.7:1 fill, light `--primary` is 4.6:1 on the brand tints; underline on hover, and a link inside running text is underlined at rest).
 - **Input / textarea / select / input group** (`input.tsx`, `textarea.tsx`, `select.tsx`, `input-group.tsx`):

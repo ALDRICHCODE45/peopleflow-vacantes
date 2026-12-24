@@ -121,10 +121,13 @@
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
-/* Alpha hover fills can undo AA near the threshold. Preserve the tested fill;
+/* Hover fills can undo AA near the threshold. Preserve the tested fill, also of
+   the inverted CTAs (brand ink on white) in a site without custom colours;
    an underline supplies the static hover cue without changing its pixels. */
 @media (hover: hover) {
-  .site[data-site-palette="true"] [class~="bg-primary"]:hover {
+  .site[data-site-palette="true"] [class~="bg-primary"]:hover,
+  .site [data-site-surface="brand"] [class~="bg-primary"]:hover,
+  .site [data-brand-inverse][class~="bg-primary"]:hover {
     background-color: var(--primary);
     text-decoration: underline;
   }
