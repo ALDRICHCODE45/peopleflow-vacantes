@@ -242,6 +242,7 @@ export function SignUpForm({ audience, callbackUrl }: { audience: SignInAudience
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
+              enterKeyHint="go"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               readOnly={pending}

@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { CompanyLogoTile, companyLogoInitials } from "./company-logo-tile";
 
 // Base UI preloads the image with `new Image()`; jsdom never loads it, so each test drives load/error by hand.
@@ -133,4 +134,94 @@ it("derives one or two initials from the first two words", () => {
   expect(companyLogoInitials("Grupo Altavista Norte")).toBe("GA");
   expect(companyLogoInitials("  ácme ")).toBe("Á");
   expect(companyLogoInitials("")).toBe("");
+});
+
+describe("S9: the logo fills its square", () => {
+  type Pixel = [number, number, number, number];
+  let serial = 0;
+  /** A decoded logo of that natural size; `draw` gives the colour at a point, both as fractions of the image. */
+  function logo(width: number, height: number, draw: (x: number, y: number) => Pixel) {
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(width);
+    vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(height);
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: () => {},
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: Uint8ClampedArray.from(Array.from({ length: w * h }, (_, i) => draw((i % w + 0.5) / w, (Math.floor(i / w) + 0.5) / h)).flat()),
+      }),
+    } as unknown as never);
+    return `${LOGO}?logo=${++serial}`; // each URL is analysed once
+  }
+  afterEach(() => { vi.restoreAllMocks(); });
+  function show(url: string, props: Partial<Parameters<typeof CompanyLogoTile>[0]> = {}) {
+    const { container } = render(<CompanyLogoTile name="Acme" logoUrl={url} {...props} />);
+    act(() => { fireEvent.load(images.at(-1)!); });
+    const tile = container.querySelector<HTMLElement>("[data-company-logo-tile]")!;
+    return { tile, image: container.querySelector("img")! };
+  }
+  /** Where a point of the image (as fractions) lands in the tile, in percent. */
+  const at = (image: HTMLImageElement, x: number, y: number) =>
+    [parseFloat(image.style.left) + x * parseFloat(image.style.width), parseFloat(image.style.top) + y * parseFloat(image.style.height)];
+  const inside = (x: number, y: number, l: number, t: number, r: number, b: number) => x > l && x < r && y > t && y < b;
+
+  it("takes the logo's own background for the whole square and drops its excess margin", () => {
+    // The reported file: 2400 × 1350, opaque, with a centred symbol 750 px wide.
+    const l = 825 / 2400, r = 1575 / 2400, t = 300 / 1350, b = 1050 / 1350;
+    const { tile, image } = show(logo(2400, 1350, (x, y) => inside(x, y, l, t, r, b) ? [240, 90, 60, 255] : [23, 23, 24, 255]));
+    expect(tile.style.backgroundColor).toBe("rgb(23, 23, 24)");
+    expect(image).not.toHaveClass("bg-white");
+    const [left, top] = at(image, l, t), [right, bottom] = at(image, r, b);
+    // Three quarters of the square (artboard 05), centred; it was a quarter before.
+    expect(right - left).toBeGreaterThan(70);
+    for (const edge of [left, top, 100 - right, 100 - bottom]) { expect(edge).toBeGreaterThan(10); expect(edge).toBeLessThan(16); }
+    // Same proportions as the file.
+    expect(parseFloat(image.style.width) / parseFloat(image.style.height)).toBeCloseTo(2400 / 1350, 2);
+  });
+
+  it("keeps a transparent logo on white, also in the dark theme", () => {
+    const { tile } = show(logo(400, 400, (x, y) => inside(x, y, 0.3, 0.3, 0.7, 0.7) ? [20, 20, 20, 255] : [0, 0, 0, 0]));
+    expect(tile.style.backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+
+  it("fits a wide wordmark whole, never smaller than before", () => {
+    const { image } = show(logo(800, 200, (x, y) => inside(x, y, 0.01, 0.1, 0.99, 0.9) ? [20, 20, 20, 255] : [255, 255, 255, 255]));
+    const [left] = at(image, 0.01, 0.1), [right] = at(image, 0.99, 0.9);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(100);
+    expect(parseFloat(image.style.width)).toBeGreaterThanOrEqual(84);
+  });
+
+  it("shapes an auto tile after the content, up to 3:1", () => {
+    // A 2:1 wordmark lost in a square file.
+    const { tile } = show(logo(400, 400, (x, y) => inside(x, y, 0.1, 0.3, 0.9, 0.7) ? [20, 20, 20, 255] : [255, 255, 255, 255]), { shape: "auto" });
+    expect(Number(tile.style.aspectRatio)).toBeCloseTo(2, 0);
+  });
+
+  it.each([
+    ["a photo", () => logo(400, 400, (x, y) => [x * 255, y * 255, 128, 255])],
+    ["pixels the browser may not read", () => {
+      const url = logo(400, 400, () => [0, 0, 0, 255]);
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => {}, getImageData: () => { throw new DOMException("tainted", "SecurityError"); } } as unknown as never);
+      return url;
+    }],
+  ])("keeps the whole image on a light plate for %s", (_label, make) => {
+    const { tile, image } = show(make());
+    expect(image).toHaveClass("bg-white", "object-contain", "p-[8%]");
+    expect(image.getAttribute("style")).toBeNull();
+    expect(tile.style.backgroundColor).toBe("");
+  });
+
+  it("asks for the image no more than before", () => {
+    const url = logo(400, 400, (x, y) => inside(x, y, 0.3, 0.3, 0.7, 0.7) ? [20, 20, 20, 255] : [255, 255, 255, 255]);
+    show(url);
+    expect(images).toHaveLength(1); // Base UI's own preload
+  });
+
+  it("shows the initials on the brand tone without a logo and when it fails", () => {
+    const { container } = render(<CompanyLogoTile name="Grupo Altavista" logoUrl={null} />);
+    expect(container.querySelector('[data-slot="avatar-fallback"]')).toHaveClass("bg-brand-selected", "text-primary-text");
+    render(<CompanyLogoTile name="Otra Empresa" logoUrl={LOGO} />);
+    act(() => { fireEvent.error(images.at(-1)!); });
+    expect(screen.getByText("OE")).toHaveClass("bg-brand-selected", "text-primary-text");
+  });
 });

@@ -1,7 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import Link from "next/link";
 import { ArrowRightIcon, UsersIcon } from "lucide-react";
 import { useIdentity } from "@/features/identity/identity-session";
@@ -31,22 +31,15 @@ type Placement = "detail" | "bar";
 export function PublicApplyLink({ jobId, placement = "detail" }: { jobId: string; placement?: Placement }) {
   const { status, result } = useIdentity();
   if (status !== "loading" && status !== "unauthenticated" && result?.ok && result.data.role === "recruiter") return <RecruiterApplySlot jobId={jobId} placement={placement} />;
-  if (status === "ready" && result?.ok && result.data.role === "candidate") return <CandidateApplyLink key={result.data.user.id} jobId={jobId} identity={result.data} />;
+  if (status === "ready" && result?.ok && result.data.role === "candidate") return <CandidateApplyLink key={result.data.user.id} jobId={jobId} identity={result.data} placement={placement} />;
   return <ApplyLink jobId={jobId} />;
-}
-
-/** The phone bar only exists where it has a verb to carry: for a recruiter on another company's vacancy the side card
-    (right under the title on phones) already holds the full company-session notice. */
-export function PublicApplyBarGate({ jobId, children }: { jobId: string; children: ReactNode }) {
-  const ownership = useVacancyOwnership(jobId, "vacancy");
-  return ownership.status === "none" && ownership.recruiter ? null : <>{children}</>;
 }
 
 function RecruiterApplySlot({ jobId, placement }: { jobId: string; placement: Placement }) {
   const ownership = useVacancyOwnership(jobId, "vacancy");
   if (ownership.status === "pending" || ownership.status === "unknown") return <Skeleton data-testid="apply-slot-pending" aria-hidden="true" className="h-12 w-full rounded-lg" />;
   if (ownership.status === "owner") return <Link href={vacancyPipelineHref(jobId)} className={buttonVariants({ className: "h-12 w-full" })}><UsersIcon aria-hidden="true" data-icon="inline-start" />Ver postulantes</Link>;
-  return placement === "bar" ? null : <CompanySessionNotice jobId={jobId} />;
+  return placement === "bar" ? <CompanySessionBar jobId={jobId} /> : <CompanySessionNotice jobId={jobId} />;
 }
 
 /** S4: one role per email, so applying needs another (candidate) account; the shared logout keeps this vacancy as the next step. */
@@ -65,6 +58,22 @@ function CompanySessionNotice({ jobId }: { jobId: string }) {
   </div>;
 }
 
+/**
+ * The same notice in the phone bar, in short: the full one arrived after the session and pushed the vacancy down about 150 px.
+ * `data-company-session` hides the bar's pay and bookmark, which are a candidate's.
+ */
+function CompanySessionBar({ jobId }: { jobId: string }) {
+  const channel = useApplicationChannel();
+  const { pending, logout } = useCompanySessionLogout(vacancyApplicationHref(jobId, channel)); // a failure shows its own notification
+  const textId = useId();
+  return <div data-company-session="" className="flex items-center justify-between gap-3">
+    <p id={textId} className="min-w-0 text-sm leading-5"><span className="font-medium">{COMPANY_SESSION_COPY.title}</span>{" "}<span className="block text-xs leading-4 text-muted-foreground">{COMPANY_SESSION_COPY.short}</span></p>
+    <Button type="button" className="h-12 shrink-0" disabled={pending} aria-busy={pending || undefined} aria-describedby={textId} onClick={() => void logout()}>
+      {pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{COMPANY_SESSION_COPY.change}
+    </Button>
+  </div>;
+}
+
 function ApplyLink({ jobId }: { jobId: string }) {
   // The route resolves ?origen on the server; only this link forwards it to the application step.
   const channel = useApplicationChannel();
@@ -76,11 +85,16 @@ function ApplyLink({ jobId }: { jobId: string }) {
  * «Postularme» stays (no skeleton swap for the common not-applied case); /postular pre-checks before step 1 and the
  * 409 at submit remains the final guard.
  */
-function CandidateApplyLink({ jobId, identity }: { jobId: string; identity: Identity }) {
+function CandidateApplyLink({ jobId, identity, placement }: { jobId: string; identity: Identity; placement: Placement }) {
   const statusId = useId();
   const { application } = useApplicationForJob(jobId, savedJobsQueryClient(identity));
   if (!application) return <ApplyLink jobId={jobId} />;
   const badge = applicationBadge(application);
+  // The bar has nothing left to ask for: the state leads, and `data-applied` hides its pay and bookmark.
+  if (placement === "bar") return <div data-applied="" className="flex items-center justify-between gap-3">
+    <p id={statusId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">Ya te postulaste{" "}<Badge variant={badge.variant}>{badge.label}</Badge></p>
+    <Link href={applicationHref(application.id)} aria-describedby={statusId} className={cn(buttonVariants({ variant: "outline", className: "h-12 shrink-0" }))}>Ver mi postulación</Link>
+  </div>;
   // The link stays the first child so the detail split pair keeps joining it to the save control; the status sits below.
   return <>
     <Link href={applicationHref(application.id)} aria-describedby={statusId} className={buttonVariants({ className: "h-12 w-full" })}>Ver mi postulación<ArrowRightIcon aria-hidden="true" data-icon="inline-end" /></Link>

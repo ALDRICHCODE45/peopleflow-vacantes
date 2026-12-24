@@ -7,11 +7,12 @@ export type CompanyFieldErrors = Partial<Record<"name" | "rfc" | "industryId" | 
 export const WEBSITE_ERROR = "Escribe un sitio válido, como grupoaltavista.mx.";
 const MAX_WEBSITE_LENGTH = 2048;
 const LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
-const WEBSITE_SHAPE = new RegExp(`^(?:${LABEL}\\.)+[A-Za-z]{2,63}(?::[0-9]{1,5})?(?:[/?#][^\\s]*)?$`);
+const WEBSITE_SHAPE = new RegExp(`^(?:${LABEL}\\.)+[A-Za-z]{2,63}(?::([0-9]{1,5}))?(?:[/?#][^\\s\\\\\\p{Cc}]*)?$`, "u");
 
 /**
  * The «Sitio web» rule of artboard 01 (co-err): with or without `https://` and
- * `www`, rejecting only what does not look like a domain. Returns the URL to
+ * `www`, rejecting what does not look like a domain and what the API refuses
+ * (backslashes, control characters, a port above 65535). Returns the URL to
  * send (https unless http was typed), `undefined` when blank, `null` when invalid.
  */
 export function normalizeWebsite(raw: string): string | null | undefined {
@@ -21,7 +22,8 @@ export function normalizeWebsite(raw: string): string | null | undefined {
   const rest = scheme ? text.slice(scheme[0].length) : text;
   // Any other scheme (javascript:, ftp://…) fails the shape: a host label never holds «:».
   const host = rest.split(/[/?#:]/, 1)[0];
-  if (host.length > 253 || !WEBSITE_SHAPE.test(rest)) return null;
+  const shape = WEBSITE_SHAPE.exec(rest);
+  if (host.length > 253 || !shape || Number(shape[1] ?? 0) > 65535) return null;
   const url = `${scheme ? scheme[1].toLowerCase() : "https"}://${rest}`;
   return url.length <= MAX_WEBSITE_LENGTH ? url : null;
 }

@@ -65,10 +65,13 @@ export function seniorityLabel(value: Seniority | null): string {
  return value === null ? "Sin definir" : SENIORITY_LABELS[value];
 }
 
-/** Deterministic long-form Mexico Spanish date, always rendered in UTC. */
+/** Publication moments read as the calendar day in Mexico City, on the server and in the browser alike. */
+const PUBLICATION_TIME_ZONE = "America/Mexico_City";
+
+/** Deterministic long-form Mexico Spanish date in Mexico City time. */
 const publishedDateFormat = new Intl.DateTimeFormat("es-MX", {
  dateStyle: "long",
- timeZone: "UTC",
+ timeZone: PUBLICATION_TIME_ZONE,
 });
 
 export function formatPublishedDate(value: string): string {
@@ -79,13 +82,27 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+const publicationDayFormat = new Intl.DateTimeFormat("en-CA", {
+ year: "numeric",
+ month: "2-digit",
+ day: "2-digit",
+ timeZone: PUBLICATION_TIME_ZONE,
+});
+
+/** Mexico City calendar days between a publication and now; negative for future dates. */
+export function publicationDaysSince(value: string, now: number): number {
+ const day = (time: number) =>
+  Date.parse(publicationDayFormat.format(new Date(time))) / DAY;
+ return day(now) - day(Date.parse(value));
+}
+
 /** Explicit clock: no server/browser timezone or render-time clock dependency. */
 export function isNewPublication(value: string, now: number): boolean {
  const age = now - Date.parse(value);
  return age >= 0 && age < 2 * DAY;
 }
 
-/** Recent elapsed minutes/hours, then UTC calendar days; a week or future dates use the date. */
+/** Recent elapsed minutes/hours, then Mexico City calendar days; a week or future dates use the date. */
 export function formatRelativePublishedDate(value: string, now: number): string {
  const published = Date.parse(value);
  const age = now - published;
@@ -93,7 +110,7 @@ export function formatRelativePublishedDate(value: string, now: number): string 
  if (age < MINUTE) return "Hace unos instantes";
  if (age < HOUR) return `Hace ${Math.floor(age / MINUTE)} min`;
  if (age < DAY) return `Hace ${Math.floor(age / HOUR)} h`;
- const days = Math.floor(now / DAY) - Math.floor(published / DAY);
+ const days = publicationDaysSince(value, now);
  if (days === 1) return "Ayer";
  if (days < 7) return `Hace ${days} días`;
  return formatPublishedDate(value);

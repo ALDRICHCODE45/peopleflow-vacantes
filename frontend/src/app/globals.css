@@ -83,12 +83,35 @@
 .pf-job-section-nav a:hover {
   color: var(--brand-decorative-strong);
 }
+/* Below lg the tabs follow the page (aria-current), so the last jump must not stay marked. */
+@media (width >= 64rem) {
 [data-slot="card"]:has(#descripcion:target) .pf-job-section-nav a[href="#descripcion"],
 [data-slot="card"]:has(#requisitos:target) .pf-job-section-nav a[href="#requisitos"],
 [data-slot="card"]:has(#beneficios:target) .pf-job-section-nav a[href="#beneficios"],
 [data-slot="card"]:has(#habilidades:target) .pf-job-section-nav a[href="#habilidades"] {
   color: var(--brand-decorative-strong);
   border-bottom-color: var(--primary);
+}
+}
+@media (width < 64rem) {
+  .pf-job-section-nav {
+    gap: 20px;
+    scrollbar-width: none;
+  }
+  .pf-job-section-nav a {
+    align-items: center;
+    min-height: 48px;
+    padding-block: 2px 0;
+    font-size: 15px;
+    transition: color 150ms, border-color 150ms;
+  }
+  .pf-job-section-nav a:active {
+    opacity: 0.7;
+  }
+  .pf-job-section-nav a[aria-current] {
+    color: var(--foreground);
+    border-bottom-color: var(--primary-text);
+  }
 }
 /* Scope the reference's reading rhythm to this view, preserving authored marks
    and ordered numbering from the shared safe rich-description renderer. */
@@ -562,6 +585,20 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
   bottom: var(--pf-toast-bottom, calc(env(safe-area-inset-bottom, 0px) + 6.5rem));
 }
 
+/* The vacancy's fixed apply bar (vacancy-phone S4), below `lg` only: toasts sit above it, higher while it shows the pay,
+   and the page keeps its height free at the end, so it never covers the footer's last links. */
+@media (max-width: 63.99rem) {
+  body:has([data-pf-apply-bar]) [data-pf-toaster] [data-sileo-viewport][data-position] {
+    bottom: var(--pf-toast-bottom, calc(env(safe-area-inset-bottom, 0px) + 5rem));
+  }
+  body:has([data-pf-apply-bar] [data-pf-bar-pay][data-shown="true"]) [data-pf-toaster] [data-sileo-viewport][data-position] {
+    bottom: var(--pf-toast-bottom, calc(env(safe-area-inset-bottom, 0px) + 6.75rem));
+  }
+  body:has([data-pf-apply-bar]) [data-pf-board-footer] {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8.5rem);
+  }
+}
+
 [data-pf-toaster] [data-sileo-viewport][data-theme] [data-sileo-description] {
   color: var(--popover-foreground);
   overflow-wrap: anywhere;
@@ -569,6 +606,21 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
 
 [data-pf-toaster] [data-sileo-title] {
   text-transform: none;
+}
+
+/* From the bottom edge Sileo opens a toast upwards, which left the title under its own description. The card still grows
+   from the bottom, but it reads title first, as from the top edge. */
+[data-pf-toaster] [data-sileo-canvas][data-edge="top"] {
+  top: 0;
+  bottom: auto;
+  transform: translateZ(0);
+}
+[data-pf-toaster] [data-sileo-header][data-edge="top"] {
+  top: 0;
+  bottom: auto;
+}
+[data-pf-toaster] [data-sileo-content][data-edge="top"] {
+  top: var(--sileo-height);
 }
 
 [data-pf-toaster] [data-sileo-toast]:focus-visible {
@@ -587,6 +639,10 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
     background: var(--popover);
     border-radius: var(--radius-xl);
     box-shadow: 0 0 0 1px var(--border);
+  }
+  /* Without the drawn pill the title lines up with the description. */
+  [data-pf-toaster] [data-sileo-header] {
+    left: 0.5rem;
   }
 }
 

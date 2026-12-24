@@ -9,6 +9,7 @@ import { cn } from "cn";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { dismissActionResult, notifyActionResult } from "@/components/feedback/notify";
 import { CompanyLogoTile, companyLogoInitials } from "@/components/brand/company-logo-tile";
+import { autoLogoSize, LOGO_SIZE, readLogoFit, readLogoSize, type LogoFit } from "@/components/brand/company-logo-fit";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cropImage, type CropArea } from "@/features/company-site/editor/media/crop-image";
 import type { UploadedMedia } from "@/features/company-site/media";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { adjustLogo } from "./adjust-logo";
 import type { Company } from "./api/company-client";
 import type { CompanyLogo } from "./api/logo-client";
 import { CandidatePreviews, LogoAlert, LogoRequirements, LogoStage, LogoSteps, stageTag } from "./company-logo-parts";
@@ -57,6 +59,15 @@ const FORMAT: Record<string, string> = { "image/png": "PNG", "image/webp": "WebP
 const kilobytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString("es-MX")} KB`;
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
+type Adjust = {
+  fit: Exclude<LogoFit, { type: "passthrough" }>;
+  /** The size the logo gets by itself: the slider starts here. */
+  initial: number;
+  size: number;
+  /** The adjusted file already uploaded, so that retrying a failed save does not upload it again. */
+  saved?: { size: number; media: UploadedMedia };
+};
+
 /**
  * «Logo de la empresa» (design/company-logo-settings/02): one settings row with the logo (or the initials), its state and one button,
  * and a sheet to pick (button, drop, paste), upload with real progress, preview it where candidates see it, optionally crop, and only
@@ -79,6 +90,8 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<CropArea | null>(null);
   const [cropError, setCropError] = useState<string | null>(null);
+  /** The size being chosen for the draft; null when its background cannot be told apart (a photo). */
+  const [adjust, setAdjust] = useState<Adjust | null>(null);
   const section = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -142,6 +155,17 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     else open(logo ? { kind: "manage" } : { kind: "pick" });
   }
 
+  function review(draft: Draft, media: UploadedMedia) {
+    const fit = readLogoFit(draft.url, draft.image);
+    if (fit.type === "passthrough") setAdjust(null);
+    else {
+      const size = readLogoSize(fit.contentBox, draft.width, draft.height) ?? autoLogoSize(fit.contentBox, draft.width / draft.height);
+      const initial = Math.round(Math.min(LOGO_SIZE.max, Math.max(LOGO_SIZE.min, size)) * 100) / 100;
+      setAdjust({ fit, initial, size: initial });
+    }
+    setStep({ kind: "review", draft, media });
+  }
+
   async function send(draft: Draft) {
     const current = run.current;
     upload.current?.abort();
@@ -154,7 +178,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     });
     if (!alive.current || run.current !== current) return;
     upload.current = null;
-    if (outcome.kind === "done") setStep({ kind: "review", draft, media: outcome.media });
+    if (outcome.kind === "done") review(draft, outcome.media);
     else if (outcome.kind === "failed") setStep({ kind: "failed", draft, message: outcome.message });
     else setStep({ kind: "pick" });
   }
@@ -208,6 +232,39 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     setResult("saved");
     notifyActionResult({ key: "company-logo", type: "success", title: "Logo actualizado.", description: "El logo de tu empresa quedó guardado." });
   }
+  /** «Usar este logo»: with the automatic size the uploaded file is saved as it is; otherwise the adjusted one is uploaded first. */
+  async function saveAdjusted() {
+    if (step.kind !== "review" || busy.current) return;
+    if (!adjust || adjust.size === adjust.initial) return save(step.media);
+    if (adjust.saved?.size === adjust.size) return save(adjust.saved.media); // the upload worked last time, only saving failed
+    const { draft } = step, { fit, size } = adjust;
+    const current = run.current;
+    busy.current = true; setPending("save"); setSaveFailed(false); dismissActionResult("company-logo");
+    let outcome: Awaited<ReturnType<typeof uploadLogo>>;
+    try {
+      const file = await adjustLogo(draft.image, fit, size, draft.file.name);
+      if (!alive.current || run.current !== current) return;
+      const controller = new AbortController();
+      upload.current = controller;
+      outcome = await uploadLogo(file, { signal: controller.signal, onProgress: () => {} });
+    } catch {
+      outcome = { kind: "failed", message: "No pudimos ajustar la imagen. Inténtalo de nuevo." };
+    } finally {
+      busy.current = false;
+      if (alive.current) setPending(null);
+    }
+    if (!alive.current || run.current !== current) return;
+    upload.current = null;
+    if (outcome.kind === "done") {
+      const { media } = outcome;
+      setAdjust(value => value && { ...value, saved: { size, media } });
+      return save(media);
+    }
+    if (outcome.kind !== "failed") return;
+    setSaveFailed(true);
+    notifyActionResult({ key: "company-logo", type: "error", title: "No se guardó el logo", description: outcome.message, reference: { at: new Date().toISOString() } });
+  }
+
   async function remove() {
     if (busy.current) return;
     busy.current = true; setPending("remove"); dismissActionResult("company-logo");
@@ -328,12 +385,22 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
           {step.kind === "failed" && <LogoAlert icon={<WifiOff />} title={`No se subió «${step.draft.file.name}».`} detail={`${step.message} No se guardó ningún cambio. Puedes reintentar sin riesgo.`} />}
           {(step.kind === "review" || step.kind === "manage") && (
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" className="min-h-10" disabled={pending !== null} onClick={() => input.current?.click()}><RefreshCw data-icon="inline-start" aria-hidden="true" />Elegir otro</Button>
+              <Button type="button" variant="outline" className="min-h-10" disabled={pending !== null} onClick={() => input.current?.click()}><RefreshCw data-icon="inline-start" aria-hidden="true" />Elegir otro archivo</Button>
               {step.kind === "review" && <Button type="button" variant="outline" className="min-h-10" disabled={pending !== null} onClick={startCrop}><Crop data-icon="inline-start" aria-hidden="true" />Recortar</Button>}
               {step.kind === "manage" && <Button type="button" variant="ghost" className="min-h-10 text-status-danger hover:text-status-danger" disabled={pending !== null} onClick={() => setConfirming(true)}><Trash2 data-icon="inline-start" aria-hidden="true" />Quitar</Button>}
             </div>
           )}
-          <CandidatePreviews name={name} logoUrl={previewLogo} />
+          {step.kind === "review" && adjust && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-semibold">Ajusta tu logo</p>
+              <p className="text-sm text-muted-foreground">Quitamos el margen sobrante. Revisa cómo lo verán los candidatos.</p>
+              <Field>
+                <FieldLabel id={`${id}-size`}>Tamaño</FieldLabel>
+                <Slider aria-labelledby={`${id}-size`} value={[adjust.size]} min={LOGO_SIZE.min} max={LOGO_SIZE.max} step={LOGO_SIZE.step} locale="es-MX" format={{ style: "percent" }} disabled={pending !== null} className="*:min-h-11" onValueChange={next => setAdjust(value => value && { ...value, size: Array.isArray(next) ? next[0] : next })} />
+              </Field>
+            </div>
+          )}
+          <CandidatePreviews name={name} logoUrl={previewLogo} logoSize={step.kind === "review" ? adjust?.size : undefined} />
           {step.kind === "preview" && (
             <p className="flex items-start gap-2.5 rounded-2xl bg-muted p-3 text-sm">
               <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -375,8 +442,8 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
       {step.kind === "review" && <>
         {saveFailed && <span className="min-w-0 flex-1 max-md:basis-full"><ActionStatus id={`${id}-save-status`} tone="error" text="No se guardó · ver aviso" /></span>}
         <Button type="button" variant="outline" className={footerButton} disabled={pending !== null} onClick={close}>Descartar</Button>
-        <Button type="button" className={footerButton} disabled={pending !== null} aria-busy={pending === "save"} aria-describedby={saveFailed ? `${id}-save-status` : undefined} onClick={() => void save(step.media)}>
-          {pending === "save" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}{pending === "save" ? "Guardando…" : "Guardar logo"}
+        <Button type="button" className={footerButton} disabled={pending !== null} aria-busy={pending === "save"} aria-describedby={saveFailed ? `${id}-save-status` : undefined} onClick={() => void saveAdjusted()}>
+          {pending === "save" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}{pending === "save" ? "Guardando…" : "Usar este logo"}
         </Button>
       </>}
       {step.kind === "crop" && <>

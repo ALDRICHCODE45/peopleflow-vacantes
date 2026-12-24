@@ -119,3 +119,11 @@ it.each(["/media/sitios/x", "javascript:alert(1)", "ftp://example.test/logo.png"
   expect(result).toMatchObject({ ok: true, data: { role: "owner", company: { id: "c" } } });
   expect(result.ok && result.data.company.logo_url).toBeFalsy();
 });
+
+it("keeps the refused fields of a validation_error, and the envelope when they are malformed", async () => {
+  const envelope = { error: "Revisa los datos.", code: "validation_error" };
+  fetchMock.mockResolvedValueOnce(Response.json({ ...envelope, fields: [{ field: "website", code: "invalid" }] }, { status: 400 }));
+  expect(await createCompany({ token: "secret", body: {} })).toMatchObject({ ok: false, envelope: { ...envelope, fields: [{ field: "website", code: "invalid" }] } });
+  fetchMock.mockResolvedValueOnce(Response.json({ ...envelope, fields: "website" }, { status: 400 }));
+  expect(await createCompany({ token: "secret", body: {} })).toMatchObject({ ok: false, envelope });
+});

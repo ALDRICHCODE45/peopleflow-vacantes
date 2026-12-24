@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   IconBookmark, IconBriefcase, IconFileCv, IconLayoutDashboard, IconLogout, IconMenu2, IconPlus, IconSettings, IconUserCircle, IconX,
 } from "@tabler/icons-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronDownIcon } from "lucide-react";
 import { PeopleFlowLogo } from "@/components/brand/logo";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -100,12 +100,20 @@ export function PublicBoardHeader() {
     id: IDS[panel],
     hidden: open !== panel || (panel === "menu" && phone),
   });
+  // A vacancy below `lg` (odd/tasks/vacancy-phone.md S3): the bar stays on top with the way back, the title and «Compartir».
+  const reading = /^\/vacantes\/[^/]+$/u.test(pathname);
   const boardCurrent = pathname === BOARD_NAV.board.href ? "page" as const : "true" as const;
 
   const phoneAccount = phoneMenuAccount(session, open === "menu" && phone);
-  return <header ref={root} data-pf-board-header="" onKeyDown={onKeyDown} onBlur={onBlur} className={cn("relative z-40 pt-3 max-md:pt-1.5 xl:pt-4", BOARD_GUTTER)}>
-    <div data-pf-board-capsule="" className={CAPSULE}>
-      <a href={BOARD_NAV.employers.href} aria-label="PeopleFlow, ir al sitio de PeopleFlow" className={BRAND}>
+  return <header ref={root} data-pf-board-header="" onKeyDown={onKeyDown} onBlur={onBlur} className={cn("relative z-40 pt-3 max-md:pt-1.5 xl:pt-4", BOARD_GUTTER, reading && READING_BAR)}>
+    <div data-pf-board-capsule="" className={cn(CAPSULE, reading && READING_CAPSULE)}>
+      {reading && <>
+        <Link href={BOARD_NAV.board.href} aria-label="Volver a vacantes" className={READING_BACK}><ArrowLeftIcon aria-hidden="true" className="size-5" /></Link>
+        {/* Filled by the vacancy (features/jobs/components/vacancy-reading-header.tsx); the h1 is the one that is announced. */}
+        <span data-pf-board-title="" aria-hidden="true" className="min-w-0 flex-1 text-[15px] font-semibold text-foreground lg:hidden" />
+        <div data-pf-board-share="" className="flex size-11 shrink-0 lg:hidden" />
+      </>}
+      <a href={BOARD_NAV.employers.href} aria-label="PeopleFlow, ir al sitio de PeopleFlow" className={cn(BRAND, reading && "max-lg:hidden")}>
         <PeopleFlowLogo className="h-7 w-auto max-md:h-6" />
       </a>
 
@@ -170,6 +178,10 @@ const CAPSULE = cn(
   "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_4%,transparent),0_10px_30px_-24px_color-mix(in_srgb,var(--foreground)_70%,transparent)]",
   "backdrop-blur-[16px] backdrop-saturate-[1.2]",
 );
+/** On a vacancy the bar is flat and full-width below `lg`: the text passes behind it, not around a floating capsule. */
+const READING_BAR = "max-lg:sticky max-lg:top-0 max-lg:bg-background";
+const READING_CAPSULE = "max-lg:border-transparent max-lg:bg-transparent max-lg:px-0 max-lg:shadow-none max-lg:backdrop-filter-none";
+const READING_BACK = "-ml-3 inline-grid size-11 shrink-0 place-items-center rounded-xl text-foreground outline-none transition-transform active:scale-95 active:bg-foreground/5 focus-visible:pf-focus-outline motion-reduce:transition-none lg:hidden";
 const BRAND = "mr-auto inline-flex min-h-10 shrink-0 items-center rounded-lg outline-none focus-visible:pf-focus-outline max-md:min-h-11 xl:mr-5";
 /** 44 px icon button from 768 to 1279; on phones «≡ Menú» (board-phone-menu.tsx `PHONE_HEADER_BUTTON`). */
 const MENU_BUTTON = cn(

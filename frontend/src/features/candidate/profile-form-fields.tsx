@@ -45,6 +45,8 @@ type ScalarSpec = Readonly<{
   type?: "text" | "tel" | "url" | "number"; min?: number; max?: number; step?: number; maxLength?: number;
   multiline?: boolean; options?: readonly Option[]; unit?: (draft: CandidateProfileDraft) => string;
   hideLabel?: boolean; description?: string;
+  /** What the phone's keyboard and the browser's autofill offer (vacancy-phone S12). */
+  keyboard?: Pick<React.ComponentProps<"input">, "autoComplete" | "inputMode" | "autoCapitalize">;
 }>;
 type Section = Readonly<{ slug: string; legend: string; category: ProfileCategory; grid: string; fields: readonly ScalarSpec[] }>;
 
@@ -67,16 +69,16 @@ const currencyOf = (draft: CandidateProfileDraft): string => (draft.salaryCurren
 
 const SECTIONS: readonly Section[] = [
   { slug: "contact", legend: "Contacto", category: "personal", grid: "grid grid-cols-1 gap-4 sm:grid-cols-2", fields: [
-    { path: "phone", label: "Teléfono", type: "tel", maxLength: 30, span: "sm:col-span-2" },
-    { path: "linkedinUrl", label: "Perfil de LinkedIn", type: "url", maxLength: 300 },
-    { path: "portfolioUrl", label: "Portafolio o sitio web", type: "url", maxLength: 300, span: "sm:col-span-2" },
+    { path: "phone", label: "Teléfono", type: "tel", maxLength: 30, span: "sm:col-span-2", keyboard: { autoComplete: "tel-national" } },
+    { path: "linkedinUrl", label: "Perfil de LinkedIn", type: "url", maxLength: 300, keyboard: { autoComplete: "off" } },
+    { path: "portfolioUrl", label: "Portafolio o sitio web", type: "url", maxLength: 300, span: "sm:col-span-2", keyboard: { autoComplete: "url" } },
   ] },
   { slug: "location", legend: "Ubicación", category: "personal", grid: "grid grid-cols-1 gap-4 sm:grid-cols-2", fields: [
   ] },
   { slug: "professional", legend: "Perfil profesional", category: "experience", grid: "grid grid-cols-1 gap-4 sm:grid-cols-6", fields: [
-    { path: "professionalTitle", label: "Título profesional", maxLength: 120, span: "sm:col-span-6" },
-    { path: "currentCompany", label: "Empresa actual o última", maxLength: 120, span: "sm:col-span-4" },
-    { path: "yearsOfExperience", label: "Años de experiencia", type: "number", min: 0, max: 60, step: 0.1, span: "sm:col-span-2", unit: () => "años" },
+    { path: "professionalTitle", label: "Título profesional", maxLength: 120, span: "sm:col-span-6", keyboard: { autoComplete: "organization-title" } },
+    { path: "currentCompany", label: "Empresa actual o última", maxLength: 120, span: "sm:col-span-4", keyboard: { autoComplete: "organization" } },
+    { path: "yearsOfExperience", label: "Años de experiencia", type: "number", min: 0, max: 60, step: 0.1, span: "sm:col-span-2", unit: () => "años", keyboard: { inputMode: "decimal" } },
     { path: "seniority", label: "Seniority", options: optionsOf(SENIORITIES, SENIORITY_LABELS), span: "sm:col-span-6" },
   ] },
   { slug: "trajectory", legend: "Trayectoria", category: "experience", grid: "grid grid-cols-1 gap-4 sm:grid-cols-1", fields: [
@@ -89,12 +91,12 @@ const SECTIONS: readonly Section[] = [
     { path: "skills", label: "Habilidades", multiline: true, hideLabel: true, description: "Separa cada habilidad con una coma o un salto de línea. Ejemplo: React, SQL, Atención a clientes. Máximo 60 habilidades, de 60 caracteres cada una." },
   ] },
   { slug: "compensation", legend: "Salario actual", category: "compensation", grid: "grid grid-cols-1 gap-4 sm:grid-cols-2", fields: [
-    { path: "currentSalaryGross", label: "Salario bruto actual", type: "number", min: 0, max: 100_000_000, step: 1, unit: currencyOf },
-    { path: "currentSalaryNet", label: "Salario neto actual", type: "number", min: 0, max: 100_000_000, step: 1, unit: currencyOf },
-    { path: "salaryCurrency", label: "Moneda", maxLength: 3, unit: () => "ISO 4217" },
+    { path: "currentSalaryGross", label: "Salario bruto actual", type: "number", min: 0, max: 100_000_000, step: 1, unit: currencyOf, keyboard: { inputMode: "numeric" } },
+    { path: "currentSalaryNet", label: "Salario neto actual", type: "number", min: 0, max: 100_000_000, step: 1, unit: currencyOf, keyboard: { inputMode: "numeric" } },
+    { path: "salaryCurrency", label: "Moneda", maxLength: 3, unit: () => "ISO 4217", keyboard: { autoComplete: "off", autoCapitalize: "characters" } },
   ] },
   { slug: "expectation", legend: "Expectativas salariales", category: "compensation", grid: "grid grid-cols-1 gap-4 sm:grid-cols-3", fields: [
-    { path: "expectedSalary", label: "Salario esperado", type: "number", min: 0, max: 100_000_000, step: 1, span: "sm:col-span-1", unit: currencyOf },
+    { path: "expectedSalary", label: "Salario esperado", type: "number", min: 0, max: 100_000_000, step: 1, span: "sm:col-span-1", unit: currencyOf, keyboard: { inputMode: "numeric" } },
     { path: "expectedSalaryPeriod", label: "Periodo del salario esperado", options: optionsOf(SALARY_PERIODS, SALARY_PERIOD_LABELS), span: "sm:col-span-2" },
   ] },
 ];
@@ -132,7 +134,7 @@ function ScalarField({ spec, draft, error, onChange, describedBy, mark }: Readon
         ? spec.multiline
           ? <InputGroup className={`${FRAME} max-w-prose`}><InputGroupTextarea {...aria} value={value} className="min-h-24" maxLength={spec.maxLength} onChange={handle} /></InputGroup>
           : <InputGroup className={FRAME}>
-            <InputGroupInput {...aria} value={value} className={TARGET} type={spec.type ?? "text"} min={spec.min} max={spec.max} step={spec.step} maxLength={spec.maxLength} onChange={handle} />
+            <InputGroupInput {...aria} {...spec.keyboard} enterKeyHint="done" value={value} className={TARGET} type={spec.type ?? "text"} min={spec.min} max={spec.max} step={spec.step} maxLength={spec.maxLength} onChange={handle} />
             {spec.unit === undefined ? null : <InputGroupAddon align="inline-end"><InputGroupText>{spec.unit(draft)}</InputGroupText></InputGroupAddon>}
           </InputGroup>
         : <Select items={items} value={value === "" ? null : value} onValueChange={(next) => onChange(draftValueFromSelect(next))}>

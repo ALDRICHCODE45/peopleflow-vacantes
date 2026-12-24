@@ -88,13 +88,21 @@ const phoneMenu = (page: Page) => page.getByRole("dialog", { name: "Menú" });
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const insideViewport = (locator: Locator) => locator.evaluate(node => { const box = node.getBoundingClientRect(); return box.left >= 0 && box.right <= window.innerWidth; });
 
+/** A vacancy below `lg` (odd/tasks/vacancy-phone.md S3): the bar carries the way back instead of the logo. */
+const readingVacancy = (page: Page) => page.viewportSize()!.width < 1024 && /^\/vacantes\/[^/]+$/u.test(new URL(page.url()).pathname);
+
 /** One bar, no sidebar, no viewing-mode copy, nothing wider than the viewport; the logo goes to the site for everyone. */
 async function expectBoardChrome(page: Page) {
   await expect(page.locator("header[data-pf-board-header]")).toHaveCount(1);
   await expect(page.locator("[data-slot=sidebar], [data-slot=sidebar-wrapper]")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(FORBIDDEN);
   await expect(bar(page)).not.toContainText(/Busco empleo|Quiero contratar|Crear cuenta/);
-  await expect(logo(page)).toHaveAttribute("href", MARKETING);
+  if (readingVacancy(page)) {
+    await expect(bar(page).getByRole("link", { name: "Volver a vacantes", exact: true })).toHaveAttribute("href", "/vacantes");
+    await expect(logo(page)).toHaveCount(0);
+  } else {
+    await expect(logo(page)).toHaveAttribute("href", MARKETING);
+  }
   expect(await noOverflow(page)).toBe(true);
 }
 
@@ -289,11 +297,14 @@ test("recruiter: account menu with their panel; on another company's vacancy the
     await open(page, `/vacantes/${OTHER_ID}`);
     await expectBoardChrome(page);
     const aside = page.getByRole("complementary", { name: "Compensación y postulación" });
-    await expect(aside.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+    const bar = page.getByRole("region", { name: "Postulación móvil" });
+    // Phones say it in the fixed bar, in short, so nothing is pushed down when the session arrives.
+    if (size === "390") await expect(bar.getByRole("button", { name: "Cambiar de cuenta" })).toBeVisible();
+    else await expect(bar).toHaveCount(0);
+    await expect(aside.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible({ visible: size !== "390" });
     await expect(page.getByRole("link", { name: /Postularme/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Editar vacante/ })).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Postulación móvil" })).toHaveCount(0);
-    await aside.scrollIntoViewIfNeeded();
+    if (size !== "390") await aside.scrollIntoViewIfNeeded();
     await screenshot(page, `${size}-recruiter-other-detail`);
   }
   await page.setViewportSize(DESKTOP);
@@ -368,7 +379,8 @@ test("S8: the capsule is exactly as wide as the content, and the gap under it is
       expect(Math.abs(box.capsule[1] - (width - gutter)), `${width} ${path} capsule right`).toBeLessThanOrEqual(1);
       expect(Math.abs(box.content[0] - box.capsule[0]), `${width} ${path} content left`).toBeLessThanOrEqual(1);
       expect(Math.abs(box.content[1] - box.capsule[1]), `${width} ${path} content right`).toBeLessThanOrEqual(1);
-      const gap = (width < 768 ? 36 : 88) - (path === "/vacantes" ? 0 : 8);
+      // A vacancy below lg starts 12 px under its flat bar (vacancy-phone S3).
+      const gap = readingVacancy(page) ? 12 : (width < 768 ? 36 : 88) - (path === "/vacantes" ? 0 : 8);
       expect(Math.abs(box.gap - gap), `${width} ${path} gap`).toBeLessThanOrEqual(1);
       expect(box.overflow, `${width} ${path} overflow`).toBe(0);
       if (path === "/vacantes" && width < 1024) {
@@ -478,7 +490,10 @@ test("recruiter on their own vacancy: «Editar vacante», «⋯» from allowed_a
     const title = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
     await expect(page.getByRole("link", { name: `Editar vacante ${title}` })).toHaveAttribute("href", `/empresa/vacantes/borradores/${OWN_ID}`);
     const aside = page.getByRole("complementary", { name: "Compensación y postulación" });
-    await expect(aside.getByRole("link", { name: "Ver postulantes" })).toHaveAttribute("href", `/empresa/vacantes/${OWN_ID}/pipeline`);
+    // One «Ver postulantes»: in the side card on desktop, in the fixed bar on a phone (vacancy-phone S4).
+    const place = size === "390" ? page.getByRole("region", { name: "Postulación móvil" }) : aside;
+    await expect(place.getByRole("link", { name: "Ver postulantes" })).toHaveAttribute("href", `/empresa/vacantes/${OWN_ID}/pipeline`);
+    await expect(page.getByRole("link", { name: "Ver postulantes" })).toHaveCount(1);
     await expect(page.getByRole("link", { name: /Postularme/ })).toHaveCount(0);
     await screenshot(page, `${size}-recruiter-own-detail`);
     const more = page.getByRole("button", { name: `Más acciones para ${title}` });
@@ -578,13 +593,17 @@ async function sampleTitleRow(page: Page) {
       const h1 = document.querySelector("article[data-slot=public-job-detail] h1");
       const hero = h1?.closest("[data-slot=card]");
       if (h1 && hero) {
-        const a = h1.getBoundingClientRect(); const b = hero.getBoundingClientRect();
+        const a = h1.getBoundingClientRect();
+        // Below lg the hero has no box (`display: contents`): its header (company, title, owner verbs) is the block that is
+        // measured. The pay and, for a recruiter of another company, the company-session notice come after it.
+        const block = getComputedStyle(hero).display === "contents" ? hero.querySelector(":scope > [data-slot=card-header]")! : hero;
+        const heroEnd = block.getBoundingClientRect().bottom;
         // The parser has moved past the hero (its next sibling exists) or the whole document is parsed.
         const parsed = hero.nextElementSibling !== null || document.readyState !== "loading";
         // Likewise the title is painted only once its text has arrived: the parser has moved past the h1's title box.
         const titleParsed = parsed || h1.parentElement?.nextElementSibling != null;
         const title = [a.x, a.y, a.width, a.height].map(value => Math.round(value)).join(",");
-        const row = parsed ? `${title},${Math.round(b.bottom)}` : `${title},(streaming)`;
+        const row = parsed ? `${title},${Math.round(heroEnd)}` : `${title},(streaming)`;
         if (titleParsed && !(row in details)) details[row] = describe(hero, parsed);
         if (titleParsed) (parsed ? samples : early).push(parsed ? row : title);
       }
@@ -623,7 +642,7 @@ test("the detail's title row never moves while the session and the owner read re
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await sessionResolved(page);
         if (who === "recruiter-own") await expect(page.getByRole("link", { name: /^Editar vacante/ })).toBeVisible();
-        if (who === "recruiter-other") await expect(page.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
+        if (who === "recruiter-other") await expect(size === "390" ? page.getByRole("button", { name: "Cambiar de cuenta" }) : page.getByRole("heading", { name: "Tu sesión es de empresa" })).toBeVisible();
         await page.waitForTimeout(400);
         const rows = await distinctTitleRows(page);
         finals[`${size} ${who}`] = rows.at(-1)!;
@@ -656,6 +675,8 @@ test("the detail's title row never moves while the session and the owner read re
   }
   console.log(`[title row] finals x,y,width,height,heroBottom ${JSON.stringify(finals)}`);
   expect(moved).toEqual([]);
+  // A measured hero, never an empty box: it holds its title.
+  for (const [who, row] of Object.entries(finals)) { const [, y, , height, end] = row.split(",").map(Number); expect(end, who).toBeGreaterThanOrEqual(y! + height!); }
   // Same vacancy, no owner verbs: a candidate and (on phones) a recruiter of another company get exactly the visitor's hero.
   for (const size of ["1440", "390"]) expect(finals[`${size} candidate`]).toBe(finals[`${size} visitor`]);
   expect(finals["390 recruiter-other"]).toBe(finals["390 visitor"]);
@@ -679,6 +700,7 @@ test("first paint (server HTML + pre-paint hint, before hydration): a recruiter 
     // S7: no role hint is a visitor's layout, also with a session cookie.
     ["no-hint", { ...state, cookies: withHint(null) }, "none"],
   ];
+  // On a phone the hero has no box of its own; it ends where the section tabs start.
   const bottoms: Record<string, number> = {};
   for (const [label, storageState, hint] of cases) {
     const context = await browser.newContext({ viewport: PHONE, storageState });
@@ -687,7 +709,7 @@ test("first paint (server HTML + pre-paint hint, before hydration): a recruiter 
     await page.goto(`/vacantes/${OTHER_ID}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.getAttribute("data-pf-role-hint")), label).toBe(hint);
-    bottoms[label] = await page.evaluate(() => Math.round(document.querySelector("article[data-slot=public-job-detail] h1")!.closest("[data-slot=card]")!.getBoundingClientRect().bottom));
+    bottoms[label] = await page.evaluate(() => Math.round(document.querySelector("article[data-slot=public-job-detail] .pf-job-section-nav")!.getBoundingClientRect().top));
     // Still the server's markup (not hydrated): the slot is in the DOM for everyone, shown only for a possible recruiter.
     await expect(page.locator("[data-owner-actions][data-role-hint-pending]"), label).toHaveCount(1);
     if (label === "reserved") await expect(page.locator("[data-owner-actions]")).toBeVisible();

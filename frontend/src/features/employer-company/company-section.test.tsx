@@ -305,12 +305,12 @@ const brokenLogoUrl = "https://app.staging.peopleflow.tech/media/sitios/broken-1
 const newLogo = { logo_url: `https://app.staging.peopleflow.tech/media/sitios/${uploadedLogo.id}`, logo_media_id: uploadedLogo.id, updated_at: "2026-12-12T10:00:00.123456Z" };
 const owned = (extra: Partial<typeof company & { logo_url: string }> = {}, role: "owner" | "recruiter" | "stakeholder" = "owner"): CompanyState => ({ kind: "exists", company: { ...company, ...extra }, role, industryLabel: "Tecnología", canViewTalentBase: true });
 const logoSheet = () => screen.getByRole("dialog", { name: "Logo de la empresa" });
-/** Opens the sheet from the row, picks a PNG, lets the (mocked) upload finish and presses «Guardar logo». */
+/** Opens the sheet from the row, picks a PNG, lets the (mocked) upload finish and presses «Usar este logo». */
 async function saveThroughSheet(opener: "Subir logo" | "Cambiar logo") {
   await userEvent.click(await screen.findByRole("button", { name: opener }));
   const input = logoSheet().querySelector<HTMLInputElement>('input[type="file"]')!;
   await act(async () => { fireEvent.change(input, { target: { files: [new File([new Uint8Array(64)], "logo.png", { type: "image/png" })] } }); });
-  await userEvent.click(await within(logoSheet()).findByRole("button", { name: "Guardar logo" }));
+  await userEvent.click(await within(logoSheet()).findByRole("button", { name: "Usar este logo" }));
 }
 async function removeThroughSheet() {
   await userEvent.click(await screen.findByRole("button", { name: "Cambiar logo" }));

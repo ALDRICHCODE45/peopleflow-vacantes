@@ -119,12 +119,18 @@ function renderInlineNode(node: DraftRichInlineNode, key: number): ReactNode {
   return <Fragment key={key}>{content}</Fragment>;
 }
 
+/** Pasted text often starts with spaces, which `pre-wrap` shows as a stray indent. Display only: the document keeps them. */
+function withoutLeadingSpaces(node: DraftRichInlineNode): DraftRichInlineNode {
+  return node.type === "text" ? { ...node, text: node.text.replace(/^[ \t\u00a0]+(?=\S)/u, "") } : node;
+}
+
 /**
  * One paragraph. An omitted or empty `content` is preserved visually with a
  * safe `<br />`, because Tailwind's reset collapses a truly empty paragraph.
  */
 function renderParagraph(node: DraftRichParagraphNode, key: number): ReactNode {
-  const inline = (node.content ?? []).map((child, index) => renderInlineNode(child, index));
+  const inline = (node.content ?? []).map((child, index) =>
+    renderInlineNode(index === 0 ? withoutLeadingSpaces(child) : child, index));
   return <p key={key} className="whitespace-pre-wrap">{inline.length === 0 ? <br /> : inline}</p>;
 }
 

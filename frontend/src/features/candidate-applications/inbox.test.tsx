@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { ApplicationRow, appliedAgo, type Application } from "./inbox";
+import { ApplicationDetail, ApplicationRow, appliedAgo, type Application } from "./inbox";
 import { page } from "./test-fixtures";
 
 afterEach(cleanup);
@@ -38,4 +38,15 @@ it.each([
   ["2026-10-21T12:00:00Z", "hoy"],
 ])("reads an application from %s as «Postulada %s»", (appliedAt, expected) => {
   expect(appliedAgo(appliedAt, now)).toBe(expected);
+});
+
+it("shows the row pressed under the finger", () => {
+  const { container } = render(<ApplicationRow item={item} selected={false} onSelect={() => undefined} now={now} />);
+  expect(container.querySelector("[data-pf-application-row]")).toHaveClass("active:bg-muted");
+});
+
+it("keeps the phone record's action clear of the home indicator", () => {
+  render(<ApplicationDetail item={item} mobileOpen onClose={() => undefined} returnFocus={{ current: null }} />);
+  expect(document.querySelector('[data-slot="dialog-footer"]')).toHaveClass("pb-[max(1rem,env(safe-area-inset-bottom))]");
+  expect(screen.getByRole("button", { name: "Volver a mis postulaciones" })).toHaveClass("min-h-11");
 });

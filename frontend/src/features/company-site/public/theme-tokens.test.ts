@@ -67,6 +67,13 @@ it("uses opaque focus outlines and stable AA CTA fills rather than alpha hover f
   expect(css).toContain("--input: var(--muted)");
   expect(css).toContain("--secondary-foreground: var(--site-on-accent)");
 });
+it("keeps the inverted CTAs' exact fill on hover also in a site without custom colours (darker, violet ink on it drops to 3.7:1)", () => {
+  const css = readFileSync("src/features/company-site/public/site-theme.module.css", "utf8");
+  const rule = css.slice(css.indexOf('.site[data-site-palette="true"] [class~="bg-primary"]:hover'));
+  const selectors = rule.slice(0, rule.indexOf("{"));
+  for (const cta of ['[data-site-surface="brand"] [class~="bg-primary"]', '[data-brand-inverse][class~="bg-primary"]']) expect(selectors).toContain(`.site ${cta}:hover`);
+  expect(rule.slice(0, rule.indexOf("}"))).toContain("background-color: var(--primary);");
+});
 it("keeps server/client surface definitions synchronized with shared CSS", () => {
   const css = readFileSync("src/features/company-site/public/site-theme.module.css", "utf8");
   for (const mode of ["light", "dark"]) for (const role of ["page", "card", "foreground", "secondary", "accent", "on-accent", "ring"]) expect(css).toContain(`var(--site-${role}-${mode}`);

@@ -311,6 +311,7 @@ export function ForgotPasswordForm({ audience, callbackUrl }: { audience: SignIn
                 type="email"
                 inputMode="email"
                 autoComplete="username"
+                enterKeyHint="go"
                 placeholder={FIELD_COPY[audience].emailPlaceholder}
                 value={typedEmail}
                 onChange={(event) => setTypedEmail(event.target.value)}
@@ -368,6 +369,7 @@ export function ForgotPasswordForm({ audience, callbackUrl }: { audience: SignIn
                 name="new-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
+                enterKeyHint="go"
                 value={password}
                 onChange={(event) => { setPassword(event.target.value); setPasswordError(false); }}
                 readOnly={pending === "reset"}

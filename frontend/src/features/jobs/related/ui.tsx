@@ -6,9 +6,13 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PublicCompanyAvatar } from "../components/PublicCompanyAvatar";
-import { PublicApplyBarGate, PublicApplyLink } from "../components/public-apply-link";
-import { PublicSalary } from "../components/public-salary";
+import { PublicApplyLink } from "../components/public-apply-link";
+import { ApplyBarPay } from "../components/apply-bar-pay";
+import { PublicBarSalary } from "../components/public-salary";
+import { SavedJobControl } from "@/features/saved-vacancies/save-control";
 import { PublicJobDetailView } from "../components/PublicJobDetailView";
+import { SectionTab } from "../components/section-tabs";
+import { READING_ANCHOR } from "../components/public-vacancy-layout";
 import { formatPublicSalaryParts, workModeLabel } from "../formatters";
 import type { PublicJobDetail, PublicJobItem } from "../types";
 import { deriveRelatedSearches } from "./chips";
@@ -28,17 +32,23 @@ function Salary({ job }: { job: PublicJobItem }) {
   return salary ? <div className="flex flex-col gap-1"><p className="font-semibold tabular-nums">{salary.amount} {salary.currency}</p>{salary.cadence && <p className="text-xs text-muted-foreground">{salary.cadence}</p>}</div> : <p className="text-sm text-muted-foreground">Salario no publicado</p>;
 }
 
+/** Nothing to tell beyond the name: no section, and no tab for it. */
+function companyHasContent({ company, vacancies }: CompanyProps) {
+  return company.ok && Boolean(company.data.description?.trim() || company.data.careersHref || (vacancies.ok && vacancies.data.length > 0));
+}
+/** Below `lg` the company is one more section of the page, not a card (vacancy-phone S3). */
+const flatCompany = "max-lg:overflow-visible max-lg:rounded-none max-lg:border-t max-lg:border-border max-lg:bg-transparent max-lg:pt-7 max-lg:pb-0 max-lg:shadow-none max-lg:ring-0 max-lg:[--card-spacing:--spacing(0)] max-lg:gap-5";
+
 export function CompanySection({ company, vacancies }: CompanyProps) {
-  if (!company.ok) return null;
+  if (!company.ok || !companyHasContent({ company, vacancies })) return null;
   const profile = company.data;
   const jobs = vacancies.ok ? vacancies.data.slice(0, 3) : [];
   const description = profile.description?.trim();
-  if (!description && !profile.careersHref && jobs.length === 0) return null;
   // The heading names what the card holds: "Sobre" would promise a description that may not exist.
   const heading = description ? `Sobre ${profile.name}` : jobs.length > 0 ? `Más vacantes de ${profile.name}` : profile.name;
   const JobTitle = description ? "h4" : "h3";
-  return <section aria-labelledby="related-company-heading">
-    <Card>
+  return <section id="empresa" aria-labelledby="related-company-heading" className={READING_ANCHOR}>
+    <Card className={flatCompany}>
       <CardHeader>
         <CardTitle className="flex min-w-0 items-center gap-3"><PublicCompanyAvatar company={profile} /><h2 id="related-company-heading" className="min-w-0 break-words text-lg font-semibold">{heading}</h2></CardTitle>
         {description && <CardDescription className="whitespace-pre-wrap break-words leading-relaxed">{profile.description}</CardDescription>}
@@ -82,7 +92,7 @@ export function SimilarSection({ result }: { result: RelatedResult<PublicJobItem
 export function CompanySkeleton() {
   return <section aria-busy="true" aria-label="Empresa y sus vacantes">
     <span role="status" className="sr-only">Cargando empresa y sus vacantes</span>
-    <Card>
+    <Card className={flatCompany}>
       <CardHeader>
         <CardTitle className="flex items-center gap-3"><Skeleton aria-hidden="true" className="size-12 shrink-0 rounded-xl" /><Skeleton aria-hidden="true" className="h-7 w-40 max-w-full" /></CardTitle>
         <CardDescription><Skeleton aria-hidden="true" className="h-12 w-full" /></CardDescription>
@@ -103,25 +113,28 @@ export function RelatedSearches({ job }: { job: PublicJobDetail }) {
   if (chips.length === 0) return null;
   return <section aria-labelledby="related-search-heading" className="flex flex-col gap-4">
     <h2 id="related-search-heading" className={sectionHeading}>Sigue buscando</h2>
-    <nav aria-label="Búsquedas relacionadas" className="flex flex-wrap gap-2">{chips.map(chip => <Link key={chip.href} href={chip.href} className={cn(buttonVariants({ variant: "outline", className: "min-h-10 max-w-full" }))}><SearchIcon aria-hidden="true" data-icon="inline-start" /><span className="min-w-0 truncate" title={chip.label}>{chip.label}</span></Link>)}</nav>
+    <nav aria-label="Búsquedas relacionadas" className="flex flex-wrap gap-2">{chips.map(chip => <Link key={chip.href} href={chip.href} className={cn(buttonVariants({ variant: "outline", className: "min-h-10 max-w-full max-lg:min-h-11" }))}><SearchIcon aria-hidden="true" data-icon="inline-start" /><span className="min-w-0 truncate" title={chip.label}>{chip.label}</span></Link>)}</nav>
   </section>;
 }
+/** Below `lg` the only «Postularme» and bookmark; `globals.css` leaves its height free after the footer and under the toasts. */
 export function MobileApplyBar({ job }: { job: PublicJobDetail }) {
   if (job.source === "legacy") return null;
-  return <PublicApplyBarGate jobId={job.id}><div className="pb-32 lg:pb-0">
-    <section aria-labelledby="mobile-apply-heading" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <h2 id="mobile-apply-heading" className="sr-only">Postulación móvil</h2>
-      <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-        {job.compensation !== null && <div className="min-w-0 flex-1 [&_[data-public-salary]>span:first-child]:text-sm [&_p]:text-xs"><PublicSalary job={job} /></div>}
-        <div className={cn("min-w-0", job.compensation === null ? "w-full" : "max-w-52 shrink-0")}><PublicApplyLink jobId={job.id} placement="bar" /></div>
-      </div>
-    </section>
-  </div></PublicApplyBarGate>;
+  return <section data-pf-apply-bar="" aria-labelledby="mobile-apply-heading" className="group/bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] motion-safe:[&_a]:active:scale-[.98] motion-safe:[&_button]:active:scale-[.94] lg:hidden">
+    <h2 id="mobile-apply-heading" className="sr-only">Postulación móvil</h2>
+    <div className="mx-auto max-w-lg">
+      <ApplyBarPay><PublicBarSalary job={job} /></ApplyBarPay>
+      <SavedJobControl jobId={job.id} title={job.title} placement="bar"><PublicApplyLink jobId={job.id} placement="bar" /></SavedJobControl>
+    </div>
+  </section>;
 }
 function PendingCompany({ company, companyVacancies }: Pick<ExploreProps, "company" | "companyVacancies">) {
   const profile = use(company);
   const vacancies = use(companyVacancies);
   return <CompanySection company={profile} vacancies={vacancies} />;
+}
+/** The company's tab shows with its section, and only below `lg` (desktop keeps its four). */
+function PendingCompanyTab({ company, companyVacancies }: Pick<ExploreProps, "company" | "companyVacancies">) {
+  return companyHasContent({ company: use(company), vacancies: use(companyVacancies) }) ? <SectionTab id="empresa" label="Empresa" className="lg:hidden" /> : null;
 }
 function PendingSimilar({ result }: { result: ExploreProps["similar"] }) {
   return <SimilarSection result={use(result)} />;
@@ -132,7 +145,7 @@ function ExplorationLayout({ children }: { children: ReactNode }) {
 /** Promises start in the route, after its single detail read; no await gates the detail. */
 export function ExploreDetail({ job, company, companyVacancies, similar }: ExploreProps) {
   return <ExplorationLayout>
-    <PublicJobDetailView job={job} belowContent={<Suspense fallback={<CompanySkeleton />}><PendingCompany company={company} companyVacancies={companyVacancies} /></Suspense>} />
+    <PublicJobDetailView job={job} companyTab={<Suspense fallback={null}><PendingCompanyTab company={company} companyVacancies={companyVacancies} /></Suspense>} belowContent={<Suspense fallback={<CompanySkeleton />}><PendingCompany company={company} companyVacancies={companyVacancies} /></Suspense>} />
     <Suspense fallback={<SimilarSkeleton />}><PendingSimilar result={similar} /></Suspense>
     <RelatedSearches job={job} />
     <MobileApplyBar job={job} />

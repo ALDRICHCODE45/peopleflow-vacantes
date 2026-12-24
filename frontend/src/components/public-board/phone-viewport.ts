@@ -8,14 +8,18 @@ import * as React from "react";
  */
 export const PHONE_QUERY = "(max-width: 767.98px)";
 
-function subscribe(onChange: () => void) {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
-  const media = window.matchMedia(PHONE_QUERY);
-  media.addEventListener?.("change", onChange);
-  return () => media.removeEventListener?.("change", onChange);
-}
-function snapshot() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
+/** Below Tailwind's `lg` (64rem, so it follows the browser's text size like the `max-lg:` classes): the vacancy's reading layout. */
+export const READING_QUERY = "(max-width: 63.99rem)";
+
+/** `false` on the server and during hydration, then whether the query matches. */
+function useMediaQuery(query: string): boolean {
+  const subscribe = React.useCallback((onChange: () => void) => {
+    if (typeof window.matchMedia !== "function") return () => {};
+    const media = window.matchMedia(query);
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, [query]);
+  return React.useSyncExternalStore(subscribe, () => typeof window.matchMedia === "function" && window.matchMedia(query).matches, () => false);
 }
 
 /**
@@ -24,5 +28,10 @@ function snapshot() {
  * opens, the scroll lock, the sticky bar hiding.
  */
 export function usePhoneViewport(): boolean {
-  return React.useSyncExternalStore(subscribe, snapshot, () => false);
+  return useMediaQuery(PHONE_QUERY);
+}
+
+/** Whether the vacancy reads in one column (odd/tasks/vacancy-phone.md S3). Behaviour only, like `usePhoneViewport`. */
+export function useReadingViewport(): boolean {
+  return useMediaQuery(READING_QUERY);
 }

@@ -44,7 +44,7 @@ export function EducationFields({ value, onChange, issues, disabled, embedded = 
             {items ? <Select items={items} value={study[key] || null} disabled={disabled} onValueChange={next => update(next ?? "")}>
               <SelectTrigger {...aria} className="min-h-10 w-full"><SelectValue placeholder={key === "level" ? "Elige un nivel" : "Elige un estatus"} /></SelectTrigger>
               <SelectContent><SelectGroup>{items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
-            </Select> : <InputGroup className="min-h-10"><InputGroupInput {...aria} className="min-h-10" type={year ? "number" : "text"} min={year ? 1950 : undefined} max={year ? 2100 : undefined} step={year ? 1 : undefined} value={study[key]} disabled={disabled} onChange={event => update(event.target.value)} /></InputGroup>}
+            </Select> : <InputGroup className="min-h-10"><InputGroupInput {...aria} className="min-h-10" type={year ? "number" : "text"} inputMode={year ? "numeric" : undefined} min={year ? 1950 : undefined} max={year ? 2100 : undefined} step={year ? 1 : undefined} value={study[key]} disabled={disabled} onChange={event => update(event.target.value)} /></InputGroup>}
             {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
           </Field>;
         })}</FieldGroup>

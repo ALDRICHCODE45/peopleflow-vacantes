@@ -78,4 +78,4 @@ export function editorReadiness(state: DraftFormState, serverMissing: readonly s
     sectionComplete: [!editorMissing.some(code => code !== "description_missing"), !editorMissing.includes("description_missing"), null, null, serverMissing !== null && pending === 0] as const };
 }
 
-export function formatPublicationDate(value: string) { return new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "UTC" }).format(new Date(value)); }
+export function formatPublicationDate(value: string) { return new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(value)); }
