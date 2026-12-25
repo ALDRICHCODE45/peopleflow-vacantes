@@ -173,6 +173,7 @@ type Moved struct {
 	// Lifecycle is the process view after a Placement departure (replacement-processes-v1 D7); absent otherwise.
 	Lifecycle json.RawMessage `json:"lifecycle,omitempty"`
 }
+
 // Actor of a history entry. The system has no id: ID is null in JSON.
 type Actor struct {
 	Kind     string     `json:"kind"`
