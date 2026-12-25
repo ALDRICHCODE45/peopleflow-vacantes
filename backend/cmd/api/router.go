@@ -16,6 +16,7 @@ import (
 	candidateshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http"
 	cvshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http/cvs"
 	catalogshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/catalogs/infrastructure/http"
+	clientportal "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clientportal"
 	clientshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clients/infrastructure/http"
 	companieshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/infrastructure/http"
 	talentbasehttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/infrastructure/http/talentbase"
@@ -139,6 +140,7 @@ type routerDeps struct {
 	auditHandler          *audithttp.Handler           // owner-only audit screen API (audit-log-v1 §8)
 	clientsHandler        *clientshttp.Handler         // clients and contacts (client-approval-v1 §5.1)
 	submissionsHandler    *submissionshttp.Handler     // send candidates to client (client-approval-v1 §5.2)
+	portalHandler         *clientportal.Handler        // portal access (client-approval-v1 §6)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -630,6 +632,8 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(identityhttp.NoStore, d.requireAuth)
 		d.submissionsHandler.RegisterRoutes(r, d.requireRecruiter)
 	})
+	// Portal access (client-approval-v1 §6): a client contact, never an account of the platform.
+	d.portalHandler.RegisterRoutes(r)
 	return r
 }
 

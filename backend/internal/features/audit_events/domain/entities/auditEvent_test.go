@@ -77,6 +77,8 @@ func TestEventVocabularyIsClosed(t *testing.T) {
 		EntityClient:                true,
 		EntityClientContact:         true,
 		EntityClientSubmission:      true,
+		EntityClientAccessLink:      true,
+		EntityClientPortalSession:   true,
 	}
 	for _, spec := range Catalog() {
 		want[spec.Type] = true

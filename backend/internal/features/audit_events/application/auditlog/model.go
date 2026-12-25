@@ -60,8 +60,10 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 
 // Actor is {"type":"system"} or a user with the name and email resolved at
 // read time (null for a deleted user).
+// Actor is the platform (System), a person of a client (ClientContact, with Name only) or a user.
 type Actor struct {
 	System          bool
+	ClientContact   bool
 	UserID          uuid.UUID
 	Name, Email     *string
 	IsCurrentMember bool
@@ -70,6 +72,13 @@ type Actor struct {
 func (a Actor) MarshalJSON() ([]byte, error) {
 	if a.System {
 		return []byte(`{"type":"system"}`), nil
+	}
+	if a.ClientContact {
+		return json.Marshal(struct {
+			Type      string    `json:"type"`
+			ContactID uuid.UUID `json:"contact_id"`
+			Name      *string   `json:"name"`
+		}{"client_contact", a.UserID, a.Name})
 	}
 	return json.Marshal(struct {
 		Type            string    `json:"type"`

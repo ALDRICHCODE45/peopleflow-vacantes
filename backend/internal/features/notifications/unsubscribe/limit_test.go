@@ -162,7 +162,7 @@ func TestKeyTableFloodEvictsInsteadOfFailingClosed(t *testing.T) {
 		if wait := l.AdmitInvalid(ipRequest(fmt.Sprintf("10.%d.%d.%d:1", i>>16&255, i>>8&255, i&255))); wait != 0 {
 			t.Fatalf("flood key %d refused (%v): a full table must evict, not fail closed", i, wait)
 		}
-		if n := l.invalid.len(); n > 8 {
+		if n := l.invalid.Len(); n > 8 {
 			t.Fatalf("table grew to %d over the cap", n)
 		}
 	}
@@ -204,8 +204,8 @@ func TestKeyTableFullOfHeavyClientsStillAdmits(t *testing.T) {
 		l.AdmitInvalid(ipRequest(ip))
 		l.AdmitInvalid(ipRequest(ip))
 	}
-	if wait := l.AdmitInvalid(ipRequest("192.0.2.4:1")); wait != 0 || l.invalid.len() != 3 {
-		t.Fatalf("newcomer: %v len=%d", wait, l.invalid.len())
+	if wait := l.AdmitInvalid(ipRequest("192.0.2.4:1")); wait != 0 || l.invalid.Len() != 3 {
+		t.Fatalf("newcomer: %v len=%d", wait, l.invalid.Len())
 	}
 }
 

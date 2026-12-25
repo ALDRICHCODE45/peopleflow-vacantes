@@ -117,6 +117,18 @@ type Client struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
+type ClientAccessLink struct {
+	ID          uuid.UUID          `json:"id"`
+	ContactID   uuid.UUID          `json:"contact_id"`
+	BatchID     uuid.UUID          `json:"batch_id"`
+	TokenSha256 []byte             `json:"token_sha256"`
+	Purpose     string             `json:"purpose"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ConsumedAt  pgtype.Timestamptz `json:"consumed_at"`
+	RevokedAt   pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type ClientBatch struct {
 	ID               uuid.UUID          `json:"id"`
 	CompanyID        uuid.UUID          `json:"company_id"`
@@ -152,6 +164,18 @@ type ClientContact struct {
 	DisabledAt             pgtype.Timestamptz `json:"disabled_at"`
 	ReminderUnsubscribedAt pgtype.Timestamptz `json:"reminder_unsubscribed_at"`
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+}
+
+type ClientPortalSession struct {
+	ID           uuid.UUID          `json:"id"`
+	ContactID    uuid.UUID          `json:"contact_id"`
+	LinkID       uuid.UUID          `json:"link_id"`
+	TokenSha256  []byte             `json:"token_sha256"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	LastSeenAt   pgtype.Timestamptz `json:"last_seen_at"`
+	IdleDeadline pgtype.Timestamptz `json:"idle_deadline"`
+	RevokedAt    pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
 type ClientSubmission struct {

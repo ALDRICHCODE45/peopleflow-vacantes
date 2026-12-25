@@ -35,6 +35,7 @@ import (
 	cvspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/postgres/cvs"
 	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
 	cvss3 "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage/s3"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/clientportal"
 	clientshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clients/infrastructure/http"
 	clientspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clients/infrastructure/postgres"
 	talentbaseapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/talentbase"
@@ -550,7 +551,8 @@ func run() error {
 		publicJobsHandler:  publicJobsHandler,
 		savedJobsHandler:   jobshttp.NewSavedJobsHandler(savedjobsstore.NewStore(pool)),
 		requesterHandler:   requesterHandler, clientsHandler: clientsHandler, submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, submissionsSwitch.Enabled()),
-		queries: queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
+		portalHandler: clientportal.NewHandler(clientportal.NewStore(pool, auditRepo), clientportal.NewLimiter()),
+		queries:       queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.
 		httpMetrics: runtimemetrics.Default,

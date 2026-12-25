@@ -11,6 +11,8 @@ export const TOKEN_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
 export const auditActorSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("system") }).strict(),
+  // A person of a client who entered the portal: they have no account here, so there is no email or membership.
+  z.object({ type: z.literal("client_contact"), contact_id: uuid, name: z.string().nullable() }).strict(),
   // name/email are null for a deleted user (read-time resolution, §7).
   z.object({ type: z.literal("user"), user_id: uuid, name: z.string().nullable(), email: z.string().nullable(), is_current_member: z.boolean() }).strict(),
 ]);
@@ -144,6 +146,8 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["SubmissionSent", "clients", "Envió candidatos a un cliente"],
   ["SubmissionWithdrawn", "clients", "Retiró un envío a un cliente"],
   ["SubmissionMessageSent", "clients", "Escribió un mensaje sobre un envío"],
+  ["ClientAccessLinkCreated", "clients", "Se creó un enlace para un cliente"],
+  ["ClientSessionCreated", "clients", "Un cliente entró al portal"],
   ["AuditLogExported", "audit", "Exportó la auditoría"],
 ];
 const EVENT_LABELS = new Map(ANNEX.map(([type, , label]) => [type, label]));
@@ -187,6 +191,7 @@ export function isTheVacancy({ entity, vacancy }: AuditEvent): boolean {
 
 export function describeActor(actor: AuditActorRef, eventType?: string): { name: string; email: string | null; former: boolean; system: boolean } {
   if (actor.type === "system") return { name: "Sistema", email: null, former: false, system: true };
+  if (actor.type === "client_contact") return { name: actor.name ?? "Contacto de un cliente", email: null, former: false, system: false };
   const candidate = eventType !== undefined && CANDIDATE_SELF_EVENTS.has(eventType);
   return { name: actor.name ?? "Usuario eliminado", email: actor.email, former: !actor.is_current_member && !candidate, system: false };
 }

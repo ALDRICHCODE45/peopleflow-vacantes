@@ -18,7 +18,7 @@ The system is not in production and all data is disposable: migrations may rewri
 ## Backend facts this contract builds on
 
 - One table, `audit_events` (`db/migrations/00011_create_audit_events.sql`): `id`, `occurred_at` (DB `now()`),
-  `actor_id` (nullable, no FK), `actor_type` (`user` | `system`), `event_type` (free text), `entity_type`,
+  `actor_id` (nullable, no FK), `actor_type` (`user` | `system` | `client_contact`), `event_type` (free text), `entity_type`,
   `entity_id`, `metadata jsonb`. One index: `(entity_type, entity_id, occurred_at DESC)`.
 - **No `company_id` column.** Some emitters put `company_id` inside `metadata`, many do not (psychometric events,
   `ParticipationMoved`, `CompanyCandidateEdited`, …).
@@ -236,6 +236,8 @@ or foreign cursor → 400 `invalid_cursor`. Only rows with `company_id` = the ca
 }
 ```
 
+- `actor` is `{ "type": "client_contact", "contact_id", "name" }` for a person of a client who used the portal
+  (client-approval-v1 §10): not an account, never offered in §8.3, exported by name without `actor_user_id`.
 - `actor` is `{ "type": "system" }` for system events. `name`/`email` come from `users` at read time; a deleted user
   shows `name: null, email: null` (frontend: «Usuario eliminado»).
 - `vacancy` is null when the event has none; `title` is read live (a deleted vacancy → `title: null`).
@@ -400,8 +402,10 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `SubmissionSent` | clients | Envió candidatos a un cliente |
 | `SubmissionWithdrawn` | clients | Retiró un envío a un cliente |
 | `SubmissionMessageSent` | clients | Escribió un mensaje sobre un envío |
+| `ClientAccessLinkCreated` | clients | Se creó un enlace para un cliente |
+| `ClientSessionCreated` | clients | Un cliente entró al portal |
 
-The annex lists every catalog type (81) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (85) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 
