@@ -27,7 +27,8 @@ hace, sin pedirle a nadie que lo reporte.
 
 ## Cómo se vive
 
-**El reclutador** abre «Mi día» y ve lo que depende de él, no una lista que tuvo que escribir. Manda tres candidatos al cliente
+**El reclutador** abre su bandeja y ve lo que depende de él, no una lista que tuvo que escribir. Contesta ahí mismo, sin buscar la
+vacante ni al candidato. El calendario muestra lo mismo por fecha, y agenda desde lo que el cliente aprobó. Manda tres candidatos al cliente
 desde el pipeline y sabe si los vio. Cuando el cliente contesta, el candidato avanza y aparece el siguiente paso.
 
 **El cliente** recibe un correo, entra sin contraseña y ve a los candidatos que le mandaron. Aprueba o rechaza con un motivo,
@@ -59,7 +60,7 @@ de «En proceso» admiten hasta 50:
 | Paso real | Cómo se representa |
 | --- | --- |
 | Levantamiento con el cliente | Datos y acuerdos de la vacante |
-| Perfil muestra en 24 horas | Envío al cliente de tipo «muestra», con fecha límite |
+| Perfil muestra en 24 horas | Paso opcional de una plantilla. No entra en la entrega 1: hoy solo se conoce una agencia que lo hace |
 | Búsqueda | Nuevos, Screening, Screening OK |
 | Validación interna | Columna propia |
 | Visto bueno del cliente | Columna propia + envío al cliente |
@@ -82,8 +83,8 @@ Cada entrega sirve sola y deja una pieza que usa la siguiente.
 | # | Entrega | Dolor que quita |
 | --- | --- | --- |
 | 1 | Visto bueno del cliente por enlace, con recordatorios | Clientes que no contestan |
-| 2 | Pendientes del proceso y «Mi día» | «Pensé que lo llamabas vos» |
-| 3 | Entrevistas: invitación por correo; después, Google Calendar | Entrevistas olvidadas |
+| 2 | Bandeja: pendientes y mensajes en un solo lugar | «Pensé que lo llamabas vos» |
+| 3 | Entrevistas y calendario: invitación por correo; después, Google Calendar opcional | Entrevistas olvidadas |
 | 4 | Plantillas de proceso por empresa y por cliente | Un sistema que no se parece a la agencia |
 | 5 | Automatizaciones configurables | Etapas sin mover |
 | 6 | Portal completo: vacantes, documentos, acuerdos y tiempos | Reportes y acuerdos perdidos |

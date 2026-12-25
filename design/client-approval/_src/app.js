@@ -28,5 +28,6 @@ const A={
  ask(){open(askSheet(curC()))},sendask(){const t=$('textarea',dlg).value.trim();if(!t){$('.fe',dlg).hidden=false;$('textarea',dlg).focus();return}S.q[curC().id]=t.replace(/[<>&]/g,'');shut();const p=$('.candp .scr',root)?.scrollTop;setTimeout(()=>{paint();const s=$('.candp .scr',root);if(s)s.scrollTop=p+90;tell(`Pregunta enviada a ${JOB.rn}`)},210)},
  cv(){open(cvSheet(curC()),'cv')},me(){open(meSheet())},close(){shut()},
  sug(b){const t=$('#'+b.dataset.for);t.value=(t.value.trim()?t.value.trim()+' ':'')+b.textContent;t.focus()},
+ avd(b){const d=b.dataset.d;S.av=S.av||[];S.av.includes(d)?S.av=S.av.filter(x=>x!==d):S.av.push(d);b.setAttribute('aria-pressed',S.av.includes(d));buzz(6)},
  msg(){const t=$('#fin').value.trim();if(!t){$('#fin').focus();return}S.sent=t.replace(/[<>&]/g,'');const p=$('.donep .scr',root).scrollTop;paint();$('.donep .scr',root).scrollTop=p;tell('Mensaje enviado')}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.getAttribute('aria-busy'))return;A[b.dataset.a]?.(b)});

@@ -72,6 +72,20 @@
       "tradeoff": "Lista primero y conversación a pantalla completa",
       "width": 390,
       "height": 844
+    },
+    {
+      "file": "11-calendario.html",
+      "title": "11 · Calendario del reclutador",
+      "tradeoff": "Se agenda desde lo que el cliente aprobó y se ve lo ocupado en Google; la semana solo se lee bien en computadora",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "12-calendario-en-celular.html",
+      "title": "12 · El calendario en celular",
+      "tradeoff": "Agenda por día y horarios sugeridos, en vez de una cuadrícula que no se lee",
+      "width": 390,
+      "height": 844
     }
   ]
 }

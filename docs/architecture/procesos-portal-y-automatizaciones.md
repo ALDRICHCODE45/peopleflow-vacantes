@@ -35,8 +35,8 @@ flowchart LR
 | --- | --- | --- |
 | **Hecho** | Decir qué pasó, una vez, en la misma transacción | Pendientes, reglas, simulación |
 | **Cliente** | Quién pide la vacante, sus contactos y sus permisos | Portal, acuerdos, condiciones, métricas |
-| **Envío** | Mostrarle algo al cliente y guardar su respuesta | Visto bueno, perfil muestra, grupos |
-| **Pendiente** | Decir qué falta y de quién depende | «Mi día», sugerencias de reglas |
+| **Envío** | Mostrarle algo al cliente y guardar su respuesta | Visto bueno y grupos; perfil muestra si una plantilla lo pide |
+| **Pendiente** | Decir qué falta y de quién depende | La bandeja, el calendario y las sugerencias de reglas |
 | **Plantilla** | Describir el proceso de una empresa o de un cliente | Vacantes nuevas |
 | **Regla** | Cuando, si, entonces | Todo lo anterior |
 
@@ -56,7 +56,7 @@ Emiten hechos y ofrecen casos de uso. Así, quitar las automatizaciones no rompe
 | Token guardado como SHA-256, con vencimiento y revocación | migraciones 00050 y 00057 | Enlaces del portal |
 | Límite de peticiones | `internal/runtime/ratelimit/` | Rutas públicas del portal |
 | Documentos con versiones | migración 00064 | Documentos compartidos |
-| «Necesita atención»: vencidas y candidatos detenidos | `docs/contracts/company-dashboard-v2.md` §3.2 | «Mi día» la muestra, no la recalcula |
+| «Necesita atención»: vencidas y candidatos detenidos | `docs/contracts/company-dashboard-v2.md` §3.2 | La bandeja la muestra, no la recalcula |
 
 ## 3. Las piezas
 
@@ -123,7 +123,7 @@ Reglas de seguridad:
 
 ```text
 client_submissions       id, company_id, vacancy_id, client_id, participation_id, batch_id,
-                         purpose (approval | sample), status, disclosed_fields, cv_version_ref?,
+                         purpose (approval), status, disclosed_fields, cv_version_ref?,
                          consent_basis, sent_by, sent_at, due_at?, first_viewed_at?,
                          decided_by_contact?, decided_at?, decision_reason?, comment?, version
 client_submission_views  submission_id, contact_id, viewed_at
@@ -173,7 +173,13 @@ work_items  id, company_id, type, vacancy_id?, participation_id?, submission_id?
 - Los pendientes se pueden reconstruir desde los hechos retenidos. La pantalla quita el elemento al completar la acción; la base lo
   confirma en el siguiente ciclo, de unos dos segundos.
 
-«Mi día» es una consulta sobre esta tabla más «Necesita atención». No guarda nada propio.
+**La bandeja** es la pantalla de esta pieza, y reemplaza la idea de «Mi día» (pedido del dueño del producto, 2026-12-24). Es una consulta
+sobre esta tabla, los mensajes de los envíos y «Necesita atención». No guarda nada propio.
+
+- Cuatro vistas: por hacer, esperando, pospuestos y hechos. Se filtra por cliente.
+- Cada elemento se resuelve ahí mismo, y contestar lo cierra.
+- Una respuesta al cliente y una nota del equipo son dos cosas distintas en los datos, no una marca: así una nota no llega al cliente.
+- La campana avisa que algo pasó y se olvida; la bandeja guarda lo que te toca hasta que se resuelve.
 
 ### 3.6 Plantillas de proceso
 
@@ -252,6 +258,13 @@ calendar_links          interview_id, provider, external_id, sync_state
 
 - La entrevista vive en PeopleFlow. El calendario es una copia detrás de una interfaz `CalendarProvider`.
 - **Primero, invitación `.ics` por correo:** funciona con los calendarios comunes y no pide permisos a nadie.
+- **El calendario es otra vista de lo mismo:** entrevistas, fechas límite y pendientes con fecha. Se agenda desde «Por agendar», que
+  sale de las aprobaciones, y propone los días que el cliente eligió al responder (`availability_days` en el envío).
+- Mover una entrevista avisa a otras personas, así que siempre se confirma. Las invitaciones salen un minuto después de agendar.
+- De Google solo se lee ocupado o libre, y solo lo ve su dueño. Es opcional.
+- En computadora, semana; en el celular, agenda por día. Motor por evaluar en la entrega 3: `react-big-calendar` (MIT, admite React 19),
+  detrás de un componente propio y con `date-fns`, que ya usamos. `shadcn-ui-big-calendar` es una capa de estilos sobre él, hecha
+  con React 18 y `moment`. Hay que medir cuánto pesa: declara `moment`, `luxon`, `lodash` y `globalize`.
 - **Después, Google Calendar.** Puede exigir que Google verifique la aplicación; el permiso exacto y su clasificación se confirman
   antes de comprometer una fecha. Los tokens se guardan cifrados.
 - Invitar al candidato es contactarlo, así que lo confirma una persona.
@@ -349,7 +362,6 @@ Es la rebanada más chica que prueba la apuesta de punta a punta. Cada fila es u
 - Nunca entra a Placement: ahí se avisa al reclutador para que confirme (DEL-4).
 - **La decisión del cliente se guarda siempre.** El movimiento va en un punto de guardado de la misma transacción; si no se puede
   mover, la aprobación queda y el reclutador ve el motivo.
-- Un envío de tipo «muestra» no mueve a nadie.
 - En la entrega 5 este comportamiento pasa a ser una regla de la plantilla recomendada, con el mismo resultado.
 
 **Queda afuera:** hechos, pendientes, plantillas, reglas y la vista sin datos personales. Los hechos entran en la entrega 2, cuando
@@ -373,7 +385,8 @@ aprobó cuatro: los 10 minutos, preguntar sin decidir, que enviar mueva de etapa
 | --- | --- |
 | **10 minutos para cambiar la respuesta** | La decisión se guarda al instante, pero avanzar y avisar ocurre al terminar ese plazo (`effective_at`). La reclutadora recibe un aviso por los tres, no tres avisos |
 | **Preguntar sin decidir** | El cliente puede escribirle a la reclutadora y dejar el envío abierto. Pide una tabla `submission_messages`. Sin esto, una duda termina en WhatsApp |
-| **Enviar mueve a la etapa del cliente** | Opción encendida por defecto. Si no, aprobar avanzaría a «Visto bueno del cliente» en vez de a la entrevista |
+| **Enviar mueve a la etapa del cliente** | Propone la etapa que sigue y se puede elegir otra: quedarse o regresar. Saltarse etapas aparece bloqueado con su motivo, porque el pipeline no lo permite (`ErrStageSkip`, PIPE-11). Si vienen de etapas distintas, cada quien pasa a la que le sigue |
+| **Los días del cliente** | Al terminar de aprobar, toca los días en que puede entrevistar. Es un dato, no un texto que haya que interpretar |
 | **Lo que pediste** | Usa la lista de requisitos de la vacante (`vacancy-checklist-v1.md`): cumple, no cumple o por confirmar. Sus notas hoy son internas: la reclutadora las revisa y decide si se muestran |
 | **Decide el primero** | Con varios contactos, la primera respuesta vale; los demás ven quién respondió |
 | **Reabrir el mismo correo siempre funciona** | Con sesión, entra directo. Sin sesión, ofrece un enlace nuevo. Las aplicaciones de correo usan su propio navegador, con cookies aparte |

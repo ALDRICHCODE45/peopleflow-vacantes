@@ -9,6 +9,6 @@ app('01-primero-el-grupo.html','3 candidatos para Coordinador de Logística',1);
 app('02-uno-a-la-vez.html','3 candidatos para Coordinador de Logística',2);
 app('03-una-sola-lectura.html','3 candidatos para Coordinador de Logística',3);
 app('05-en-computadora.html','3 candidatos para Coordinador de Logística',1);
-const R=new Set(['send','follow']);
-for(const [o,t,n] of [['04-entrada-y-casos-limite.html','Entrada y casos límite','edge'],['06-enviar-al-cliente.html','Enviar al cliente','send'],['07-respuesta-en-el-pipeline.html','La respuesta en el pipeline','follow'],['08-correos.html','Correos','mail'],['09-bandeja.html','Bandeja','inbox'],['10-bandeja-en-celular.html','Bandeja','inbox']])
- if(f(n+'.html'))w(join(d,'..',o),page(t,f('base.css')+(R.has(n)?f('rec.css'):'')+f(n+'.css'),f(n+'.html'),f('views.js')+(R.has(n)?f('rec.js'):'')+f(n+'.js'),'fixed-light'));
+const R=new Set(['send','follow']),V=new Set(['inbox','cal']);
+for(const [o,t,n] of [['04-entrada-y-casos-limite.html','Entrada y casos límite','edge'],['06-enviar-al-cliente.html','Enviar al cliente','send'],['07-respuesta-en-el-pipeline.html','La respuesta en el pipeline','follow'],['08-correos.html','Correos','mail'],['09-bandeja.html','Bandeja','inbox'],['10-bandeja-en-celular.html','Bandeja','inbox'],['11-calendario.html','Calendario','cal'],['12-calendario-en-celular.html','Calendario','cal']])
+ if(f(n+'.html'))w(join(d,'..',o),page(t,f('base.css')+(R.has(n)?f('rec.css'):'')+(V.has(n)?f('nav.css'):'')+f(n+'.css'),f(n+'.html'),f('views.js')+(R.has(n)?f('rec.js'):'')+(V.has(n)?f('nav.js'):'')+f(n+'.js'),'fixed-light'));

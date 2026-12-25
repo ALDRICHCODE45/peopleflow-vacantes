@@ -16,6 +16,7 @@ Design only: no application code. Artboards live in `design/client-approval/`, b
 - [x] T2 | S2-S4 | inline | entry, expired link and edge cases; desktop version
 - [x] T3 | S1,S3,S4 | inline | recruiter: send to client and follow-up in the pipeline; emails
 - [x] T4 | S1-S4 | inline | visual check at 360/390/1280/1440, light and dark, keyboard, reduced motion; report
+- [x] T5 | S1-S3, L8-L10 | inline | live preview, larger conversation, stage picker, inbox (09, 10) and calendar (11, 12)
 
 ## Log
 
@@ -26,3 +27,6 @@ L4 — Artboards in `design/client-approval/`: 01 group first (recommended), 02 
 L5 — Checks: full flow driven in Chromium at 390 px (01-03), 1280 px (05) and 1440/390 px (06, 07) without script errors; axe WCAG A/AA without violations at 390 and 1440 px, light and dark; no horizontal page overflow from 320 to 1440 px. Not checked: a real iPhone or Android, a screen reader, the Geist font (artboards use the system font).
 L6 — «En parte» was removed: the vacancy checklist only knows met, not met and unknown. Proposed scope additions are in the architecture document, section 7.1, pending the user's approval.
 L7 — User, verbatim: «si, apruebo las 4, pero una duda, en donde esta lo que tengo que aprobar? y que es eso? es decir, que flujo es? que parte del flujo representa?». Approved: the 10-minute window, asking without deciding, sending moves to the client stage, the first contact to answer decides. Still open: which client direction (01, 02 or 03).
+L8 — User chose direction 01. Verbatim: «me gusta la 01 del as primeras 3»; on the preview: «ese apartado de "lo que vera laura" no esta pulido, hay errores en la ui»; on the inbox: «que el reclutador tenga todos sus pendientes, su bandeja para responder sin necesidad de abrir la vacante, buscar el candidato, abrir el mensaje, leerlo»; on the sample profile: «eso era algo de la agencia en la que trabaje.. como lo vamos a integrar aqui??». Answer: the sample profile leaves delivery 1 and becomes an optional template step.
+L9 — User, verbatim: «que tambien ofrezca una opcion de pasarla a otra etapa, obviamente segun su pipeline o configuraciones, se podra o no se podra».
+L10 — User, verbatim: «construir un calendario que se conecte opcionalmente con google calendar, en el que puedas observar tus pendientes de reclutamiento, tus entrevistas agendadas», with https://github.com/list-jonas/shadcn-ui-big-calendar as reference. It is a style layer over react-big-calendar (MIT); no dependency was installed.
