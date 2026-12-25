@@ -27,6 +27,8 @@ type Querier interface {
 	// already tried in this tick, locked for the caller's tx; other instances
 	// skip it. An event in retry backoff waits for next_attempt_at.
 	ClaimNextNotificationEvent(ctx context.Context, skip []uuid.UUID) (ClaimNextNotificationEventRow, error)
+	// Checks that a requester exists for the given company.
+	ClientRequesterExists(ctx context.Context, arg ClientRequesterExistsParams) (bool, error)
 	// Inline close of all non-closed, non-tombstoned jobs of a company
 	// (companies-write slice, design D5). Runs in the SAME pgx.Tx as the
 	// `SoftDeleteCompany` write so the soft-delete + the inline close are
@@ -170,6 +172,8 @@ type Querier interface {
 	// One purge batch, oldest first; rows another connection holds are left for
 	// the next batch or run.
 	DeleteExpiredNotifications(ctx context.Context, batchSize int32) (int64, error)
+	// Returns the client_id when the row was actually disabled (not already disabled).
+	DisableClientContact(ctx context.Context, arg DisableClientContactParams) (uuid.UUID, error)
 	// Attempt cap on lease reclaim (L20): a delivery left 'sending' by a crashed
 	// or stuck sender whose lease expired after its last allowed attempt is
 	// failed (transient, lease cleared) without another send. Live leases are
@@ -200,6 +204,11 @@ type Querier interface {
 	// 0 rows → pgx.ErrNoRows → entities.ErrApplicationNotFound (404).
 	GetApplicationByID(ctx context.Context, arg GetApplicationByIDParams) (GetApplicationByIDRow, error)
 	GetCandidateProfileByUserID(ctx context.Context, userID uuid.UUID) (CandidateProfile, error)
+	// Returns a single client (requester) by id, scoped to company.
+	GetClient(ctx context.Context, arg GetClientParams) (GetClientRow, error)
+	GetClientContact(ctx context.Context, arg GetClientContactParams) (GetClientContactRow, error)
+	// Returns a contact only if it belongs to the given client AND company.
+	GetClientContactForClient(ctx context.Context, arg GetClientContactForClientParams) (GetClientContactForClientRow, error)
 	GetCompanyByID(ctx context.Context, id uuid.UUID) (Company, error)
 	GetCompanyPublishedSiteSlug(ctx context.Context, companyID uuid.UUID) (pgtype.Text, error)
 	// Public detail endpoint. Same visibility rule as SearchJobs (published,
@@ -296,6 +305,9 @@ type Querier interface {
 	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) error
 	InsertCandidateEducation(ctx context.Context, arg InsertCandidateEducationParams) error
 	InsertCandidateLanguage(ctx context.Context, arg InsertCandidateLanguageParams) error
+	// Returns true when the row was actually inserted (first contact).
+	InsertClient(ctx context.Context, arg InsertClientParams) (bool, error)
+	InsertClientContact(ctx context.Context, arg InsertClientContactParams) (InsertClientContactRow, error)
 	// Single groups (every non-grouped type, all mandatory ones included, v2
 	// D10): one delivery per notification, due now. group_key is the
 	// notification's own n:<id>, so it never meets an open window.
@@ -383,6 +395,12 @@ type Querier interface {
 	ListCandidateNotificationJobs(ctx context.Context, arg ListCandidateNotificationJobsParams) ([]ListCandidateNotificationJobsRow, error)
 	// The credits each replacement of the chain took, oldest hire first.
 	ListChainReplacedCredits(ctx context.Context, arg ListChainReplacedCreditsParams) ([]VacancyReplacementCredit, error)
+	// Lists contacts of a client, ordered by creation time.
+	ListClientContacts(ctx context.Context, arg ListClientContactsParams) ([]ListClientContactsRow, error)
+	// Lists all requesters of a company with their active contact count.
+	// Includes requesters that have no clients row yet (count = 0).
+	// Keyset pagination on (name_key COLLATE "C", id).
+	ListClients(ctx context.Context, arg ListClientsParams) ([]ListClientsRow, error)
 	// Every fallen (did_not_hold) credit of the chain rooted at `root_process_id`, whether or
 	// not a replacement took it (replaced_by_process_id), with the hired candidate and the
 	// departure time (the same views as ListStartableCreditDetails). Voided and active credits
@@ -686,6 +704,7 @@ type Querier interface {
 	// so repeats change nothing. Mandatory types never reach here (refused by the
 	// token check and by the table CHECK). Not audited (D5).
 	UnsubscribeNotificationEmail(ctx context.Context, arg UnsubscribeNotificationEmailParams) error
+	UpdateClientContact(ctx context.Context, arg UpdateClientContactParams) (UpdateClientContactRow, error)
 	// Atomic partial update + CAS for PATCH /me/company (companies-write slice,
 	// design D3). Mirrors UpdateJob :one minus the `active` CTE (companies
 	// has no active-company guard on PATCH/DELETE — a suspended company may

@@ -111,6 +111,26 @@ type CandidateProfile0039Field struct {
 	FieldOfStudy pgtype.Text `json:"field_of_study"`
 }
 
+type Client struct {
+	RequesterID uuid.UUID          `json:"requester_id"`
+	CompanyID   uuid.UUID          `json:"company_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type ClientContact struct {
+	ID                     uuid.UUID          `json:"id"`
+	CompanyID              uuid.UUID          `json:"company_id"`
+	ClientID               uuid.UUID          `json:"client_id"`
+	FullName               string             `json:"full_name"`
+	Email                  string             `json:"email"`
+	EmailNormalized        string             `json:"email_normalized"`
+	Phone                  pgtype.Text        `json:"phone"`
+	CanDecide              bool               `json:"can_decide"`
+	DisabledAt             pgtype.Timestamptz `json:"disabled_at"`
+	ReminderUnsubscribedAt pgtype.Timestamptz `json:"reminder_unsubscribed_at"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+}
+
 type Company struct {
 	ID               uuid.UUID          `json:"id"`
 	Name             string             `json:"name"`

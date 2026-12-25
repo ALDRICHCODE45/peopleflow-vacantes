@@ -19,7 +19,8 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 ## Tasks
 
 - [x] T1 | S1-S9 | worker + parent | contract `docs/contracts/client-approval-v1.md` and business rule changes
-- [ ] T2 | S1,S9 | after T1 | clients and contacts: backend, then screen
+- [x] T2a | S1,S9 | worker + parent | clients and contacts, backend
+- [ ] T2b | S1,S7-S9 | after T2a | clients and contacts, screen (needs its artboard)
 - [ ] T3 | S1,S2c,S3,S4 | after T2 | submissions: send, withdraw, stage on send, frozen disclosure, audit (risk 1, 2)
 - [ ] T4 | S1,S4 | after T2 | portal access: links, session, rate limits, revocation (risk 2)
 - [ ] T5 | S2,S4-S8 | after T3, T4 | client pages: group, candidate, answer, question, available days (risk 2)
@@ -38,3 +39,5 @@ L1 — User approval of the design (2026-12-24), verbatim: «Sinceramente me gus
 L2 — T1: contract written by a worker, reviewed twice by the parent. First version rejected with 31 corrections: approvals never advanced (compared with the stage before sending), no notice when the client answered only some, no notice for questions, message and recipients not stored, a legal basis that LFPDPPP does not list, rule IDs that collided with SUB-1..6. Second review fixed by the parent: the send body no longer carries candidate data, notices are their own step, entry screen data, `can_start` and salary typed by the recruiter.
 L3 — Decisions of the parent, told to the user: sending is all-or-nothing; links last 14 days; any recruiter manages contacts; the experience list is hidden in v1 because the data does not exist. For T6: the send form needs two optional fields per candidate, «Puede empezar» and «Sueldo que espera».
 L4 — The pdf.js question was unnecessary: `pdfjs-dist` is already in the frontend since 2026-11-18 (`55f4f236`) and draws page 1 of the candidate's CVs. T5 extends that loader to every page. No decision is open.
+L5 — T2a: worker delivery rejected once (no SQL had ever run; a duplicate email returned 500; a contact could be edited through another client's path). After its fixes the parent added: one plain address per email, a re-check of user, company and role inside each write, no stakeholder access, the audit screen labels, and a full flow through the real router. Full backend run on a disposable Postgres 16: vet 0, unit 0, integration 0, 14,789 passes. Frontend audit log: 231 passes.
+L6 — The contract changed with it: stakeholders get 403 on every client and submission route. `BackendCapabilities` and `traceability.json` belong to the original specs; new modules are not added there.

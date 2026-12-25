@@ -363,11 +363,12 @@ when the advance reached the cutoff stage (DEL-2). If conditions are not met, `4
 
 ## 5. Employer endpoints
 
-All under `/v2/me/company/…`. Read middleware: `NoStore, requireAuth, requireDocumentReader`
-(`router.go:62`: passes owner, recruiter, stakeholder). **Write** endpoints (contact create/edit/
-disable, submission send/withdraw) add an inline check that refuses stakeholders (`403 forbidden`),
-since `requireDocumentReader` does not exclude them. `404` for foreign company or vacancy. ETag on
-submissions uses `version` (same scheme as board: `"cs1-" + base64(sha256(id + version))`).
+All under `/v2/me/company/…`, behind `NoStore, requireAuth, requireRecruiter` (owner and recruiter). **A stakeholder gets `403`
+on every route, also on reads**: contacts and submissions are personal data, and that role already has no access to the board
+or the requester catalog (`cmd/api/stakeholder_gate_integration_test.go`). Submission routes also require the vacancy team.
+Every write checks again, inside its transaction, that the user is live, the company is active and the membership still allows
+it. `404` for a foreign company, client or vacancy. ETag on submissions uses `version` (same scheme as the board:
+`"cs1-" + base64(sha256(id + version))`).
 
 ### 5.1 Clients and contacts
 
@@ -375,9 +376,9 @@ The `clients` row is created lazily when the first contact is added. There is no
 
 | Method | Path | Body | Response | Permission |
 |--------|------|------|----------|------------|
-| GET | `…/clients` | — | `200 {items, next_cursor}` | owner, recruiter, stakeholder |
-| GET | `…/clients/{id}` | — | `200 Client` | owner, recruiter, stakeholder |
-| GET | `…/clients/{id}/contacts` | — | `200 {items}` | owner, recruiter, stakeholder |
+| GET | `…/clients` | — | `200 {items, next_cursor}` | owner, recruiter |
+| GET | `…/clients/{id}` | — | `200 Client` | owner, recruiter |
+| GET | `…/clients/{id}/contacts` | — | `200 {items}` | owner, recruiter |
 | POST | `…/clients/{id}/contacts` | `{full_name, email, phone?, can_decide}` | `201 Contact` | owner, recruiter |
 | PUT | `…/clients/{id}/contacts/{cid}` | `{full_name, phone?, can_decide}` | `200 Contact` | owner, recruiter |
 | DELETE | `…/clients/{id}/contacts/{cid}` | — | `204` (soft: sets `disabled_at`) | owner, recruiter |
@@ -389,11 +390,11 @@ Email is immutable after creation (create a new contact instead). Disabling revo
 | Method | Path | Body | Response | Permission |
 |--------|------|------|----------|------------|
 | POST | `…/job-drafts/{id}/submissions` | `SendBatch` (below) | `201 Batch` | vacancy team |
-| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team, stakeholder |
-| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` + `ETag` | vacancy team, stakeholder |
+| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` + `ETag` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/withdraw` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/undo-advance` | — | `200 Submission` | vacancy team |
-| GET | `…/job-drafts/{id}/submissions/{sid}/messages` | — | `200 {items: [Message]}` | vacancy team, stakeholder |
+| GET | `…/job-drafts/{id}/submissions/{sid}/messages` | — | `200 {items: [Message]}` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/messages` | `{body}` | `201 Message` | vacancy team |
 
 ```jsonc
@@ -424,7 +425,8 @@ Undo-advance: see §4; `409 undo_not_possible` if conditions not met.
 | Status | Code | When |
 |--------|------|------|
 | 400 | `validation_error` | Missing/invalid fields; `fields[]` names per entry |
-| 403 | `forbidden` | Stakeholder attempting a write |
+| 403 | `forbidden` | Stakeholder, on any route |
+| 409 | `contact_email_duplicate` | An active contact of this client already has that email |
 | 404 | — | Foreign vacancy, client, participation or submission |
 | 409 | `version_conflict` | ETag mismatch on submission |
 | 409 | `batch_exists` | Duplicate `batch_id` with different content |

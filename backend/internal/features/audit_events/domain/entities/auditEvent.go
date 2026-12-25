@@ -24,8 +24,9 @@ import (
 type ActorType string
 
 const (
-	ActorTypeUser   ActorType = "user"
-	ActorTypeSystem ActorType = "system"
+	ActorTypeUser          ActorType = "user"
+	ActorTypeSystem        ActorType = "system"
+	ActorTypeClientContact ActorType = "client_contact"
 )
 
 func (a ActorType) String() string { return string(a) }
@@ -50,6 +51,10 @@ const (
 	EntityDocument = "document"
 	// EntityStakeholderInvitation is one copyable stakeholder invitation link.
 	EntityStakeholderInvitation = "stakeholder_invitation"
+	// EntityClient is a client (requester with contacts) in the client-approval feature.
+	EntityClient = "client"
+	// EntityClientContact is one contact person for a client.
+	EntityClientContact = "client_contact"
 )
 
 // CompanyDeletedMetadata assembles the PII-free CompanyDeleted metadata

@@ -17,7 +17,7 @@ import (
 
 var wantCategories = []Category{
 	CategorySession, CategorySensitiveRead, CategoryCandidate, CategoryVacancy, CategoryPipeline,
-	CategoryTeam, CategoryCompany, CategoryMembers, CategoryAudit,
+	CategoryTeam, CategoryCompany, CategoryMembers, CategoryClients, CategoryAudit,
 }
 
 // TestCatalogShape pins the closed category vocabulary (audit-log-v1 §8.2) and

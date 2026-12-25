@@ -31,7 +31,7 @@ func TestActorTypeVocabulary(t *testing.T) {
 		t.Error("ActorTypeUser and ActorTypeSystem must be distinct values")
 	}
 
-	want := map[ActorType]bool{ActorTypeUser: true, ActorTypeSystem: true}
+	want := map[ActorType]bool{ActorTypeUser: true, ActorTypeSystem: true, ActorTypeClientContact: true}
 	got := actorTypeConstantValues(t)
 	if len(got) != len(want) {
 		t.Errorf("ActorType vocabulary must contain exactly %d values (%s), got %d (%s)",
@@ -74,6 +74,8 @@ func TestEventVocabularyIsClosed(t *testing.T) {
 		EntityJobDraftRequester:     true,
 		EntityDocument:              true,
 		EntityStakeholderInvitation: true,
+		EntityClient:                true,
+		EntityClientContact:         true,
 	}
 	for _, spec := range Catalog() {
 		want[spec.Type] = true

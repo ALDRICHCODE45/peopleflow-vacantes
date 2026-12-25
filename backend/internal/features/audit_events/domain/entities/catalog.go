@@ -19,6 +19,7 @@ const (
 	CategoryTeam          Category = "team"
 	CategoryCompany       Category = "company"
 	CategoryMembers       Category = "members"
+	CategoryClients       Category = "clients"
 	CategoryAudit         Category = "audit"
 )
 
@@ -26,7 +27,7 @@ const (
 func Categories() []Category {
 	return []Category{
 		CategorySession, CategorySensitiveRead, CategoryCandidate, CategoryVacancy, CategoryPipeline,
-		CategoryTeam, CategoryCompany, CategoryMembers, CategoryAudit,
+		CategoryTeam, CategoryCompany, CategoryMembers, CategoryClients, CategoryAudit,
 	}
 }
 
@@ -142,6 +143,12 @@ const (
 	// EventEmployerAccountCreated: self-service employer onboarding
 	// (embedded-auth-v1 D4). Not company-scoped: the account has no company yet.
 	EventEmployerAccountCreated = "EmployerAccountCreated"
+
+	// Clients (client-approval-v1 §10).
+	EventClientCreated         = "ClientCreated"
+	EventClientContactCreated  = "ClientContactCreated"
+	EventClientContactUpdated  = "ClientContactUpdated"
+	EventClientContactDisabled = "ClientContactDisabled"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -265,6 +272,12 @@ var catalog = []EventSpec{
 	spec(EventStakeholderInvitationRevoked, CategoryMembers, "invitation_id"),
 	spec(EventStakeholderInvitationAccepted, CategoryMembers, "invitation_id", "member_user_id", "role"),
 	{Type: EventEmployerAccountCreated, Category: CategoryMembers, CompanyScoped: false},
+
+	// clients
+	spec(EventClientCreated, CategoryClients, "requester_id"),
+	spec(EventClientContactCreated, CategoryClients, "client_id", "contact_id", "can_decide"),
+	spec(EventClientContactUpdated, CategoryClients, "contact_id", "field_changed"),
+	spec(EventClientContactDisabled, CategoryClients, "contact_id", "client_id"),
 
 	// audit
 	spec(EventAuditLogExported, CategoryAudit, "filters", "row_count"),
