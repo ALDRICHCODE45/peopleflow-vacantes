@@ -27,7 +27,8 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T5a | S2,S4-S8 | parent, after T4 | portal reads, answer, question, closing and CV, backend (risk 2, 4)
 - [x] T5b | S2,S4-S8 | after T5a | client pages: group, candidate, answer, question, available days
 - [x] T6 | S2,S3,S5,S8 | after T3, T5 | recruiter: send with live preview, seen and answered states, reply, withdraw
-- [ ] T7 | S2a,S5 | after T3, T4 | emails, up to two reminders, link renewal, purge of old links and sessions
+- [ ] T7a | S1,S5 | parent, after T4 | emails to the client: invitation, up to two reminders, new link, reply; stop reminders; purge of old links and sessions (risk 2)
+- [ ] T7b | S2a,S2b,S5 | worker + parent, after T8 | notices to the recruiter: one for the whole group once it is final, and one per question (risk 3)
 - [x] T8 | S1,S2a | after T3 | effective answer: system actor, history, undo (risk 1, 3, 4)
 
 Release gate, not a build gate: no real candidates until the final privacy notice is published, its acceptance is recorded and a
