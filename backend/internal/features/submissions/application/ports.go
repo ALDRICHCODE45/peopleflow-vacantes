@@ -5,22 +5,25 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 var (
-	ErrDisabled         = errors.New("client submissions are disabled")
-	ErrInvalidRequest   = errors.New("invalid submission request")
-	ErrNotFound         = errors.New("vacancy or client not found")
-	ErrBatchExists      = errors.New("batch id already used with other content")
-	ErrUnauthenticated  = errors.New("user is not active")
-	ErrForbidden        = errors.New("member may not send")
-	ErrTeamAccessEnded  = errors.New("team access ended")
-	ErrCompanyInactive  = errors.New("company was deleted")
-	ErrCompanyNotActive = errors.New("company is not active")
-	ErrNotPublished     = errors.New("vacancy has no process")
+	ErrDisabled            = errors.New("client submissions are disabled")
+	ErrInvalidRequest      = errors.New("invalid submission request")
+	ErrNotFound            = errors.New("vacancy or client not found")
+	ErrBatchExists         = errors.New("batch id already used with other content")
+	ErrUnauthenticated     = errors.New("user is not active")
+	ErrForbidden           = errors.New("member may not send")
+	ErrTeamAccessEnded     = errors.New("team access ended")
+	ErrCompanyInactive     = errors.New("company was deleted")
+	ErrCompanyNotActive    = errors.New("company is not active")
+	ErrNotPublished        = errors.New("vacancy has no process")
+	ErrWithdrawNotAllowed  = errors.New("submission cannot be withdrawn")
+	ErrSubmissionWithdrawn = errors.New("submission is withdrawn")
 )
 
 // ProcessFinished carries the vacancy's own lifecycle view, as the board does.
@@ -47,6 +50,8 @@ const (
 	ReasonInvalidStage   = "invalid_stage"
 	ReasonChecklistItem  = "checklist_changed"
 	StatusSent           = "sent"
+	StatusWithdrawn      = "withdrawn"
+	AuthorRecruiter      = "recruiter"
 	ConsentInformed      = "candidate_informed"
 	ConsentExplicit      = "explicit_consent"
 	CVSourceCandidate    = "candidate"
@@ -104,6 +109,8 @@ type Vacancy interface {
 // Board opens the vacancy with the board's own authorization and locks, and commits when fn returns nil.
 type Board interface {
 	Mutate(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, Vacancy) error) error
+	// Read opens it with the same authorization and writes nothing; a finished process can still be read.
+	Read(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error
 }
 
 type Sent struct {
@@ -121,6 +128,62 @@ type Result struct {
 
 type Sender interface {
 	Send(ctx context.Context, company, actor, vacancy uuid.UUID, batch Batch) (Result, error)
+}
+
+// Desk is the recruiter's side of what was already sent.
+type Desk interface {
+	List(ctx context.Context, company, actor, vacancy uuid.UUID) ([]SubmissionItem, error)
+	Detail(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
+	Withdraw(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
+	Messages(ctx context.Context, company, actor, vacancy, submission uuid.UUID) ([]Message, error)
+	SendMessage(ctx context.Context, company, actor, vacancy, submission uuid.UUID, body string) (Message, error)
+}
+
+// SubmissionItem is what the list endpoint returns.
+type SubmissionItem struct {
+	ID               uuid.UUID       `json:"id"`
+	ParticipationID  uuid.UUID       `json:"participation_id"`
+	BatchID          uuid.UUID       `json:"batch_id"`
+	Status           string          `json:"status"`
+	CandidateName    string          `json:"candidate_name"`
+	SentBy           uuid.UUID       `json:"sent_by"`
+	SentByName       string          `json:"sent_by_name"`
+	SentAt           time.Time       `json:"sent_at"`
+	DueAt            *time.Time      `json:"due_at"`
+	Recipients       []Recipient     `json:"recipients"`
+	FirstViewedAt    *time.Time      `json:"first_viewed_at"`
+	DecidedByContact *uuid.UUID      `json:"decided_by_contact"`
+	DecidedByName    *string         `json:"decided_by_name"`
+	DecidedAt        *time.Time      `json:"decided_at"`
+	ReasonCode       *string         `json:"decision_reason_code"`
+	Comment          *string         `json:"decision_comment"`
+	EffectiveAt      *time.Time      `json:"effective_at"`
+	Outcome          json.RawMessage `json:"outcome"`
+	HasUnanswered    bool            `json:"has_unanswered_messages"`
+}
+
+type Recipient struct {
+	ContactID     uuid.UUID  `json:"contact_id"`
+	FullName      string     `json:"full_name"`
+	FirstViewedAt *time.Time `json:"first_viewed_at"`
+}
+
+// SubmissionDetail adds the full data to SubmissionItem.
+type SubmissionDetail struct {
+	SubmissionItem
+	Disclosed         json.RawMessage `json:"disclosed"`
+	ChecklistSnapshot json.RawMessage `json:"checklist_snapshot"`
+	RecruiterNote     *string         `json:"recruiter_note"`
+	Version           int64           `json:"version"`
+}
+
+type Message struct {
+	ID         uuid.UUID `json:"id"`
+	AuthorKind string    `json:"author_kind"`
+	AuthorID   uuid.UUID `json:"author_id"`
+	AuthorName string    `json:"author_name"`
+	Body       string    `json:"body"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // Purpose is the only one delivery 1 sends.

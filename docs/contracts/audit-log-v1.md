@@ -398,6 +398,8 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientContactUpdated` | clients | Editó un contacto de un cliente |
 | `ClientContactDisabled` | clients | Desactivó un contacto de un cliente |
 | `SubmissionSent` | clients | Envió candidatos a un cliente |
+| `SubmissionWithdrawn` | clients | Retiró un envío a un cliente |
+| `SubmissionMessageSent` | clients | Escribió un mensaje sobre un envío |
 
 The annex lists every catalog type (81) in catalog order; a test fails when a catalog type has no row.
 

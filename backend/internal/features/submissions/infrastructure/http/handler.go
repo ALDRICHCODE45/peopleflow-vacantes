@@ -19,29 +19,53 @@ const maxSendBytes = 1 << 20
 
 type Handler struct {
 	sender app.Sender
+	desk   app.Desk
 	strict func([]byte) (any, error)
 	now    func() time.Time
 }
 
-func NewHandler(sender app.Sender, strict func([]byte) (any, error)) *Handler {
-	return &Handler{sender: sender, strict: strict, now: time.Now}
+func NewHandler(sender app.Sender, desk app.Desk, strict func([]byte) (any, error)) *Handler {
+	return &Handler{sender: sender, desk: desk, strict: strict, now: time.Now}
 }
 
 func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handler) http.Handler) {
-	r.With(requireRecruiter).Post("/v2/me/company/job-drafts/{id}/submissions", h.send)
+	const base = "/v2/me/company/job-drafts/{id}/submissions"
+	r.Group(func(r chi.Router) {
+		r.Use(requireRecruiter)
+		r.Post(base, h.send)
+		r.Get(base, h.list)
+		r.Get(base+"/{sid}", h.detail)
+		r.Post(base+"/{sid}/withdraw", h.withdraw)
+		r.Get(base+"/{sid}/messages", h.messages)
+		r.Post(base+"/{sid}/messages", h.sendMessage)
+	})
 }
 
-func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
+// scope is who asks and about what. submission is Nil on the routes of the whole vacancy.
+type scope struct{ company, actor, vacancy, submission uuid.UUID }
+
+func scopeOf(w http.ResponseWriter, r *http.Request) (scope, bool) {
 	principal, ok := identitysecurity.CompanyContextFromContext(r.Context())
 	if !ok {
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
-		return
+		return scope{}, false
 	}
+	out := scope{company: principal.CompanyID, actor: principal.UserID}
 	vacancy, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err == nil {
+		out.vacancy = vacancy
+		if sid := chi.URLParam(r, "sid"); sid != "" {
+			out.submission, err = uuid.Parse(sid)
+		}
+	}
 	if err != nil {
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeNotFound))
-		return
+		return scope{}, false
 	}
+	return out, true
+}
+
+func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSendBytes))
 	if err != nil {
 		code := httpjson.CodeInvalidRequest
@@ -50,6 +74,26 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 			code = httpjson.CodePayloadTooLarge
 		}
 		httpjson.WriteCatalogError(w, httpjson.Resolve(code))
+		return nil, false
+	}
+	return body, true
+}
+
+func answer(w http.ResponseWriter, status int, value any, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	httpjson.WriteJSON(w, status, value)
+}
+
+func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
+	in, ok := scopeOf(w, r)
+	if !ok {
+		return
+	}
+	body, ok := readBody(w, r)
+	if !ok {
 		return
 	}
 	batch, err := app.DecodeBatch(body, h.strict, h.now())
@@ -57,12 +101,54 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	result, err := h.sender.Send(r.Context(), principal.CompanyID, principal.UserID, vacancy, batch)
+	result, err := h.sender.Send(r.Context(), in.company, in.actor, in.vacancy, batch)
+	answer(w, http.StatusCreated, result, err)
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	if in, ok := scopeOf(w, r); ok {
+		items, err := h.desk.List(r.Context(), in.company, in.actor, in.vacancy)
+		answer(w, http.StatusOK, map[string]any{"items": items}, err)
+	}
+}
+
+func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
+	if in, ok := scopeOf(w, r); ok {
+		detail, err := h.desk.Detail(r.Context(), in.company, in.actor, in.vacancy, in.submission)
+		answer(w, http.StatusOK, detail, err)
+	}
+}
+
+func (h *Handler) withdraw(w http.ResponseWriter, r *http.Request) {
+	if in, ok := scopeOf(w, r); ok {
+		detail, err := h.desk.Withdraw(r.Context(), in.company, in.actor, in.vacancy, in.submission)
+		answer(w, http.StatusOK, detail, err)
+	}
+}
+
+func (h *Handler) messages(w http.ResponseWriter, r *http.Request) {
+	if in, ok := scopeOf(w, r); ok {
+		items, err := h.desk.Messages(r.Context(), in.company, in.actor, in.vacancy, in.submission)
+		answer(w, http.StatusOK, map[string]any{"items": items}, err)
+	}
+}
+
+func (h *Handler) sendMessage(w http.ResponseWriter, r *http.Request) {
+	in, ok := scopeOf(w, r)
+	if !ok {
+		return
+	}
+	body, ok := readBody(w, r)
+	if !ok {
+		return
+	}
+	text, err := app.DecodeMessage(body, h.strict)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	httpjson.WriteJSON(w, http.StatusCreated, result)
+	message, err := h.desk.SendMessage(r.Context(), in.company, in.actor, in.vacancy, in.submission, text)
+	answer(w, http.StatusCreated, message, err)
 }
 
 func writeError(w http.ResponseWriter, err error) {
@@ -95,6 +181,7 @@ func code(err error) httpjson.Code {
 		{app.ErrUnauthenticated, httpjson.CodeUnauthenticated}, {app.ErrForbidden, httpjson.CodeForbidden},
 		{app.ErrTeamAccessEnded, httpjson.CodeTeamAccessEnded}, {app.ErrCompanyInactive, httpjson.CodeCompanyInactive},
 		{app.ErrCompanyNotActive, httpjson.CodeCompanyNotActive}, {app.ErrNotPublished, httpjson.CodeVacancyNotPublished},
+		{app.ErrWithdrawNotAllowed, httpjson.CodeWithdrawNotAllowed}, {app.ErrSubmissionWithdrawn, httpjson.CodeSubmissionWithdrawn},
 	} {
 		if errors.Is(err, pair.err) {
 			return pair.code

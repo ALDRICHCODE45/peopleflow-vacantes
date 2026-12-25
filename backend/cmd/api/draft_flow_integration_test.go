@@ -408,6 +408,7 @@ func (c *draftFlowCompany) cleanup() {
 		`DELETE FROM vacancy_lifecycle_events WHERE process_id IN (SELECT id FROM vacancy_processes WHERE company_id=$1)`,
 		`DELETE FROM job_draft_idempotency WHERE company_id = $1`,
 		`DELETE FROM placement_credits WHERE company_id = $1`,
+		`DELETE FROM client_submission_messages WHERE company_id = $1`,
 		`DELETE FROM client_submissions WHERE company_id = $1`,
 		`DELETE FROM client_batch_recipients WHERE batch_id IN (SELECT id FROM client_batches WHERE company_id = $1)`,
 		`DELETE FROM client_batches WHERE company_id = $1`,

@@ -20,6 +20,17 @@ type Mutation struct {
 	company, actor, process uuid.UUID
 }
 
+// Read runs fn inside the board's authorization and locks (begin plus rollback, as History does). A finished process
+// can still be read.
+func (s *Store) Read(ctx context.Context, company, actor, process uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
+	tx, _, err := s.begin(ctx, company, actor, process)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	return fn(ctx, tx)
+}
+
 // Mutate runs fn inside one board write and commits when it returns nil. A finished process refuses it.
 func (s *Store) Mutate(ctx context.Context, company, actor, process uuid.UUID, fn func(context.Context, *Mutation) error) error {
 	tx, pipeline, err := s.beginMutation(ctx, company, actor, process)

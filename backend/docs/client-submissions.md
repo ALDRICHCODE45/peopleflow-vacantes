@@ -25,7 +25,22 @@ A retry with the same `batch_id` and content returns the first result.
 Any other value stops the start-up. It stays off in production until the privacy notice is published, its acceptance is recorded
 and a lawyer has checked §4 of the architecture document.
 
+## Read, withdraw, messages
+
+`GET …/job-drafts/{id}/submissions` lists every submission of a vacancy, newest first, in one query
+per page (no N+1). `GET …/submissions/{sid}` adds `disclosed`, `checklist_snapshot` and `recruiter_note`.
+
+`POST …/submissions/{sid}/withdraw` withdraws from `sent`, or from `approved`/`rejected` while
+`now() < effective_at` and `outcome IS NULL`. Idempotent: a second call returns the same result
+without a second audit event. The candidate is not moved.
+
+`GET` and `POST …/submissions/{sid}/messages`: a recruiter writes 1–2000 characters after trimming,
+only on a submission that is not withdrawn. Oldest first. The author name comes from `users` or
+`client_contacts` at read time.
+
+Audit events: `SubmissionWithdrawn` and `SubmissionMessageSent` carry IDs and enums only, never text.
+
 ## Tests
 
-`make test PKG='./internal/features/submissions/...'`, and `TestSubmissionsSend*` in `cmd/api` with
-`make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.
+`make test PKG='./internal/features/submissions/...'`, and `TestSubmissionsSend*` / `TestSubmissions*`
+in `cmd/api` with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.

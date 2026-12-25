@@ -115,17 +115,40 @@ func (f *fieldErrors) text(field string, value *string, limit int, required bool
 	return &clean
 }
 
-// DecodeBatch validates the request on its own; what depends on stored data is checked when sending. strict refuses
-// duplicate keys and malformed JSON, as the other write routes do.
-func DecodeBatch(body []byte, strict func([]byte) (any, error), now time.Time) (Batch, error) {
+// DecodeMessage validates what a person writes about a submission.
+func DecodeMessage(body []byte, strict func([]byte) (any, error)) (string, error) {
+	var raw struct {
+		Body *string `json:"body"`
+	}
+	if err := decodeStrict(body, strict, &raw); err != nil {
+		return "", err
+	}
+	var errs fieldErrors
+	text := errs.text("body", raw.Body, maxMessage, true)
+	if len(errs) > 0 {
+		return "", &Invalid{Fields: errs}
+	}
+	return *text, nil
+}
+
+func decodeStrict(body []byte, strict func([]byte) (any, error), into any) error {
 	if _, err := strict(body); err != nil {
-		return Batch{}, ErrInvalidRequest
+		return ErrInvalidRequest
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil {
+		return ErrInvalidRequest
+	}
+	return nil
+}
+
+// DecodeBatch validates the request on its own; what depends on stored data is checked when sending. strict refuses
+// duplicate keys and malformed JSON, as the other write routes do.
+func DecodeBatch(body []byte, strict func([]byte) (any, error), now time.Time) (Batch, error) {
 	var raw batchBody
-	if err := decoder.Decode(&raw); err != nil {
-		return Batch{}, ErrInvalidRequest
+	if err := decodeStrict(body, strict, &raw); err != nil {
+		return Batch{}, err
 	}
 	var errs fieldErrors
 	var out Batch

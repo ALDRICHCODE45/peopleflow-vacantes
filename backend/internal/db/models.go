@@ -183,6 +183,16 @@ type ClientSubmission struct {
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ClientSubmissionMessage struct {
+	ID           uuid.UUID          `json:"id"`
+	CompanyID    uuid.UUID          `json:"company_id"`
+	SubmissionID uuid.UUID          `json:"submission_id"`
+	AuthorKind   string             `json:"author_kind"`
+	AuthorID     uuid.UUID          `json:"author_id"`
+	Body         string             `json:"body"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type Company struct {
 	ID               uuid.UUID          `json:"id"`
 	Name             string             `json:"name"`
