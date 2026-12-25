@@ -241,12 +241,13 @@ func (s *Store) Submission(ctx context.Context, who Session, submission uuid.UUI
 
 // locked is one submission held for a write.
 type locked struct {
-	status            string
-	company, vacancy  uuid.UUID
-	decidedBy         *uuid.UUID
-	reason, comment   *string
-	open              bool
-	submission, actor uuid.UUID
+	status                          string
+	company, vacancy, participation uuid.UUID
+	sentBy                          uuid.UUID
+	decidedBy                       *uuid.UUID
+	reason, comment                 *string
+	open                            bool
+	submission, actor               uuid.UUID
 }
 
 func (l locked) event(kind string, metadata map[string]any) audit.AuditEvent {
@@ -262,9 +263,9 @@ func (s *Store) change(ctx context.Context, who Session, submission uuid.UUID, f
 	}
 	defer tx.Rollback(ctx)
 	row := locked{submission: submission, actor: who.ContactID}
-	err = tx.QueryRow(ctx, `SELECT cs.status,cs.company_id,cs.vacancy_id,cs.decided_by_contact,cs.decision_reason_code,cs.decision_comment,`+openAnswerSQL+`
- FROM client_submissions cs JOIN client_batch_recipients r ON r.batch_id=cs.batch_id AND r.contact_id=$2 WHERE cs.id=$1 FOR UPDATE OF cs`, submission, who.ContactID).
-		Scan(&row.status, &row.company, &row.vacancy, &row.decidedBy, &row.reason, &row.comment, &row.open)
+	err = tx.QueryRow(ctx, `SELECT cs.status,cs.company_id,cs.vacancy_id,cs.decided_by_contact,cs.decision_reason_code,cs.decision_comment,`+openAnswerSQL+`,cs.participation_id,b.sent_by
+ FROM client_submissions cs JOIN client_batch_recipients r ON r.batch_id=cs.batch_id AND r.contact_id=$2 JOIN client_batches b ON b.id=cs.batch_id WHERE cs.id=$1 FOR UPDATE OF cs`, submission, who.ContactID).
+		Scan(&row.status, &row.company, &row.vacancy, &row.decidedBy, &row.reason, &row.comment, &row.open, &row.participation, &row.sentBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Submission{}, ErrNotFound
 	}
@@ -325,7 +326,13 @@ func (s *Store) Ask(ctx context.Context, who Session, submission uuid.UUID, body
 			uuid.Must(uuid.NewV7()), row.company, submission, submissions.AuthorClientContact, who.ContactID, body); err != nil {
 			return fmt.Errorf("insert message: %w", err)
 		}
-		if err := s.audit.Append(ctx, tx, row.event(audit.EventSubmissionMessageSent, map[string]any{"author_kind": submissions.AuthorClientContact})); err != nil {
+		if err := s.audit.Append(ctx, tx, row.event(audit.EventSubmissionMessageSent, map[string]any{
+			"author_kind":       submissions.AuthorClientContact,
+			"vacancy_id":        row.vacancy.String(),
+			"participation_id":  row.participation.String(),
+			"recipient_user_id": row.sentBy.String(),
+			"contact_id":        who.ContactID.String(),
+		})); err != nil {
 			return fmt.Errorf("audit message: %w", err)
 		}
 		return nil

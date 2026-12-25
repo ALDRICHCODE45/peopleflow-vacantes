@@ -1,5 +1,5 @@
 // Package domain holds the notifications vocabulary (notifications-v1): the
-// closed table of the 14 stage-1 notification types with the kind, urgency,
+// closed table of the 16 stage-1 notification types with the kind, urgency,
 // recipient kind, recipient relation and group rule each one implies (D5, D11,
 // D12), and the closed notifiable map from audit event types to the
 // notification types they produce (§Capture, D2).
@@ -24,6 +24,8 @@ const (
 	TypeCandidateStatusChanged    Type = "candidate_status_changed"
 	TypeCandidateMessageReceived  Type = "candidate_message_received"
 	TypeCandidateTestPending      Type = "candidate_test_pending"
+	TypeClientAnswered            Type = "client_answered"
+	TypeClientQuestion            Type = "client_question"
 )
 
 // Kind classifies a type for the inbox and for stage-2 preferences (D12).
@@ -61,6 +63,7 @@ const (
 	RelationAssignee         Relation = "assignee"
 	RelationPreviousAssignee Relation = "previous_assignee"
 	RelationCandidate        Relation = "candidate"
+	RelationSender           Relation = "sender"
 )
 
 // GroupRule is the group_key prefix of a type (D11): grouped types use
@@ -102,6 +105,8 @@ var types = []Spec{
 	{TypeCandidateStatusChanged, KindOperational, UrgencyNormal, RecipientCandidate, RelationCandidate, GroupSingle, false},
 	{TypeCandidateMessageReceived, KindOperational, UrgencyNormal, RecipientCandidate, RelationCandidate, GroupSingle, false},
 	{TypeCandidateTestPending, KindOperational, UrgencyNormal, RecipientCandidate, RelationCandidate, GroupSingle, false},
+	{TypeClientAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
+	{TypeClientQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
 }
 
 var typeIndex = func() map[Type]Spec {

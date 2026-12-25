@@ -9,7 +9,7 @@ import type { NotificationChannel, NotificationGroup, NotificationLink, Notifica
 export type NotificationTone = "primary" | "review" | "danger" | "info" | "success" | "muted";
 export type NotificationIcon =
   | "application" | "due-soon" | "overdue" | "assignment" | "team" | "psychometric-done" | "psychometric-pending"
-  | "status" | "message" | "test" | "generic";
+  | "status" | "message" | "test" | "client-yes" | "client-no" | "client-question" | "generic";
 export type NotificationUrgency = { label: string; variant: "danger" | "review" };
 /** Application status badge of a candidate row (design 04, T4.3); same words and paint as the applications list. */
 export type NotificationStatusBadge = { label: string; variant: "info" | "review" | "neutral" };
@@ -113,6 +113,8 @@ function urgencyOf(group: NotificationGroup, now: Date): NotificationUrgency | n
 const generic = { title: "Nueva notificación", subtitle: null, icon: "generic", tone: "muted" } as const;
 
 type Body = Omit<NotificationCopy, "urgency">;
+/** Payloads carry counts as text, like every other value. */
+const amount = (value: unknown) => typeof value === "string" && /^\d+$/.test(value) ? Number(value) : 0;
 
 function body(group: NotificationGroup, now: Date): Body {
   const vacancy = known(group.job?.title) ?? "una vacante";
@@ -124,6 +126,7 @@ function body(group: NotificationGroup, now: Date): Body {
   const date = longDate(payload.commitment_date, now);
   const firstName = known(group.sample[0]?.name) ?? "Candidato";
   const many = group.count > 1;
+  const contact = known(group.contact_first_name) ?? "El cliente";
 
   switch (group.type) {
     case "application_received":
@@ -200,6 +203,19 @@ function body(group: NotificationGroup, now: Date): Body {
         title: "Tienes una prueba psicométrica pendiente",
         subtitle: [known(group.job?.title), known(group.company?.name)].filter(Boolean).join(" · ") || null, icon: "test", tone: "review",
       };
+    case "client_answered": {
+      const yes = amount(payload.approved), no = amount(payload.rejected);
+      const only = yes + no === 1 ? known(group.sample[0]?.name) : null;
+      const interested = yes === 1 ? `Le interesa ${only ?? "1 candidato"}` : `Le interesan ${yes} candidatos`;
+      const not = no === 1 ? `No le interesa ${only ?? "1 candidato"}` : `No le interesan ${no} candidatos`;
+      return {
+        title: `${contact} respondió por ${yes + no === 1 ? "1 candidato" : `${yes + no} candidatos`} de ${vacancy}`,
+        subtitle: yes + no === 0 ? null : yes === 0 ? not : no === 0 ? interested : `${interested} y ${no} no`,
+        icon: yes > 0 ? "client-yes" : "client-no", tone: yes > 0 ? "success" : "muted",
+      };
+    }
+    case "client_question":
+      return { title: `${contact} te hizo una pregunta`, subtitle: [known(group.sample[0]?.name), known(group.job?.title)].filter(Boolean).join(" · ") || null, icon: "client-question", tone: "primary" };
     default:
       return generic;
   }
@@ -223,6 +239,8 @@ export function notificationTarget(link: NotificationLink | null): NotificationT
       return { href: `/empresa/vacantes/${link.job_id}/pipeline`, destination: "Pipeline" };
     case "participation":
       return { href: participationHref(link.job_id, link.participation_id), destination: "Candidato" };
+    case "client":
+      return { href: `${participationHref(link.job_id, link.participation_id)}&ver=cliente`, destination: "Candidato" };
     case "vacancy_delivery":
       return { href: `/empresa/vacantes/${link.job_id}/configuracion/entrega`, destination: "Entrega" };
     case "application":
@@ -265,6 +283,7 @@ export const FILTER_GROUPS = [
   { key: "deliveries", label: "Entregas", types: ["delivery_due_soon", "delivery_overdue", "assignment_deadline_due_soon", "assignment_deadline_overdue"] },
   { key: "team", label: "Vacantes y equipo", types: ["vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added"] },
   { key: "tests", label: "Pruebas", types: ["psychometric_completed", "psychometric_pending"] },
+  { key: "clients", label: "Clientes", types: ["client_answered", "client_question"] },
 ] as const satisfies readonly { key: string; label: string; types: readonly NotificationType[] }[];
 export type FilterGroupKey = (typeof FILTER_GROUPS)[number]["key"];
 export type FilterJob = { id: string; title: string | null };
@@ -333,6 +352,8 @@ const PREFERENCE_COPY: Readonly<Record<NotificationType, PreferenceCopy>> = {
   candidate_status_changed: { title: "Cambios en tus postulaciones", description: "Cuando una empresa cambia el estado de tu postulación o cierra la vacante." },
   candidate_message_received: { title: "Mensajes de las empresas", description: "Cuando una empresa te escribe sobre una postulación." },
   candidate_test_pending: { title: "Pruebas pendientes", description: "Cuando una empresa te envía una prueba psicométrica." },
+  client_answered: { title: "Respuesta del cliente", description: "Cuando responde por los candidatos que le enviaste. Un solo aviso por todo el grupo." },
+  client_question: { title: "Pregunta del cliente", description: "Cuando te pregunta algo sobre un candidato." },
 };
 const isKnownType = (type: string): type is NotificationType => Object.hasOwn(PREFERENCE_COPY, type);
 

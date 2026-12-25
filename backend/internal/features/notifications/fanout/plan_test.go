@@ -19,6 +19,7 @@ type fakeDirectory struct {
 	assignees  map[uuid.UUID]bool
 	members    map[uuid.UUID]bool
 	candidates map[uuid.UUID]uuid.UUID
+	senders    map[uuid.UUID]uuid.UUID
 	err        error
 }
 
@@ -34,6 +35,12 @@ func (d fakeDirectory) Member(_ context.Context, _, user uuid.UUID) (bool, error
 func (d fakeDirectory) Candidate(_ context.Context, _, participation uuid.UUID) (*uuid.UUID, error) {
 	if c, ok := d.candidates[participation]; ok {
 		return &c, d.err
+	}
+	return nil, d.err
+}
+func (d fakeDirectory) Sender(_ context.Context, _, _, subject uuid.UUID) (*uuid.UUID, error) {
+	if s, ok := d.senders[subject]; ok {
+		return &s, d.err
 	}
 	return nil, d.err
 }

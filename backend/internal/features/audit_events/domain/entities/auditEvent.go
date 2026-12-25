@@ -61,6 +61,8 @@ const (
 	EntityClientAccessLink = "client_access_link"
 	// EntityClientPortalSession is a portal session created from a consumed link.
 	EntityClientPortalSession = "client_portal_session"
+	// EntityClientBatch is a batch of candidates sent to a client.
+	EntityClientBatch = "client_batch"
 )
 
 // CompanyDeletedMetadata assembles the PII-free CompanyDeleted metadata

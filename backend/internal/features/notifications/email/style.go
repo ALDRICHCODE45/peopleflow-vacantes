@@ -52,6 +52,7 @@ const (
 	eyebrowDelivery     = "Entrega"
 	eyebrowAssignment   = "Asignación"
 	eyebrowTeam         = "Equipo"
+	eyebrowClient       = "Cliente"
 	urgencyOverdue      = "Vencida"
 	urgencyDueSoon      = "Vence pronto"
 	labelMandatory      = "Obligatorio"
@@ -116,6 +117,10 @@ var templateStyles = map[string]templateStyle{
 	"candidate_status_changed":     {tonePrimary, glyphInitials, "", "", "**{{.company_name}}** actualizó tu proceso para **{{.job_title}}**."},
 	"candidate_message_received":   {tonePrimary, glyphInitials, "", "", "**{{.company_name}}** te escribió sobre **{{.job_title}}**. Por privacidad no lo incluimos aquí; léelo en PeopleFlow."},
 	"candidate_test_pending":       {tonePrimary, glyphInitials, "", "", "**{{.company_name}}** te envió una prueba psicométrica para **{{.job_title}}**."},
+	"client_answered.yes":          {toneSuccess, "✓", eyebrowClient, "", "**{{.interested}}** para **{{.job_title}}**."},
+	"client_answered.mixed":        {toneSuccess, "✓", eyebrowClient, "", "**{{.interested}}** para **{{.job_title}}** y {{.rejected}} no."},
+	"client_answered.no":           {toneInfo, "→", eyebrowClient, "", "**{{.not_interested}}** para **{{.job_title}}**."},
+	"client_question":              {tonePrimary, "?", eyebrowClient, "", "Es sobre un candidato de **{{.job_title}}**. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow."},
 }
 
 // Emphasis sentinels: control characters, which clean() removes from every

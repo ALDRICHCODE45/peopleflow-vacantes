@@ -220,6 +220,8 @@ inserts one `notification_events` row; the fan-out later derives the notificatio
 | `VacancyTeamMemberAdded` | `entity_id` | — | `metadata.user_id` | `{assignment_id, function}` | `vacancy_team_added` (assignee) |
 | `PsychometricAssessmentFinished` | `metadata.vacancy_id` | `metadata.participation_id` | — | `{invitation_id: entity_id}` | `psychometric_completed` (team) |
 | `PsychometricInvitationCreated` | `metadata.vacancy_id` | `metadata.participation_id` | — | `{invitation_id: entity_id}` | `psychometric_pending` (team) + `candidate_test_pending` (candidate) |
+| `SubmissionAnswersNotified` | `metadata.vacancy_id` | `metadata.participation_id` (only when it covers one) | `recipient_user_id` | `{batch_id, contact_id, approved, rejected}` | `client_answered` |
+| `SubmissionMessageSent`, only by a `client_contact` | `metadata.vacancy_id` | `metadata.participation_id` | `recipient_user_id` | `{contact_id}` | `client_question` |
 | `ParticipationMoved` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id}` | `candidate_status_changed` (candidate) if the visible status changes (D7) |
 | `ParticipationRecovered` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id}` | `candidate_status_changed` (candidate), always (closed → submitted/in_process) |
 | `ParticipationDiscarded` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id, has_message}` | `has_message` → `candidate_message_received`, else `candidate_status_changed` (candidate) (D8) |
@@ -252,6 +254,7 @@ The resolver runs at fan-out over current data, per notification type:
 | `vacancy_unassigned` | `previous_assignee` | `payload.from_user_id`, while still a company member (no assignment required) |
 | `assignment_deadline_due_soon`, `assignment_deadline_overdue` (scheduler) | `assignee` | the user of the active assignment that holds the `recruiter_deadline` |
 | `candidate_status_changed`, `candidate_message_received`, `candidate_test_pending` | `candidate` | `process_participations.candidate_id` of `participation_id`; skipped when NULL (manual candidate, no account) |
+| `client_answered`, `client_question` | `sender` | who sent the candidates (`recipient_user_id` of the audit event) while they are the owner or hold an active assignment on the vacancy; otherwise its active responsible; otherwise nobody |
 
 Filters applied to every recipient: the **actor is excluded**; a `member` recipient must have a `company_members` row
 in `company_id` (and the company not deleted) at fan-out; **stakeholders never** (they hold no assignments, and no
@@ -293,6 +296,7 @@ changing capture, fan-out or the API (D5). Recipients are de-duplicated per noti
 | `candidate_status_changed` | operational | normal | candidate |
 | `candidate_message_received` | operational | normal | candidate |
 | `candidate_test_pending` | operational | normal | candidate |
+| `client_answered`, `client_question` | operational | normal | member |
 
 No `informative` type in stage 1; the enum value exists for stage 2/3.
 
@@ -359,7 +363,7 @@ All responses are `Cache-Control: no-store`. All ids are UUID strings; all times
 | Param | Values | Default | Notes |
 | --- | --- | --- | --- |
 | `state` | `all` \| `unread` | `all` | `unread` = groups with at least one unread member |
-| `types` | comma list of the 14 types | all | ≤ 14 values; unknown → `invalid_filter`; a member asking for a candidate type (or vice versa) gets an empty result, not an error |
+| `types` | comma list of the 16 types | all | ≤ 16 values; unknown → `invalid_filter`; a member asking for a candidate type (or vice versa) gets an empty result, not an error |
 | `job_ids` | comma list of UUIDs | all | ≤ 20 values; malformed → `invalid_filter` |
 
 ### `GET B`

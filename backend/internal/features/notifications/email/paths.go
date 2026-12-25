@@ -16,6 +16,8 @@ const (
 	LinkVacancyDelivery   LinkKind = "vacancy_delivery"
 	LinkApplication       LinkKind = "application"
 	LinkAssessment        LinkKind = "assessment"
+	// LinkClient is a participation opened on what happened with the client.
+	LinkClient LinkKind = "client"
 )
 
 // Link is the descriptor of the delivery's group, derived by the caller with
@@ -60,6 +62,11 @@ func linkPath(l Link) (string, error) {
 			return "", errLinkIDs
 		}
 		return "/empresa/vacantes/" + l.JobID.String() + "/pipeline?candidato=" + l.ParticipationID.String(), nil
+	case LinkClient:
+		if l.JobID == uuid.Nil || l.ParticipationID == uuid.Nil {
+			return "", errLinkIDs
+		}
+		return "/empresa/vacantes/" + l.JobID.String() + "/pipeline?candidato=" + l.ParticipationID.String() + "&ver=cliente", nil
 	case LinkVacancyDelivery:
 		if l.JobID == uuid.Nil {
 			return "", errLinkIDs

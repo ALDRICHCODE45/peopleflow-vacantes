@@ -50,36 +50,44 @@ func (e *Effects) Run(ctx context.Context) {
 }
 
 func (e *Effects) round(ctx context.Context) {
-	defer func() {
-		if recover() != nil {
-			slog.Error("client answers step failed", "cause", "panic")
-		}
-	}()
-	if _, err := e.Tick(ctx); err != nil && ctx.Err() == nil {
-		slog.Error("client answers step failed", "code_class", "internal_error", "error", err)
+	for _, step := range []func(context.Context) (int, error){e.Tick, e.Notify} {
+		func() {
+			defer func() {
+				if recover() != nil {
+					slog.Error("client answers step failed", "cause", "panic")
+				}
+			}()
+			if _, err := step(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("client answers step failed", "code_class", "internal_error", "error", err)
+			}
+		}()
 	}
+}
+
+// postponed are the answers and groups that failed a moment ago and still wait for their turn.
+func (e *Effects) postponed() []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(e.waiting))
+	for id, until := range e.waiting {
+		if time.Now().After(until) {
+			delete(e.waiting, id)
+			continue
+		}
+		out = append(out, id)
+	}
+	return out
 }
 
 type due struct{ submission, company, vacancy uuid.UUID }
 
 // Tick carries out what is due, oldest first, and says how many.
 func (e *Effects) Tick(ctx context.Context) (int, error) {
-	for id, until := range e.waiting {
-		if time.Now().After(until) {
-			delete(e.waiting, id)
-		}
-	}
 	done := 0
 	var failed []error
 	for range effectsPerTick {
-		skip := make([]uuid.UUID, 0, len(e.waiting))
-		for id := range e.waiting {
-			skip = append(skip, id)
-		}
 		var next due
 		// Read without a lock on purpose: the vacancy goes first, as in every other write, and apply looks again.
 		err := e.pool.QueryRow(ctx, `SELECT id,company_id,vacancy_id FROM client_submissions
- WHERE outcome IS NULL AND status IN ('approved','rejected') AND effective_at<=clock_timestamp() AND id<>ALL($1) ORDER BY effective_at,id LIMIT 1`, skip).Scan(&next.submission, &next.company, &next.vacancy)
+ WHERE outcome IS NULL AND status IN ('approved','rejected') AND effective_at<=clock_timestamp() AND id<>ALL($1) ORDER BY effective_at,id LIMIT 1`, e.postponed()).Scan(&next.submission, &next.company, &next.vacancy)
 		if errors.Is(err, pgx.ErrNoRows) {
 			break
 		}

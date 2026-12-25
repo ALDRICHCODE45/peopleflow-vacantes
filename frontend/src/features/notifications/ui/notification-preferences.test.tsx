@@ -40,8 +40,8 @@ describe("company catalog (design 05)", () => {
 
   it("groups the member types like the inbox filter, each with «En la app» and «Correo» switches", async () => {
     await renderCompany();
-    expect(screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas"]);
-    expect(screen.getAllByRole("switch")).toHaveLength(22);
+    expect(screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas", "Clientes"]);
+    expect(screen.getAllByRole("switch")).toHaveLength(26);
     expect(sw("Nueva postulación En la app")).toHaveAttribute("aria-checked", "true");
     expect(sw("Nueva postulación Correo")).toHaveAttribute("aria-checked", "false");
     expect(sw("Nueva postulación Correo")).toBeEnabled();

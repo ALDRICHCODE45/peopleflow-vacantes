@@ -5,7 +5,7 @@ import {
   sampleToggleLabel, showResultsLabel,
 } from "./copy";
 import { NOTIFICATION_TYPES, type NotificationGroup } from "./model";
-import { anaParticipation, applicationsGroup, candidateGroup, carmenId, jobId, luisParticipation, olgaId, overdueGroup, reassignedGroup } from "./test-fixtures";
+import { anaParticipation, applicationsGroup, candidateGroup, carmenId, clientAnsweredGroup, clientQuestionGroup, jobId, luisParticipation, olgaId, overdueGroup, reassignedGroup } from "./test-fixtures";
 
 // 2026-11-26 14:00 in Mexico City.
 const now = new Date("2026-11-26T20:00:00Z");
@@ -255,6 +255,38 @@ describe("candidate types (T3.6)", () => {
   });
 });
 
+describe("the client", () => {
+  const answered = (approved: string, rejected: string, over: Partial<ReturnType<typeof clientAnsweredGroup>> = {}) => {
+    const group = clientAnsweredGroup(over);
+    return describeNotification({ ...group, latest: { ...group.latest, payload: { ...group.latest.payload, approved, rejected } } }, now);
+  };
+  it.each([
+    ["2", "1", "Laura respondió por 3 candidatos de Analista de nómina", "Le interesan 2 candidatos y 1 no", "success"],
+    ["1", "2", "Laura respondió por 3 candidatos de Analista de nómina", "Le interesa 1 candidato y 2 no", "success"],
+    ["3", "0", "Laura respondió por 3 candidatos de Analista de nómina", "Le interesan 3 candidatos", "success"],
+    ["0", "2", "Laura respondió por 2 candidatos de Analista de nómina", "No le interesan 2 candidatos", "muted"],
+    ["1", "0", "Laura respondió por 1 candidato de Analista de nómina", "Le interesa 1 candidato", "success"],
+  ])("tells %s yes and %s no", (yes, no, title, subtitle, tone) => {
+    expect(answered(yes, no)).toMatchObject({ title, subtitle, tone, urgency: null });
+  });
+
+  it("names the only candidate, who is visible to this recruiter", () => {
+    const sample = [{ participation_id: anaParticipation, name: "Ana López" }];
+    expect(answered("1", "0", { sample }).subtitle).toBe("Le interesa Ana López");
+    expect(answered("0", "1", { sample }).subtitle).toBe("No le interesa Ana López");
+    expect(describeNotification(clientQuestionGroup(), now)).toMatchObject({ title: "Laura te hizo una pregunta", subtitle: "Ana López · Analista de nómina", icon: "client-question" });
+  });
+
+  it("still reads when the person, the candidate or the counts are not there", () => {
+    expect(answered("x", "", { contact_first_name: undefined })).toMatchObject({ title: "El cliente respondió por 0 candidatos de Analista de nómina", subtitle: null });
+    expect(describeNotification(clientQuestionGroup({ contact_first_name: undefined, sample: [{ participation_id: anaParticipation, name: null }] }), now)).toMatchObject({ title: "El cliente te hizo una pregunta", subtitle: "Analista de nómina" });
+  });
+
+  it("opens the candidate where the conversation is", () => {
+    expect(notificationTarget({ kind: "client", job_id: jobId, participation_id: anaParticipation })).toEqual({ href: `/empresa/vacantes/${jobId}/pipeline?candidato=${anaParticipation}&ver=cliente`, destination: "Candidato" });
+  });
+});
+
 describe("links", () => {
   const pid = anaParticipation;
   it("maps every link kind to its route and destination", () => {
@@ -318,7 +350,7 @@ describe("bell and summary", () => {
 
 describe("filters (T3.5, design 07)", () => {
   it("maps the four type groups to the backend types", () => {
-    expect(FILTER_GROUPS.map(g => g.label)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas"]);
+    expect(FILTER_GROUPS.map(g => g.label)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas", "Clientes"]);
     expect(filterTypes(["deliveries"])).toEqual(["delivery_due_soon", "delivery_overdue", "assignment_deadline_due_soon", "assignment_deadline_overdue"]);
     expect(filterTypes(["applications", "tests"])).toEqual(["application_received", "psychometric_completed", "psychometric_pending"]);
     expect(filterTypes(["team"])).toEqual(["vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added"]);

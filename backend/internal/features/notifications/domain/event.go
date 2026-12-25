@@ -36,6 +36,9 @@ func BuildEvent(event audit.AuditEvent) (Event, bool, error) {
 	if !ok {
 		return Event{}, false, nil
 	}
+	if rule.Actor != "" && string(event.ActorType) != rule.Actor {
+		return Event{}, false, nil
+	}
 	if event.CompanyID == nil || *event.CompanyID == uuid.Nil {
 		return Event{}, true, fmt.Errorf("%w: %s.company_id", ErrMissingID, event.EventType)
 	}

@@ -296,6 +296,9 @@ type Querier interface {
 	// Relation candidate: the account behind an organic participation of the job;
 	// NULL for a manual candidate (no account).
 	GetNotificationParticipationCandidate(ctx context.Context, arg GetNotificationParticipationCandidateParams) (pgtype.UUID, error)
+	// Relation sender: who sent the candidates while they can still open the vacancy (owner, or active assignment), else its
+	// active responsible. No row when there is neither. Stakeholders and deleted companies never.
+	GetNotificationSender(ctx context.Context, arg GetNotificationSenderParams) (uuid.UUID, error)
 	// Public unsubscribe (notifications-v2 §Unsubscribe): the state of a verified
 	// token's (user, company, type). One row only for a live user; user_type lets
 	// the caller refuse the other tree, company_name is NULL when the token's
@@ -466,6 +469,8 @@ type Querier interface {
 	// manual candidate or account name; '' when unknown). The caller gates it by
 	// vacancy access.
 	ListNotificationCandidateNames(ctx context.Context, arg ListNotificationCandidateNamesParams) ([]ListNotificationCandidateNamesRow, error)
+	// Read-time names of a client's people (client-approval-v1 C3, C5): never stored in a payload, like every other name.
+	ListNotificationContactNames(ctx context.Context, arg ListNotificationContactNamesParams) ([]ListNotificationContactNamesRow, error)
 	// Email eligibility at creation (notifications-v2 D9, D19): of the given
 	// recipients, those live with a non-empty address whose normalized form
 	// (lower(btrim)) is not in email_suppressions. Only ids leave this query:

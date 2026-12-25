@@ -18,7 +18,7 @@ digest is stage 3 (S1). The system is not in production and all data is disposab
 
 ## Backend facts this contract builds on
 
-- **Notification types, kinds and recipient kinds are a closed table in code**: 14 types with `Kind ∈ mandatory |
+- **Notification types, kinds and recipient kinds are a closed table in code**: 16 types with `Kind ∈ mandatory |
   operational | informative` (`internal/features/notifications/domain/types.go:29-36`, `informative` reserved and unused,
   `types.go:35`), recipient kind and group rule per type (`types.go:90-105`). Six types are mandatory
   (`delivery_overdue`, `assignment_deadline_overdue`, `vacancy_assigned`, `vacancy_reassigned`, `vacancy_unassigned`,
@@ -145,7 +145,7 @@ CREATE TABLE notification_email_deliveries (
     recipient_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE, -- never blocks a user hard delete
     recipient_kind    text NOT NULL CHECK (recipient_kind IN ('member','candidate')),
     company_id        uuid NULL REFERENCES companies(id) ON DELETE CASCADE, -- same rule as notifications
-    type              text NOT NULL CHECK (type IN (/* the same 14 values as notifications.type */)),
+    type              text NOT NULL CHECK (type IN (/* the same 16 values as notifications.type */)),
     group_key         text NOT NULL CHECK (char_length(group_key) BETWEEN 3 AND 120),
     job_id            uuid NOT NULL,
     status            text NOT NULL DEFAULT 'pending'
@@ -219,6 +219,7 @@ Per type (member tree: 11 types; candidate tree: 3 types; order = `types.go:90-1
 | `candidate_status_changed` | operational | candidate | on | on (Q1) |
 | `candidate_message_received` | operational | candidate | on | on (Q1) |
 | `candidate_test_pending` | operational | candidate | on | on (Q1) |
+| `client_answered`, `client_question` | operational | member | on | on: somebody outside is waiting (client-approval-v1 §8) |
 
 **Effective preference** of `(user, company, type, channel)` = the override row's `enabled` if one exists, else the
 default above; a locked pair is always on (no row can exist, D2).
@@ -613,6 +614,10 @@ HTML-escaped in the HTML part. The HTML part follows §Design (S11); the copy is
 | T15 | `candidate_status_changed` | `candidate_status_changed`, single | `job_title`, `company_name`, `status` | F1 | `application` → `/candidato/postulaciones?postulacion={participation_id}` |
 | T16 | `candidate_message_received` | `candidate_message_received`, single (message text never included) | `job_title`, `company_name` | F1 | `application` → `/candidato/postulaciones?postulacion={participation_id}` |
 | T17 | `candidate_test_pending` | `candidate_test_pending`, single | `job_title`, `company_name` | F1 | `assessment` → `/candidato/evaluaciones/{invitation_id}` |
+| T18 | `client_answered` | `client_answered.mixed`: some interest them, some do not | `contact`, `answered`, `interested`, `rejected`, `job_title` | F1 | `client` → `/empresa/vacantes/{job_id}/pipeline?candidato={participation_id}&ver=cliente`, or the pipeline |
+| T19 | `client_answered` | `client_answered.no` | `contact`, `answered`, `not_interested`, `job_title` | F1 | as T18 |
+| T20 | `client_answered` | `client_answered.yes` | `contact`, `answered`, `interested`, `job_title` | F1 | as T18 |
+| T21 | `client_question` | `client_question`, single | `contact`, `job_title` | F1 | as T18 |
 | F1 | `footer.optional` | non-mandatory footer | `preferences_url`, `unsubscribe_url` | — | — |
 | F2 | `footer.mandatory` | mandatory footer | `preferences_url` | — | — |
 
@@ -657,6 +662,14 @@ All paths are appended to `APP_BASE_URL`; one code table with a test.
 | T15 | Tu postulación a {{job_title}} cambió de estado | Tu postulación ahora está «{{status}}» | {{company_name}} actualizó tu proceso para {{job_title}}. | Ver postulación |
 | T16 | {{company_name}} te dejó un mensaje | Tienes un mensaje sobre tu postulación | {{company_name}} te escribió sobre {{job_title}}. Por privacidad no lo incluimos aquí; léelo en PeopleFlow. | Leer mensaje |
 | T17 | Tienes una prueba psicométrica pendiente | Tienes una prueba pendiente | {{company_name}} te envió una prueba psicométrica para {{job_title}}. | Empezar prueba |
+| T18 | {{contact}} respondió por {{answered}} de {{job_title}} | {{contact}} ya respondió | {{interested}} para {{job_title}} y {{rejected}} no. | Abrir el pipeline |
+| T19 | as T18 | as T18 | {{not_interested}} para {{job_title}}. | Abrir el pipeline |
+| T20 | as T18 | as T18 | {{interested}} para {{job_title}}. | Abrir el pipeline |
+| T21 | {{contact}} tiene una pregunta sobre {{job_title}} | {{contact}} te hizo una pregunta | Es sobre un candidato de {{job_title}}. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow. | Responder |
+
+`contact` is the first name of the client's person, read when the email is written; it is the only name an email may carry (D14).
+`answered` is «1 candidato» or «N candidatos»; `interested` «Le interesa 1 candidato» or «Le interesan N candidatos», and
+`not_interested` the same with «No».
 
 T2's heading is «igual» in the review: the same text as its subject.
 

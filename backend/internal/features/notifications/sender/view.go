@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
@@ -111,6 +112,16 @@ func (s *Sender) prepare(ctx context.Context, c claimed) (email.View, string, er
 			v.JobTitle = &title
 		}
 		link = inbox.LinkFor(c.typ, c.job, v.Count, participation, payload, job.CanOpen)
+		if contact, ok := inbox.ContactOf(c.typ, payload); ok {
+			rows, err := q.ListNotificationContactNames(ctx, db.ListNotificationContactNamesParams{CompanyID: c.company, ContactIds: []uuid.UUID{contact}})
+			if err != nil {
+				return email.View{}, "", stepErr(stepView, err)
+			}
+			if len(rows) == 1 {
+				v.Contact = inbox.FirstName(rows[0].FullName)
+			}
+			v.Approved, v.Rejected = number(payload, "approved"), number(payload, "rejected")
+		}
 	} else {
 		// Candidates: the public title and hiring company they see in
 		// /v2/me/applications, and a link only while they still participate
@@ -156,4 +167,11 @@ func emailLink(l *inbox.Link) (*email.Link, error) {
 		*f.dst = id
 	}
 	return out, nil
+}
+
+// number reads a count, which payloads carry as text like every other value.
+func number(payload map[string]any, key string) int {
+	text, _ := payload[key].(string)
+	n, _ := strconv.Atoi(text)
+	return n
 }

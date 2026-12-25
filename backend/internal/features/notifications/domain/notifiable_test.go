@@ -13,8 +13,8 @@ import (
 // this test instead of silently stopping notifications.
 func TestNotifiableMapIsClosedOverAuditCatalog(t *testing.T) {
 	keys := NotifiableAuditTypes()
-	if len(keys) != 9 {
-		t.Fatalf("notifiable audit types = %d, want 9: %v", len(keys), keys)
+	if len(keys) != 11 {
+		t.Fatalf("notifiable audit types = %d, want 11: %v", len(keys), keys)
 	}
 	for _, key := range keys {
 		spec, ok := audit.LookupEvent(key)
@@ -61,6 +61,10 @@ func TestNotifiableMapMatchesContract(t *testing.T) {
 		audit.EventParticipationRecovered:         {Types: []Type{TypeCandidateStatusChanged}, Job: "vacancy_id", Participation: SourceEntityID, Payload: []Field{{"from_stage_id", "from_stage_id"}, {"to_stage_id", "to_stage_id"}}},
 		audit.EventParticipationDiscarded: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMessageReceived}, Job: "vacancy_id", Participation: SourceEntityID,
 			Payload: []Field{{"from_stage_id", "from_stage_id"}, {"to_stage_id", "to_stage_id"}}, HasMessage: true},
+		audit.EventSubmissionAnswersNotified: {Types: []Type{TypeClientAnswered}, Job: "vacancy_id", Subject: "recipient_user_id", Participation: "participation_id",
+			Payload: []Field{{"batch_id", "batch_id"}, {"contact_id", "contact_id"}, {"approved", "approved"}, {"rejected", "rejected"}}},
+		audit.EventSubmissionMessageSent: {Types: []Type{TypeClientQuestion}, Job: "vacancy_id", Subject: "recipient_user_id", Participation: "participation_id",
+			Payload: []Field{{"contact_id", "contact_id"}}, Actor: string(audit.ActorTypeClientContact)},
 	}
 	for key, rule := range want {
 		got, ok := Rule(key)

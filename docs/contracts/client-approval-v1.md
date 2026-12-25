@@ -257,8 +257,11 @@ Rule (D7): when a batch has effective decisions (`outcome IS NOT NULL AND notifi
 **and** no other decision in the batch is still inside its window (`effective_at > now()`), send
 one notice covering them. If a later answer arrives (second contact, or changed answer that reset
 the window), it produces a later notice once its own window closes. Dedupe key:
-`client_result:{batch_id}:{notice_seq}`. The step locks the batch row (`FOR UPDATE SKIP LOCKED`), re-checks the rule, creates the
-notice, increments `notice_seq` and stamps `notified_at` on the covered submissions, all in one transaction.
+`client_result:{batch_id}:{notice_seq}`. The step (`Effects.Notify`, every 5 s in every instance) locks the batch, stamps
+`notified_at` on what it covers, increments `notice_seq` and writes `SubmissionAnswersNotified`, all in one transaction; the
+notifications feature turns that event into the notice. A group that fails is retried after a minute and never holds up the others.
+The notice names who made the latest answer it covers, and goes to who sent the group or, when they can no longer open the vacancy,
+to its responsible. An advance undone before the notice does not change what the client said.
 
 ### Changing an answer within the window
 
@@ -609,7 +612,7 @@ Six email/notice templates, using the existing `Mailer` port and `NOTIFICATIONS_
 |---|---------|----|-----------------------------|----------|
 | C1 `invitation` | Batch sent | Each recipient | `{count} candidatos para {vacancy_title}` | batch and contact |
 | C2 `reminder` | Its morning | Recipients who can decide, while somebody waits for an answer | `Te faltan {remaining} por responder` | batch, contact and number (1 or 2) |
-| C3 | Batch window closed (§2.1) | Sending recruiter | `{contact} respondió por los {count}` | `client_result:{batch_id}:{notice_seq}` |
+| C3 | Batch window closed (§2.1) | Sending recruiter | `{contact} respondió por {count} candidatos de {vacancy_title}` | `client_result:{batch_id}:{notice_seq}` |
 | C4 `renewal` | Asked on the entry page | The contact | `Tu enlace nuevo para {agency}` | contact and two minutes |
 | C5 | Client sends a question | Sending recruiter (in-app + email via existing notification types) | `{contact} tiene una pregunta sobre {vacancy_title}` | message |
 | C6 `reply` | Recruiter writes | Who wrote in that conversation, or everybody when the recruiter wrote first | `{recruiter} te respondió sobre {vacancy_title}` | message and contact |
@@ -633,8 +636,9 @@ Six email/notice templates, using the existing `Mailer` port and `NOTIFICATIONS_
 
 ### In-app notices
 
-`client_answered` (C3) and `client_question` (C5) are new notification types: they extend the `type` CHECK of `notifications`
-(`00068`), its copy and its preferences. They open the candidate's «Con el cliente» section.
+`client_answered` (C3) and `client_question` (C5) are notification types (migration 00082, `notifications-v1.md` and
+`notifications-v2.md`), on by default in the app and by email, and each recruiter can turn them off. They open the candidate's
+«Cliente» tab (`?candidato={id}&ver=cliente`), or the pipeline when the notice covers several.
 
 ### Footer
 
@@ -696,7 +700,8 @@ and a lawyer’s sign-off (§4 blocker). No code change is needed to enable it.
 | `SubmissionDecisionChanged` | `client_submission` | client_contact | `{submission_id, previous_decision, new_decision, contact_id}` |
 | `SubmissionAdvanced` | `process_participation` | system | `{submission_id, participation_id, from_stage, to_stage}` |
 | `SubmissionAdvanceUndone` | `process_participation` | user | `{submission_id, participation_id, from_stage, to_stage}` |
-| `SubmissionMessageSent` | `client_submission` | client_contact or user | `{submission_id, author_kind}` |
+| `SubmissionAnswersNotified` | `client_batch` | system | `{batch_id, vacancy_id, recipient_user_id, contact_id, approved, rejected, participation_id?}` |
+| `SubmissionMessageSent` | `client_submission` | client_contact or user | `{submission_id, author_kind}`; by the contact also `{vacancy_id, participation_id, recipient_user_id, contact_id}` |
 | `ClientAccessLinkCreated` | `client_access_link` | system | `{contact_id, purpose}` |
 | `ClientSessionCreated` | `client_portal_session` | client_contact | `{contact_id}` |
 | `ClientReminderUnsubscribed` | `client_contact` | client_contact | `{contact_id}` |

@@ -300,13 +300,15 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 	metrics := newMetricsService(pool, auditRepo)
 	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(store))
 	router := newRouter(routerDeps{
-		metricsHandler:       newMetricsHandler(metrics),
-		requireAuth:          requireAuth,
-		requireCandidate:     identityhttp.RequireCandidateRole(identityUserRepo),
-		requireRecruiter:     requireRecruiter,
-		requireOwner:         requireOwner,
-		requireMetricsViewer: identityhttp.RequireMetricsViewer(identityUserRepo, memberRepo, companyRepo),
-		identityHandler:      identityhttp.NewCandidateIdentityHandler(identityusecases.NewCandidateIdentity(identitypostgres.NewCandidateAccountStore(pool, auditRepo), nil)),
+		metricsHandler:        newMetricsHandler(metrics),
+		notificationsHandler:  newNotificationsHandler(pool),
+		requireAuth:           requireAuth,
+		requireCandidate:      identityhttp.RequireCandidateRole(identityUserRepo),
+		requireRecruiter:      requireRecruiter,
+		requireOwner:          requireOwner,
+		requireDocumentReader: identityhttp.RequireDocumentReader(identityUserRepo, memberRepo, companyRepo),
+		requireMetricsViewer:  identityhttp.RequireMetricsViewer(identityUserRepo, memberRepo, companyRepo),
+		identityHandler:       identityhttp.NewCandidateIdentityHandler(identityusecases.NewCandidateIdentity(identitypostgres.NewCandidateAccountStore(pool, auditRepo), nil)),
 		stakeholderInvitationHandler: companieshttp.NewStakeholderInvitationHandler(companiesusecases.NewStakeholderInvitationService(
 			companiespostgres.NewStakeholderInvitationRepository(pool, auditpostgres.NewAuditEventRepository()), identityUserRepo)),
 		jobHandler:           jobHandler,
@@ -410,6 +412,10 @@ func (c *draftFlowCompany) cleanup() {
 		`DELETE FROM vacancy_lifecycle_events WHERE process_id IN (SELECT id FROM vacancy_processes WHERE company_id=$1)`,
 		`DELETE FROM job_draft_idempotency WHERE company_id = $1`,
 		`DELETE FROM placement_credits WHERE company_id = $1`,
+		`DELETE FROM notifications WHERE company_id = $1`,
+		`DELETE FROM notification_email_deliveries WHERE company_id = $1`,
+		`DELETE FROM notification_events WHERE company_id = $1`,
+		`DELETE FROM notification_preferences WHERE company_id = $1`,
 		`DELETE FROM client_portal_sessions WHERE contact_id IN (SELECT id FROM client_contacts WHERE company_id = $1)`,
 		`DELETE FROM client_email_deliveries WHERE company_id = $1`,
 		`DELETE FROM client_access_links WHERE contact_id IN (SELECT id FROM client_contacts WHERE company_id = $1)`,

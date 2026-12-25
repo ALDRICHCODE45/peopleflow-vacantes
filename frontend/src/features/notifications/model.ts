@@ -6,11 +6,12 @@ const text = z.string().min(1);
 const timestamp = z.string().datetime({ offset: true });
 const count = z.number().int().nonnegative().safe();
 
-/** The 14 stage-1 types. The decoder keeps `type` open: a type added later must render generically, never fail. */
+/** The 16 stage-1 types. The decoder keeps `type` open: a type added later must render generically, never fail. */
 export const NOTIFICATION_TYPES = [
   "application_received", "delivery_due_soon", "delivery_overdue", "assignment_deadline_due_soon", "assignment_deadline_overdue",
   "vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added",
   "psychometric_completed", "psychometric_pending", "candidate_status_changed", "candidate_message_received", "candidate_test_pending",
+  "client_answered", "client_question",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const isKnownNotificationType = (type: string): type is NotificationType => (NOTIFICATION_TYPES as readonly string[]).includes(type);
@@ -33,6 +34,7 @@ export const notificationLinkSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("vacancy_candidates"), job_id: uuid }),
   z.object({ kind: z.literal("vacancy_delivery"), job_id: uuid }),
   z.object({ kind: z.literal("participation"), job_id: uuid, participation_id: uuid }),
+  z.object({ kind: z.literal("client"), job_id: uuid, participation_id: uuid }),
   z.object({ kind: z.literal("application"), job_id: uuid, participation_id: uuid }),
   z.object({ kind: z.literal("assessment"), invitation_id: uuid }),
 ]);
@@ -56,6 +58,8 @@ export const notificationGroupSchema = z.object({
   // Omitted (not null) when the payload carries no user id (L12).
   from_user: userRef.optional(),
   to_user: userRef.optional(),
+  // The first name of the client's person, only on what a client answers or asks.
+  contact_first_name: z.string().optional(),
   // Candidate side only (L14): null when the vacancy can no longer be resolved; absent on member items.
   company: z.object({ id: uuid, name: z.string() }).nullable().optional(),
 });

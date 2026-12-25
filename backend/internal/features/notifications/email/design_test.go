@@ -18,7 +18,7 @@ import (
 )
 
 // Design «03 · Centrada» (S11; design/notification-emails/03-centrada.html and
-// the T1–T17 matrix of 04-sistema-de-correo.html in the frontend clone).
+// the T1–T21 matrix of 04-sistema-de-correo.html in the frontend clone).
 
 var updateGolden = flag.Bool("update", false, "rewrite the testdata HTML goldens")
 
@@ -48,6 +48,10 @@ var designMatrix = map[string]designRow{
 	"T15": {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
 	"T16": {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
 	"T17": {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
+	"T18": {"success", "#006B30", "#E6F0EA", "✓", "Cliente", ""},
+	"T19": {"info", "#0055A9", "#E6EEF6", "→", "Cliente", ""},
+	"T20": {"success", "#006B30", "#E6F0EA", "✓", "Cliente", ""},
+	"T21": {"primary", "#7008E7", "#F1E6FD", "?", "Cliente", ""},
 }
 
 // Every template renders the 03 anatomy with its tone, glyph, eyebrow,
@@ -137,6 +141,10 @@ func TestRenderBodyEmphasis(t *testing.T) {
 		"T15": s("Acme Talento") + " actualizó tu proceso para " + job + ".",
 		"T16": s("Acme Talento") + " te escribió sobre " + job + ". Por privacidad no lo incluimos aquí; léelo en PeopleFlow.",
 		"T17": s("Acme Talento") + " te envió una prueba psicométrica para " + job + ".",
+		"T18": s("Le interesan 2 candidatos") + " para " + job + " y 1 no.",
+		"T19": s("No le interesan 2 candidatos") + " para " + job + ".",
+		"T20": s("Le interesa 1 candidato") + " para " + job + ".",
+		"T21": "Es sobre un candidato de " + job + ". Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.",
 	}
 	for _, g := range goldens() {
 		m, err := newTestRenderer(t, &fakeSigner{}).Render(g.view)
@@ -224,14 +232,16 @@ func TestRenderDarkModeCSS(t *testing.T) {
 }
 
 // D14: the visible HTML text is the copy, the labels and the fixed design
-// strings only — no name, address or id can appear. Everything the renderer
+// strings only — no candidate, address or id can appear; Contact, the first
+// name of a client's person, is the one name allowed (client-approval-v1 C3,
+// C5). Everything the renderer
 // knows about a person is in View, whose fields are pinned here.
 func TestRenderVisibleTextIsOnlyCopy(t *testing.T) {
 	var fields []string
 	for _, f := range reflect.VisibleFields(reflect.TypeOf(View{})) {
 		fields = append(fields, f.Name)
 	}
-	if got := strings.Join(fields, ","); got != "DeliveryID,Type,To,User,Company,Count,Link,JobTitle,CompanyName,Day,CommitmentDate,Function,Reason,Status" {
+	if got := strings.Join(fields, ","); got != "DeliveryID,Type,To,User,Company,Count,Link,JobTitle,CompanyName,Day,CommitmentDate,Function,Reason,Status,Contact,Approved,Rejected" {
 		t.Fatalf("View fields changed (D14 review needed): %s", got)
 	}
 	for _, g := range goldens() {

@@ -79,6 +79,8 @@ type Item struct {
 	Link        *Link          `json:"link"`
 	FromUser    *Person        `json:"from_user,omitempty"`
 	ToUser      *Person        `json:"to_user,omitempty"`
+	// Contact is the first name of the client's person, on the types that have one.
+	Contact *string `json:"contact_first_name,omitempty"`
 }
 
 // Job carries the current draft title; null when the job is gone.
@@ -283,7 +285,7 @@ var personRef = map[domain.Type]string{domain.TypeVacancyReassigned: "from_user_
 // resolve fills titles, access-gated candidate names, actors, from/to users,
 // samples and links at read time (D19) and hands the items to done in order.
 func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, done func([]Item)) error {
-	jobIDs, userIDs, keys := []uuid.UUID{}, []uuid.UUID{}, []string{}
+	jobIDs, userIDs, contactIDs, keys := []uuid.UUID{}, []uuid.UUID{}, []uuid.UUID{}, []string{}
 	people := make([]*uuid.UUID, len(groups))
 	for i, g := range groups {
 		jobIDs = append(jobIDs, g.jobID)
@@ -297,6 +299,9 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, don
 					userIDs = append(userIDs, id)
 				}
 			}
+		}
+		if id, ok := ContactOf(g.item.Type, g.payload); ok {
+			contactIDs = append(contactIDs, id)
 		}
 		if g.participation != nil || g.item.Count > 1 {
 			keys = append(keys, g.item.GroupKey)
@@ -369,6 +374,17 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, don
 		}
 	}
 
+	contacts := map[uuid.UUID]string{}
+	if len(contactIDs) > 0 {
+		rows, err := qs.ListNotificationContactNames(ctx, db.ListNotificationContactNamesParams{CompanyID: scope.CompanyID, ContactIds: contactIDs})
+		if err != nil {
+			return fmt.Errorf("list notification contact names: %w", err)
+		}
+		for _, r := range rows {
+			contacts[r.ID] = FirstName(r.FullName)
+		}
+	}
+
 	name := func(v string, visible bool) *string {
 		if !visible || v == "" {
 			return nil
@@ -399,6 +415,9 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, don
 			} else {
 				item.ToUser = p
 			}
+		}
+		if id, ok := ContactOf(item.Type, g.payload); ok {
+			item.Contact = name(contacts[id], job.canOpen)
 		}
 		item.Link = LinkFor(item.Type, g.jobID, item.Count, g.participation, g.payload, job.canOpen)
 		items[i] = item

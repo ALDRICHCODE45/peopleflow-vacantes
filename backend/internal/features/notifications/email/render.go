@@ -50,6 +50,11 @@ type View struct {
 	CommitmentDate time.Time
 	// Function, Reason, Status are code values of the §Labels maps.
 	Function, Reason, Status string
+	// Contact is the first name of the client's person (client_answered,
+	// client_question), read at send time; blank → «El cliente».
+	Contact string
+	// Approved and Rejected are what a client_answered covers.
+	Approved, Rejected int
 }
 
 // Settings are the renderer's configuration (§Config keys).
@@ -194,6 +199,11 @@ func (r *Renderer) Render(v View) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
+	if v.Type == domain.TypeClientAnswered {
+		if f, err = answeredForm(v.Approved, v.Rejected); err != nil {
+			return Message{}, err
+		}
+	}
 	cc, ok := compiledSpecs[specKey{v.Type, f}]
 	if !ok {
 		return Message{}, errors.New("email: no template for the type and form")
@@ -318,6 +328,8 @@ var linkRules = map[domain.Type]linkRule{
 	domain.TypeCandidateStatusChanged:    {kinds: []LinkKind{LinkApplication}, nullPath: PathCandidateFallback},
 	domain.TypeCandidateMessageReceived:  {kinds: []LinkKind{LinkApplication}, nullPath: PathCandidateFallback},
 	domain.TypeCandidateTestPending:      {kinds: []LinkKind{LinkAssessment}, nullPath: PathCandidateFallback},
+	domain.TypeClientAnswered:            {kinds: []LinkKind{LinkClient, LinkVacancyCandidates}},
+	domain.TypeClientQuestion:            {kinds: []LinkKind{LinkClient, LinkVacancyCandidates}},
 }
 
 // resolveLink returns the template form and the app_url path. Grouped types
@@ -378,6 +390,16 @@ func variable(name string, v View) (string, error) {
 		return label(reasonLabels, v.Reason, "reason")
 	case varStatus:
 		return label(statusLabels, v.Status, "status")
+	case varContact:
+		return orFallback(&v.Contact, fallbackContact), nil
+	case varAnswered:
+		return people(v.Approved + v.Rejected), nil
+	case varInterested:
+		return plural(v.Approved, "Le interesa ", "Le interesan ") + people(v.Approved), nil
+	case varNotInterested:
+		return plural(v.Rejected, "No le interesa ", "No le interesan ") + people(v.Rejected), nil
+	case varRejected:
+		return strconv.Itoa(v.Rejected), nil
 	}
 	return "", errors.New("email: unknown variable")
 }
@@ -410,6 +432,20 @@ func clean(s string) string {
 		return r
 	}, s)
 	return strings.Join(strings.Fields(s), " ")
+}
+
+func people(n int) string { return strconv.Itoa(n) + plural(n, " candidato", " candidatos") }
+
+func answeredForm(approved, rejected int) (form, error) {
+	switch {
+	case approved < 0 || rejected < 0 || approved+rejected == 0:
+		return 0, errors.New("email: no answers to tell")
+	case rejected == 0:
+		return formYes, nil
+	case approved == 0:
+		return formNo, nil
+	}
+	return formMixed, nil
 }
 
 // capitalizeLeadingFallback upper-cases the first letter of a subject,

@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import {
-  Bell, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, ClockAlert, Hourglass, MessageSquare, Route, UserCheck, UserPlus, Users,
+  Bell, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, ClockAlert, Hourglass, MessageSquare, Route, UserCheck, UserPlus, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -19,7 +19,9 @@ const ICONS: Record<NotificationIcon, LucideIcon> = {
   application: UserPlus, "due-soon": Clock, overdue: ClockAlert, assignment: UserCheck, team: Users,
   "psychometric-done": ClipboardCheck, "psychometric-pending": Hourglass,
   // Candidate types (design 04 `c_estado`, `c_mensaje`, `c_prueba`).
-  status: Route, message: MessageSquare, test: ClipboardCheck, generic: Bell,
+  status: Route, message: MessageSquare, test: ClipboardCheck,
+  "client-yes": Check, "client-no": X, "client-question": MessageSquare,
+  generic: Bell,
 };
 /** Icon tile tones of design 07 (`tone-pr|rv|dg|in|ok|mu`): token text on an 11 % wash of itself. */
 const TONES: Record<NotificationTone, string> = {
