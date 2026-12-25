@@ -32,6 +32,9 @@ describe("single application-facing request path", () => {
       "features/candidate-cvs/upload.ts",
       // First-page CV preview (pdf.js): fixed same-origin CV file route, no redirects.
       "features/candidate/cvs/pdf-page.ts",
+      // Client portal: the browser's fixed same-origin routes under /portal, and their server-only relay to the configured origin.
+      "features/client-portal/api.ts",
+      "features/client-portal/relay.ts",
       "features/company-metrics/detail/export-button.tsx",
       "features/company-metrics/export-client.ts",
       "features/company-site/api/file-client.ts",
@@ -77,6 +80,20 @@ describe("single application-facing request path", () => {
     expect(call).toContain("fetch(`/api/candidate/cvs/${encodeURIComponent(cv.id)}/file`,");
     expect(call).toContain('credentials: "same-origin"');
     expect(call).toContain('redirect: "error"');
+  });
+
+  it("keeps the client portal on same-origin routes in the browser and its two tokens in the server-only relay", () => {
+    const browser = source(join(SRC, "features/client-portal/api.ts"));
+    expect(browser.match(/\bfetch\(/g) ?? []).toHaveLength(2);
+    expect(browser).toContain("fetch(`/portal/api/${path}`");
+    expect(browser).toContain("fetch(cvPath(id),");
+    expect(browser.match(/redirect: "error"/g)).toHaveLength(2);
+    expect(browser).not.toMatch(/https?:\/\/|lib\/api\/|lib\/auth|authorization|cookie:|x-pf-portal/i);
+    const relay = source(join(SRC, "features/client-portal/relay.ts"));
+    expect(relay).toContain('import "server-only"');
+    expect(relay.match(/\bfetch\(target\.url, \{/g)).toHaveLength(relay.match(/\bfetch\(/g)!.length);
+    expect(relay.match(/redirect: "error"/g)).toHaveLength(relay.match(/\bfetch\(/g)!.length);
+    expect(source(join(SRC, "app/(public)/portal/api/[...path]/route.ts"))).not.toMatch(/\bfetch\(/);
   });
 
   it("lets the browser read the public geo catalog only through its same-origin routes, without credentials", () => {
@@ -311,6 +328,7 @@ describe("single application-facing request path", () => {
       "features/candidate-applications/client.ts",
       "features/candidate-cvs/client.ts",
       "features/candidate/profile-client.ts",
+      "features/client-portal/server.ts",
       "features/company-metrics/client.ts",
       "features/company-site/api/client.ts",
       "features/company-site/public/read.ts",
@@ -368,6 +386,7 @@ describe("single application-facing request path", () => {
       "features/candidate-applications/client.ts",
       "features/candidate-cvs/client.ts",
       "features/candidate/profile-client.ts",
+      "features/client-portal/server.ts",
       "features/company-metrics/client.ts",
       "features/company-site/api/client.ts",
       "features/company-site/public/read.ts",
@@ -421,6 +440,9 @@ describe("single application-facing request path", () => {
     const handlers = files.filter((file) => file.endsWith("route.ts"));
     expect(handlers.map(rel).sort()).toEqual([
       "app/(public)/evaluacion/[token]/route.ts",
+      // Client portal: the link of the email (cookie and redirect only) and the thin handler of its relay.
+      "app/(public)/portal/[token]/route.ts",
+      "app/(public)/portal/api/[...path]/route.ts",
       "app/api/auth/[...nextauth]/route.ts",
       "app/api/auth/backend-check/route.ts",
       "app/api/auth/cognito/logout/route.ts",
