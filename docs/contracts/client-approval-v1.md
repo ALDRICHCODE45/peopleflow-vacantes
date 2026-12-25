@@ -368,8 +368,7 @@ All under `/v2/me/company/…`, behind `NoStore, requireAuth, requireRecruiter` 
 on every route, also on reads**: contacts and submissions are personal data, and that role already has no access to the board
 or the requester catalog (`cmd/api/stakeholder_gate_integration_test.go`). Submission routes also require the vacancy team.
 Every write checks again, inside its transaction, that the user is live, the company is active and the membership still allows
-it. `404` for a foreign company, client or vacancy. ETag on submissions uses `version` (same scheme as the board:
-`"cs1-" + base64(sha256(id + version))`).
+it. `404` for a foreign company, client or vacancy.
 
 ### 5.1 Clients and contacts
 
@@ -392,7 +391,7 @@ Email is immutable after creation (create a new contact instead). Disabling revo
 |--------|------|------|----------|------------|
 | POST | `…/job-drafts/{id}/submissions` | `SendBatch` (below) | `201 Batch` | vacancy team |
 | GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team |
-| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` + `ETag` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/withdraw` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/undo-advance` | — | `200 Submission` | vacancy team |
 | GET | `…/job-drafts/{id}/submissions/{sid}/messages` | — | `200 {items: [Message]}` | vacancy team |
@@ -427,8 +426,14 @@ Reasons in `send_validation_failed` (`data.items: [{participation_id, reason}]`,
 `409 batch_exists` if the id was used with other content, or anywhere else). `client_batches.content_hash` tells a retry from a reuse.
 The send is **all-or-nothing**: if any candidate fails validation the whole batch is rejected (§3).
 
+The list returns the latest 500, newest first, without `disclosed`, the checklist or the note. Each item carries the candidate
+name, who sent it and when, due date, recipients with their first view, the earliest `first_viewed_at`, who decided and why,
+`effective_at`, `outcome` and `has_unanswered_messages` (the last message is the client's). A message is 1 to 2000 characters after
+trimming; a withdrawn submission accepts none (`409 submission_withdrawn`). Reads work on a finished process; writes do not.
+
 Withdraw: allowed when `status = 'sent'`, or `approved`/`rejected` while `now() < effective_at`.
-Sets `withdrawn`, revokes portal access to that submission.
+Sets `withdrawn` and revokes portal access to that submission; it never moves the candidate. Otherwise
+`409 withdraw_not_allowed`. A second withdrawal answers the same and records nothing.
 Undo-advance: see §4; `409 undo_not_possible` if conditions not met.
 
 ### Error codes (employer)
@@ -439,7 +444,8 @@ Undo-advance: see §4; `409 undo_not_possible` if conditions not met.
 | 403 | `forbidden` | Stakeholder, on any route |
 | 409 | `contact_email_duplicate` | An active contact of this client already has that email |
 | 404 | — | Foreign vacancy, client, participation or submission |
-| 409 | `version_conflict` | ETag mismatch on submission |
+| 409 | `withdraw_not_allowed` | The answer already took effect |
+| 409 | `submission_withdrawn` | Message on a withdrawn submission |
 | 409 | `batch_exists` | Duplicate `batch_id` with different content |
 | 409 | `undo_not_possible` | Candidate moved or substage changed since system advance |
 | 422 | `send_validation_failed` | One or more candidates failed; `data.items:[{participation_id,reason}]` |

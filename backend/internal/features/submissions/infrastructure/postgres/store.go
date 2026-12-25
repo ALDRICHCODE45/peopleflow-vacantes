@@ -24,7 +24,10 @@ type Store struct {
 	enabled bool
 }
 
-var _ app.Sender = (*Store)(nil)
+var (
+	_ app.Sender = (*Store)(nil)
+	_ app.Desk   = (*Store)(nil)
+)
 
 // NewStore builds the sender. enabled is the privacy switch: while it is off nothing is read or written.
 func NewStore(board app.Board, audit auditport.AuditEventRepository, enabled bool) *Store {

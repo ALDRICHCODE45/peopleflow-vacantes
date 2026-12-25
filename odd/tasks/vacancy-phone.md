@@ -109,3 +109,4 @@ Before each PR: 390, 360 at 115 % text, 768 and 1440 px in both themes, then the
 - **L14** (evidence, T7) The list was measured in Chromium at 390 px and at 360 px with 115 % text: no overflow. Saved, applications and
   profile were reviewed in the code, not in a signed-in browser. Left as they are: the card title (23 px tall; «Ver vacante» beside it is
   44 px) and the saved summary (it has no filter, and removing one is already announced).
+L15 — User tried the phone series on staging from a phone (2026-12-25), verbatim: «si hermano, lo probe y me gusto.» #82 to #88 are in main.

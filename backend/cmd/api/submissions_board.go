@@ -16,7 +16,8 @@ import (
 )
 
 func newSubmissionsHandler(board *boardstore.Store, events auditport.AuditEventRepository, enabled bool) *submissionshttp.Handler {
-	return submissionshttp.NewHandler(submissionsstore.NewStore(submissionsBoard{board}, events, enabled), draftjson.Decode)
+	store := submissionsstore.NewStore(submissionsBoard{board}, events, enabled)
+	return submissionshttp.NewHandler(store, store, draftjson.Decode)
 }
 
 // submissionsBoard lets the send use the ordinary board move without either feature importing the other.
@@ -26,6 +27,10 @@ func (b submissionsBoard) Mutate(ctx context.Context, company, actor, vacancy uu
 	return submissionsBoardError(b.store.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, m *boardstore.Mutation) error {
 		return fn(ctx, &submissionsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}})
 	}))
+}
+
+func (b submissionsBoard) Read(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
+	return submissionsBoardError(b.store.Read(ctx, company, actor, vacancy, fn))
 }
 
 type submissionsVacancy struct {

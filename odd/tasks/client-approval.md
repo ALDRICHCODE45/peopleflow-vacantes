@@ -22,7 +22,7 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T2a | S1,S9 | worker + parent | clients and contacts, backend
 - [ ] T2b | S1,S7-S9 | after T2a | clients and contacts, screen (needs its artboard)
 - [x] T3a | S1,S2c,S3 | parent, after T2a | send a batch: tables, stage on send, frozen disclosure, privacy switch, audit (risk 1, 2, 3)
-- [ ] T3b | S2b,S4 | after T3a | read, withdraw and messages for the recruiter (risk 2)
+- [x] T3b | S2b,S4 | worker + parent, after T3a | read, withdraw and messages for the recruiter (risk 2)
 - [ ] T4 | S1,S4 | after T2 | portal access: links, session, rate limits, revocation (risk 2)
 - [ ] T5 | S2,S4-S8 | after T3, T4 | client pages: group, candidate, answer, question, available days (risk 2)
 - [ ] T6 | S2,S3,S5,S8 | after T3 | recruiter: send with live preview, seen and answered states, reply
@@ -44,3 +44,4 @@ L5 — T2a: worker delivery rejected once (no SQL had ever run; a duplicate emai
 L6 — The contract changed with it: stakeholders get 403 on every client and submission route. `BackendCapabilities` and `traceability.json` belong to the original specs; new modules are not added there.
 L7 — T3a: the worker's version was discarded (invented tables, its own SQL to move candidates, CV stored even when not shared, no database test). Written by the parent: `board.Store.Mutate` and `Mutation.Move` expose the one existing move, `cmd/api/submissions_board.go` joins both features, the request never carries candidate data. RED seen on a real database: an organic CV pointed to its library entry instead of its file version. Evidence: 10 `TestSubmissionsSend*` tests; full backend run vet 0, unit 0, integration 0, 14,839 passes.
 L8 — T3a reviews of `4acaf4d7`: native review approved (tier high, escalated for item 2; lenses risk, resilience, reliability; lineage review-95d094502512a146, four suggestions, none blocking) and independent verification met on S1, S2c, S3 and its seven points, without findings.
+L9 — T3b: worker delivery with real-database tests; the parent fixed the first view (always empty), the version on withdrawal, malformed message bodies, an unbounded list and copied queries. A failure the worker called pre-existing (`TestPublicGeoSearchIndexCapability/state`) passes. Full backend run: vet 0, unit 0, integration 0, 14,878 passes.
