@@ -137,6 +137,10 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["StakeholderInvitationRevoked", "members", "Revocó una invitación de stakeholder"],
   ["StakeholderInvitationAccepted", "members", "Aceptó una invitación de stakeholder"],
   ["EmployerAccountCreated", "members", "Creó su cuenta de empresa"],
+  ["ClientCreated", "clients", "Registró a un cliente"],
+  ["ClientContactCreated", "clients", "Agregó un contacto de un cliente"],
+  ["ClientContactUpdated", "clients", "Editó un contacto de un cliente"],
+  ["ClientContactDisabled", "clients", "Desactivó un contacto de un cliente"],
   ["AuditLogExported", "audit", "Exportó la auditoría"],
 ];
 const EVENT_LABELS = new Map(ANNEX.map(([type, , label]) => [type, label]));
@@ -153,7 +157,8 @@ export const isKnownEventType = (type: string): boolean => EVENT_LABELS.has(type
 
 const CATEGORY_LABELS = new Map([
   ["session", "Sesiones"], ["sensitive_read", "Consultas sensibles"], ["candidate", "Candidatos"], ["vacancy", "Vacantes"],
-  ["pipeline", "Proceso de selección"], ["team", "Equipo de la vacante"], ["company", "Empresa"], ["members", "Miembros y roles"], ["audit", "Auditoría"],
+  ["pipeline", "Proceso de selección"], ["team", "Equipo de la vacante"], ["company", "Empresa"], ["members", "Miembros y roles"], ["clients", "Clientes"],
+  ["audit", "Auditoría"],
 ]);
 export const categoryLabel = (category: string): string => CATEGORY_LABELS.get(category) ?? "Otras acciones";
 

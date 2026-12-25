@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actorsSchema, auditEventPageSchema, auditTypesSchema, auditVacanciesSchema, describeActor, describeBrowser, errorEnvelopeSchema, vacancyTitleLabel,
-  eventLabel, exportErrorMessage, parseExportBody, exportRangeError, formatOccurredAt, isKnownEventType, KNOWN_EVENT_TYPES, listFailureMessage, UNKNOWN_EVENT_LABEL,
+  eventLabel, exportErrorMessage, parseExportBody, exportRangeError, formatOccurredAt, isKnownEventType, KNOWN_EVENT_TYPES, listFailureMessage, categoryLabel, UNKNOWN_EVENT_LABEL,
 } from "./model";
 import { auditActors, auditEvent, auditPage, auditTypes, auditVacancies } from "./test-fixtures";
 
@@ -84,9 +84,20 @@ describe("labels (contract Annex)", () => {
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "EmployerAccountCreated", category: "members" });
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
     expect(order[order.indexOf("StakeholderInvitationAccepted") + 1]).toBe("EmployerAccountCreated");
-    expect(KNOWN_EVENT_TYPES).toHaveLength(76);
-    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(76);
+    expect(KNOWN_EVENT_TYPES).toHaveLength(80);
+    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(80);
     expect(KNOWN_EVENT_TYPES.filter(type => eventLabel(type.event_type) === UNKNOWN_EVENT_LABEL)).toEqual([]);
+  });
+
+  it("labels the four client events (client-approval-v1 §10) after the members, in their own category", () => {
+    const events = KNOWN_EVENT_TYPES.filter(type => type.category === "clients").map(type => type.event_type);
+    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled"]);
+    expect(events.map(type => eventLabel(type))).toEqual([
+      "Registró a un cliente", "Agregó un contacto de un cliente", "Editó un contacto de un cliente", "Desactivó un contacto de un cliente",
+    ]);
+    expect(categoryLabel("clients")).toBe("Clientes");
+    const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
+    expect(order[order.indexOf("EmployerAccountCreated") + 1]).toBe("ClientCreated");
   });
 
   it("labels the five document events (placement-vacancy-documents-v1 «Audit events») in order, one sensitive read and four vacancy", () => {

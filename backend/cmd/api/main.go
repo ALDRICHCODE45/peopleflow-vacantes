@@ -35,6 +35,8 @@ import (
 	cvspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/postgres/cvs"
 	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
 	cvss3 "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage/s3"
+	clientshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clients/infrastructure/http"
+	clientspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clients/infrastructure/postgres"
 	talentbaseapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/talentbase"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/usecases"
 	companyentities "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/entities"
@@ -101,6 +103,10 @@ func newSessionHandler(pool *pgxpool.Pool, events auditrepositories.AuditEventRe
 // read store over the pool and the audit port for the export's own record.
 func newAuditHandler(pool *pgxpool.Pool, events auditrepositories.AuditEventRepository) *audithttp.Handler {
 	return audithttp.NewHandler(auditapp.NewService(auditreads.NewStore(pool, events)))
+}
+
+func newClientsHandler(pool *pgxpool.Pool, events auditrepositories.AuditEventRepository) *clientshttp.Handler {
+	return clientshttp.NewHandler(clientspostgres.NewStore(pool, events), clientspostgres.DecodeCursor)
 }
 
 func newCompanySiteHandler(pool *pgxpool.Pool, events auditrepositories.AuditEventRepository, storage sitesapp.Storage) *siteshttp.Handler {
@@ -443,6 +449,9 @@ func run() error {
 	// The requester catalog shares the draft store's transactional gates.
 	requesterHandler := jobshttp.NewRequesterHandler(draftStore)
 
+	// Clients and contacts (client-approval-v1 §5.1).
+	clientsHandler := newClientsHandler(pool, auditRepo)
+
 	// Applications wiring: the pool-owning applications repo (D5/D9) +
 	// the stateless audit adapter (already constructed above, before
 	// the companies wiring block so the `companyRepo` constructor
@@ -533,7 +542,8 @@ func run() error {
 		lifecycleHandler:   lifecycleHandler,
 		publicJobsHandler:  publicJobsHandler,
 		savedJobsHandler:   jobshttp.NewSavedJobsHandler(savedjobsstore.NewStore(pool)),
-		requesterHandler:   requesterHandler, queries: queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
+		requesterHandler:   requesterHandler, clientsHandler: clientsHandler,
+		queries: queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.
 		httpMetrics: runtimemetrics.Default,

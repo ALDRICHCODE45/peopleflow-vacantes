@@ -1,6 +1,6 @@
 # Client approval v1 (delivery 1: approval by link)
 
-Status: **agreed (2026-12-24)**; pdf.js (Q6) still needs approval before the CV viewer is built. Feature document: `odd/tasks/client-approval.md` (S1–S9).
+Status: **agreed (2026-12-24)**. Feature document: `odd/tasks/client-approval.md` (S1–S9).
 Architecture: `docs/architecture/procesos-portal-y-automatizaciones.md` §3.2–§3.4, §6, §7.
 Design: `design/client-approval/`. Style follows `notifications-v2.md` and `vacancy-checklist-v1.md`.
 Every `path:line` is under `backend/` at the base of `origin/main` unless noted.
@@ -24,7 +24,7 @@ engine, no work items, no events infrastructure.
 | Auto-advance | On approval the candidate moves to the next stage, never into Placement; delivery counts (D1, §7) |
 | Undo | A system move can be undone if nothing changed after it (§3.7 point 6) |
 | Checklist snapshot | Criteria and recruiter-chosen notes frozen at send time; evaluation in the frontend (§7.1) |
-| CV as pages | **Gap**: PDF via pdf.js (needs human approval); DOCX as download only. See §7 |
+| CV as pages | PDF pages with pdf.js, already in the frontend; DOCX as download only. See §7 |
 | Emails | Six templates (§8); at most two reminders; client emails never name a candidate (S5) |
 | Privacy gate | `CLIENT_SUBMISSIONS_ENABLED` env switch; disabled in production until legal review (§4) |
 | System actor | New `actor_kind = 'system'` in stage history; LEFT JOIN replaces INNER JOIN on users; undo is a backward `move`, not `recovery` |
@@ -363,11 +363,12 @@ when the advance reached the cutoff stage (DEL-2). If conditions are not met, `4
 
 ## 5. Employer endpoints
 
-All under `/v2/me/company/…`. Read middleware: `NoStore, requireAuth, requireDocumentReader`
-(`router.go:62`: passes owner, recruiter, stakeholder). **Write** endpoints (contact create/edit/
-disable, submission send/withdraw) add an inline check that refuses stakeholders (`403 forbidden`),
-since `requireDocumentReader` does not exclude them. `404` for foreign company or vacancy. ETag on
-submissions uses `version` (same scheme as board: `"cs1-" + base64(sha256(id + version))`).
+All under `/v2/me/company/…`, behind `NoStore, requireAuth, requireRecruiter` (owner and recruiter). **A stakeholder gets `403`
+on every route, also on reads**: contacts and submissions are personal data, and that role already has no access to the board
+or the requester catalog (`cmd/api/stakeholder_gate_integration_test.go`). Submission routes also require the vacancy team.
+Every write checks again, inside its transaction, that the user is live, the company is active and the membership still allows
+it. `404` for a foreign company, client or vacancy. ETag on submissions uses `version` (same scheme as the board:
+`"cs1-" + base64(sha256(id + version))`).
 
 ### 5.1 Clients and contacts
 
@@ -375,9 +376,9 @@ The `clients` row is created lazily when the first contact is added. There is no
 
 | Method | Path | Body | Response | Permission |
 |--------|------|------|----------|------------|
-| GET | `…/clients` | — | `200 {items, next_cursor}` | owner, recruiter, stakeholder |
-| GET | `…/clients/{id}` | — | `200 Client` | owner, recruiter, stakeholder |
-| GET | `…/clients/{id}/contacts` | — | `200 {items}` | owner, recruiter, stakeholder |
+| GET | `…/clients` | — | `200 {items, next_cursor}` | owner, recruiter |
+| GET | `…/clients/{id}` | — | `200 Client` | owner, recruiter |
+| GET | `…/clients/{id}/contacts` | — | `200 {items}` | owner, recruiter |
 | POST | `…/clients/{id}/contacts` | `{full_name, email, phone?, can_decide}` | `201 Contact` | owner, recruiter |
 | PUT | `…/clients/{id}/contacts/{cid}` | `{full_name, phone?, can_decide}` | `200 Contact` | owner, recruiter |
 | DELETE | `…/clients/{id}/contacts/{cid}` | — | `204` (soft: sets `disabled_at`) | owner, recruiter |
@@ -389,11 +390,11 @@ Email is immutable after creation (create a new contact instead). Disabling revo
 | Method | Path | Body | Response | Permission |
 |--------|------|------|----------|------------|
 | POST | `…/job-drafts/{id}/submissions` | `SendBatch` (below) | `201 Batch` | vacancy team |
-| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team, stakeholder |
-| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` + `ETag` | vacancy team, stakeholder |
+| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` + `ETag` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/withdraw` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/undo-advance` | — | `200 Submission` | vacancy team |
-| GET | `…/job-drafts/{id}/submissions/{sid}/messages` | — | `200 {items: [Message]}` | vacancy team, stakeholder |
+| GET | `…/job-drafts/{id}/submissions/{sid}/messages` | — | `200 {items: [Message]}` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/messages` | `{body}` | `201 Message` | vacancy team |
 
 ```jsonc
@@ -424,7 +425,8 @@ Undo-advance: see §4; `409 undo_not_possible` if conditions not met.
 | Status | Code | When |
 |--------|------|------|
 | 400 | `validation_error` | Missing/invalid fields; `fields[]` names per entry |
-| 403 | `forbidden` | Stakeholder attempting a write |
+| 403 | `forbidden` | Stakeholder, on any route |
+| 409 | `contact_email_duplicate` | An active contact of this client already has that email |
 | 404 | — | Foreign vacancy, client, participation or submission |
 | 409 | `version_conflict` | ETag mismatch on submission |
 | 409 | `batch_exists` | Duplicate `batch_id` with different content |
@@ -565,8 +567,8 @@ The portal serves the CV file from the existing storage adapter (`board.Storage.
 
 **v1 recommendation**: option **B**, PDF only: client-side `pdf.js` for PDF pages inside the
 portal. DOCX is served as a download (no `mammoth.js`: it adds a dependency and an HTML injection
-surface). Adding `pdf.js` to the frontend bundle **requires human approval** at implementation
-time (new dependency). The backend serves the raw file via the existing storage adapter.
+surface). `pdfjs-dist` is **already a dependency** (`frontend/package.json:46`) and draws page 1 of the candidate's
+own CVs (`frontend/src/features/candidate/cvs/pdf-page.ts`); the portal extends that loader to every page. The backend serves the raw file via the existing storage adapter.
 
 ## 8. Emails and reminders
 
@@ -787,9 +789,7 @@ Metadata never contains names, emails, message text or personal data (same rule 
 
 ### Remaining human decisions
 
-| # | Question | Recommendation |
-|---|----------|----------------|
-| Q6 | **pdf.js dependency**: adding it to the frontend bundle needs approval. Approve or use download-only for v1? | Approve pdf.js; DOCX stays download-only. |
+None.
 
 ### Gaps found in the code
 
@@ -800,7 +800,7 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | History query `JOIN users` drops system rows | System moves invisible | `store.go:393` |
 | `audit_events.actor_type` CHECK `('user','system')` | Cannot attribute to a contact | `00011:29-31` |
 | `job_draft_requesters` has no FK from `job_drafts.requester_id` | `clients.requester_id` FK needs it | `00058` comment, §3.2 |
-| No PDF page renderer | CV cannot be shown as pages | §7: pdf.js (needs approval) |
+| The PDF loader draws page 1 only | The portal needs every page | `frontend/src/features/candidate/cvs/pdf-page.ts` |
 | No structured work experience, start availability or recruiter-side salary | Section hidden; the other two are typed when sending | `board/filter_data.go:14-25`, `candidate_profiles` (`00006`) |
 | No `NOTIFICATIONS_MAILER`-style switch for submissions | Need `CLIENT_SUBMISSIONS_ENABLED` | New config loader |
 

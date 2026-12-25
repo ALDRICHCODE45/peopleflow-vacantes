@@ -393,6 +393,10 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `StakeholderInvitationAccepted` | members | Invitación de stakeholder aceptada |
 | `EmployerAccountCreated` | members | Creó su cuenta de empresa |
 | `AuditLogExported` | audit | Exportó la auditoría |
+| `ClientCreated` | clients | Registró a un cliente |
+| `ClientContactCreated` | clients | Agregó un contacto de un cliente |
+| `ClientContactUpdated` | clients | Editó un contacto de un cliente |
+| `ClientContactDisabled` | clients | Desactivó un contacto de un cliente |
 
 The annex lists every catalog type (76) in catalog order; a test fails when a catalog type has no row.
 

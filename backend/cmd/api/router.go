@@ -16,6 +16,7 @@ import (
 	candidateshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http"
 	cvshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http/cvs"
 	catalogshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/catalogs/infrastructure/http"
+	clientshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/clients/infrastructure/http"
 	companieshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/infrastructure/http"
 	talentbasehttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/infrastructure/http/talentbase"
 	siteshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companysites/infrastructure/http"
@@ -135,6 +136,7 @@ type routerDeps struct {
 	checklistMarksHandler *jobshttp.ChecklistMarksHandler
 	sessionHandler        *identityhttp.SessionHandler // BFF sign-in/sign-out reports (audit-log-v1 §3)
 	auditHandler          *audithttp.Handler           // owner-only audit screen API (audit-log-v1 §8)
+	clientsHandler        *clientshttp.Handler         // clients and contacts (client-approval-v1 §5.1)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -615,6 +617,11 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(jobshttp.NoStore, d.requireAuth, d.requireRecruiter)
 		r.Get("/me/company/requesters", requesterHandlers.ListRequesters)
 		r.Post("/me/company/requesters", requesterHandlers.CreateRequester)
+	})
+	// Clients and contacts (client-approval-v1 §5.1): owner and recruiter only.
+	r.Group(func(r chi.Router) {
+		r.Use(identityhttp.NoStore, d.requireAuth)
+		d.clientsHandler.RegisterRoutes(r, d.requireRecruiter)
 	})
 	return r
 }
