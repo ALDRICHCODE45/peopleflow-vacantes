@@ -1,0 +1,37 @@
+# Client approval by link (delivery 1)
+
+The agency sends candidates to its client; the client answers from a phone, without a password; the candidate moves.
+Design: `design/client-approval/` (01, 04, 05, 06, 07, 08). Architecture: `docs/architecture/procesos-portal-y-automatizaciones.md` §3.2-3.4, §4, §6, §7.
+Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, rules engine, sample profile.
+
+## Specs
+
+- S1 — Decisions of the product owner, 2026-12-24 (architecture D1-D4): «Al aprobar el cliente, el candidato avanza solo y se puede deshacer»; «El cliente entra con un enlace por correo, sin contraseña»; «Pueden pedir una vacante y usar el portal un cliente o un área interna».
+- S2 — «si, apruebo las 4»: (a) 10 minutes to change an answer before it takes effect, and one notice to the recruiter for the whole group; (b) the client can ask without deciding; (c) sending also moves the candidate; (d) with several contacts, the first answer counts.
+- S3 — User, verbatim: «que tambien ofrezca una opcion de pasarla a otra etapa, obviamente segun su pipeline o configuraciones, se podra o no se podra». The next stage is proposed; staying or going back can be chosen; skipping is shown as blocked with its reason.
+- S4 — User, verbatim: «me gusta mucho lo de "ya respondio otra persona" tener eso en cuenta es importante tambien»; «lo de que un candidato ya no este disponible, igual me gusta».
+- S5 — Direction 01 «Primero el grupo»: «me gusta la 01 del as primeras 3». Emails: «los correos que se mandan me gustan mucho, sin comentarios».
+- S6 — The client taps the days they can interview after approving (artboard 01, last screen).
+- S7 — User, verbatim: «la version mobile es sumamente importante, muchas personas (y mas los clientes empresas) van a ingresar principalmente desde el celular».
+- S8 — User, verbatim: «en la version en la app todo estara pulido, con micro interacciones, etc.. lo que consideres que debe llevar una ux/ui con atencion a los detalles». The states, motion, focus order and copy of the artboards are acceptance criteria of each UI task, not later polish.
+- S9 — Scalable, reusable, clean («hay que disenar todo esto de una forma escalable, reutilizable, limpia»): module boundaries of architecture §5, enforced by `archguard`.
+
+## Tasks
+
+- [ ] T1 | S1-S9 | worker | contract `docs/contracts/client-approval-v1.md` and business rule changes
+- [ ] T2 | S1,S9 | after T1 | clients and contacts: backend, then screen
+- [ ] T3 | S1,S2c,S3,S4 | after T2 | submissions: send, withdraw, stage on send, frozen disclosure, audit (risk 1, 2)
+- [ ] T4 | S1,S4 | after T2 | portal access: links, session, rate limits, revocation (risk 2)
+- [ ] T5 | S2,S4-S8 | after T3, T4 | client pages: group, candidate, answer, question, available days (risk 2)
+- [ ] T6 | S2,S3,S5,S8 | after T3 | recruiter: send with live preview, seen and answered states, reply
+- [ ] T7 | S2a,S5 | after T3 | emails and up to two reminders
+- [ ] T8 | S1,S2a | after T3 | effective answer: system actor, history, undo (risk 1, 3)
+
+Release gate, not a build gate: no real candidates until the final privacy notice is published, its acceptance is recorded and a
+lawyer has checked architecture §4.
+
+Delivery strategy: ask-on-risk. The design and documents (branch `design/client-approval`) are their own PR; each task is at least one PR.
+
+## Log
+
+L1 — User approval of the design (2026-12-24), verbatim: «Sinceramente me gusta hermano, me gusta mucho, estoy consiente que en la version en la app todo estara pulido, con micro interacciones, etc.. lo que consideres que debe llevar una ux/ui con atencion a los detalles. pero mi visto bueno lo doy.» It answers the proposal «Si te convence, el próximo paso es escribir el contrato de la entrega 1 para empezar a construir».
