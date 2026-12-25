@@ -57,6 +57,10 @@ const (
 	EntityClientContact = "client_contact"
 	// EntityClientSubmission is a batch of candidates sent to a client.
 	EntityClientSubmission = "client_submission"
+	// EntityClientAccessLink is a single-use portal access link.
+	EntityClientAccessLink = "client_access_link"
+	// EntityClientPortalSession is a portal session created from a consumed link.
+	EntityClientPortalSession = "client_portal_session"
 )
 
 // CompanyDeletedMetadata assembles the PII-free CompanyDeleted metadata

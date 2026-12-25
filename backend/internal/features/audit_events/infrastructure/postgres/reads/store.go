@@ -124,7 +124,8 @@ END, '')`
 // rowColumns is the one projection behind the list and the export. p is the
 // page of audit rows, u the actor's account.
 var rowColumns = `p.id, p.occurred_at, p.event_type, p.actor_type, p.actor_id,
- CASE WHEN u.id IS NOT NULL AND u.deleted_at IS NULL THEN u.full_name END,
+ CASE WHEN p.actor_type = 'client_contact' THEN (SELECT c.full_name FROM client_contacts c WHERE c.id = p.actor_id AND c.company_id = p.company_id)
+  WHEN u.id IS NOT NULL AND u.deleted_at IS NULL THEN u.full_name END,
  CASE WHEN u.id IS NOT NULL AND u.deleted_at IS NULL THEN u.email END,
  EXISTS (SELECT 1 FROM company_members m WHERE m.user_id = p.actor_id AND m.company_id = p.company_id),
  p.entity_type, p.entity_id, ` + entityLabel + `,
@@ -175,9 +176,12 @@ func (r row) item() app.Item {
 		Entity:   app.Entity{Type: r.entityType, ID: r.entityID, Label: r.label},
 		Metadata: r.metadata, IP: r.ip, IPSource: r.ipSource, UserAgent: r.userAgent,
 	}
-	if r.actorType == string(entities.ActorTypeSystem) || r.actorID == nil {
+	switch {
+	case r.actorType == string(entities.ActorTypeSystem) || r.actorID == nil:
 		item.Actor = app.Actor{System: true}
-	} else {
+	case r.actorType == string(entities.ActorTypeClientContact):
+		item.Actor = app.Actor{ClientContact: true, UserID: *r.actorID, Name: r.actorName}
+	default:
 		item.Actor = app.Actor{UserID: *r.actorID, Name: r.actorName, Email: r.actorEmail, IsCurrentMember: r.member}
 	}
 	if r.vacancyID != nil {
@@ -194,6 +198,10 @@ func (r row) exportRow() app.ExportRow {
 	}
 	if r.actorType != string(entities.ActorTypeSystem) && r.actorID != nil {
 		out.ActorUserID, out.ActorName, out.ActorEmail = r.actorID, r.actorName, r.actorEmail
+	}
+	// actor_user_id is a user of the platform; a client contact is exported by name only.
+	if r.actorType == string(entities.ActorTypeClientContact) {
+		out.ActorUserID = nil
 	}
 	return out
 }
@@ -247,7 +255,7 @@ func (s *Store) Actors(ctx context.Context, company uuid.UUID) ([]app.ActorOptio
  CASE WHEN u.id IS NOT NULL AND u.deleted_at IS NULL THEN u.full_name END AS name,
  CASE WHEN u.id IS NOT NULL AND u.deleted_at IS NULL THEN u.email END,
  EXISTS (SELECT 1 FROM company_members m WHERE m.user_id = x.actor_id AND m.company_id = $1)
-FROM (SELECT DISTINCT actor_id FROM audit_events WHERE company_id = $1 AND actor_id IS NOT NULL AND event_type = ANY($2)) x
+FROM (SELECT DISTINCT actor_id FROM audit_events WHERE company_id = $1 AND actor_type = 'user' AND event_type = ANY($2)) x
 LEFT JOIN users u ON u.id = x.actor_id
 ORDER BY lower(CASE WHEN u.id IS NOT NULL AND u.deleted_at IS NULL THEN u.full_name END) NULLS LAST, 2, x.actor_id`, company, catalogTypes())
 	if err != nil {

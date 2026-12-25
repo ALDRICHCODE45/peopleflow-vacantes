@@ -84,17 +84,25 @@ describe("labels (contract Annex)", () => {
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "EmployerAccountCreated", category: "members" });
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
     expect(order[order.indexOf("StakeholderInvitationAccepted") + 1]).toBe("EmployerAccountCreated");
-    expect(KNOWN_EVENT_TYPES).toHaveLength(83);
-    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(83);
+    expect(KNOWN_EVENT_TYPES).toHaveLength(85);
+    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(85);
     expect(KNOWN_EVENT_TYPES.filter(type => eventLabel(type.event_type) === UNKNOWN_EVENT_LABEL)).toEqual([]);
+  });
+
+  it("reads and names the contact of a client, who is not an account (client-approval-v1 §10)", () => {
+    const contact = { type: "client_contact" as const, contact_id: "01a2aa08-adbc-7651-9af4-1e00ed6e7c04", name: "Laura Méndez" };
+    const event = auditEvent({ event_type: "ClientSessionCreated", category: "clients", actor: contact, vacancy: null });
+    expect(auditEventPageSchema.parse(auditPage([event])).items[0]).toEqual(event);
+    expect(describeActor(contact)).toEqual({ name: "Laura Méndez", email: null, former: false, system: false });
+    expect(describeActor({ ...contact, name: null }).name).toBe("Contacto de un cliente");
   });
 
   it("labels the seven client events (client-approval-v1 §10) after the members, in their own category", () => {
     const events = KNOWN_EVENT_TYPES.filter(type => type.category === "clients").map(type => type.event_type);
-    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled", "SubmissionSent", "SubmissionWithdrawn", "SubmissionMessageSent"]);
+    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled", "SubmissionSent", "SubmissionWithdrawn", "SubmissionMessageSent", "ClientAccessLinkCreated", "ClientSessionCreated"]);
     expect(events.map(type => eventLabel(type))).toEqual([
       "Registró a un cliente", "Agregó un contacto de un cliente", "Editó un contacto de un cliente", "Desactivó un contacto de un cliente", "Envió candidatos a un cliente",
-      "Retiró un envío a un cliente", "Escribió un mensaje sobre un envío",
+      "Retiró un envío a un cliente", "Escribió un mensaje sobre un envío", "Se creó un enlace para un cliente", "Un cliente entró al portal",
     ]);
     expect(categoryLabel("clients")).toBe("Clientes");
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);

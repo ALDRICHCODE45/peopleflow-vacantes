@@ -57,6 +57,7 @@ type Querier interface {
 	// use case does NOT branch on it; `0 rows closed` is a legitimate success
 	// ("this company had no non-closed jobs at delete time").
 	CloseCompanyJobs(ctx context.Context, companyID uuid.UUID) (int64, error)
+	ConsumePortalLink(ctx context.Context, id uuid.UUID) error
 	CountCompanyOwners(ctx context.Context, companyID uuid.UUID) (int64, error)
 	// Retention (notifications-v2 D20): terminal deliveries (sent, skipped,
 	// failed) created more than 180 days ago; pending, retry and sending rows are
@@ -282,6 +283,11 @@ type Querier interface {
 	// (NULL = no row, the default applies). Nothing else about the user leaves
 	// this query.
 	GetNotificationUnsubscribeTarget(ctx context.Context, arg GetNotificationUnsubscribeTargetParams) (GetNotificationUnsubscribeTargetRow, error)
+	// The entry screen. No row for an unknown token, a disabled contact, a company that is not active, or a batch with
+	// nothing left to show: the caller cannot tell them apart.
+	GetPortalEntry(ctx context.Context, tokenSha256 []byte) (GetPortalEntryRow, error)
+	// Checked on every request, so a disabled contact or a suspended company is out at once.
+	GetPortalSession(ctx context.Context, tokenSha256 []byte) (GetPortalSessionRow, error)
 	// Publication status and the reason of the latest close event (empty when never
 	// closed or closed without reason): the inputs of the closed-covered predicate.
 	GetProcessCloseState(ctx context.Context, arg GetProcessCloseStateParams) (GetProcessCloseStateRow, error)
@@ -307,6 +313,8 @@ type Querier interface {
 	InsertCandidateLanguage(ctx context.Context, arg InsertCandidateLanguageParams) error
 	// Returns true when the row was actually inserted (first contact).
 	InsertClient(ctx context.Context, arg InsertClientParams) (bool, error)
+	// Only a recipient of the batch gets a link. Returns the company for the audit event.
+	InsertClientAccessLink(ctx context.Context, arg InsertClientAccessLinkParams) (uuid.UUID, error)
 	InsertClientContact(ctx context.Context, arg InsertClientContactParams) (InsertClientContactRow, error)
 	// Single groups (every non-grouped type, all mandatory ones included, v2
 	// D10): one delivery per notification, due now. group_key is the
@@ -325,6 +333,7 @@ type Querier interface {
 	// DEFAULT now(), the same transaction clock as the audit row. payload holds
 	// ids/enums only.
 	InsertNotificationEvent(ctx context.Context, arg InsertNotificationEventParams) error
+	InsertPortalSession(ctx context.Context, arg InsertPortalSessionParams) (pgtype.Timestamptz, error)
 	// Scheduled notification (D21): each (recipient, type, job, date) fires at
 	// most once; a renegotiated date is a new key. No actor, no source event.
 	// in_app as in InsertNotification (v2 D6, D7); affected rows feed v2 D8.
@@ -526,6 +535,8 @@ type Querier interface {
 	LockCompanyLogo(ctx context.Context, id uuid.UUID) (LockCompanyLogoRow, error)
 	// A soft-deleted company accepts no new member.
 	LockLiveCompanyForShare(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Holds the link while it is consumed. usable is evaluated on the row as it is once the lock is granted.
+	LockPortalLink(ctx context.Context, tokenSha256 []byte) (LockPortalLinkRow, error)
 	// POST B/read-all (D16): stamps one statement timestamp on every unread,
 	// unresolved scoped row of the caller matching types / job_ids (empty =
 	// all) created at or before `before` (NULL = the stamp), attention included.
@@ -565,6 +576,7 @@ type Querier interface {
 	// max_attempts the delivery fails (error_class transient). Fenced; no row =
 	// stale sender.
 	RetryNotificationEmailDelivery(ctx context.Context, arg RetryNotificationEmailDeliveryParams) (RetryNotificationEmailDeliveryRow, error)
+	RevokePortalSession(ctx context.Context, tokenSha256 []byte) error
 	// Only a pending invitation of the caller's company changes; anything else
 	// affects no row and the DELETE still answers 204.
 	RevokeStakeholderInvitation(ctx context.Context, arg RevokeStakeholderInvitationParams) (int64, error)
@@ -688,6 +700,8 @@ type Querier interface {
 	// The replay check: the membership the invitation created still exists with
 	// the role the invitation granted.
 	StakeholderMembershipExists(ctx context.Context, arg StakeholderMembershipExistsParams) (bool, error)
+	// The idle deadline never passes the absolute one.
+	TouchPortalSession(ctx context.Context, arg TouchPortalSessionParams) error
 	// Recruiter transition with the same-company invariant + the lost-race
 	// status guard (no CAS — design D3). The WHERE narrows to (id, job_id,
 	// status = expected_from) and scopes the owning job to the caller's

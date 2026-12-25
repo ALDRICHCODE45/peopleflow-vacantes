@@ -100,7 +100,7 @@ client_access_links    id UUID PK
                        contact_id    UUID NOT NULL FK client_contacts
                        token_sha256  BYTEA NOT NULL UNIQUE CHECK (octet_length = 32)
                        purpose       TEXT NOT NULL CHECK ('submission_batch')
-                       target_id     UUID NULL   -- batch_id for submission_batch
+                       batch_id      UUID NOT NULL   -- (batch_id, contact_id) FK client_batch_recipients: only recipients get links
                        expires_at    TIMESTAMPTZ NOT NULL
                        consumed_at   TIMESTAMPTZ NULL   -- POST "Enter", not GET
                        revoked_at    TIMESTAMPTZ NULL
@@ -109,6 +109,7 @@ client_access_links    id UUID PK
 
 client_portal_sessions id UUID PK
                        contact_id    UUID NOT NULL FK client_contacts
+                       link_id       UUID NOT NULL FK client_access_links
                        token_sha256  BYTEA NOT NULL UNIQUE CHECK (octet_length = 32)
                        expires_at    TIMESTAMPTZ NOT NULL  -- absolute: created_at + 90 days
                        last_seen_at  TIMESTAMPTZ NOT NULL
@@ -488,7 +489,7 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 
 | Method | Path | Auth | Effect |
 |--------|------|------|--------|
-| GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token: `404`. |
+| GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token, disabled contact, inactive company or a batch with nothing left to show: the same `404`. |
 | POST | `/v2/portal/entry` | link token | Consume the link and create a session: `201 {session_token, expires_at, batch_id}`. `409 link_unavailable` when it was used, expired or revoked. |
 | POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
 | GET | `/v2/portal/batches` | session | `200 {items: [BatchSummary]}`. All batches this contact received, with counts. |
@@ -498,7 +499,7 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 | PUT | `/v2/portal/submissions/{sid}/answer` | session | `{decision, reason_code?, comment?}` → `200`. Idempotent: first call decides, subsequent calls within window change. `reason_code` is required to reject. `403` if the contact has `can_decide = false`; `409` after `effective_at` or if another contact decided. |
 | POST | `/v2/portal/submissions/{sid}/messages` | session | `{body}` → `201 Message`. |
 | GET | `/v2/portal/submissions/{sid}/cv` | session | `200` streamed PDF/DOCX. `Content-Disposition: inline`. |
-| GET | `/v2/portal/me` | session | `200 {contact_name, agency_name}`. |
+| GET | `/v2/portal/me` | session | `200 {contact_name, agency_name, can_decide}`. |
 | POST | `/v2/portal/logout` | session | Revokes the session. `204`, also when it was already over. |
 
 ### 6.3 Portal response allowlist
@@ -543,7 +544,7 @@ An integration test asserts field-by-field that the portal response contains exa
 | Link expiry | **14 days** (the due date is often a week away) |
 | Session | `HttpOnly`, `Secure`, `SameSite=Lax` cookie; **30-day idle**, **90-day absolute** |
 | CSRF | `SameSite=Lax` + Origin check (`same-origin.ts`) + `Content-Type: application/json` |
-| Rate limits | In-process per-instance (`ratelimit/`): **30 / 10 min per IP** for entry/renew; **300 / 10 min per session** for authenticated endpoints |
+| Rate limits | In-process per-instance, every 10 minutes: **30 unknown tokens per client address** (links or sessions), then `429` before the database is asked; **300 requests per real token**. Counting only the unknown ones keeps an office behind one address from locking itself out |
 | Foreign resources | `404`, not `403` |
 | Revocation | Every request re-checks the contact and the company; a disabled contact is out on its next request |
 | No-store | Every response; `X-Robots-Tag: noindex` |
@@ -782,10 +783,12 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | Test | Expected |
 |------|----------|
 | Frontend route sets `pf_portal` cookie, redirects | Cookie is `HttpOnly`, `Secure`, `SameSite=Lax` |
-| POST `/v2/portal/entry` with valid cookie token | 200, link consumed, `pf_portal_session` cookie set |
+| POST `/v2/portal/entry` with a valid link token | `201` with the session token, link consumed; the backend sets no cookie |
 | POST entry with same consumed token, no session | 409 |
 | GET portal submission of another client | 404 |
-| Rate limit: 31 invalid entry attempts | 429 on the 31st |
+| 31 unknown tokens from one address | 429 on the 31st, for links and sessions |
+| 40 reads of a real link | All answered |
+| The database fails while a session is read | `500`, never `401`: the Next server must not drop a good session |
 | Disabled contact tries to use existing session | 401 (revoked) |
 | POST renew with expired token from cookie | 200 (same response), new link sent if contact active |
 | POST renew with unknown email | 200 (same response), no email sent |

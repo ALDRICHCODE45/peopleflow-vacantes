@@ -49,6 +49,7 @@ import (
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres/audittest"
 	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/clientportal"
 	talentbaseapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/talentbase"
 	companiesusecases "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/usecases"
 	companiesvalueobjects "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/valueobjects"
@@ -343,6 +344,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		requesterHandler:   jobshttp.NewRequesterHandler(store),
 		clientsHandler:     newClientsHandler(pool, auditRepo),
 		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
+		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo), clientportal.NewLimiter()),
 		queries:            queries,
 		pool:               pool,
 		readinessTimeout:   2 * time.Second,
@@ -408,6 +410,8 @@ func (c *draftFlowCompany) cleanup() {
 		`DELETE FROM vacancy_lifecycle_events WHERE process_id IN (SELECT id FROM vacancy_processes WHERE company_id=$1)`,
 		`DELETE FROM job_draft_idempotency WHERE company_id = $1`,
 		`DELETE FROM placement_credits WHERE company_id = $1`,
+		`DELETE FROM client_portal_sessions WHERE contact_id IN (SELECT id FROM client_contacts WHERE company_id = $1)`,
+		`DELETE FROM client_access_links WHERE contact_id IN (SELECT id FROM client_contacts WHERE company_id = $1)`,
 		`DELETE FROM client_submission_messages WHERE company_id = $1`,
 		`DELETE FROM client_submissions WHERE company_id = $1`,
 		`DELETE FROM client_batch_recipients WHERE batch_id IN (SELECT id FROM client_batches WHERE company_id = $1)`,
