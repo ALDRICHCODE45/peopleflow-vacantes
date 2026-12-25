@@ -21,7 +21,8 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T1 | S1-S9 | worker + parent | contract `docs/contracts/client-approval-v1.md` and business rule changes
 - [x] T2a | S1,S9 | worker + parent | clients and contacts, backend
 - [ ] T2b | S1,S7-S9 | after T2a | clients and contacts, screen (needs its artboard)
-- [ ] T3 | S1,S2c,S3,S4 | after T2 | submissions: send, withdraw, stage on send, frozen disclosure, audit (risk 1, 2)
+- [ ] T3a | S1,S2c,S3 | worker, after T2a | send a batch: tables, stage on send, frozen disclosure, privacy switch, audit (risk 1, 2, 3)
+- [ ] T3b | S2b,S4 | after T3a | read, withdraw and messages for the recruiter (risk 2)
 - [ ] T4 | S1,S4 | after T2 | portal access: links, session, rate limits, revocation (risk 2)
 - [ ] T5 | S2,S4-S8 | after T3, T4 | client pages: group, candidate, answer, question, available days (risk 2)
 - [ ] T6 | S2,S3,S5,S8 | after T3 | recruiter: send with live preview, seen and answered states, reply
