@@ -1,7 +1,7 @@
 # Client portal access
 
 A contact of a client enters with a link from an email, without a password. Contract: `docs/contracts/client-approval-v1.md` §1.2, §6.
-Code: `internal/features/clientportal`.
+Code: `internal/features/submissions/clientportal`.
 
 | Piece | How it works |
 |---|---|

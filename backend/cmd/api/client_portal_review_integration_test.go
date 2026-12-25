@@ -354,6 +354,26 @@ func TestPortalReview_ViewsAreRecordedOnce(t *testing.T) {
 	}
 }
 
+// The message may say who the recruiter would choose, so the client reads the candidates in the order they were put.
+func TestPortalReview_KeepsTheRecruitersOrder(t *testing.T) {
+	h, company, actor := sendHarness(t)
+	send := newSendWorld(t, h, actor)
+	pids := []string{send.seed(t, 0), send.seed(t, 0), send.seed(t, 0), send.seed(t, 0)}
+	// Neither ascending nor descending: no sorted order can pass by chance.
+	slices.Sort(pids)
+	want := []string{pids[2], pids[0], pids[3], pids[1]}
+	body := send.body(want...)
+	send.mustSend(t, body)
+	w := &portalWorld{sendWorld: send, company: company, batch: body["batch_id"].(string)}
+	got := []string{}
+	for _, item := range w.reviewer(t, send.contact).items(t) {
+		got = append(got, w.participation(t, item["id"].(string)))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("order %v, want %v", got, want)
+	}
+}
+
 // A contact reaches only the groups they received, also inside the same client.
 func TestPortalReview_ForeignGroupsDoNotExist(t *testing.T) {
 	w, _, _, _, ids := twoReviewers(t)

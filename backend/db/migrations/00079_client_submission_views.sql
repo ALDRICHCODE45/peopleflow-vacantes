@@ -1,6 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
--- Client approval v1 (§1.3): who opened which candidate, and what the client says about the whole group.
+-- Client approval v1 (§1.3): who opened which candidate, the order the recruiter chose, and what the client says about
+-- the whole group.
 
 CREATE TABLE client_submission_views (
     submission_id UUID NOT NULL REFERENCES client_submissions(id),
@@ -11,6 +12,8 @@ CREATE TABLE client_submission_views (
 
 ALTER TABLE client_batches ADD COLUMN client_note TEXT NULL
     CONSTRAINT client_batches_client_note_len CHECK (client_note IS NULL OR char_length(client_note) BETWEEN 1 AND 500);
+
+ALTER TABLE client_submissions ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
 -- +goose StatementEnd
 
 -- +goose Down
@@ -26,6 +29,7 @@ BEGIN
     END IF;
 END $$;
 
+ALTER TABLE client_submissions DROP COLUMN position;
 ALTER TABLE client_batches DROP COLUMN client_note;
 DROP TABLE client_submission_views;
 -- +goose StatementEnd

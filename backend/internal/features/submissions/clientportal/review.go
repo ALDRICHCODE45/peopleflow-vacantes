@@ -207,13 +207,13 @@ func one[T any](rows pgx.Rows, err error, scan pgx.RowToFunc[T], doing string) (
 	return out, nil
 }
 
-// Open returns a group with its candidates and remembers that this contact has seen it.
+// Open returns a group with its candidates, in the recruiter's order, and remembers that this contact has seen it.
 func (s *Store) Open(ctx context.Context, who Session, batch uuid.UUID) (Batch, []Submission, error) {
 	group, err := readBatch(ctx, s.pool, who, batch)
 	if err != nil {
 		return Batch{}, nil, err
 	}
-	rows, err := s.pool.Query(ctx, submissionSQL+`WHERE b.id=$2 ORDER BY cs.id`, who.ContactID, batch)
+	rows, err := s.pool.Query(ctx, submissionSQL+`WHERE b.id=$2 ORDER BY cs.position,cs.id`, who.ContactID, batch)
 	if err != nil {
 		return Batch{}, nil, fmt.Errorf("list portal submissions: %w", err)
 	}

@@ -44,7 +44,7 @@ engine, no work items, no events infrastructure.
 | D8 | S5 | Client emails never contain candidate names. Names are visible only inside the portal. |
 | D9 | S6 | After answering, the client taps available interview days and may add a note (`availability_days` and `client_note` on the batch, one of each for the whole group). |
 | D10 | §4 | `consent_basis` (`candidate_informed` or `explicit_consent`) is mandatory. A server-side `CLIENT_SUBMISSIONS_ENABLED` switch keeps sending disabled in production until legal review. |
-| D11 | S9, §5 | Code lives in `backend/internal/features/submissions/` (send, withdraw, frozen disclosure) and `backend/internal/features/clientportal/` (portal routes). `archguard` rules added in first PR. |
+| D11 | S9, §5 | Code lives in `backend/internal/features/submissions/` (send, withdraw, frozen disclosure) and `backend/internal/features/submissions/clientportal/` (portal routes). `archguard` rules added in first PR. |
 
 ## Sections
 
@@ -166,6 +166,7 @@ client_submissions   id UUID PK
                      cv_version_ref    UUID NULL        -- candidate_cv_versions or company_candidate_cvs; NULL iff cv_source is NULL
                      recruiter_note    TEXT NULL CHECK (1..2000)
                      consent_basis     TEXT NOT NULL CHECK ('candidate_informed','explicit_consent')
+                     position          INTEGER NOT NULL DEFAULT 0  -- the recruiter's order, which the client sees
                      sent_from_stage   UUID NOT NULL   -- stage BEFORE the send-time move
                      awaiting_stage_id UUID NOT NULL   -- stage AFTER the send-time move
                      decided_by_contact UUID NULL FK client_contacts(id)
@@ -494,7 +495,7 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 | POST | `/v2/portal/entry` | link token | Consume the link and create a session: `201 {session_token, expires_at, batch_id}`. `409 link_unavailable` when it was used, expired or revoked. |
 | POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
 | GET | `/v2/portal/batches` | session | `200 {items: [Batch]}`, newest first: `{id, vacancy_title, recruiter_name, message, sent_at, due_at, total, answered, availability_days, client_note}`. A batch with everything withdrawn is not listed. |
-| GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`. Sets `first_viewed_at` of this recipient the first time. |
+| GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`, in the recruiter's order. Sets `first_viewed_at` of this recipient the first time. |
 | GET | `/v2/portal/submissions/{sid}` | session | `200 PortalSubmission`. Records a view. |
 | PUT | `/v2/portal/batches/{bid}/closing` | session | `{days: ["2027-01-07"], note}` → `200 Batch`. 0 to 10 different dates, today or later in `America/Mexico_City`. Replaces both. Days need an approved submission in the batch (`409 nothing_approved`); a note does not. `403` when the contact cannot decide. |
 | PUT | `/v2/portal/submissions/{sid}/answer` | session | `{decision, reason_code?, comment?}` → `200 PortalSubmission`. The first contact to answer decides. The same answer again changes nothing and does not restart the window, so a retry is safe at any time. `reason_code` is required to reject; an approval carries neither reason nor comment. `403` when the contact cannot decide; `409 already_decided`, `answer_final` or `submission_withdrawn`. |

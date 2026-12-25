@@ -304,9 +304,9 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 			return app.Result{}, err
 		}
 		sent := app.Sent{ID: uuid.Must(uuid.NewV7()), ParticipationID: p.candidate.ID, Status: app.StatusSent, SentFromStageID: from, AwaitingStageID: awaiting}
-		if _, err := tx.Exec(ctx, `INSERT INTO client_submissions(id,company_id,vacancy_id,client_id,participation_id,batch_id,purpose,status,disclosed,checklist_snapshot,cv_source,cv_version_ref,recruiter_note,consent_basis,sent_from_stage,awaiting_stage_id,created_at,updated_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)`,
-			sent.ID, company, vacancy, batch.ClientID, sent.ParticipationID, batch.ID, app.Purpose(), sent.Status, values, checklist, cvSource, cvID, p.input.Note, batch.ConsentBasis, from, awaiting, now); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO client_submissions(id,company_id,vacancy_id,client_id,participation_id,batch_id,purpose,status,disclosed,checklist_snapshot,cv_source,cv_version_ref,recruiter_note,consent_basis,sent_from_stage,awaiting_stage_id,created_at,updated_at,position)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,$18)`,
+			sent.ID, company, vacancy, batch.ClientID, sent.ParticipationID, batch.ID, app.Purpose(), sent.Status, values, checklist, cvSource, cvID, p.input.Note, batch.ConsentBasis, from, awaiting, now, p.input.Position); err != nil {
 			return app.Result{}, fmt.Errorf("insert submission: %w", err)
 		}
 		result.Submissions = append(result.Submissions, sent)

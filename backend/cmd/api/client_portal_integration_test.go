@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
-	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/clientportal"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/clientportal"
 	"github.com/google/uuid"
 )
 
