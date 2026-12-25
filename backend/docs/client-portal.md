@@ -1,7 +1,7 @@
 # Client portal access
 
 A contact of a client enters with a link from an email, without a password. Contract: `docs/contracts/client-approval-v1.md` §1.2, §6.
-Code: `internal/features/clientportal`.
+Code: `internal/features/submissions/clientportal`.
 
 | Piece | How it works |
 |---|---|
@@ -12,9 +12,23 @@ Code: `internal/features/clientportal`.
 | Secrets | 32 random bytes; only the SHA-256 is stored. They travel in `X-PF-Portal-Link` and `X-PF-Portal-Session` between the Next server and the API, never in a path, a query, a cookie or a log |
 | Limits | `Limiter`: 30 unknown tokens per address and 300 requests per real token every 10 minutes, per instance |
 
+## What a contact reads and answers
+
+`review.go` and `review_handler.go`. Every query starts from `client_batch_recipients`, so a group the contact did not receive does
+not exist for them, even inside the same client.
+
+- **One shape.** `Submission` is the only form of a candidate that leaves the portal, built from the frozen `disclosed`. When the
+  recruiter withdraws it, everything but the name is emptied here, not in the screen.
+- **Answering** locks the submission row. The first contact decides; only they can change it, for ten minutes by the database clock.
+  The same answer again is a retry and changes nothing. Nothing moves in the pipeline here: that waits for `effective_at` (T8).
+- **Asking** never decides, and a contact who may only look can also ask.
+- **Closing** stores the days and the note of the whole group, replacing them.
+- **CV** is the exact version that was sent, named after the candidate.
+- **Views**: `client_batch_recipients.first_viewed_at` when the group is opened, `client_submission_views` when a candidate is.
+
 An unknown token, a disabled contact, a suspended company and a batch with nothing left to show give the same answer. A database
 failure is `500`, never `401`.
 
-Later portal routes go behind `Handler.RequireSession` and read `FromContext`. Old links and sessions are not purged yet.
+Other portal routes go behind `Handler.RequireSession` and read `FromContext`. Old links and sessions are not purged yet.
 
-Tests: `TestPortal_*` in `cmd/api`, with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.
+Tests: `TestPortal_*` and `TestPortalReview_*` in `cmd/api`, with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.

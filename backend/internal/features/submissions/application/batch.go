@@ -47,6 +47,8 @@ type BatchCandidate struct {
 	CanStart        *string         `json:"can_start"`
 	Salary          *Salary         `json:"expected_salary"`
 	Checklist       []ChecklistItem `json:"checklist"`
+	// Position is the place the recruiter gave this candidate; the client sees that order.
+	Position int `json:"-"`
 }
 
 // Batch is a validated request in canonical order.
@@ -239,6 +241,7 @@ func (f *fieldErrors) candidates(raw []BatchCandidate, share Share) []BatchCandi
 			}
 		}
 		f.checklist(path+".checklist", candidate.Checklist)
+		candidate.Position = i
 		out = append(out, candidate)
 	}
 	if share.Salary && salaries == 0 {

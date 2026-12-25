@@ -13,6 +13,7 @@ SELECT
     (CASE WHEN l.consumed_at IS NOT NULL THEN 'consumed'
           WHEN l.revoked_at IS NOT NULL OR l.expires_at <= clock_timestamp() THEN 'expired'
           ELSE 'valid' END)::text AS state,
+    l.batch_id,
     c.full_name AS contact_name,
     c.email     AS contact_email,
     co.name     AS agency_name,
@@ -63,5 +64,5 @@ UPDATE client_portal_sessions
 SET last_seen_at = clock_timestamp(), idle_deadline = LEAST(clock_timestamp() + @idle::interval, expires_at)
 WHERE id = @id AND last_seen_at <= clock_timestamp() - interval '5 minutes';
 
--- name: RevokePortalSession :exec
+-- name: RevokePortalSession :execrows
 UPDATE client_portal_sessions SET revoked_at = clock_timestamp() WHERE token_sha256 = @token_sha256 AND revoked_at IS NULL;

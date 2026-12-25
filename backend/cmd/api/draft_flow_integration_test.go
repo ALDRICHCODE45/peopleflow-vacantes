@@ -49,7 +49,6 @@ import (
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres/audittest"
 	cvstorage "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/storage"
-	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/clientportal"
 	talentbaseapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/talentbase"
 	companiesusecases "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/application/usecases"
 	companiesvalueobjects "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/domain/valueobjects"
@@ -70,6 +69,7 @@ import (
 	draftstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/draftstore"
 	publicjobsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/publicjobs"
 	metricsapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/metrics/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/clientportal"
 	runtimemetrics "github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/metrics"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -344,7 +344,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		requesterHandler:   jobshttp.NewRequesterHandler(store),
 		clientsHandler:     newClientsHandler(pool, auditRepo),
 		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
-		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo), clientportal.NewLimiter()),
+		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, files), clientportal.NewLimiter(), draftjson.Decode),
 		queries:            queries,
 		pool:               pool,
 		readinessTimeout:   2 * time.Second,

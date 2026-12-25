@@ -576,7 +576,7 @@ type Querier interface {
 	// max_attempts the delivery fails (error_class transient). Fenced; no row =
 	// stale sender.
 	RetryNotificationEmailDelivery(ctx context.Context, arg RetryNotificationEmailDeliveryParams) (RetryNotificationEmailDeliveryRow, error)
-	RevokePortalSession(ctx context.Context, tokenSha256 []byte) error
+	RevokePortalSession(ctx context.Context, tokenSha256 []byte) (int64, error)
 	// Only a pending invitation of the caller's company changes; anything else
 	// affects no row and the DELETE still answers 204.
 	RevokeStakeholderInvitation(ctx context.Context, arg RevokeStakeholderInvitationParams) (int64, error)

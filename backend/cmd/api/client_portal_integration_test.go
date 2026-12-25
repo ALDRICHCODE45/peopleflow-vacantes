@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
-	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/clientportal"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/clientportal"
 	"github.com/google/uuid"
 )
 
@@ -120,7 +120,11 @@ func TestPortal_ReadingTheLinkNeverConsumesIt(t *testing.T) {
 			t.Fatalf("%d %s", r.status, r.body)
 		}
 		got := draftFlowObject(t, r.body)
+		if got["batch_id"] != w.batch {
+			t.Errorf("group %v", got["batch_id"])
+		}
 		delete(got, "agency_name")
+		delete(got, "batch_id")
 		editJSONEqual(t, got, map[string]any{"state": "valid", "contact_first_name": "Laura", "recruiter_name": "Draft Flow", "vacancy_title": "Backend Go", "count": float64(2), "masked_email": "l•••••@cliente.example"})
 		if strings.Contains(string(r.body), "candidate-private-sentinel") {
 			t.Fatal("the entry screen names a candidate")
@@ -322,13 +326,17 @@ func TestPortal_GuessingIsLimited(t *testing.T) {
 			t.Fatalf("a real link must not spend the guessing budget: %d", r.status)
 		}
 	}
+	// Leaving with something that is not a session spends the same budget.
+	if r := w.call(t, "POST", "/logout", "X-PF-Portal-Session", "x"); r.status != 204 {
+		t.Fatal(r.status)
+	}
 	guess := func() draftFlowResponse { return w.entry(t, strings.Repeat("A", 42)+"E") }
-	for i := range 30 {
+	for i := range 29 {
 		if r := guess(); r.status != 404 {
 			t.Fatalf("guess %d: %d", i+1, r.status)
 		}
 	}
-	for name, r := range map[string]draftFlowResponse{"entry": guess(), "session": w.me(t, "x")} {
+	for name, r := range map[string]draftFlowResponse{"entry": guess(), "session": w.me(t, "x"), "logout": w.call(t, "POST", "/logout", "X-PF-Portal-Session", "x")} {
 		if r.status != 429 || r.header.Get("Retry-After") == "" {
 			t.Errorf("%s after 30 guesses: %d", name, r.status)
 		}

@@ -142,6 +142,7 @@ type ClientBatch struct {
 	SentAt           pgtype.Timestamptz `json:"sent_at"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	ContentHash      []byte             `json:"content_hash"`
+	ClientNote       pgtype.Text        `json:"client_note"`
 }
 
 type ClientBatchRecipient struct {
@@ -205,6 +206,7 @@ type ClientSubmission struct {
 	Version            int64              `json:"version"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	Position           int32              `json:"position"`
 }
 
 type ClientSubmissionMessage struct {
@@ -215,6 +217,12 @@ type ClientSubmissionMessage struct {
 	AuthorID     uuid.UUID          `json:"author_id"`
 	Body         string             `json:"body"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type ClientSubmissionView struct {
+	SubmissionID uuid.UUID          `json:"submission_id"`
+	ContactID    uuid.UUID          `json:"contact_id"`
+	ViewedAt     pgtype.Timestamptz `json:"viewed_at"`
 }
 
 type Company struct {

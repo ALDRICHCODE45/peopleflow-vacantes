@@ -3,7 +3,6 @@ package http
 
 import (
 	"errors"
-	"io"
 	"net/http"
 	"time"
 
@@ -65,20 +64,6 @@ func scopeOf(w http.ResponseWriter, r *http.Request) (scope, bool) {
 	return out, true
 }
 
-func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSendBytes))
-	if err != nil {
-		code := httpjson.CodeInvalidRequest
-		var large *http.MaxBytesError
-		if errors.As(err, &large) {
-			code = httpjson.CodePayloadTooLarge
-		}
-		httpjson.WriteCatalogError(w, httpjson.Resolve(code))
-		return nil, false
-	}
-	return body, true
-}
-
 func answer(w http.ResponseWriter, status int, value any, err error) {
 	if err != nil {
 		writeError(w, err)
@@ -92,7 +77,7 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, ok := readBody(w, r)
+	body, ok := httpjson.ReadBody(w, r, maxSendBytes)
 	if !ok {
 		return
 	}
@@ -138,7 +123,7 @@ func (h *Handler) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, ok := readBody(w, r)
+	body, ok := httpjson.ReadBody(w, r, maxSendBytes)
 	if !ok {
 		return
 	}

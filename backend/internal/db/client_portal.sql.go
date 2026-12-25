@@ -26,6 +26,7 @@ SELECT
     (CASE WHEN l.consumed_at IS NOT NULL THEN 'consumed'
           WHEN l.revoked_at IS NOT NULL OR l.expires_at <= clock_timestamp() THEN 'expired'
           ELSE 'valid' END)::text AS state,
+    l.batch_id,
     c.full_name AS contact_name,
     c.email     AS contact_email,
     co.name     AS agency_name,
@@ -43,13 +44,14 @@ WHERE l.token_sha256 = $1 AND shown.count > 0
 `
 
 type GetPortalEntryRow struct {
-	State         string `json:"state"`
-	ContactName   string `json:"contact_name"`
-	ContactEmail  string `json:"contact_email"`
-	AgencyName    string `json:"agency_name"`
-	RecruiterName string `json:"recruiter_name"`
-	VacancyTitle  string `json:"vacancy_title"`
-	Count         int64  `json:"count"`
+	State         string    `json:"state"`
+	BatchID       uuid.UUID `json:"batch_id"`
+	ContactName   string    `json:"contact_name"`
+	ContactEmail  string    `json:"contact_email"`
+	AgencyName    string    `json:"agency_name"`
+	RecruiterName string    `json:"recruiter_name"`
+	VacancyTitle  string    `json:"vacancy_title"`
+	Count         int64     `json:"count"`
 }
 
 // The entry screen. No row for an unknown token, a disabled contact, a company that is not active, or a batch with
@@ -59,6 +61,7 @@ func (q *Queries) GetPortalEntry(ctx context.Context, tokenSha256 []byte) (GetPo
 	var i GetPortalEntryRow
 	err := row.Scan(
 		&i.State,
+		&i.BatchID,
 		&i.ContactName,
 		&i.ContactEmail,
 		&i.AgencyName,
@@ -199,13 +202,16 @@ func (q *Queries) LockPortalLink(ctx context.Context, tokenSha256 []byte) (LockP
 	return i, err
 }
 
-const revokePortalSession = `-- name: RevokePortalSession :exec
+const revokePortalSession = `-- name: RevokePortalSession :execrows
 UPDATE client_portal_sessions SET revoked_at = clock_timestamp() WHERE token_sha256 = $1 AND revoked_at IS NULL
 `
 
-func (q *Queries) RevokePortalSession(ctx context.Context, tokenSha256 []byte) error {
-	_, err := q.db.Exec(ctx, revokePortalSession, tokenSha256)
-	return err
+func (q *Queries) RevokePortalSession(ctx context.Context, tokenSha256 []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, revokePortalSession, tokenSha256)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchPortalSession = `-- name: TouchPortalSession :exec

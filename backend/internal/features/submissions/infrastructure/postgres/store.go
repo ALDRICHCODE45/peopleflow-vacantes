@@ -148,20 +148,11 @@ func readChecklist(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID) ([]criteri
 	return out, nil
 }
 
-// snapshotItem is what the client reads about one criterion: no thresholds, no question ids.
-type snapshotItem struct {
-	ID         uuid.UUID `json:"id"`
-	Label      string    `json:"label"`
-	Importance string    `json:"importance"`
-	Result     string    `json:"result"`
-	Note       *string   `json:"note"`
-}
-
 type planned struct {
 	candidate *app.Candidate
 	input     app.BatchCandidate
 	target    string
-	checklist []snapshotItem
+	checklist []app.SnapshotItem
 }
 
 // plan locks every candidate in id order and collects all the reasons before anything is written.
@@ -224,7 +215,7 @@ func plan(ctx context.Context, v app.Vacancy, batch app.Batch, checklist []crite
 
 // snapshotChecklist keeps the vacancy's order and words. A recruiter's mark wins over the result the screen computed, and
 // its note travels only when the recruiter chose to share it. known is false when a criterion is no longer there.
-func snapshotChecklist(ctx context.Context, tx pgx.Tx, input app.BatchCandidate, checklist []criterion) (items []snapshotItem, known bool, err error) {
+func snapshotChecklist(ctx context.Context, tx pgx.Tx, input app.BatchCandidate, checklist []criterion) (items []app.SnapshotItem, known bool, err error) {
 	if len(input.Checklist) == 0 {
 		return nil, true, nil
 	}
@@ -247,7 +238,7 @@ func snapshotChecklist(ctx context.Context, tx pgx.Tx, input app.BatchCandidate,
 		if i < 0 {
 			continue
 		}
-		out := snapshotItem{ID: c.ID, Label: c.Label, Importance: c.Importance, Result: input.Checklist[i].Result}
+		out := app.SnapshotItem{ID: c.ID, Label: c.Label, Importance: c.Importance, Result: input.Checklist[i].Result}
 		if m, marked := marks[c.ID]; marked {
 			out.Result = m.verdict
 			if input.Checklist[i].ShareNote {
@@ -259,23 +250,9 @@ func snapshotChecklist(ctx context.Context, tx pgx.Tx, input app.BatchCandidate,
 	return items, len(items) == len(input.Checklist), nil
 }
 
-// disclosed is exactly what the client can read about a person. A value that is not shared, or not known, has no key:
-// the row itself must not hold it.
-type disclosed struct {
-	FullName string      `json:"full_name"`
-	Title    *string     `json:"professional_title,omitempty"`
-	Company  *string     `json:"current_company,omitempty"`
-	Location *string     `json:"location,omitempty"`
-	Years    *string     `json:"years_of_experience,omitempty"`
-	CanStart *string     `json:"can_start,omitempty"`
-	Salary   *app.Salary `json:"salary,omitempty"`
-	Phone    *string     `json:"phone,omitempty"`
-	Email    *string     `json:"email,omitempty"`
-}
-
-func disclose(p planned, share app.Share) disclosed {
+func disclose(p planned, share app.Share) app.Disclosed {
 	person := p.candidate.Person
-	out := disclosed{FullName: person.FullName, Title: person.Title, Company: person.Company, Location: person.Location, Years: person.Years, CanStart: p.input.CanStart, Salary: p.input.Salary}
+	out := app.Disclosed{FullName: person.FullName, Title: person.Title, Company: person.Company, Location: person.Location, Years: person.Years, CanStart: p.input.CanStart, Salary: p.input.Salary}
 	if share.Contact {
 		out.Phone, out.Email = person.Phone, person.Email
 	}
@@ -327,9 +304,9 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 			return app.Result{}, err
 		}
 		sent := app.Sent{ID: uuid.Must(uuid.NewV7()), ParticipationID: p.candidate.ID, Status: app.StatusSent, SentFromStageID: from, AwaitingStageID: awaiting}
-		if _, err := tx.Exec(ctx, `INSERT INTO client_submissions(id,company_id,vacancy_id,client_id,participation_id,batch_id,purpose,status,disclosed,checklist_snapshot,cv_source,cv_version_ref,recruiter_note,consent_basis,sent_from_stage,awaiting_stage_id,created_at,updated_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)`,
-			sent.ID, company, vacancy, batch.ClientID, sent.ParticipationID, batch.ID, app.Purpose(), sent.Status, values, checklist, cvSource, cvID, p.input.Note, batch.ConsentBasis, from, awaiting, now); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO client_submissions(id,company_id,vacancy_id,client_id,participation_id,batch_id,purpose,status,disclosed,checklist_snapshot,cv_source,cv_version_ref,recruiter_note,consent_basis,sent_from_stage,awaiting_stage_id,created_at,updated_at,position)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,$18)`,
+			sent.ID, company, vacancy, batch.ClientID, sent.ParticipationID, batch.ID, app.Purpose(), sent.Status, values, checklist, cvSource, cvID, p.input.Note, batch.ConsentBasis, from, awaiting, now, p.input.Position); err != nil {
 			return app.Result{}, fmt.Errorf("insert submission: %w", err)
 		}
 		result.Submissions = append(result.Submissions, sent)

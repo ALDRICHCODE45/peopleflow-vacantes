@@ -402,10 +402,12 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `SubmissionSent` | clients | Envió candidatos a un cliente |
 | `SubmissionWithdrawn` | clients | Retiró un envío a un cliente |
 | `SubmissionMessageSent` | clients | Escribió un mensaje sobre un envío |
+| `SubmissionDecided` | clients | Respondió sobre un candidato |
+| `SubmissionDecisionChanged` | clients | Cambió su respuesta sobre un candidato |
 | `ClientAccessLinkCreated` | clients | Se creó un enlace para un cliente |
 | `ClientSessionCreated` | clients | Un cliente entró al portal |
 
-The annex lists every catalog type (85) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (87) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 

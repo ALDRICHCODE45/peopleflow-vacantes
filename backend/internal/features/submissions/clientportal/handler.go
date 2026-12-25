@@ -31,11 +31,15 @@ func NewLimiter() *Limiter {
 }
 
 type Handler struct {
-	store *Store
-	limit *Limiter
+	store  *Store
+	limit  *Limiter
+	strict func([]byte) (any, error)
 }
 
-func NewHandler(store *Store, limit *Limiter) *Handler { return &Handler{store: store, limit: limit} }
+// NewHandler takes the strict JSON decoder of the other write routes, which refuses duplicate keys.
+func NewHandler(store *Store, limit *Limiter, strict func([]byte) (any, error)) *Handler {
+	return &Handler{store: store, limit: limit, strict: strict}
+}
 
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Route("/v2/portal", func(r chi.Router) {
@@ -49,6 +53,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		r.Group(func(r chi.Router) {
 			r.Use(h.RequireSession)
 			r.Get("/me", h.me)
+			h.registerReview(r)
 		})
 	})
 }
@@ -115,7 +120,15 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 
 // logout answers the same whether or not there was a session to end.
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	if err := h.store.Leave(r.Context(), r.Header.Get(headerSession)); err != nil {
+	address := ratelimit.ClientKey(r)
+	if wait := h.limit.unknown.Wait(address); wait > 0 {
+		httpjson.WriteRateLimited(w, wait)
+		return
+	}
+	switch err := h.store.Leave(r.Context(), r.Header.Get(headerSession)); {
+	case errors.Is(err, ErrUnknown):
+		h.limit.unknown.Admit(address)
+	case err != nil:
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
 		return
 	}
