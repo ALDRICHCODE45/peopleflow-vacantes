@@ -27,9 +27,9 @@
     {
       "file": "04-entrada-y-casos-limite.html",
       "title": "04 · Entrada y casos límite",
-      "tradeoff": "Trece situaciones: enlace vencido, sin conexión, respuesta de otra persona, modo oscuro, 320 px",
+      "tradeoff": "Doce situaciones: enlace vencido, sin conexión, respuesta de otra persona, modo oscuro, 320 px",
       "width": 1640,
-      "height": 3580
+      "height": 2700
     },
     {
       "file": "05-en-computadora.html",
@@ -58,6 +58,20 @@
       "tradeoff": "Invitación, recordatorio y aviso a la reclutadora; ninguno nombra candidatos al cliente",
       "width": 1360,
       "height": 1000
+    },
+    {
+      "file": "09-bandeja.html",
+      "title": "09 · Bandeja del reclutador",
+      "tradeoff": "Todo lo que depende de Daniela, y lo contesta ahí mismo; es una sección nueva del menú",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "10-bandeja-en-celular.html",
+      "title": "10 · La bandeja en celular",
+      "tradeoff": "Lista primero y conversación a pantalla completa",
+      "width": 390,
+      "height": 844
     }
   ]
 }

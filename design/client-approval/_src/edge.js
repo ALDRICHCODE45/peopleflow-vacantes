@@ -4,7 +4,6 @@ const mid=(ic,h,p,foot)=>`<section class="pane">${plain}<div class="mid">${P[ic]
 const btn=(t,c='pri')=>`<div class="r"><button class="btn ${c} wide">${t}</button></div>`;
 const st=o=>newState(o),one=C[0],jl=C[1];
 const names=[['Mariana Torres Vega','MT',1],['Jorge Luis Castañeda Ruiz','JC',2],['Ana Sofía Beltrán','AB',1],['Raúl Ibarra Montes','RI',0],['Karla Quintanilla','KQ',0],['Óscar Treviño Garza','OT',0],['Daniel Peña Lozano','DP',0]];
-const sample=cand(st({list:[one]}),0).replace('No avanzar','Ajustar').replace('Me interesa','Vamos bien').replace('<div class="in">',`<div class="in"><p style="font-size:15px;margin-bottom:14px;color:var(--mu)"><b style="color:var(--fg)">Perfil muestra.</b> Todavía no es una propuesta: ${JOB.rn} quiere saber si busca en la dirección correcta.</p>`);
 const long={...one,first:'María Guadalupe',name:'María Guadalupe de los Ángeles Villarreal Etchegaray',ini:'MV',role:'Coordinadora Regional de Operaciones y Cadena de Suministro',co:'Distribuidora Comercial del Noreste'};
 document.getElementById('grid').innerHTML=[
 ph('Entrar','El acceso se crea al tocar el botón, no al abrir el enlace. Así un filtro de correo no lo gasta.',mid(`<span class="av me l" aria-hidden="true">${JOB.ri}</span>`,'Hola, Laura',`<p>${JOB.rec} te mandó 3 candidatos para ${JOB.title}.</p>`,`<p class="note">Vas a ver datos personales. Úsalos solo para esta vacante. <a href="#a">Cómo los cuidamos</a></p>${btn('Ver a los candidatos')}`)),
@@ -17,6 +16,5 @@ ph('Muchos candidatos','Para agencias de volumen: filas compactas y los pendient
 ph('Ya respondió otra persona','Decide el primero. Roberto y Laura ven lo mismo, y siempre pueden escribirle a Daniela.',cand(st({d:{m:{v:'yes'}},closed:true}),0).replace('Te interesa Mariana','A Roberto le interesa Mariana').replace(/Daniela ya recibió tu respuesta/,'Roberto Salas respondió hoy, 9:40')),
 ph('La agencia retiró el envío','Los datos dejan de estar disponibles en el momento, sin dejar una página rota.',mid('lock','Jorge Luis ya no está disponible',`<p>${JOB.rn} retiró su propuesta hoy, 11:15. Te quedan 2 candidatos por revisar.</p>`,btn('Ver a los otros 2'))),
 ph('Ya no se puede cambiar','Pasados los 10 minutos Daniela ya actuó. En vez de un bloqueo, el camino es escribirle.',cand(st({d:{m:{v:'yes'}},closed:true}),0)),
-ph('Perfil muestra','Antes de buscar en serio. Mismas piezas, otra pregunta: no mueve a nadie de etapa.',sample),
 ph('Modo oscuro','Sigue la preferencia del teléfono.',hub(st({d:{m:{v:'yes'}}})),'dark'),
 ph('Nombres largos a 320 px','Nada se corta: el texto baja de línea y los botones crecen.',cand(st({list:[long,jl],d:{m:{v:'yes'}}}),0),'w320')].join('');
