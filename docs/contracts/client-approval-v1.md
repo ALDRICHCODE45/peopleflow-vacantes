@@ -137,6 +137,7 @@ client_batches       id UUID PK      -- client-generated (UUID v7)
                      message         TEXT NOT NULL CHECK (1..2000)
                      due_at          TIMESTAMPTZ NULL
                      availability_days DATE[] NULL  -- set by the client after approving, for the whole group
+                     content_hash    BYTEA NOT NULL CHECK (octet_length = 32)  -- SHA-256 of the normalized request
                      notice_seq      INTEGER NOT NULL DEFAULT 0  -- recruiter notices already sent (§2.1)
                      sent_by         UUID NOT NULL FK users(id)
                      sent_at         TIMESTAMPTZ NOT NULL
@@ -402,18 +403,28 @@ Email is immutable after creation (create a new contact instead). Disabling revo
 { "batch_id": "uuid", "client_id": "uuid", "contact_ids": ["uuid"], "message": "…", "due_at": null,
   "target_stage_id": null, "consent_basis": "candidate_informed",
   "share": { "cv": true, "salary": false, "contact": false },
-  "candidates": [ { "participation_id": "uuid", "recruiter_note": "…", "checklist": [SnapshotItem] | null,
+  "candidates": [ { "participation_id": "uuid", "recruiter_note": "…", "checklist": [ { "id": "uuid", "result": "met", "share_note": false } ] | null,
                     "can_start": "in 2 weeks" | null,                       // typed by the recruiter, 1..60
                     "expected_salary": { "amount": 3200000, "currency": "MXN", "period": "monthly" } | null } ] }  // cents
 ```
 
 **The request never carries candidate data.** `share` says what to show; the server reads the values from its own records in the
-send transaction and freezes them in `disclosed`. Three things do come from the recruiter, because they learned them by talking to the
-person and no recruiter-side record holds them: the note, `can_start` and `expected_salary`. `share.salary = true` requires
-`expected_salary` on at least one candidate. The checklist result is validated in §7.
+send transaction and freezes them in `disclosed`. What is not shared, or not known, has no key in the row. Three things do come
+from the recruiter, because they learned them by talking to the person and no recruiter-side record holds them: the note,
+`can_start` and `expected_salary` (dropped when `share.salary` is false). `share.salary = true` requires at least one
+`expected_salary`. Checklist items name a criterion; its label, importance and note are always the vacancy's own (§7).
+
+```jsonc
+// 201
+{ "batch_id": "uuid", "submissions": [ { "id": "uuid", "participation_id": "uuid", "status": "sent",
+                                         "sent_from_stage_id": "uuid", "awaiting_stage_id": "uuid" } ] }
+```
+
+Reasons in `send_validation_failed` (`data.items: [{participation_id, reason}]`, every failing candidate at once): `not_found`,
+`discarded`, `submission_open` (already with this client), `stage_skip`, `placement`, `invalid_stage`, `checklist_changed`.
 
 `POST …/submissions` is idempotent on `batch_id` (client-generated, carried in the body;
-`409 batch_exists` if the same `batch_id` with different content is resubmitted).
+`409 batch_exists` if the id was used with other content, or anywhere else). `client_batches.content_hash` tells a retry from a reuse.
 The send is **all-or-nothing**: if any candidate fails validation the whole batch is rejected (§3).
 
 Withdraw: allowed when `status = 'sent'`, or `approved`/`rejected` while `now() < effective_at`.
@@ -430,11 +441,11 @@ Undo-advance: see §4; `409 undo_not_possible` if conditions not met.
 | 404 | — | Foreign vacancy, client, participation or submission |
 | 409 | `version_conflict` | ETag mismatch on submission |
 | 409 | `batch_exists` | Duplicate `batch_id` with different content |
-| 409 | `submission_open` | A sent submission already exists for this participation+client |
 | 409 | `undo_not_possible` | Candidate moved or substage changed since system advance |
 | 422 | `send_validation_failed` | One or more candidates failed; `data.items:[{participation_id,reason}]` |
-| 422 | `vacancy_not_published` | Vacancy has no process |
-| 422 | `process_finished` | Vacancy closed |
+| 409 | `vacancy_not_published` | Vacancy has no process |
+| 409 | `process_finished` | The process is finished; `data.lifecycle` as on the board |
+| 409 | `team_access_ended` | The recruiter left the vacancy's team |
 | 422 | `submissions_disabled` | `CLIENT_SUBMISSIONS_ENABLED` is off (§9) |
 
 ## 6. Portal endpoints and security
@@ -535,15 +546,13 @@ An integration test asserts field-by-field that the portal response contains exa
 
 ### Checklist
 
-The vacancy checklist (`vacancy-checklist-v1.md`) evaluation runs in the frontend today. At send
-time, **the recruiter's send form includes the evaluated results** for each candidate. The server
-validates the snapshot before storing it:
+The vacancy checklist (`vacancy-checklist-v1.md`) is evaluated in the frontend today, so the send form names each criterion and
+its result. The server builds the snapshot:
 
-1. The snapshot contains only criteria present in the vacancy's current checklist.
-2. Each criterion has `{id, label, importance, result, note?}`. `result` ∈ `met | not_met | unknown`.
-3. Notes are included only if the recruiter toggled «mostrar al cliente» per criterion in the send
-   form. The server checks that `note` is either null or matches the stored mark's note.
-4. The snapshot is frozen in `client_submissions.checklist_snapshot` as JSONB.
+1. Every criterion must be in the vacancy's current checklist; otherwise that candidate fails with `checklist_changed`.
+2. `result` is `met`, `not_met` or `unknown`. **A recruiter's mark wins** over the result the request carries.
+3. The note is the stored mark's note, included only with `share_note: true`. The request never carries note text.
+4. `{id, label, importance, result, note}` is frozen in `client_submissions.checklist_snapshot`, in the vacancy's order.
 
 The client sees only `label`, `importance`, `result` and the recruiter-chosen `note`. The `params`
 (thresholds, question ids) are never sent to the portal.
@@ -720,7 +729,9 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | Undo does not erase delivery | DEL-2: delivery record preserved |
 | Send: one candidate would skip a stage | Entire batch rejected `422`; nothing written |
 | Send with `target = current` | No history row; `awaiting_stage_id` = current stage |
-| Send body with candidate values (name, phone) | `400`: unknown keys rejected |
+| Send body with candidate values (name, phone, label) | `400`: unknown keys rejected |
+| Two overlapping sends at once | One wins; the others get `submission_open`; nobody moves twice |
+| The last write of a send fails | No row, move or audit event remains |
 | Unknown employer, role or start date | `null` in the response; the row is hidden |
 | Reject without `reason_code` | `400` |
 | Contact with `can_decide = false` answers | `403`; can still ask a question |

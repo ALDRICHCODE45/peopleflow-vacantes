@@ -189,6 +189,9 @@ func Resolve(code Code) Definition {
 		if def, ok := resolveClientError(code); ok {
 			return def
 		}
+		if def, ok := resolveSubmissionError(code); ok {
+			return def
+		}
 		return Definition{CodeInternalError, http.StatusInternalServerError, "an internal error occurred"}
 	}
 }

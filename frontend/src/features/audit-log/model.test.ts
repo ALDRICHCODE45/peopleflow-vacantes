@@ -84,16 +84,16 @@ describe("labels (contract Annex)", () => {
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "EmployerAccountCreated", category: "members" });
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
     expect(order[order.indexOf("StakeholderInvitationAccepted") + 1]).toBe("EmployerAccountCreated");
-    expect(KNOWN_EVENT_TYPES).toHaveLength(80);
-    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(80);
+    expect(KNOWN_EVENT_TYPES).toHaveLength(81);
+    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(81);
     expect(KNOWN_EVENT_TYPES.filter(type => eventLabel(type.event_type) === UNKNOWN_EVENT_LABEL)).toEqual([]);
   });
 
-  it("labels the four client events (client-approval-v1 §10) after the members, in their own category", () => {
+  it("labels the five client events (client-approval-v1 §10) after the members, in their own category", () => {
     const events = KNOWN_EVENT_TYPES.filter(type => type.category === "clients").map(type => type.event_type);
-    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled"]);
+    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled", "SubmissionSent"]);
     expect(events.map(type => eventLabel(type))).toEqual([
-      "Registró a un cliente", "Agregó un contacto de un cliente", "Editó un contacto de un cliente", "Desactivó un contacto de un cliente",
+      "Registró a un cliente", "Agregó un contacto de un cliente", "Editó un contacto de un cliente", "Desactivó un contacto de un cliente", "Envió candidatos a un cliente",
     ]);
     expect(categoryLabel("clients")).toBe("Clientes");
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);

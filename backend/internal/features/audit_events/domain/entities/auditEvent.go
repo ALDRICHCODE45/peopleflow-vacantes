@@ -55,6 +55,8 @@ const (
 	EntityClient = "client"
 	// EntityClientContact is one contact person for a client.
 	EntityClientContact = "client_contact"
+	// EntityClientSubmission is a batch of candidates sent to a client.
+	EntityClientSubmission = "client_submission"
 )
 
 // CompanyDeletedMetadata assembles the PII-free CompanyDeleted metadata

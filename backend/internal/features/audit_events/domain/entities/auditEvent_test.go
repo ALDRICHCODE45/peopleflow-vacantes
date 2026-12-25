@@ -76,6 +76,7 @@ func TestEventVocabularyIsClosed(t *testing.T) {
 		EntityStakeholderInvitation: true,
 		EntityClient:                true,
 		EntityClientContact:         true,
+		EntityClientSubmission:      true,
 	}
 	for _, spec := range Catalog() {
 		want[spec.Type] = true
@@ -218,6 +219,8 @@ var emitGuardExemptions = map[string]bool{
 	// Company dashboard v2 response field `scope: "company" | "own_vacancies"`
 	// (docs/contracts/company-dashboard-v2.md), not the audit entity type.
 	"metrics/application/dashboard.go\x00company": true,
+	// Which table holds the CV of a client submission, not an audit entity.
+	"submissions/application/ports.go\x00company": true,
 }
 
 func eventTypeEmitLiteralsOutsideEntities(t *testing.T) []string {

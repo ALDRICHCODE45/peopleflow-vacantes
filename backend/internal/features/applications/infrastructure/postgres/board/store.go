@@ -316,60 +316,8 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 	if err != nil {
 		return app.Moved{}, err
 	}
-	// The exit is not a progression stage; only discard/recovery may cross it.
-	if item.StageID == p.Exit.ID || request.ToStageID == p.Exit.ID {
-		return app.Moved{}, app.ErrValidation
-	}
-	hire, departure, err := app.ValidateMove(p.Stages, item.StageID, request)
+	next, err := s.move(ctx, tx, p, company, actor, id, &item, version, request)
 	if err != nil {
-		return app.Moved{}, err
-	}
-	if version == math.MaxInt64 {
-		return app.Moved{}, app.ErrVersionOverflow
-	}
-	previous, err := coverage(ctx, tx, id, p)
-	if err != nil {
-		return app.Moved{}, err
-	}
-	at := nextEventAt(item.MovedAt)
-	if err = s.clearSubstate(ctx, tx, company, actor, id, &item, at, version+1); err != nil {
-		return app.Moved{}, err
-	}
-	if _, err = tx.Exec(ctx, `UPDATE process_participations SET stage_id=$3,substate_id=NULL,version=version+1 WHERE process_id=$1 AND id=$2`, id, pid, request.ToStageID); err != nil {
-		return app.Moved{}, err
-	}
-	historyID := uuid.New()
-	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,from_stage_id,hire,departure,actor_kind,event_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'recruiter','move')`, historyID, pid, request.ToStageID, actor, at, item.StageID, hire, departure); err != nil {
-		return app.Moved{}, err
-	}
-	if err = s.recordPlacementCredit(ctx, tx, company, actor, id, pid, historyID, at, hire, departure, request.PlacementExitReason); err != nil {
-		return app.Moved{}, err
-	}
-	if err = s.stageEntered(ctx, tx, id, pid, request.ToStageID, "move"); err != nil {
-		return app.Moved{}, err
-	}
-	next, err := coverage(ctx, tx, id, p)
-	if err != nil {
-		return app.Moved{}, err
-	}
-	// DEL-9: every below-to-full crossing is kept; first reach remains the view.
-	if app.RecordCoverageMilestone(hire, previous.Covered, next.Covered, p.Required, previous.FullCoverageReachedAt != nil) {
-		if _, err = tx.Exec(ctx, `INSERT INTO process_coverage_milestones(id,process_id,reached_at,covered,required) VALUES($1,$2,$3,$4,$5)`, uuid.New(), id, at, next.Covered, *p.Required); err != nil {
-			return app.Moved{}, err
-		}
-		if next.FullCoverageReachedAt == nil {
-			next.FullCoverageReachedAt = &at
-		}
-	}
-	event := audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventParticipationMoved, EntityType: "process_participation", EntityID: pid, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_stage_id": item.StageID, "to_stage_id": request.ToStageID, "version": strconv.FormatInt(version+1, 10), "hire": strconv.FormatBool(hire), "departure": strconv.FormatBool(departure)}}
-	if err = s.audit.Append(ctx, tx, event); err != nil {
-		return app.Moved{}, err
-	}
-	item.StageID = request.ToStageID
-	item.Version = strconv.FormatInt(version+1, 10)
-	item.ETag = app.ETag(pid, version+1)
-	item.MovedAt = at
-	if err = s.vacancy.RecordDelivery(ctx, tx, id, actor, uuid.MustParse(item.StageID), at); err != nil {
 		return app.Moved{}, err
 	}
 	delivery, err := s.delivery(ctx, tx, id)
@@ -380,6 +328,69 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 		return app.Moved{}, err
 	}
 	return app.Moved{Item: item, Coverage: next, Delivery: delivery}, nil
+}
+
+// move is the one way a participation changes progression stage. The caller holds the process and participation locks
+// (Move, Mutation.Move) and commits; item is updated to its new state.
+func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, actor, id uuid.UUID, item *app.Item, version int64, request app.Move) (app.Coverage, error) {
+	pid := item.ID
+	// The exit is not a progression stage; only discard/recovery may cross it.
+	if item.StageID == p.Exit.ID || request.ToStageID == p.Exit.ID {
+		return app.Coverage{}, app.ErrValidation
+	}
+	hire, departure, err := app.ValidateMove(p.Stages, item.StageID, request)
+	if err != nil {
+		return app.Coverage{}, err
+	}
+	if version == math.MaxInt64 {
+		return app.Coverage{}, app.ErrVersionOverflow
+	}
+	previous, err := coverage(ctx, tx, id, p)
+	if err != nil {
+		return app.Coverage{}, err
+	}
+	at := nextEventAt(item.MovedAt)
+	if err = s.clearSubstate(ctx, tx, company, actor, id, item, at, version+1); err != nil {
+		return app.Coverage{}, err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE process_participations SET stage_id=$3,substate_id=NULL,version=version+1 WHERE process_id=$1 AND id=$2`, id, pid, request.ToStageID); err != nil {
+		return app.Coverage{}, err
+	}
+	historyID := uuid.New()
+	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,from_stage_id,hire,departure,actor_kind,event_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'recruiter','move')`, historyID, pid, request.ToStageID, actor, at, item.StageID, hire, departure); err != nil {
+		return app.Coverage{}, err
+	}
+	if err = s.recordPlacementCredit(ctx, tx, company, actor, id, pid, historyID, at, hire, departure, request.PlacementExitReason); err != nil {
+		return app.Coverage{}, err
+	}
+	if err = s.stageEntered(ctx, tx, id, pid, request.ToStageID, "move"); err != nil {
+		return app.Coverage{}, err
+	}
+	next, err := coverage(ctx, tx, id, p)
+	if err != nil {
+		return app.Coverage{}, err
+	}
+	// DEL-9: every below-to-full crossing is kept; first reach remains the view.
+	if app.RecordCoverageMilestone(hire, previous.Covered, next.Covered, p.Required, previous.FullCoverageReachedAt != nil) {
+		if _, err = tx.Exec(ctx, `INSERT INTO process_coverage_milestones(id,process_id,reached_at,covered,required) VALUES($1,$2,$3,$4,$5)`, uuid.New(), id, at, next.Covered, *p.Required); err != nil {
+			return app.Coverage{}, err
+		}
+		if next.FullCoverageReachedAt == nil {
+			next.FullCoverageReachedAt = &at
+		}
+	}
+	event := audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventParticipationMoved, EntityType: "process_participation", EntityID: pid, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_stage_id": item.StageID, "to_stage_id": request.ToStageID, "version": strconv.FormatInt(version+1, 10), "hire": strconv.FormatBool(hire), "departure": strconv.FormatBool(departure)}}
+	if err = s.audit.Append(ctx, tx, event); err != nil {
+		return app.Coverage{}, err
+	}
+	item.StageID = request.ToStageID
+	item.Version = strconv.FormatInt(version+1, 10)
+	item.ETag = app.ETag(pid, version+1)
+	item.MovedAt = at
+	if err = s.vacancy.RecordDelivery(ctx, tx, id, actor, uuid.MustParse(item.StageID), at); err != nil {
+		return app.Coverage{}, err
+	}
+	return next, nil
 }
 func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) (app.History, error) {
 	tx, _, err := s.begin(ctx, company, actor, id)

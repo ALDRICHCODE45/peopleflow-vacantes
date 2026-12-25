@@ -1,0 +1,348 @@
+// Package postgres stores what a company sends to its clients.
+package postgres
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
+	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
+	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/application"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type Store struct {
+	board   app.Board
+	audit   auditport.AuditEventRepository
+	enabled bool
+}
+
+var _ app.Sender = (*Store)(nil)
+
+// NewStore builds the sender. enabled is the privacy switch: while it is off nothing is read or written.
+func NewStore(board app.Board, audit auditport.AuditEventRepository, enabled bool) *Store {
+	return &Store{board: board, audit: audit, enabled: enabled}
+}
+
+// Send moves every candidate and records what the client will see, or does nothing at all (client-approval-v1 §3). The
+// board holds the vacancy's process lock from the start, so two sends of one vacancy run one after the other.
+func (s *Store) Send(ctx context.Context, company, actor, vacancy uuid.UUID, batch app.Batch) (app.Result, error) {
+	if !s.enabled {
+		return app.Result{}, app.ErrDisabled
+	}
+	hash, err := batch.Hash()
+	if err != nil {
+		return app.Result{}, err
+	}
+	var result app.Result
+	err = s.board.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, v app.Vacancy) error {
+		replay, err := replayed(ctx, v.Tx(), company, vacancy, batch.ID, hash)
+		if err != nil || replay != nil {
+			if replay != nil {
+				result = *replay
+			}
+			return err
+		}
+		if err := checkRecipients(ctx, v.Tx(), company, vacancy, batch); err != nil {
+			return err
+		}
+		checklist, err := readChecklist(ctx, v.Tx(), vacancy)
+		if err != nil {
+			return err
+		}
+		plans, err := plan(ctx, v, batch, checklist)
+		if err != nil {
+			return err
+		}
+		result, err = s.write(ctx, v, company, actor, vacancy, batch, hash, plans)
+		return err
+	})
+	return result, err
+}
+
+// replayed returns the stored result when this exact batch was already sent.
+func replayed(ctx context.Context, tx pgx.Tx, company, vacancy, id uuid.UUID, hash []byte) (*app.Result, error) {
+	var stored []byte
+	err := tx.QueryRow(ctx, `SELECT content_hash FROM client_batches WHERE id=$1 AND company_id=$2 AND vacancy_id=$3`, id, company, vacancy).Scan(&stored)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read batch: %w", err)
+	}
+	if !bytes.Equal(stored, hash) {
+		return nil, app.ErrBatchExists
+	}
+	rows, err := tx.Query(ctx, `SELECT id,participation_id,status,sent_from_stage,awaiting_stage_id FROM client_submissions WHERE batch_id=$1 ORDER BY participation_id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("read batch submissions: %w", err)
+	}
+	sent, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Sent, error) {
+		var out app.Sent
+		return out, row.Scan(&out.ID, &out.ParticipationID, &out.Status, &out.SentFromStageID, &out.AwaitingStageID)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read batch submissions: %w", err)
+	}
+	return &app.Result{BatchID: id, Submissions: sent}, nil
+}
+
+// checkRecipients accepts only the vacancy's own requester and its active contacts, and keeps them from being disabled
+// until the batch commits.
+func checkRecipients(ctx context.Context, tx pgx.Tx, company, vacancy uuid.UUID, batch app.Batch) error {
+	var client uuid.UUID
+	err := tx.QueryRow(ctx, `SELECT c.requester_id FROM job_drafts d JOIN clients c ON c.requester_id=d.requester_id AND c.company_id=d.company_id
+ WHERE d.id=$1 AND d.company_id=$2 AND c.requester_id=$3`, vacancy, company, batch.ClientID).Scan(&client)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read client: %w", err)
+	}
+	rows, err := tx.Query(ctx, `SELECT can_decide FROM client_contacts WHERE company_id=$1 AND client_id=$2 AND id=ANY($3) AND disabled_at IS NULL ORDER BY id FOR SHARE`, company, client, batch.ContactIDs)
+	if err != nil {
+		return fmt.Errorf("lock contacts: %w", err)
+	}
+	decide, err := pgx.CollectRows(rows, pgx.RowTo[bool])
+	if err != nil {
+		return fmt.Errorf("lock contacts: %w", err)
+	}
+	if len(decide) != len(batch.ContactIDs) {
+		return &app.Invalid{Fields: []app.Field{{Field: "contact_ids", Code: "invalid"}}}
+	}
+	if !slices.Contains(decide, true) {
+		return &app.Invalid{Fields: []app.Field{{Field: "contact_ids", Code: "no_decider"}}}
+	}
+	return nil
+}
+
+type criterion struct {
+	ID         uuid.UUID `json:"id"`
+	Label      string    `json:"label"`
+	Importance string    `json:"importance"`
+}
+
+func readChecklist(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID) ([]criterion, error) {
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT checklist->'criteria' FROM job_draft_checklists WHERE draft_id=$1`, vacancy).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read checklist: %w", err)
+	}
+	var out []criterion
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("decode checklist: %w", err)
+	}
+	return out, nil
+}
+
+// snapshotItem is what the client reads about one criterion: no thresholds, no question ids.
+type snapshotItem struct {
+	ID         uuid.UUID `json:"id"`
+	Label      string    `json:"label"`
+	Importance string    `json:"importance"`
+	Result     string    `json:"result"`
+	Note       *string   `json:"note"`
+}
+
+type planned struct {
+	candidate *app.Candidate
+	input     app.BatchCandidate
+	target    string
+	checklist []snapshotItem
+}
+
+// plan locks every candidate in id order and collects all the reasons before anything is written.
+func plan(ctx context.Context, v app.Vacancy, batch app.Batch, checklist []criterion) ([]planned, error) {
+	ids := make([]uuid.UUID, len(batch.Candidates))
+	for i, candidate := range batch.Candidates {
+		ids[i] = candidate.ParticipationID
+	}
+	var rejected []app.Rejection
+	plans := make([]planned, 0, len(ids))
+	for _, input := range batch.Candidates {
+		reject := func(reason string) {
+			rejected = append(rejected, app.Rejection{ParticipationID: input.ParticipationID, Reason: reason})
+		}
+		candidate, err := v.Lock(ctx, input.ParticipationID)
+		if errors.Is(err, app.ErrNotFound) {
+			reject(app.ReasonNotFound)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if candidate.Discarded {
+			reject(app.ReasonDiscarded)
+			continue
+		}
+		target, reason := app.Target(v.Stages(), candidate.StageID, batch.TargetStage)
+		if reason != "" {
+			reject(reason)
+			continue
+		}
+		snapshot, known, err := snapshotChecklist(ctx, v.Tx(), input, checklist)
+		if err != nil {
+			return nil, err
+		}
+		if !known {
+			reject(app.ReasonChecklistItem)
+			continue
+		}
+		plans = append(plans, planned{candidate: candidate, input: input, target: target, checklist: snapshot})
+	}
+	rows, err := v.Tx().Query(ctx, `SELECT participation_id FROM client_submissions WHERE client_id=$1 AND purpose=$2 AND status=$3 AND participation_id=ANY($4) ORDER BY participation_id`, batch.ClientID, app.Purpose(), app.StatusSent, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read open submissions: %w", err)
+	}
+	open, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("read open submissions: %w", err)
+	}
+	for _, id := range open {
+		if !slices.ContainsFunc(rejected, func(r app.Rejection) bool { return r.ParticipationID == id }) {
+			rejected = append(rejected, app.Rejection{ParticipationID: id, Reason: app.ReasonAlreadySent})
+		}
+	}
+	if len(rejected) > 0 {
+		return nil, &app.Rejected{Items: rejected}
+	}
+	return plans, nil
+}
+
+// snapshotChecklist keeps the vacancy's order and words. A recruiter's mark wins over the result the screen computed, and
+// its note travels only when the recruiter chose to share it. known is false when a criterion is no longer there.
+func snapshotChecklist(ctx context.Context, tx pgx.Tx, input app.BatchCandidate, checklist []criterion) (items []snapshotItem, known bool, err error) {
+	if len(input.Checklist) == 0 {
+		return nil, true, nil
+	}
+	type mark struct {
+		verdict string
+		note    *string
+	}
+	marks := map[uuid.UUID]mark{}
+	rows, err := tx.Query(ctx, `SELECT criterion_id,verdict,note FROM participation_checklist_marks WHERE participation_id=$1`, input.ParticipationID)
+	if err != nil {
+		return nil, false, fmt.Errorf("read checklist marks: %w", err)
+	}
+	var id uuid.UUID
+	var m mark
+	if _, err := pgx.ForEachRow(rows, []any{&id, &m.verdict, &m.note}, func() error { marks[id] = m; m.note = nil; return nil }); err != nil {
+		return nil, false, fmt.Errorf("read checklist marks: %w", err)
+	}
+	for _, c := range checklist {
+		i := slices.IndexFunc(input.Checklist, func(item app.ChecklistItem) bool { return item.ID == c.ID })
+		if i < 0 {
+			continue
+		}
+		out := snapshotItem{ID: c.ID, Label: c.Label, Importance: c.Importance, Result: input.Checklist[i].Result}
+		if m, marked := marks[c.ID]; marked {
+			out.Result = m.verdict
+			if input.Checklist[i].ShareNote {
+				out.Note = m.note
+			}
+		}
+		items = append(items, out)
+	}
+	return items, len(items) == len(input.Checklist), nil
+}
+
+// disclosed is exactly what the client can read about a person. A value that is not shared, or not known, has no key:
+// the row itself must not hold it.
+type disclosed struct {
+	FullName string      `json:"full_name"`
+	Title    *string     `json:"professional_title,omitempty"`
+	Company  *string     `json:"current_company,omitempty"`
+	Location *string     `json:"location,omitempty"`
+	Years    *string     `json:"years_of_experience,omitempty"`
+	CanStart *string     `json:"can_start,omitempty"`
+	Salary   *app.Salary `json:"salary,omitempty"`
+	Phone    *string     `json:"phone,omitempty"`
+	Email    *string     `json:"email,omitempty"`
+}
+
+func disclose(p planned, share app.Share) disclosed {
+	person := p.candidate.Person
+	out := disclosed{FullName: person.FullName, Title: person.Title, Company: person.Company, Location: person.Location, Years: person.Years, CanStart: p.input.CanStart, Salary: p.input.Salary}
+	if share.Contact {
+		out.Phone, out.Email = person.Phone, person.Email
+	}
+	return out
+}
+
+func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacancy uuid.UUID, batch app.Batch, hash []byte, plans []planned) (app.Result, error) {
+	tx, now := v.Tx(), time.Now().UTC()
+	if _, err := tx.Exec(ctx, `INSERT INTO client_batches(id,company_id,vacancy_id,client_id,message,due_at,sent_by,sent_at,created_at,content_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9)`,
+		batch.ID, company, vacancy, batch.ClientID, batch.Message, batch.DueAt, actor, now, hash); err != nil {
+		// The id belongs to another vacancy or company: answered like any reused id, without saying whose it is.
+		if violates(err, "client_batches_pkey") {
+			return app.Result{}, app.ErrBatchExists
+		}
+		return app.Result{}, fmt.Errorf("insert batch: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO client_batch_recipients(batch_id,contact_id) SELECT $1,unnest($2::uuid[])`, batch.ID, batch.ContactIDs); err != nil {
+		return app.Result{}, fmt.Errorf("insert recipients: %w", err)
+	}
+	result := app.Result{BatchID: batch.ID, Submissions: make([]app.Sent, 0, len(plans))}
+	ids := make([]string, 0, len(plans))
+	for _, p := range plans {
+		values, err := json.Marshal(disclose(p, batch.Share))
+		if err != nil {
+			return app.Result{}, err
+		}
+		var checklist []byte
+		if p.checklist != nil {
+			if checklist, err = json.Marshal(p.checklist); err != nil {
+				return app.Result{}, err
+			}
+		}
+		var cvSource *string
+		var cvID *uuid.UUID
+		if cv := p.candidate.Person.CV; batch.Share.CV && cv != nil {
+			cvSource, cvID = &cv.Source, &cv.ID
+		}
+		from, err := uuid.Parse(p.candidate.StageID)
+		if err != nil {
+			return app.Result{}, err
+		}
+		if p.target != p.candidate.StageID {
+			if err := v.Move(ctx, p.candidate, p.target); err != nil {
+				return app.Result{}, fmt.Errorf("move candidate: %w", err)
+			}
+		}
+		awaiting, err := uuid.Parse(p.target)
+		if err != nil {
+			return app.Result{}, err
+		}
+		sent := app.Sent{ID: uuid.Must(uuid.NewV7()), ParticipationID: p.candidate.ID, Status: app.StatusSent, SentFromStageID: from, AwaitingStageID: awaiting}
+		if _, err := tx.Exec(ctx, `INSERT INTO client_submissions(id,company_id,vacancy_id,client_id,participation_id,batch_id,purpose,status,disclosed,checklist_snapshot,cv_source,cv_version_ref,recruiter_note,consent_basis,sent_from_stage,awaiting_stage_id,created_at,updated_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)`,
+			sent.ID, company, vacancy, batch.ClientID, sent.ParticipationID, batch.ID, app.Purpose(), sent.Status, values, checklist, cvSource, cvID, p.input.Note, batch.ConsentBasis, from, awaiting, now); err != nil {
+			return app.Result{}, fmt.Errorf("insert submission: %w", err)
+		}
+		result.Submissions = append(result.Submissions, sent)
+		ids = append(ids, sent.ParticipationID.String())
+	}
+	metadata := map[string]any{"batch_id": batch.ID.String(), "vacancy_id": vacancy.String(), "client_id": batch.ClientID.String(), "participation_ids": ids, "consent_basis": batch.ConsentBasis}
+	if batch.TargetStage != nil {
+		metadata["target_stage_id"] = *batch.TargetStage
+	}
+	if err := s.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventSubmissionSent, EntityType: audit.EntityClientSubmission, EntityID: batch.ID, CompanyID: &company, VacancyID: &vacancy, StructuredMetadata: metadata}); err != nil {
+		return app.Result{}, fmt.Errorf("audit batch: %w", err)
+	}
+	return result, nil
+}
+
+func violates(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
+}

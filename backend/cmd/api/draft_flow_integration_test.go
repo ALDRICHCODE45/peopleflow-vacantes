@@ -297,6 +297,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 	}
 	auditHandler := newAuditHandler(pool, auditpostgres.NewAuditEventRepository())
 	metrics := newMetricsService(pool, auditRepo)
+	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(store))
 	router := newRouter(routerDeps{
 		metricsHandler:       newMetricsHandler(metrics),
 		requireAuth:          requireAuth,
@@ -337,16 +338,17 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		checklistMarksHandler:          jobshttp.NewChecklistMarksHandler(store),
 
 		// Match main.go; tests that upload CVs supply their own temporary storage.
-		movementHandler:   movementhttp.NewHandler(movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(store))).WithManualCVPorts(manualCVInspector{}, manualFiles),
-		publicJobsHandler: jobshttp.NewPublicJobsHandler(publicjobs.NewCatalog(publicjobsstore.NewStore(queries))),
-		requesterHandler:  jobshttp.NewRequesterHandler(store),
-		clientsHandler:    newClientsHandler(pool, auditRepo),
-		queries:           queries,
-		pool:              pool,
-		readinessTimeout:  2 * time.Second,
-		httpMetrics:       runtimemetrics.Default,
-		readinessLogger:   slog.Default(),
-		readinessMetrics:  runtimemetrics.Default,
+		movementHandler:    movementhttp.NewHandler(boardStore).WithManualCVPorts(manualCVInspector{}, manualFiles),
+		publicJobsHandler:  jobshttp.NewPublicJobsHandler(publicjobs.NewCatalog(publicjobsstore.NewStore(queries))),
+		requesterHandler:   jobshttp.NewRequesterHandler(store),
+		clientsHandler:     newClientsHandler(pool, auditRepo),
+		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
+		queries:            queries,
+		pool:               pool,
+		readinessTimeout:   2 * time.Second,
+		httpMetrics:        runtimemetrics.Default,
+		readinessLogger:    slog.Default(),
+		readinessMetrics:   runtimemetrics.Default,
 	})
 
 	server := httptest.NewServer(router)
@@ -406,6 +408,9 @@ func (c *draftFlowCompany) cleanup() {
 		`DELETE FROM vacancy_lifecycle_events WHERE process_id IN (SELECT id FROM vacancy_processes WHERE company_id=$1)`,
 		`DELETE FROM job_draft_idempotency WHERE company_id = $1`,
 		`DELETE FROM placement_credits WHERE company_id = $1`,
+		`DELETE FROM client_submissions WHERE company_id = $1`,
+		`DELETE FROM client_batch_recipients WHERE batch_id IN (SELECT id FROM client_batches WHERE company_id = $1)`,
+		`DELETE FROM client_batches WHERE company_id = $1`,
 		`DELETE FROM job_drafts WHERE company_id = $1`,
 		`DELETE FROM client_contacts WHERE company_id = $1`,
 		`DELETE FROM clients WHERE company_id = $1`,
