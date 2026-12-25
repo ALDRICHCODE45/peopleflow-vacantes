@@ -1,4 +1,5 @@
 import { HARD_MAX_BYTES, type Cv } from "@/features/candidate-cvs/model";
+import { openPdf } from "@/lib/pdf/open";
 
 /**
  * Page 1 of a PDF CV, drawn by pdf.js into an off-screen canvas (T12b). Client only: pdf.js is imported on demand, so it
@@ -10,11 +11,8 @@ import { HARD_MAX_BYTES, type Cv } from "@/features/candidate-cvs/model";
  * aborted render is forgotten so it can start again.
  */
 export const PAGE_CSS_WIDTH = 320;
-const MAX_PIXEL_RATIO = 3;
 /** A4 is 1.414; taller pages are cropped at the top part the A4 slot shows anyway. */
 const MAX_PAGE_RATIO = 1.5;
-/** Images over 16 megapixels are skipped instead of decoded (a CV photo is far below). */
-const MAX_IMAGE_PIXELS = 4096 * 4096;
 
 type FirstPageDocument = Pick<Cv, "id" | "size">;
 type Entry = { promise: Promise<HTMLCanvasElement>; controller: AbortController; users: number; settled: boolean; page?: HTMLCanvasElement };
@@ -79,39 +77,16 @@ async function renderFirstPage(cv: FirstPageDocument, signal: AbortSignal): Prom
   if (data.byteLength === 0) throw new PreviewUnavailable("download");
   if (data.byteLength > HARD_MAX_BYTES) throw new PreviewUnavailable("too_large");
 
-  const pdfjs = await import("pdfjs-dist");
-  throwIfAborted(signal);
-  // The worker ships from this app (the bundler emits it as an asset); nothing loads from a CDN.
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const options = {
-    data: new Uint8Array(data),
-    // pdf.js 6 no longer compiles PDF functions or fonts with eval (the option was removed); kept explicit as a guard
-    // should a different pdf.js build ever read it.
-    isEvalSupported: false,
-    enableXfa: false, // no XFA forms
-    // The whole file is already in memory: no range requests, streaming or prefetching.
-    disableAutoFetch: true, disableStream: true, disableRange: true,
-    useWorkerFetch: false, // the worker never fetches (no CMap, font or wasm downloads)
-    pdfBug: false,
-    maxImageSize: MAX_IMAGE_PIXELS,
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-  };
-  const task = pdfjs.getDocument(options);
+  const { task, draw } = await openPdf(data);
   const abort = () => { void task.destroy(); };
   signal.addEventListener("abort", abort, { once: true });
   try {
+    throwIfAborted(signal);
     const pdf = await task.promise;
     throwIfAborted(signal);
     const page = await pdf.getPage(1);
     throwIfAborted(signal);
-    const ratio = Math.min(Math.max(globalThis.devicePixelRatio || 1, 1), MAX_PIXEL_RATIO);
-    const viewport = page.getViewport({ scale: PAGE_CSS_WIDTH * ratio / page.getViewport({ scale: 1 }).width });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.floor(viewport.width));
-    canvas.height = Math.max(1, Math.floor(Math.min(viewport.height, viewport.width * MAX_PAGE_RATIO)));
-    // Annotation appearances only (what a printed page shows); no interactive forms, no scripting: nothing here loads
-    // the annotation layer or the pdf.js scripting sandbox.
-    await page.render({ canvas, viewport, annotationMode: pdfjs.AnnotationMode.ENABLE }).promise;
+    const canvas = await draw(page, PAGE_CSS_WIDTH, MAX_PAGE_RATIO);
     throwIfAborted(signal);
     return canvas;
   } finally {

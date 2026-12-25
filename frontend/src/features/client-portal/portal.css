@@ -1,0 +1,60 @@
+/* Client portal motion (design/client-approval/01). Only what utilities cannot say: page changes, the drawn check and
+   the pressed feedback shared by rows and buttons. Colours are the product's tokens. */
+
+/* Page changes: the new page comes from where it lives (right for deeper, left for back); the avatar travels along. */
+@keyframes pf-portal-in-right { from { opacity: 0; transform: translateX(28px); } }
+@keyframes pf-portal-in-left { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes pf-portal-out-left { to { opacity: 0; transform: translateX(-18px); } }
+@keyframes pf-portal-out-right { to { opacity: 0; transform: translateX(28px); } }
+
+/* The bar under the thumb does not move: only what it says changes. */
+html[data-portal-dir] .pf-portal-bar { view-transition-name: pf-portal-bar; }
+html[data-portal-dir]::view-transition-old(pf-portal-bar),
+html[data-portal-dir]::view-transition-new(pf-portal-bar) { animation-duration: 160ms; height: 100%; }
+html[data-portal-dir]::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-portal-dir="forward"]::view-transition-new(root) { animation: pf-portal-in-right 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-portal-dir="forward"]::view-transition-old(root) { animation: pf-portal-out-left 160ms ease-in both; }
+html[data-portal-dir="back"]::view-transition-new(root) { animation: pf-portal-in-left 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-portal-dir="back"]::view-transition-old(root) { animation: pf-portal-out-right 160ms ease-in both; }
+
+/* A confirmed answer: the check draws itself and one ring leaves it, once. */
+@keyframes pf-portal-draw { to { stroke-dashoffset: 0; } }
+@keyframes pf-portal-ring { from { opacity: 0.7; } to { opacity: 0; transform: scale(1.7); } }
+@keyframes pf-portal-rise { from { opacity: 0; transform: translateY(6px); } }
+
+.pf-portal-check path {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: pf-portal-draw 320ms 80ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pf-portal-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px currentColor;
+  color: var(--status-success);
+  animation: pf-portal-ring 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pf-portal-rise { animation: pf-portal-rise 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Touch: nothing flashes grey, a double tap does not zoom a button, and a press is felt at once. */
+.pf-portal :is(button, a, [role="radio"]) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.pf-portal-press { transition: scale 120ms, box-shadow 150ms, background-color 150ms; }
+.pf-portal-press:active { scale: 0.985; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-portal-dir]::view-transition-group(*),
+  html[data-portal-dir]::view-transition-new(root),
+  html[data-portal-dir]::view-transition-old(root) { animation: none; }
+  .pf-portal-check path { animation: none; stroke-dashoffset: 0; }
+  .pf-portal-ring::after, .pf-portal-rise { animation: none; }
+  .pf-portal-ring::after { content: none; }
+  .pf-portal-press:active { scale: 1; }
+}
