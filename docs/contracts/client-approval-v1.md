@@ -394,7 +394,7 @@ Email is immutable after creation (create a new contact instead). Disabling cuts
 | Method | Path | Body | Response | Permission |
 |--------|------|------|----------|------------|
 | POST | `…/job-drafts/{id}/submissions` | `SendBatch` (below) | `201 Batch` | vacancy team |
-| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission], client: {id, kind, name}\|null, sending_enabled}` | vacancy team |
 | GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/withdraw` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/undo-advance` | — | `200 Submission` | vacancy team |
@@ -432,7 +432,9 @@ The send is **all-or-nothing**: if any candidate fails validation the whole batc
 
 The list returns the latest 500, newest first, without `disclosed`, the checklist or the note. Each item carries the candidate
 name, who sent it and when, due date, recipients with their first view, the earliest `first_viewed_at`, who decided and why,
-`effective_at`, `outcome` and `has_unanswered_messages` (the last message is the client's). A message is 1 to 2000 characters after
+`effective_at`, `outcome`, `has_unanswered_messages` (the last message is the client's), and what the client said about the whole
+group (`availability_days`, `client_note`). `client` is who asked for the vacancy; `null` means that the vacancy does not say it and
+nothing can be sent. A message is 1 to 2000 characters after
 trimming; a withdrawn submission accepts none (`409 submission_withdrawn`). Reads work on a finished process; writes do not.
 
 Withdraw: allowed when `status = 'sent'`, or `approved`/`rejected` while `now() < effective_at`.

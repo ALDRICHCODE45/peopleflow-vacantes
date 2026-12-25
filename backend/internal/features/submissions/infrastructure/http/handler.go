@@ -92,8 +92,8 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if in, ok := scopeOf(w, r); ok {
-		items, err := h.desk.List(r.Context(), in.company, in.actor, in.vacancy)
-		answer(w, http.StatusOK, map[string]any{"items": items}, err)
+		overview, err := h.desk.List(r.Context(), in.company, in.actor, in.vacancy)
+		answer(w, http.StatusOK, overview, err)
 	}
 }
 

@@ -22,6 +22,7 @@ const itemSQL = `SELECT cs.id,cs.participation_id,cs.batch_id,cs.status,cs.discl
  b.sent_by,u.full_name,b.sent_at,b.due_at,cs.decided_by_contact,decider.full_name,cs.decided_at,
  cs.decision_reason_code,cs.decision_comment,cs.effective_at,cs.outcome,recipients.list,recipients.first_viewed_at,
  COALESCE((SELECT m.author_kind='client_contact' FROM client_submission_messages m WHERE m.submission_id=cs.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1),false),
+ COALESCE(ARRAY(SELECT to_char(day,'YYYY-MM-DD') FROM unnest(b.availability_days) day ORDER BY day),'{}'),b.client_note,
  cs.disclosed,cs.checklist_snapshot,cs.recruiter_note,cs.version
  FROM client_submissions cs
  JOIN client_batches b ON b.id=cs.batch_id
@@ -37,7 +38,7 @@ func scanDetail(row pgx.CollectableRow) (app.SubmissionDetail, error) {
 	var recipients []byte
 	if err := row.Scan(&d.ID, &d.ParticipationID, &d.BatchID, &d.Status, &d.CandidateName, &d.SentBy, &d.SentByName, &d.SentAt, &d.DueAt,
 		&d.DecidedByContact, &d.DecidedByName, &d.DecidedAt, &d.ReasonCode, &d.Comment, &d.EffectiveAt, &d.Outcome, &recipients, &d.FirstViewedAt,
-		&d.HasUnanswered, &d.Disclosed, &d.ChecklistSnapshot, &d.RecruiterNote, &d.Version); err != nil {
+		&d.HasUnanswered, &d.AvailabilityDays, &d.ClientNote, &d.Disclosed, &d.ChecklistSnapshot, &d.RecruiterNote, &d.Version); err != nil {
 		return d, err
 	}
 	if err := json.Unmarshal(recipients, &d.Recipients); err != nil {
@@ -57,9 +58,9 @@ func scanDetail(row pgx.CollectableRow) (app.SubmissionDetail, error) {
 	return d, nil
 }
 
-// List returns the latest submissions of a vacancy, newest first, without what was disclosed.
-func (s *Store) List(ctx context.Context, company, actor, vacancy uuid.UUID) ([]app.SubmissionItem, error) {
-	items := []app.SubmissionItem{}
+// List returns the latest submissions of a vacancy, newest first, without what was disclosed, and who the client is.
+func (s *Store) List(ctx context.Context, company, actor, vacancy uuid.UUID) (app.Overview, error) {
+	out := app.Overview{Items: []app.SubmissionItem{}, SendingEnabled: s.enabled}
 	err := s.board.Read(ctx, company, actor, vacancy, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, itemSQL+`ORDER BY cs.created_at DESC,cs.id DESC LIMIT $3`, company, vacancy, maxListed)
 		if err != nil {
@@ -70,11 +71,20 @@ func (s *Store) List(ctx context.Context, company, actor, vacancy uuid.UUID) ([]
 			return fmt.Errorf("list submissions: %w", err)
 		}
 		for _, detail := range details {
-			items = append(items, detail.SubmissionItem)
+			out.Items = append(out.Items, detail.SubmissionItem)
 		}
+		var client app.Client
+		err = tx.QueryRow(ctx, `SELECT r.id,r.kind,r.name FROM job_drafts d JOIN job_draft_requesters r ON r.id=d.requester_id AND r.company_id=d.company_id WHERE d.id=$1 AND d.company_id=$2`, vacancy, company).Scan(&client.ID, &client.Kind, &client.Name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read client of vacancy: %w", err)
+		}
+		out.Client = &client
 		return nil
 	})
-	return items, err
+	return out, err
 }
 
 func (s *Store) Detail(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (app.SubmissionDetail, error) {
