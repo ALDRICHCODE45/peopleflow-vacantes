@@ -81,6 +81,8 @@ type VacancyContext interface {
 	DeliverySummary(context.Context, pgx.Tx, uuid.UUID) (string, int64, int64, error)
 	RecordDelivery(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, uuid.UUID, time.Time) error
 	Load(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, uuid.UUID) (Pipeline, error)
+	// LoadSystem takes the same vacancy lock for a write of the system, which belongs to no team.
+	LoadSystem(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (Pipeline, error)
 }
 type Person struct {
 	ID       uuid.UUID `json:"id"`
@@ -171,9 +173,12 @@ type Moved struct {
 	// Lifecycle is the process view after a Placement departure (replacement-processes-v1 D7); absent otherwise.
 	Lifecycle json.RawMessage `json:"lifecycle,omitempty"`
 }
+
+// Actor of a history entry. The system has no id: ID is null in JSON.
 type Actor struct {
-	Kind string `json:"kind"`
-	Person
+	Kind     string     `json:"kind"`
+	ID       *uuid.UUID `json:"id"`
+	FullName string     `json:"full_name"`
 }
 type Entry struct {
 	FromSubstateID   *string   `json:"from_substate_id"`

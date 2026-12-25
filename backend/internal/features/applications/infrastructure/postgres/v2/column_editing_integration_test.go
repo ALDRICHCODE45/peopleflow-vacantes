@@ -126,7 +126,7 @@ func TestColumnsPreviewAppliedEchoAtomicityAndDeliveryReach(t *testing.T) {
 	mark := history.Items[2]
 	raw, _ = json.Marshal(mark)
 	movementKeys(t, movementObject(t, raw), "kind", "stage_id", "actor", "at")
-	if mark.Kind != "not_applicable" || mark.Actor.ID != m.recruiter || mark.Actor.Kind != "recruiter" || mark.ToStageID != preview.Stages[1].ID {
+	if mark.Kind != "not_applicable" || *mark.Actor.ID != m.recruiter || mark.Actor.Kind != "recruiter" || mark.ToStageID != preview.Stages[1].ID {
 		t.Fatal(mark)
 	}
 	var metadata []byte

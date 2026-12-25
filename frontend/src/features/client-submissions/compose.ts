@@ -163,6 +163,24 @@ export function latestByCandidate(items: readonly Submission[]): Map<string, Sub
   return out;
 }
 
+/** An advance can be taken back while the candidate is still where it left them; the server has the last word. */
+export const canUndo = (submission: Submission, item: Participation) => submission.outcome?.moved === true && item.discard === null && item.stage_id === submission.outcome.to_stage_id;
+
+/** What the client's approval did, in one line. Null while its ten minutes run, and for a rejection, which moves nobody. */
+export function outcomeText(submission: Submission, stageName: (id: string) => string): string | null {
+  const outcome = submission.outcome;
+  if (!outcome || submission.status !== "approved") return null;
+  if (outcome.moved) return `Avanzó solo a «${stageName(outcome.to_stage_id ?? "")}»`;
+  switch (outcome.reason) {
+    case "undone": return `Lo regresaste a «${stageName(outcome.to_stage_id ?? "")}»`;
+    case "next_is_placement": return "Lo que sigue es contratarlo, y eso lo decides tú";
+    case "already_moved": return "Ya lo habías movido, así que se quedó donde estaba";
+    case "candidate_discarded": return "Ya estaba descartado";
+    case "vacancy_closed": return "La vacante ya había cerrado, así que no se movió";
+    default: return null;
+  }
+}
+
 /** Why a candidate cannot be chosen now, in the recruiter's words; null when they can. */
 export function cannotSend(item: Participation, board: Board, latest: Submission | undefined): string | null {
   if (item.discard) return "Está descartado";

@@ -160,10 +160,10 @@ func TestDiscardRecoveryEachStageAndCoverage(t *testing.T) {
 				t.Fatal(err)
 			}
 			d, r := history.Items[len(history.Items)-2], history.Items[len(history.Items)-1]
-			if d.Kind != "discard" || d.FromStageID == nil || *d.FromStageID != item.StageID || d.ToStageID != config.Exit.ID || d.Hire || d.Departure != (kind == "placement") || d.Reason == nil || d.Reason.Group != "recruiter" || d.Reason.Key != "other" || *d.Comment != "Internal explanation 😀" || *d.CandidateMessage != "Thank you\nfor applying." || !d.At.Equal(discarded.MovedAt) || d.Actor.ID != m.recruiter {
+			if d.Kind != "discard" || d.FromStageID == nil || *d.FromStageID != item.StageID || d.ToStageID != config.Exit.ID || d.Hire || d.Departure != (kind == "placement") || d.Reason == nil || d.Reason.Group != "recruiter" || d.Reason.Key != "other" || *d.Comment != "Internal explanation 😀" || *d.CandidateMessage != "Thank you\nfor applying." || !d.At.Equal(discarded.MovedAt) || *d.Actor.ID != m.recruiter {
 				t.Fatal(d)
 			}
-			if r.Kind != "recovery" || r.FromStageID == nil || *r.FromStageID != config.Exit.ID || r.ToStageID != item.StageID || r.Hire != (kind == "placement") || r.Departure || r.Reason != nil || r.Comment != nil || r.CandidateMessage != nil || !r.At.Equal(recovered.MovedAt) || r.Actor.ID != m.recruiter {
+			if r.Kind != "recovery" || r.FromStageID == nil || *r.FromStageID != config.Exit.ID || r.ToStageID != item.StageID || r.Hire != (kind == "placement") || r.Departure || r.Reason != nil || r.Comment != nil || r.CandidateMessage != nil || !r.At.Equal(recovered.MovedAt) || *r.Actor.ID != m.recruiter {
 				t.Fatal(r)
 			}
 			var milestones, audits int

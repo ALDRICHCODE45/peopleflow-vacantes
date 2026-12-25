@@ -49,6 +49,23 @@ func (s *Store) stageEntered(ctx context.Context, tx pgx.Tx, process, participat
 
 var _ app.Store = (*Store)(nil)
 
+// system is the author of a write that no person makes (client-approval-v1 §4). It is only ever set by MutateAsSystem:
+// a request without a user still goes through Load, which refuses it.
+var system = uuid.Nil
+
+type author struct {
+	id    *uuid.UUID
+	kind  string
+	audit audit.ActorType
+}
+
+func authorOf(actor uuid.UUID) author {
+	if actor == system {
+		return author{kind: "system", audit: audit.ActorTypeSystem}
+	}
+	return author{id: &actor, kind: "recruiter", audit: audit.ActorTypeUser}
+}
+
 func (s *Store) begin(ctx context.Context, company, actor, id uuid.UUID) (pgx.Tx, app.Pipeline, error) {
 	return s.beginTx(ctx, company, actor, id, pgx.TxOptions{})
 }
@@ -58,6 +75,11 @@ func (s *Store) beginTx(ctx context.Context, company, actor, id uuid.UUID, optio
 		return nil, app.Pipeline{}, err
 	}
 	p, err := s.vacancy.Load(ctx, tx, company, actor, id)
+	return lockProcess(ctx, tx, company, id, p, err)
+}
+
+// lockProcess takes the process lock after the vacancy's own, always in that order, and rolls back when either failed.
+func lockProcess(ctx context.Context, tx pgx.Tx, company, id uuid.UUID, p app.Pipeline, err error) (pgx.Tx, app.Pipeline, error) {
 	if err == nil {
 		var process uuid.UUID
 		err = tx.QueryRow(ctx, `SELECT id FROM vacancy_processes WHERE id=$1 AND company_id=$2 FOR UPDATE`, id, company).Scan(&process)
@@ -89,6 +111,10 @@ func (s *Store) beginMutation(ctx context.Context, company, actor, id uuid.UUID)
 // exception applies. Every other failure rolls back and is returned as usual.
 func (s *Store) beginMutationState(ctx context.Context, company, actor, id uuid.UUID) (pgx.Tx, app.Pipeline, *app.ProcessFinished, error) {
 	tx, p, err := s.begin(ctx, company, actor, id)
+	return s.processState(ctx, tx, id, p, err)
+}
+
+func (s *Store) processState(ctx context.Context, tx pgx.Tx, id uuid.UUID, p app.Pipeline, err error) (pgx.Tx, app.Pipeline, *app.ProcessFinished, error) {
 	if err != nil {
 		return nil, p, nil, err
 	}
@@ -333,7 +359,7 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 // move is the one way a participation changes progression stage. The caller holds the process and participation locks
 // (Move, Mutation.Move) and commits; item is updated to its new state.
 func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, actor, id uuid.UUID, item *app.Item, version int64, request app.Move) (app.Coverage, error) {
-	pid := item.ID
+	pid, by := item.ID, authorOf(actor)
 	// The exit is not a progression stage; only discard/recovery may cross it.
 	if item.StageID == p.Exit.ID || request.ToStageID == p.Exit.ID {
 		return app.Coverage{}, app.ErrValidation
@@ -341,6 +367,10 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 	hire, departure, err := app.ValidateMove(p.Stages, item.StageID, request)
 	if err != nil {
 		return app.Coverage{}, err
+	}
+	// Hiring and letting go are always somebody's decision.
+	if actor == system && (hire || departure) {
+		return app.Coverage{}, app.ErrValidation
 	}
 	if version == math.MaxInt64 {
 		return app.Coverage{}, app.ErrVersionOverflow
@@ -357,7 +387,7 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 		return app.Coverage{}, err
 	}
 	historyID := uuid.New()
-	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,from_stage_id,hire,departure,actor_kind,event_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'recruiter','move')`, historyID, pid, request.ToStageID, actor, at, item.StageID, hire, departure); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,from_stage_id,hire,departure,actor_kind,event_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'move')`, historyID, pid, request.ToStageID, by.id, at, item.StageID, hire, departure, by.kind); err != nil {
 		return app.Coverage{}, err
 	}
 	if err = s.recordPlacementCredit(ctx, tx, company, actor, id, pid, historyID, at, hire, departure, request.PlacementExitReason); err != nil {
@@ -379,7 +409,7 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 			next.FullCoverageReachedAt = &at
 		}
 	}
-	event := audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventParticipationMoved, EntityType: "process_participation", EntityID: pid, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_stage_id": item.StageID, "to_stage_id": request.ToStageID, "version": strconv.FormatInt(version+1, 10), "hire": strconv.FormatBool(hire), "departure": strconv.FormatBool(departure)}}
+	event := audit.AuditEvent{ID: uuid.New(), ActorType: by.audit, ActorID: by.id, EventType: audit.EventParticipationMoved, EntityType: "process_participation", EntityID: pid, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_stage_id": item.StageID, "to_stage_id": request.ToStageID, "version": strconv.FormatInt(version+1, 10), "hire": strconv.FormatBool(hire), "departure": strconv.FormatBool(departure)}}
 	if err = s.audit.Append(ctx, tx, event); err != nil {
 		return app.Coverage{}, err
 	}
@@ -401,7 +431,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	if _, _, err = readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2`, id, pid)); err != nil {
 		return app.History{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,u.id,u.full_name,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name FROM participation_stage_history h JOIN users u ON u.id=h.actor_id WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
+	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,COALESCE(u.full_name,'Sistema'),h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
 	if err != nil {
 		return app.History{}, err
 	}

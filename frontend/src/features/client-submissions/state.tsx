@@ -1,11 +1,15 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadOverviewAction } from "./actions";
+import { notifyActionResult } from "@/components/feedback/notify";
+import { givenName } from "@/features/client-portal/model";
+import { loadOverviewAction, undoAdvanceAction } from "./actions";
 import { latestByCandidate } from "./compose";
 import type { Overview, Submission } from "./model";
 
 const REFRESH_MS = 60_000;
+/** The step that carries out an answer runs every 5 s; asking a little later finds it done. */
+const AFTER_EFFECT_MS = 8_000;
 
 /** Who was sent to the client and what came back, for the whole board; and which cards are being chosen to send. */
 function useSubmissionsState(vacancyId: string) {
@@ -14,6 +18,9 @@ function useSubmissionsState(vacancyId: string) {
   const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<string[]>([]);
   const [composing, setComposing] = useState<string[] | null>(null);
+  const [undoing, setUndoing] = useState<string | null>(null);
+  /** Grows when a candidate changed stage from here, so that the board reads itself again. */
+  const [moves, setMoves] = useState(0);
   const live = useRef(true);
   const reading = useRef(false);
   const refresh = useCallback(async () => {
@@ -36,10 +43,33 @@ function useSubmissionsState(vacancyId: string) {
     document.addEventListener("visibilitychange", onVisible);
     return () => { live.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [refresh]);
+  // An approval moves its candidate when its ten minutes end: look then, not up to a minute later.
+  const due = overview?.items.filter(item => item.outcome === null && item.effective_at !== null && item.status !== "withdrawn").map(item => new Date(item.effective_at as string).getTime()).sort((a, b) => a - b)[0];
+  useEffect(() => {
+    if (due === undefined) return;
+    const timer = setTimeout(() => void refresh(), Math.max(due - Date.now(), 0) + AFTER_EFFECT_MS);
+    return () => clearTimeout(timer);
+  }, [due, refresh]);
   const latest = useMemo(() => latestByCandidate(overview?.items ?? []), [overview]);
   const adopt = useCallback((next: Submission) => setOverview(old => old && { ...old, items: old.items.map(item => item.id === next.id ? next : item) }), []);
+  const undo = async (submission: Submission) => {
+    setUndoing(submission.id);
+    const result = await undoAdvanceAction(vacancyId, submission.id);
+    if (!live.current) return;
+    setUndoing(null);
+    const name = givenName(submission.candidate_name);
+    if (result.ok) {
+      adopt(result.data);
+      setMoves(value => value + 1);
+      return notifyActionResult({ key: "client-undo", type: "success", title: `${name} regresó`, description: "La respuesta del cliente se conserva. Solo cambió su etapa." });
+    }
+    void refresh();
+    setMoves(value => value + 1);
+    if (result.code === "undo_not_possible") return notifyActionResult({ key: "client-undo", type: "info", title: "Ya no se puede deshacer", description: `Alguien movió a ${name} después. Muévelo desde el tablero.` });
+    notifyActionResult({ key: "client-undo", type: "error", title: "No se deshizo", description: "Actualizamos el tablero. Revisa dónde quedó antes de volver a intentar.", reference: { ...result.reference, at: new Date().toISOString() } });
+  };
   return {
-    overview, failed, latest, refresh, adopt, selecting, selection, composing,
+    undo, undoing, moves, overview, failed, latest, refresh, adopt, selecting, selection, composing,
     enabled: Boolean(overview?.sending_enabled),
     startSelection: () => setSelecting(true),
     cancelSelection: () => { setSelecting(false); setSelection([]); },

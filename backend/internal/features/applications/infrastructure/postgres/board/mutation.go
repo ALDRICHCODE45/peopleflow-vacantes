@@ -44,6 +44,27 @@ func (s *Store) Mutate(ctx context.Context, company, actor, process uuid.UUID, f
 	return tx.Commit(ctx)
 }
 
+// MutateAsSystem is Mutate for what the system does on its own: the same locks in the same order, and no person to
+// authorize. A finished process is handed to fn as finished instead of refused, so that the caller can record why
+// nothing moved.
+func (s *Store) MutateAsSystem(ctx context.Context, company, process uuid.UUID, fn func(ctx context.Context, m *Mutation, finished bool) error) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	pipeline, err := s.vacancy.LoadSystem(ctx, tx, company, process)
+	tx, pipeline, err = lockProcess(ctx, tx, company, process, pipeline, err)
+	tx, pipeline, finished, err := s.processState(ctx, tx, process, pipeline, err)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := fn(ctx, &Mutation{store: s, tx: tx, pipeline: pipeline, company: company, actor: system, process: process}, finished != nil); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 func (m *Mutation) Tx() pgx.Tx { return m.tx }
 
 func (m *Mutation) Pipeline() app.Pipeline { return m.pipeline }

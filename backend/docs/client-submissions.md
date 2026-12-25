@@ -40,7 +40,16 @@ only on a submission that is not withdrawn. Oldest first. The author name comes 
 
 Audit events: `SubmissionWithdrawn` and `SubmissionMessageSent` carry IDs and enums only, never text.
 
+## When an answer takes effect
+
+`Effects` (`infrastructure/postgres/effects.go`) runs every 5 s in every instance, started in `cmd/api/main.go`. Ten minutes after an
+answer it writes `outcome` and, for an approval, moves the candidate one stage through `board.Store.MutateAsSystem`: the ordinary
+move, with the system as its author. It never hires. `POST …/submissions/{sid}/undo-advance` takes the candidate back while that
+move is the last thing in their history; otherwise `409 undo_not_possible`. The client's answer and a completed delivery stay.
+
+Metrics by recruiter count moves made by people, so an advance by approval counts for the vacancy and for nobody in particular.
+
 ## Tests
 
-`make test PKG='./internal/features/submissions/...'`, and `TestSubmissionsSend*` / `TestSubmissions*`
+`make test PKG='./internal/features/submissions/...'`, and `TestSubmissions*` / `TestClientAnswers*`
 in `cmd/api` with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.

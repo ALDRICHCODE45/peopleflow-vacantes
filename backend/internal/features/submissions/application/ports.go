@@ -24,6 +24,7 @@ var (
 	ErrNotPublished        = errors.New("vacancy has no process")
 	ErrWithdrawNotAllowed  = errors.New("submission cannot be withdrawn")
 	ErrSubmissionWithdrawn = errors.New("submission is withdrawn")
+	ErrUndoNotPossible     = errors.New("something happened after the advance")
 )
 
 // ProcessFinished carries the vacancy's own lifecycle view, as the board does.
@@ -113,6 +114,12 @@ type Board interface {
 	Read(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error
 }
 
+// Automation opens a vacancy for what the system does on its own, with the board's locks and no person to authorize.
+// A finished process is reported to fn, which must not move anybody in it.
+type Automation interface {
+	AsSystem(ctx context.Context, company, vacancy uuid.UUID, fn func(ctx context.Context, v Vacancy, finished bool) error) error
+}
+
 type Sent struct {
 	ID              uuid.UUID `json:"id"`
 	ParticipationID uuid.UUID `json:"participation_id"`
@@ -144,6 +151,7 @@ type Desk interface {
 	List(ctx context.Context, company, actor, vacancy uuid.UUID) (Overview, error)
 	Detail(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
 	Withdraw(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
+	UndoAdvance(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
 	Messages(ctx context.Context, company, actor, vacancy, submission uuid.UUID) ([]Message, error)
 	SendMessage(ctx context.Context, company, actor, vacancy, submission uuid.UUID, body string) (Message, error)
 }

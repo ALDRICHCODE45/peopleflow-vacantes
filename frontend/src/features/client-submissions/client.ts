@@ -45,6 +45,7 @@ export const sendBatch = async (token: string, vacancy: string, body: unknown): 
 };
 const one = (vacancy: string, submission: string) => `job-drafts/${vacancy}/submissions/${submission}`;
 export const withdraw = (token: string, vacancy: string, submission: string) => call(token, `${one(vacancy, submission)}/withdraw`, [vacancy, submission], submissionSchema, { status: 200 });
+export const undoAdvance = (token: string, vacancy: string, submission: string) => call(token, `${one(vacancy, submission)}/undo-advance`, [vacancy, submission], submissionSchema, { status: 200 });
 export const getMessages = async (token: string, vacancy: string, submission: string): Promise<Result<Message[]>> => {
   const result = await call(token, `${one(vacancy, submission)}/messages`, [vacancy, submission], messageListSchema);
   return result.ok ? { ok: true, data: result.data.items } : result;

@@ -36,6 +36,10 @@ func (m movementContext) Screening(fields []byte) (app.Screening, error) {
 	return (testVacancyRules{}).Screening(fields)
 }
 
+func (m movementContext) LoadSystem(ctx context.Context, tx pgx.Tx, company, id uuid.UUID) (board.Pipeline, error) {
+	return board.Pipeline{}, errors.New("not used by these tests")
+}
+
 func (m movementContext) Load(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID) (board.Pipeline, error) {
 	c, required, err := m.s.MovementContext(ctx, tx, company, actor, id)
 	for _, pair := range [][2]error{{drafts.ErrTeamAccessEnded, board.ErrTeamAccessEnded}, {drafts.ErrNotFound, board.ErrNotFound}, {drafts.ErrUnauthenticated, board.ErrUnauthenticated}, {drafts.ErrForbidden, board.ErrForbidden}, {drafts.ErrCompanyInactive, board.ErrCompanyInactive}, {drafts.ErrCompanyNotActive, board.ErrCompanyNotActive}} {
@@ -211,11 +215,11 @@ func TestMovementBoardMovesHistoryCoverageAndRetention(t *testing.T) {
 	}
 	for i, h := range history.Items {
 		if i == 0 {
-			if h.Kind != "intake" || h.FromStageID != nil || h.Actor.Kind != "candidate" || h.Actor.ID != m.actor || h.Hire || h.Departure {
+			if h.Kind != "intake" || h.FromStageID != nil || h.Actor.Kind != "candidate" || *h.Actor.ID != m.actor || h.Hire || h.Departure {
 				t.Fatal(h)
 			}
 		} else {
-			if h.Kind != "move" || h.FromStageID == nil || h.Actor.Kind != "recruiter" || h.Actor.ID != m.recruiter {
+			if h.Kind != "move" || h.FromStageID == nil || h.Actor.Kind != "recruiter" || *h.Actor.ID != m.recruiter {
 				t.Fatal(h)
 			}
 		}

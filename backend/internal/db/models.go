@@ -649,7 +649,7 @@ type ParticipationStageHistory struct {
 	ID               uuid.UUID          `json:"id"`
 	ParticipationID  uuid.UUID          `json:"participation_id"`
 	StageID          uuid.UUID          `json:"stage_id"`
-	ActorID          uuid.UUID          `json:"actor_id"`
+	ActorID          pgtype.UUID        `json:"actor_id"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	FromStageID      pgtype.UUID        `json:"from_stage_id"`
 	Hire             bool               `json:"hire"`

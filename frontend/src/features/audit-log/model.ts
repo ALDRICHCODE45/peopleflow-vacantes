@@ -148,6 +148,8 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["SubmissionMessageSent", "clients", "Escribió un mensaje sobre un envío"],
   ["SubmissionDecided", "clients", "Respondió sobre un candidato"],
   ["SubmissionDecisionChanged", "clients", "Cambió su respuesta sobre un candidato"],
+  ["SubmissionAdvanced", "clients", "Un candidato avanzó porque el cliente lo aprobó"],
+  ["SubmissionAdvanceUndone", "clients", "Deshizo el avance de un candidato aprobado"],
   ["ClientAccessLinkCreated", "clients", "Se creó un enlace para un cliente"],
   ["ClientSessionCreated", "clients", "Un cliente entró al portal"],
   ["AuditLogExported", "audit", "Exportó la auditoría"],

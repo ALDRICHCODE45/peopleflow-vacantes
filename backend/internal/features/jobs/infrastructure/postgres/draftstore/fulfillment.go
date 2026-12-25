@@ -191,7 +191,12 @@ func (s *Store) recordFulfillment(ctx context.Context, tx pgx.Tx, id, actor uuid
 	if err != nil {
 		return false, err
 	}
-	err = s.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventVacancyDeliveryFulfilled, EntityType: "vacancy_process", EntityID: id, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "snapshot": string(raw)}})
+	// A client's approval can complete a delivery: then nobody of the company did it (client-approval-v1 §4).
+	actorType, actorID := audit.ActorTypeUser, &actor
+	if actor == uuid.Nil {
+		actorType, actorID = audit.ActorTypeSystem, nil
+	}
+	err = s.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.New(), ActorType: actorType, ActorID: actorID, EventType: audit.EventVacancyDeliveryFulfilled, EntityType: "vacancy_process", EntityID: id, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "snapshot": string(raw)}})
 	return true, err
 }
 func (s *Store) deliveryStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID) (fulfillment.Status, error) {
