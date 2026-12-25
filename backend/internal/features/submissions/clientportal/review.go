@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"time"
 
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
@@ -222,7 +223,8 @@ func (s *Store) Open(ctx context.Context, who Session, batch uuid.UUID) (Batch, 
 		return Batch{}, nil, fmt.Errorf("list portal submissions: %w", err)
 	}
 	if _, err := s.pool.Exec(ctx, `UPDATE client_batch_recipients SET first_viewed_at=clock_timestamp() WHERE batch_id=$1 AND contact_id=$2 AND first_viewed_at IS NULL`, batch, who.ContactID); err != nil {
-		return Batch{}, nil, fmt.Errorf("record portal view: %w", err)
+		// Already read: the client gets it, and the next visit records the view.
+		slog.Error("portal view not recorded", "error", err)
 	}
 	return group, items, nil
 }

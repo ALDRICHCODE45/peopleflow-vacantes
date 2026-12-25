@@ -97,8 +97,11 @@ func use[T any](h *Handler, w http.ResponseWriter, r *http.Request, token string
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeLinkUnavailable))
 	case err != nil:
 		// Never 401 here: the Next server would throw away a good session because the database hiccuped.
+		// Nor does it count: a bad minute of ours must not lock out a good token for ten.
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
+		return none, false
 	}
+	// A link that is real but no longer usable counts too.
 	if hash, ok := hashToken(token); ok {
 		h.limit.known.Admit(hex.EncodeToString(hash))
 	}

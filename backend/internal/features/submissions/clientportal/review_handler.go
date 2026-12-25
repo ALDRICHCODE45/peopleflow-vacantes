@@ -182,5 +182,8 @@ func (h *Handler) cv(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Length", strconv.FormatInt(cv.Size, 10))
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, cv.Reader)
+	if _, err := io.Copy(w, cv.Reader); err != nil && r.Context().Err() == nil {
+		// Too late for another status: the browser sees that it is shorter than announced.
+		slog.Error("client portal CV interrupted", "error", err)
+	}
 }

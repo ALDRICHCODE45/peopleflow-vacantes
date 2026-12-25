@@ -107,5 +107,8 @@ func (e *Effects) notify(ctx context.Context, batch uuid.UUID) (bool, error) {
 	if err := e.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeSystem, EventType: audit.EventSubmissionAnswersNotified, EntityType: audit.EntityClientBatch, EntityID: batch, CompanyID: &company, VacancyID: &vacancy, Metadata: metadata}); err != nil {
 		return false, fmt.Errorf("audit notice: %w", err)
 	}
-	return true, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit notice: %w", err)
+	}
+	return true, nil
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"time"
 
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
@@ -53,8 +54,9 @@ func (e *Effects) round(ctx context.Context) {
 	for _, step := range []func(context.Context) (int, error){e.Tick, e.Notify} {
 		func() {
 			defer func() {
+				// What it panicked with may quote a person: the place is enough.
 				if recover() != nil {
-					slog.Error("client answers step failed", "cause", "panic")
+					slog.Error("client answers step failed", "cause", "panic", "stack", string(debug.Stack()))
 				}
 			}()
 			if _, err := step(ctx); err != nil && ctx.Err() == nil {

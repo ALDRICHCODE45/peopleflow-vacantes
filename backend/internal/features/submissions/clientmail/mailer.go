@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"time"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
@@ -62,7 +63,8 @@ func (m *Mailer) round(ctx context.Context) {
 	step := func(name string, do func(context.Context) error) {
 		defer func() {
 			if recover() != nil {
-				slog.Error("client emails step failed", "step", name, "cause", "panic")
+				// What it panicked with may quote a person: the place is enough.
+				slog.Error("client emails step failed", "step", name, "cause", "panic", "stack", string(debug.Stack()))
 			}
 		}()
 		if err := do(ctx); err != nil && ctx.Err() == nil {
