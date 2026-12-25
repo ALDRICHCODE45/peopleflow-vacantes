@@ -159,6 +159,12 @@ type layoutData struct {
 	// Code (one-time code block) and Note (muted line under it) are used
 	// only by account emails (account.go); empty → the blocks are omitted.
 	Code, Note string
+
+	// Used only by the emails to a client (client.go). LogoURL empty omits
+	// the PeopleFlow logo: those emails are the agency's.
+	Preheader, QuoteText, QuoteBy string
+	Quote                         htmltemplate.HTML
+	After                         []string
 }
 
 // Render builds the Message of a delivery: template by type and group form,
