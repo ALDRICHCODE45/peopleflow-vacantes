@@ -201,6 +201,8 @@ type Recipient struct {
 	ContactID     uuid.UUID  `json:"contact_id"`
 	FullName      string     `json:"full_name"`
 	FirstViewedAt *time.Time `json:"first_viewed_at"`
+	// Undelivered: the invitation bounced or could not be sent, and they have not come in any other way.
+	Undelivered bool `json:"undelivered"`
 }
 
 // SubmissionDetail adds the full data to SubmissionItem.

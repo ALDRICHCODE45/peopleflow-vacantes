@@ -71,6 +71,7 @@ import (
 	publicjobsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/publicjobs"
 	savedjobsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/savedjobs"
 	notifcapture "github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/capture"
+	notificationssender "github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/sender"
 	notificationsunsubscribe "github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/unsubscribe"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/clientportal"
 	runtimeconfig "github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/config"
@@ -255,7 +256,9 @@ func run() error {
 	// notifications-v2 D12 / L13: the email sender is composed before any background loop starts, so a non-off mailer that
 	// cannot be fully composed (unsubscribe signer, renderer settings, the SES client) refuses startup; nil with the mailer
 	// off (D13).
-	notificationSender, err := newNotificationSender(ctx, pool, notificationsEmail, notificationUnsubscribeSigner, slog.Default())
+	// The provider limits the account, not each kind of email: one pace for all of them.
+	emailPace := notificationssender.NewBucket(notificationsEmail.MaxPerSecond, nil, nil)
+	notificationSender, err := newNotificationSender(ctx, pool, notificationsEmail, notificationUnsubscribeSigner, emailPace, slog.Default())
 	if err != nil {
 		slog.Error("notifications email sender configuration invalid", "reason", err.Error())
 		return staticFailure(startupClassConfig, "notifications email sender configuration invalid", err)
@@ -281,6 +284,11 @@ func run() error {
 	// notifications-v1 D1: the capture decorator writes the notification_events
 	// row in the same tx as every notifiable audit event (fail-closed).
 	auditRepo := notifcapture.New(auditpostgres.NewAuditEventRepository())
+	clientMailer, err := newClientMailer(ctx, pool, notificationsEmail, emailPace, auditRepo, slog.Default())
+	if err != nil {
+		slog.Error("client emails configuration invalid", "reason", err.Error())
+		return staticFailure(startupClassConfig, "client emails configuration invalid", err)
+	}
 	// embedded-auth-v1 D8: one configured provider (userinfo | cognito_getuser
 	// | none) shared by the candidate and employer onboardings.
 	identityProvider := newIdentityProvider(identityConfig, slog.Default())
@@ -439,6 +447,8 @@ func run() error {
 	// waited for, on shutdown before the pool is closed.
 	stopClientAnswers := startNotificationFanOut(ctx, newClientAnswers(pool, boardStore, auditRepo))
 	defer stopClientAnswers()
+	stopClientMailer := startNotificationFanOut(ctx, clientMailer)
+	defer stopClientMailer()
 	movementHandler := movementhttp.NewHandler(boardStore).WithManualCVPorts(manualCVInspector{}, manualStorage)
 	candidatePoolHandler := poolhttp.NewHandler(poolapp.NewService(poolpostgres.NewStore(pool, auditRepo, poolStageNames).WithStorage(movementStorage))).WithManualCVPorts(manualCVInspector{}, manualStorage)
 	draftHandler := jobshttp.NewDraftHandler(draftStore)

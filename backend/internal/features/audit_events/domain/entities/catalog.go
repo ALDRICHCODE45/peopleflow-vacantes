@@ -145,19 +145,20 @@ const (
 	EventEmployerAccountCreated = "EmployerAccountCreated"
 
 	// Clients (client-approval-v1 §10).
-	EventClientCreated             = "ClientCreated"
-	EventClientContactCreated      = "ClientContactCreated"
-	EventClientContactUpdated      = "ClientContactUpdated"
-	EventClientContactDisabled     = "ClientContactDisabled"
-	EventSubmissionSent            = "SubmissionSent"
-	EventSubmissionWithdrawn       = "SubmissionWithdrawn"
-	EventSubmissionMessageSent     = "SubmissionMessageSent"
-	EventSubmissionDecided         = "SubmissionDecided"
-	EventSubmissionDecisionChanged = "SubmissionDecisionChanged"
-	EventSubmissionAdvanced        = "SubmissionAdvanced"
-	EventSubmissionAdvanceUndone   = "SubmissionAdvanceUndone"
-	EventClientAccessLinkCreated   = "ClientAccessLinkCreated"
-	EventClientSessionCreated      = "ClientSessionCreated"
+	EventClientCreated              = "ClientCreated"
+	EventClientContactCreated       = "ClientContactCreated"
+	EventClientContactUpdated       = "ClientContactUpdated"
+	EventClientContactDisabled      = "ClientContactDisabled"
+	EventSubmissionSent             = "SubmissionSent"
+	EventSubmissionWithdrawn        = "SubmissionWithdrawn"
+	EventSubmissionMessageSent      = "SubmissionMessageSent"
+	EventSubmissionDecided          = "SubmissionDecided"
+	EventSubmissionDecisionChanged  = "SubmissionDecisionChanged"
+	EventSubmissionAdvanced         = "SubmissionAdvanced"
+	EventSubmissionAdvanceUndone    = "SubmissionAdvanceUndone"
+	EventClientAccessLinkCreated    = "ClientAccessLinkCreated"
+	EventClientSessionCreated       = "ClientSessionCreated"
+	EventClientReminderUnsubscribed = "ClientReminderUnsubscribed"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -296,6 +297,7 @@ var catalog = []EventSpec{
 	spec(EventSubmissionAdvanceUndone, CategoryClients, "from_stage_id", "participation_id", "submission_id", "to_stage_id"),
 	spec(EventClientAccessLinkCreated, CategoryClients, "contact_id", "purpose"),
 	spec(EventClientSessionCreated, CategoryClients, "contact_id"),
+	spec(EventClientReminderUnsubscribed, CategoryClients, "contact_id"),
 
 	// audit
 	spec(EventAuditLogExported, CategoryAudit, "filters", "row_count"),

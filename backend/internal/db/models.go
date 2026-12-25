@@ -167,6 +167,23 @@ type ClientContact struct {
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 }
 
+type ClientEmailDelivery struct {
+	ID                uuid.UUID          `json:"id"`
+	CompanyID         uuid.UUID          `json:"company_id"`
+	BatchID           uuid.UUID          `json:"batch_id"`
+	ContactID         uuid.UUID          `json:"contact_id"`
+	Kind              string             `json:"kind"`
+	DedupeKey         string             `json:"dedupe_key"`
+	Status            string             `json:"status"`
+	SkipReason        pgtype.Text        `json:"skip_reason"`
+	DueAt             pgtype.Timestamptz `json:"due_at"`
+	LeaseUntil        pgtype.Timestamptz `json:"lease_until"`
+	Attempts          int32              `json:"attempts"`
+	ProviderMessageID pgtype.Text        `json:"provider_message_id"`
+	SentAt            pgtype.Timestamptz `json:"sent_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
 type ClientPortalSession struct {
 	ID           uuid.UUID          `json:"id"`
 	ContactID    uuid.UUID          `json:"contact_id"`

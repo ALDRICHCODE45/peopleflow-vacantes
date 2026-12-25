@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/application"
 	"github.com/google/uuid"
@@ -29,7 +30,9 @@ const itemSQL = `SELECT cs.id,cs.participation_id,cs.batch_id,cs.status,cs.discl
  JOIN users u ON u.id=b.sent_by
  LEFT JOIN client_contacts decider ON decider.id=cs.decided_by_contact
  CROSS JOIN LATERAL (SELECT min(r.first_viewed_at) AS first_viewed_at,
-  COALESCE(jsonb_agg(jsonb_build_object('contact_id',c.id,'full_name',c.full_name,'first_viewed_at',r.first_viewed_at) ORDER BY c.full_name,c.id),'[]'::jsonb) AS list
+  COALESCE(jsonb_agg(jsonb_build_object('contact_id',c.id,'full_name',c.full_name,'first_viewed_at',r.first_viewed_at,'undelivered',r.first_viewed_at IS NULL AND (
+    EXISTS(SELECT 1 FROM client_email_deliveries e WHERE e.batch_id=r.batch_id AND e.contact_id=r.contact_id AND e.kind='invitation' AND (e.status='failed' OR e.skip_reason='suppressed'))
+    OR EXISTS(SELECT 1 FROM email_suppressions x WHERE x.address=c.email_normalized))) ORDER BY c.full_name,c.id),'[]'::jsonb) AS list
   FROM client_batch_recipients r JOIN client_contacts c ON c.id=r.contact_id WHERE r.batch_id=b.id) recipients
  WHERE cs.company_id=$1 AND cs.vacancy_id=$2 `
 
@@ -198,6 +201,9 @@ func (s *Store) SendMessage(ctx context.Context, company, actor, vacancy, submis
 			return fmt.Errorf("insert message: %w", err)
 		}
 		out.CreatedAt = out.CreatedAt.UTC()
+		if err := db.New(tx).EnqueueClientReply(ctx, db.EnqueueClientReplyParams{MessageID: out.ID, SubmissionID: submission}); err != nil {
+			return fmt.Errorf("queue reply email: %w", err)
+		}
 		return s.record(ctx, tx, company, actor, vacancy, submission, audit.EventSubmissionMessageSent, map[string]any{"submission_id": submission.String(), "author_kind": out.AuthorKind})
 	})
 	return out, err

@@ -45,12 +45,13 @@ type senderRunner interface {
 // newNotificationSender composes the email sender (notifications-v2 D12,
 // §Sender): the mailer adapter, the renderer over the configured sender,
 // frontend origin and one-click URL with the unsubscribe signer as its
-// TokenSigner, and the per-instance throttle, in a 5-s loop. Mailer off →
+// TokenSigner, and the per-instance throttle shared with every other email of
+// the instance, in a 5-s loop. Mailer off →
 // nil (no sender, D13). A non-off mailer that cannot be fully composed — no
 // signer, settings the renderer refuses, an unknown mailer — is a startup
 // error (L13): never a silently idle queue. The pool is only used once the
 // loop runs; ctx only bounds loading the SES client configuration.
-func newNotificationSender(ctx context.Context, pool *pgxpool.Pool, cfg runtimeconfig.NotificationsEmailConfig, signer *unsubscribe.Signer, logger *slog.Logger) (senderRunner, error) {
+func newNotificationSender(ctx context.Context, pool *pgxpool.Pool, cfg runtimeconfig.NotificationsEmailConfig, signer *unsubscribe.Signer, pace sender.Throttle, logger *slog.Logger) (senderRunner, error) {
 	if !cfg.Enabled() {
 		if cfg.Mailer != "" && cfg.Mailer != runtimeconfig.MailerOff {
 			return nil, errors.New("notifications email sender: unknown mailer")
@@ -71,7 +72,7 @@ func newNotificationSender(ctx context.Context, pool *pgxpool.Pool, cfg runtimec
 	if err != nil {
 		return nil, err
 	}
-	s := sender.New(pool, renderer, mailer, sender.NewBucket(cfg.MaxPerSecond, nil, nil), logger)
+	s := sender.New(pool, renderer, mailer, pace, logger)
 	return sender.NewLoop(s, logger), nil
 }
 

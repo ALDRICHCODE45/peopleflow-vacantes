@@ -12,6 +12,8 @@ import (
 )
 
 type Querier interface {
+	// One statement, no transaction left open. The lease keeps other instances away and lets only its holder finish.
+	ClaimClientEmail(ctx context.Context, arg ClaimClientEmailParams) (ClaimClientEmailRow, error)
 	// Sender claim (notifications-v2 D12, §Sender step 1), one autocommit
 	// statement: the oldest due delivery — pending past its window, retry past its
 	// backoff, or sending with an expired lease (crashed or stale sender) — locked
@@ -175,11 +177,27 @@ type Querier interface {
 	DeleteExpiredNotifications(ctx context.Context, batchSize int32) (int64, error)
 	// Returns the client_id when the row was actually disabled (not already disabled).
 	DisableClientContact(ctx context.Context, arg DisableClientContactParams) (uuid.UUID, error)
+	// Emails to the people of a client (client-approval-v1 §8).
+	// One per recipient, in the transaction of the send.
+	EnqueueClientInvitations(ctx context.Context, batchID uuid.UUID) error
+	// The email and its count go together; a second instance finds the key taken and counts nothing.
+	EnqueueClientReminder(ctx context.Context, arg EnqueueClientReminderParams) (int64, error)
+	// The same for a typed address: for each contact with it, the newest group that still shows somebody.
+	EnqueueClientRenewalByEmail(ctx context.Context, email string) error
+	// A new link for whoever holds an old one: at most one email every two minutes. Asked again after the last one left, it
+	// waits for its turn instead of being lost, because the page says that it is on its way.
+	EnqueueClientRenewalByLink(ctx context.Context, tokenSha256 []byte) error
+	// To whoever wrote in the conversation, or to everybody when the recruiter wrote first. It waits a minute so that
+	// several messages in a row make one email.
+	EnqueueClientReply(ctx context.Context, arg EnqueueClientReplyParams) error
+	// A sender that died on the last attempt left nobody to close it.
+	FailExhaustedClientEmails(ctx context.Context, maxAttempts int32) (int64, error)
 	// Attempt cap on lease reclaim (L20): a delivery left 'sending' by a crashed
 	// or stuck sender whose lease expired after its last allowed attempt is
 	// failed (transient, lease cleared) without another send. Live leases are
 	// left to their sender.
 	FailExhaustedNotificationEmailDeliveries(ctx context.Context, maxAttempts int32) (int64, error)
+	FinishClientEmail(ctx context.Context, arg FinishClientEmailParams) (int64, error)
 	// Sender finalize: a permanent failure (ErrPermanent, or a delivery that can
 	// never render) fails at once, no retry; fenced.
 	FinishNotificationEmailDeliveryFailed(ctx context.Context, arg FinishNotificationEmailDeliveryFailedParams) (int64, error)
@@ -210,6 +228,8 @@ type Querier interface {
 	GetClientContact(ctx context.Context, arg GetClientContactParams) (GetClientContactRow, error)
 	// Returns a contact only if it belongs to the given client AND company.
 	GetClientContactForClient(ctx context.Context, arg GetClientContactForClientParams) (GetClientContactForClientRow, error)
+	// Everything an email says, as it is now. Names of candidates are never read here.
+	GetClientLetter(ctx context.Context, arg GetClientLetterParams) (GetClientLetterRow, error)
 	GetCompanyByID(ctx context.Context, id uuid.UUID) (Company, error)
 	GetCompanyPublishedSiteSlug(ctx context.Context, companyID uuid.UUID) (pgtype.Text, error)
 	// Public detail endpoint. Same visibility rule as SearchJobs (published,
@@ -406,6 +426,8 @@ type Querier interface {
 	ListChainReplacedCredits(ctx context.Context, arg ListChainReplacedCreditsParams) ([]VacancyReplacementCredit, error)
 	// Lists contacts of a client, ordered by creation time.
 	ListClientContacts(ctx context.Context, arg ListClientContactsParams) ([]ListClientContactsRow, error)
+	// Everybody who may still be reminded; the days are the caller's rule.
+	ListClientReminders(ctx context.Context) ([]ListClientRemindersRow, error)
 	// Lists all requesters of a company with their active contact count.
 	// Includes requesters that have no clients row yet (count = 0).
 	// Keyset pagination on (name_key COLLATE "C", id).
@@ -555,6 +577,9 @@ type Querier interface {
 	// D3: the discard's candidate message is never copied; capture records only
 	// whether it exists, read in the same tx after the discard UPDATE.
 	ParticipationHasCandidateMessage(ctx context.Context, id uuid.UUID) (bool, error)
+	PurgeClientEmails(ctx context.Context, rowsLimit int32) (int64, error)
+	PurgeClientLinks(ctx context.Context, rowsLimit int32) (int64, error)
+	PurgeClientSessions(ctx context.Context, rowsLimit int32) (int64, error)
 	// One failed attempt, in its own tx after the processing tx rolled back; at
 	// max_attempts the event is given up (failed, processed). Otherwise the next
 	// attempt waits retry_base_ms·2^(attempts-1) after this n-th failure, capped
@@ -571,6 +596,7 @@ type Querier interface {
 	// or cleared); a due-soon item when an overdue item exists for the same
 	// recipient, job and date.
 	ResolveStaleScheduledNotifications(ctx context.Context) (int64, error)
+	RetryClientEmail(ctx context.Context, arg RetryClientEmailParams) (int64, error)
 	// Sender finalize: a transient failure. After the n-th attempt (counted by the
 	// claim) the next one waits retry_base_ms·2^(n-1), capped at retry_cap_ms; at
 	// max_attempts the delivery fails (error_class transient). Fenced; no row =
@@ -700,6 +726,8 @@ type Querier interface {
 	// The replay check: the membership the invitation created still exists with
 	// the role the invitation granted.
 	StakeholderMembershipExists(ctx context.Context, arg StakeholderMembershipExistsParams) (bool, error)
+	// By any link of the contact, also a used or expired one: it came from their own inbox. stopped says whether it changed.
+	StopClientReminders(ctx context.Context, tokenSha256 []byte) (StopClientRemindersRow, error)
 	// The idle deadline never passes the absolute one.
 	TouchPortalSession(ctx context.Context, arg TouchPortalSessionParams) error
 	// Recruiter transition with the same-company invariant + the lost-race

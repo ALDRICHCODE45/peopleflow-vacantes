@@ -408,8 +408,9 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `SubmissionAdvanceUndone` | clients | Deshizo el avance de un candidato aprobado |
 | `ClientAccessLinkCreated` | clients | Se creó un enlace para un cliente |
 | `ClientSessionCreated` | clients | Un cliente entró al portal |
+| `ClientReminderUnsubscribed` | clients | Un cliente dejó de recibir recordatorios |
 
-The annex lists every catalog type (89) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (90) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 
