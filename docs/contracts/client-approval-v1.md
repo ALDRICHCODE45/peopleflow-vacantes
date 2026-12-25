@@ -490,7 +490,7 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 
 | Method | Path | Auth | Effect |
 |--------|------|------|--------|
-| GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token, disabled contact, inactive company or a batch with nothing left to show: the same `404`. |
+| GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", batch_id, contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token, disabled contact, inactive company or a batch with nothing left to show: the same `404`. |
 | POST | `/v2/portal/entry` | link token | Consume the link and create a session: `201 {session_token, expires_at, batch_id}`. `409 link_unavailable` when it was used, expired or revoked. |
 | POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
 | GET | `/v2/portal/batches` | session | `200 {items: [Batch]}`, newest first: `{id, vacancy_title, recruiter_name, message, sent_at, due_at, total, answered, availability_days, client_note}`. A batch with everything withdrawn is not listed. |

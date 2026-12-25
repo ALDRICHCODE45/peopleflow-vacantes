@@ -29,13 +29,14 @@ func NewStore(pool *pgxpool.Pool, events auditport.AuditEventRepository, files S
 
 // Entry is the screen before entering. It names nobody but the reader and the recruiter.
 type Entry struct {
-	State            string `json:"state"`
-	ContactFirstName string `json:"contact_first_name"`
-	RecruiterName    string `json:"recruiter_name"`
-	AgencyName       string `json:"agency_name"`
-	VacancyTitle     string `json:"vacancy_title"`
-	Count            int64  `json:"count"`
-	MaskedEmail      string `json:"masked_email"`
+	State            string    `json:"state"`
+	BatchID          uuid.UUID `json:"batch_id"`
+	ContactFirstName string    `json:"contact_first_name"`
+	RecruiterName    string    `json:"recruiter_name"`
+	AgencyName       string    `json:"agency_name"`
+	VacancyTitle     string    `json:"vacancy_title"`
+	Count            int64     `json:"count"`
+	MaskedEmail      string    `json:"masked_email"`
 }
 
 type NewSession struct {
@@ -65,7 +66,7 @@ func (s *Store) Entry(ctx context.Context, link string) (Entry, error) {
 		return Entry{}, fmt.Errorf("read portal link: %w", err)
 	}
 	first, _, _ := strings.Cut(row.ContactName, " ")
-	return Entry{State: row.State, ContactFirstName: first, RecruiterName: row.RecruiterName, AgencyName: row.AgencyName, VacancyTitle: row.VacancyTitle, Count: row.Count, MaskedEmail: maskEmail(row.ContactEmail)}, nil
+	return Entry{State: row.State, BatchID: row.BatchID, ContactFirstName: first, RecruiterName: row.RecruiterName, AgencyName: row.AgencyName, VacancyTitle: row.VacancyTitle, Count: row.Count, MaskedEmail: maskEmail(row.ContactEmail)}, nil
 }
 
 // Enter consumes the link and opens a session: both or neither. Two at once wait for each other and only one enters.

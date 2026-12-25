@@ -13,6 +13,7 @@ SELECT
     (CASE WHEN l.consumed_at IS NOT NULL THEN 'consumed'
           WHEN l.revoked_at IS NOT NULL OR l.expires_at <= clock_timestamp() THEN 'expired'
           ELSE 'valid' END)::text AS state,
+    l.batch_id,
     c.full_name AS contact_name,
     c.email     AS contact_email,
     co.name     AS agency_name,

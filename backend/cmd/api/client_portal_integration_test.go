@@ -120,7 +120,11 @@ func TestPortal_ReadingTheLinkNeverConsumesIt(t *testing.T) {
 			t.Fatalf("%d %s", r.status, r.body)
 		}
 		got := draftFlowObject(t, r.body)
+		if got["batch_id"] != w.batch {
+			t.Errorf("group %v", got["batch_id"])
+		}
 		delete(got, "agency_name")
+		delete(got, "batch_id")
 		editJSONEqual(t, got, map[string]any{"state": "valid", "contact_first_name": "Laura", "recruiter_name": "Draft Flow", "vacancy_title": "Backend Go", "count": float64(2), "masked_email": "l•••••@cliente.example"})
 		if strings.Contains(string(r.body), "candidate-private-sentinel") {
 			t.Fatal("the entry screen names a candidate")
