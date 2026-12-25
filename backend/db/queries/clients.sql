@@ -48,8 +48,10 @@ LEFT JOIN (
 WHERE r.id = @requester_id AND r.company_id = @company_id;
 
 -- name: ListClientContacts :many
--- Lists contacts of a client, ordered by creation time.
-SELECT id, client_id, full_name, email, phone, can_decide, disabled_at, created_at
+-- Lists contacts of a client, ordered by creation time, and what the agency should know before writing to them.
+SELECT id, client_id, full_name, email, phone, can_decide, disabled_at, created_at,
+    EXISTS (SELECT 1 FROM email_suppressions s WHERE s.address = email_normalized)::boolean AS email_bounced,
+    (reminder_unsubscribed_at IS NOT NULL)::boolean AS reminders_off
 FROM client_contacts
 WHERE client_id = @client_id AND company_id = @company_id
 ORDER BY created_at, id;

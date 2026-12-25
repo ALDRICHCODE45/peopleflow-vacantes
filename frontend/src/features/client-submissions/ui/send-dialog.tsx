@@ -23,11 +23,13 @@ import { givenName, listNames } from "@/features/client-portal/model";
 import { PersonAvatar } from "@/features/client-portal/ui/parts";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
-import { loadContactsAction, loadPreviewAction, sendBatchAction } from "../actions";
+import { loadContactsAction } from "@/features/clients/actions";
+import { loadPreviewAction, sendBatchAction } from "../actions";
 import { dueDate, effectiveTarget, newDraft, nextAfter, previewGroup, problems, REJECTED_TEXT, sendBody, stagePlan, suggestedMessage, type Draft, type Problem } from "../compose";
 import type { Contact, Known, Overview } from "../model";
 import { ContactsField } from "./contacts-field";
 import { ClientPreview, type Shown } from "./preview";
+import { reach } from "@/features/clients/reach";
 
 type Props = {
   vacancyId: string; title: string; board: Board; overview: Overview; items: Participation[]; criteria: readonly Criterion[]; marks: readonly Mark[];
@@ -81,7 +83,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
 
   const loadContacts = () => {
     setContactsFailed(false);
-    void loadContactsAction(client.id).then(result => {
+    void reach(loadContactsAction(client.id)).then(result => {
       if (!result.ok) return setContactsFailed(true);
       setContacts(result.data);
       // With one contact there is nothing to choose.
@@ -92,7 +94,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
   useEffect(() => {
     let live = true;
     loadContacts();
-    void loadPreviewAction(vacancyId, ids.split(",")).then(result => { if (live && result.ok) setKnown(result.data); });
+    void reach(loadPreviewAction(vacancyId, ids.split(","))).then(result => { if (live && result.ok) setKnown(result.data); });
     return () => { live = false; };
     // The dialog is mounted once per send.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,7 +128,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
     const body = sendBody(draft, overview, items, plan, message, criteria, marks);
     if (!body) return;
     setBusy(true); sending.current = true; setFailure(null);
-    const result = await sendBatchAction(vacancyId, body);
+    const result = await reach(sendBatchAction(vacancyId, body));
     setBusy(false); sending.current = false;
     // `batch_exists` is this same send, which had arrived before the text was edited: nothing else can own its id.
     if (result.ok || result.code === "batch_exists") {

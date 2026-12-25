@@ -28,6 +28,7 @@ import {
   useSidebar,
 } from "./ui/sidebar"
 import {
+  IconBuilding,
   IconBriefcase,
   IconChartBar,
   IconCirclePlusFilled,
@@ -71,6 +72,11 @@ const data = {
       title: "Equipo",
       url: "/empresa/equipo",
       icon: <IconUsersGroup />,
+    },
+    {
+      title: "Clientes",
+      url: "/empresa/clientes",
+      icon: <IconBuilding />,
     },
     {
       title: "Sitio de empleo",
@@ -174,10 +180,10 @@ const ACCOUNT_MENU = [
  * Audit M2 (design/ui-audit/README.md #7): until identity and the membership are known, the navigation is not painted
  * (an owner's «Métricas» and «Auditoría» used to appear after it, pushing nothing but growing the list). These rows
  * reserve its shape with the real row components, so each skeleton is exactly as tall as the row that replaces it:
- * «Nueva vacante» and three principal rows, then the owner's five organization rows, the longest list. A recruiter's
+ * «Nueva vacante» and three principal rows, then the owner's six organization rows, the longest list. A recruiter's
  * list is shorter: its spare skeleton rows at the end just go, and nothing above them moves.
  */
-const SKELETON_WIDTHS = { principal: ["w-28", "w-20", "w-16", "w-24"], organization: ["w-16", "w-24", "w-24", "w-16", "w-20"] } as const
+const SKELETON_WIDTHS = { principal: ["w-28", "w-20", "w-16", "w-24"], organization: ["w-16", "w-16", "w-24", "w-24", "w-16", "w-20"] } as const
 
 function SkeletonRow({ width }: { width: string }) {
   return (

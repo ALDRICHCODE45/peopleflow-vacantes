@@ -113,7 +113,9 @@ func (s *Store) ListContacts(ctx context.Context, companyID, clientID uuid.UUID)
 	}
 	contacts := make([]domain.Contact, 0, len(rows))
 	for _, r := range rows {
-		contacts = append(contacts, rowToContact(r))
+		contact := rowToContact(r)
+		contact.Delivery = &domain.Delivery{Bounced: r.EmailBounced, RemindersOff: r.RemindersOff}
+		contacts = append(contacts, contact)
 	}
 	return contacts, nil
 }

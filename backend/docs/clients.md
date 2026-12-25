@@ -33,6 +33,11 @@ Every route uses `requireRecruiter`: a stakeholder gets 403, also on reads, beca
 people outside the company. Each write checks again, inside its transaction, that the user is live, the company is
 active and the member is still an owner or a recruiter.
 
+The contact list also says `email_bounced` and `reminders_off`, so the agency knows whom to call.
+
+The screen is `/empresa/clientes` (`frontend/src/features/clients`). Its form is the same one that the send dialog uses. It has no
+«create client»: a client appears when a vacancy says who asked for it.
+
 ## Email rules
 
 - Validated on creation with the shared email value object. One plain address only: no display name, no second address.

@@ -391,6 +391,8 @@ The `clients` row is created lazily when the first contact is added. There is no
 | PUT | `…/clients/{id}/contacts/{cid}` | `{full_name, phone?, can_decide}` | `200 Contact` | owner, recruiter |
 | DELETE | `…/clients/{id}/contacts/{cid}` | — | `204` (soft: sets `disabled_at`) | owner, recruiter |
 
+The contact list, and only the list, also says `email_bounced` (the address is in `email_suppressions`) and `reminders_off`.
+
 Email is immutable after creation (create a new contact instead). Disabling cuts portal access at once (§6.4).
 
 ### 5.2 Submissions (send, withdraw, reply)

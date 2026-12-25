@@ -19,6 +19,7 @@ import { cannotSend, canUndo, outcomeText, recipientsText } from "../compose";
 import { stageName } from "./board-pieces";
 import { REASON_TEXT, type Message, type Submission } from "../model";
 import { useSubmissions } from "../state";
+import { reach } from "@/features/clients/reach";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -44,7 +45,7 @@ function Story({ vacancyId, submission, item, board, locked, children }: { vacan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const result = await loadMessagesAction(vacancyId, submission.id);
+    const result = await reach(loadMessagesAction(vacancyId, submission.id));
     if (result.ok) setMessages(result.data);
     setFailed(!result.ok);
   }, [vacancyId, submission.id]);
@@ -74,7 +75,7 @@ function Story({ vacancyId, submission, item, board, locked, children }: { vacan
 
   async function takeBack() {
     setBusy(true); setError(null);
-    const result = await withdrawAction(vacancyId, submission.id);
+    const result = await reach(withdrawAction(vacancyId, submission.id));
     setBusy(false);
     if (result.ok) {
       setConfirming(false);
@@ -111,7 +112,7 @@ function Reply({ vacancyId, submission, onSent }: { vacancyId: string; submissio
   async function send() {
     if (!text.trim()) return field.current?.focus();
     setBusy(true); setError(null);
-    const result = await sendMessageAction(vacancyId, submission.id, text.trim());
+    const result = await reach(sendMessageAction(vacancyId, submission.id, text.trim()));
     setBusy(false);
     if (!result.ok) return setError(result.code === "submission_withdrawn" ? "Este envío ya se retiró." : "No se envió. Tu mensaje sigue aquí: vuelve a intentar.");
     setText("");
