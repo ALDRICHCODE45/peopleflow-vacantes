@@ -18,7 +18,7 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 
 ## Tasks
 
-- [ ] T1 | S1-S9 | worker | contract `docs/contracts/client-approval-v1.md` and business rule changes
+- [x] T1 | S1-S9 | worker + parent | contract `docs/contracts/client-approval-v1.md` and business rule changes
 - [ ] T2 | S1,S9 | after T1 | clients and contacts: backend, then screen
 - [ ] T3 | S1,S2c,S3,S4 | after T2 | submissions: send, withdraw, stage on send, frozen disclosure, audit (risk 1, 2)
 - [ ] T4 | S1,S4 | after T2 | portal access: links, session, rate limits, revocation (risk 2)
@@ -35,3 +35,6 @@ Delivery strategy: ask-on-risk. The design and documents (branch `design/client-
 ## Log
 
 L1 — User approval of the design (2026-12-24), verbatim: «Sinceramente me gusta hermano, me gusta mucho, estoy consiente que en la version en la app todo estara pulido, con micro interacciones, etc.. lo que consideres que debe llevar una ux/ui con atencion a los detalles. pero mi visto bueno lo doy.» It answers the proposal «Si te convence, el próximo paso es escribir el contrato de la entrega 1 para empezar a construir».
+L2 — T1: contract written by a worker, reviewed twice by the parent. First version rejected with 31 corrections: approvals never advanced (compared with the stage before sending), no notice when the client answered only some, no notice for questions, message and recipients not stored, a legal basis that LFPDPPP does not list, rule IDs that collided with SUB-1..6. Second review fixed by the parent: the send body no longer carries candidate data, notices are their own step, entry screen data, `can_start` and salary typed by the recruiter.
+L3 — Decisions of the parent, told to the user: sending is all-or-nothing; links last 14 days; any recruiter manages contacts; the experience list is hidden in v1 because the data does not exist. For T6: the send form needs two optional fields per candidate, «Puede empezar» and «Sueldo que espera».
+L4 — Open for the user: approve the pdf.js dependency (needed by T5 only).
