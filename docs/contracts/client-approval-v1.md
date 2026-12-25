@@ -120,7 +120,8 @@ client_portal_sessions id UUID PK
 Token format: 32 random bytes → base64url (no padding); SHA-256 stored. Same pattern as
 stakeholder invitations (`00057:18-20`) and psychometric links (`00050:22`).
 Link expiry: **14 days** (the due date is often a week away). Session: **30-day idle**,
-**90-day absolute**. Disabling a contact revokes all its links and sessions atomically.
+**90-day absolute**. Every request checks again that the contact is active and its
+company is live and active, so disabling a contact cuts its links and sessions at once without a second write.
 
 The token is set as an `HttpOnly` cookie by the entry route handler (same pattern as
 `frontend/src/app/(public)/evaluacion/[token]/route.ts:14-19`): the GET redirects and sets
@@ -383,7 +384,7 @@ The `clients` row is created lazily when the first contact is added. There is no
 | PUT | `…/clients/{id}/contacts/{cid}` | `{full_name, phone?, can_decide}` | `200 Contact` | owner, recruiter |
 | DELETE | `…/clients/{id}/contacts/{cid}` | — | `204` (soft: sets `disabled_at`) | owner, recruiter |
 
-Email is immutable after creation (create a new contact instead). Disabling revokes sessions/links.
+Email is immutable after creation (create a new contact instead). Disabling cuts portal access at once (§6.4).
 
 ### 5.2 Submissions (send, withdraw, reply)
 
@@ -468,13 +469,12 @@ Follows the assessment precedent (`frontend/src/app/(public)/evaluacion/[token]/
 2. The **frontend route handler** validates the token shape, sets `pf_portal` as an `HttpOnly`,
    `Secure`, `SameSite=Lax`, `Path=/portal` cookie, and redirects to `/portal`. The raw token
    never appears in a response body. The redirect sets `no-store` and `no-referrer`.
-3. The portal page reads the cookie and calls `POST /v2/portal/entry` to consume the link and
-   create a session. The browser never calls the backend: Next server code sends the link token in a header, and
-   relays the backend `Set-Cookie` (`pf_portal_session`, `HttpOnly`). It also drops the `pf_portal` cookie once the link is used.
-4. The same-origin check (`frontend/src/lib/http/same-origin.ts:12-21`) and `Content-Type:
-   application/json` are required on all portal POST requests (CSRF protection with `SameSite=Lax`).
-5. For the client IP in rate limits, the frontend route handler forwards `X-PF-Proxy-Secret` and
-   `X-PF-Client-IP` (same as the notification unsubscribe one-click, `notifications-v2.md` D17).
+3. **The browser never calls the backend, and the backend never sets a cookie.** Next server code sends the link token in
+   `X-PF-Portal-Link` and the session token in `X-PF-Portal-Session`; both are read only from headers, never from a path, query
+   or body. `POST /v2/portal/entry` answers the session token once, to the Next server, which stores it as `pf_portal_session`
+   (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/portal`) and drops `pf_portal`. No response to the browser carries either token.
+4. The same-origin check (`frontend/src/lib/http/same-origin.ts:12-21`) guards every portal write in the Next server (CSRF).
+5. For rate limits, Next forwards `X-PF-Proxy-Secret` and `X-PF-Client-IP`, as the notification unsubscribe does.
 
 Opening an already-consumed link with a **live session** goes straight in (the portal page detects
 the session cookie). Without a session, the entry page shows the masked email and offers renewal.
@@ -489,7 +489,7 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 | Method | Path | Auth | Effect |
 |--------|------|------|--------|
 | GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token: `404`. |
-| POST | `/v2/portal/entry` | link token | Consume the link, create the session and return it in `Set-Cookie`. `200 {redirect_to}`. `409` if already consumed and no live session. |
+| POST | `/v2/portal/entry` | link token | Consume the link and create a session: `201 {session_token, expires_at, batch_id}`. `409 link_unavailable` when it was used, expired or revoked. |
 | POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
 | GET | `/v2/portal/batches` | session | `200 {items: [BatchSummary]}`. All batches this contact received, with counts. |
 | GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`. |
@@ -499,7 +499,7 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 | POST | `/v2/portal/submissions/{sid}/messages` | session | `{body}` → `201 Message`. |
 | GET | `/v2/portal/submissions/{sid}/cv` | session | `200` streamed PDF/DOCX. `Content-Disposition: inline`. |
 | GET | `/v2/portal/me` | session | `200 {contact_name, agency_name}`. |
-| POST | `/v2/portal/logout` | session | Revokes session. `204`. |
+| POST | `/v2/portal/logout` | session | Revokes the session. `204`, also when it was already over. |
 
 ### 6.3 Portal response allowlist
 
@@ -538,14 +538,14 @@ An integration test asserts field-by-field that the portal response contains exa
 
 | Concern | Rule |
 |---------|------|
-| Token storage | SHA-256 of 32 random bytes; raw token in `HttpOnly` cookie only |
+| Token storage | SHA-256 of 32 random bytes; raw token only in an `HttpOnly` cookie of the Next server |
 | GET safety | `GET` never consumes a link; email prefetch scanners cannot waste them |
 | Link expiry | **14 days** (the due date is often a week away) |
 | Session | `HttpOnly`, `Secure`, `SameSite=Lax` cookie; **30-day idle**, **90-day absolute** |
 | CSRF | `SameSite=Lax` + Origin check (`same-origin.ts`) + `Content-Type: application/json` |
 | Rate limits | In-process per-instance (`ratelimit/`): **30 / 10 min per IP** for entry/renew; **300 / 10 min per session** for authenticated endpoints |
 | Foreign resources | `404`, not `403` |
-| Revocation | Disabling a contact revokes all links and sessions atomically |
+| Revocation | Every request re-checks the contact and the company; a disabled contact is out on its next request |
 | No-store | Every response; `X-Robots-Tag: noindex` |
 
 ## 7. Checklist snapshot and CV
