@@ -1,13 +1,18 @@
 {{.Heading}}
 
-{{.Line}}
+{{if .Line}}{{.Line}}
 
-{{if .Code}}{{.Code}}
+{{end}}{{if .Quote}}{{.QuoteText}}
+{{.QuoteBy}}
+
+{{end}}{{if .Code}}{{.Code}}
 
 {{end}}{{if .Note}}{{.Note}}
 
 {{end}}{{if .Button}}{{.Button}}: {{.AppURL}}
 
+{{end}}{{if .After}}{{range .After}}{{.}}
+{{end}}
 {{end}}--
 {{.FooterLine}}
 {{if .PreferencesURL}}{{.PreferencesLabel}}: {{.PreferencesURL}}

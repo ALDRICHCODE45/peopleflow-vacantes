@@ -31,3 +31,11 @@ func formatCivilDate(t time.Time) string {
 func formatInstantDate(t time.Time) string {
 	return formatCivilDate(t.In(mexicoCity))
 }
+
+var weekdaysES = [...]string{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}
+
+// formatWeekday formats the America/Mexico_City day of an instant that is near: «viernes 8 de enero».
+func formatWeekday(t time.Time) string {
+	t = t.In(mexicoCity)
+	return weekdaysES[t.Weekday()] + " " + strconv.Itoa(t.Day()) + " de " + monthsES[t.Month()-1]
+}
