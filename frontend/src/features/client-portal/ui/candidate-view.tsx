@@ -15,7 +15,9 @@ import { InlineError } from "./sheets";
 const PDF = "application/pdf";
 
 /** One person: why the recruiter chose them first, then the facts, what was asked for, and the ways to know more. */
-export function CandidateView({ item, morph, headingRef, onCv, onAsk }: { item: Submission; morph: boolean; headingRef?: Ref<HTMLHeadingElement>; onCv: () => void; onAsk: () => void }) {
+/** `preview`: the recruiter reading it before sending. Nothing leaves the page and its title is not the page's. */
+export function CandidateView({ item, morph, headingRef, onCv, onAsk, preview }: { item: Submission; morph: boolean; headingRef?: Ref<HTMLHeadingElement>; onCv: () => void; onAsk: () => void; preview?: boolean }) {
+  const Heading = preview ? "h4" : "h1";
   const name = givenName(item.candidate_name);
   const recruiter = givenName(item.recruiter_name);
   const work = [item.candidate_role, item.candidate_current_employer].filter(Boolean).join(" en ");
@@ -27,14 +29,14 @@ export function CandidateView({ item, morph, headingRef, onCv, onAsk }: { item: 
   if (item.candidate_phone) facts.push({ icon: <Phone />, text: item.candidate_phone, href: `tel:${item.candidate_phone.replace(/[^+\d]/g, "")}` });
   if (item.candidate_email) facts.push({ icon: <Mail />, text: item.candidate_email, href: `mailto:${item.candidate_email}` });
 
-  return <div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-8 lg:max-w-[45rem] lg:px-10 lg:pt-6 lg:pb-12">
+  return <div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-8 @xl:max-w-[45rem] @xl:px-10 @xl:pt-6 @xl:pb-12">
     <div className="grid grid-cols-[4rem_1fr] items-start gap-3.5 pt-2">
       <PersonAvatar name={item.candidate_name} size="lg" morph={morph} />
-      <div className="min-w-0"><h1 ref={headingRef} tabIndex={-1} className="text-[25px] leading-[1.15] font-semibold tracking-tight text-balance break-words outline-none">{item.candidate_name}</h1>
+      <div className="min-w-0"><Heading ref={headingRef} tabIndex={-1} className="text-[25px] leading-[1.15] font-semibold tracking-tight text-balance break-words outline-none">{item.candidate_name}</Heading>
         {work && <p className="mt-1 text-[15px] leading-snug text-pretty text-muted-foreground">{work}</p>}</div>
     </div>
     {facts.length > 0 && <ul className="mt-4.5 flex flex-wrap gap-x-4.5 gap-y-2 text-[15px]">{facts.map(fact => <li key={fact.text} className="flex min-w-0 items-center gap-1.5 [&>svg]:size-[18px] [&>svg]:flex-none [&>svg]:text-muted-foreground">
-      {fact.icon}{fact.href ? <a href={fact.href} className="-my-2 min-w-0 rounded-sm py-2 break-all text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline">{fact.text}</a> : <span className="min-w-0 break-words">{fact.text}</span>}</li>)}</ul>}
+      {fact.icon}{fact.href && !preview ? <a href={fact.href} className="-my-2 min-w-0 rounded-sm py-2 break-all text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline">{fact.text}</a> : <span className="min-w-0 break-words">{fact.text}</span>}</li>)}</ul>}
     {item.recruiter_note && <RecruiterSays featured className="mt-5.5" text={item.recruiter_note} author={`${item.recruiter_name}, sobre ${name}`} />}
 
     {item.checklist.length > 0 && <section className="mt-7.5"><h2 className="text-[19px] leading-snug font-semibold tracking-[-0.01em]">Lo que pediste</h2>
@@ -50,7 +52,7 @@ export function CandidateView({ item, morph, headingRef, onCv, onAsk }: { item: 
     <section aria-label="Saber más" className="mt-7.5 grid gap-2.5">
       {item.has_cv && (item.cv_type === PDF
         ? <MoreRow icon={<FileText />} title="Ver su CV" detail="Se abre aquí mismo" onClick={onCv} />
-        : <MoreRow icon={<FileDown />} title="Descargar su CV" detail="Documento de Word" href={cvPath(item.id)} />)}
+        : <MoreRow icon={<FileDown />} title="Descargar su CV" detail="Documento de Word" {...(preview ? { onClick: onCv } : { href: cvPath(item.id) })} />)}
       <MoreRow icon={<MessageSquare />} title={`Preguntarle a ${recruiter}`} detail={answered(item) ? "Lo que quieras saber" : "Puedes decidir después"} onClick={onAsk} />
       <Conversation item={item} recruiter={recruiter} />
       <p className="mt-1 text-sm text-pretty text-muted-foreground">¿Quieres hablar con {name}? {recruiter} lo coordina contigo.</p>
@@ -59,7 +61,7 @@ export function CandidateView({ item, morph, headingRef, onCv, onAsk }: { item: 
 }
 
 function MoreRow({ icon, title, detail, onClick, href }: { icon: ReactNode; title: string; detail: string; onClick?: () => void; href?: string }) {
-  const className = "pf-portal-press flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left ring-1 ring-border outline-none hover:ring-brand-selected-edge focus-visible:pf-focus-outline lg:bg-background";
+  const className = "pf-portal-press flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left ring-1 ring-border outline-none hover:ring-brand-selected-edge focus-visible:pf-focus-outline @xl:bg-background";
   const body = <>
     <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-xl bg-muted text-muted-foreground [&>svg]:size-5">{icon}</span>
     <span className="min-w-0 flex-1"><span className="block leading-snug font-semibold">{title}</span><span className="block text-sm text-muted-foreground">{detail}</span></span>

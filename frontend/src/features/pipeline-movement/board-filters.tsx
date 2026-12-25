@@ -106,7 +106,7 @@ export function BoardFilters<Item>({ items, dimensions, selection, onChange, res
     {/* S9: the board's one flat toolbar. Filters (and the order/compare controls) lead; the board actions end the same row, outside the filters group. */}
     <div className="group/bar flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
       <div role="group" aria-label="Filtros del pipeline" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        {search && <InputGroup className="h-10 w-full sm:w-64">
+        {search && <InputGroup className="h-10 w-full sm:w-48 2xl:w-64">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" aria-label="Buscar candidato" placeholder="Buscar por nombre…" autoComplete="off" value={search.value} onChange={event => search.onChange(event.target.value)} />
           {search.value && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" aria-label="Borrar búsqueda" onClick={() => search.onChange("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}

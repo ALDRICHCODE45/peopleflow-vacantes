@@ -9,8 +9,11 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Board, Participation } from "./model";
 import { NO_SUBSTATE, substateOptions } from "./substates";
 import { stageClass } from "./pipeline-presentation";
+import { SendMenuItem } from "@/features/client-submissions/ui/board-pieces";
 
 type Props = {
+  /** With the board, the menu offers to send this candidate to the client. */
+  board?: Board;
   item: Participation; targets: Board["stages"]; isBackward?: (stageId: string) => boolean; disabled?: boolean; pending?: boolean; full?: boolean; describedBy?: string;
   substates?: Board["substates"]; /** Only the substate submenu uses it: with none defined it offers «Configurar subestados…». */ configHref?: string; onSubstate?: (id: string, substateId: string | null) => void;
   onMove: (id: string, stage: string) => void; onDetail: (id: string) => void;
@@ -28,7 +31,7 @@ function ReplacementItems({ leave, start, disabled }: Pick<Props, "leave" | "sta
     </>}
   </>;
 }
-export function CandidateMenu({ item, targets, isBackward, disabled, pending, full, describedBy, onMove, onDetail, onDisposition, substates = [], configHref, onSubstate, finished, leave, start }: Props) {
+export function CandidateMenu({ board, item, targets, isBackward, disabled, pending, full, describedBy, onMove, onDetail, onDisposition, substates = [], configHref, onSubstate, finished, leave, start }: Props) {
   return <DropdownMenu>
     <DropdownMenuTrigger render={<Button type="button" variant={full ? "default" : "ghost"} size={full ? "default" : "icon"} className={full ? "h-10" : "size-10"} disabled={disabled} id={full ? `candidate-sheet-move-${item.id}` : `candidate-move-${item.id}`} aria-label={full ? "Mover a…" : `Acciones de ${item.candidate.full_name}`} aria-describedby={describedBy} />}>
       {pending ? <Spinner aria-label="Guardando cambio…" /> : full ? <><ArrowRight aria-hidden="true" data-icon="inline-start" />Mover a…</> : <Ellipsis aria-hidden="true" />}
@@ -50,6 +53,7 @@ export function CandidateMenu({ item, targets, isBackward, disabled, pending, fu
       </DropdownMenuSub></DropdownMenuGroup></>}
       {!full && <><DropdownMenuSeparator /><DropdownMenuGroup>
         <DropdownMenuItem className="min-h-10" onClick={() => onDetail(item.id)}><UserRound aria-hidden="true" />Ver ficha</DropdownMenuItem>
+        <SendMenuItem item={item} board={board} disabled={disabled} />
         {!item.discard && <DropdownMenuItem className="min-h-10" variant="destructive" disabled={disabled} onClick={() => onDisposition(item.id, "discard")}><UserRoundX aria-hidden="true" />Descartar</DropdownMenuItem>}
       </DropdownMenuGroup></>}
       {!full && start && <><DropdownMenuSeparator /><DropdownMenuGroup><ReplacementItems start={start} disabled={disabled} /></DropdownMenuGroup></>}
