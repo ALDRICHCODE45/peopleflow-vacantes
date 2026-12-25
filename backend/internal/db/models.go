@@ -117,6 +117,29 @@ type Client struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
+type ClientBatch struct {
+	ID               uuid.UUID          `json:"id"`
+	CompanyID        uuid.UUID          `json:"company_id"`
+	VacancyID        uuid.UUID          `json:"vacancy_id"`
+	ClientID         uuid.UUID          `json:"client_id"`
+	Message          string             `json:"message"`
+	DueAt            pgtype.Timestamptz `json:"due_at"`
+	AvailabilityDays []pgtype.Date      `json:"availability_days"`
+	NoticeSeq        int32              `json:"notice_seq"`
+	SentBy           uuid.UUID          `json:"sent_by"`
+	SentAt           pgtype.Timestamptz `json:"sent_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	ContentHash      []byte             `json:"content_hash"`
+}
+
+type ClientBatchRecipient struct {
+	BatchID        uuid.UUID          `json:"batch_id"`
+	ContactID      uuid.UUID          `json:"contact_id"`
+	FirstViewedAt  pgtype.Timestamptz `json:"first_viewed_at"`
+	RemindersSent  int32              `json:"reminders_sent"`
+	LastRemindedAt pgtype.Timestamptz `json:"last_reminded_at"`
+}
+
 type ClientContact struct {
 	ID                     uuid.UUID          `json:"id"`
 	CompanyID              uuid.UUID          `json:"company_id"`
@@ -129,6 +152,35 @@ type ClientContact struct {
 	DisabledAt             pgtype.Timestamptz `json:"disabled_at"`
 	ReminderUnsubscribedAt pgtype.Timestamptz `json:"reminder_unsubscribed_at"`
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+}
+
+type ClientSubmission struct {
+	ID                 uuid.UUID          `json:"id"`
+	CompanyID          uuid.UUID          `json:"company_id"`
+	VacancyID          uuid.UUID          `json:"vacancy_id"`
+	ClientID           uuid.UUID          `json:"client_id"`
+	ParticipationID    uuid.UUID          `json:"participation_id"`
+	BatchID            uuid.UUID          `json:"batch_id"`
+	Purpose            string             `json:"purpose"`
+	Status             string             `json:"status"`
+	Disclosed          []byte             `json:"disclosed"`
+	ChecklistSnapshot  []byte             `json:"checklist_snapshot"`
+	CvSource           pgtype.Text        `json:"cv_source"`
+	CvVersionRef       pgtype.UUID        `json:"cv_version_ref"`
+	RecruiterNote      pgtype.Text        `json:"recruiter_note"`
+	ConsentBasis       string             `json:"consent_basis"`
+	SentFromStage      uuid.UUID          `json:"sent_from_stage"`
+	AwaitingStageID    uuid.UUID          `json:"awaiting_stage_id"`
+	DecidedByContact   pgtype.UUID        `json:"decided_by_contact"`
+	DecidedAt          pgtype.Timestamptz `json:"decided_at"`
+	EffectiveAt        pgtype.Timestamptz `json:"effective_at"`
+	DecisionReasonCode pgtype.Text        `json:"decision_reason_code"`
+	DecisionComment    pgtype.Text        `json:"decision_comment"`
+	Outcome            []byte             `json:"outcome"`
+	NotifiedAt         pgtype.Timestamptz `json:"notified_at"`
+	Version            int64              `json:"version"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Company struct {

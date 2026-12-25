@@ -149,6 +149,7 @@ const (
 	EventClientContactCreated  = "ClientContactCreated"
 	EventClientContactUpdated  = "ClientContactUpdated"
 	EventClientContactDisabled = "ClientContactDisabled"
+	EventSubmissionSent        = "SubmissionSent"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -278,6 +279,7 @@ var catalog = []EventSpec{
 	spec(EventClientContactCreated, CategoryClients, "client_id", "contact_id", "can_decide"),
 	spec(EventClientContactUpdated, CategoryClients, "contact_id", "field_changed"),
 	spec(EventClientContactDisabled, CategoryClients, "contact_id", "client_id"),
+	spec(EventSubmissionSent, CategoryClients, "batch_id", "client_id", "consent_basis", "participation_ids", "target_stage_id", "vacancy_id"),
 
 	// audit
 	spec(EventAuditLogExported, CategoryAudit, "filters", "row_count"),

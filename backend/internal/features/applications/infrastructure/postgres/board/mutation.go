@@ -1,0 +1,89 @@
+package board
+
+import (
+	"context"
+	"encoding/json"
+	"strconv"
+
+	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
+	poolapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/pool"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// Mutation is one open board write that another feature completes with its own rows: both commit or neither does. It holds
+// the same authorization and locks as Move (draft, then process), so writes to one vacancy stay serialized.
+type Mutation struct {
+	store                   *Store
+	tx                      pgx.Tx
+	pipeline                app.Pipeline
+	company, actor, process uuid.UUID
+}
+
+// Mutate runs fn inside one board write and commits when it returns nil. A finished process refuses it.
+func (s *Store) Mutate(ctx context.Context, company, actor, process uuid.UUID, fn func(context.Context, *Mutation) error) error {
+	tx, pipeline, err := s.beginMutation(ctx, company, actor, process)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := fn(ctx, &Mutation{store: s, tx: tx, pipeline: pipeline, company: company, actor: actor, process: process}); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (m *Mutation) Tx() pgx.Tx { return m.tx }
+
+func (m *Mutation) Pipeline() app.Pipeline { return m.pipeline }
+
+// Lock reads one participation of the process, with company corrections applied, and holds it until the end.
+func (m *Mutation) Lock(ctx context.Context, participation uuid.UUID) (app.Item, error) {
+	item, _, err := readItem(m.tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2 FOR UPDATE OF p`, m.process, participation))
+	return item, err
+}
+
+// Move applies the ordinary stage move to a locked item. It cannot leave Placement, which needs a reason.
+func (m *Mutation) Move(ctx context.Context, item *app.Item, stage string) error {
+	version, err := strconv.ParseInt(item.Version, 10, 64)
+	if err != nil {
+		return err
+	}
+	_, err = m.store.move(ctx, m.tx, m.pipeline, m.company, m.actor, m.process, item, version, app.Move{ToStageID: stage})
+	return err
+}
+
+// Details are the effective values the company already sees and Item does not carry. An organic candidate's own current
+// company is never read: only a company correction supplies it.
+type Details struct {
+	Contact        app.Contact
+	CurrentCompany *string
+	// ApplicationCV is the frozen file version of an organic application; Item.CV.ID is its library entry.
+	ApplicationCV *uuid.UUID
+}
+
+func (m *Mutation) Details(ctx context.Context, item app.Item) (Details, error) {
+	var out Details
+	var corrections []byte
+	if err := m.tx.QueryRow(ctx, `SELECT
+ CASE WHEN p.company_candidate_id IS NOT NULL THEN cc.email ELSE u.email END,
+ CASE WHEN p.company_candidate_id IS NOT NULL THEN cc.phone ELSE NULLIF(btrim(cp.phone),'') END,
+ CASE WHEN o.corrections ? 'current_company' THEN o.corrections->>'current_company' ELSE cc.current_company END,
+ COALESCE(o.corrections,'{}'::jsonb),p.cv_version_id
+ FROM process_participations p
+ JOIN vacancy_processes vp ON vp.id=p.process_id
+ LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=vp.company_id
+ LEFT JOIN users u ON u.id=p.candidate_id
+ LEFT JOIN candidate_profiles cp ON cp.user_id=p.candidate_id
+ LEFT JOIN company_candidate_corrections o ON p.company_candidate_id IS NULL AND o.user_id=p.candidate_id AND o.company_id=vp.company_id
+ WHERE p.process_id=$1 AND p.id=$2`, m.process, item.ID).Scan(&out.Contact.Email, &out.Contact.Phone, &out.CurrentCompany, &corrections, &out.ApplicationCV); err != nil {
+		return Details{}, err
+	}
+	var values map[string]json.RawMessage
+	if err := json.Unmarshal(corrections, &values); err != nil {
+		return Details{}, err
+	}
+	var err error
+	out.Contact, err = poolapp.CorrectedContact(out.Contact, values)
+	return out, err
+}

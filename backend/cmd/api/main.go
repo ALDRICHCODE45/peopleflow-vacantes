@@ -433,7 +433,8 @@ func run() error {
 	// event and (for create) the idempotency record commit atomically. The
 	// store owns the owner-or-active-tramo rule and every precondition; the HTTP
 	// adapter is a thin transport over drafts.Store.
-	movementHandler := movementhttp.NewHandler(movementpostgres.NewStore(pool, auditRepo, movementContext{draftStore}, movementStorage, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(draftStore))).WithManualCVPorts(manualCVInspector{}, manualStorage)
+	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{draftStore}, movementStorage, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(draftStore))
+	movementHandler := movementhttp.NewHandler(boardStore).WithManualCVPorts(manualCVInspector{}, manualStorage)
 	candidatePoolHandler := poolhttp.NewHandler(poolapp.NewService(poolpostgres.NewStore(pool, auditRepo, poolStageNames).WithStorage(movementStorage))).WithManualCVPorts(manualCVInspector{}, manualStorage)
 	draftHandler := jobshttp.NewDraftHandler(draftStore)
 	draftV2Handler := jobshttp.NewDraftV2Handler(draftStore, draftStore, draftStore)
@@ -451,6 +452,12 @@ func run() error {
 
 	// Clients and contacts (client-approval-v1 §5.1).
 	clientsHandler := newClientsHandler(pool, auditRepo)
+
+	// Submissions (client-approval-v1 §5.2).
+	submissionsSwitch, err := runtimeconfig.LoadClientSubmissionsSwitch(os.Getenv)
+	if err != nil {
+		return configFailure("client submissions configuration", err)
+	}
 
 	// Applications wiring: the pool-owning applications repo (D5/D9) +
 	// the stateless audit adapter (already constructed above, before
@@ -542,7 +549,7 @@ func run() error {
 		lifecycleHandler:   lifecycleHandler,
 		publicJobsHandler:  publicJobsHandler,
 		savedJobsHandler:   jobshttp.NewSavedJobsHandler(savedjobsstore.NewStore(pool)),
-		requesterHandler:   requesterHandler, clientsHandler: clientsHandler,
+		requesterHandler:   requesterHandler, clientsHandler: clientsHandler, submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, submissionsSwitch.Enabled()),
 		queries: queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.
