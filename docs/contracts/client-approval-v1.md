@@ -1,6 +1,6 @@
 # Client approval v1 (delivery 1: approval by link)
 
-Status: **agreed (2026-12-24)**; pdf.js (Q6) still needs approval before the CV viewer is built. Feature document: `odd/tasks/client-approval.md` (S1–S9).
+Status: **agreed (2026-12-24)**. Feature document: `odd/tasks/client-approval.md` (S1–S9).
 Architecture: `docs/architecture/procesos-portal-y-automatizaciones.md` §3.2–§3.4, §6, §7.
 Design: `design/client-approval/`. Style follows `notifications-v2.md` and `vacancy-checklist-v1.md`.
 Every `path:line` is under `backend/` at the base of `origin/main` unless noted.
@@ -24,7 +24,7 @@ engine, no work items, no events infrastructure.
 | Auto-advance | On approval the candidate moves to the next stage, never into Placement; delivery counts (D1, §7) |
 | Undo | A system move can be undone if nothing changed after it (§3.7 point 6) |
 | Checklist snapshot | Criteria and recruiter-chosen notes frozen at send time; evaluation in the frontend (§7.1) |
-| CV as pages | **Gap**: PDF via pdf.js (needs human approval); DOCX as download only. See §7 |
+| CV as pages | PDF pages with pdf.js, already in the frontend; DOCX as download only. See §7 |
 | Emails | Six templates (§8); at most two reminders; client emails never name a candidate (S5) |
 | Privacy gate | `CLIENT_SUBMISSIONS_ENABLED` env switch; disabled in production until legal review (§4) |
 | System actor | New `actor_kind = 'system'` in stage history; LEFT JOIN replaces INNER JOIN on users; undo is a backward `move`, not `recovery` |
@@ -565,8 +565,8 @@ The portal serves the CV file from the existing storage adapter (`board.Storage.
 
 **v1 recommendation**: option **B**, PDF only: client-side `pdf.js` for PDF pages inside the
 portal. DOCX is served as a download (no `mammoth.js`: it adds a dependency and an HTML injection
-surface). Adding `pdf.js` to the frontend bundle **requires human approval** at implementation
-time (new dependency). The backend serves the raw file via the existing storage adapter.
+surface). `pdfjs-dist` is **already a dependency** (`frontend/package.json:46`) and draws page 1 of the candidate's
+own CVs (`frontend/src/features/candidate/cvs/pdf-page.ts`); the portal extends that loader to every page. The backend serves the raw file via the existing storage adapter.
 
 ## 8. Emails and reminders
 
@@ -787,9 +787,7 @@ Metadata never contains names, emails, message text or personal data (same rule 
 
 ### Remaining human decisions
 
-| # | Question | Recommendation |
-|---|----------|----------------|
-| Q6 | **pdf.js dependency**: adding it to the frontend bundle needs approval. Approve or use download-only for v1? | Approve pdf.js; DOCX stays download-only. |
+None.
 
 ### Gaps found in the code
 
@@ -800,7 +798,7 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | History query `JOIN users` drops system rows | System moves invisible | `store.go:393` |
 | `audit_events.actor_type` CHECK `('user','system')` | Cannot attribute to a contact | `00011:29-31` |
 | `job_draft_requesters` has no FK from `job_drafts.requester_id` | `clients.requester_id` FK needs it | `00058` comment, §3.2 |
-| No PDF page renderer | CV cannot be shown as pages | §7: pdf.js (needs approval) |
+| The PDF loader draws page 1 only | The portal needs every page | `frontend/src/features/candidate/cvs/pdf-page.ts` |
 | No structured work experience, start availability or recruiter-side salary | Section hidden; the other two are typed when sending | `board/filter_data.go:14-25`, `candidate_profiles` (`00006`) |
 | No `NOTIFICATIONS_MAILER`-style switch for submissions | Need `CLIENT_SUBMISSIONS_ENABLED` | New config loader |
 
