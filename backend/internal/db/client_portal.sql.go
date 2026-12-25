@@ -199,13 +199,16 @@ func (q *Queries) LockPortalLink(ctx context.Context, tokenSha256 []byte) (LockP
 	return i, err
 }
 
-const revokePortalSession = `-- name: RevokePortalSession :exec
+const revokePortalSession = `-- name: RevokePortalSession :execrows
 UPDATE client_portal_sessions SET revoked_at = clock_timestamp() WHERE token_sha256 = $1 AND revoked_at IS NULL
 `
 
-func (q *Queries) RevokePortalSession(ctx context.Context, tokenSha256 []byte) error {
-	_, err := q.db.Exec(ctx, revokePortalSession, tokenSha256)
-	return err
+func (q *Queries) RevokePortalSession(ctx context.Context, tokenSha256 []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, revokePortalSession, tokenSha256)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchPortalSession = `-- name: TouchPortalSession :exec

@@ -42,7 +42,7 @@ engine, no work items, no events infrastructure.
 | D6 | S4 | First contact to decide wins. Others see who answered. A second decision on the same submission is refused with 409. |
 | D7 | S2a, S5 | A recruiter notice fires when a batch has effective decisions not yet notified and no other decision is still inside its window. Later answers produce later notices. At most two client reminders per recipient. |
 | D8 | S5 | Client emails never contain candidate names. Names are visible only inside the portal. |
-| D9 | S6 | After answering, the client taps available interview days (`availability_days` on the batch, one set for the whole group). |
+| D9 | S6 | After answering, the client taps available interview days and may add a note (`availability_days` and `client_note` on the batch, one of each for the whole group). |
 | D10 | §4 | `consent_basis` (`candidate_informed` or `explicit_consent`) is mandatory. A server-side `CLIENT_SUBMISSIONS_ENABLED` switch keeps sending disabled in production until legal review. |
 | D11 | S9, §5 | Code lives in `backend/internal/features/submissions/` (send, withdraw, frozen disclosure) and `backend/internal/features/clientportal/` (portal routes). `archguard` rules added in first PR. |
 
@@ -139,6 +139,7 @@ client_batches       id UUID PK      -- client-generated (UUID v7)
                      message         TEXT NOT NULL CHECK (1..2000)
                      due_at          TIMESTAMPTZ NULL
                      availability_days DATE[] NULL  -- set by the client after approving, for the whole group
+                     client_note     TEXT NULL CHECK (1..500)  -- «¿Algo más?», about the whole group
                      content_hash    BYTEA NOT NULL CHECK (octet_length = 32)  -- SHA-256 of the normalized request
                      notice_seq      INTEGER NOT NULL DEFAULT 0  -- recruiter notices already sent (§2.1)
                      sent_by         UUID NOT NULL FK users(id)
@@ -267,7 +268,7 @@ While `now() < effective_at`, **only the contact who decided** may change their 
 | Recruiter moves the candidate | Candidate leaves `awaiting_stage_id`. At `effective_at` the poller records `{"moved":false,"reason":"already_moved"}`. Approval stored. |
 | Vacancy pauses or closes | Poller records `{"moved":false,"reason":"vacancy_paused"}` or `"vacancy_closed"`. Approval stored. |
 | Recruiter discards the candidate | Poller records `{"moved":false,"reason":"candidate_discarded"}`. |
-| Two contacts answer at once | First write wins via `version` CAS. Second gets `409`. Portal shows «ya respondió otra persona» (D6). |
+| Two contacts answer at once | The row lock serialises them and the first one wins. The second gets `409 already_decided`. Portal shows «ya respondió otra persona» (D6). |
 
 ## 3. Stage on send
 
@@ -492,13 +493,13 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 | GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token, disabled contact, inactive company or a batch with nothing left to show: the same `404`. |
 | POST | `/v2/portal/entry` | link token | Consume the link and create a session: `201 {session_token, expires_at, batch_id}`. `409 link_unavailable` when it was used, expired or revoked. |
 | POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
-| GET | `/v2/portal/batches` | session | `200 {items: [BatchSummary]}`. All batches this contact received, with counts. |
-| GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`. |
+| GET | `/v2/portal/batches` | session | `200 {items: [Batch]}`, newest first: `{id, vacancy_title, recruiter_name, message, sent_at, due_at, total, answered, availability_days, client_note}`. A batch with everything withdrawn is not listed. |
+| GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`. Sets `first_viewed_at` of this recipient the first time. |
 | GET | `/v2/portal/submissions/{sid}` | session | `200 PortalSubmission`. Records a view. |
-| PUT | `/v2/portal/batches/{bid}/availability` | session | `{days: ["2027-01-07"]}`, 0 to 10 dates, today or later → `200`. Replaces the previous set; allowed while any submission of the batch is approved. |
-| PUT | `/v2/portal/submissions/{sid}/answer` | session | `{decision, reason_code?, comment?}` → `200`. Idempotent: first call decides, subsequent calls within window change. `reason_code` is required to reject. `403` if the contact has `can_decide = false`; `409` after `effective_at` or if another contact decided. |
-| POST | `/v2/portal/submissions/{sid}/messages` | session | `{body}` → `201 Message`. |
-| GET | `/v2/portal/submissions/{sid}/cv` | session | `200` streamed PDF/DOCX. `Content-Disposition: inline`. |
+| PUT | `/v2/portal/batches/{bid}/closing` | session | `{days: ["2027-01-07"], note}` → `200 Batch`. 0 to 10 different dates, today or later in `America/Mexico_City`. Replaces both. Days need an approved submission in the batch (`409 nothing_approved`); a note does not. `403` when the contact cannot decide. |
+| PUT | `/v2/portal/submissions/{sid}/answer` | session | `{decision, reason_code?, comment?}` → `200 PortalSubmission`. The first contact to answer decides. The same answer again changes nothing and does not restart the window, so a retry is safe at any time. `reason_code` is required to reject; an approval carries neither reason nor comment. `403` when the contact cannot decide; `409 already_decided`, `answer_final` or `submission_withdrawn`. |
+| POST | `/v2/portal/submissions/{sid}/messages` | session | `{body}` → `201 PortalSubmission`, with the message in it. Also for a contact who cannot decide. |
+| GET | `/v2/portal/submissions/{sid}/cv` | session | `200` with the exact file that was sent: `inline` for PDF, `attachment` for DOCX, named after the candidate. `404` when there is none; `503 cv_storage_unavailable`. |
 | GET | `/v2/portal/me` | session | `200 {contact_name, agency_name, can_decide}`. |
 | POST | `/v2/portal/logout` | session | Revokes the session. `204`, also when it was already over. |
 
@@ -520,10 +521,15 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 | `candidate_email` | `disclosed.email` | only when recruiter toggled email on |
 | `recruiter_note` | `recruiter_note` column | always |
 | `checklist` | frozen `checklist_snapshot` (§7) | when included |
-| `has_cv` | `cv_version_ref IS NOT NULL` | always |
-| `status`, `decided_by`, `decided_at`, `effective_at` | submission state | always |
+| `has_cv`, `cv_type` | the CV that was sent; the type tells a PDF, shown as pages, from a DOCX, downloaded | always |
+| `status`, `decided_by` (name), `decided_by_me`, `decided_at`, `effective_at` | submission state | always |
+| `can_change` | the reader decided and the window is open, by the server's clock | always |
+| `withdrawn_at` | when it was withdrawn | withdrawn only |
 | `batch_id`, `vacancy_title`, `recruiter_name` | context | always |
-| `messages` | `[{author_kind, body, created_at}]` | always |
+| `messages` | `[{author_kind, author_name, mine, body, created_at}]`, oldest first | always |
+
+**A withdrawn submission** keeps only `id`, `batch_id`, `vacancy_title`, `recruiter_name`, `status`, `candidate_name` and
+`withdrawn_at`, so the screen can say who is no longer there. Every other value is empty in the response, not hidden by the screen.
 
 A value that is not known is `null`, and the screen hides its row: it never shows an empty label or an invented value.
 
@@ -705,7 +711,7 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | `candidate_email` | ✓ (only when recruiter toggled on) | |
 | `recruiter_note` | ✓ | |
 | `checklist` | ✓ (if included) | |
-| `has_cv` | ✓ | |
+| `has_cv`, `cv_type`, `can_change`, `withdrawn_at` | ✓ | |
 | `status`, `decided_by`, `decided_at`, `effective_at` | ✓ | |
 | `batch_id`, `vacancy_title`, `recruiter_name` | ✓ | |
 | `messages` | ✓ | |
@@ -724,7 +730,7 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | Approve within window, then change to reject | `effective_at` resets; final status = rejected |
 | Approve, wait past `effective_at`, try to change | `409`; status stays approved |
 | Contact B tries to change contact A’s answer | `409`; only the deciding contact can change |
-| Two contacts POST answer at the same instant | One succeeds via version CAS, other gets `409`; portal shows «ya respondió otra persona» |
+| Two contacts answer at the same instant | The row lock lets one decide, the other gets `409 already_decided`; portal shows «ya respondió otra persona» |
 | Approve, recruiter withdraws before `effective_at` | `status = withdrawn`; poller skips |
 | Recruiter withdraws after `effective_at` | `409` (status no longer changeable) |
 | Approve, recruiter moves candidate before `effective_at` | Poller checks `awaiting_stage_id`, records `already_moved`; approval stored |

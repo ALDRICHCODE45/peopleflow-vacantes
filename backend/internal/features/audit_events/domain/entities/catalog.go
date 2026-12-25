@@ -145,15 +145,17 @@ const (
 	EventEmployerAccountCreated = "EmployerAccountCreated"
 
 	// Clients (client-approval-v1 §10).
-	EventClientCreated           = "ClientCreated"
-	EventClientContactCreated    = "ClientContactCreated"
-	EventClientContactUpdated    = "ClientContactUpdated"
-	EventClientContactDisabled   = "ClientContactDisabled"
-	EventSubmissionSent          = "SubmissionSent"
-	EventSubmissionWithdrawn     = "SubmissionWithdrawn"
-	EventSubmissionMessageSent   = "SubmissionMessageSent"
-	EventClientAccessLinkCreated = "ClientAccessLinkCreated"
-	EventClientSessionCreated    = "ClientSessionCreated"
+	EventClientCreated             = "ClientCreated"
+	EventClientContactCreated      = "ClientContactCreated"
+	EventClientContactUpdated      = "ClientContactUpdated"
+	EventClientContactDisabled     = "ClientContactDisabled"
+	EventSubmissionSent            = "SubmissionSent"
+	EventSubmissionWithdrawn       = "SubmissionWithdrawn"
+	EventSubmissionMessageSent     = "SubmissionMessageSent"
+	EventSubmissionDecided         = "SubmissionDecided"
+	EventSubmissionDecisionChanged = "SubmissionDecisionChanged"
+	EventClientAccessLinkCreated   = "ClientAccessLinkCreated"
+	EventClientSessionCreated      = "ClientSessionCreated"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -286,6 +288,8 @@ var catalog = []EventSpec{
 	spec(EventSubmissionSent, CategoryClients, "batch_id", "client_id", "consent_basis", "participation_ids", "target_stage_id", "vacancy_id"),
 	spec(EventSubmissionWithdrawn, CategoryClients, "batch_id", "submission_id"),
 	spec(EventSubmissionMessageSent, CategoryClients, "author_kind", "submission_id"),
+	spec(EventSubmissionDecided, CategoryClients, "contact_id", "decision", "submission_id"),
+	spec(EventSubmissionDecisionChanged, CategoryClients, "contact_id", "new_decision", "previous_decision", "submission_id"),
 	spec(EventClientAccessLinkCreated, CategoryClients, "contact_id", "purpose"),
 	spec(EventClientSessionCreated, CategoryClients, "contact_id"),
 

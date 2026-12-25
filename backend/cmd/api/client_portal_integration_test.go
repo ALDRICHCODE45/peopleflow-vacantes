@@ -322,13 +322,17 @@ func TestPortal_GuessingIsLimited(t *testing.T) {
 			t.Fatalf("a real link must not spend the guessing budget: %d", r.status)
 		}
 	}
+	// Leaving with something that is not a session spends the same budget.
+	if r := w.call(t, "POST", "/logout", "X-PF-Portal-Session", "x"); r.status != 204 {
+		t.Fatal(r.status)
+	}
 	guess := func() draftFlowResponse { return w.entry(t, strings.Repeat("A", 42)+"E") }
-	for i := range 30 {
+	for i := range 29 {
 		if r := guess(); r.status != 404 {
 			t.Fatalf("guess %d: %d", i+1, r.status)
 		}
 	}
-	for name, r := range map[string]draftFlowResponse{"entry": guess(), "session": w.me(t, "x")} {
+	for name, r := range map[string]draftFlowResponse{"entry": guess(), "session": w.me(t, "x"), "logout": w.call(t, "POST", "/logout", "X-PF-Portal-Session", "x")} {
 		if r.status != 429 || r.header.Get("Retry-After") == "" {
 			t.Errorf("%s after 30 guesses: %d", name, r.status)
 		}

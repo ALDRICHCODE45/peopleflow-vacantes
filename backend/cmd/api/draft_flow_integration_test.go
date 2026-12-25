@@ -344,7 +344,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		requesterHandler:   jobshttp.NewRequesterHandler(store),
 		clientsHandler:     newClientsHandler(pool, auditRepo),
 		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
-		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo), clientportal.NewLimiter()),
+		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, files), clientportal.NewLimiter(), draftjson.Decode),
 		queries:            queries,
 		pool:               pool,
 		readinessTimeout:   2 * time.Second,

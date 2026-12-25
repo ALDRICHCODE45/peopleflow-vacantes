@@ -19,10 +19,12 @@ import (
 type Store struct {
 	pool  *pgxpool.Pool
 	audit auditport.AuditEventRepository
+	files Storage
 }
 
-func NewStore(pool *pgxpool.Pool, events auditport.AuditEventRepository) *Store {
-	return &Store{pool: pool, audit: events}
+// NewStore takes the private CV storage; nil turns off only the CV.
+func NewStore(pool *pgxpool.Pool, events auditport.AuditEventRepository, files Storage) *Store {
+	return &Store{pool: pool, audit: events, files: files}
 }
 
 // Entry is the screen before entering. It names nobody but the reader and the recruiter.
@@ -128,14 +130,18 @@ func (s *Store) Session(ctx context.Context, token string) (Session, error) {
 	return Session{ID: row.ID, ContactID: row.ContactID, ClientID: row.ClientID, CompanyID: row.CompanyID, ContactName: row.ContactName, AgencyName: row.AgencyName, CanDecide: row.CanDecide}, nil
 }
 
-// Leave ends a session. One that is unknown or already over is left as it is.
+// Leave ends a session. One that is not open is left as it is and reported as ErrUnknown.
 func (s *Store) Leave(ctx context.Context, token string) error {
 	hash, ok := hashToken(token)
 	if !ok {
-		return nil
+		return ErrUnknown
 	}
-	if err := db.New(s.pool).RevokePortalSession(ctx, hash); err != nil {
+	revoked, err := db.New(s.pool).RevokePortalSession(ctx, hash)
+	if err != nil {
 		return fmt.Errorf("revoke portal session: %w", err)
+	}
+	if revoked == 0 {
+		return ErrUnknown
 	}
 	return nil
 }
