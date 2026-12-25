@@ -58,7 +58,7 @@ const (
 	CVSourceCompany      = "company"
 	purposeApproval      = "approval"
 	maxContacts          = 20
-	maxCandidates        = 50
+	MaxCandidates        = 50
 	maxChecklistCriteria = 50
 )
 
@@ -126,7 +126,16 @@ type Result struct {
 	Submissions []Sent    `json:"submissions"`
 }
 
+// Preview is what the client would read about one candidate if everything were shared. The recruiter decides what is.
+type Preview struct {
+	ParticipationID uuid.UUID `json:"participation_id"`
+	Disclosed       Disclosed `json:"disclosed"`
+	HasCV           bool      `json:"has_cv"`
+}
+
 type Sender interface {
+	// Preview writes nothing. Candidates that are not of this vacancy, or are discarded, are left out.
+	Preview(ctx context.Context, company, actor, vacancy uuid.UUID, participations []uuid.UUID) ([]Preview, error)
 	Send(ctx context.Context, company, actor, vacancy uuid.UUID, batch Batch) (Result, error)
 }
 

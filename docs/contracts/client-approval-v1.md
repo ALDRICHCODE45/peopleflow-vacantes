@@ -395,6 +395,7 @@ Email is immutable after creation (create a new contact instead). Disabling cuts
 |--------|------|------|----------|------------|
 | POST | `…/job-drafts/{id}/submissions` | `SendBatch` (below) | `201 Batch` | vacancy team |
 | GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission], client: {id, kind, name}\|null, sending_enabled}` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions/preview?participation_id=…` | — | `200 {items: [{participation_id, disclosed, has_cv}]}`: what a send would freeze if everything were shared, read through the same code. 1 to 50 ids; the ones that cannot be sent are left out. Writes nothing | vacancy team |
 | GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/withdraw` | — | `200 Submission` | vacancy team |
 | POST | `…/job-drafts/{id}/submissions/{sid}/undo-advance` | — | `200 Submission` | vacancy team |
