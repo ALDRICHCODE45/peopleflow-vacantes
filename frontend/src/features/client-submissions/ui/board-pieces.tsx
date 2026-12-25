@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { cn } from "cn";
-import { Check, Eye, MessageSquare, Send, X } from "lucide-react";
+import { Check, Eye, MessageSquare, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -10,10 +10,11 @@ import { Hint } from "@/features/pipeline-movement/pipeline-presentation";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import { when } from "@/features/client-portal/dates";
 import { givenName } from "@/features/client-portal/model";
-import { cannotSend, recipientsText } from "../compose";
+import { cannotSend, canUndo, outcomeText, recipientsText } from "../compose";
 import { REASON_TEXT, type Submission } from "../model";
 import { useSubmissions } from "../state";
 
+export const stageName = (board: Board, id: string) => [...board.stages, board.exit, ...board.retired_stages].find(stage => stage.id === id)?.name ?? "una etapa eliminada";
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** «Enviar al cliente» in the toolbar: it turns the cards into a list to choose from. */
@@ -58,13 +59,17 @@ export function SendBar() {
 }
 
 /** One line on the card: where the ball is. */
-export function ClientStatus({ item }: { item: Participation }) {
-  const submission = useSubmissions()?.latest.get(item.id);
+export function ClientStatus({ item, board }: { item: Participation; board: Board }) {
+  const state = useSubmissions();
+  const submission = state?.latest.get(item.id);
   if (!submission || submission.status === "withdrawn") return null;
   const { icon: Icon, tone, title, detail } = statusOf(submission);
+  const effect = outcomeText(submission, id => stageName(board, id));
+  const undoable = canUndo(submission, item) && board.lifecycle.process !== "finished";
   return <div data-client-status={submission.status} className={cn("flex items-start gap-1.5 text-xs leading-4", tone)}>
     <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-    <span className="min-w-0"><span className={cn("block break-words", submission.status !== "sent" && "font-medium")}>{title}</span>{detail && <span className="block text-muted-foreground">{detail}</span>}
+    <span className="min-w-0"><span className={cn("block break-words", submission.status !== "sent" && "font-medium")}>{title}</span>{(effect ?? detail) && <span className="block text-muted-foreground">{effect ?? detail}</span>}
+      {undoable && <Button type="button" variant="outline" size="sm" className="mt-2 h-10 px-3 text-foreground" disabled={state?.undoing === submission.id} aria-busy={state?.undoing === submission.id} aria-label={`Deshacer el avance de ${item.candidate.full_name}`} onClick={() => void state?.undo(submission)}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button>}
       {submission.has_unanswered_messages && <span className="mt-1 flex items-center gap-1.5 font-medium text-primary-text"><MessageSquare aria-hidden="true" className="size-3.5 shrink-0" />Te preguntó algo</span>}</span>
   </div>;
 }

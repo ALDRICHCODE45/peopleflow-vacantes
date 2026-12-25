@@ -100,7 +100,8 @@ export const detailSchema = participationSchema.extend({
 }).strict().refine(item => item.discard !== null || (item.comment === null && item.candidate_message === null));
 const historyBase = {
   from_stage_id: uuidSchema.nullable(), to_stage_id: uuidSchema, hire: z.boolean(), departure: z.boolean(),
-  actor: z.object({ kind: z.enum(["candidate", "recruiter"]), id: uuidSchema, full_name: text }).strict(), at: timestamp,
+  // The system is an author of its own: a client's approval moves the candidate and nobody of the team did it.
+  actor: z.union([z.object({ kind: z.enum(["candidate", "recruiter"]), id: uuidSchema, full_name: text }).strict(), z.object({ kind: z.literal("system"), id: z.null(), full_name: text }).strict()]), at: timestamp,
 };
 export const historySchema = z.object({ items: z.array(z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("not_applicable"), stage_id: uuidSchema, actor: historyBase.actor, at: timestamp }).strict(),

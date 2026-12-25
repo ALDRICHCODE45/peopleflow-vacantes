@@ -7,6 +7,7 @@ import (
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/draftstore"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,6 +48,15 @@ func movementContextError(err error) error {
 
 func (m movementContext) Load(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID) (app.Pipeline, error) {
 	c, required, err := m.store.MovementContext(ctx, tx, company, actor, id)
+	return movementPipeline(c, required, err)
+}
+
+func (m movementContext) LoadSystem(ctx context.Context, tx pgx.Tx, company, id uuid.UUID) (app.Pipeline, error) {
+	c, required, err := m.store.SystemMovementContext(ctx, tx, company, id)
+	return movementPipeline(c, required, err)
+}
+
+func movementPipeline(c pipelineconfig.Configuration, required *int64, err error) (app.Pipeline, error) {
 	if err != nil {
 		return app.Pipeline{}, movementContextError(err)
 	}

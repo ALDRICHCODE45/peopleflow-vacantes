@@ -36,6 +36,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handle
 		r.Get(base+"/preview", h.preview)
 		r.Get(base+"/{sid}", h.detail)
 		r.Post(base+"/{sid}/withdraw", h.withdraw)
+		r.Post(base+"/{sid}/undo-advance", h.undoAdvance)
 		r.Get(base+"/{sid}/messages", h.messages)
 		r.Post(base+"/{sid}/messages", h.sendMessage)
 	})
@@ -136,6 +137,13 @@ func (h *Handler) withdraw(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Handler) undoAdvance(w http.ResponseWriter, r *http.Request) {
+	if in, ok := scopeOf(w, r); ok {
+		detail, err := h.desk.UndoAdvance(r.Context(), in.company, in.actor, in.vacancy, in.submission)
+		answer(w, http.StatusOK, detail, err)
+	}
+}
+
 func (h *Handler) messages(w http.ResponseWriter, r *http.Request) {
 	if in, ok := scopeOf(w, r); ok {
 		items, err := h.desk.Messages(r.Context(), in.company, in.actor, in.vacancy, in.submission)
@@ -192,6 +200,7 @@ func code(err error) httpjson.Code {
 		{app.ErrTeamAccessEnded, httpjson.CodeTeamAccessEnded}, {app.ErrCompanyInactive, httpjson.CodeCompanyInactive},
 		{app.ErrCompanyNotActive, httpjson.CodeCompanyNotActive}, {app.ErrNotPublished, httpjson.CodeVacancyNotPublished},
 		{app.ErrWithdrawNotAllowed, httpjson.CodeWithdrawNotAllowed}, {app.ErrSubmissionWithdrawn, httpjson.CodeSubmissionWithdrawn},
+		{app.ErrUndoNotPossible, httpjson.CodeUndoNotPossible},
 	} {
 		if errors.Is(err, pair.err) {
 			return pair.code

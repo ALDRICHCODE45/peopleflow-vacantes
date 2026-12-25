@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { Check, Eye, MessageSquare, Send, Undo2, X } from "lucide-react";
+import { Check, Eye, MessageSquare, Send, Undo2, X, Zap } from "lucide-react";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -15,7 +15,8 @@ import { clock, dayParts, longDay, sentence, when } from "@/features/client-port
 import { givenName, listNames } from "@/features/client-portal/model";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import { loadMessagesAction, sendMessageAction, withdrawAction } from "../actions";
-import { cannotSend, recipientsText } from "../compose";
+import { cannotSend, canUndo, outcomeText, recipientsText } from "../compose";
+import { stageName } from "./board-pieces";
 import { REASON_TEXT, type Message, type Submission } from "../model";
 import { useSubmissions } from "../state";
 
@@ -30,12 +31,12 @@ export function ClientTab({ vacancyId, item, board, locked }: { vacancyId: strin
   const canSend = state.enabled && !locked && reason === null;
   const send = () => state.compose([item.id]);
   if (!submission) return <SectionEmpty tone="empty" icon={Send} title="El cliente todavía no lo conoce" description={state.overview.client ? `Cuando lo envíes a ${state.overview.client.name}, aquí vas a ver si lo abrió, qué pregunta y qué responde.` : "Esta vacante no dice quién la pidió."} primaryAction={canSend ? { label: "Enviar al cliente", onClick: send } : undefined} />;
-  return <Story key={submission.id} vacancyId={vacancyId} submission={submission} locked={locked}>{canSend && <Button type="button" className="min-h-10 self-start" onClick={send}><Send aria-hidden="true" data-icon="inline-start" />Volver a enviar</Button>}</Story>;
+  return <Story key={submission.id} vacancyId={vacancyId} submission={submission} item={item} board={board} locked={locked}>{canSend && submission.status !== "approved" && <Button type="button" variant="outline" className="min-h-10 self-start" onClick={send}><Send aria-hidden="true" data-icon="inline-start" />Volver a enviar</Button>}</Story>;
 }
 
 type Step = { at: string; icon: typeof Send; tone?: "yes" | "seen" | "brand"; title: string; body?: ReactNode };
 
-function Story({ vacancyId, submission, locked, children }: { vacancyId: string; submission: Submission; locked: boolean; children: ReactNode }) {
+function Story({ vacancyId, submission, item, board, locked, children }: { vacancyId: string; submission: Submission; item: Participation; board: Board; locked: boolean; children: ReactNode }) {
   const state = useSubmissions()!;
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -63,6 +64,11 @@ function Story({ vacancyId, submission, locked, children }: { vacancyId: string;
       : { at: submission.decided_at, icon: X, title: `${decider} prefiere no avanzar`, body: <><Quiet>{sentence(REASON_TEXT[submission.decision_reason_code ?? ""] ?? "Sin motivo")}{open && ` ${sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}`}</Quiet>{submission.decision_comment && <Bubble>{submission.decision_comment}</Bubble>}</> }] : []),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (submission.status === "withdrawn") steps.push({ at: "", icon: Undo2, title: "Se retiró el envío", body: <Quiet>El cliente ya no ve sus datos.</Quiet> });
+  const effect = outcomeText(submission, id => stageName(board, id));
+  // Always after the answer it comes from, whatever was written meanwhile.
+  if (effect && submission.effective_at) steps.push({ at: submission.effective_at, icon: Zap, tone: "brand", title: effect, body: canUndo(submission, item) && !locked
+    ? <Button type="button" variant="outline" className="mt-2 min-h-10" disabled={state.undoing === submission.id} aria-busy={state.undoing === submission.id} onClick={() => void state.undo(submission)}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button> : undefined });
+  steps.sort((a, b) => a.at && b.at ? Date.parse(a.at) - Date.parse(b.at) : 0);
   const withdrawable = !locked && (submission.status === "sent" || (submission.status !== "withdrawn" && open));
 
   async function takeBack() {

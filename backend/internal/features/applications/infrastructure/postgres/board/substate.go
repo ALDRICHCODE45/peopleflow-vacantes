@@ -124,6 +124,7 @@ func (s *Store) SetSubstate(ctx context.Context, company, actor, id, pid uuid.UU
 }
 
 func (s *Store) substateHistory(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID, item app.Item, target *string, c []app.Substate, at time.Time, version int64) error {
+	by := authorOf(actor)
 	fromName, err := substateName(c, item.SubstateID)
 	if err != nil {
 		return err
@@ -132,7 +133,7 @@ func (s *Store) substateHistory(ctx context.Context, tx pgx.Tx, company, actor, 
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,actor_kind,event_kind,from_substate_id,from_substate_name,to_substate_id,to_substate_name) VALUES($1,$2,$3,$4,$5,'recruiter','substate',$6,$7,$8,$9)`, uuid.New(), item.ID, item.StageID, actor, at, item.SubstateID, fromName, target, toName); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,actor_kind,event_kind,from_substate_id,from_substate_name,to_substate_id,to_substate_name) VALUES($1,$2,$3,$4,$5,$10,'substate',$6,$7,$8,$9)`, uuid.New(), item.ID, item.StageID, by.id, at, item.SubstateID, fromName, target, toName, by.kind); err != nil {
 		return err
 	}
 	from, to := "", ""
@@ -142,7 +143,7 @@ func (s *Store) substateHistory(ctx context.Context, tx pgx.Tx, company, actor, 
 	if target != nil {
 		to = *target
 	}
-	return s.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.New(), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventParticipationSubstateChanged, EntityType: "process_participation", EntityID: item.ID, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_substate_id": from, "to_substate_id": to, "version": strconv.FormatInt(version, 10)}})
+	return s.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.New(), ActorType: by.audit, ActorID: by.id, EventType: audit.EventParticipationSubstateChanged, EntityType: "process_participation", EntityID: item.ID, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_substate_id": from, "to_substate_id": to, "version": strconv.FormatInt(version, 10)}})
 }
 
 // Reserve two database-precision instants after the previous event even if the

@@ -10,12 +10,15 @@ export const contactSchema = z.object({
 export type Contact = z.infer<typeof contactSchema>;
 export const contactListSchema = z.object({ items: z.array(contactSchema) });
 
+/** What the answer did when its ten minutes were over; null until then. */
+const outcomeSchema = z.object({ moved: z.boolean(), reason: z.string().optional(), from_stage_id: id.optional(), to_stage_id: id.optional() });
+
 const recipientSchema = z.object({ contact_id: id, full_name: z.string(), first_viewed_at: instant.nullable() });
 export const submissionSchema = z.object({
   id, participation_id: id, batch_id: id, status: z.enum(["sent", "approved", "rejected", "withdrawn"]), candidate_name: z.string(),
   sent_by_name: z.string(), sent_at: instant, due_at: instant.nullable(), recipients: z.array(recipientSchema), first_viewed_at: instant.nullable(),
   decided_by_name: z.string().nullable(), decided_at: instant.nullable(), decision_reason_code: z.string().nullable(), decision_comment: z.string().nullable(),
-  effective_at: instant.nullable(), has_unanswered_messages: z.boolean(), availability_days: z.array(z.string()), client_note: z.string().nullable(),
+  effective_at: instant.nullable(), outcome: outcomeSchema.nullable(), has_unanswered_messages: z.boolean(), availability_days: z.array(z.string()), client_note: z.string().nullable(),
 });
 export type Submission = z.infer<typeof submissionSchema>;
 

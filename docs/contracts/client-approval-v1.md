@@ -267,7 +267,8 @@ While `now() < effective_at`, **only the contact who decided** may change their 
 |---------------------|----------|
 | Recruiter withdraws before `effective_at` | `status` → `withdrawn`. Poller skips. Portal: «ya no está disponible». |
 | Recruiter moves the candidate | Candidate leaves `awaiting_stage_id`. At `effective_at` the poller records `{"moved":false,"reason":"already_moved"}`. Approval stored. |
-| Vacancy pauses or closes | Poller records `{"moved":false,"reason":"vacancy_paused"}` or `"vacancy_closed"`. Approval stored. |
+| Vacancy pauses | Nothing changes: the process goes on and the candidate advances. |
+| Process finishes | Poller records `{"moved":false,"reason":"vacancy_closed"}`. Approval stored. |
 | Recruiter discards the candidate | Poller records `{"moved":false,"reason":"candidate_discarded"}`. |
 | Two contacts answer at once | The row lock serialises them and the first one wins. The second gets `409 already_decided`. Portal shows «ya respondió otra persona» (D6). |
 
@@ -333,25 +334,19 @@ actor_kind = 'system', actor_id = NULL, event_kind = 'move'
 
 The system actor only needs `move` (not `recovery`; that means leaving `Descartados`).
 
-**Migration 00075** adds `'system'` to the `actor_kind` CHECK and makes `actor_id` nullable:
+**Migration 00080** adds `'system'` to `actor_kind`, lets `actor_id` be null exactly for it, and allows it only two kinds of row:
+`move` without hire or departure, and the `substate` row that clears a substage when the candidate leaves its stage. The board
+history answers it as `{"kind":"system","id":null,"full_name":"Sistema"}`.
 
-```sql
-ALTER TABLE participation_stage_history
-  DROP CONSTRAINT participation_history_movement_shape,
-  ALTER COLUMN actor_id DROP NOT NULL,
-  ADD CONSTRAINT participation_history_actor_kind CHECK
-    (actor_kind IN ('candidate','recruiter','system')),
-  ADD CONSTRAINT participation_history_movement_shape CHECK (
-    -- existing branches unchanged, plus:
-    OR (event_kind = 'move' AND actor_kind='system'
-        AND actor_id IS NULL AND from_stage_id IS NOT NULL)
-  );
-```
+The system does not enter through the recruiter's door: `board.Store.MutateAsSystem` takes the same locks in the same order
+(vacancy, process, participation) without authorizing a person. A request without a user still goes through `Mutate`, which
+refuses it. The step reads which answers are due without a lock and looks again once it holds the vacancy, so it can never
+deadlock with a withdrawal.
 
-**History query fix** (`store.go:393`): the current `JOIN users u ON u.id=h.actor_id` drops system
-rows silently. Change to `LEFT JOIN users u ON u.id = h.actor_id`. When `actor_kind = 'system'`,
-return `{"actor_kind":"system","actor":{"id":null,"full_name":"Sistema"}}` with a
-`submission_id` reference in metadata so the UI can link to the client's answer.
+`outcome` is `{"moved":true,"from_stage_id","to_stage_id","history_id"}`, or `{"moved":false,"reason"}` with `rejected`,
+`already_moved`, `candidate_discarded`, `next_is_placement`, `vacancy_closed` or `undone`. A **paused** vacancy still advances its
+candidates: pausing stops new applications, not the process, and the recruiter can move cards too. Only a finished process stops
+it. An answer that fails is retried after a minute and never holds up the others.
 
 ### Undo
 
@@ -362,8 +357,8 @@ A system move can be undone by the recruiter if **nothing changed after it**:
 3. No substage change, no discard, no further move.
 
 Undo is a normal backward **`move`** by the recruiter (not `recovery`, which means leaving
-`Descartados`) that references the undone history row. The submission’s `outcome` is updated to
-`{"moved":false,"reason":"undone"}`. Undoing does **not** erase a delivery that was recorded
+`Descartados`). The submission’s `outcome` becomes `{"moved":false,"reason":"undone"}` with both stages; a second undo
+answers the same and records nothing. Undoing does **not** erase a delivery that was recorded
 when the advance reached the cutoff stage (DEL-2). If conditions are not met, `409 undo_not_possible`.
 
 ## 5. Employer endpoints

@@ -154,6 +154,8 @@ const (
 	EventSubmissionMessageSent     = "SubmissionMessageSent"
 	EventSubmissionDecided         = "SubmissionDecided"
 	EventSubmissionDecisionChanged = "SubmissionDecisionChanged"
+	EventSubmissionAdvanced        = "SubmissionAdvanced"
+	EventSubmissionAdvanceUndone   = "SubmissionAdvanceUndone"
 	EventClientAccessLinkCreated   = "ClientAccessLinkCreated"
 	EventClientSessionCreated      = "ClientSessionCreated"
 
@@ -290,6 +292,8 @@ var catalog = []EventSpec{
 	spec(EventSubmissionMessageSent, CategoryClients, "author_kind", "submission_id"),
 	spec(EventSubmissionDecided, CategoryClients, "contact_id", "decision", "submission_id"),
 	spec(EventSubmissionDecisionChanged, CategoryClients, "contact_id", "new_decision", "previous_decision", "submission_id"),
+	spec(EventSubmissionAdvanced, CategoryClients, "from_stage_id", "participation_id", "submission_id", "to_stage_id"),
+	spec(EventSubmissionAdvanceUndone, CategoryClients, "from_stage_id", "participation_id", "submission_id", "to_stage_id"),
 	spec(EventClientAccessLinkCreated, CategoryClients, "contact_id", "purpose"),
 	spec(EventClientSessionCreated, CategoryClients, "contact_id"),
 

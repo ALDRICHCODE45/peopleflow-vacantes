@@ -94,7 +94,7 @@ function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDet
       {typeof item.carried_from_participation_id === "string" && <Hint text="Retomado de un proceso anterior"><Badge variant="neutral" className="w-fit"><History aria-hidden="true" />Retomado</Badge></Hint>}
       <ChecklistFit item={item} />
       <PsychometricCardStatus participationId={item.id} />
-      <ClientStatus item={item} />
+      <ClientStatus item={item} board={board} />
       {isInProcess(board, item) && item.substate_id !== null && <Badge variant="secondary" className="max-w-full" title={substateName(board, item.substate_id)}><span className="truncate">{substateName(board, item.substate_id)}</span></Badge>}
       {/* The origin shares the date line instead of an extra pill: «Ingreso manual · 21 oct» / «Postuló 17 oct». */}
       <p className="flex items-center gap-2">{item.source === "manual" ? <UserPlus aria-hidden="true" className="size-3.5 shrink-0" /> : <CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />}<span>{item.source === "manual" ? <><span>Ingreso manual</span> · </> : "Postuló "}<MovementDate value={item.applied_at} compact /></span></p>

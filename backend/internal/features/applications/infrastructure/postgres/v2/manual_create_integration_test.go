@@ -187,7 +187,7 @@ func TestManualCreateFirstStageReplayAndConflict(t *testing.T) {
 	}
 	assertManualGETItem(t, f, f.vacancy, result)
 	history, err := f.board.History(context.Background(), f.company, f.recruiter, f.vacancy, item.ID)
-	if err != nil || len(history.Items) != 1 || history.Items[0].Kind != "intake" || history.Items[0].FromStageID != nil || history.Items[0].Actor.ID != f.recruiter {
+	if err != nil || len(history.Items) != 1 || history.Items[0].Kind != "intake" || history.Items[0].FromStageID != nil || *history.Items[0].Actor.ID != f.recruiter {
 		t.Fatal(history, err)
 	}
 	var languages, audits int

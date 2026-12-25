@@ -268,7 +268,7 @@ func TestManualMovementDiscardRecoverSubstateAndHistory(t *testing.T) {
 				cleared = true
 			}
 		}
-		if entry.Actor.Kind != "recruiter" || entry.Actor.ID != m.recruiter || entry.Actor.FullName == "" {
+		if entry.Actor.Kind != "recruiter" || *entry.Actor.ID != m.recruiter || entry.Actor.FullName == "" {
 			t.Fatal(entry)
 		}
 	}

@@ -1,6 +1,6 @@
 "use server";
 import { getActionAccessToken } from "@/lib/auth/action-session";
-import { createContact, getContacts, getMessages, getOverview, getPreview, postMessage, sendBatch, withdraw } from "./client";
+import { createContact, getContacts, getMessages, getOverview, getPreview, postMessage, sendBatch, undoAdvance, withdraw } from "./client";
 import type { ContactBody, Result, SendBody } from "./model";
 
 async function signedIn<T>(call: (token: string) => Promise<Result<T>>): Promise<Result<T>> {
@@ -19,5 +19,6 @@ export async function createContactAction(client: string, body: ContactBody) { r
 /** Safe to repeat with the same `batch_id` and content: the second one returns what the first one did. */
 export async function sendBatchAction(vacancy: string, body: SendBody) { return signedIn(token => sendBatch(token, vacancy, body)); }
 export async function withdrawAction(vacancy: string, submission: string) { return signedIn(token => withdraw(token, vacancy, submission)); }
+export async function undoAdvanceAction(vacancy: string, submission: string) { return signedIn(token => undoAdvance(token, vacancy, submission)); }
 export async function loadMessagesAction(vacancy: string, submission: string) { return signedIn(token => getMessages(token, vacancy, submission)); }
 export async function sendMessageAction(vacancy: string, submission: string, body: string) { return signedIn(token => postMessage(token, vacancy, submission, body)); }

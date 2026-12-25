@@ -82,7 +82,7 @@ func TestSubstateReassignmentAnyOrderAndExactlyOneVersion(t *testing.T) {
 	}
 	for i, expected := range []struct{ from, to *string }{{nil, &other}, {&other, &id}, {&id, &other}} {
 		e := h.Items[i+4]
-		if e.Kind != "substate" || !reflect.DeepEqual(e.FromSubstateID, expected.from) || !reflect.DeepEqual(e.ToSubstateID, expected.to) || e.Actor.ID != m.recruiter || e.Actor.Kind != "recruiter" || e.At.IsZero() || !e.At.After(h.Items[i+3].At) {
+		if e.Kind != "substate" || !reflect.DeepEqual(e.FromSubstateID, expected.from) || !reflect.DeepEqual(e.ToSubstateID, expected.to) || *e.Actor.ID != m.recruiter || e.Actor.Kind != "recruiter" || e.At.IsZero() || !e.At.After(h.Items[i+3].At) {
 			t.Fatal(e)
 		}
 	}

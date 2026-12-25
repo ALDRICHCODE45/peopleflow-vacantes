@@ -13,7 +13,13 @@ import (
 	submissionsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/infrastructure/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// newClientAnswers is the background step that carries out the clients' answers (client-approval-v1 §2, §4).
+func newClientAnswers(pool *pgxpool.Pool, board *boardstore.Store, events auditport.AuditEventRepository) *submissionsstore.Effects {
+	return submissionsstore.NewEffects(pool, submissionsBoard{store: board}, events)
+}
 
 func newSubmissionsHandler(board *boardstore.Store, events auditport.AuditEventRepository, enabled bool) *submissionshttp.Handler {
 	store := submissionsstore.NewStore(submissionsBoard{board}, events, enabled)
@@ -31,6 +37,13 @@ func (b submissionsBoard) Mutate(ctx context.Context, company, actor, vacancy uu
 
 func (b submissionsBoard) Read(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
 	return submissionsBoardError(b.store.Read(ctx, company, actor, vacancy, fn))
+}
+
+// AsSystem is the board opened by nobody: what a client's approval does on its own (client-approval-v1 §4).
+func (b submissionsBoard) AsSystem(ctx context.Context, company, vacancy uuid.UUID, fn func(context.Context, submissions.Vacancy, bool) error) error {
+	return submissionsBoardError(b.store.MutateAsSystem(ctx, company, vacancy, func(ctx context.Context, m *boardstore.Mutation, finished bool) error {
+		return fn(ctx, &submissionsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}}, finished)
+	}))
 }
 
 type submissionsVacancy struct {
