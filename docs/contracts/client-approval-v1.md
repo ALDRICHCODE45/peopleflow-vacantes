@@ -1,0 +1,814 @@
+# Client approval v1 (delivery 1: approval by link)
+
+Status: **agreed (2026-12-24)**; pdf.js (Q6) still needs approval before the CV viewer is built. Feature document: `odd/tasks/client-approval.md` (S1–S9).
+Architecture: `docs/architecture/procesos-portal-y-automatizaciones.md` §3.2–§3.4, §6, §7.
+Design: `design/client-approval/`. Style follows `notifications-v2.md` and `vacancy-checklist-v1.md`.
+Every `path:line` is under `backend/` at the base of `origin/main` unless noted.
+Next migration: **00075** (last is `00074_companies_logo_media.sql`).
+
+## Purpose
+
+Let an agency send candidates to a client for approval; the client answers from a phone without a
+password; on approval the candidate advances automatically and the move can be undone. Delivery 1 is
+the smallest slice that proves the loop end to end: send, view, answer, advance, undo. No rules
+engine, no work items, no events infrastructure.
+
+## One-screen summary
+
+| Area | Decision |
+|------|----------|
+| Access | Link by email, no password; GET never consumes the link; session cookie for the portal (S1, S2, D2) |
+| Answer window | 10-minute `effective_at` delay; answers given together produce one recruiter notice (S2a, §2.1) |
+| First answer wins | With several contacts, the first decision on a submission counts (S4) |
+| Stage on send | All-or-nothing: candidates move to a chosen stage at send time, or the whole batch fails (S2c, S3) |
+| Auto-advance | On approval the candidate moves to the next stage, never into Placement; delivery counts (D1, §7) |
+| Undo | A system move can be undone if nothing changed after it (§3.7 point 6) |
+| Checklist snapshot | Criteria and recruiter-chosen notes frozen at send time; evaluation in the frontend (§7.1) |
+| CV as pages | **Gap**: PDF via pdf.js (needs human approval); DOCX as download only. See §7 |
+| Emails | Six templates (§8); at most two reminders; client emails never name a candidate (S5) |
+| Privacy gate | `CLIENT_SUBMISSIONS_ENABLED` env switch; disabled in production until legal review (§4) |
+| System actor | New `actor_kind = 'system'` in stage history; LEFT JOIN replaces INNER JOIN on users; undo is a backward `move`, not `recovery` |
+| Audit | `actor_type = 'client_contact'` added to `audit_events` CHECK (§6) |
+
+## Decisions
+
+| # | Source | Decision |
+|---|--------|----------|
+| D1 | S1, §7 | On approval the candidate advances to the next progression stage. Never into Placement (DEL-4). If the move fails (vacancy paused, candidate already moved, stage removed), the approval is stored and the recruiter sees the reason. |
+| D2 | S1, §3.3 | Portal access via single-use link → cookie session. GET renders the entry page without consuming the link; POST on "Enter" consumes it. Expired links offer renewal to the registered email, responding identically whether the contact exists or not. |
+| D3 | S2a | A decision is stored immediately. `effective_at = decided_at + 10 min`. The system move and recruiter notification fire at `effective_at`. Only the deciding contact can change the answer; changing resets `effective_at`. After `effective_at` the answer is final. Withdraw is allowed before `effective_at`. |
+| D4 | S2b | A client can send a question (`submission_messages`) without deciding, leaving the submission open. |
+| D5 | S2c, S3 | Sending is **all-or-nothing**: every candidate’s move is validated; if any fails, nothing is written. Without an explicit `target_stage_id`, each advances to their own next stage. |
+| D6 | S4 | First contact to decide wins. Others see who answered. A second decision on the same submission is refused with 409. |
+| D7 | S2a, S5 | A recruiter notice fires when a batch has effective decisions not yet notified and no other decision is still inside its window. Later answers produce later notices. At most two client reminders per recipient. |
+| D8 | S5 | Client emails never contain candidate names. Names are visible only inside the portal. |
+| D9 | S6 | After answering, the client taps available interview days (`availability_days` on the batch, one set for the whole group). |
+| D10 | §4 | `consent_basis` (`candidate_informed` or `explicit_consent`) is mandatory. A server-side `CLIENT_SUBMISSIONS_ENABLED` switch keeps sending disabled in production until legal review. |
+| D11 | S9, §5 | Code lives in `backend/internal/features/submissions/` (send, withdraw, frozen disclosure) and `backend/internal/features/clientportal/` (portal routes). `archguard` rules added in first PR. |
+
+## Sections
+
+1. [Data model](#1-data-model)
+2. [State machine and 10-minute window](#2-state-machine-and-10-minute-window)
+3. [Stage on send](#3-stage-on-send)
+4. [Advance on approval and undo](#4-advance-on-approval-and-undo)
+5. [Employer endpoints](#5-employer-endpoints)
+6. [Portal endpoints and security](#6-portal-endpoints-and-security)
+7. [Checklist snapshot and CV](#7-checklist-snapshot-and-cv)
+8. [Emails and reminders](#8-emails-and-reminders)
+9. [Privacy gate](#9-privacy-gate)
+10. [Audit events](#10-audit-events)
+11. [Acceptance tests](#11-acceptance-tests)
+12. [Open product questions](#12-open-product-questions)
+
+---
+
+## 1. Data model
+
+Every query is scoped by company, directly or through its parent row. Migrations start at **00075**; each task adds its own.
+
+### 1.1 Clients and contacts
+
+```text
+clients             requester_id PK → job_draft_requesters   -- extends the existing catalog (§3.2)
+                    company_id   UUID NOT NULL FK companies
+                    created_at   TIMESTAMPTZ NOT NULL
+
+client_contacts     id UUID PK
+                    company_id  UUID NOT NULL FK companies
+                    client_id   UUID NOT NULL FK clients(requester_id)
+                    full_name   TEXT NOT NULL CHECK (1..120)
+                    email       TEXT NOT NULL CHECK (1..320)
+                    email_normalized TEXT NOT NULL  -- lower(btrim(email)), like company_candidates (00036:27-30)
+                    phone       TEXT NULL CHECK (1..30)
+                    can_decide  BOOLEAN NOT NULL DEFAULT true
+                    disabled_at TIMESTAMPTZ NULL
+                    reminder_unsubscribed_at TIMESTAMPTZ NULL
+                    created_at  TIMESTAMPTZ NOT NULL
+                    UNIQUE (client_id, email_normalized) WHERE disabled_at IS NULL
+```
+
+`job_draft_requesters` already exists (`00012`, `00058`). `clients.requester_id` is a FK to it.
+The `clients` row is **created lazily** with the first contact; there is no `POST /clients`.
+The requester’s `kind` (`internal_area` / `client`) lives in `job_draft_requesters`; `clients`
+does not duplicate it. There are no per-client settings in v1.
+
+### 1.2 Access links and sessions
+
+```text
+client_access_links    id UUID PK
+                       contact_id    UUID NOT NULL FK client_contacts
+                       token_sha256  BYTEA NOT NULL UNIQUE CHECK (octet_length = 32)
+                       purpose       TEXT NOT NULL CHECK ('submission_batch')
+                       target_id     UUID NULL   -- batch_id for submission_batch
+                       expires_at    TIMESTAMPTZ NOT NULL
+                       consumed_at   TIMESTAMPTZ NULL   -- POST "Enter", not GET
+                       revoked_at    TIMESTAMPTZ NULL
+                       created_at    TIMESTAMPTZ NOT NULL
+                       CHECK (consumed_at IS NULL OR revoked_at IS NULL)
+
+client_portal_sessions id UUID PK
+                       contact_id    UUID NOT NULL FK client_contacts
+                       token_sha256  BYTEA NOT NULL UNIQUE CHECK (octet_length = 32)
+                       expires_at    TIMESTAMPTZ NOT NULL  -- absolute: created_at + 90 days
+                       last_seen_at  TIMESTAMPTZ NOT NULL
+                       idle_deadline TIMESTAMPTZ NOT NULL  -- last_seen_at + 30 days
+                       revoked_at    TIMESTAMPTZ NULL
+                       created_at    TIMESTAMPTZ NOT NULL
+```
+
+Token format: 32 random bytes → base64url (no padding); SHA-256 stored. Same pattern as
+stakeholder invitations (`00057:18-20`) and psychometric links (`00050:22`).
+Link expiry: **14 days** (the due date is often a week away). Session: **30-day idle**,
+**90-day absolute**. Disabling a contact revokes all its links and sessions atomically.
+
+The token is set as an `HttpOnly` cookie by the entry route handler (same pattern as
+`frontend/src/app/(public)/evaluacion/[token]/route.ts:14-19`): the GET redirects and sets
+the cookie; the POST on the entry page reads the cookie and creates the session. The raw
+token never appears in a response body or query string.
+
+### 1.3 Batches and submissions
+
+```text
+client_batches       id UUID PK      -- client-generated (UUID v7)
+                     company_id      UUID NOT NULL FK companies
+                     vacancy_id      UUID NOT NULL FK job_drafts(id)
+                     client_id       UUID NOT NULL FK clients(requester_id)
+                     message         TEXT NOT NULL CHECK (1..2000)
+                     due_at          TIMESTAMPTZ NULL
+                     availability_days DATE[] NULL  -- set by the client after approving, for the whole group
+                     notice_seq      INTEGER NOT NULL DEFAULT 0  -- recruiter notices already sent (§2.1)
+                     sent_by         UUID NOT NULL FK users(id)
+                     sent_at         TIMESTAMPTZ NOT NULL
+                     created_at      TIMESTAMPTZ NOT NULL
+
+client_batch_recipients  batch_id UUID FK client_batches, contact_id UUID FK client_contacts
+                         PK (batch_id, contact_id)
+                         first_viewed_at    TIMESTAMPTZ NULL
+                         reminders_sent     INTEGER NOT NULL DEFAULT 0 CHECK (0..2)
+                         last_reminded_at   TIMESTAMPTZ NULL
+
+client_submissions   id UUID PK
+                     company_id        UUID NOT NULL FK companies
+                     vacancy_id        UUID NOT NULL FK job_drafts(id)
+                     client_id         UUID NOT NULL FK clients(requester_id)
+                     participation_id  UUID NOT NULL FK process_participations(id)
+                     batch_id          UUID NOT NULL FK client_batches(id)
+                     purpose           TEXT NOT NULL CHECK ('approval')
+                     status            TEXT NOT NULL CHECK ('sent','approved','rejected','withdrawn')
+                     disclosed         JSONB NOT NULL  -- frozen typed VALUES shown to the client (§7)
+                     checklist_snapshot JSONB NULL      -- frozen checklist results (§7)
+                     cv_source         TEXT NULL CHECK ('candidate','company')  -- which table cv_version_ref points to
+                     cv_version_ref    UUID NULL        -- candidate_cv_versions or company_candidate_cvs; NULL iff cv_source is NULL
+                     recruiter_note    TEXT NULL CHECK (1..2000)
+                     consent_basis     TEXT NOT NULL CHECK ('candidate_informed','explicit_consent')
+                     sent_from_stage   UUID NOT NULL   -- stage BEFORE the send-time move
+                     awaiting_stage_id UUID NOT NULL   -- stage AFTER the send-time move
+                     decided_by_contact UUID NULL FK client_contacts(id)
+                     decided_at        TIMESTAMPTZ NULL
+                     effective_at      TIMESTAMPTZ NULL -- decided_at + 10 min
+                     decision_reason_code TEXT NULL CHECK
+                       ('lacks_experience','wrong_profile','location_availability',
+                        'already_have_someone','other')
+                     decision_comment  TEXT NULL CHECK (1..500)
+                     outcome           JSONB NULL -- written by the poller at effective_at
+                     notified_at       TIMESTAMPTZ NULL -- included in a recruiter notice (§2.1)
+                     version           BIGINT NOT NULL DEFAULT 1 CHECK (version > 0)
+                     created_at, updated_at TIMESTAMPTZ
+                     UNIQUE (participation_id, client_id, purpose) WHERE status = 'sent'
+
+client_submission_views   submission_id FK, contact_id FK, viewed_at TIMESTAMPTZ
+                          PK (submission_id, contact_id)
+
+client_submission_messages id UUID PK
+                           submission_id UUID NOT NULL FK client_submissions
+                           author_kind   TEXT NOT NULL CHECK ('client_contact','recruiter')
+                           author_id     UUID NOT NULL  -- contact or user id (no FK, like audit)
+                           body          TEXT NOT NULL CHECK (1..2000)
+                           created_at    TIMESTAMPTZ NOT NULL
+```
+
+The `UNIQUE` partial index enforces one open submission per participation, client and purpose.
+`sent_from_stage` records where the candidate was before the send-time move.
+`awaiting_stage_id` records where the candidate landed after the send-time move; the poller
+checks the candidate is still there before advancing (§4).
+`disclosed` stores the frozen typed values shown to the client—not a field allowlist—so later
+profile edits do not change what was sent. No CV copy (DOC-8); only `cv_version_ref`.
+`decision_reason_code` uses the closed enum from the design (`REASONS` in `views.js`).
+`consent_basis`: see §9 for the corrected values.
+
+**Retention**: submissions are the record of a personal-data transfer (LFPDPPP art. 24); they
+live as long as their participation. Only `client_access_links` and `client_portal_sessions`
+are purged: **30 days** after they expire or are revoked.
+
+## 2. State machine and 10-minute window
+
+```text
+[*] ── send ──▶ sent ── client approves ──▶ approved
+                  ├── client rejects  ──▶ rejected
+                  └── recruiter withdraws ▶ withdrawn
+                  approved / rejected / withdrawn ─▶ [*]
+```
+
+Withdraw is allowed from `sent`, and from `approved`/`rejected` while `now() < effective_at`.
+
+### What is stored at once
+
+1. The client taps approve/reject. In the **same transaction**: `status` → `approved`/`rejected`,
+   `decided_by_contact`, `decided_at = now()`, `effective_at = decided_at + interval '10 minutes'`,
+   `version` incremented. An audit event is written.
+2. No stage move or recruiter notification happens yet.
+
+### What waits for `effective_at`
+
+A **poller** (same `SKIP LOCKED` pattern as `notifications/fanout/loop.go:17-86`) runs every
+**5 seconds** in every instance. It claims one submission per iteration:
+
+```sql
+SELECT id FROM client_submissions
+ WHERE effective_at <= now() AND status IN ('approved','rejected') AND outcome IS NULL
+ ORDER BY effective_at, id
+ FOR UPDATE SKIP LOCKED LIMIT 1
+```
+
+Inside the same transaction:
+
+- **Approved**: attempt to move the candidate to the next stage (§4). Write `outcome`:
+  `{"moved":true,"to_stage":"..."}` or `{"moved":false,"reason":"..."}` (§4).
+- **Rejected**: no pipeline action (PIPE-12: the client rejection does not discard). Write
+  `outcome: {"moved":false,"reason":"rejected"}`.
+- The recruiter notice is a **separate step** of the same loop (§2.1), not a side effect of the claim: a withdrawal can close the
+  last open window without any submission left to claim.
+
+### 2.1 Recruiter notice timing
+
+Rule (D7): when a batch has effective decisions (`outcome IS NOT NULL AND notified_at IS NULL`)
+**and** no other decision in the batch is still inside its window (`effective_at > now()`), send
+one notice covering them. If a later answer arrives (second contact, or changed answer that reset
+the window), it produces a later notice once its own window closes. Dedupe key:
+`client_result:{batch_id}:{notice_seq}`. The step locks the batch row (`FOR UPDATE SKIP LOCKED`), re-checks the rule, creates the
+notice, increments `notice_seq` and stamps `notified_at` on the covered submissions, all in one transaction.
+
+### Changing an answer within the window
+
+While `now() < effective_at`, **only the contact who decided** may change their decision:
+`status` toggles between `approved`/`rejected`, `decided_at` and `effective_at` are reset,
+`version` incremented. After `effective_at` the answer is final; the portal shows
+«Daniela ya recibió tu respuesta».
+
+### Concurrent edge cases
+
+| Event during window | Behavior |
+|---------------------|----------|
+| Recruiter withdraws before `effective_at` | `status` → `withdrawn`. Poller skips. Portal: «ya no está disponible». |
+| Recruiter moves the candidate | Candidate leaves `awaiting_stage_id`. At `effective_at` the poller records `{"moved":false,"reason":"already_moved"}`. Approval stored. |
+| Vacancy pauses or closes | Poller records `{"moved":false,"reason":"vacancy_paused"}` or `"vacancy_closed"`. Approval stored. |
+| Recruiter discards the candidate | Poller records `{"moved":false,"reason":"candidate_discarded"}`. |
+| Two contacts answer at once | First write wins via `version` CAS. Second gets `409`. Portal shows «ya respondió otra persona» (D6). |
+
+## 3. Stage on send
+
+When the recruiter sends candidates, each candidate moves to a stage at send time (D5, S3).
+
+### Request shape
+
+The send body includes an optional `target_stage_id`. When omitted, each candidate advances to
+the stage after its own current stage. When present, the explicit target must be valid for **all**
+candidates. Staying in the current stage is expressed by passing the current stage id explicitly.
+
+Each candidate is validated independently using `ValidateMove` (`board/movement.go:280-303`):
+
+- Next stage or go back: **allowed**.
+- Stay (`target = current`): **allowed**, but no move is written. `ValidateMove` refuses equal stages, so the service skips it.
+- Skip a required stage (`target > current + 1`): **blocked** with `ErrStageSkip` (PIPE-11).
+- Into Placement: **blocked** (D1, DEL-4).
+
+### Failure behavior: all-or-nothing
+
+The recruiter’s message addresses the group («ya hablé con los tres»), so silently leaving one
+candidate out is worse than an error before anything is sent. If **any** candidate fails
+validation, the entire send is rejected with `422`, returning one `{participation_id, reason}`
+per failing candidate. Nothing is written. The recruiter resolves the issues and retries.
+
+### What happens at send time
+
+**All in one transaction**:
+
+1. Validate every candidate’s move. On any failure → abort.
+2. Create the `client_batches` and `client_batch_recipients` rows.
+3. For each candidate:
+   a. Record `sent_from_stage` = current stage.
+   b. Unless it stays, move the candidate via the board store (`store.go:342`), `actor_kind = 'recruiter'`,
+      `event_kind = 'move'`. Record `awaiting_stage_id` = the target.
+   c. Create the `client_submissions` row with frozen `disclosed` and `checklist_snapshot` (§7).
+4. Create the client emails (C1) in the same transaction (§8).
+5. Record the `SubmissionSent` audit event.
+
+## 4. Advance on approval and undo
+
+### Advance
+
+At `effective_at`, if `status = 'approved'`, the poller attempts a **system move**:
+
+- **Target** = the progression stage immediately after `awaiting_stage_id`.
+- The candidate must still be in `awaiting_stage_id`; otherwise record
+  `{"moved":false,"reason":"already_moved"}`.
+- **Never into Placement** (D1, DEL-4). If the next stage is Placement, record
+  `{"moved":false,"reason":"next_is_placement"}` and notify the recruiter.
+- If the advance reaches the delivery cutoff stage, that counts as delivery (DEL-1).
+- **Never block the client's answer**: if the move fails for any reason, the approval is kept.
+
+### System actor in stage history
+
+The `participation_stage_history` insert uses:
+
+```text
+actor_kind = 'system', actor_id = NULL, event_kind = 'move'
+```
+
+The system actor only needs `move` (not `recovery`; that means leaving `Descartados`).
+
+**Migration 00075** adds `'system'` to the `actor_kind` CHECK and makes `actor_id` nullable:
+
+```sql
+ALTER TABLE participation_stage_history
+  DROP CONSTRAINT participation_history_movement_shape,
+  ALTER COLUMN actor_id DROP NOT NULL,
+  ADD CONSTRAINT participation_history_actor_kind CHECK
+    (actor_kind IN ('candidate','recruiter','system')),
+  ADD CONSTRAINT participation_history_movement_shape CHECK (
+    -- existing branches unchanged, plus:
+    OR (event_kind = 'move' AND actor_kind='system'
+        AND actor_id IS NULL AND from_stage_id IS NOT NULL)
+  );
+```
+
+**History query fix** (`store.go:393`): the current `JOIN users u ON u.id=h.actor_id` drops system
+rows silently. Change to `LEFT JOIN users u ON u.id = h.actor_id`. When `actor_kind = 'system'`,
+return `{"actor_kind":"system","actor":{"id":null,"full_name":"Sistema"}}` with a
+`submission_id` reference in metadata so the UI can link to the client's answer.
+
+### Undo
+
+A system move can be undone by the recruiter if **nothing changed after it**:
+
+1. The candidate is still in the stage the system moved them to.
+2. No further history entries exist after the system move.
+3. No substage change, no discard, no further move.
+
+Undo is a normal backward **`move`** by the recruiter (not `recovery`, which means leaving
+`Descartados`) that references the undone history row. The submission’s `outcome` is updated to
+`{"moved":false,"reason":"undone"}`. Undoing does **not** erase a delivery that was recorded
+when the advance reached the cutoff stage (DEL-2). If conditions are not met, `409 undo_not_possible`.
+
+## 5. Employer endpoints
+
+All under `/v2/me/company/…`. Read middleware: `NoStore, requireAuth, requireDocumentReader`
+(`router.go:62`: passes owner, recruiter, stakeholder). **Write** endpoints (contact create/edit/
+disable, submission send/withdraw) add an inline check that refuses stakeholders (`403 forbidden`),
+since `requireDocumentReader` does not exclude them. `404` for foreign company or vacancy. ETag on
+submissions uses `version` (same scheme as board: `"cs1-" + base64(sha256(id + version))`).
+
+### 5.1 Clients and contacts
+
+The `clients` row is created lazily when the first contact is added. There is no `POST /clients`.
+
+| Method | Path | Body | Response | Permission |
+|--------|------|------|----------|------------|
+| GET | `…/clients` | — | `200 {items, next_cursor}` | owner, recruiter, stakeholder |
+| GET | `…/clients/{id}` | — | `200 Client` | owner, recruiter, stakeholder |
+| GET | `…/clients/{id}/contacts` | — | `200 {items}` | owner, recruiter, stakeholder |
+| POST | `…/clients/{id}/contacts` | `{full_name, email, phone?, can_decide}` | `201 Contact` | owner, recruiter |
+| PUT | `…/clients/{id}/contacts/{cid}` | `{full_name, phone?, can_decide}` | `200 Contact` | owner, recruiter |
+| DELETE | `…/clients/{id}/contacts/{cid}` | — | `204` (soft: sets `disabled_at`) | owner, recruiter |
+
+Email is immutable after creation (create a new contact instead). Disabling revokes sessions/links.
+
+### 5.2 Submissions (send, withdraw, reply)
+
+| Method | Path | Body | Response | Permission |
+|--------|------|------|----------|------------|
+| POST | `…/job-drafts/{id}/submissions` | `SendBatch` (below) | `201 Batch` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions` | — | `200 {items: [Submission]}` | vacancy team, stakeholder |
+| GET | `…/job-drafts/{id}/submissions/{sid}` | — | `200 Submission` + `ETag` | vacancy team, stakeholder |
+| POST | `…/job-drafts/{id}/submissions/{sid}/withdraw` | — | `200 Submission` | vacancy team |
+| POST | `…/job-drafts/{id}/submissions/{sid}/undo-advance` | — | `200 Submission` | vacancy team |
+| GET | `…/job-drafts/{id}/submissions/{sid}/messages` | — | `200 {items: [Message]}` | vacancy team, stakeholder |
+| POST | `…/job-drafts/{id}/submissions/{sid}/messages` | `{body}` | `201 Message` | vacancy team |
+
+```jsonc
+// SendBatch
+{ "batch_id": "uuid", "client_id": "uuid", "contact_ids": ["uuid"], "message": "…", "due_at": null,
+  "target_stage_id": null, "consent_basis": "candidate_informed",
+  "share": { "cv": true, "salary": false, "contact": false },
+  "candidates": [ { "participation_id": "uuid", "recruiter_note": "…", "checklist": [SnapshotItem] | null,
+                    "can_start": "in 2 weeks" | null,                       // typed by the recruiter, 1..60
+                    "expected_salary": { "amount": 3200000, "currency": "MXN", "period": "monthly" } | null } ] }  // cents
+```
+
+**The request never carries candidate data.** `share` says what to show; the server reads the values from its own records in the
+send transaction and freezes them in `disclosed`. Three things do come from the recruiter, because they learned them by talking to the
+person and no recruiter-side record holds them: the note, `can_start` and `expected_salary`. `share.salary = true` requires
+`expected_salary` on at least one candidate. The checklist result is validated in §7.
+
+`POST …/submissions` is idempotent on `batch_id` (client-generated, carried in the body;
+`409 batch_exists` if the same `batch_id` with different content is resubmitted).
+The send is **all-or-nothing**: if any candidate fails validation the whole batch is rejected (§3).
+
+Withdraw: allowed when `status = 'sent'`, or `approved`/`rejected` while `now() < effective_at`.
+Sets `withdrawn`, revokes portal access to that submission.
+Undo-advance: see §4; `409 undo_not_possible` if conditions not met.
+
+### Error codes (employer)
+
+| Status | Code | When |
+|--------|------|------|
+| 400 | `validation_error` | Missing/invalid fields; `fields[]` names per entry |
+| 403 | `forbidden` | Stakeholder attempting a write |
+| 404 | — | Foreign vacancy, client, participation or submission |
+| 409 | `version_conflict` | ETag mismatch on submission |
+| 409 | `batch_exists` | Duplicate `batch_id` with different content |
+| 409 | `submission_open` | A sent submission already exists for this participation+client |
+| 409 | `undo_not_possible` | Candidate moved or substage changed since system advance |
+| 422 | `send_validation_failed` | One or more candidates failed; `data.items:[{participation_id,reason}]` |
+| 422 | `vacancy_not_published` | Vacancy has no process |
+| 422 | `process_finished` | Vacancy closed |
+| 422 | `submissions_disabled` | `CLIENT_SUBMISSIONS_ENABLED` is off (§9) |
+
+## 6. Portal endpoints and security
+
+All under `/v2/portal/…`. Own middleware group; a portal session never works on employer routes and
+vice versa (§3.3). Every response: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+`X-Robots-Tag: noindex`. A foreign resource returns `404`, never `403`.
+
+### 6.1 Token and session flow
+
+Follows the assessment precedent (`frontend/src/app/(public)/evaluacion/[token]/route.ts:14-19`):
+
+1. Email link: `{APP_BASE_URL}/portal/{token}` (a Next route handler, not a backend path).
+2. The **frontend route handler** validates the token shape, sets `pf_portal` as an `HttpOnly`,
+   `Secure`, `SameSite=Lax`, `Path=/portal` cookie, and redirects to `/portal`. The raw token
+   never appears in a response body. The redirect sets `no-store` and `no-referrer`.
+3. The portal page reads the cookie and calls `POST /v2/portal/entry` to consume the link and
+   create a session. The browser never calls the backend: Next server code sends the link token in a header, and
+   relays the backend `Set-Cookie` (`pf_portal_session`, `HttpOnly`). It also drops the `pf_portal` cookie once the link is used.
+4. The same-origin check (`frontend/src/lib/http/same-origin.ts:12-21`) and `Content-Type:
+   application/json` are required on all portal POST requests (CSRF protection with `SameSite=Lax`).
+5. For the client IP in rate limits, the frontend route handler forwards `X-PF-Proxy-Secret` and
+   `X-PF-Client-IP` (same as the notification unsubscribe one-click, `notifications-v2.md` D17).
+
+Opening an already-consumed link with a **live session** goes straight in (the portal page detects
+the session cookie). Without a session, the entry page shows the masked email and offers renewal.
+
+Renewal accepts: (a) the expired token from the cookie, or (b) an email typed by the contact.
+Same `200` response in every case; a new link is sent only if the contact is active.
+
+### 6.2 Endpoints
+
+A session belongs to a **contact**, not a batch: the contact sees every batch they received.
+
+| Method | Path | Auth | Effect |
+|--------|------|------|--------|
+| GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token: `404`. |
+| POST | `/v2/portal/entry` | link token | Consume the link, create the session and return it in `Set-Cookie`. `200 {redirect_to}`. `409` if already consumed and no live session. |
+| POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
+| GET | `/v2/portal/batches` | session | `200 {items: [BatchSummary]}`. All batches this contact received, with counts. |
+| GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`. |
+| GET | `/v2/portal/submissions/{sid}` | session | `200 PortalSubmission`. Records a view. |
+| PUT | `/v2/portal/batches/{bid}/availability` | session | `{days: ["2027-01-07"]}`, 0 to 10 dates, today or later → `200`. Replaces the previous set; allowed while any submission of the batch is approved. |
+| PUT | `/v2/portal/submissions/{sid}/answer` | session | `{decision, reason_code?, comment?}` → `200`. Idempotent: first call decides, subsequent calls within window change. `reason_code` is required to reject. `403` if the contact has `can_decide = false`; `409` after `effective_at` or if another contact decided. |
+| POST | `/v2/portal/submissions/{sid}/messages` | session | `{body}` → `201 Message`. |
+| GET | `/v2/portal/submissions/{sid}/cv` | session | `200` streamed PDF/DOCX. `Content-Disposition: inline`. |
+| GET | `/v2/portal/me` | session | `200 {contact_name, agency_name}`. |
+| POST | `/v2/portal/logout` | session | Revokes session. `204`. |
+
+### 6.3 Portal response allowlist
+
+`PortalSubmission` returns **only** these fields, all from the frozen `disclosed` snapshot:
+
+| Field | Source | Conditional |
+|-------|--------|-------------|
+| `id` | submission id | always |
+| `candidate_name` | `disclosed.full_name` | always |
+| `candidate_role` | `disclosed.professional_title` (effective title, `board/movement.go:119`) | when known |
+| `candidate_current_employer` | `disclosed.current_company` (company record of a manual candidate; the organic snapshot has none) | when known |
+| `candidate_city` | `disclosed.location` | when known |
+| `candidate_experience_years` | `disclosed.years_of_experience` | when known |
+| `candidate_can_start` | `disclosed.can_start`, typed by the recruiter | when given |
+| `candidate_salary` | `disclosed.salary` | only when recruiter toggled pay on |
+| `candidate_phone` | `disclosed.phone` | only when recruiter toggled tel on |
+| `candidate_email` | `disclosed.email` | only when recruiter toggled email on |
+| `recruiter_note` | `recruiter_note` column | always |
+| `checklist` | frozen `checklist_snapshot` (§7) | when included |
+| `has_cv` | `cv_version_ref IS NOT NULL` | always |
+| `status`, `decided_by`, `decided_at`, `effective_at` | submission state | always |
+| `batch_id`, `vacancy_title`, `recruiter_name` | context | always |
+| `messages` | `[{author_kind, body, created_at}]` | always |
+
+A value that is not known is `null`, and the screen hides its row: it never shows an empty label or an invented value.
+
+**Work experience list** (`xp` in the design): neither the application snapshot nor the company record holds structured positions.
+v1 hides that section; the CV covers it. If it is added later, it enters through `disclosed`.
+
+**Never returned**: candidate id, participation id, stage names, pipeline structure, checklist
+`params`, internal notes not marked for sharing, raw profile.
+
+An integration test asserts field-by-field that the portal response contains exactly this list.
+
+### 6.4 Security
+
+| Concern | Rule |
+|---------|------|
+| Token storage | SHA-256 of 32 random bytes; raw token in `HttpOnly` cookie only |
+| GET safety | `GET` never consumes a link; email prefetch scanners cannot waste them |
+| Link expiry | **14 days** (the due date is often a week away) |
+| Session | `HttpOnly`, `Secure`, `SameSite=Lax` cookie; **30-day idle**, **90-day absolute** |
+| CSRF | `SameSite=Lax` + Origin check (`same-origin.ts`) + `Content-Type: application/json` |
+| Rate limits | In-process per-instance (`ratelimit/`): **30 / 10 min per IP** for entry/renew; **300 / 10 min per session** for authenticated endpoints |
+| Foreign resources | `404`, not `403` |
+| Revocation | Disabling a contact revokes all links and sessions atomically |
+| No-store | Every response; `X-Robots-Tag: noindex` |
+
+## 7. Checklist snapshot and CV
+
+### Checklist
+
+The vacancy checklist (`vacancy-checklist-v1.md`) evaluation runs in the frontend today. At send
+time, **the recruiter's send form includes the evaluated results** for each candidate. The server
+validates the snapshot before storing it:
+
+1. The snapshot contains only criteria present in the vacancy's current checklist.
+2. Each criterion has `{id, label, importance, result, note?}`. `result` ∈ `met | not_met | unknown`.
+3. Notes are included only if the recruiter toggled «mostrar al cliente» per criterion in the send
+   form. The server checks that `note` is either null or matches the stored mark's note.
+4. The snapshot is frozen in `client_submissions.checklist_snapshot` as JSONB.
+
+The client sees only `label`, `importance`, `result` and the recruiter-chosen `note`. The `params`
+(thresholds, question ids) are never sent to the portal.
+
+### CV
+
+`cv_version_ref` references the CV version at send time:
+- Organic candidates: `candidate_cv_versions.id` (`00022`, board item CV).
+- Manual candidates: `company_candidate_cvs.id` (`00038`, `pool/cv.go:82`).
+
+The portal serves the CV file from the existing storage adapter (`board.Storage.Open`).
+
+**Gap: CV as pages inside the portal.** The architecture says «el CV se muestra como páginas»
+(§7.1). No server-side PDF-to-image or DOCX-to-HTML renderer exists. Options:
+
+| Option | Effort | Quality |
+|--------|--------|---------|
+| A. Embed PDF via `<object>` / `<iframe>` | Minimal | Poor on mobile; DOCX unsupported |
+| B. Client-side pdf.js + mammoth.js | Medium | Good for PDF; DOCX lossy |
+| C. Server-side rendering (pdf-to-image, docx-to-html) | High | Best; new dependency |
+
+**v1 recommendation**: option **B**, PDF only: client-side `pdf.js` for PDF pages inside the
+portal. DOCX is served as a download (no `mammoth.js`: it adds a dependency and an HTML injection
+surface). Adding `pdf.js` to the frontend bundle **requires human approval** at implementation
+time (new dependency). The backend serves the raw file via the existing storage adapter.
+
+## 8. Emails and reminders
+
+Six email/notice templates, using the existing `Mailer` port and `NOTIFICATIONS_MAILER` switch
+(`notifications-v2.md` §Mailer). Client emails use a separate template namespace `client_`.
+
+### Templates
+
+| # | Trigger | To | Subject (Spanish, verbatim) | Dedupe key |
+|---|---------|----|-----------------------------|------------|
+| C1 | Batch sent | Each recipient contact | `{count} candidatos para {vacancy_title}` | `client_batch:{batch_id}:{contact_id}` |
+| C2 | Reminder (scheduler, up to 2) | Recipients while batch has unanswered submissions | `Te faltan {remaining} por responder` | `client_remind:{batch_id}:{contact_id}:{n}` |
+| C3 | Poller: batch window closed (§2.1) | Sending recruiter | `{contact} respondió por los {count}` | `client_result:{batch_id}:{notice_seq}` |
+| C4 | Access link renewal | The requesting contact | `Tu enlace nuevo para {agency}` | `client_renew:{contact_id}:{link_id}` |
+| C5 | Client sends a question | Sending recruiter (in-app + email via existing notification types) | `{contact} tiene una pregunta sobre {vacancy_title}` | `client_question:{message_id}` |
+| C6 | Recruiter replies to a question | The contact who asked (email, no candidate name) | `{recruiter} te respondió sobre {vacancy_title}` | `client_reply:{message_id}` |
+
+### Rules
+
+- **C1**: one email per batch per contact. Contains the recruiter’s message, button to enter the
+  portal. **Never** names candidates (D8). Created in the same transaction as the send (§3).
+- **C2**: at most **2 reminders** per batch per contact (`client_batch_recipients.reminders_sent`).
+  Schedule: **2 days after send, then 1 day before `due_at`** (if set; otherwise day 5).
+  Each reminder carries a **fresh access link**. Stop reminders when the vacancy closes, everything
+  is withdrawn, or the contact unsubscribed (`reminder_unsubscribed_at`). Contains
+  «Dejar de recibir recordatorios» link.
+- **C3**: sent per batch when the window closes (§2.1). May fire more than once per batch if answers
+  arrive at different times. Summarizes the effective decisions since the last notice.
+- **C4**: sent on `POST /v2/portal/renew`. Link valid 14 days. Same response regardless of contact.
+- **C5**: the recruiter is notified in-app (through the existing notification system) and by email
+  when a client asks a question. The email does not contain the question text (D14 principle).
+- **C6**: the contact is emailed when the recruiter replies. The email does not name any candidate.
+
+### In-app notices
+
+`client_answered` (C3) and `client_question` (C5) are new notification types: they extend the `type` CHECK of `notifications`
+(`00068`), its copy and its preferences. They open the candidate's «Con el cliente» section.
+
+### Footer
+
+All client emails: «Este enlace es solo para ti. No lo reenvíes: abre datos personales.
+{agency_name}, con PeopleFlow. Dejar de recibir recordatorios.»
+The unsubscribe link is per-contact, not per-email-type.
+
+## 9. Privacy gate
+
+### `consent_basis` values
+
+| Value | Meaning | When |
+|-------|---------|------|
+| `candidate_informed` | The recruiter confirms that the candidate knows their data will be shared (artboard 06 checkbox) | Default for all submissions |
+| `explicit_consent` | The recruiter confirms the candidate gave explicit written consent | Required when disclosing financial data (salary), per LFPDPPP art. 7 |
+
+`consent_basis` is mandatory on every `client_submissions` row. The send endpoint validates that
+`explicit_consent` is set when salary is included in `disclosed`.
+
+**This contract does not state that any legal requirement is satisfied.** It records what the
+system stores so a lawyer can confirm it meets the LFPDPPP before the privacy gate is opened.
+
+### What is recorded on disclosure
+
+Each submission stores: `consent_basis`, `disclosed` (frozen typed values), `cv_version_ref`,
+`recruiter_note`, `sent_by` (via batch), `sent_at`, `client_id`, each `contact_id` who viewed
+it (via `client_submission_views`). Whether this satisfies LFPDPPP arts. 2 XX, 35 and 36 is
+for the lawyer to confirm.
+
+### Server-side switch
+
+`CLIENT_SUBMISSIONS_ENABLED` environment variable, loaded by a new
+`internal/runtime/config/client_submissions.go` (same style as `notifications_email.go:28,173`):
+
+- **`off`** (default): `POST …/submissions` returns `422 submissions_disabled`. All read endpoints
+  work. The portal works for existing submissions. No new data is shared.
+- **`on`**: sending is allowed.
+
+This follows the `NOTIFICATIONS_MAILER` precedent: the feature is built and tested with the switch
+off; flipping to `on` requires the privacy notice to be published, candidate acceptance recorded,
+and a lawyer’s sign-off (§4 blocker). No code change is needed to enable it.
+
+## 10. Audit events
+
+**Migration 00075** adds `'client_contact'` to the `audit_events.actor_type` CHECK
+(`00011:29-31`), so portal actions can be attributed to a contact.
+
+| Event type | Entity | Actor | Metadata (ids and enums only) |
+|------------|--------|-------|-------------------------------|
+| `ClientCreated` | `client` | user | `{requester_id}` |
+| `ClientContactCreated` | `client_contact` | user | `{client_id, contact_id, can_decide}` |
+| `ClientContactUpdated` | `client_contact` | user | `{contact_id, field_changed}` |
+| `ClientContactDisabled` | `client_contact` | user | `{contact_id, client_id}` |
+| `SubmissionSent` | `client_submission` | user | `{batch_id, vacancy_id, client_id, participation_ids, consent_basis, target_stage_id}` |
+| `SubmissionWithdrawn` | `client_submission` | user | `{submission_id, batch_id}` |
+| `SubmissionDecided` | `client_submission` | client_contact | `{submission_id, decision: approved/rejected, contact_id}` |
+| `SubmissionDecisionChanged` | `client_submission` | client_contact | `{submission_id, previous_decision, new_decision, contact_id}` |
+| `SubmissionAdvanced` | `process_participation` | system | `{submission_id, participation_id, from_stage, to_stage}` |
+| `SubmissionAdvanceUndone` | `process_participation` | user | `{submission_id, participation_id, from_stage, to_stage}` |
+| `SubmissionMessageSent` | `client_submission` | client_contact or user | `{submission_id, author_kind}` |
+| `ClientAccessLinkCreated` | `client_access_link` | system | `{contact_id, purpose}` |
+| `ClientSessionCreated` | `client_portal_session` | client_contact | `{contact_id}` |
+| `ClientReminderUnsubscribed` | `client_contact` | client_contact | `{contact_id}` |
+
+Metadata never contains names, emails, message text or personal data (same rule as `capture.go:5-8`).
+
+## 11. Acceptance tests
+
+### Portal allowlist (field-by-field)
+
+| Response field | Present | Absent (must NOT appear) |
+|----------------|---------|-------------------------|
+| `candidate_name` | ✓ | |
+| `candidate_role` | ✓ | |
+| `candidate_current_employer` | ✓ | |
+| `candidate_city` | ✓ | |
+| `candidate_experience_years` | ✓ | |
+| `candidate_can_start` | ✓ | |
+| `candidate_salary` | ✓ (only when recruiter toggled on) | |
+| `candidate_phone` | ✓ (only when recruiter toggled on) | |
+| `candidate_email` | ✓ (only when recruiter toggled on) | |
+| `recruiter_note` | ✓ | |
+| `checklist` | ✓ (if included) | |
+| `has_cv` | ✓ | |
+| `status`, `decided_by`, `decided_at`, `effective_at` | ✓ | |
+| `batch_id`, `vacancy_title`, `recruiter_name` | ✓ | |
+| `messages` | ✓ | |
+| | | `candidate_id` |
+| | | `participation_id` |
+| | | `stage_id`, `stage_name` |
+| | | `internal_notes` |
+| | | `checklist.params` |
+| | | `profile` (raw) |
+| | | `experience_entries` (not in backend) |
+
+### State machine and concurrency
+
+| Test | Expected |
+|------|----------|
+| Approve within window, then change to reject | `effective_at` resets; final status = rejected |
+| Approve, wait past `effective_at`, try to change | `409`; status stays approved |
+| Contact B tries to change contact A’s answer | `409`; only the deciding contact can change |
+| Two contacts POST answer at the same instant | One succeeds via version CAS, other gets `409`; portal shows «ya respondió otra persona» |
+| Approve, recruiter withdraws before `effective_at` | `status = withdrawn`; poller skips |
+| Recruiter withdraws after `effective_at` | `409` (status no longer changeable) |
+| Approve, recruiter moves candidate before `effective_at` | Poller checks `awaiting_stage_id`, records `already_moved`; approval stored |
+| Approve, vacancy closes before `effective_at` | Poller records `vacancy_closed`; approval stored |
+| Approve, next stage is Placement | Poller records `next_is_placement`; no move; recruiter notified |
+| Approve, advance reaches delivery cutoff | Delivery counted (DEL-1) |
+| Undo a system advance | Candidate returns to `awaiting_stage_id`; `move` event (not `recovery`) in history |
+| Undo after a further recruiter move | `409 undo_not_possible` |
+| Undo does not erase delivery | DEL-2: delivery record preserved |
+| Send: one candidate would skip a stage | Entire batch rejected `422`; nothing written |
+| Send with `target = current` | No history row; `awaiting_stage_id` = current stage |
+| Send body with candidate values (name, phone) | `400`: unknown keys rejected |
+| Unknown employer, role or start date | `null` in the response; the row is hidden |
+| Reject without `reason_code` | `400` |
+| Contact with `can_decide = false` answers | `403`; can still ask a question |
+
+### Recruiter notices
+
+| Test | Expected |
+|------|----------|
+| 3 candidates, all answered, windows all closed | One notice covering all 3 |
+| 3 candidates, 2 answered and effective, 1 never answered | One notice covering the 2 |
+| 2 effective, 1 still in its window | No notice yet; it fires when that window closes |
+| 2 effective, the third withdrawn inside its window | One notice covering the 2 |
+| Two instances run the notice step at once | One notice |
+| Contact answers 2, another contact answers the 3rd later | Two notices: first after the first batch of windows close, second after the last |
+
+### Session and batches
+
+| Test | Expected |
+|------|----------|
+| Contact received 2 batches, logs in | `GET /batches` returns both |
+| Open consumed link with live session | Goes straight in (session cookie detected) |
+| Open consumed link without session | Entry page shows masked email, renewal button |
+
+### Messages
+
+| Test | Expected |
+|------|----------|
+| Client asks a question | Recruiter gets in-app notification + C5 email |
+| Recruiter replies | Contact gets C6 email (no candidate name) |
+
+### Reminders
+
+| Test | Expected |
+|------|----------|
+| Batch sent, 2 days pass, submissions unanswered | C2 reminder sent with fresh link |
+| Contact unsubscribed from reminders | No reminder sent |
+| Vacancy closes before reminder | No reminder sent |
+| All submissions withdrawn | Remaining reminders cancelled |
+
+### Security
+
+| Test | Expected |
+|------|----------|
+| Frontend route sets `pf_portal` cookie, redirects | Cookie is `HttpOnly`, `Secure`, `SameSite=Lax` |
+| POST `/v2/portal/entry` with valid cookie token | 200, link consumed, `pf_portal_session` cookie set |
+| POST entry with same consumed token, no session | 409 |
+| GET portal submission of another client | 404 |
+| Rate limit: 31 invalid entry attempts | 429 on the 31st |
+| Disabled contact tries to use existing session | 401 (revoked) |
+| POST renew with expired token from cookie | 200 (same response), new link sent if contact active |
+| POST renew with unknown email | 200 (same response), no email sent |
+| POST without Origin check / wrong Content-Type | 403 |
+
+## 12. Settled questions and remaining gaps
+
+### Settled (adopted as decisions)
+
+| # | Question | Settled as |
+|---|----------|------------|
+| Q1 | Reminder schedule | 2 days after send, then 1 day before `due_at` (if set; otherwise day 5). Adopted in D7 and §8. |
+| Q2 | Re-send after withdrawal | Yes: a new submission with a new `batch_id`; partial unique index allows it. |
+| Q3 | Availability days format | ISO date strings on the batch. Frontend renders a week grid. |
+| Q4 | Who can send | Vacancy team (responsible + collaborators); owner always; stakeholders cannot. |
+| Q7 | Work experience list | Hidden in v1: there is no structured data. The CV covers it. |
+| Q5 | Salary disclosure | Requires `consent_basis = 'explicit_consent'`; server validates. |
+
+### Remaining human decisions
+
+| # | Question | Recommendation |
+|---|----------|----------------|
+| Q6 | **pdf.js dependency**: adding it to the frontend bundle needs approval. Approve or use download-only for v1? | Approve pdf.js; DOCX stays download-only. |
+
+### Gaps found in the code
+
+| Gap | Impact | Location |
+|-----|--------|----------|
+| `participation_stage_history.actor_kind` CHECK `('candidate','recruiter')` | Blocks system moves | `00023:8`, `00028:11-14`, `00038:22-35` |
+| `participation_stage_history.actor_id` is `NOT NULL` | System has no user id | `00022:22` |
+| History query `JOIN users` drops system rows | System moves invisible | `store.go:393` |
+| `audit_events.actor_type` CHECK `('user','system')` | Cannot attribute to a contact | `00011:29-31` |
+| `job_draft_requesters` has no FK from `job_drafts.requester_id` | `clients.requester_id` FK needs it | `00058` comment, §3.2 |
+| No PDF page renderer | CV cannot be shown as pages | §7: pdf.js (needs approval) |
+| No structured work experience, start availability or recruiter-side salary | Section hidden; the other two are typed when sending | `board/filter_data.go:14-25`, `candidate_profiles` (`00006`) |
+| No `NOTIFICATIONS_MAILER`-style switch for submissions | Need `CLIENT_SUBMISSIONS_ENABLED` | New config loader |
+
+## Out of scope (v1)
+
+- Process events / facts infrastructure (delivery 2).
+- Work items / pending actions (delivery 2).
+- Rules engine and process templates (delivery 4–5).
+- Interviews and calendar (delivery 3).
+- View without personal data (§4 «Vista sin datos personales»).
+- Structured work experience entries (Q7).
