@@ -1,0 +1,91 @@
+{
+  "title": "Visto bueno del cliente por enlace",
+  "brief": "El cliente de una agencia revisa candidatos desde el celular, sin contraseña, y responde en un par de minutos",
+  "feature": "odd/tasks/client-approval-design.md",
+  "artboards": [
+    {
+      "file": "01-primero-el-grupo.html",
+      "title": "01 · Primero el grupo (recomendada)",
+      "tradeoff": "Se ve el conjunto y se compara antes de decidir; sirve igual para 1, 3 o 12. Pide un toque más que la 02",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-uno-a-la-vez.html",
+      "title": "02 · Uno a la vez",
+      "tradeoff": "La más rápida: abre en la primera persona. Cuesta comparar y no escala a muchos candidatos",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-una-sola-lectura.html",
+      "title": "03 · Una sola lectura",
+      "tradeoff": "Se lee como una carta y no hay que navegar. Es la más larga y la decisión queda al final de cada persona",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-entrada-y-casos-limite.html",
+      "title": "04 · Entrada y casos límite",
+      "tradeoff": "Doce situaciones: enlace vencido, sin conexión, respuesta de otra persona, modo oscuro, 320 px",
+      "width": 1640,
+      "height": 2700
+    },
+    {
+      "file": "05-en-computadora.html",
+      "title": "05 · La 01 en computadora",
+      "tradeoff": "Lista y persona lado a lado; el mismo diseño, no otro distinto",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "file": "06-enviar-al-cliente.html",
+      "title": "06 · Enviar al cliente (reclutador)",
+      "tradeoff": "La vista previa es la pantalla real de Laura y cambia al escribir; ocupa un diálogo grande",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-respuesta-en-el-pipeline.html",
+      "title": "07 · La respuesta en el pipeline (reclutador)",
+      "tradeoff": "Tres momentos: enviado, lo abrió y respondió. El avance automático se explica y se deshace",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "08-correos.html",
+      "title": "08 · Correos",
+      "tradeoff": "Invitación, recordatorio y aviso a la reclutadora; ninguno nombra candidatos al cliente",
+      "width": 1360,
+      "height": 1000
+    },
+    {
+      "file": "09-bandeja.html",
+      "title": "09 · Bandeja del reclutador",
+      "tradeoff": "Todo lo que depende de Daniela, y lo contesta ahí mismo; es una sección nueva del menú",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "10-bandeja-en-celular.html",
+      "title": "10 · La bandeja en celular",
+      "tradeoff": "Lista primero y conversación a pantalla completa",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "11-calendario.html",
+      "title": "11 · Calendario del reclutador",
+      "tradeoff": "Se agenda desde lo que el cliente aprobó y se ve lo ocupado en Google; la semana solo se lee bien en computadora",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "12-calendario-en-celular.html",
+      "title": "12 · El calendario en celular",
+      "tradeoff": "Agenda por día y horarios sugeridos, en vez de una cuadrícula que no se lee",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
