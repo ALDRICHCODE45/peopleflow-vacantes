@@ -1,0 +1,121 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { cn } from "cn";
+import { Check, Eye, MessageSquare, Send, Undo2, X } from "lucide-react";
+import { ActionStatus } from "@/components/feedback/action-status";
+import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
+import { notifyActionResult } from "@/components/feedback/notify";
+import { SectionEmpty } from "@/components/feedback/state-card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { clock, dayParts, longDay, sentence, when } from "@/features/client-portal/dates";
+import { givenName, listNames } from "@/features/client-portal/model";
+import type { Board, Participation } from "@/features/pipeline-movement/model";
+import { loadMessagesAction, sendMessageAction, withdrawAction } from "../actions";
+import { cannotSend, recipientsText } from "../compose";
+import { REASON_TEXT, type Message, type Submission } from "../model";
+import { useSubmissions } from "../state";
+
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** «Con el cliente»: the story of this person with the client, oldest first, and the place to answer. */
+export function ClientTab({ vacancyId, item, board, locked }: { vacancyId: string; item: Participation; board: Board; locked: boolean }) {
+  const state = useSubmissions();
+  const submission = state?.latest.get(item.id);
+  if (!state?.overview) return <div aria-busy="true"><span role="status" className="sr-only">Cargando lo que pasó con el cliente</span><Skeleton aria-hidden="true" className="h-24 rounded-xl" /></div>;
+  const reason = cannotSend(item, board, submission);
+  const canSend = state.enabled && !locked && reason === null;
+  const send = () => state.compose([item.id]);
+  if (!submission) return <SectionEmpty tone="empty" icon={Send} title="El cliente todavía no lo conoce" description={state.overview.client ? `Cuando lo envíes a ${state.overview.client.name}, aquí vas a ver si lo abrió, qué pregunta y qué responde.` : "Esta vacante no dice quién la pidió."} primaryAction={canSend ? { label: "Enviar al cliente", onClick: send } : undefined} />;
+  return <Story key={submission.id} vacancyId={vacancyId} submission={submission} locked={locked}>{canSend && <Button type="button" className="min-h-10 self-start" onClick={send}><Send aria-hidden="true" data-icon="inline-start" />Volver a enviar</Button>}</Story>;
+}
+
+type Step = { at: string; icon: typeof Send; tone?: "yes" | "seen" | "brand"; title: string; body?: ReactNode };
+
+function Story({ vacancyId, submission, locked, children }: { vacancyId: string; submission: Submission; locked: boolean; children: ReactNode }) {
+  const state = useSubmissions()!;
+  const [messages, setMessages] = useState<Message[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const result = await loadMessagesAction(vacancyId, submission.id);
+    if (result.ok) setMessages(result.data);
+    setFailed(!result.ok);
+  }, [vacancyId, submission.id]);
+  // The list says when a new question has arrived.
+  useEffect(() => { void load(); }, [load, submission.has_unanswered_messages]);
+
+  const here = zone();
+  const decider = givenName(submission.decided_by_name ?? "El cliente");
+  const open = submission.effective_at !== null && new Date(submission.effective_at).getTime() > Date.now();
+  const days = submission.availability_days.map(day => { const { weekday, number, month } = dayParts(day); return `${weekday} ${number} ${month}`; });
+  const steps: Step[] = [
+    { at: submission.sent_at, icon: Send, title: `${givenName(submission.sent_by_name)} lo envió a ${listNames(submission.recipients.map(recipient => givenName(recipient.full_name)))}`, body: submission.due_at && submission.status === "sent" ? <Quiet>Se le pidió responder antes del {longDay(submission.due_at, here)}.</Quiet> : undefined },
+    ...submission.recipients.flatMap((recipient): Step[] => recipient.first_viewed_at ? [{ at: recipient.first_viewed_at, icon: Eye, tone: "seen", title: `${givenName(recipient.full_name)} abrió el envío` }] : []),
+    ...(messages ?? []).map((message): Step => ({ at: message.created_at, icon: MessageSquare, tone: "brand", title: message.author_kind === "recruiter" ? `${givenName(message.author_name)} respondió` : `${givenName(message.author_name)} pregunta`, body: <Bubble ours={message.author_kind === "recruiter"}>{message.body}</Bubble> })),
+    ...(submission.decided_at && submission.status !== "withdrawn" ? [submission.status === "approved"
+      ? { at: submission.decided_at, icon: Check, tone: "yes" as const, title: `Le interesa a ${decider}`, body: <>{open && <Quiet>{sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}</Quiet>}{days.length > 0 && <Quiet>Puede entrevistar: {listNames(days)}.</Quiet>}{submission.client_note && <Bubble>{submission.client_note}</Bubble>}</> }
+      : { at: submission.decided_at, icon: X, title: `${decider} prefiere no avanzar`, body: <><Quiet>{sentence(REASON_TEXT[submission.decision_reason_code ?? ""] ?? "Sin motivo")}{open && ` ${sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}`}</Quiet>{submission.decision_comment && <Bubble>{submission.decision_comment}</Bubble>}</> }] : []),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  if (submission.status === "withdrawn") steps.push({ at: "", icon: Undo2, title: "Se retiró el envío", body: <Quiet>El cliente ya no ve sus datos.</Quiet> });
+  const withdrawable = !locked && (submission.status === "sent" || (submission.status !== "withdrawn" && open));
+
+  async function takeBack() {
+    setBusy(true); setError(null);
+    const result = await withdrawAction(vacancyId, submission.id);
+    setBusy(false);
+    if (result.ok) {
+      setConfirming(false);
+      state.adopt(result.data);
+      return notifyActionResult({ key: "client-withdraw", type: "success", title: "Envío retirado", description: `${recipientsText(submission)} ya no puede ver a ${givenName(submission.candidate_name)}. Sigue en la misma etapa.` });
+    }
+    if (result.code === "withdraw_not_allowed") { setConfirming(false); void state.refresh(); return notifyActionResult({ key: "client-withdraw", type: "info", title: "Ya no se puede retirar", description: "El cliente respondió y su respuesta ya tuvo efecto." }); }
+    setError("No se retiró. Vuelve a intentar.");
+  }
+
+  return <div className="flex flex-col gap-5">
+    <ol className="flex flex-col">{steps.map((step, index) => <li key={index} className="relative grid grid-cols-[1.75rem_1fr] gap-3 pb-5 last:pb-0 not-last:before:absolute not-last:before:top-8 not-last:before:bottom-1 not-last:before:left-[13.5px] not-last:before:w-px not-last:before:bg-border">
+      <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-full bg-muted text-muted-foreground", step.tone === "yes" && "bg-status-success/14 text-status-success", step.tone === "seen" && "bg-status-info/12 text-status-info", step.tone === "brand" && "bg-brand-selected text-brand-selected-foreground")}><step.icon className="size-[15px]" /></span>
+      <div className="min-w-0 pt-1"><p className="text-sm leading-snug font-semibold break-words">{step.title}</p>{step.at && <p className="text-xs text-muted-foreground first-letter:uppercase">{when(step.at, here)}</p>}{step.body}</div>
+    </li>)}</ol>
+    {failed && <div className="flex flex-wrap items-center gap-3"><ActionStatus id="client-messages-failed" tone="error" text="No pudimos cargar los mensajes" /><Button type="button" variant="outline" className="min-h-10" onClick={() => void load()}>Reintentar</Button></div>}
+    {!locked && submission.status !== "withdrawn" && <Reply vacancyId={vacancyId} submission={submission} onSent={message => { setMessages(old => [...(old ?? []), message]); state.adopt({ ...submission, has_unanswered_messages: false }); }} />}
+    {children}
+    {withdrawable && <Button type="button" variant="ghost" className="min-h-10 self-start text-muted-foreground" onClick={() => setConfirming(true)}><Undo2 aria-hidden="true" data-icon="inline-start" />Retirar el envío</Button>}
+    {confirming && <ConfirmActionDialog icon={Undo2} open onOpenChange={next => { if (!next && !busy) setConfirming(false); }} title={`¿Retirar a ${givenName(submission.candidate_name)}?`} description={`${recipientsText(submission)} deja de ver sus datos en este momento. ${givenName(submission.candidate_name)} se queda en su etapa y puedes volver a enviarlo.`} confirmLabel="Retirar" pendingLabel="Retirando…" pending={busy} onConfirm={() => void takeBack()}>
+      {error && <ActionStatus id="client-withdraw-failed" tone="error" text={error} />}</ConfirmActionDialog>}
+  </div>;
+}
+
+const Quiet = ({ children }: { children: ReactNode }) => <p className="mt-1 text-sm text-pretty text-muted-foreground">{children}</p>;
+const Bubble = ({ children, ours }: { children: ReactNode; ours?: boolean }) => <p className={cn("mt-2 rounded-2xl px-4 py-3 text-[15px] leading-normal break-words whitespace-pre-line", ours ? "rounded-tr-sm bg-brand-selected" : "rounded-tl-sm bg-muted")}>{children}</p>;
+
+function Reply({ vacancyId, submission, onSent }: { vacancyId: string; submission: Submission; onSent: (message: Message) => void }) {
+  const id = useId();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  async function send() {
+    if (!text.trim()) return field.current?.focus();
+    setBusy(true); setError(null);
+    const result = await sendMessageAction(vacancyId, submission.id, text.trim());
+    setBusy(false);
+    if (!result.ok) return setError(result.code === "submission_withdrawn" ? "Este envío ya se retiró." : "No se envió. Tu mensaje sigue aquí: vuelve a intentar.");
+    setText("");
+    onSent(result.data);
+  }
+  return <div className="flex flex-col gap-2">
+    <div className="rounded-2xl bg-card ring-1 ring-border focus-within:ring-2 focus-within:ring-ring">
+      <label htmlFor={id} className="sr-only">Escríbele a {recipientsText(submission)}</label>
+      <Textarea ref={field} id={id} maxLength={2000} value={text} onChange={event => { setText(event.target.value); setError(null); }} placeholder={`Escríbele a ${recipientsText(submission)}`} className="min-h-20 resize-none border-0 bg-transparent px-4 pt-3 text-[15px] focus-visible:outline-none md:text-[15px]" />
+      <div className="flex items-center gap-3 py-2 pr-2 pl-4"><span className="min-w-0 flex-1 text-xs text-muted-foreground">Queda en su portal</span><Button type="button" className="h-10" disabled={busy} aria-busy={busy} onClick={() => void send()}>{busy && <Spinner aria-hidden="true" data-icon="inline-start" />}{busy ? "Enviando" : "Enviar"}</Button></div>
+    </div>
+    {error && <ActionStatus id={`${id}-error`} tone="error" text={error} />}
+  </div>;
+}

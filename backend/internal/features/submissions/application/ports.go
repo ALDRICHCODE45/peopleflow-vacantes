@@ -58,7 +58,7 @@ const (
 	CVSourceCompany      = "company"
 	purposeApproval      = "approval"
 	maxContacts          = 20
-	maxCandidates        = 50
+	MaxCandidates        = 50
 	maxChecklistCriteria = 50
 )
 
@@ -126,20 +126,44 @@ type Result struct {
 	Submissions []Sent    `json:"submissions"`
 }
 
+// Preview is what the client would read about one candidate if everything were shared. The recruiter decides what is.
+type Preview struct {
+	ParticipationID uuid.UUID `json:"participation_id"`
+	Disclosed       Disclosed `json:"disclosed"`
+	HasCV           bool      `json:"has_cv"`
+}
+
 type Sender interface {
+	// Preview writes nothing. Candidates that are not of this vacancy, or are discarded, are left out.
+	Preview(ctx context.Context, company, actor, vacancy uuid.UUID, participations []uuid.UUID) ([]Preview, error)
 	Send(ctx context.Context, company, actor, vacancy uuid.UUID, batch Batch) (Result, error)
 }
 
 // Desk is the recruiter's side of what was already sent.
 type Desk interface {
-	List(ctx context.Context, company, actor, vacancy uuid.UUID) ([]SubmissionItem, error)
+	List(ctx context.Context, company, actor, vacancy uuid.UUID) (Overview, error)
 	Detail(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
 	Withdraw(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (SubmissionDetail, error)
 	Messages(ctx context.Context, company, actor, vacancy, submission uuid.UUID) ([]Message, error)
 	SendMessage(ctx context.Context, company, actor, vacancy, submission uuid.UUID, body string) (Message, error)
 }
 
-// SubmissionItem is what the list endpoint returns.
+// Client is who asked for the vacancy: a client or an internal area.
+type Client struct {
+	ID   uuid.UUID `json:"id"`
+	Kind string    `json:"kind"`
+	Name string    `json:"name"`
+}
+
+// Overview is everything the board needs to offer a send and to follow the earlier ones.
+type Overview struct {
+	Items []SubmissionItem `json:"items"`
+	// Client is nil when the vacancy does not say who asked for it: nothing can be sent until it does.
+	Client         *Client `json:"client"`
+	SendingEnabled bool    `json:"sending_enabled"`
+}
+
+// SubmissionItem is one submission in the list.
 type SubmissionItem struct {
 	ID               uuid.UUID       `json:"id"`
 	ParticipationID  uuid.UUID       `json:"participation_id"`
@@ -160,6 +184,9 @@ type SubmissionItem struct {
 	EffectiveAt      *time.Time      `json:"effective_at"`
 	Outcome          json.RawMessage `json:"outcome"`
 	HasUnanswered    bool            `json:"has_unanswered_messages"`
+	// What the client said about the whole group.
+	AvailabilityDays []string `json:"availability_days"`
+	ClientNote       *string  `json:"client_note"`
 }
 
 type Recipient struct {

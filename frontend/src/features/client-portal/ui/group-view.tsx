@@ -20,11 +20,12 @@ const MANY = 7;
 const MAX_COMPARED = 5;
 
 type Props = {
-  batch: Batch; items: Submission[]; current?: string; morph?: string; onOpen: (id: string) => void; headingRef?: Ref<HTMLHeadingElement>;
+  batch: Batch; items: Submission[]; current?: string; morph?: string; onOpen: (id: string) => void; headingRef?: Ref<HTMLHeadingElement>; preview?: boolean;
 };
 
 /** The whole group before anyone in particular: who they are, what the recruiter thinks and how they compare. */
-export function GroupView({ batch, items, current, morph, onOpen, headingRef }: Props) {
+export function GroupView({ batch, items, current, morph, onOpen, headingRef, preview }: Props) {
+  const Heading = preview ? "h4" : "h1";
   const zone = useZone();
   const people = visible(items);
   const gone = items.filter(item => item.status === "withdrawn");
@@ -36,7 +37,7 @@ export function GroupView({ batch, items, current, morph, onOpen, headingRef }: 
     : <ul className="mt-3 grid gap-2.5">{rows.map(row)}</ul>;
 
   return <div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-8">
-    <h1 ref={headingRef} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-tight text-balance break-words outline-none">{people.length} {people.length === 1 ? "candidato" : "candidatos"} para {batch.vacancy_title}</h1>
+    <Heading ref={headingRef} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-tight text-balance break-words outline-none">{people.length} {people.length === 1 ? "candidato" : "candidatos"} para {batch.vacancy_title}</Heading>
     <RecruiterSays className="mt-5" text={batch.message} author={batch.recruiter_name} />
     {people.length > 1 && <div className="mt-5.5 flex gap-1" aria-hidden="true">{people.map((item, index) => <span key={item.id} className="h-1 flex-1 overflow-hidden rounded-full bg-border">
       <span className={cn("block h-full origin-left rounded-full bg-primary transition-transform duration-450 ease-out motion-reduce:transition-none", index < done ? "scale-x-100" : "scale-x-0")} /></span>)}</div>}

@@ -25,11 +25,11 @@ export function DoneView({ batch, items, me, headingRef, onOpen, onBatch, onExpi
   const approved = people.filter(item => item.status === "approved").map(item => givenName(item.candidate_name));
   const open = people.filter(item => item.can_change && item.effective_at).map(item => item.effective_at as string).sort().at(-1);
 
-  return <div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-10 lg:max-w-[45rem] lg:px-10 lg:pt-8">
+  return <div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-10 @xl:max-w-[45rem] @xl:px-10 @xl:pt-8">
     <div className="mt-4"><DrawnMark yes large /></div>
     <h1 ref={headingRef} tabIndex={-1} className="mt-4.5 text-[28px] leading-[1.15] font-semibold tracking-tight outline-none">Listo, {givenName(me.contact_name)}</h1>
     <p className="mt-2 text-[15px] text-pretty text-muted-foreground tabular-nums">{open ? `Puedes cambiarlas hasta las ${clock(open, zone)}, cuando ${recruiter} las recibe.` : `${recruiter} ya recibió tus respuestas.`}</p>
-    <ul className="mt-5.5 rounded-2xl bg-card ring-1 ring-border lg:bg-background">{people.map(item => <li key={item.id} className="flex items-center gap-3 py-3 pr-2 pl-4 not-first:border-t not-first:border-border">
+    <ul className="mt-5.5 rounded-2xl bg-card ring-1 ring-border @xl:bg-background">{people.map(item => <li key={item.id} className="flex items-center gap-3 py-3 pr-2 pl-4 not-first:border-t not-first:border-border">
       <PersonAvatar name={item.candidate_name} answer={item.status} />
       <span className="min-w-0 flex-1"><span className="block leading-snug font-semibold break-words">{item.candidate_name}</span><Verdict status={item.status} /></span>
       <button type="button" onClick={() => onOpen(item.id)} aria-label={item.can_change ? `Cambiar la respuesta sobre ${givenName(item.candidate_name)}` : `Ver a ${givenName(item.candidate_name)}`} className="inline-flex min-h-11 items-center rounded-md px-2.5 font-semibold text-primary-text outline-none focus-visible:pf-focus-outline active:opacity-70">{item.can_change ? "Cambiar" : "Ver"}</button>

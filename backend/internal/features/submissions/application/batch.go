@@ -213,7 +213,7 @@ func (f *fieldErrors) candidates(raw []BatchCandidate, share Share) []BatchCandi
 		f.add("candidates", "required")
 		return nil
 	}
-	if len(raw) > maxCandidates {
+	if len(raw) > MaxCandidates {
 		f.add("candidates", "too_long")
 		return nil
 	}

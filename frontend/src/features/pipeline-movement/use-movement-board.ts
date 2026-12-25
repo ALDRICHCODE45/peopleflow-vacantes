@@ -295,5 +295,7 @@ export function useMovementBoard(vacancyId: string) {
     // A concurrently pending card mutation has no global coverage version.
     if (locks.current.size) overlapping.current = true;
   }
-  return { addCandidate, updateLifecycle, board: columns.board, deliveryStatus, columns, failure, reading, stale, pending, notices, readNotice, confirmation, substateConfirmation, closeSubstateConfirmation, confirmSubstate, disposition, departure, requestDeparture, closeDeparture, confirmDeparture, retry, setSubstate, requestMove, closeConfirmation, confirmMove, chooseExitReason, requestDisposition, closeDisposition, confirmDisposition };
+  /** Reads the board again after something else moved its candidates (a send to the client), without announcing it. */
+  const reload = reloadOrder;
+  return { reload, addCandidate, updateLifecycle, board: columns.board, deliveryStatus, columns, failure, reading, stale, pending, notices, readNotice, confirmation, substateConfirmation, closeSubstateConfirmation, confirmSubstate, disposition, departure, requestDeparture, closeDeparture, confirmDeparture, retry, setSubstate, requestMove, closeConfirmation, confirmMove, chooseExitReason, requestDisposition, closeDisposition, confirmDisposition };
 }

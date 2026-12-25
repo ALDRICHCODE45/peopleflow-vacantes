@@ -209,14 +209,14 @@ export function PortalApp({ initial, me, start, others = 0, pending = 0 }: { ini
     <section aria-label={view.page === "done" ? "Tus respuestas" : "El candidato"} className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex lg:bg-card", inDetail ? "flex" : "hidden")}>
       {view.page === "done"
         ? <><header className="flex min-h-14 flex-none items-center gap-1 px-2 lg:hidden">{!single && <BackButton onClick={back} />}<span className="flex-1" />{accessButton}</header>
-            <div ref={detailScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><DoneView batch={group.batch} items={items} me={me} headingRef={detailHeading} onOpen={id => go({ page: "candidate", id }, "back")} onBatch={patchBatch} onExpired={expired} pending={pending} /></div></>
+            <div ref={detailScroller} className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain"><DoneView batch={group.batch} items={items} me={me} headingRef={detailHeading} onOpen={id => go({ page: "candidate", id }, "back")} onBatch={patchBatch} onExpired={expired} pending={pending} /></div></>
         : item && <Detail key={item.id} item={item} scroller={detailScroller} header={<>
             {!single && <BackButton onClick={back} />}
           </>} position={!single && people.includes(item) ? `${people.indexOf(item) + 1} de ${people.length}` : undefined} trailing={single ? accessButton : undefined}>
             {item.status === "withdrawn"
               ? <Notice headingRef={detailHeading} icon={<NoticeIcon><Lock /></NoticeIcon>} title={`${givenName(item.candidate_name)} ya no está disponible`} action={<BigButton className="w-full" onClick={() => wide ? go({ page: "candidate", id: (nextWaiting(items) ?? people[0]).id }) : back()}>{people.length === 1 ? "Ver al otro candidato" : `Ver a los otros ${people.length}`}</BigButton>}>
                   <p>{sentence(`${givenName(item.recruiter_name)} retiró su propuesta${item.withdrawn_at ? ` ${when(item.withdrawn_at, zone)}` : ""}`)}</p></Notice>
-              : <><div ref={detailScroller} data-scroller="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><CandidateView item={item} morph={!wide} headingRef={detailHeading} onCv={() => setSheet("cv")} onAsk={() => setSheet("ask")} /></div>
+              : <><div ref={detailScroller} data-scroller="" className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain"><CandidateView item={item} morph={!wide} headingRef={detailHeading} onCv={() => setSheet("cv")} onAsk={() => setSheet("ask")} /></div>
                   <DecisionBar item={item} state={bar} canDecide={me.can_decide} next={upcoming} single={single}
                     onApprove={() => void decide(item, { decision: "approved" })} onReject={() => setSheet("reject")} onRetry={() => { const again = failed[item.id]; if (again) void decide(item, again); }}
                     onChange={() => patchBar(item.id, { changing: true })} onKeep={() => patchBar(item.id, IDLE)} onAsk={() => setSheet("ask")}

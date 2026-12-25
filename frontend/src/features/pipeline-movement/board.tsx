@@ -38,6 +38,9 @@ import { ChecklistProvider, useBoardChecklist } from "@/features/vacancy-checkli
 import { ChecklistComparison, ChecklistReminder, ChecklistRetry } from "@/features/vacancy-checklist/board/ui";
 import { orderByFit } from "@/features/vacancy-checklist/board/fit";
 import { InvitationsProvider } from "@/features/psychometrics/sheet/state";
+import { SubmissionsProvider } from "@/features/client-submissions/state";
+import { SendBar, SendToolbarButton } from "@/features/client-submissions/ui/board-pieces";
+import { SendHost } from "@/features/client-submissions/ui/send-host";
 
 /** A keyed session prevents reads/writes from a previous vacancy reaching this one. */
 type Props = {
@@ -54,7 +57,7 @@ export function MovementBoard(props: Props) {
 }
 function BoardSession(props: Props) {
   const state = useMovementBoard(props.vacancyId);
-  return <InvitationsProvider vacancyId={props.vacancyId} movementKey={state.board?.participations.map(item => `${item.id}:${item.stage_id}:${item.moved_at}`).join("|")}><ChecklistProvider vacancyId={props.vacancyId} readOnly={state.board?.lifecycle.process === "finished"}><BoardContent {...props} state={state} /></ChecklistProvider></InvitationsProvider>;
+  return <InvitationsProvider vacancyId={props.vacancyId} movementKey={state.board?.participations.map(item => `${item.id}:${item.stage_id}:${item.moved_at}`).join("|")}><ChecklistProvider vacancyId={props.vacancyId} readOnly={state.board?.lifecycle.process === "finished"}><SubmissionsProvider vacancyId={props.vacancyId}><BoardContent {...props} state={state} /></SubmissionsProvider></ChecklistProvider></InvitationsProvider>;
 }
 function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartReplacement, onBoardChange, onPublish, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
   const checklist = useBoardChecklist()!;
@@ -188,7 +191,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
           <SelectContent alignItemWithTrigger={false}><SelectGroup><SelectItem value="arrival">Llegada</SelectItem><SelectItem value="fit">Mejor ajuste (checklist)</SelectItem></SelectGroup></SelectContent>
         </Select>
         <Hint text="Ordena cada columna por los criterios de la checklist: obligatorios cumplidos, luego deseables. No mueve ni descarta candidatos."><Button type="button" variant="ghost" size="icon" className="size-10" aria-label="Cómo se ordenan los candidatos"><Info aria-hidden="true" /></Button></Hint>
-      </div> : null}<ChecklistComparison vacancyId={vacancyId} /></>} />
+      </div> : null}<ChecklistComparison vacancyId={vacancyId} />{!readOnly && <SendToolbarButton disabled={stale || state.reading} />}</>} />
       <p role="status" aria-label="Orden de candidatos" aria-live="polite" aria-atomic="true" className="sr-only">{sortNotice}</p>
       {searching && !visibleItems.length && <div role="status" aria-label="Sin coincidencias" className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
         <p><strong className="font-medium text-foreground">Sin coincidencias.</strong> Ningún candidato coincide con «{query.trim()}»{activeFilterCount(filters) > 0 ? " y los filtros activos" : ""}.</p>
@@ -203,6 +206,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
         const result = await loadParticipationAction(vacancyId, id);
         if (result.ok) { setExternalItem(result.data); setSelected(id); setIntake(false); }
       }} />}
+      {!readOnly && <><SendBar /><SendHost vacancyId={vacancyId} title={vacancyTitle ?? "la vacante"} board={board} onMoved={() => void state.reload()} /></>}
       {!selectedItem && dispositionDialog}
     </>}
     {!selectedItem && placementDialog}

@@ -265,6 +265,51 @@ func TestSubmissionsSend_StoresOnlyWhatTheRecruiterShares(t *testing.T) {
 	}
 }
 
+// The preview is what the send stores: same person, same words, and it leaves no trace.
+func TestSubmissionsPreview_IsWhatTheSendStores(t *testing.T) {
+	for _, kind := range []string{"manual", "organic"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newCandidateCVFixture(t, kind)
+			var vacancy string
+			if err := f.h.pool.QueryRow(t.Context(), `SELECT process_id::text FROM process_participations WHERE id=$1`, f.pid).Scan(&vacancy); err != nil {
+				t.Fatal(err)
+			}
+			w := sendWorldFor(t, f.h, f.owner, vacancy)
+			w.cleanup(t, f.pid.String())
+			before := w.state(t)
+			path := draftFlowV2Path + "/" + vacancy + "/submissions/preview?participation_id="
+			r := f.h.do(t, "GET", path+f.pid.String()+"&participation_id="+uuid.NewString()+"&participation_id="+f.pid.String(), "", f.owner.token, nil)
+			if r.status != http.StatusOK {
+				t.Fatalf("%d %s", r.status, r.body)
+			}
+			items := draftFlowObject(t, r.body)["items"].([]any)
+			if len(items) != 1 {
+				t.Fatalf("a foreign or repeated candidate appears: %s", r.body)
+			}
+			if w.state(t) != before {
+				t.Error("the preview wrote something")
+			}
+			body := w.body(f.pid.String())
+			body["share"] = map[string]any{"cv": true, "salary": false, "contact": true}
+			w.mustSend(t, body)
+			var raw []byte
+			if err := f.h.pool.QueryRow(t.Context(), `SELECT disclosed FROM client_submissions WHERE participation_id=$1`, f.pid).Scan(&raw); err != nil {
+				t.Fatal(err)
+			}
+			item := items[0].(map[string]any)
+			editJSONEqual(t, item["disclosed"], draftFlowObject(t, raw))
+			if item["has_cv"] != true || item["disclosed"].(map[string]any)["email"] == nil {
+				t.Error(item)
+			}
+			for _, query := range []string{"", "x"} {
+				if r := f.h.do(t, "GET", path+query, "", f.owner.token, nil); r.status != http.StatusBadRequest {
+					t.Errorf("%q: %d", query, r.status)
+				}
+			}
+		})
+	}
+}
+
 func TestSubmissionsSend_AllOrNothing(t *testing.T) {
 	h, _, actor := sendHarness(t)
 	w := newSendWorld(t, h, actor)

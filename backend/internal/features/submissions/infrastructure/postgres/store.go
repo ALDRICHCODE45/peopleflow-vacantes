@@ -70,6 +70,30 @@ func (s *Store) Send(ctx context.Context, company, actor, vacancy uuid.UUID, bat
 	return result, err
 }
 
+// Preview reads through the same path as Send, so what the recruiter sees before sending is what would be stored.
+func (s *Store) Preview(ctx context.Context, company, actor, vacancy uuid.UUID, participations []uuid.UUID) ([]app.Preview, error) {
+	out := []app.Preview{}
+	// In one order, as Send does: two of them can never wait for each other.
+	ids := slices.Clone(participations)
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	err := s.board.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, v app.Vacancy) error {
+		for _, id := range slices.Compact(ids) {
+			candidate, err := v.Lock(ctx, id)
+			if errors.Is(err, app.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if !candidate.Discarded {
+				out = append(out, app.Preview{ParticipationID: id, Disclosed: disclose(candidate.Person, app.BatchCandidate{}, app.Share{Contact: true}), HasCV: candidate.Person.CV != nil})
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 // replayed returns the stored result when this exact batch was already sent.
 func replayed(ctx context.Context, tx pgx.Tx, company, vacancy, id uuid.UUID, hash []byte) (*app.Result, error) {
 	var stored []byte
@@ -250,9 +274,8 @@ func snapshotChecklist(ctx context.Context, tx pgx.Tx, input app.BatchCandidate,
 	return items, len(items) == len(input.Checklist), nil
 }
 
-func disclose(p planned, share app.Share) app.Disclosed {
-	person := p.candidate.Person
-	out := app.Disclosed{FullName: person.FullName, Title: person.Title, Company: person.Company, Location: person.Location, Years: person.Years, CanStart: p.input.CanStart, Salary: p.input.Salary}
+func disclose(person app.Person, input app.BatchCandidate, share app.Share) app.Disclosed {
+	out := app.Disclosed{FullName: person.FullName, Title: person.Title, Company: person.Company, Location: person.Location, Years: person.Years, CanStart: input.CanStart, Salary: input.Salary}
 	if share.Contact {
 		out.Phone, out.Email = person.Phone, person.Email
 	}
@@ -275,7 +298,7 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 	result := app.Result{BatchID: batch.ID, Submissions: make([]app.Sent, 0, len(plans))}
 	ids := make([]string, 0, len(plans))
 	for _, p := range plans {
-		values, err := json.Marshal(disclose(p, batch.Share))
+		values, err := json.Marshal(disclose(p.candidate.Person, p.input, batch.Share))
 		if err != nil {
 			return app.Result{}, err
 		}

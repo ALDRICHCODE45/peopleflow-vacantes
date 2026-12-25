@@ -28,6 +28,9 @@ import type { BoardColumnOrder } from "./use-board-column-order";
 import { ColumnOrderControls } from "./column-order-controls";
 import { ChecklistFit, ChecklistSelection } from "@/features/vacancy-checklist/board/ui";
 import { PsychometricCardStatus } from "@/features/psychometrics/card/status";
+import { ClientStatus, SendSelection } from "@/features/client-submissions/ui/board-pieces";
+import { useSubmissions } from "@/features/client-submissions/state";
+import { cannotSend } from "@/features/client-submissions/compose";
 
 type Props = {
   board: Board; pending: Set<string>; locked: boolean; notices: Record<string, Notice>; columnOrder?: BoardColumnOrder;
@@ -47,6 +50,7 @@ function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDet
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: item.id, disabled: disabled || !!item.discard, attributes: { roleDescription: "Tarjeta de candidato" },
   });
+  const submissions = useSubmissions();
   const error = notice && notice.tone !== "success" ? notice : undefined;
   const statusId = error ? `move-status-${item.id}` : undefined;
   const FileIcon = filePresentation(item.cv.name) === "pdf" ? FileText : FileType2;
@@ -70,9 +74,10 @@ function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDet
   // Frozen at application (T13). With a title the name keeps one line, so both still fit the 40 px name button.
   const professionalTitle = item.profile.professional_title || null;
   const titleId = professionalTitle ? `candidate-title-${item.id}` : undefined;
-  return <Card ref={setNodeRef} id={`candidate-card-${item.id}`} tabIndex={-1} size="sm" aria-busy={pending} className={cn("pf-candidate-card group/candidate cursor-pointer rounded-xl gap-3 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", (isDragging || pending) && "opacity-55", unsustained && "bg-status-review/5 [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,var(--card))]")}
+  return <Card ref={setNodeRef} id={`candidate-card-${item.id}`} tabIndex={-1} size="sm" aria-busy={pending} className={cn("pf-candidate-card group/candidate cursor-pointer rounded-xl gap-3 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", (isDragging || pending) && "opacity-55", unsustained && "bg-status-review/5 [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,var(--card))]", submissions?.selecting && submissions.selection.includes(item.id) && "outline-2 outline-primary outline-solid")}
     onClick={event => {
       if (suppressClick.current || (event.target as HTMLElement).closest("button,a,[role='menu'],[role='checkbox'],[data-slot='popover-content']")) return;
+      if (submissions?.selecting) { if (cannotSend(item, board, submissions.latest.get(item.id)) === null) submissions.toggle(item.id); return; }
       onDetail(item.id);
     }}>
     <CardHeader className="items-center gap-2 px-0">
@@ -82,13 +87,14 @@ function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDet
           id={`candidate-detail-${item.id}`} aria-label={`Ver detalle de ${item.candidate.full_name}`} aria-describedby={titleId} onClick={() => onDetail(item.id)}><span className="flex min-w-0 flex-col"><span className={cn("break-words leading-5", professionalTitle ? "line-clamp-1" : "line-clamp-2")}>{item.candidate.full_name}</span>
             {professionalTitle && <span id={titleId} data-candidate-title title={professionalTitle} className="truncate text-xs font-normal leading-4 text-muted-foreground">{professionalTitle}</span>}</span></Button></Hint></CardTitle>
       </div>
-      <CardAction className="row-span-1 flex items-center gap-2 self-center"><ChecklistSelection item={item} /><span className="relative flex"><CandidateMenu item={item} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} disabled={menuDisabled} pending={pending} describedBy={statusId} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} onSubstate={isInProcess(board, item) ? onSubstate : undefined} substates={board.substates} configHref={configHref} finished={lateOnly} leave={leave} start={start} />
+      <CardAction className="row-span-1 flex items-center gap-2 self-center"><ChecklistSelection item={item} /><SendSelection item={item} board={board} /><span className="relative flex"><CandidateMenu item={item} board={board} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} disabled={menuDisabled} pending={pending} describedBy={statusId} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} onSubstate={isInProcess(board, item) ? onSubstate : undefined} substates={board.substates} configHref={configHref} finished={lateOnly} leave={leave} start={start} />
         {confirming && <DepartureConfirm item={item} board={board} pending={confirming.pending} onConfirm={confirming.confirm} onCancel={confirming.cancel} />}</span></CardAction>
     </CardHeader>
     <CardContent className="flex flex-col gap-1.5 px-0 text-xs text-muted-foreground">
       {typeof item.carried_from_participation_id === "string" && <Hint text="Retomado de un proceso anterior"><Badge variant="neutral" className="w-fit"><History aria-hidden="true" />Retomado</Badge></Hint>}
       <ChecklistFit item={item} />
       <PsychometricCardStatus participationId={item.id} />
+      <ClientStatus item={item} />
       {isInProcess(board, item) && item.substate_id !== null && <Badge variant="secondary" className="max-w-full" title={substateName(board, item.substate_id)}><span className="truncate">{substateName(board, item.substate_id)}</span></Badge>}
       {/* The origin shares the date line instead of an extra pill: «Ingreso manual · 21 oct» / «Postuló 17 oct». */}
       <p className="flex items-center gap-2">{item.source === "manual" ? <UserPlus aria-hidden="true" className="size-3.5 shrink-0" /> : <CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />}<span>{item.source === "manual" ? <><span>Ingreso manual</span> · </> : "Postuló "}<MovementDate value={item.applied_at} compact /></span></p>
@@ -107,6 +113,8 @@ function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDet
 }
 function Column({ stage, countLabel = String(stage.count), disabled, dragging, children, order, lifted, insertion, finished }:  { stage: Board["stages"][number] | Board["exit"]; disabled: boolean; dragging: boolean; children: React.ReactNode; finished: boolean; countLabel?: string; order?: BoardColumnOrder; lifted: boolean; insertion: "left" | "right" | null }) {
   const { setNodeRef } = useDroppable({ id: stage.id, disabled });
+  // While choosing whom to send, a bar floats over the board: the last card must be able to scroll clear of it.
+  const choosing = useSubmissions()?.selecting ?? false;
   const drag = useDraggable({ id: stage.id, disabled: !order || order.locked || stage.kind === "new" || stage.kind === "placement" || stage.kind === "discarded", data: { type: "column" }, attributes: { roleDescription: "Columna del pipeline" } });
   const candidateLabel = countLabel.includes(" de ") ? `${countLabel.split(" de ")[0]} de ${plural(Number(countLabel.split(" de ")[1]), "candidato", "candidatos")}` : plural(Number(countLabel), "candidato", "candidatos");
   return <section ref={node => { setNodeRef(node); drag.setNodeRef(node); }} role="region" aria-label={`${stage.name}: ${candidateLabel}`}  aria-describedby={dragging ? `drop-status-${stage.id}` : undefined}
@@ -118,7 +126,7 @@ function Column({ stage, countLabel = String(stage.count), disabled, dragging, c
     </div>
     {dragging && <p id={`drop-status-${stage.id}`} className="sr-only">{disabled ? "Destino no permitido para este movimiento." : "Suelta aquí para solicitar el movimiento."}</p>}
     <ScrollArea role="region" aria-label={`Candidatos en ${stage.name}`} className="pf-column-scroll min-h-0 flex-1">
-      <div className="p-0.5 pr-3">{children}</div>
+      <div className={cn("p-0.5 pr-3", choosing && "pb-20")}>{children}</div>
     </ScrollArea>
   </section>;
 }

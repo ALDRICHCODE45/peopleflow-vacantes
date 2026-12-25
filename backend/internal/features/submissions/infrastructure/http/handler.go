@@ -33,6 +33,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handle
 		r.Use(requireRecruiter)
 		r.Post(base, h.send)
 		r.Get(base, h.list)
+		r.Get(base+"/preview", h.preview)
 		r.Get(base+"/{sid}", h.detail)
 		r.Post(base+"/{sid}/withdraw", h.withdraw)
 		r.Get(base+"/{sid}/messages", h.messages)
@@ -90,10 +91,34 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusCreated, result, err)
 }
 
+// preview takes the candidates in the query, as many times as `participation_id` as needed.
+func (h *Handler) preview(w http.ResponseWriter, r *http.Request) {
+	in, ok := scopeOf(w, r)
+	if !ok {
+		return
+	}
+	values := r.URL.Query()["participation_id"]
+	ids := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		id, err := uuid.Parse(value)
+		if err != nil {
+			writeError(w, app.ErrInvalidRequest)
+			return
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 || len(ids) > app.MaxCandidates {
+		writeError(w, app.ErrInvalidRequest)
+		return
+	}
+	items, err := h.sender.Preview(r.Context(), in.company, in.actor, in.vacancy, ids)
+	answer(w, http.StatusOK, map[string]any{"items": items}, err)
+}
+
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if in, ok := scopeOf(w, r); ok {
-		items, err := h.desk.List(r.Context(), in.company, in.actor, in.vacancy)
-		answer(w, http.StatusOK, map[string]any{"items": items}, err)
+		overview, err := h.desk.List(r.Context(), in.company, in.actor, in.vacancy)
+		answer(w, http.StatusOK, overview, err)
 	}
 }
 

@@ -40,6 +40,8 @@ import { InvitationPanel, useInvitationManagement } from "@/features/psychometri
 import { PsychometricPanel } from "@/features/psychometrics/sheet/result";
 import { PlacementCreditBlock } from "./placement-credit";
 import { TeamAccessEnded } from "@/features/vacancy-team/access-ended";
+import { useSubmissions } from "@/features/client-submissions/state";
+import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 
 type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
 export function CandidateSheet(props: Props) {
@@ -47,6 +49,10 @@ export function CandidateSheet(props: Props) {
 }
 function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMove, onDisposition, onSubstate, locked, notice: actionNotice, tabRequest, children }: Props) {
   const checklist = useBoardChecklist();
+  // The tab exists while sending is on, and stays for whoever was already sent.
+  const submissions = useSubmissions();
+  const clientSide = submissions?.latest.get(item.id);
+  const showClient = submissions?.enabled || clientSide !== undefined;
   const tabsRail = useScrollHint<HTMLDivElement>();
   const manual = item.source === "manual";
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -136,11 +142,12 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       {invitations?.failed && <div className="px-4 pb-2 sm:px-6"><Button type="button" variant="ghost" className="min-h-10" disabled={invitations.reading} onClick={invitations.retry}>Actualizar psicometría</Button></div>}
       {/* Five full labels cannot fit a 390px sheet. Scroll the rail, not the panel;
           keep native target geometry, keyboard navigation and an inset for focus. */}
-      <div ref={tabsRail.ref} {...tabsRail.hint} className={cn("min-w-0 overflow-x-auto px-4 pb-5 pt-1 [scrollbar-width:thin] sm:px-6", scrollFade, expanded && "hidden")}><TabsList activateOnFocus={false} aria-label="Secciones de la ficha" className={cn("group-data-horizontal/tabs:h-11", showPsychometrics ? "w-max min-w-full sm:[&_[data-slot=tabs-trigger]]:px-2" : "w-full max-sm:[&_[data-slot=tabs-trigger]]:px-1 max-sm:[&_[data-slot=tabs-trigger]]:gap-1 max-sm:[&_[data-slot=tabs-trigger]]:text-[13px]")}>
+      <div ref={tabsRail.ref} {...tabsRail.hint} className={cn("min-w-0 overflow-x-auto px-4 pb-5 pt-1 [scrollbar-width:thin] sm:px-6", scrollFade, expanded && "hidden")}><TabsList activateOnFocus={false} aria-label="Secciones de la ficha" className={cn("group-data-horizontal/tabs:h-11", showPsychometrics || showClient ? "w-max min-w-full sm:[&_[data-slot=tabs-trigger]]:px-2" : "w-full max-sm:[&_[data-slot=tabs-trigger]]:px-1 max-sm:[&_[data-slot=tabs-trigger]]:gap-1 max-sm:[&_[data-slot=tabs-trigger]]:text-[13px]")}>
         <TabsTrigger value="summary">Resumen</TabsTrigger>
         <TabsTrigger value="answers">Respuestas <Badge variant="secondary">{loaded?.detail.screening.length ?? "…"}</Badge></TabsTrigger>
         {checklist && <TabsTrigger value="checklist">Checklist</TabsTrigger>}
         <TabsTrigger value="history">Historial <Badge variant="secondary">{loaded?.history.items.length ?? "…"}</Badge></TabsTrigger>
+        {showClient && <TabsTrigger value="client">Cliente{clientSide?.has_unanswered_messages && <><span aria-hidden="true" className="size-2 rounded-full bg-primary" /><span className="sr-only">, pregunta sin contestar</span></>}</TabsTrigger>}
         {showPsychometrics && <TabsTrigger value="psychometrics">Psicometría</TabsTrigger>}
       </TabsList></div><Separator />
       <ScrollArea className={cn("pf-sheet-scroll min-h-0 flex-1", expanded && "[&_[data-slot=scroll-area-content]]:h-full [&_[data-slot=scroll-area-viewport]]:overflow-hidden!")} key={tab}>
@@ -150,6 +157,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
             primaryAction={{ label: "Reintentar", disabled: reading, "aria-describedby": notice ? "detail-read-status" : undefined, onClick: () => { setReading(true); setNotice(null); setAttempt(value => value + 1); } }}>
             {notice && <ActionStatus id="detail-read-status" tone={notice.tone} text={notice.text} />}
           </StateCard> : loaded && <>
+            {tab === "client" && <ClientTab vacancyId={vacancyId} item={item} board={board} locked={!!locked || board.lifecycle.process === "finished"} />}
             {tab === "summary" && <div className="flex flex-col gap-7">
               <section className="flex flex-col gap-5"><SectionTitle>{manual ? "Información del ingreso" : "Información de la postulación"}</SectionTitle>
                 <dl className="grid grid-cols-2 items-center gap-x-4 gap-y-5">

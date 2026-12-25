@@ -332,6 +332,43 @@ func TestPortalReview_ClosingTheGroup(t *testing.T) {
 	}
 }
 
+// The recruiter reads what the client left for the group, and who the client is, in the list the board already asks for.
+func TestSubmissionsList_CarriesTheClientAndTheirClosing(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", approve)
+	laura.ok(t, "PUT", "/batches/"+w.batch+"/closing", `{"days":["2099-01-08","2099-01-07"],"note":"Por la mañana"}`)
+	list := func() map[string]any {
+		t.Helper()
+		r := w.h.do(t, "GET", draftFlowV2Path+"/"+w.vacancy+"/submissions", "", w.actor.token, nil)
+		if r.status != 200 {
+			t.Fatalf("%d %s", r.status, r.body)
+		}
+		return draftFlowObject(t, r.body)
+	}
+	got := list()
+	var name, kind string
+	if err := w.h.pool.QueryRow(t.Context(), `SELECT name,kind FROM job_draft_requesters WHERE id=$1`, w.client).Scan(&name, &kind); err != nil {
+		t.Fatal(err)
+	}
+	editJSONEqual(t, got["client"], map[string]any{"id": w.client, "name": name, "kind": kind})
+	if got["sending_enabled"] != true || len(got["items"].([]any)) != 2 {
+		t.Error(got)
+	}
+	for _, raw := range got["items"].([]any) {
+		item := raw.(map[string]any)
+		if !reflect.DeepEqual(item["availability_days"], []any{"2099-01-07", "2099-01-08"}) || item["client_note"] != "Por la mañana" {
+			t.Error(item)
+		}
+	}
+	w.exec(t, `UPDATE job_drafts SET requester_id=NULL WHERE id=$1`, w.vacancy)
+	t.Cleanup(func() {
+		_, _ = w.h.pool.Exec(context.Background(), `UPDATE job_drafts SET requester_id=$2 WHERE id=$1`, w.vacancy, w.client)
+	})
+	if got := list(); got["client"] != nil || len(got["items"].([]any)) != 2 {
+		t.Error("a vacancy without a client still shows what was sent", got)
+	}
+}
+
 func TestPortalReview_ViewsAreRecordedOnce(t *testing.T) {
 	w, laura, _, _, ids := twoReviewers(t)
 	seen := func() string {
