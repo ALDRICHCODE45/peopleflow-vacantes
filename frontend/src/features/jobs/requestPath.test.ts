@@ -443,6 +443,8 @@ describe("single application-facing request path", () => {
     expect(handlers.map(rel).sort()).toEqual([
       "app/(public)/evaluacion/[token]/route.ts",
       // Client portal: the link of the email (cookie and redirect only) and the thin handler of its relay.
+      // …and its «stop reminders» twin: opening it only redirects; its POST is a mail program's one-click (RFC 8058).
+      "app/(public)/portal/[token]/recordatorios/route.ts",
       "app/(public)/portal/[token]/route.ts",
       "app/(public)/portal/api/[...path]/route.ts",
       "app/api/auth/[...nextauth]/route.ts",

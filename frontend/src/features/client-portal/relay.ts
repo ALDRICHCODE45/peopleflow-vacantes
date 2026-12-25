@@ -11,6 +11,8 @@ import { isSameOriginRequest } from "@/lib/http/same-origin";
  * never learns the address of the API nor either token.
  */
 const MAX_BODY_BYTES = 16 * 1024;
+const MAX_FORM_BYTES = 2 * 1024;
+export const REMINDERS_PAGE = "/portal/recordatorios";
 const FILE_TIMEOUT_MS = 60_000;
 const PRIVATE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
 const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -27,6 +29,8 @@ const go = (location: string) => new NextResponse(null, { status: 303, headers: 
 export async function relay(request: Request, path: string): Promise<Response> {
   if (request.method === "POST" && path === "enter") return enter(request);
   if (request.method === "POST" && path === "leave") return leave(request);
+  if (request.method === "POST" && path === "renew") return renew(request);
+  if (request.method === "POST" && path === "reminders") return stopReminders(request);
   if (!ALLOWED[request.method]?.test(path)) return refuse(404, "not_found");
   if (!isSameOriginRequest(request)) return refuse(403, "forbidden");
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -87,6 +91,44 @@ async function enter(request: Request) {
   } catch {
     return go("/portal?error=1");
   }
+}
+
+/**
+ * «Mandarme un enlace nuevo»: for the link this device holds or for a typed address. The page says the same whether or
+ * not there was anybody to send it to.
+ */
+async function renew(request: Request) {
+  if (!isSameOriginRequest(request)) return refuse(403, "forbidden");
+  let email = "";
+  try {
+    if (request.body) email = new URLSearchParams(new TextDecoder().decode(await readBoundedBody(request.body, MAX_FORM_BYTES))).get("email")?.trim() ?? "";
+  } catch { return go("/portal?error=correo"); }
+  const link = (await cookies()).get(LINK_COOKIE)?.value;
+  const known = !email && link && TOKEN_PATTERN.test(link) ? link : undefined;
+  if (!known && !email) return go("/portal?error=correo");
+  const target = await portalRequest("/renew", { link: known }, request.headers);
+  if (!known) target.headers.set("content-type", "application/json");
+  try {
+    const answer = await fetch(target.url, { method: "POST", headers: target.headers, body: known ? undefined : JSON.stringify({ email }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(target.timeoutMs) });
+    return go(answer.ok ? `/portal?enviado=${known ? "enlace" : "correo"}` : answer.status === 429 ? "/portal?error=espera" : answer.status === 400 ? "/portal?error=correo" : "/portal?error=enlace");
+  } catch {
+    return go("/portal?error=enlace");
+  }
+}
+
+/** From the page of the email's footer. */
+async function stopReminders(request: Request) {
+  if (!isSameOriginRequest(request)) return refuse(403, "forbidden");
+  const link = (await cookies()).get(LINK_COOKIE)?.value;
+  if (!link || !TOKEN_PATTERN.test(link)) return go(REMINDERS_PAGE);
+  const status = await askToStopReminders(link, request.headers);
+  return go(status === 204 ? `${REMINDERS_PAGE}?listo=1` : status === 404 ? `${REMINDERS_PAGE}?error=enlace` : `${REMINDERS_PAGE}?error=1`);
+}
+
+/** The status of the API, or 504. Also what a mail program calls on its own (RFC 8058), with the link in the address. */
+export async function askToStopReminders(link: string, incoming: Headers): Promise<number> {
+  const target = await portalRequest("/reminders/stop", { link }, incoming);
+  return fetch(target.url, { method: "POST", headers: target.headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(target.timeoutMs) }).then(answer => answer.status, () => 504);
 }
 
 /** Leaving always forgets the link and the session on this device, even when the API does not answer. */

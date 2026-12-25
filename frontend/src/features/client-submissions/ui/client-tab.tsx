@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { Check, Eye, MessageSquare, Send, Undo2, X, Zap } from "lucide-react";
+import { Check, Eye, MailWarning, MessageSquare, Send, Undo2, X, Zap } from "lucide-react";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -34,7 +34,7 @@ export function ClientTab({ vacancyId, item, board, locked }: { vacancyId: strin
   return <Story key={submission.id} vacancyId={vacancyId} submission={submission} item={item} board={board} locked={locked}>{canSend && submission.status !== "approved" && <Button type="button" variant="outline" className="min-h-10 self-start" onClick={send}><Send aria-hidden="true" data-icon="inline-start" />Volver a enviar</Button>}</Story>;
 }
 
-type Step = { at: string; icon: typeof Send; tone?: "yes" | "seen" | "brand"; title: string; body?: ReactNode };
+type Step = { at: string; icon: typeof Send; tone?: "yes" | "seen" | "brand" | "lost"; title: string; body?: ReactNode };
 
 function Story({ vacancyId, submission, item, board, locked, children }: { vacancyId: string; submission: Submission; item: Participation; board: Board; locked: boolean; children: ReactNode }) {
   const state = useSubmissions()!;
@@ -56,8 +56,9 @@ function Story({ vacancyId, submission, item, board, locked, children }: { vacan
   const open = submission.effective_at !== null && new Date(submission.effective_at).getTime() > Date.now();
   const days = submission.availability_days.map(day => { const { weekday, number, month } = dayParts(day); return `${weekday} ${number} ${month}`; });
   const steps: Step[] = [
-    { at: submission.sent_at, icon: Send, title: `${givenName(submission.sent_by_name)} lo envió a ${listNames(submission.recipients.map(recipient => givenName(recipient.full_name)))}`, body: submission.due_at && submission.status === "sent" ? <Quiet>Se le pidió responder antes del {longDay(submission.due_at, here)}.</Quiet> : undefined },
+    { at: submission.sent_at, icon: Send, title: `${givenName(submission.sent_by_name)} lo envió a ${listNames(submission.recipients.map(recipient => givenName(recipient.full_name)))}`, body: submission.due_at && submission.status === "sent" ? <Quiet>Tiene hasta el {longDay(submission.due_at, here)}.</Quiet> : undefined },
     ...submission.recipients.flatMap((recipient): Step[] => recipient.first_viewed_at ? [{ at: recipient.first_viewed_at, icon: Eye, tone: "seen", title: `${givenName(recipient.full_name)} abrió el envío` }] : []),
+    ...(submission.status === "sent" ? submission.recipients.filter(recipient => recipient.undelivered) : []).map((recipient): Step => ({ at: submission.sent_at, icon: MailWarning, tone: "lost", title: `A ${givenName(recipient.full_name)} no le llegó el correo`, body: <Quiet>Confirma su dirección. Si está mal, retira este envío y mándalo a la correcta.</Quiet> })),
     ...(messages ?? []).map((message): Step => ({ at: message.created_at, icon: MessageSquare, tone: "brand", title: message.author_kind === "recruiter" ? `${givenName(message.author_name)} respondió` : `${givenName(message.author_name)} pregunta`, body: <Bubble ours={message.author_kind === "recruiter"}>{message.body}</Bubble> })),
     ...(submission.decided_at && submission.status !== "withdrawn" ? [submission.status === "approved"
       ? { at: submission.decided_at, icon: Check, tone: "yes" as const, title: `Le interesa a ${decider}`, body: <>{open && <Quiet>{sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}</Quiet>}{days.length > 0 && <Quiet>Puede entrevistar: {listNames(days)}.</Quiet>}{submission.client_note && <Bubble>{submission.client_note}</Bubble>}</> }
@@ -86,7 +87,7 @@ function Story({ vacancyId, submission, item, board, locked, children }: { vacan
 
   return <div className="flex flex-col gap-5">
     <ol className="flex flex-col">{steps.map((step, index) => <li key={index} className="relative grid grid-cols-[1.75rem_1fr] gap-3 pb-5 last:pb-0 not-last:before:absolute not-last:before:top-8 not-last:before:bottom-1 not-last:before:left-[13.5px] not-last:before:w-px not-last:before:bg-border">
-      <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-full bg-muted text-muted-foreground", step.tone === "yes" && "bg-status-success/14 text-status-success", step.tone === "seen" && "bg-status-info/12 text-status-info", step.tone === "brand" && "bg-brand-selected text-brand-selected-foreground")}><step.icon className="size-[15px]" /></span>
+      <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-full bg-muted text-muted-foreground", step.tone === "yes" && "bg-status-success/14 text-status-success", step.tone === "seen" && "bg-status-info/12 text-status-info", step.tone === "brand" && "bg-brand-selected text-brand-selected-foreground", step.tone === "lost" && "bg-status-danger/12 text-status-danger")}><step.icon className="size-[15px]" /></span>
       <div className="min-w-0 pt-1"><p className="text-sm leading-snug font-semibold break-words">{step.title}</p>{step.at && <p className="text-xs text-muted-foreground first-letter:uppercase">{when(step.at, here)}</p>}{step.body}</div>
     </li>)}</ol>
     {failed && <div className="flex flex-wrap items-center gap-3"><ActionStatus id="client-messages-failed" tone="error" text="No pudimos cargar los mensajes" /><Button type="button" variant="outline" className="min-h-10" onClick={() => void load()}>Reintentar</Button></div>}
@@ -120,7 +121,7 @@ function Reply({ vacancyId, submission, onSent }: { vacancyId: string; submissio
     <div className="rounded-2xl bg-card ring-1 ring-border focus-within:ring-2 focus-within:ring-ring">
       <label htmlFor={id} className="sr-only">Escríbele a {recipientsText(submission)}</label>
       <Textarea ref={field} id={id} maxLength={2000} value={text} onChange={event => { setText(event.target.value); setError(null); }} placeholder={`Escríbele a ${recipientsText(submission)}`} className="min-h-20 resize-none border-0 bg-transparent px-4 pt-3 text-[15px] focus-visible:outline-none md:text-[15px]" />
-      <div className="flex items-center gap-3 py-2 pr-2 pl-4"><span className="min-w-0 flex-1 text-xs text-muted-foreground">Queda en su portal</span><Button type="button" className="h-10" disabled={busy} aria-busy={busy} onClick={() => void send()}>{busy && <Spinner aria-hidden="true" data-icon="inline-start" />}{busy ? "Enviando" : "Enviar"}</Button></div>
+      <div className="flex items-center gap-3 py-2 pr-2 pl-4"><span className="min-w-0 flex-1 text-xs text-muted-foreground">Le avisamos por correo</span><Button type="button" className="h-10" disabled={busy} aria-busy={busy} onClick={() => void send()}>{busy && <Spinner aria-hidden="true" data-icon="inline-start" />}{busy ? "Enviando" : "Enviar"}</Button></div>
     </div>
     {error && <ActionStatus id={`${id}-error`} tone="error" text={error} />}
   </div>;

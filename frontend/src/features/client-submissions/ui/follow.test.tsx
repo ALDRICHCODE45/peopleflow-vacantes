@@ -34,7 +34,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the card", () => {
   it.each([
-    ["sent", mine(), /Enviado a Laura/], ["seen", mine({ recipients: [{ ...mine().recipients[0], first_viewed_at: "2027-01-05T16:00:00Z" }], first_viewed_at: "2027-01-05T16:00:00Z" }), /Laura lo abrió/],
+    ["sent", mine(), /Enviado a Laura/], ["undelivered", mine({ recipients: [{ ...mine().recipients[0], undelivered: true }] }), /A Laura no le llegó el correo/], ["seen", mine({ recipients: [{ ...mine().recipients[0], first_viewed_at: "2027-01-05T16:00:00Z" }], first_viewed_at: "2027-01-05T16:00:00Z" }), /Laura lo abrió/],
     ["rejected", mine({ status: "rejected", decided_by_name: "Laura Méndez", decided_at: "2027-01-05T16:42:00Z", decision_reason_code: "wrong_profile" }), /Laura prefiere no avanzar.*El perfil no es lo que busca/],
     ["asked", mine({ has_unanswered_messages: true }), /Te preguntó algo/],
     ["next is hiring", approved({ outcome: { moved: false, reason: "next_is_placement" } }), /Le interesa a Laura.*eso lo decides tú/],

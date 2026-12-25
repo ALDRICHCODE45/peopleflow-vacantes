@@ -8,6 +8,7 @@ vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://api.test",
 vi.mock("@/lib/http/same-origin", () => ({ isSameOriginRequest: (request: Request) => request.headers.get("origin") !== "https://evil.test" }));
 
 import { GET as openLink } from "@/app/(public)/portal/[token]/route";
+import { GET as openStop, POST as oneClickStop } from "@/app/(public)/portal/[token]/recordatorios/route";
 import { metadata } from "@/app/(public)/portal/layout";
 import { relay } from "./relay";
 
@@ -64,6 +65,73 @@ describe("entering", () => {
   it("refuses another site", async () => {
     jar.set("pf_portal", LINK);
     expect((await ask("POST", "enter", { headers: { origin: "https://evil.test" } })).status).toBe(403);
+    expect(calls).not.toHaveBeenCalled();
+  });
+});
+
+const form = (body: string) => ({ body, headers: { "content-type": "application/x-www-form-urlencoded" } });
+
+describe("asking for a new link", () => {
+  it("uses the link of this device and does not send an address", async () => {
+    jar.set("pf_portal", LINK);
+    calls.mockResolvedValue(new Response(null, { status: 202 }));
+    expect((await ask("POST", "renew", form(""))).headers.get("location")).toBe("/portal?enviado=enlace");
+    expect(sent()).toMatchObject({ url: "http://api.test/v2/portal/renew", method: "POST" });
+    expect(sent().headers.get("x-pf-portal-link")).toBe(LINK);
+    expect(calls.mock.calls[0][1].body).toBeUndefined();
+  });
+
+  it("uses a typed address before the link of this device", async () => {
+    jar.set("pf_portal", LINK);
+    calls.mockResolvedValue(new Response(null, { status: 202 }));
+    expect((await ask("POST", "renew", form("email=+laura%2Bx%40cerroalto.mx+"))).headers.get("location")).toBe("/portal?enviado=correo");
+    expect(sent().headers.get("x-pf-portal-link")).toBeNull();
+    expect(JSON.parse(String(calls.mock.calls[0][1].body))).toEqual({ email: "laura+x@cerroalto.mx" });
+  });
+
+  it.each([[400, "correo"], [429, "espera"], [500, "enlace"]])("explains a %i", async (status, error) => {
+    calls.mockResolvedValue(Response.json({ code: "x" }, { status }));
+    expect((await ask("POST", "renew", form("email=a%40b.mx"))).headers.get("location")).toBe(`/portal?error=${error}`);
+  });
+
+  it("asks nothing without a link or an address, from another site, or with too much text", async () => {
+    expect((await ask("POST", "renew", form(""))).headers.get("location")).toBe("/portal?error=correo");
+    expect((await ask("POST", "renew", form(`email=${"x".repeat(3000)}`))).headers.get("location")).toBe("/portal?error=correo");
+    expect((await ask("POST", "renew", { ...form("email=a%40b.mx"), headers: { origin: "https://evil.test" } })).status).toBe(403);
+    expect(calls).not.toHaveBeenCalled();
+  });
+});
+
+describe("stopping reminders", () => {
+  const params = (token: string) => ({ params: Promise.resolve({ token }) });
+  const address = `https://app.test/portal/${LINK}/recordatorios`;
+
+  it("changes nothing when the link is only opened", async () => {
+    const response = await openStop(new Request(address), params(LINK));
+    expect([response.status, response.headers.get("location")]).toEqual([303, "/portal/recordatorios"]);
+    expect(response.headers.get("set-cookie")).toContain(`pf_portal=${LINK}`);
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it.each([[204, "?listo=1"], [404, "?error=enlace"], [500, "?error=1"]])("asks the API and explains a %i", async (status, search) => {
+    jar.set("pf_portal", LINK);
+    calls.mockResolvedValue(new Response(null, { status }));
+    expect((await ask("POST", "reminders")).headers.get("location")).toBe(`/portal/recordatorios${search}`);
+    expect(sent()).toMatchObject({ url: "http://api.test/v2/portal/reminders/stop", method: "POST" });
+    expect(sent().headers.get("x-pf-portal-link")).toBe(LINK);
+  });
+
+  it("lets a mail program do it with only the address of the link", async () => {
+    calls.mockResolvedValue(new Response(null, { status: 204 }));
+    expect((await oneClickStop(new Request(address, { method: "POST", ...form("List-Unsubscribe=One-Click") }), params(LINK))).status).toBe(200);
+    expect(sent().headers.get("x-pf-portal-link")).toBe(LINK);
+    expect((await oneClickStop(new Request(address, { method: "POST" }), params("x"))).status).toBe(404);
+    expect(calls).toHaveBeenCalledOnce();
+  });
+
+  it("refuses the page's own button from another site", async () => {
+    jar.set("pf_portal", LINK);
+    expect((await ask("POST", "reminders", { headers: { origin: "https://evil.test" } })).status).toBe(403);
     expect(calls).not.toHaveBeenCalled();
   });
 });

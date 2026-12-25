@@ -13,7 +13,7 @@ export const contactListSchema = z.object({ items: z.array(contactSchema) });
 /** What the answer did when its ten minutes were over; null until then. */
 const outcomeSchema = z.object({ moved: z.boolean(), reason: z.string().optional(), from_stage_id: id.optional(), to_stage_id: id.optional() });
 
-const recipientSchema = z.object({ contact_id: id, full_name: z.string(), first_viewed_at: instant.nullable() });
+const recipientSchema = z.object({ contact_id: id, full_name: z.string(), first_viewed_at: instant.nullable(), undelivered: z.boolean().default(false) });
 export const submissionSchema = z.object({
   id, participation_id: id, batch_id: id, status: z.enum(["sent", "approved", "rejected", "withdrawn"]), candidate_name: z.string(),
   sent_by_name: z.string(), sent_at: instant, due_at: instant.nullable(), recipients: z.array(recipientSchema), first_viewed_at: instant.nullable(),

@@ -118,6 +118,12 @@ client_portal_sessions id UUID PK
                        created_at    TIMESTAMPTZ NOT NULL
 ```
 
+`client_email_deliveries` (migration 00081) holds one row per email to a contact: `id` (also the Message-ID), `company_id`,
+`(batch_id, contact_id)` FK `client_batch_recipients`, `kind` (`invitation`, `reminder`, `renewal`, `reply`), `dedupe_key` UNIQUE,
+`status` (`pending`, `sent`, `skipped`, `failed`), `skip_reason`, `due_at`, `lease_until`, `attempts`. `notification_email_deliveries`
+cannot carry them: it belongs to `users` and a contact is not one. Neither the address nor the link is stored; the link is created
+while the email is written, so each email has its own.
+
 Token format: 32 random bytes → base64url (no padding); SHA-256 stored. Same pattern as
 stakeholder invitations (`00057:18-20`) and psychometric links (`00050:22`).
 Link expiry: **14 days** (the due date is often a week away). Session: **30-day idle**,
@@ -204,7 +210,7 @@ profile edits do not change what was sent. No CV copy (DOC-8); only `cv_version_
 
 **Retention**: submissions are the record of a personal-data transfer (LFPDPPP art. 24); they
 live as long as their participation. Only `client_access_links` and `client_portal_sessions`
-are purged: **30 days** after they expire or are revoked.
+are purged: **30 days** after they expire or are revoked (a link, once no session points to it). Emails are purged after 180 days.
 
 ## 2. State machine and 10-minute window
 
@@ -481,7 +487,7 @@ Opening an already-consumed link with a **live session** goes straight in (the p
 the session cookie). Without a session, the entry page shows the masked email and offers renewal.
 
 Renewal accepts: (a) the expired token from the cookie, or (b) an email typed by the contact.
-Same `200` response in every case; a new link is sent only if the contact is active.
+Same `202` response in every case; a new link is sent only if the contact is active.
 
 ### 6.2 Endpoints
 
@@ -491,7 +497,8 @@ A session belongs to a **contact**, not a batch: the contact sees every batch th
 |--------|------|------|--------|
 | GET | `/v2/portal/entry` | link token | Data of the entry screen, **without consuming the link**: `200 {state: "valid"\|"expired"\|"consumed", batch_id, contact_first_name, recruiter_name, agency_name, vacancy_title, count, masked_email}`. Unknown token, disabled contact, inactive company or a batch with nothing left to show: the same `404`. |
 | POST | `/v2/portal/entry` | link token | Consume the link and create a session: `201 {session_token, expires_at, batch_id}`. `409 link_unavailable` when it was used, expired or revoked. |
-| POST | `/v2/portal/renew` | none | `{token?}` or `{email?}` → always `200`. Sends a new link if contact is active. |
+| POST | `/v2/portal/renew` | link token, or none | With the link in its header, no body; without it, `{email}`. Always `202` with no body, whether or not there is anybody to write to. For an address, one email per active contact with it (5 at most), for their newest group. At most one every two minutes per contact: a second request waits for its turn. |
+| POST | `/v2/portal/reminders/stop` | link token | `204`, also when they were already off. Any link of the contact works, also a used or expired one. `404` for an unknown one. |
 | GET | `/v2/portal/batches` | session | `200 {items: [Batch]}`, newest first: `{id, vacancy_title, recruiter_name, message, sent_at, due_at, total, answered, availability_days, client_note}`. A batch with everything withdrawn is not listed. |
 | GET | `/v2/portal/batches/{bid}/submissions` | session | `200 {batch, items: [PortalSubmission]}`, in the recruiter's order. Sets `first_viewed_at` of this recipient the first time. |
 | GET | `/v2/portal/submissions/{sid}` | session | `200 PortalSubmission`. Records a view. |
@@ -549,7 +556,7 @@ An integration test asserts field-by-field that the portal response contains exa
 | Link expiry | **14 days** (the due date is often a week away) |
 | Session | `HttpOnly`, `Secure`, `SameSite=Lax` cookie; **30-day idle**, **90-day absolute** |
 | CSRF | `SameSite=Lax` + Origin check (`same-origin.ts`) + `Content-Type: application/json` |
-| Rate limits | In-process per-instance, every 10 minutes: **30 unknown tokens per client address** (links or sessions), then `429` before the database is asked; **300 requests per real token**. Counting only the unknown ones keeps an office behind one address from locking itself out |
+| Rate limits | In-process per-instance, every 10 minutes: **30 unknown tokens per client address** (links or sessions), then `429` before the database is asked; **300 requests per real token**; **10 new links asked per client address**. Counting only the unknown ones keeps an office behind one address from locking itself out |
 | Foreign resources | `404`, not `403` |
 | Revocation | Every request re-checks the contact and the company; a disabled contact is out on its next request |
 | No-store | Every response; `X-Robots-Tag: noindex` |
@@ -598,30 +605,31 @@ Six email/notice templates, using the existing `Mailer` port and `NOTIFICATIONS_
 
 ### Templates
 
-| # | Trigger | To | Subject (Spanish, verbatim) | Dedupe key |
-|---|---------|----|-----------------------------|------------|
-| C1 | Batch sent | Each recipient contact | `{count} candidatos para {vacancy_title}` | `client_batch:{batch_id}:{contact_id}` |
-| C2 | Reminder (scheduler, up to 2) | Recipients while batch has unanswered submissions | `Te faltan {remaining} por responder` | `client_remind:{batch_id}:{contact_id}:{n}` |
-| C3 | Poller: batch window closed (§2.1) | Sending recruiter | `{contact} respondió por los {count}` | `client_result:{batch_id}:{notice_seq}` |
-| C4 | Access link renewal | The requesting contact | `Tu enlace nuevo para {agency}` | `client_renew:{contact_id}:{link_id}` |
-| C5 | Client sends a question | Sending recruiter (in-app + email via existing notification types) | `{contact} tiene una pregunta sobre {vacancy_title}` | `client_question:{message_id}` |
-| C6 | Recruiter replies to a question | The contact who asked (email, no candidate name) | `{recruiter} te respondió sobre {vacancy_title}` | `client_reply:{message_id}` |
+| # | Trigger | To | Subject (Spanish, verbatim) | Once per |
+|---|---------|----|-----------------------------|----------|
+| C1 `invitation` | Batch sent | Each recipient | `{count} candidatos para {vacancy_title}` | batch and contact |
+| C2 `reminder` | Its morning | Recipients who can decide, while somebody waits for an answer | `Te faltan {remaining} por responder` | batch, contact and number (1 or 2) |
+| C3 | Batch window closed (§2.1) | Sending recruiter | `{contact} respondió por los {count}` | `client_result:{batch_id}:{notice_seq}` |
+| C4 `renewal` | Asked on the entry page | The contact | `Tu enlace nuevo para {agency}` | contact and two minutes |
+| C5 | Client sends a question | Sending recruiter (in-app + email via existing notification types) | `{contact} tiene una pregunta sobre {vacancy_title}` | message |
+| C6 `reply` | Recruiter writes | Who wrote in that conversation, or everybody when the recruiter wrote first | `{recruiter} te respondió sobre {vacancy_title}` | message and contact |
 
 ### Rules
 
-- **C1**: one email per batch per contact. Contains the recruiter’s message, button to enter the
-  portal. **Never** names candidates (D8). Created in the same transaction as the send (§3).
-- **C2**: at most **2 reminders** per batch per contact (`client_batch_recipients.reminders_sent`).
-  Schedule: **2 days after send, then 1 day before `due_at`** (if set; otherwise day 5).
-  Each reminder carries a **fresh access link**. Stop reminders when the vacancy closes, everything
-  is withdrawn, or the contact unsubscribed (`reminder_unsubscribed_at`). Contains
-  «Dejar de recibir recordatorios» link.
-- **C3**: sent per batch when the window closes (§2.1). May fire more than once per batch if answers
-  arrive at different times. Summarizes the effective decisions since the last notice.
-- **C4**: sent on `POST /v2/portal/renew`. Link valid 14 days. Same response regardless of contact.
-- **C5**: the recruiter is notified in-app (through the existing notification system) and by email
-  when a client asks a question. The email does not contain the question text (D14 principle).
-- **C6**: the contact is emailed when the recruiter replies. The email does not name any candidate.
+- **Voice**: signed by the recruiter and the agency (`From: "Daniela Ríos, Altavista Talento"` at the configured address), with the
+  agency instead of the PeopleFlow logo. `Reply-To` is the recruiter's address, so that answering the email reaches a person.
+- **No candidate is ever named**, and the text of a question or a reply is not in the email (D8, D14).
+- **C1** is queued in the transaction of the send and carries the recruiter's message as typed.
+- **C2**, at 9:00 in Mexico City: two days after the send, and the day before `due_at` (without a date, the fifth day). When both fall
+  on the same day or in the wrong order only the one before `due_at` goes, and none on the day of the send. One that could not go
+  within twelve hours is dropped. It carries `List-Unsubscribe` (RFC 8058).
+- **C6** waits a minute, so that several messages in a row make one email.
+- **Checked again when it leaves**: disabled contact or inactive company, bounced address (`email_suppressions`), nothing left to show,
+  more than three days late; for a reminder also answered, reminders off, and process finished. The row keeps the reason.
+- **Sending**: every 5 s in every instance, a two-minute lease per email, 8 attempts with 1 min to 1 h between them. All emails of an
+  instance share one pace (`NOTIFICATIONS_EMAIL_MAX_PER_SECOND`). With `NOTIFICATIONS_MAILER=off` nothing leaves.
+- **When it does not arrive** the recruiter sees it: `recipients[].undelivered` in the submission list is true while the invitation
+  failed or the address bounced and that person has not come in.
 
 ### In-app notices
 
@@ -632,7 +640,9 @@ Six email/notice templates, using the existing `Mailer` port and `NOTIFICATIONS_
 
 All client emails: «Este enlace es solo para ti. No lo reenvíes: abre datos personales.
 {agency_name}, con PeopleFlow. Dejar de recibir recordatorios.»
-The unsubscribe link is per-contact, not per-email-type.
+«Dejar de recibir recordatorios» goes in C1 and C2. It stops reminders for the contact, not invitations, replies or new links. Its
+address is `/portal/{token}/recordatorios`: opening it asks first, because mail filters open every link; its `POST` is the one-click
+of mail programs.
 
 ## 9. Privacy gate
 
@@ -795,8 +805,8 @@ Metadata never contains names, emails, message text or personal data (same rule 
 | 40 reads of a real link | All answered |
 | The database fails while a session is read | `500`, never `401`: the Next server must not drop a good session |
 | Disabled contact tries to use existing session | 401 (revoked) |
-| POST renew with expired token from cookie | 200 (same response), new link sent if contact active |
-| POST renew with unknown email | 200 (same response), no email sent |
+| POST renew with expired token from cookie | 202 (same response), new link sent if contact active |
+| POST renew with unknown email | 202 (same response), no email sent |
 | POST without Origin check / wrong Content-Type | 403 |
 
 ## 12. Settled questions and remaining gaps
