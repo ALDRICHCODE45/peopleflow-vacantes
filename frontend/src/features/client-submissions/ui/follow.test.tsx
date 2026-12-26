@@ -38,6 +38,7 @@ describe("the card", () => {
     ["rejected", mine({ status: "rejected", decided_by_name: "Laura Méndez", decided_at: "2027-01-05T16:42:00Z", decision_reason_code: "wrong_profile" }), /Laura prefiere no avanzar.*El perfil no es lo que busca/],
     ["asked", mine({ has_unanswered_messages: true }), /Te preguntó algo/],
     ["next is hiring", approved({ outcome: { moved: false, reason: "next_is_placement" } }), /Le interesa a Laura.*eso lo decides tú/],
+    ["manual", approved({ outcome: { moved: false, reason: "manual" } }), /Le interesa a Laura.*(Te toca moverlo|Elegiste moverlo tú)/],
   ])("says where the ball is: %s", async (_, value, text) => {
     const { container } = show([value], <ClientStatus item={item} board={board} />);
     await waitFor(() => expect(container.querySelector("[data-client-status]")?.textContent).toMatch(text));

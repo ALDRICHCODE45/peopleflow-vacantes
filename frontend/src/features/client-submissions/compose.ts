@@ -17,14 +17,17 @@ export type Draft = {
   salaries: Record<string, string>;
   /** `notes` are the recruiter's own words on each criterion. They were written for the team, so showing them is a decision, never the default. */
   share: { checklist: boolean; notes: boolean; cv: boolean; salary: boolean; contact: boolean };
-  due: "soon" | "week" | "none";
+  due: "soon" | "week" | "custom" | "none";
+  /** The custom day chosen in the calendar, as YYYY-MM-DD. */
+  customDate: string | null;
+  autoAdvance: boolean;
   /** Null is «each one to its next stage». */
   target: string | null;
   consent: boolean;
 };
 
 export const newDraft = (batchId: string): Draft => ({
-  batchId, contacts: [], message: null, notes: {}, starts: {}, salaries: {}, share: { checklist: true, notes: false, cv: true, salary: false, contact: false }, due: "week", target: null, consent: false,
+  batchId, contacts: [], message: null, notes: {}, starts: {}, salaries: {}, share: { checklist: true, notes: false, cv: true, salary: false, contact: false }, due: "week", customDate: null, autoAdvance: true, target: null, consent: false,
 });
 
 export function suggestedMessage(contacts: Contact[], items: Participation[], title: string): string {
@@ -35,8 +38,14 @@ export function suggestedMessage(contacts: Contact[], items: Participation[], ti
 }
 
 /** The end of the day, in the recruiter's own time: «el viernes» includes the whole Friday. */
-export function dueDate(due: Draft["due"], now = new Date()): Date | null {
+export function dueDate(due: Draft["due"], now = new Date(), customDate: string | null = null): Date | null {
   if (due === "none") return null;
+  if (due === "custom") {
+    if (!customDate) return null;
+    const [y, m, d] = customDate.split("-").map(Number);
+    const day = new Date(y, m - 1, d, 23, 59, 0, 0);
+    return day;
+  }
   const day = new Date(now);
   day.setDate(day.getDate() + (due === "soon" ? 2 : 7));
   // A weekend is not a day to ask for an answer.
@@ -120,10 +129,12 @@ export function sendBody(draft: Draft, overview: Overview, items: Participation[
   const target = effectiveTarget(plan, draft.target);
   if (!overview.client || target === undefined) return null;
   return {
-    batch_id: draft.batchId, client_id: overview.client.id, contact_ids: draft.contacts, message: message.trim(), due_at: dueDate(draft.due, now)?.toISOString() ?? null, target_stage_id: target,
-    // The pay is financial data: showing it needs their written permission, not only that they know.
+    batch_id: draft.batchId, client_id: overview.client.id, contact_ids: draft.contacts, message: message.trim(), due_at: dueDate(draft.due, now, draft.customDate)?.toISOString() ?? null, target_stage_id: target,
     consent_basis: draft.share.salary ? "explicit_consent" : "candidate_informed",
     share: { cv: draft.share.cv, salary: draft.share.salary, contact: draft.share.contact },
+    // Only when it says something: a page newer than the API must still be able to send.
+    ...(!draft.autoAdvance ? { auto_advance: false } : {}),
+    // The pay is financial data: showing it needs their written permission, not only that they know.
     candidates: items.map(item => {
       const amount = draft.share.salary ? cents(draft.salaries[item.id] ?? "") : null;
       return {
@@ -153,7 +164,7 @@ export function previewGroup(draft: Draft, items: Participation[], known: readon
       decided_by: null, decided_by_me: false, decided_at: null, effective_at: null, can_change: false, withdrawn_at: null, messages: [],
     };
   });
-  return { batch: { id: batch, vacancy_title: title, recruiter_name: recruiter, message, sent_at: now.toISOString(), due_at: dueDate(draft.due, now)?.toISOString() ?? null, total: items.length, answered: 0, availability_days: [], client_note: null }, items: people };
+  return { batch: { id: batch, vacancy_title: title, recruiter_name: recruiter, message, sent_at: now.toISOString(), due_at: dueDate(draft.due, now, draft.customDate)?.toISOString() ?? null, total: items.length, answered: 0, availability_days: [], client_note: null }, items: people };
 }
 
 /** The latest submission of each candidate: the list comes newest first. */
@@ -167,12 +178,14 @@ export function latestByCandidate(items: readonly Submission[]): Map<string, Sub
 export const canUndo = (submission: Submission, item: Participation) => submission.outcome?.moved === true && item.discard === null && item.stage_id === submission.outcome.to_stage_id;
 
 /** What the client's approval did, in one line. Null while its ten minutes run, and for a rejection, which moves nobody. */
-export function outcomeText(submission: Submission, stageName: (id: string) => string): string | null {
+export function outcomeText(submission: Submission, stageName: (id: string) => string, item?: Participation): string | null {
   const outcome = submission.outcome;
   if (!outcome || submission.status !== "approved") return null;
   if (outcome.moved) return `Avanzó solo a «${stageName(outcome.to_stage_id ?? "")}»`;
   switch (outcome.reason) {
     case "undone": return `Lo regresaste a «${stageName(outcome.to_stage_id ?? "")}»`;
+    // Whoever moved or discarded them since has already done it.
+    case "manual": return item && (item.discard || Date.parse(item.moved_at) > Date.parse(submission.effective_at ?? "")) ? "Elegiste moverlo tú" : "Te toca moverlo";
     case "next_is_placement": return "Lo que sigue es contratarlo, y eso lo decides tú";
     case "already_moved": return "Ya lo habías movido, así que se quedó donde estaba";
     case "candidate_discarded": return "Ya estaba descartado";

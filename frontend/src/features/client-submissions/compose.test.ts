@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boardFixture } from "@/features/pipeline-movement/board-fixture";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
-import { cannotSend, cents, dueDate, effectiveTarget, latestByCandidate, newDraft, previewGroup, problems, recipientsText, sendBody, stagePlan, suggestedMessage, type Draft } from "./compose";
+import { cannotSend, cents, dueDate, effectiveTarget, latestByCandidate, newDraft, outcomeText, previewGroup, problems, recipientsText, sendBody, stagePlan, suggestedMessage, type Draft } from "./compose";
 import type { Contact, Known, Overview } from "./model";
 import { submission } from "./testing";
 
@@ -103,6 +103,12 @@ describe("small decisions", () => {
     expect([dueDate("soon", thursday)?.getDay(), dueDate("week", thursday)?.getDate(), dueDate("none", thursday)]).toEqual([1, 14, null]);
   });
 
+  it("ends a day of their own at the hour of the other two, a weekend too", () => {
+    const now = new Date(2027, 0, 7, 10), week = dueDate("week", now)!, day = dueDate("custom", now, "2027-01-16")!;
+    expect([day.getFullYear(), day.getMonth(), day.getDate()]).toEqual([2027, 0, 16]);
+    expect([day.getHours(), day.getMinutes()]).toEqual([week.getHours(), week.getMinutes()]);
+  });
+
   it("suggests a message that follows who receives it", () => {
     expect(suggestedMessage([laura], [at(1, A)], "Logística")).toBe("Laura, te presento a Mariana para Logística.");
     expect(suggestedMessage([], [at(1, A), at(1, B)], "Logística")).toBe("Te comparto estos 2 candidatos para Logística.");
@@ -121,5 +127,21 @@ describe("small decisions", () => {
     const person = (name: string) => ({ contact_id: A, full_name: name, first_viewed_at: null, undelivered: false });
     expect(recipientsText(submission({ recipients: [person("Laura Méndez"), person("Roberto Salas")] }))).toBe("Laura y Roberto");
     expect(recipientsText(submission({ recipients: [person("Laura Méndez"), person("Roberto Salas"), person("Mira Cantú")] }))).toBe("Laura y 2 más");
+  });
+
+  it("sends auto_advance only when false, and absent means true", () => {
+    const items = [at(1, A)], plan = stagePlan(board, items);
+    const body = (draft: Draft) => sendBody(draft, overview, items, plan, "Hola", [], [])!;
+    expect(body(ready())).not.toHaveProperty("auto_advance");
+    expect(body(ready({ autoAdvance: true }))).not.toHaveProperty("auto_advance");
+    expect(body(ready({ autoAdvance: false })).auto_advance).toBe(false);
+  });
+
+  it("says whose turn it is after an approval that moves nobody, until somebody moves them", () => {
+    const name = (id: string) => board.stages.find(s => s.id === id)?.name ?? "?";
+    const manual = submission({ status: "approved", effective_at: "2027-01-07T10:00:00Z", outcome: { moved: false, reason: "manual" } });
+    expect(outcomeText(manual, name, { ...at(1, A), moved_at: "2027-01-06T10:00:00Z" })).toBe("Te toca moverlo");
+    expect(outcomeText(manual, name, { ...at(1, A), moved_at: "2027-01-08T10:00:00Z" })).toBe("Elegiste moverlo tú");
+    expect(outcomeText(submission({ status: "approved", outcome: { moved: true, from_stage_id: "a", to_stage_id: "b" } }), name)).toMatch(/Avanzó solo/);
   });
 });

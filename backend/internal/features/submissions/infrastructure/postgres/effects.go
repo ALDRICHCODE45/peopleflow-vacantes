@@ -114,15 +114,17 @@ func (e *Effects) apply(ctx context.Context, next due) error {
 		tx := v.Tx()
 		var status string
 		var participation, awaiting uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT status,participation_id,awaiting_stage_id FROM client_submissions
- WHERE id=$1 AND outcome IS NULL AND status IN ('approved','rejected') AND effective_at<=clock_timestamp() FOR UPDATE`, next.submission).Scan(&status, &participation, &awaiting)
+		var autoAdvance bool
+		err := tx.QueryRow(ctx, `SELECT s.status,s.participation_id,s.awaiting_stage_id,b.auto_advance FROM client_submissions s
+ JOIN client_batches b ON b.id=s.batch_id
+ WHERE s.id=$1 AND s.outcome IS NULL AND s.status IN ('approved','rejected') AND s.effective_at<=clock_timestamp() FOR UPDATE OF s`, next.submission).Scan(&status, &participation, &awaiting, &autoAdvance)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // Withdrawn, changed or already carried out while this waited its turn.
 		}
 		if err != nil {
 			return fmt.Errorf("lock answer: %w", err)
 		}
-		outcome, err := e.move(ctx, v, status, participation, awaiting.String(), finished)
+		outcome, err := e.move(ctx, v, status, participation, awaiting.String(), finished, autoAdvance)
 		if err != nil {
 			return err
 		}
@@ -136,7 +138,7 @@ func (e *Effects) apply(ctx context.Context, next due) error {
 	})
 }
 
-func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, participation uuid.UUID, awaiting string, finished bool) (app.Outcome, error) {
+func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, participation uuid.UUID, awaiting string, finished, autoAdvance bool) (app.Outcome, error) {
 	if status == app.StatusRejected {
 		return app.Outcome{Reason: app.OutcomeRejected}, nil
 	}
@@ -150,6 +152,9 @@ func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, partic
 	target, reason := app.Advance(v.Stages(), awaiting, candidate)
 	if reason != "" {
 		return app.Outcome{Reason: reason}, nil
+	}
+	if !autoAdvance {
+		return app.Outcome{Reason: app.OutcomeManual}, nil
 	}
 	if err := v.Move(ctx, candidate, target); err != nil {
 		return app.Outcome{}, fmt.Errorf("advance candidate: %w", err)

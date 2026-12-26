@@ -16,6 +16,7 @@ export const submissionSchema = z.object({
   sent_by_name: z.string(), sent_at: instant, due_at: instant.nullable(), recipients: z.array(recipientSchema), first_viewed_at: instant.nullable(),
   decided_by_name: z.string().nullable(), decided_at: instant.nullable(), decision_reason_code: z.string().nullable(), decision_comment: z.string().nullable(),
   effective_at: instant.nullable(), outcome: outcomeSchema.nullable(), has_unanswered_messages: z.boolean(), availability_days: z.array(z.string()), client_note: z.string().nullable(),
+  auto_advance: z.boolean().default(true),
 });
 export type Submission = z.infer<typeof submissionSchema>;
 
@@ -41,6 +42,7 @@ export const messageListSchema = z.object({ items: z.array(messageSchema) });
 export const sendBodySchema = z.object({
   batch_id: id, client_id: id, contact_ids: z.array(id).min(1).max(20), message: z.string().trim().min(1).max(2000), due_at: instant.nullable(), target_stage_id: id.nullable(),
   consent_basis: z.enum(["candidate_informed", "explicit_consent"]), share: z.object({ cv: z.boolean(), salary: z.boolean(), contact: z.boolean() }).strict(),
+  auto_advance: z.boolean().optional(),
   candidates: z.array(z.object({
     participation_id: id, recruiter_note: z.string().max(2000).nullable(), can_start: z.string().max(60).nullable(),
     expected_salary: z.object({ amount: z.number().int().positive(), currency: z.enum(["MXN", "USD"]), period: z.enum(["monthly", "annual"]) }).strict().nullable(),

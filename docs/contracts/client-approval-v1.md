@@ -353,9 +353,12 @@ refuses it. The step reads which answers are due without a lock and looks again 
 deadlock with a withdrawal.
 
 `outcome` is `{"moved":true,"from_stage_id","to_stage_id","history_id"}`, or `{"moved":false,"reason"}` with `rejected`,
-`already_moved`, `candidate_discarded`, `next_is_placement`, `vacancy_closed` or `undone`. A **paused** vacancy still advances its
-candidates: pausing stops new applications, not the process, and the recruiter can move cards too. Only a finished process stops
-it. An answer that fails is retried after a minute and never holds up the others.
+`already_moved`, `candidate_discarded`, `next_is_placement`, `vacancy_closed`, `manual` or `undone`. A batch with
+`auto_advance = false` (T12, S13b) produces `{"moved":false,"reason":"manual"}` instead of moving the candidate: no history
+row, no advance audit event. The notice to the recruiter is unchanged. Undo of a `manual` outcome is refused
+(`undo_not_possible`). A **paused** vacancy still advances its candidates: pausing stops new applications, not the process,
+and the recruiter can move cards too. Only a finished process stops it. An answer that fails is retried after a minute
+and never holds up the others.
 
 ### Undo
 
@@ -413,6 +416,7 @@ Email is immutable after creation (create a new contact instead). Disabling cuts
 { "batch_id": "uuid", "client_id": "uuid", "contact_ids": ["uuid"], "message": "…", "due_at": null,
   "target_stage_id": null, "consent_basis": "candidate_informed",
   "share": { "cv": true, "salary": false, "contact": false },
+  "auto_advance": true,                                         // optional, absent means true (T12, S13b)
   "candidates": [ { "participation_id": "uuid", "recruiter_note": "…", "checklist": [ { "id": "uuid", "result": "met", "share_note": false } ] | null,
                     "can_start": "in 2 weeks" | null,                       // typed by the recruiter, 1..60
                     "expected_salary": { "amount": 3200000, "currency": "MXN", "period": "monthly" } | null } ] }  // cents
@@ -441,8 +445,8 @@ The send is **all-or-nothing**: if any candidate fails validation the whole batc
 The list returns the latest 500, newest first, without `disclosed`, the checklist or the note. Each item carries the candidate
 name, who sent it and when, due date, recipients with their first view, the earliest `first_viewed_at`, who decided and why,
 `effective_at`, `outcome`, `has_unanswered_messages` (the last message is the client's), and what the client said about the whole
-group (`availability_days`, `client_note`). `client` is who asked for the vacancy; `null` means that the vacancy does not say it and
-nothing can be sent. A message is 1 to 2000 characters after
+group (`availability_days`, `client_note`). Each item also carries `auto_advance` from its batch (T12, S13b). `client` is who
+asked for the vacancy; `null` means that the vacancy does not say it and nothing can be sent. A message is 1 to 2000 characters after
 trimming; a withdrawn submission accepts none (`409 submission_withdrawn`). Reads work on a finished process; writes do not.
 
 Withdraw: allowed when `status = 'sent'`, or `approved`/`rejected` while `now() < effective_at`.

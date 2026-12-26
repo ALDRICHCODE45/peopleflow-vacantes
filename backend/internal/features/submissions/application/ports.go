@@ -196,6 +196,7 @@ type SubmissionItem struct {
 	// What the client said about the whole group.
 	AvailabilityDays []string `json:"availability_days"`
 	ClientNote       *string  `json:"client_note"`
+	AutoAdvance      bool     `json:"auto_advance"`
 }
 
 type Recipient struct {

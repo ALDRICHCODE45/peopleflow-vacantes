@@ -50,6 +50,11 @@ answer it writes `outcome` and, for an approval, moves the candidate one stage t
 move, with the system as its author. It never hires. `POST …/submissions/{sid}/undo-advance` takes the candidate back while that
 move is the last thing in their history; otherwise `409 undo_not_possible`. The client's answer and a completed delivery stay.
 
+When a batch has `auto_advance = false`, an approval writes `outcome` with `{"moved":false,"reason":"manual"}` instead of
+moving the candidate. No history row, no audit event for the advance. The notice to the recruiter is unchanged. Undo of a
+`manual` outcome is refused like any other non-moved outcome (`undo_not_possible`). The field is part of the content hash only
+when false, so a retry of a send made before this field existed still matches.
+
 Metrics by recruiter count moves made by people, so an advance by approval counts for the vacancy and for nobody in particular.
 
 ## What the recruiter is told
