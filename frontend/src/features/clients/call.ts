@@ -24,3 +24,22 @@ export async function call<T>(token: string, path: string, ids: string[], schema
   // Without an answer nobody knows whether a write arrived.
   return { ok: false, code: status === undefined || status >= 500 ? "uncertain" : code ?? "unrecognized", fields, rejected: data?.items, reference: { status, code } };
 }
+
+/** A write answered by a bodyless 204, which the JSON transport does not read. */
+export async function noContent(token: string, path: string, method: "PUT" | "DELETE", body?: object): Promise<Result<null>> {
+  if (!token.trim()) return { ok: false, code: "unauthenticated", reference: {} };
+  const { serverEnv } = await import("@/lib/env/server");
+  let answer: Response;
+  try {
+    answer = await fetch(new URL(`/v2/me/company/${path}`, serverEnv.apiBaseUrl), {
+      method, headers: { authorization: `Bearer ${token.trim()}`, ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(serverEnv.apiTimeoutMs),
+    });
+  } catch {
+    return { ok: false, code: "uncertain", reference: {} };
+  }
+  void answer.body?.cancel().catch(() => {});
+  if (answer.status === 204) return { ok: true, data: null };
+  const code = answer.status === 401 ? "unauthenticated" : answer.status === 403 ? "forbidden" : answer.status === 404 ? "not_found" : answer.status >= 500 ? "uncertain" : "unrecognized";
+  return { ok: false, code, reference: { status: answer.status } };
+}

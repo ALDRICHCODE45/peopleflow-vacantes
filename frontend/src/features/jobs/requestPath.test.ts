@@ -36,7 +36,7 @@ describe("single application-facing request path", () => {
       "features/client-portal/api.ts",
       "features/client-portal/relay.ts",
       // Bodyless DELETE 204 (remove a client's contact), server-only to the configured origin.
-      "features/clients/client.ts",
+      "features/clients/call.ts",
       "features/company-metrics/detail/export-button.tsx",
       "features/company-metrics/export-client.ts",
       "features/company-site/api/file-client.ts",
