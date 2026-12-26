@@ -18,6 +18,8 @@ describe("company validation messages", () => {
   });
 
   it("requires exactly 12 RFC characters", () => {
+    // As a paper of the tax office prints it.
+    expect(validateCompany({ ...valid, rfc: " tna 200101-ab1 " })).toMatchObject({ value: { rfc: "TNA200101AB1" }, fields: {} });
     expect(validateCompany({ ...valid, rfc: "AAA010101AA" }).fields).toEqual({
       rfc: "El RFC debe tener exactamente 12 caracteres.",
     });

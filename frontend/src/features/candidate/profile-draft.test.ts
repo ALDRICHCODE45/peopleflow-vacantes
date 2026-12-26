@@ -189,7 +189,7 @@ describe("candidate profile draft adapter", () => {
     }
   });
   it("stays free of fixture, React, browser, and side-effect coupling", () => {
-    expect([...new Set([...SOURCE.matchAll(/from "([^"]+)"/gu)].map((match) => match[1]))]).toEqual(["./model", "@/lib/phone", "@/features/geo/model"]);
+    expect([...new Set([...SOURCE.matchAll(/from "([^"]+)"/gu)].map((match) => match[1]))]).toEqual(["@/lib/links", "./model", "@/lib/phone", "@/features/geo/model"]);
     expect(SOURCE).not.toMatch(/prototype-candidate|CANDIDATE_PROFILE/u);
     for (const pattern of [/\bfetch\(|XMLHttpRequest|axios/u, /localStorage|sessionStorage|indexedDB/u, /document\.|window\.|navigator\.|from "react"|"use client"|useRouter/u, /Math\.random|new Date\(|Date\.now|randomUUID/u]) expect(SOURCE).not.toMatch(pattern);
   });

@@ -20,6 +20,8 @@ export const candidateEditDetailFieldsSchema = z.object({
  updated_by: z.object({ id: uuidSchema, name: z.string().nullable() }).strict().nullable(),
  corrected_fields: z.array(candidateEditFieldSchema), original: candidateOriginalSchema.nullable(),
  education: z.array(educationSchema).nullable(), skills: z.array(z.string()), linkedin_url: z.string().nullable(), portfolio_url: z.string().nullable(),
+ // Optional so that the detail opens whichever of the two is deployed first.
+ summary: z.string().nullable().optional(),
 });
 export type EditableOrgCandidate = OrgCandidateDetail & z.infer<typeof candidateEditDetailFieldsSchema>;
 const fields = candidateSchema.shape;

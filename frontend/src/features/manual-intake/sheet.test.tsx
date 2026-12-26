@@ -112,7 +112,11 @@ it("shows one shared contact error, specific residence copy and a validation cou
  expect(screen.getByLabelText("Correo electrónico")).toHaveAttribute("aria-invalid", "true");
  expect(screen.getByLabelText("Teléfono")).toHaveAttribute("aria-invalid", "true");
  expect(screen.getAllByText("Agrega un correo o un teléfono.")).toHaveLength(1);
- expect(screen.getByText("Elige un país.")).toBeVisible();
+ // It starts in Mexico, so what is missing is the rest.
+ expect(screen.getByText("Elige un estado.")).toBeVisible();
+ expect(screen.getByText("Elige un municipio.")).toBeVisible();
+ expect(screen.getByText("Elige un nivel de estudios.")).toBeVisible();
+ expect(screen.getByText("Elige un estatus.")).toBeVisible();
  expect(screen.getByText(/Revisa \d+ datos marcados\./)).toBeVisible();
 });
 it("validates required controls and focuses name without sending", async () => {

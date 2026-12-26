@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDownToLine, ArrowUpRight, CalendarDays, Check, CircleMinus, Clock3, FileText, FileType2, Globe2, GraduationCap, Info, History as HistoryIcon, MessageSquareText, Languages, Mail, MapPin, Phone, Sparkles, BriefcaseBusiness, RotateCcw, TrendingUp, UserRoundX, X, Zap } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, BriefcaseBusiness, Building2, CalendarDays, Check, CircleMinus, Clock3, FileText, FileType2, Globe2, GraduationCap, History as HistoryIcon, Info, Languages, Link2, Mail, MapPin, MessageSquareText, Phone, RotateCcw, Sparkles, TrendingUp, UserRoundX, X, Zap } from "lucide-react";
 import { cn } from "cn";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { SheetActions } from "@/components/feedback/sheet-actions";
@@ -42,6 +42,7 @@ import { PsychometricPanel } from "@/features/psychometrics/sheet/result";
 import { PlacementCreditBlock } from "./placement-credit";
 import { TeamAccessEnded } from "@/features/vacancy-team/access-ended";
 import { useSubmissions } from "@/features/client-submissions/state";
+import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 
 type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
@@ -161,7 +162,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
               </section><Separator />
               {loaded.detail.placement_credit && <><PlacementCreditBlock vacancyId={vacancyId} detail={loaded.detail} onDetail={detail => setLoaded(previous => previous ? { ...previous, detail } : previous)} onAccessEnded={setFailure} /><Separator /></>}
               <CandidateContact contact={loaded.detail.contact} correctedFields={loaded.detail.corrected_fields} /><Separator />
-              <CandidateProfile profile={loaded.detail.profile} manual={manual} correctedFields={loaded.detail.corrected_fields} /><Separator />
+              <CandidateProfile profile={loaded.detail.profile} manual={manual} correctedFields={loaded.detail.corrected_fields} record={loaded.detail.record ?? null} /><Separator />
               <section className="flex flex-col gap-3"><SectionTitle>CV</SectionTitle><DocumentItem icon={FileIcon} title={detail.cv.name}
                 description={filePresentation(detail.cv.name) === "pdf" ? "Documento PDF" : "Documento Word"} badge={detail.cv.source === "company" && <Badge variant="accent">CV corregido por tu empresa</Badge>}
                 actions={<>
@@ -223,25 +224,29 @@ export function CandidateDetailSkeleton({ tab, discarded, answerCount = 2, histo
     <Skeleton className="h-16 w-full rounded-lg" />
   </div>;
 }
-function CandidateProfile({ profile, manual, correctedFields }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[] }) {
+function CandidateProfile({ profile, manual, correctedFields, record }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null }) {
   const catalog = useLanguageCatalog();
   const education = [profile.education.highest_completed && educationLabels[profile.education.highest_completed], profile.education.in_progress && `${educationLabels[profile.education.in_progress]} en curso`].filter(Boolean).join(" · ");
   // One pill per language («Inglés B2»), like skills; a joined string made the levels ambiguous.
   const languages = profile.languages.length ? <div className="flex flex-wrap gap-2">{profile.languages.map(language => <Badge key={language.code} variant="outline">{`${catalog.data?.items.find(item => item.code === language.code)?.name ?? "Idioma no disponible"} ${language.level === "native" ? "Nativo" : language.level}`}</Badge>)}</div> : null;
   const missing = <span className="text-muted-foreground">Sin dato</span>;
   const skills = profile.skills.filter(skill => normalizedProfileLabel(skill));
+  const links = record && <ProfileLinks linkedin={record.linkedin_url} portfolio={record.portfolio_url} />;
   const rows: { field: CorrectedField; label: string; icon: typeof Mail; value: ReactNode }[] = [
+    ...(record?.current_company ? [{ field: "current_company" as const, label: "Empresa actual", icon: Building2, value: record.current_company }] : []),
     { field: "location", label: "Ubicación", icon: MapPin, value: profile.location?.label ?? missing },
     { field: "skills", label: "Habilidades", icon: Sparkles, value: skills.length ? <div className="flex flex-wrap gap-2">{skills.map((skill, index) => <Badge key={index} variant="outline">{skill}</Badge>)}</div> : missing },
     { field: "years_of_experience", label: "Años de experiencia", icon: BriefcaseBusiness, value: profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
     { field: "seniority", label: "Seniority", icon: TrendingUp, value: profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
     { field: "education", label: "Nivel de estudios", icon: GraduationCap, value: education || missing },
     { field: "languages", label: "Idiomas", icon: Languages, value: languages || missing },
+    ...(record && (record.linkedin_url || record.portfolio_url) ? [{ field: "linkedin_url" as const, label: "Enlaces", icon: Link2, value: links }] : []),
   ];
   return <section aria-label="Perfil" className="flex flex-col gap-5"><SectionTitle>Perfil</SectionTitle>
     <dl className="grid grid-cols-2 items-center gap-x-4 gap-y-5">{rows.map(({ field, label, icon: Icon, value }) => <div key={label} className="contents">
       <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</dt><dd className="min-w-0 break-words text-sm font-medium"><CorrectedValue corrected={correctedFields.includes(field)}>{value}</CorrectedValue></dd>
     </div>)}</dl>
+    {record && <><StudyList studies={record.education} /><ProfileSummary>{record.summary}</ProfileSummary></>}
     <p className="text-xs text-muted-foreground">{rows.some(row => correctedFields.includes(row.field)) ? "Incluye correcciones de tu empresa." : manual ? "Registrado al agregar al candidato." : "Copiado del perfil al postularse."}</p>
   </section>;
 }
