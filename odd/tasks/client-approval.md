@@ -51,8 +51,8 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T7b | S2a,S2b,S5 | worker + parent, after T8 | notices to the recruiter: one for the whole group once it is final, and one per question (risk 3)
 - [x] T8 | S1,S2a | after T3 | effective answer: system actor, history, undo (risk 1, 3, 4)
 - [ ] T14 | S14 | parent | the card of the board: three directions in design/board-card, the user chooses
-- [ ] T12 | S13a-S13c | worker + parent | a date of their own, and a send that does not advance anybody (migration, risk 1)
-- [ ] T13 | S13d | worker + parent | zoom the CV with the fingers
+- [x] T12 | S13a-S13c | worker + parent | a date of their own, and a send that does not advance anybody (migration, risk 1)
+- [x] T13 | S13d | worker + parent | zoom the CV with the fingers
 - [x] T11 | S12 | worker + parent | nobody reviews themselves
 - [x] T10 | S8,S11 | parent | actions at the foot of every side panel, better empty panels, the phone foot
 - [x] T9 | S7,S8,S10 | worker + parent | the «Clientes» screen again, with the look of Base de talento
@@ -104,3 +104,5 @@ L35 — T11 built by a worker; the parent simplified its query (the address the 
 L36 — Found by the user while preparing the walk in staging: adding a candidate by hand with a postal code said HTTP 502 although it created them, and that candidate hid the whole board. The frontend refused any location with a postal code; the contract (`backend/docs/board-filter-data.md`) sends it for manual and corrected candidates. Fixed in #109. The demo had no geo catalog, so nobody had filled that field.
 L37 — First walk of the user in staging with real email and a phone: the question went out, the recruiter got the notice and answered. «la ui del celular para el cliente me parece un acierto tremendo, muy bueno». Comments in S13. They did not find «Deshacer».
 L38 — The whole walk works in staging: the candidate advanced on their own ten minutes after the approval. `design/board-card/` for S14: 01 «Una sola señal» (recommended), 02 «Te toca a ti», 03 «Compacta»; the segmented bar of the checklist, chosen before by the user, stays in the three.
+L39 — T13: the worker's version was rewritten by the parent (`ui/zoom.ts`): it lost the zoom when the fingers left one at a time, lost the first page when the CV finished loading and jumped vertically. Tried in Chromium with real touch events: the point under the fingers does not move, the browser does not zoom, the sheet stays while zoomed and still closes by dragging at 100 %. A real iPhone is still to be tried.
+L40 — T12: migration 00083. The worker had not run any database test and its migration test was broken; the parent corrected it and added `TestClientAnswers_ASendThatDoesNotAdvance` and `TestSubmissionsSend_WhoMovesTheApproved`. That worker's files were wiped by a `git stash` of the other one and recovered from it: two workers in one tree must never touch git.
