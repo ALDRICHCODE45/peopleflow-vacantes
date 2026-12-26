@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 const slots = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map(node => node.getAttribute("data-slot"));
 it("matches the slot sequence and geometry of a real card that asks for nothing", async () => {
   const board = boardFixture();
-  board.participations = [{ ...board.participations[0], moved_at: new Date().toISOString() }];
+  board.participations = [{ ...board.participations[0], moved_at: new Date().toISOString(), stalled: false }];
   const skeleton = render(<BoardSkeleton columnCount={board.stages.length + 1} />);
   const loaded = render(<BoardColumns board={board} pending={new Set()} locked={false} notices={{}} onMove={vi.fn()} onDetail={vi.fn()} onDisposition={vi.fn()} />);
   await act(async () => {});

@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { submission } from "@/features/client-submissions/testing";
 import type { Submission } from "@/features/client-submissions/model";
 import { boardFixture } from "./board-fixture";
-import { daysSince, STALE_DAYS, stayText, turnOf } from "./turn";
+import { daysSince, stayText, turnOf } from "./turn";
 
 const now = new Date(2027, 0, 20, 12);
 const ago = (days: number) => new Date(2027, 0, 20 - days, 9).toISOString();
 const board = boardFixture();
-const item = { ...board.participations[0], moved_at: ago(2) };
+const item = { ...board.participations[0], moved_at: ago(2), stalled: false };
 const laura = { contact_id: "c", full_name: "Laura Méndez", first_viewed_at: null, undelivered: false };
 const sent = (over: Partial<Submission> = {}) => submission({ recipients: [{ ...submission().recipients[0], ...laura }], due_at: null, ...over });
 const answered = (status: "approved" | "rejected", over: Partial<Submission> = {}) => sent({ status, decided_by_name: "Laura Méndez", decided_at: ago(1), effective_at: ago(1), ...over });
@@ -38,12 +38,15 @@ describe("whose turn it is", () => {
     expect(turnOf(item, { ...board, lifecycle: { ...board.lifecycle, process: "finished" } as never }, manual, now)).toBeNull();
   });
 
-  it("asks for whoever nobody has moved in a while, unless a client has them or they are hired", () => {
-    const still = { ...item, moved_at: ago(STALE_DAYS) };
-    expect(turnOf(still, board, undefined, now)).toMatchObject({ kind: "stale", text: `Lleva ${STALE_DAYS} días sin moverse`, action: "Revisar" });
-    expect(turnOf({ ...item, moved_at: ago(STALE_DAYS - 1) }, board, undefined, now)).toBeNull();
+  it("asks for whoever the server says is stalled, unless a client has them", () => {
+    const still = { ...item, stalled: true, business_days_in_stage: 7 };
+    expect(turnOf(still, board, undefined, now)).toMatchObject({ kind: "stale", text: "Lleva 7 días hábiles sin moverse", action: "Revisar" });
+    expect(turnOf({ ...item, stalled: false, business_days_in_stage: 6 }, board, undefined, now)).toBeNull();
     expect(turnOf(still, board, sent(), now)).toBeNull();
-    expect(turnOf({ ...still, stage_id: board.stages.find(stage => stage.kind === "placement")!.id }, board, undefined, now)).toBeNull();
+  });
+
+  it("asks for nobody while the server does not say it, however old the move is", () => {
+    expect(turnOf({ ...item, moved_at: ago(90) }, board, undefined, now)).toBeNull();
   });
 });
 
