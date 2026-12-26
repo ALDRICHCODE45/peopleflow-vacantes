@@ -38,6 +38,7 @@ alarm_email = "alerts@example.com"
 enable_ses_sending = false
 # Legal footer line of every email (set before enable_ses_sending = true).
 # notifications_email_postal_address = "Calle 123, Col. Centro, 06000 Ciudad de México, CDMX, México"
+# client_submissions_enabled = true   # send candidates to a client; invented data only (infra/README.md §9h)
 # cognito_email_via_ses = true   # Cognito emails via SES (after production access)
 # cognito_custom_message_enabled = true   # branded Cognito emails; first: cd backend && make lambda-custommessage
 # cognito_pre_sign_up_enabled = true   # account linking; first: cd backend && make lambda-presignup

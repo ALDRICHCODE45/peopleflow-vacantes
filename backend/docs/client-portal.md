@@ -29,7 +29,7 @@ not exist for them, even inside the same client.
 An unknown token, a disabled contact, a suspended company and a batch with nothing left to show give the same answer. A database
 failure is `500`, never `401`.
 
-Other portal routes go behind `Handler.RequireSession` and read `FromContext`. Old links and sessions are not purged yet.
+Other portal routes go behind `Handler.RequireSession` and read `FromContext`. Old links and sessions are purged by `clientmail`, every hour, 30 days after they end.
 
 Tests: `TestPortal_*` and `TestPortalReview_*` in `cmd/api`, with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.
 

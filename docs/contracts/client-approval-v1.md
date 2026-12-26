@@ -680,8 +680,9 @@ for the lawyer to confirm.
 - **`on`**: sending is allowed.
 
 This follows the `NOTIFICATIONS_MAILER` precedent: the feature is built and tested with the switch
-off; flipping to `on` requires the privacy notice to be published, candidate acceptance recorded,
-and a lawyer’s sign-off (§4 blocker). No code change is needed to enable it.
+off; flipping to `on` **in production** requires the privacy notice to be published, candidate
+acceptance recorded, and a lawyer’s sign-off (§4 blocker). Staging may turn it on before that, with
+invented candidates only (user, 2026-12-25). No code change is needed to enable it.
 
 ## 10. Audit events
 
