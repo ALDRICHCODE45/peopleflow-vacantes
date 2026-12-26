@@ -42,3 +42,9 @@ describe("manual-intake 201 professional title", () => {
     expect(intakeResponseSchema.safeParse({ ...response, profile: { ...response.profile, current_company: null } }).success).toBe(false);
   });
 });
+
+it("decodes the 201 of a candidate with a postal code", () => {
+  const location = { country: { id: "MX", name: "México" }, state: { id: "19", name: "Nuevo León" }, municipality: { id: "19039", name: "Monterrey" }, postal_code: "64000", label: "Monterrey, Nuevo León" };
+  const created = { ...boardItem, profile: { ...boardItem.profile, location }, coverage: { covered: 0, required: null, full_coverage_reached_at: null }, delivery: { state: "pending", delivered: 0, target: 3 } };
+  expect(intakeResponseSchema.parse(created).profile.location).toEqual(location);
+});
