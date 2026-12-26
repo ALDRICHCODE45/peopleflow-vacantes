@@ -38,7 +38,7 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T7a | S1,S5 | parent, after T4 | emails to the client: invitation, up to two reminders, new link, reply; stop reminders; purge of old links and sessions (risk 2)
 - [x] T7b | S2a,S2b,S5 | worker + parent, after T8 | notices to the recruiter: one for the whole group once it is final, and one per question (risk 3)
 - [x] T8 | S1,S2a | after T3 | effective answer: system actor, history, undo (risk 1, 3, 4)
-- [ ] T9 | S7,S8,S10 | worker + parent | the «Clientes» screen again, with the look of Base de talento
+- [x] T9 | S7,S8,S10 | worker + parent | the «Clientes» screen again, with the look of Base de talento
 
 Release gate, not a build gate: no real candidates until the final privacy notice is published, its acceptance is recorded and a
 lawyer has checked architecture §4.
@@ -76,3 +76,4 @@ L24 — Before production, measure what address the portal sees behind Amplify (
 L25 — #104 and #105 merged. The user applied `client_submissions_enabled = true` in staging (plan reviewed first: only the API task definition). The first deploy failed before touching the service: started without `image_tag`, it tried to push an image that already existed. The guide (§9h) said it that way and is corrected.
 L26 — The switch is on in staging (run 51880588795). First comment of the user on using it: the «Clientes» screen, verbatim in S10. Causes seen in the code: with nobody yet the page opened the form by itself and never showed «Agregar persona», which the parent's own instructions told the user to look for; no title or explanation of its own; an accordion with a form as wide as the page.
 L27 — T9: a worker built a first version and it was not accepted: rows that the keyboard could not open, an empty tab that said «Ningún cliente se llama como ""», the success notices and the advice for a bounced address lost, a form that could not be closed, and a double of the sheet in the tests that hid all of it. Rewritten by the parent in five pieces (`clients-page`, `overview`, `client-list`, `client-sheet`, `add-client-dialog`), tested with the real sheet. New beyond S10: leaving with something written asks first, and an empty tab offers what it is missing. Driven at 1440, 390 and 320 px, light and dark, keyboard, offline and a repeated name; axe clean.
+L28 — User, 2026-12-26, verbatim, on the new «Clientes» screen: «Si hermano, me gusta mucho, adelante con eso.» Full frontend suite of `ba0e018b`: 14,899 passes, lint and types without errors.
