@@ -157,8 +157,7 @@ func itemProjectionSQL(effective bool) string {
  CASE WHEN p.company_candidate_id IS NULL THEN 'organic' ELSE 'manual' END, ad.id,ad.full_name,
  COALESCE((SELECT jsonb_agg(key ORDER BY key) FROM jsonb_object_keys(COALESCE(o.corrections,'{}'::jsonb)) key),'[]'::jsonb),
  CASE WHEN corrected.id IS NULL THEN 'candidate' ELSE 'company' END,
- p.carried_from_participation_id,
- COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at)
+ p.carried_from_participation_id
  FROM process_participations p
  JOIN vacancy_processes vp ON vp.id=p.process_id
  LEFT JOIN users u ON u.id=p.candidate_id
@@ -182,7 +181,7 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 	var profile, questions, answers, corrections []byte
 	var addedID *uuid.UUID
 	var addedName *string
-	err := row.Scan(&i.ID, &i.StageID, &version, &i.Candidate.ID, &i.Candidate.FullName, &i.AppliedAt, &i.Source, &i.CV.ID, &i.CV.Name, &i.MovedAt, &previous, &group, &code, &discardedAt, &i.SubstateID, &profile, &questions, &answers, &i.Candidate.Kind, &addedID, &addedName, &corrections, &i.CV.Source, &i.CarriedFromParticipationID, &i.EnteredStageAt)
+	err := row.Scan(&i.ID, &i.StageID, &version, &i.Candidate.ID, &i.Candidate.FullName, &i.AppliedAt, &i.Source, &i.CV.ID, &i.CV.Name, &i.MovedAt, &previous, &group, &code, &discardedAt, &i.SubstateID, &profile, &questions, &answers, &i.Candidate.Kind, &addedID, &addedName, &corrections, &i.CV.Source, &i.CarriedFromParticipationID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, 0, app.ErrNotFound
 	}
@@ -238,11 +237,33 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 	return i, version, nil
 }
 
-// setStay says how long an active candidate has been in their stage.
-func (s *Store) setStay(item *app.Item, p app.Pipeline) {
-	if s.calendar != nil && item.Discard == nil {
-		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(item.EnteredStageAt, time.Now(), item.StageID == placement(p))
+// setStay says how long the active ones have been in their stage. That is not their MovedAt: a change of substate does not
+// start the count again (the StageEntry of the metrics).
+func (s *Store) setStay(ctx context.Context, tx pgx.Tx, p app.Pipeline, items ...*app.Item) error {
+	if s.calendar == nil {
+		return nil
 	}
+	active := map[uuid.UUID]*app.Item{}
+	ids := []uuid.UUID{}
+	for _, item := range items {
+		if item.Discard == nil {
+			active[item.ID] = item
+			ids = append(ids, item.ID)
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT p.id,COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at) FROM process_participations p WHERE p.id=ANY($1)`, ids)
+	if err != nil {
+		return err
+	}
+	var id uuid.UUID
+	var entered time.Time
+	now := time.Now()
+	_, err = pgx.ForEachRow(rows, []any{&id, &entered}, func() error {
+		item := active[id]
+		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(entered, now, item.StageID == placement(p))
+		return nil
+	})
+	return err
 }
 func placement(p app.Pipeline) string {
 	for _, stage := range p.Stages {
@@ -295,7 +316,6 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 		if err := setRecoveryStage(&item, p); err != nil {
 			return out, err
 		}
-		s.setStay(&item, p)
 		out.Participations = append(out.Participations, item)
 	}
 	if err = rows.Err(); err != nil {
@@ -304,6 +324,13 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	rows.Close()
 	if len(out.Participations) > 1000 {
 		return app.Board{}, app.ErrTooLarge
+	}
+	items := make([]*app.Item, len(out.Participations))
+	for i := range out.Participations {
+		items[i] = &out.Participations[i]
+	}
+	if err := s.setStay(ctx, tx, p, items...); err != nil {
+		return out, err
 	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
@@ -477,7 +504,9 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	if err != nil {
 		return app.Detail{}, err
 	}
-	s.setStay(&item, p)
+	if err := s.setStay(ctx, tx, p, &item); err != nil {
+		return app.Detail{}, err
+	}
 	if err := setRecoveryStage(&item, p); err != nil {
 		return app.Detail{}, err
 	}

@@ -55,7 +55,7 @@ Not here: interviews (delivery 3), notes for the team, tasks handed over to a co
 - C6 — `counts` and `clients` do not depend on the page; `counts` obeys `client_id`; `clients[].count` counts the view asked for, without `client_id`; `clients` has every client with something in any of the three views. A client is a requester of the vacancy (`client` or `internal_area`); without one, `client` is null.
 - C7 — `GET /v2/me/company/inbox/count` -> `{ "todo": 5 }`. `PUT /v2/me/company/inbox/{id}/snooze` `{ "until": "<RFC 3339>" }`: strict JSON, after now, at most 60 days, else `400 validation_error` on `until`; 404 when the item is not theirs in `todo` or `snoozed`; 204; repeating replaces. `DELETE` the same path: 204 always. It is kept per person; it does not touch anybody else.
 - C8 — A postponed `question`, `to_move`, `declined`, `undelivered` or `overdue` comes back before its time when its `at` is newer than the one it had when it was postponed.
-- C9 — The board (`applications/application/board` `Item`) gives `business_days_in_stage` and `stalled` for every participation with the same rule (7, never placement, never discarded). Additive.
+- C9 — The board (`applications/application/board` `Item`) gives `business_days_in_stage` and `stalled` for every participation with the same rule (7, never placement, never discarded), and so does its detail. Additive; the answer to a write does not carry them.
 
 ## Tasks
 
