@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileSummary, StudyList } from "@/features/candidate/company-record";
 import { accentAvatar, accentIcon, accentTab, accentTabCount } from "../accent";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -119,7 +120,8 @@ const DetailSession = forwardRef<DetailSessionHandle, { candidate: OrgCandidateI
         ? <>Agregado por {data.created_by?.name ?? "Cuenta no disponible"} · <MovementDate value={data.created_at} /></>
         : <>Primera postulación · <MovementDate value={data.created_at} /></>
         : "Información privada de tu organización."}</span></SheetDescription>
-      {data?.updated_by && data.updated_at && <p className="text-xs text-muted-foreground">Editado por {data.updated_by.name ?? "Cuenta no disponible"} · <MovementDate value={data.updated_at} /></p>}
+      {/* Without an edit the API repeats who added them and when. */}
+      {data?.updated_by && data.updated_at && data.updated_at !== data.created_at && <p className="text-xs text-muted-foreground">Editado por {data.updated_by.name ?? "Cuenta no disponible"} · <MovementDate value={data.updated_at} /></p>}
       {data && !editing && <Button ref={editButtonRef} type="button" variant="outline" className="min-h-10 w-full" disabled={busy} onClick={() => setEditing(true)}><Pencil aria-hidden="true" data-icon="inline-start" />Editar datos</Button>}
     </SheetHeader>
     {editing && data ? <><div className="flex shrink-0 items-center gap-2 border-b px-6 pb-3 text-xs text-muted-foreground"><Pencil aria-hidden="true" className="size-3.5 shrink-0" /><span>Editando datos</span></div><CandidateEditForm ref={formRef} candidate={data} onCancel={readView} onSaved={saved} onConflict={refreshConflict} /></> : <>
@@ -196,6 +198,8 @@ function Profile({ detail }: { detail: OrgCandidateDetail }) {
     { label: "Idiomas", icon: Languages, corrected: corrected(detail, "languages"), value: profile.languages.length ? <div className="flex flex-wrap gap-2">{profile.languages.map(language => <Badge key={language.code} variant="outline">{catalog.data?.items.find(item => item.code === language.code)?.name ?? "Idioma no disponible"} {language.level === "native" ? "Nativo" : language.level}</Badge>)}</div> : missing },
     { label: "Enlaces", icon: Link, value: <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{links.filter(({ field }) => detail[field] && /^https?:\/\//i.test(detail[field]!)).map(({ field, label }) => <div key={field} className="flex flex-wrap items-center gap-1"><a className="inline-flex items-center gap-0.5 underline underline-offset-4" href={detail[field]!} target="_blank" rel="noopener noreferrer">{label}<ArrowUpRight aria-hidden="true" className="size-3" /></a>{corrected(detail, field) && <CorrectedBadge />}</div>)}{!links.some(({ field }) => detail[field] && /^https?:\/\//i.test(detail[field]!)) && missing}</div> },
   ]} />
+    <StudyList studies={detail.education ?? []} />
+    <ProfileSummary>{detail.summary}</ProfileSummary>
     <div aria-label="Habilidades" className="flex flex-wrap items-center gap-2">{skills.length ? skills.map((skill, index) => <Badge key={index} variant="secondary">{skill}</Badge>) : missing}{corrected(detail, "skills") && <CorrectedBadge />}</div>
     {detail.corrected_fields.length > 0 && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />El perfil incluye correcciones internas de tu empresa.</p>}
   </section>;

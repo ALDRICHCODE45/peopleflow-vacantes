@@ -1,3 +1,4 @@
+import { companyRecordSchema } from "@/features/candidate/company-record";
 import { z } from "zod";
 import { EDUCATION_LEVELS, SENIORITIES, candidateLanguageSchema, yearsOfExperienceSchema } from "@/features/candidate/model";
 import { lifecycleSchema, type Lifecycle } from "@/features/vacancy-lifecycle/model";
@@ -99,6 +100,8 @@ export const detailSchema = participationSchema.extend({
   contact: contactSchema, original: originalSchema.nullable(),
   original_cv: z.object({ file_name: text, uploaded_at: timestamp }).strict().nullable(),
   screening: z.array(screeningAnswer), comment: discardTextSchema(1000).nullable(), candidate_message: discardTextSchema(500).nullable(),
+  // Optional so that the detail opens whichever of the two is deployed first.
+  record: companyRecordSchema.nullable().optional(),
 }).strict().refine(item => item.discard !== null || (item.comment === null && item.candidate_message === null));
 const historyBase = {
   from_stage_id: uuidSchema.nullable(), to_stage_id: uuidSchema, hire: z.boolean(), departure: z.boolean(),
