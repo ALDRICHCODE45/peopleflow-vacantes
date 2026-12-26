@@ -5,7 +5,8 @@ import { Check, Link2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceList, type ChoiceOption } from "@/components/ui/choice-list";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createDocumentLinkAction, listDocumentSourcesAction } from "../actions";
 import { mapDocumentFailure } from "../failure";
@@ -121,13 +122,12 @@ export function LinkSheet({ draftId, overview, chosenParticipationId, onClose, o
         </section>)}
         {failure && <p role="alert" className="text-sm text-status-danger">{failure}</p>}
       </div>
-      <SheetFooter className="border-t sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-        {vacancyTarget && sources.status === "ready" && <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:w-full">{`Quedan ${Math.max(0, free)} de ${overview.scope.limits.max_documents} espacios`}</span>}
+      <SheetActions status={vacancyTarget && sources.status === "ready" ? <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{`Quedan ${Math.max(0, free)} de ${overview.scope.limits.max_documents} espacios`}</span> : undefined}>
         <SheetClose render={<Button type="button" variant="outline" className="min-h-10" disabled={linking} />}>Cancelar</SheetClose>
         <Button type="button" className="min-h-10" disabled={picked.length === 0 || linking} aria-busy={linking || undefined} onClick={link}>
           {linking ? "Vinculando…" : <><Link2 aria-hidden="true" />{picked.length === 0 ? "Vincular documentos" : `Vincular ${plural(picked.length, "documento", "documentos")}`}</>}
         </Button>
-      </SheetFooter>
+      </SheetActions>
     </SheetContent>
   </Sheet>;
 }

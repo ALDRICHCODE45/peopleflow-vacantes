@@ -5,14 +5,15 @@ import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { ConfigReadOnlyNotice, useConfigLifecycle } from "../vacancy-config/lifecycle";
 import Link from "next/link";
 import { Plus, X } from "lucide-react";
-import { ActionBar, ActionStatus } from "@/components/feedback/action-status";
+import { ActionStatus } from "@/components/feedback/action-status";
+import { SheetActions } from "@/components/feedback/sheet-actions";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { STAGE_KIND_LABELS, normalizeStageName } from "@/features/jobs/drafts/pipeline/editor-model";
 import { loadDraftSubstatesAction, saveDraftSubstatesAction, type DraftSubstatesActionResult } from "@/features/jobs/drafts/pipeline/substates-actions";
@@ -196,15 +197,12 @@ function SubstatesSheetSession({ draftId, inProcessName, catalog, etag, onOpenCh
         </SubstatesReorder>}
         {errors.$catalog && <FieldError>No puedes guardar más de {state.limits.maxSubstates} subestados.</FieldError>}
       </div>
-      {/* Compact action footer (rules §12): ActionBar keeps the status left of the actions. */}
-      <SheetFooter className="border-t">
-        <ActionBar status={notice && <ActionStatus id="substates-save-status" tone={dirty && notice.text === "Guardado" ? "info" : notice.tone} text={dirty && notice.text === "Guardado" ? "Cambios sin guardar" : notice.text} action={statusAction} />}>
-          <Button type="button" variant="ghost" className="min-h-10" disabled={operation !== null} onClick={requestClose}>Cancelar</Button>
-          <Button type="button" className="min-h-10" disabled={!dirty || pending !== null} aria-busy={pending === "save"} aria-describedby={notice ? "substates-save-status" : undefined} onClick={requestSave}>
-            {pending === "save" && <Spinner aria-hidden="true" data-icon="inline-start" />}{pending === "save" ? "Guardando…" : "Guardar subestados"}
-          </Button>
-        </ActionBar>
-      </SheetFooter>
+      <SheetActions status={notice ? <ActionStatus id="substates-save-status" tone={dirty && notice.text === "Guardado" ? "info" : notice.tone} text={dirty && notice.text === "Guardado" ? "Cambios sin guardar" : notice.text} action={statusAction} /> : null}>
+        <Button type="button" variant="ghost" className="min-h-10" disabled={operation !== null} onClick={requestClose}>Cancelar</Button>
+        <Button type="button" className="min-h-10" disabled={!dirty || pending !== null} aria-busy={pending === "save"} aria-describedby={notice ? "substates-save-status" : undefined} onClick={requestSave}>
+          {pending === "save" && <Spinner aria-hidden="true" data-icon="inline-start" />}{pending === "save" ? "Guardando…" : "Guardar subestados"}
+        </Button>
+      </SheetActions>
       <Dialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>

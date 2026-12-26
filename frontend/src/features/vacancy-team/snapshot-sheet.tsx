@@ -1,12 +1,12 @@
 "use client";
 
 import { Camera, ChartNoAxesCombined, Clock3, Users } from "lucide-react";
-import { ActionBar } from "@/components/feedback/action-status";
+import { SheetActions } from "@/components/feedback/sheet-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { plural } from "@/features/employer-vacancies/plural";
 import { stageClass } from "@/features/pipeline-movement/pipeline-presentation";
 import { formatDate, sourceLabel, type Snapshot } from "./model";
@@ -58,7 +58,7 @@ export function SnapshotSheet({ snapshot, from, to, open, onOpenChange }: { snap
         <p className="text-sm">{snapshot.placements.current === 0 ? "Aún no había placements" : plural(snapshot.placements.current, "placement", "placements")}</p>
         <p className="text-xs text-muted-foreground">Guardado el {formatDate(snapshot.captured_at)}</p>
       </div>
-      <SheetFooter className="border-t"><ActionBar status={null}><SheetClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cerrar</SheetClose></ActionBar></SheetFooter>
+      <SheetActions><SheetClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cerrar</SheetClose></SheetActions>
     </SheetContent>
   </Sheet>;
 }

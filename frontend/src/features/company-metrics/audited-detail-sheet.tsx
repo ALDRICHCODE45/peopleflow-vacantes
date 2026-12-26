@@ -4,7 +4,8 @@ import { Lock, PackageOpen, ShieldCheck, TriangleAlert, UserCheck, Users } from 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -114,10 +115,9 @@ export function AuditedDetailSheet({ target, period, onClose }: { target: Audite
         {step.kind === "loading" && <div role="status" aria-label={`Cargando ${copy.title.toLowerCase()}`} aria-busy="true" className="flex flex-col gap-2">{[0, 1, 2, 3].map(index => <Skeleton key={index} aria-hidden="true" className="h-10 w-full" />)}</div>}
         {step.kind === "done" && target && <Outcome step={step} target={target} onRetry={() => void consult()} />}
       </div>
-      <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t">
+      {(step.kind === "notice" || (step.kind === "done" && step.result.ok)) && <SheetActions status={step.kind === "done" ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck aria-hidden="true" className="size-3.5" />{`Consulta registrada en Auditoría · ${momentLabel(step.at)}`}</p> : undefined}>
         {step.kind === "notice" && <><Button type="button" variant="outline" className="min-h-10" onClick={onClose}>Cancelar</Button><Button type="button" className="min-h-10" onClick={() => void consult()}><PackageOpen aria-hidden="true" data-icon="inline-start" />{copy.action}</Button></>}
-        {step.kind === "done" && step.result.ok && <p role="status" className="mr-auto flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck aria-hidden="true" className="size-3.5" />{`Consulta registrada en Auditoría · ${momentLabel(step.at)}`}</p>}
-      </SheetFooter>
+      </SheetActions>}
     </SheetContent>
   </Sheet>;
 }

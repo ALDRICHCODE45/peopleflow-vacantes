@@ -9,16 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import { SheetFooter } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
-import { ActionBar, ActionStatus } from "@/components/feedback/action-status";
+import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { LocationField } from "@/features/geo/location-field";
 import { EducationFields } from "@/features/candidate/education-fields";
 import { LanguageListEditor } from "@/features/languages/language-field";
 import { SENIORITIES, SENIORITY_LABELS } from "@/features/candidate/model";
-import { cn } from "@/lib/utils";
 import { saveOrgCandidateEditAction } from "./edit-actions";
 import { CandidateEditSummary } from "./candidate-edit-summary";
 import { CANDIDATE_EDIT_CONFLICT_NOTICE, candidateEditErrors, candidateEditFailureMessage, sameEditValue, type CandidateEditBody, type CandidateEditField, type CandidateEditFailure, type EditableOrgCandidate } from "./edit-model";
@@ -181,11 +180,10 @@ export const CandidateEditForm = forwardRef<CandidateEditFormHandle, Props>(func
      <Section title="Habilidades">{scalar("skills", "Habilidades")}</Section>
     </FieldGroup></FieldSet>
    </div>
-   {/* Cancel stays left like the v0 footer; ActionBar reserves the result beside Save (§12). */}
-   <SheetFooter className={cn(styles.footer, "sticky bottom-0 shrink-0 flex-row items-start gap-3 border-t bg-card")}>
-    <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={requestClose}>Cancelar</Button><ActionBar status={pending ? <ActionStatus id="candidate-edit-status" tone="info" text="Guardando cambios…" /> : awaitingFresh ? <ActionStatus id="candidate-edit-status" tone="error" text="Actualiza los datos para continuar." action={<Button type="button" variant="link" className="min-h-10" onClick={() => void reloadConflict()}>Actualizar datos</Button>} /> : Object.keys(errors).length ? <ActionStatus id="candidate-edit-status" tone="error" text="Revisa los datos marcados." /> : failure && failure.reason !== "precondition_failed" ? <ActionStatus id="candidate-edit-status" tone="error" text={candidateEditFailureMessage(failure.reason)} /> : conflicted ? <ActionStatus id="candidate-edit-status" tone="info" text="Revisa los datos antes de guardar." /> : null}>
+   <SheetActions className={styles.footer} status={pending ? <ActionStatus id="candidate-edit-status" tone="info" text="Guardando cambios…" /> : awaitingFresh ? <ActionStatus id="candidate-edit-status" tone="error" text="Actualiza los datos para continuar." action={<Button type="button" variant="link" className="min-h-10" onClick={() => void reloadConflict()}>Actualizar datos</Button>} /> : Object.keys(errors).length ? <ActionStatus id="candidate-edit-status" tone="error" text="Revisa los datos marcados." /> : failure && failure.reason !== "precondition_failed" ? <ActionStatus id="candidate-edit-status" tone="error" text={candidateEditFailureMessage(failure.reason)} /> : conflicted ? <ActionStatus id="candidate-edit-status" tone="info" text="Revisa los datos antes de guardar." /> : null}>
+    <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={requestClose}>Cancelar</Button>
     <Button id="candidate-edit-save" type="submit" className="min-h-10" disabled={pending || awaitingFresh || !dirty} aria-busy={pending} aria-describedby="candidate-edit-status">{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{pending ? "Guardando…" : "Guardar cambios"}</Button>
-   </ActionBar></SheetFooter>
+   </SheetActions>
   </form>
   <ConfirmActionDialog open={discard} onOpenChange={setDiscard} icon={Trash2} title="Tienes cambios sin guardar" description="Si cierras, perderás los datos que capturaste." cancelLabel="Seguir editando" confirmLabel="Descartar" tone="destructive" onConfirm={onCancel} />
   <ConfirmActionDialog open={confirmationBody !== null} onOpenChange={open => { if (!open) setConfirmationBody(null); }} finalFocus={() => saved.current ? false : firstInvalid() ?? document.getElementById("candidate-edit-save")} icon={Pencil} title={`¿Guardar cambios de ${confirmationBody?.set.full_name ?? draft.full_name.trim()}?`} description={editor.candidate.kind === "organic" ? "Solo se actualizarán los datos de tu empresa. El perfil del candidato no cambia." : "Los cambios quedarán en el historial de cambios del candidato."} confirmLabel="Guardar cambios" pendingLabel="Guardando…" pending={pending} onConfirm={() => void submit()}>

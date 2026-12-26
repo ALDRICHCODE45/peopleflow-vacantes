@@ -17,7 +17,8 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress";
-import { SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { cropImage, type CropArea } from "@/features/company-site/editor/media/crop-image";
@@ -349,7 +350,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
   const removeConsequence = published === true ? "Tu sitio seguirá publicado sin logo, pero no podrás volver a publicar cambios hasta que subas uno nuevo."
     : published === false ? "Sin logo no podrás publicar tu sitio."
       : "Sin logo no podrás publicar tu sitio; si ya está publicado, seguirá en línea, pero no podrás volver a publicar cambios hasta que subas uno nuevo.";
-  const footerButton = "min-h-10 max-md:min-h-11 max-md:flex-1";
+
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 md:px-6 [scrollbar-width:thin]">
@@ -428,30 +429,32 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
   );
 
   const footer = (
-    <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t px-4 py-3 md:px-6">
-      {step.kind === "pick" && <DialogClose render={<Button type="button" variant="outline" className={footerButton} />}>Cancelar</DialogClose>}
+    <SheetActions status={
+      step.kind === "uploading" ? <span className="text-xs text-muted-foreground">Puedes guardar al terminar la subida.</span>
+      : step.kind === "review" && saveFailed ? <ActionStatus id={`${id}-save-status`} tone="error" text="No se guardó · ver aviso" />
+      : undefined
+    }>
+      {step.kind === "pick" && <DialogClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cancelar</DialogClose>}
       {step.kind === "uploading" && <>
-        <span className="min-w-0 flex-1 text-xs text-muted-foreground max-md:basis-full">Puedes guardar al terminar la subida.</span>
-        <Button type="button" variant="outline" className={footerButton} onClick={cancelUpload}>Cancelar subida</Button>
-        <Button type="button" className={footerButton} disabled>Guardar logo</Button>
+        <Button type="button" variant="outline" className="min-h-10" onClick={cancelUpload}>Cancelar subida</Button>
+        <Button type="button" className="min-h-10" disabled>Guardar logo</Button>
       </>}
       {step.kind === "failed" && <>
-        <Button type="button" variant="outline" className={footerButton} onClick={() => input.current?.click()}>Elegir otro archivo</Button>
-        <Button type="button" className={footerButton} onClick={() => void send(step.draft)}><RefreshCw data-icon="inline-start" aria-hidden="true" />Reintentar</Button>
+        <Button type="button" variant="outline" className="min-h-10" onClick={() => input.current?.click()}>Elegir otro archivo</Button>
+        <Button type="button" className="min-h-10" onClick={() => void send(step.draft)}><RefreshCw data-icon="inline-start" aria-hidden="true" />Reintentar</Button>
       </>}
       {step.kind === "review" && <>
-        {saveFailed && <span className="min-w-0 flex-1 max-md:basis-full"><ActionStatus id={`${id}-save-status`} tone="error" text="No se guardó · ver aviso" /></span>}
-        <Button type="button" variant="outline" className={footerButton} disabled={pending !== null} onClick={close}>Descartar</Button>
-        <Button type="button" className={footerButton} disabled={pending !== null} aria-busy={pending === "save"} aria-describedby={saveFailed ? `${id}-save-status` : undefined} onClick={() => void saveAdjusted()}>
+        <Button type="button" variant="outline" className="min-h-10" disabled={pending !== null} onClick={close}>Descartar</Button>
+        <Button type="button" className="min-h-10" disabled={pending !== null} aria-busy={pending === "save"} aria-describedby={saveFailed ? `${id}-save-status` : undefined} onClick={() => void saveAdjusted()}>
           {pending === "save" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}{pending === "save" ? "Guardando…" : "Usar este logo"}
         </Button>
       </>}
       {step.kind === "crop" && <>
-        <Button type="button" variant="outline" className={footerButton} onClick={leaveCrop}>Cancelar</Button>
-        <Button type="button" className={footerButton} disabled={!area} onClick={() => void saveCrop()}>Guardar recorte</Button>
+        <Button type="button" variant="outline" className="min-h-10" onClick={leaveCrop}>Cancelar</Button>
+        <Button type="button" className="min-h-10" disabled={!area} onClick={() => void saveCrop()}>Guardar recorte</Button>
       </>}
-      {(step.kind === "manage" || step.kind === "preview") && <DialogClose render={<Button type="button" variant="outline" className={footerButton} disabled={pending !== null} />}>Cerrar</DialogClose>}
-    </SheetFooter>
+      {(step.kind === "manage" || step.kind === "preview") && <DialogClose render={<Button type="button" variant="outline" className="min-h-10" disabled={pending !== null} />}>Cerrar</DialogClose>}
+    </SheetActions>
   );
 
   const actionLabel = readOnly ? "Ver vista previa" : logo ? "Cambiar logo" : "Subir logo";

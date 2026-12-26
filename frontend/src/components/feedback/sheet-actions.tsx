@@ -23,10 +23,12 @@ export function SheetActions({ status, children, className }: { status?: ReactNo
   // Rising may hide the field that opened the keyboard.
   useEffect(() => { if (keyboard > 0) document.activeElement?.scrollIntoView({ block: "nearest" }); }, [keyboard]);
   return <SheetFooter data-pf-sheet-actions="" style={keyboard > 0 ? { "--keyboard": `${keyboard}px` } as CSSProperties : undefined}
-    className={cn(
-      "border-t bg-card pb-[calc(--spacing(3)+var(--keyboard,env(safe-area-inset-bottom,0px)))]",
-      "max-sm:px-4 max-sm:[&_[data-pf-action-bar]]:flex-col max-sm:[&_[data-pf-action-bar]]:items-stretch max-sm:[&_[data-pf-action-bar-actions]]:flex-nowrap max-sm:[&_[data-pf-action-bar-actions]>*]:h-12 max-sm:[&_[data-pf-action-bar-actions]>*]:min-w-0 max-sm:[&_[data-pf-action-bar-actions]>*]:flex-1",
-      !status && "max-sm:[&_[data-pf-action-bar]>:last-child]:hidden",
-      className,
-    )}><ActionBar status={status ?? null}>{children}</ActionBar></SheetFooter>;
+    className={cn("@container/foot border-t bg-card pb-[calc(--spacing(3)+var(--keyboard,env(safe-area-inset-bottom,0px)))] max-sm:px-4", className)}>
+    <div className={cn(
+      // A narrow panel has no room for the result line beside the actions: it goes above them.
+      "max-sm:[&>*]:flex-col max-sm:[&>*]:items-stretch @max-[28rem]/foot:[&>*]:flex-col @max-[28rem]/foot:[&>*]:items-stretch",
+      "max-sm:[&_[data-pf-action-bar-actions]]:flex-nowrap max-sm:[&_[data-pf-action-bar-actions]>*]:h-12 max-sm:[&_[data-pf-action-bar-actions]>*]:min-w-0 max-sm:[&_[data-pf-action-bar-actions]>*]:flex-1 max-sm:[&_[data-pf-action-bar-actions]>*]:leading-tight max-sm:[&_[data-pf-action-bar-actions]>*]:whitespace-normal",
+      !status && "[&>*>:last-child]:hidden [&>*]:justify-end",
+    )}><ActionBar status={status ?? null}>{children}</ActionBar></div>
+  </SheetFooter>;
 }

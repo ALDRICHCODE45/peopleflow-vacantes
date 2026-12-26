@@ -1,14 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Trash2, UserPlus, X } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Badge } from "@/components/ui/badge";
 import { FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
-import { ActionBar, ActionStatus } from "@/components/feedback/action-status";
+import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import type { Board } from "@/features/pipeline-movement/model";
 import { checkDuplicatesAction } from "./actions";
@@ -138,7 +139,7 @@ export function ManualIntakeSheet({ vacancyId, stages, onClose, onSuccess, onVie
     </FieldSet>
    </form>
   </div>
-  <SheetFooter className="shrink-0 border-t max-sm:[&_[data-pf-action-bar]]:flex-col max-sm:[&_[data-pf-action-bar-actions]]:self-end"><ActionBar status={pending ? <ActionStatus id="manual-intake-status" tone="info" text="Agregando candidato…" /> : Object.keys(errors).length ? <ActionStatus id="manual-intake-status" tone="error" text={Object.keys(errors).length === 1 ? "Revisa 1 dato marcado." : `Revisa ${Object.keys(errors).length} datos marcados.`} /> : failure ? <ActionStatus id="manual-intake-status" tone="error" text={failureMessage(failure.reason)} action={failure.participationId ? <Button type="button" variant="link" className="min-h-10" onClick={() => onViewExisting(failure.participationId!)}>Ver ficha</Button> : undefined} /> : null}><Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={close}>Cancelar</Button><Button id="manual-intake-submit" type="submit" form="manual-intake-form" className="min-h-10" disabled={pending || disabled} aria-describedby="manual-intake-status">{pending && <Spinner aria-hidden="true" />}{pending ? "Agregando…" : "Agregar candidato"}</Button></ActionBar></SheetFooter>
+  <SheetActions status={pending ? <ActionStatus id="manual-intake-status" tone="info" text="Agregando candidato…" /> : Object.keys(errors).length ? <ActionStatus id="manual-intake-status" tone="error" text={Object.keys(errors).length === 1 ? "Revisa 1 dato marcado." : `Revisa ${Object.keys(errors).length} datos marcados.`} /> : failure ? <ActionStatus id="manual-intake-status" tone="error" text={failureMessage(failure.reason)} action={failure.participationId ? <Button type="button" variant="link" className="min-h-10" onClick={() => onViewExisting(failure.participationId!)}>Ver ficha</Button> : undefined} /> : null}><Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={close}>Cancelar</Button><Button id="manual-intake-submit" type="submit" form="manual-intake-form" className="min-h-10" disabled={pending || disabled} aria-describedby="manual-intake-status">{pending && <Spinner aria-hidden="true" />}{pending ? "Agregando…" : "Agregar candidato"}</Button></SheetActions>
   <ConfirmActionDialog open={discard} onOpenChange={setDiscard} icon={Trash2} title="Tienes cambios sin guardar" description="Si cierras, perderás los datos que capturaste." cancelLabel="Seguir editando" confirmLabel="Descartar" tone="destructive" onConfirm={onClose} />
   <ConfirmActionDialog open={confirm} finalFocus={() => succeeded.current ? false : firstInvalid() ?? document.getElementById("manual-intake-submit")} onOpenChange={open => { if (!busy.current) setConfirm(open); }} icon={UserPlus} title={`¿Agregar a ${existing?.full_name ?? draft.full_name.trim()}?`} description={`Entrará a ${stages.find(value => value.id === stage)?.name ?? "la etapa elegida"}. No recibe ningún aviso.`} confirmLabel="Agregar" pendingLabel="Agregando…" pending={pending} confirmDisabled={disabled} onConfirm={() => void submit()} />
  </SheetContent></Sheet>;
