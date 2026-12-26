@@ -59,10 +59,10 @@ Not here: interviews (delivery 3), notes for the team, tasks handed over to a co
 
 ## Tasks
 
-- [ ] T1 | S2-S5, C1-C9 | worker + parent | backend: the reading, the count and the postponing, with its migration (risk 2: who sees what)
-- [ ] T2 | S5 | worker + parent | the server says «stalled» on the board and the card obeys it
-- [ ] T3 | S3,S6-S8 | parent | the screen
-- [ ] T4 | S9,S10 | parent | walk it as a person, both sides, phone and desktop
+- [x] T1 | S2-S5, C1-C9 | worker + parent | backend: the reading, the count and the postponing, with its migration (risk 2: who sees what)
+- [x] T2 | S5 | worker + parent | the server says «stalled» on the board and the card obeys it
+- [x] T3 | S3,S6-S8 | parent | the screen
+- [x] T4 | S9,S10 | parent | walk it as a person, both sides, phone and desktop
 
 ## Log
 
@@ -74,3 +74,4 @@ L5 — The rule of 7 business days and its calendar (`businesscalendar.IsBusines
 L6 — User, 2026-12-26, before going to sleep, verbatim: «Me ire a dormir hermano, cuando termines de hacer lo que estes haciendo, propongo hacer las pruebas de las que te comente, tienes permiso para publicar y para todo lo que creas conveniente, antes de irme, necesitas algo de mi?» Answer: nothing. Order: finish and publish the inbox, then the walk of `whole-system-walk.md`.
 L7 — The backend of the worker was rewritten by the parent: a recruiter who is not an owner never got what they had sent (`hasAccess` only knew owners), the board swallowed its errors, and there were no integration tests. Kept from it: the shared calendar, the migration and the wiring.
 L8 — The board refuses keys it does not know (the cause of #109), so the order of publishing is: first the board that accepts `stalled`, then the API, then the screen.
+L9 — Published in three steps: #113 (board), #114 (API, native review approved, independent verification of C1-C9 without problems) and #115 (screen). In staging on 2026-12-26. Walked against the real API at 1440, 390 and 320 px.
