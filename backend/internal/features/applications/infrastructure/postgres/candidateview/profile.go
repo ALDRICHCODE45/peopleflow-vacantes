@@ -15,3 +15,6 @@ func EffectiveProfileSQL(base string) string {
 	return `(` + base + `) || COALESCE((SELECT jsonb_object_agg(key,value) FROM jsonb_each(COALESCE(o.corrections,'{}'::jsonb)) WHERE key IN ('location','professional_title','skills','years_of_experience','seniority','languages')),'{}'::jsonb)
  || CASE WHEN o.corrections ? 'education' THEN jsonb_build_object('education',` + CorrectedEducationSQL + `) ELSE '{}'::jsonb END`
 }
+
+// StudiesSQL are the studies of the company candidate cc, in the order they were written.
+const StudiesSQL = `COALESCE((SELECT jsonb_agg(jsonb_build_object('level',e.level,'institution',e.institution,'field',e.field,'status',e.status,'start_year',e.start_year,'end_year',e.end_year) ORDER BY e.position,e.id) FROM company_candidate_educations e WHERE e.company_candidate_id=cc.id),'[]'::jsonb)`

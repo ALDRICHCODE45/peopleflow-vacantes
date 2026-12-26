@@ -221,7 +221,7 @@ func TestOrgCandidatesFlow(t *testing.T) {
 			if r.status != 200 {
 				t.Fatalf("%d %s", r.status, r.body)
 			}
-			d := orgCandidateKeys(t, draftFlowObject(t, r.body), "kind", "id", "full_name", "professional_title", "current_company", "contact", "profile", "participations", "created_by", "created_at", "etag", "updated_at", "updated_by", "corrected_fields", "original", "skills", "linkedin_url", "portfolio_url", "education")
+			d := orgCandidateKeys(t, draftFlowObject(t, r.body), "kind", "id", "full_name", "professional_title", "current_company", "contact", "profile", "summary", "participations", "created_by", "created_at", "etag", "updated_at", "updated_by", "corrected_fields", "original", "skills", "linkedin_url", "portfolio_url", "education")
 			orgCandidateKeys(t, d["contact"], "email", "phone")
 			if d["created_by"] != nil {
 				orgCandidateKeys(t, d["created_by"], "id", "name")

@@ -64,7 +64,7 @@ func TestManualCreateHTTPFlow(t *testing.T) {
 	base := draftFlowV2Path + "/" + id
 	// publicationFlowReady configures stage 3 as the delivery cutoff.
 	stage := pipelineconfig.Defaults(uuid.MustParse(id)).Stages[3].ID
-	data := fmt.Sprintf(`{"stage_id":%q,"existing":null,"confirmed_distinct":false,"candidate":{"full_name":"Manual Candidate","education":[{"level":"bachelor","institution":null,"field":null,"status":"completed","start_year":null,"end_year":null}],"years_of_experience":"1.5","seniority":"junior","languages":[{"code":"es","level":"native"}],"email":"manual-http@example.test","phone":null,"residence":{"country":"US"}}}`, stage)
+	data := fmt.Sprintf(`{"stage_id":%q,"existing":null,"confirmed_distinct":false,"candidate":{"full_name":"Manual Candidate","education":[{"level":"bachelor","institution":"UANL","field":"Ingeniería Industrial","status":"completed","start_year":2015,"end_year":2019}],"years_of_experience":"1.5","seniority":"junior","languages":[{"code":"es","level":"native"}],"email":"manual-http@example.test","phone":null,"residence":{"country":"US"},"current_company":"Transportes El Águila","summary":"Línea 1\nLínea 2","linkedin_url":"https://www.linkedin.com/in/manual","portfolio_url":"https://manual.example"}}`, stage)
 	cv := []byte("%PDF-1 manual HTTP upload")
 	post := func(data string, content []byte, key string) draftFlowResponse {
 		t.Helper()
@@ -159,6 +159,15 @@ func TestManualCreateHTTPFlow(t *testing.T) {
 	expected, err := json.Marshal(app.ManualCreatedBody{Item: board.Participations[0], Coverage: board.Coverage, Delivery: board.Delivery})
 	if err != nil || !bytes.Equal(expected, created.body) {
 		t.Fatalf("201 differs from GET: %s / %s (%v)", created.body, expected, err)
+	}
+	// Everything the recruiter typed is in the card of the board and in the card of the talent base.
+	typed := map[string]any{"current_company": "Transportes El Águila", "summary": "Línea 1\nLínea 2", "linkedin_url": "https://www.linkedin.com/in/manual", "portfolio_url": "https://manual.example",
+		"education": []any{map[string]any{"level": "bachelor", "institution": "UANL", "field": "Ingeniería Industrial", "status": "completed", "start_year": 2015.0, "end_year": 2019.0}}}
+	detail := h.do(t, "GET", base+"/participations/"+item.ID.String(), "", actor.token, nil)
+	editJSONEqual(t, draftFlowObject(t, detail.body)["record"], typed)
+	pool := draftFlowObject(t, h.do(t, "GET", "/v2/me/company/candidates/manual/"+item.Candidate.ID.String(), "", actor.token, nil).body)
+	for key, value := range typed {
+		editJSONEqual(t, pool[key], value)
 	}
 	before = snapshot()
 	replay := post(data, cv, key)

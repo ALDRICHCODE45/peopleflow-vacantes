@@ -52,6 +52,8 @@ type Detail struct {
 	LinkedInURL       *string               `json:"linkedin_url"`
 	PortfolioURL      *string               `json:"portfolio_url"`
 	Education         []Study               `json:"education"`
+	// Summary is what the company wrote; null for whoever applied.
+	Summary *string `json:"summary"`
 }
 
 // Original is the uncorrected organic projection. Studies are unavailable in

@@ -223,6 +223,8 @@ type Detail struct {
 	Contact          Contact            `json:"contact"`
 	Original         json.RawMessage    `json:"original"`
 	OriginalCV       *CVMetadata        `json:"original_cv"`
+	// Record is what the company wrote about a candidate it added; null for whoever applied, whose own profile is not read.
+	Record json.RawMessage `json:"record"`
 }
 
 // Contact is every available way to reach the candidate, shown only on the

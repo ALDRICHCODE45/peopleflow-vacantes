@@ -12,7 +12,7 @@ func TestOrgCandidateEditsFlow(t *testing.T) {
 	f := newCandidateEditFixture(t)
 	initial := f.detail(t)
 	tag := initial.header.Get("ETag")
-	d := orgCandidateKeys(t, draftFlowObject(t, initial.body), "kind", "id", "full_name", "professional_title", "current_company", "contact", "profile", "participations", "created_by", "created_at", "etag", "updated_at", "updated_by", "corrected_fields", "original", "skills", "linkedin_url", "portfolio_url", "education")
+	d := orgCandidateKeys(t, draftFlowObject(t, initial.body), "kind", "id", "full_name", "professional_title", "current_company", "contact", "profile", "summary", "participations", "created_by", "created_at", "etag", "updated_at", "updated_by", "corrected_fields", "original", "skills", "linkedin_url", "portfolio_url", "education")
 	if d["original"] != nil || len(d["corrected_fields"].([]any)) != 0 || len(d["education"].([]any)) != 1 {
 		t.Fatal(d)
 	}

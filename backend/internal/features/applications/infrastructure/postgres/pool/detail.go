@@ -126,7 +126,7 @@ func (s *Store) detail(ctx context.Context, tx pgx.Tx, company uuid.UUID, kind s
 		var version int64
 		var updatedID *uuid.UUID
 		var updatedName *string
-		err = tx.QueryRow(ctx, `SELECT cc.version,COALESCE(cc.updated_at,cc.created_at),COALESCE(cc.updated_by,cc.created_by),u.full_name,cc.linkedin_url,cc.portfolio_url,COALESCE((SELECT jsonb_agg(jsonb_build_object('level',e.level,'institution',e.institution,'field',e.field,'status',e.status,'start_year',e.start_year,'end_year',e.end_year) ORDER BY e.position,e.id) FROM company_candidate_educations e WHERE e.company_candidate_id=cc.id),'[]'::jsonb) FROM company_candidates cc LEFT JOIN users u ON u.id=COALESCE(cc.updated_by,cc.created_by) AND u.deleted_at IS NULL WHERE cc.company_id=$1 AND cc.id=$2`, company, id).Scan(&version, &out.UpdatedAt, &updatedID, &updatedName, &out.LinkedInURL, &out.PortfolioURL, &raw)
+		err = tx.QueryRow(ctx, `SELECT cc.version,COALESCE(cc.updated_at,cc.created_at),COALESCE(cc.updated_by,cc.created_by),u.full_name,cc.linkedin_url,cc.portfolio_url,cc.summary,`+candidateview.StudiesSQL+` FROM company_candidates cc LEFT JOIN users u ON u.id=COALESCE(cc.updated_by,cc.created_by) AND u.deleted_at IS NULL WHERE cc.company_id=$1 AND cc.id=$2`, company, id).Scan(&version, &out.UpdatedAt, &updatedID, &updatedName, &out.LinkedInURL, &out.PortfolioURL, &out.Summary, &raw)
 		if err != nil {
 			return out, err
 		}

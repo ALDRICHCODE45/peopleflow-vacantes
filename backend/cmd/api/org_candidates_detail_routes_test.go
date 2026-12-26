@@ -77,7 +77,7 @@ func TestOrgCandidatesDetailHTTP(t *testing.T) {
 			}
 			var keys map[string]any
 			_ = json.Unmarshal(w.Body.Bytes(), &keys)
-			if len(keys) != 19 || w.Header().Get("ETag") != got.ETag {
+			if len(keys) != 20 || w.Header().Get("ETag") != got.ETag {
 				t.Fatal(keys)
 			}
 			if kind == "organic" && keys["education"] != nil {

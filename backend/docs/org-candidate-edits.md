@@ -71,6 +71,9 @@ Detail gains:
   `original.professional_title`: that snapshot's frozen title, null for copies taken
   before migration 00061). `corrected_fields` lists organic
   fields with a correction; always `[]` for manual.
+- `summary` (2026-12-26): what the company wrote when it added the candidate; null for whoever applied. The detail of a participation
+  of the board carries the same facts under `record` `{current_company, summary, linkedin_url, portfolio_url, education}`, null for whoever
+  applied: their own profile is never read for it.
 - New top-level `skills`, `linkedin_url`, `portfolio_url` are added to the detail
   (the six-key `profile.skills` stays as is).
 - New top-level `education`: the full study list (six-key studies, as in manual
