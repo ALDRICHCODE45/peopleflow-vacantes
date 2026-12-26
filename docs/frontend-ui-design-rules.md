@@ -878,6 +878,9 @@ configuración del pipeline). Se aplican a cualquier pantalla nueva con el mismo
   fallan más abajo y en las esquinas que en el centro (Hoober: 7 mm al centro, 12 mm en las
   esquinas), así que acercar el botón al pulgar no basta si queda chico. El pie sube con el
   teclado, salvo que ya no quede lugar para el campo; ahí guarda la tecla «Listo».
+- **La acción principal de una página** se queda arriba en teléfono, a todo lo ancho. Solo pasa a
+  una barra fija abajo cuando la acción se repite mucho en esa pantalla (enviar una selección,
+  guardar un formulario largo): abajo tapa la lista. Decidido con el usuario el 2026-12-26.
 - **Un panel vacío** centra `SectionEmpty` en el cuerpo (ícono, título que dice qué falta, una
   frase con lo que pasa después) y deja su única acción en el pie, sin repetirla en el centro.
 - **Una tarea a la vez.** Un formulario reemplaza la lista del panel, no se abre debajo de ella;
