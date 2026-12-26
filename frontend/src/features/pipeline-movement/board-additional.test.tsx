@@ -28,7 +28,7 @@ it("real drag handle is independent of detail and menu; drop restrictions do not
   expect(screen.getByRole("button", { name: "Acciones de Ana Pérez" })).toHaveAttribute("aria-haspopup", "menu");
   expect(screen.getByRole("region", { name: "Entrada: 1 candidato" })).not.toHaveAttribute("aria-disabled");
   expect(open.closest("button")?.parentElement?.closest("button")).toBeNull();
-  fireEvent.click(screen.getByText("CV Ana.pdf"));
+  fireEvent.click(document.getElementById("candidate-card-person")!);
   expect(await screen.findByRole("dialog", { name: "Ana Pérez" })).toBeVisible();
   expect(moveParticipationAction).not.toHaveBeenCalled();
   const sheet = screen.getByRole("dialog", { name: "Ana Pérez" });

@@ -32,22 +32,23 @@ function fitSegments(counts: { met: number; not_met: number; unknown: number }) 
   return counts.met + counts.not_met + counts.unknown > 24 ? runs : runs.flatMap(run => Array.from({ length: run.count }, () => ({ result: run.result, count: 1 })));
 }
 // Data visualized, not a status pill (§10.6, §16): label row + segmented bar, breakdown in a tooltip.
-export function ChecklistFit({ item }: { item: Participation }) {
+/** `bare`: only the bar, for a card that has nothing to ask; the words are in its tooltip. */
+export function ChecklistFit({ item, bare }: { item: Participation; bare?: boolean }) {
   const state = useBoardChecklist();
   if (!state?.checklist?.criteria.length) return null;
-  return <ChecklistFitSummary fit={summarize(state.checklist.criteria, item, state.marks)} />;
+  return <ChecklistFitSummary bare={bare} fit={summarize(state.checklist.criteria, item, state.marks)} />;
 }
 /** Read-only presentation shared by board cards and comparison; no context or profile data. */
-export function ChecklistFitSummary({ fit }: { fit: FitSummary }) {
+export function ChecklistFitSummary({ fit, bare }: { fit: FitSummary; bare?: boolean }) {
   const required = fit.required.met + fit.required.not_met + fit.required.unknown;
   const desirable = fit.desirable.met + fit.desirable.not_met + fit.desirable.unknown;
   const counts = required ? fit.required : fit.desirable;
   const rows: [string, string][] = [[required ? "Obligatorios cumplidos" : "Deseables cumplidos", `${counts.met} de ${required || desirable}`], ["No cumple", String(counts.not_met)], ["Sin evaluar", String(counts.unknown)]];
   if (required && desirable) rows.push(["Deseables cumplidos", `${fit.desirable.met} de ${desirable}`]);
   return <Tooltip>
-    <TooltipTrigger render={<div className="flex min-w-0 flex-col gap-1.5" aria-label={`Ajuste al checklist: ${fitLine(fit)}`} />}>
-      <span className="flex min-w-0 items-center gap-1.5 text-xs"><ListChecks aria-hidden="true" className="size-3.5 shrink-0" /><span className="font-medium text-foreground">Checklist</span><span className="ml-auto tabular-nums">{counts.met}/{required || desirable} {required ? "obligatorios" : "deseables"}</span></span>
-      <span aria-hidden="true" className="flex h-1.5 gap-0.5">{fitSegments(counts).map((segment, index) => <span key={index} data-segment={segment.result} className={cn("rounded-[2px]", SEGMENT_CLASS[segment.result])} style={{ flexGrow: segment.count, flexBasis: 0 }} />)}</span>
+    <TooltipTrigger render={<div role={bare ? "img" : "group"} className="flex min-w-0 flex-col gap-1.5" aria-label={`Ajuste al checklist: ${fitLine(fit)}`} />}>
+      {!bare && <span className="flex min-w-0 items-center gap-1.5 text-xs"><ListChecks aria-hidden="true" className="size-3.5 shrink-0" /><span className="font-medium text-foreground">Checklist</span><span className="ml-auto tabular-nums">{counts.met}/{required || desirable} {required ? "obligatorios" : "deseables"}</span></span>}
+      <span aria-hidden="true" className={cn("flex gap-0.5", bare ? "h-1" : "h-1.5")}>{fitSegments(counts).map((segment, index) => <span key={index} data-segment={segment.result} className={cn("rounded-[2px]", SEGMENT_CLASS[segment.result])} style={{ flexGrow: segment.count, flexBasis: 0 }} />)}</span>
     </TooltipTrigger>
     <TooltipContent className="flex-col items-stretch gap-0.5 py-2"><span className="font-semibold">Checklist</span>{rows.map(([label, value]) => <span key={label} className="flex justify-between gap-6"><span>{label}</span><span className="tabular-nums">{value}</span></span>)}</TooltipContent>
   </Tooltip>;

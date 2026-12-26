@@ -33,7 +33,10 @@ it("keeps compact empty columns, exit guidance and card actions, without persist
   expect(screen.getByRole("button", { name: "Acciones de Ana Pérez" })).toBeEnabled();
   expect(screen.queryByText("Candidato movido")).not.toBeInTheDocument();
   const card = screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }).closest('[data-slot="card"]')!;
-  expect(within(card as HTMLElement).getByText(/En la etapa desde/)).toHaveTextContent("En la etapa desde 16 oct");
+  // Nobody has moved them since October: it is the recruiter's turn.
+  expect(card).toHaveAttribute("data-turn", "stale");
+  expect(screen.getByRole("img", { name: "1 te toca a ti" })).toHaveTextContent("1");
+  expect(within(card as HTMLElement).getByText(/^Lleva \d+ días sin moverse$/)).toBeVisible();
 });
 it("stretches every drop surface and scrolls only its cards below a fixed heading", async () => {
   const board = boardFixture();

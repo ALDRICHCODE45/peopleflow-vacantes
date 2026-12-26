@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { cn } from "cn";
-import { Check, Eye, MailWarning, MessageSquare, Send, Undo2, X } from "lucide-react";
+import { Check, Eye, MailWarning, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -10,7 +10,7 @@ import { Hint } from "@/features/pipeline-movement/pipeline-presentation";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import { when } from "@/features/client-portal/dates";
 import { givenName } from "@/features/client-portal/model";
-import { cannotSend, canUndo, outcomeText, recipientsText } from "../compose";
+import { cannotSend, canUndo, recipientsText } from "../compose";
 import { REASON_TEXT, type Submission } from "../model";
 import { useSubmissions } from "../state";
 
@@ -58,29 +58,29 @@ export function SendBar() {
   </div>;
 }
 
-/** One line on the card: where the ball is. */
+/** One quiet line on the card: what the client did. What asks for the recruiter is a turn of the card, not this. */
 export function ClientStatus({ item, board }: { item: Participation; board: Board }) {
   const state = useSubmissions();
   const submission = state?.latest.get(item.id);
   if (!submission || submission.status === "withdrawn") return null;
-  const { icon: Icon, tone, title, detail } = statusOf(submission);
-  const effect = outcomeText(submission, id => stageName(board, id), item);
+  const { icon: Icon, tone, title } = statusOf(submission, true);
   const undoable = canUndo(submission, item) && board.lifecycle.process !== "finished";
-  return <div data-client-status={submission.status} className={cn("flex items-start gap-1.5 text-xs leading-4", tone)}>
-    <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-    <span className="min-w-0"><span className={cn("block break-words", submission.status !== "sent" && "font-medium")}>{title}</span>{(effect ?? detail) && <span className="block text-muted-foreground">{effect ?? detail}</span>}
-      {undoable && <Button type="button" variant="outline" size="sm" className="mt-2 h-10 px-3 text-foreground" disabled={state?.undoing === submission.id} aria-busy={state?.undoing === submission.id} aria-label={`Deshacer el avance de ${item.candidate.full_name}`} onClick={() => void state?.undo(submission)}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button>}
-      {submission.has_unanswered_messages && <span className="mt-1 flex items-center gap-1.5 font-medium text-primary-text"><MessageSquare aria-hidden="true" className="size-3.5 shrink-0" />Te preguntó algo</span>}</span>
+  return <div data-client-status={submission.status}>
+    <p className={cn("flex items-start gap-1 text-xs leading-4", tone)}><Icon aria-hidden="true" className="mt-px size-3.5 shrink-0" /><span className="min-w-0 break-words">{title}</span></p>
+    {undoable && <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">Avanzó solo
+      <Button type="button" variant="ghost" size="sm" className="-my-1 h-8 px-1.5 text-xs font-medium text-foreground underline decoration-border underline-offset-4 pointer-coarse:h-11" disabled={state?.undoing === submission.id} aria-busy={state?.undoing === submission.id} aria-label={`Deshacer el avance de ${item.candidate.full_name}`} onClick={() => void state?.undo(submission)}>Deshacer</Button></p>}
   </div>;
 }
 
-export function statusOf(submission: Submission) {
+/** `brief`: the day without the hour, for one line of a card. */
+export function statusOf(submission: Submission, brief = false) {
+  const moment = (at: string) => { const text = when(at, zone()); return brief ? text.split(",")[0] : text; };
   const who = givenName(submission.decided_by_name ?? submission.recipients[0]?.full_name ?? "El cliente");
   if (submission.status === "approved") return { icon: Check, tone: "text-status-success", title: `Le interesa a ${who}`, detail: submission.decided_at ? when(submission.decided_at, zone()) : null };
   if (submission.status === "rejected") return { icon: X, tone: "text-foreground", title: `${who} prefiere no avanzar`, detail: REASON_TEXT[submission.decision_reason_code ?? ""] ?? null };
   const seen = submission.recipients.filter(recipient => recipient.first_viewed_at !== null);
-  if (seen.length > 0) return { icon: Eye, tone: "text-status-info", title: `${recipientsText({ ...submission, recipients: seen })} lo ${seen.length === 1 ? "abrió" : "abrieron"} ${when(submission.first_viewed_at ?? seen[0].first_viewed_at!, zone())}`, detail: null };
+  if (seen.length > 0) return { icon: Eye, tone: "text-status-info", title: `${recipientsText({ ...submission, recipients: seen })} lo ${seen.length === 1 ? "abrió" : "abrieron"} ${moment(submission.first_viewed_at ?? seen[0].first_viewed_at!)}`, detail: null };
   const lost = submission.recipients.filter(recipient => recipient.undelivered);
   if (lost.length > 0) return { icon: MailWarning, tone: "text-status-danger", title: `A ${recipientsText({ ...submission, recipients: lost })} no le${lost.length === 1 ? "" : "s"} llegó el correo`, detail: null };
-  return { icon: Send, tone: "text-muted-foreground", title: `Enviado a ${recipientsText(submission)} ${when(submission.sent_at, zone())}`, detail: null };
+  return { icon: Send, tone: "text-muted-foreground", title: `Enviado a ${recipientsText(submission)} ${moment(submission.sent_at)}`, detail: null };
 }

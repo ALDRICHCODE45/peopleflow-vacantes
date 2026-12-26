@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "02-te-toca-a-ti.html",
+  "handoffs": {
+    "02-te-toca-a-ti.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-26T11:17:40.162Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-26T11:32:15.508Z",
+      "feature": "odd/tasks/client-approval.md",
+      "note": "In the local demo, branch feat/board-card-turn. The user sees it before it is merged.",
+      "previewUrl": "http://127.0.0.1:3200/empresa/vacantes"
+    }
+  }
+}

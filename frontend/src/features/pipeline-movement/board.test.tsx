@@ -178,14 +178,10 @@ it.each(["draft", "finished"])("hides manual intake for %s", async condition => 
   await mount(board);
   expect(screen.queryByRole("button", { name: "Agregar candidato" })).not.toBeInTheDocument();
 });
-it("labels manual cards without claiming an application", async () => {
+it("says nothing of an application on the card of somebody added by hand: the origin is in their sheet", async () => {
   const board = boardFixture();
   Object.assign(board.participations[0], { source: "manual", added_by: { id: "recruiter", name: "Luis" } });
   await mount(board);
-  // The origin lives in the date line (no extra pill): «Ingreso manual · 21 oct».
-  const origin = screen.getByText("Ingreso manual");
-  expect(origin).not.toHaveAttribute("data-slot", "badge");
-  expect(origin.closest("p")).toHaveTextContent(/^Ingreso manual · \d{1,2} \w{3}$/);
   expect(screen.queryByText(/Postuló/)).not.toBeInTheDocument();
 });
 it("adds a manual card in place, focuses it and shows its origin in the sheet", async () => {
@@ -201,12 +197,12 @@ it("adds a manual card in place, focuses it and shows its origin in the sheet", 
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Agregar" })); });
   const card = await screen.findByRole("button", { name: "Ver detalle de María Nueva" });
   await waitFor(() => expect(card.closest('[data-slot="card"]')).toHaveFocus());
-  expect(screen.getByText("Ingreso manual")).toBeVisible(); expect(loadBoardAction).toHaveBeenCalledOnce();
+  expect(loadBoardAction).toHaveBeenCalledOnce();
   expect(screen.getByRole("region", { name: "Entrada: 2 candidatos" })).toContainElement(card);
   vi.mocked(loadParticipationAction).mockResolvedValue({ ok: true, data: { ...added, placement_credit: null, can: { void_credit: false, restore_credit: false }, original: null, original_cv: null, contact: { email: "ana@example.com", phone: null }, screening: [], comment: null, candidate_message: null } });
   fireEvent.click(card); const sheet = await screen.findByRole("dialog", { name: "María Nueva" });
   await waitFor(() => expect(within(sheet).queryByText("Cargando detalle e historial")).not.toBeInTheDocument());
-  expect(within(sheet).getByText(/Agregado por Luis López el/)).toBeVisible();
+  expect(within(sheet).getByText("Ingreso manual", { selector: "[data-slot=badge]" })).toBeVisible(); expect(within(sheet).getByText(/Agregado por Luis López el/)).toBeVisible();
   expect(within(sheet).queryByText(/postul/i)).not.toBeInTheDocument();
 });
 it("keeps the column-order hint out of the board header once the columns are editable (it lives in each column's menu)", async () => {

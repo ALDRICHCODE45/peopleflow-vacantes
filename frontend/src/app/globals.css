@@ -892,6 +892,11 @@ body:has([data-pf-draft-save-bar]) [data-pf-toaster] [data-sileo-viewport][data-
       0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
   }
 }
+/* It is the recruiter's turn: the only cards with a colored edge. */
+[data-slot="card"].pf-candidate-card[data-turn] {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent),
+    0 6px 18px -8px color-mix(in srgb, var(--primary) 40%, transparent);
+}
 .pf-card-error > [role="status"] { font-size: 12px; gap: 6px; }
 .pf-board-scroll > [data-slot="scroll-area-viewport"] { scroll-snap-type: x proximity; }
 .pf-column-scroll > [data-slot="scroll-area-viewport"] { overscroll-behavior-y: contain; }

@@ -67,18 +67,16 @@ describe("title on the company side", () => {
     vi.mocked(loadBoardAction).mockResolvedValue({ ok: true, data: boardWith("Backend Engineer") });
     render(<MovementBoard vacancyId={vacancyId} />);
     const open = await screen.findByRole("button", { name: "Ver detalle de Ana Pérez" });
-    const title = within(open).getByText("Backend Engineer");
+    const title = within(open.closest('[data-slot="card"]') as HTMLElement).getByText("Backend Engineer");
     expect(title).toHaveClass("truncate", "text-muted-foreground");
     expect(open).toHaveAccessibleDescription("Backend Engineer");
-    // One-line name + one-line title stay inside the 40 px name button: the card does not grow.
-    expect(within(open).getByText("Ana Pérez")).toHaveClass("line-clamp-1");
   });
   it("a truncated title stays readable: the full title in a title attribute and in the name hint", async () => {
     const long = "Ingeniera de Plataforma y Confiabilidad de Sitios Senior";
     vi.mocked(loadBoardAction).mockResolvedValue({ ok: true, data: boardWith(long) });
     render(<MovementBoard vacancyId={vacancyId} />);
     const open = await screen.findByRole("button", { name: "Ver detalle de Ana Pérez" });
-    expect(within(open).getByText(long)).toHaveAttribute("title", long);
+    expect(within(open.closest('[data-slot="card"]') as HTMLElement).getByText(long)).toHaveAttribute("title", long);
     expect(candidateHint("Ana Pérez", long)).toBe(`Ana Pérez · ${long}`);
     expect(candidateHint("Ana Pérez", null)).toBe("Ana Pérez");
   });
@@ -86,8 +84,7 @@ describe("title on the company side", () => {
     vi.mocked(loadBoardAction).mockResolvedValue({ ok: true, data: boardWith(title) });
     render(<MovementBoard vacancyId={vacancyId} />);
     const open = await screen.findByRole("button", { name: "Ver detalle de Ana Pérez" });
-    expect(open.querySelector("[data-candidate-title]")).toBeNull();
-    expect(within(open).getByText("Ana Pérez")).toHaveClass("line-clamp-2");
+    expect(open.closest('[data-slot="card"]')!.querySelector("[data-candidate-title]")).toBeNull();
     expect(open).not.toHaveAttribute("aria-describedby");
   });
   it("the sheet header shows the title under the name, from the detail read", async () => {
