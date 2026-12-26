@@ -510,14 +510,15 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	if err := setRecoveryStage(&item, p); err != nil {
 		return app.Detail{}, err
 	}
-	var questions, answers, corrections, originalCV []byte
+	var questions, answers, corrections, originalCV, record []byte
 	var comment, candidateMessage *string
 	var contact app.Contact
 	// Company records are read only through this process's company.
 	if err = tx.QueryRow(ctx, `SELECT p.questions_snapshot,p.answers_snapshot,p.comment,p.candidate_message,
  CASE WHEN p.company_candidate_id IS NOT NULL THEN cc.email ELSE u.email END,
  CASE WHEN p.company_candidate_id IS NOT NULL THEN cc.phone ELSE NULLIF(btrim(cp.phone),'') END,
- COALESCE(o.corrections,'{}'::jsonb),`+candidateview.OriginalCVSQL+`
+ COALESCE(o.corrections,'{}'::jsonb),`+candidateview.OriginalCVSQL+`,
+ CASE WHEN cc.id IS NOT NULL THEN jsonb_build_object('current_company',cc.current_company,'summary',cc.summary,'linkedin_url',cc.linkedin_url,'portfolio_url',cc.portfolio_url,'education',`+candidateview.StudiesSQL+`) ELSE 'null'::jsonb END
  FROM process_participations p
  JOIN vacancy_processes vp ON vp.id=p.process_id
  LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=vp.company_id
@@ -528,7 +529,7 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
  LEFT JOIN company_candidate_cvs mc ON mc.id=p.company_candidate_cv_id AND mc.company_id=vp.company_id
  LEFT JOIN candidate_cv_versions v ON v.id=p.cv_version_id
  LEFT JOIN candidate_cv_library l ON l.version_id=v.id
- WHERE p.process_id=$1 AND p.id=$2`, id, pid).Scan(&questions, &answers, &comment, &candidateMessage, &contact.Email, &contact.Phone, &corrections, &originalCV); err != nil {
+ WHERE p.process_id=$1 AND p.id=$2`, id, pid).Scan(&questions, &answers, &comment, &candidateMessage, &contact.Email, &contact.Phone, &corrections, &originalCV, &record); err != nil {
 		return app.Detail{}, err
 	}
 	var qs []intake.Question
@@ -539,7 +540,7 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	if err = json.Unmarshal(answers, &as); err != nil {
 		return app.Detail{}, err
 	}
-	out := app.Detail{Item: item, Screening: []app.Screening{}, Contact: contact}
+	out := app.Detail{Item: item, Screening: []app.Screening{}, Contact: contact, Record: record}
 	out.PlacementCredit, out.Can, err = creditDetail(ctx, tx, company, actor, id, pid)
 	if err != nil {
 		return out, err

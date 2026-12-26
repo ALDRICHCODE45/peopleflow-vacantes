@@ -43,8 +43,9 @@ func TestMovementScreeningChoiceSnapshotNoScoring(t *testing.T) {
 	// cut 6 (§15.2) adds substate_id; §19 adds profile and screening_answers;
 	// manual intake adds source-independent contact on the detail only.
 	// E4 adds corrected_fields, original and original_cv; T4 adds placement_credit and can; S1 adds carried_from_participation_id;
-	// recruiter-inbox-v1 C9 adds business_days_in_stage and stalled.
-	if len(out) != 26 || out["discard"] != nil || out["comment"] != nil || out["candidate_message"] != nil || out["substate_id"] != nil {
+	// recruiter-inbox-v1 C9 adds business_days_in_stage and stalled;
+	// record is what the company wrote about a candidate it added.
+	if len(out) != 27 || out["discard"] != nil || out["comment"] != nil || out["candidate_message"] != nil || out["substate_id"] != nil {
 		t.Fatal("detail keys drifted", string(raw))
 	}
 	screening := out["screening"].([]any)
