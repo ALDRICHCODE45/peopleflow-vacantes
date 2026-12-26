@@ -84,8 +84,8 @@ describe("labels (contract Annex)", () => {
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "EmployerAccountCreated", category: "members" });
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
     expect(order[order.indexOf("StakeholderInvitationAccepted") + 1]).toBe("EmployerAccountCreated");
-    expect(KNOWN_EVENT_TYPES).toHaveLength(89);
-    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(89);
+    expect(KNOWN_EVENT_TYPES).toHaveLength(90);
+    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(90);
     expect(KNOWN_EVENT_TYPES.filter(type => eventLabel(type.event_type) === UNKNOWN_EVENT_LABEL)).toEqual([]);
   });
 
@@ -99,10 +99,10 @@ describe("labels (contract Annex)", () => {
 
   it("labels the client events (client-approval-v1 §10) after the members, in their own category", () => {
     const events = KNOWN_EVENT_TYPES.filter(type => type.category === "clients").map(type => type.event_type);
-    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled", "SubmissionSent", "SubmissionWithdrawn", "SubmissionMessageSent", "SubmissionDecided", "SubmissionDecisionChanged", "SubmissionAdvanced", "SubmissionAdvanceUndone", "ClientAccessLinkCreated", "ClientSessionCreated"]);
+    expect(events).toEqual(["ClientCreated", "ClientContactCreated", "ClientContactUpdated", "ClientContactDisabled", "SubmissionSent", "SubmissionWithdrawn", "SubmissionMessageSent", "SubmissionDecided", "SubmissionDecisionChanged", "SubmissionAdvanced", "SubmissionAdvanceUndone", "ClientAccessLinkCreated", "ClientSessionCreated", "ClientReminderUnsubscribed"]);
     expect(events.map(type => eventLabel(type))).toEqual([
       "Registró a un cliente", "Agregó un contacto de un cliente", "Editó un contacto de un cliente", "Desactivó un contacto de un cliente", "Envió candidatos a un cliente",
-      "Retiró un envío a un cliente", "Escribió un mensaje sobre un envío", "Respondió sobre un candidato", "Cambió su respuesta sobre un candidato", "Un candidato avanzó porque el cliente lo aprobó", "Deshizo el avance de un candidato aprobado", "Se creó un enlace para un cliente", "Un cliente entró al portal",
+      "Retiró un envío a un cliente", "Escribió un mensaje sobre un envío", "Respondió sobre un candidato", "Cambió su respuesta sobre un candidato", "Un candidato avanzó porque el cliente lo aprobó", "Deshizo el avance de un candidato aprobado", "Se creó un enlace para un cliente", "Un cliente entró al portal", "Un cliente dejó de recibir recordatorios",
     ]);
     expect(categoryLabel("clients")).toBe("Clientes");
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);

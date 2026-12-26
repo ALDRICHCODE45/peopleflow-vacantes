@@ -152,6 +152,7 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["SubmissionAdvanceUndone", "clients", "Deshizo el avance de un candidato aprobado"],
   ["ClientAccessLinkCreated", "clients", "Se creó un enlace para un cliente"],
   ["ClientSessionCreated", "clients", "Un cliente entró al portal"],
+  ["ClientReminderUnsubscribed", "clients", "Un cliente dejó de recibir recordatorios"],
   ["AuditLogExported", "audit", "Exportó la auditoría"],
 ];
 const EVENT_LABELS = new Map(ANNEX.map(([type, , label]) => [type, label]));

@@ -32,3 +32,16 @@ failure is `500`, never `401`.
 Other portal routes go behind `Handler.RequireSession` and read `FromContext`. Old links and sessions are not purged yet.
 
 Tests: `TestPortal_*` and `TestPortalReview_*` in `cmd/api`, with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.
+
+## Emails
+
+`clientmail.Mailer` (started in `cmd/api/main.go`) sends what is in `client_email_deliveries` and queues the reminders of the day.
+Rows are added where things happen: the send, the recruiter's message and `POST /v2/portal/renew`. The words are in
+`internal/features/notifications/email/client.go`; `cmd/api/client_mail.go` joins both features. To look at them without sending,
+open `internal/features/notifications/email/testdata/client_*.html`; `make test PKG='./internal/features/notifications/email -args
+-update' RUN=TestClientEmails` rewrites them.
+
+The same loop deletes, every hour, sessions and links that ended 30 days ago and emails older than 180 days.
+
+To see why somebody did not get an email: `SELECT kind,status,skip_reason,attempts,due_at FROM client_email_deliveries WHERE contact_id=…`.
+The log has the id, kind and reason, never the address or the link. Tests: `TestClientEmails_*`.

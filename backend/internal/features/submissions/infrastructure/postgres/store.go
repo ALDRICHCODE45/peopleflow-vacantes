@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/application"
@@ -294,6 +295,9 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO client_batch_recipients(batch_id,contact_id) SELECT $1,unnest($2::uuid[])`, batch.ID, batch.ContactIDs); err != nil {
 		return app.Result{}, fmt.Errorf("insert recipients: %w", err)
+	}
+	if err := db.New(tx).EnqueueClientInvitations(ctx, batch.ID); err != nil {
+		return app.Result{}, fmt.Errorf("queue invitations: %w", err)
 	}
 	result := app.Result{BatchID: batch.ID, Submissions: make([]app.Sent, 0, len(plans))}
 	ids := make([]string, 0, len(plans))

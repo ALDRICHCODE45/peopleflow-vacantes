@@ -107,7 +107,7 @@ func composeSender(env map[string]string) (senderRunner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newNotificationSender(context.Background(), nil, cfg, signer, slog.Default())
+	return newNotificationSender(context.Background(), nil, cfg, signer, nil, slog.Default())
 }
 
 // L13 (2) / E6: startup refuses a non-off mailer without any of its required
@@ -155,7 +155,7 @@ func TestNewNotificationSenderFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s, err := newNotificationSender(context.Background(), nil, full, nil, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, full, nil, nil, slog.Default()); err == nil || s != nil {
 		t.Fatalf("nil signer: %v %v", s, err)
 	}
 	signer, err := newNotificationUnsubscribeSigner(full, nil)
@@ -164,16 +164,16 @@ func TestNewNotificationSenderFailsClosed(t *testing.T) {
 	}
 	broken := full
 	broken.AppBaseURL = ""
-	if s, err := newNotificationSender(context.Background(), nil, broken, signer, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, broken, signer, nil, slog.Default()); err == nil || s != nil {
 		t.Fatalf("invalid settings: %v %v", s, err)
 	}
-	if s, err := newNotificationSender(context.Background(), nil, runtimeconfig.NotificationsEmailConfig{Mailer: "secret-provider"}, signer, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, runtimeconfig.NotificationsEmailConfig{Mailer: "secret-provider"}, signer, nil, slog.Default()); err == nil || s != nil {
 		t.Fatalf("unknown mailer: %v %v", s, err)
 	}
 	isolateSESEnv(t)
 	noRegion := full
 	noRegion.Mailer = runtimeconfig.MailerSES
-	if s, err := newNotificationSender(context.Background(), nil, noRegion, signer, slog.Default()); err == nil || s != nil {
+	if s, err := newNotificationSender(context.Background(), nil, noRegion, signer, nil, slog.Default()); err == nil || s != nil {
 		t.Fatalf("ses without a region: %v %v", s, err)
 	}
 }

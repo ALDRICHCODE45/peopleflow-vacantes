@@ -20,13 +20,15 @@ const (
 
 // Limiter bounds guessing without punishing an office that shares one address: a token that is not real counts against
 // the client address, and a real one only against itself.
-type Limiter struct{ unknown, known *ratelimit.Windows }
+type Limiter struct{ unknown, known, renewals *ratelimit.Windows }
 
-// NewLimiter is contract §6.4: 30 unknown tokens per address and 300 requests per token, every 10 minutes, per instance.
+// NewLimiter is contract §6.4: 30 unknown tokens per address, 300 requests per token and 10 new links asked per address,
+// every 10 minutes, per instance.
 func NewLimiter() *Limiter {
 	return &Limiter{
-		unknown: ratelimit.NewWindows(30, 10*time.Minute, 100000, time.Now),
-		known:   ratelimit.NewWindows(300, 10*time.Minute, 100000, time.Now),
+		unknown:  ratelimit.NewWindows(30, 10*time.Minute, 100000, time.Now),
+		known:    ratelimit.NewWindows(300, 10*time.Minute, 100000, time.Now),
+		renewals: ratelimit.NewWindows(10, 10*time.Minute, 100000, time.Now),
 	}
 }
 
@@ -50,6 +52,8 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		r.Get("/entry", h.entry)
 		r.Post("/entry", h.enter)
 		r.Post("/logout", h.logout)
+		r.Post("/renew", h.renew)
+		r.Post("/reminders/stop", h.stopReminders)
 		r.Group(func(r chi.Router) {
 			r.Use(h.RequireSession)
 			r.Get("/me", h.me)
