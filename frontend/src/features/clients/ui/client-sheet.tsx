@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { cn } from "cn";
-import { BellOff, CircleAlert, Ellipsis, MailWarning, PencilLine, Plus, UserMinus, X } from "lucide-react";
+import { BellOff, CircleAlert, Ellipsis, MailWarning, PencilLine, Plus, UserMinus, UserRoundPlus, X } from "lucide-react";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { notifyActionResult } from "@/components/feedback/notify";
+import { SheetActions } from "@/components/feedback/sheet-actions";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +18,7 @@ import { accentAvatar } from "@/lib/accent";
 import { loadContactsAction, removeContactAction } from "../actions";
 import { KIND, type Client, type Contact } from "../model";
 import { reach } from "../reach";
-import { ContactForm } from "./contact-form";
+import { ContactPanel } from "./contact-form";
 
 /** Where the keyboard goes when the sheet closes: the row may have lost the button that opened it. */
 export const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-client="${CSS.escape(id)}"]`);
@@ -71,39 +72,45 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
     told("success", `${givenName(leaving.full_name)} ya no tiene acceso`, "Lo que respondió se conserva.");
   }
 
-  const body = () => {
-    if (!contacts) return failed
-      ? <SectionEmpty icon={CircleAlert} tone="info" title="No pudimos cargar a las personas" description="Revisa tu conexión y vuelve a intentarlo." primaryAction={{ label: "Reintentar", onClick: () => void load() }} />
-      : <div aria-busy="true" className="flex flex-col gap-5 pt-1"><span role="status" className="sr-only">Cargando a las personas de {client.name}</span>{[0, 1].map(row => <div key={row} aria-hidden="true" className="flex items-center gap-3"><Skeleton className="size-10 rounded-full" /><div className="flex flex-col gap-2"><Skeleton className="h-4 w-36" /><Skeleton className="h-3 w-48" /></div></div>)}</div>;
-    return <>
-      {contacts.length > 0 && <ul aria-label={`Personas de ${client.name}`} className="divide-y divide-border">{contacts.map(contact => <li key={contact.id} className="py-3.5 first:pt-0 last:pb-0">
-        {form === contact.id
-          ? <ContactForm client={client} contact={contact} withPhone roomy autoFocus onDirty={setDirty} onCancel={() => write(null, contact.id)}
-              onSaved={saved => { setContacts(old => old?.map(item => item.id === saved.id ? { ...item, ...saved, email_bounced: item.email_bounced, reminders_off: item.reminders_off } : item) ?? null); write(null, contact.id); told("success", "Cambios guardados"); }}
-              onGone={() => { write(null, "add"); void load(); told("info", `${givenName(contact.full_name)} ya no está en la lista`, "Alguien de tu equipo quitó a esta persona."); }} />
-          : <Person contact={contact} onEdit={() => guard(() => write(contact.id))} onRemove={() => setLeaving(contact)} />}
-      </li>)}</ul>}
-      {form === NEW
-        ? <section aria-label="Agregar persona" className={cn("flex flex-col gap-4", contacts.length > 0 && "border-t border-border pt-5")}>
-            <div><h3 className="text-[15px] font-semibold">Agregar persona</h3><p className="mt-0.5 text-sm text-pretty text-muted-foreground">Le llegará un correo cada vez que le envíes candidatos.</p></div>
-            <ContactForm client={client} withPhone roomy autoFocus onDirty={setDirty} onCancel={() => write(null, "add")}
-              onSaved={saved => { const all = [...contacts, saved]; setContacts(all); onCount(client.id, all.length); write(null, "add"); told("success", `Agregaste a ${givenName(saved.full_name)}`, "Ya puedes elegir a esta persona al enviar candidatos."); }} /></section>
-        : <div className={cn("flex flex-col gap-3", contacts.length > 0 && "border-t border-border pt-4")}>
-            {contacts.length === 0 && <p className="text-sm text-pretty text-muted-foreground">Nadie recibe candidatos todavía. Agrega a quien los revisa en {client.name}.</p>}
-            <Button type="button" variant={contacts.length === 0 ? "default" : "outline"} data-return="add" className="h-10 self-start" onClick={() => guard(() => write(NEW))}><Plus aria-hidden="true" data-icon="inline-start" />Agregar persona</Button></div>}
-    </>;
+  const written = contacts?.find(contact => contact.id === form);
+  const saved = (person: Contact) => {
+    if (written) {
+      setContacts(old => old?.map(item => item.id === person.id ? { ...item, ...person, email_bounced: item.email_bounced, reminders_off: item.reminders_off } : item) ?? null);
+      write(null, person.id);
+      return told("success", "Cambios guardados");
+    }
+    const all = [...(contacts ?? []), person];
+    setContacts(all);
+    onCount(client.id, all.length);
+    write(null, "add");
+    told("success", `Agregaste a ${givenName(person.full_name)}`, "Ya puedes elegir a esta persona al enviar candidatos.");
   };
 
   return <Sheet open={open} onOpenChange={next => { if (!next) guard(onClose); }} onOpenChangeComplete={next => { if (!next) onClosed(); }}>
     <SheetContent side="right" showCloseButton={false} initialFocus={adding ? false : title} finalFocus={finalFocus}
       className="gap-0 bg-card max-sm:[--sheet-inset:0px] max-sm:data-[side=right]:rounded-none max-sm:data-[side=right]:border-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[480px]">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b px-6 py-3"><span className="text-xs text-muted-foreground">Quién revisa a los candidatos</span>
-        <SheetClose render={<Button type="button" variant="ghost" size="icon" className="min-h-10 min-w-10" aria-label="Cerrar" />}><X aria-hidden="true" /></SheetClose></div>
-      <SheetHeader className="flex-row items-center gap-3.5 pb-5">
-        <Avatar aria-hidden="true" className="size-12 shrink-0"><AvatarFallback className={accentAvatar}>{initials(client.name)}</AvatarFallback></Avatar>
-        <div className="min-w-0"><SheetTitle ref={title} tabIndex={-1} className="text-xl font-semibold tracking-tight break-words outline-none">{client.name}</SheetTitle><SheetDescription>{KIND[client.kind]}</SheetDescription></div>
-      </SheetHeader>
-      <div ref={root} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 pt-1 pb-6">{body()}</div>
+      <div ref={root} className="flex min-h-0 flex-1 flex-col">
+        <SheetHeader className="flex-row items-center gap-3.5 border-b py-4 pr-4">
+          <Avatar aria-hidden="true" size="lg" className="shrink-0"><AvatarFallback className={accentAvatar}>{initials(client.name)}</AvatarFallback></Avatar>
+          <div className="min-w-0 flex-1"><SheetTitle ref={title} tabIndex={-1} className="text-lg leading-snug font-semibold tracking-tight break-words outline-none">{client.name}</SheetTitle><SheetDescription>{KIND[client.kind]}</SheetDescription></div>
+          <SheetClose render={<Button type="button" variant="ghost" size="icon" className="min-h-10 min-w-10 self-start" aria-label="Cerrar" />}><X aria-hidden="true" /></SheetClose>
+        </SheetHeader>
+        {form !== null && (written || form === NEW)
+          ? <ContactPanel key={form} client={client} contact={written} title={written ? "Editar datos" : "Agregar persona"} description="Le llega un correo cada vez que envías candidatos."
+              onDirty={setDirty} onCancel={() => guard(() => write(null, written?.id ?? "add"))} onSaved={saved}
+              onGone={() => { write(null, "add"); void load(); told("info", `${givenName(written?.full_name ?? "")} ya no está en la lista`, "Alguien de tu equipo quitó a esta persona."); }} />
+          : <>
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-5">
+                {!contacts ? failed
+                  ? <SectionEmpty className="my-auto" icon={CircleAlert} tone="info" title="No pudimos cargar a las personas" description="Revisa tu conexión y vuelve a intentarlo." primaryAction={{ label: "Reintentar", onClick: () => void load() }} />
+                  : <div aria-busy="true" className="flex flex-col gap-7"><span role="status" className="sr-only">Cargando a las personas de {client.name}</span>{[0, 1].map(row => <div key={row} aria-hidden="true" className="flex items-center gap-3"><Skeleton className="size-10 rounded-full" /><div className="flex flex-col gap-2"><Skeleton className="h-4 w-36" /><Skeleton className="h-3 w-48" /></div></div>)}</div>
+                  : contacts.length === 0
+                    ? <SectionEmpty className="my-auto" icon={UserRoundPlus} tone="info" title="¿Quién revisa a los candidatos?" description="Agrega a la persona que decide. Le llega un correo con los candidatos y responde desde ahí, sin crear una cuenta." />
+                    : <ul aria-label={`Personas de ${client.name}`} className="divide-y divide-border">{contacts.map(contact => <li key={contact.id} className="py-4 first:pt-0 last:pb-0"><Person contact={contact} onEdit={() => write(contact.id)} onRemove={() => setLeaving(contact)} /></li>)}</ul>}
+              </div>
+              {contacts && <SheetActions><Button type="button" data-return="add" className="h-10" onClick={() => write(NEW)}><Plus aria-hidden="true" data-icon="inline-start" />Agregar persona</Button></SheetActions>}
+            </>}
+      </div>
       <ConfirmActionDialog open={leaving !== null} onOpenChange={next => { if (!next && !busy) { setBack(leaving?.id ?? null); setLeaving(null); } }} icon={UserMinus} tone="destructive" pending={busy}
         title={`¿Quitar a ${leaving ? givenName(leaving.full_name) : "esta persona"}?`} description="Deja de poder entrar en este momento, también con los enlaces que ya tiene. Lo que respondió se conserva." confirmLabel="Quitar" pendingLabel="Quitando…" onConfirm={() => void remove()} />
       <ConfirmActionDialog open={leave !== null} onOpenChange={next => { if (!next) setLeave(null); }} icon={PencilLine} tone="destructive"

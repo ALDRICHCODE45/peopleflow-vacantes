@@ -4,7 +4,8 @@ import { Copy, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { accentAvatar } from "@/lib/accent";
 import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { categoryLabel, describeActor, describeBrowser, eventLabel, isKnownEventType, isTheVacancy, MX_TIME_ZONE, vacancyTitleLabel, type AuditEvent } from "./model";
@@ -68,11 +69,10 @@ function Detail({ event }: { event: AuditEvent }) {
       <Row label="ID del evento"><span className="font-mono text-xs">{event.id}</span></Row>
     </dl>
     </div>
-    <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t">
-      {copied && <span role="status" className="mr-auto text-xs text-muted-foreground">ID copiado</span>}
+    <SheetActions status={copied ? <span role="status" className="text-xs text-muted-foreground">ID copiado</span> : undefined}>
       <Button type="button" variant="outline" className="min-h-10" onClick={() => void copy()}><Copy aria-hidden="true" data-icon="inline-start" />Copiar ID</Button>
       <SheetClose render={<Button type="button" className="min-h-10" />}>Cerrar</SheetClose>
-    </SheetFooter>
+    </SheetActions>
   </>;
 }
 

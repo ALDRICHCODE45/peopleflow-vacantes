@@ -56,13 +56,14 @@ it("keeps footer actions outside the scrolling fields and usable on narrow sheet
  const scroller = container.querySelector('form > div')!;
  expect(scroller).toHaveClass("min-h-0", "flex-1", "overflow-y-auto", "overscroll-contain");
  expect(footer.parentElement).toBe(scroller.parentElement);
- expect(footer).toHaveClass("sticky", "bottom-0", "shrink-0", "bg-card");
+ expect(footer).toHaveClass("bg-card", "border-t");
+ expect(footer).toHaveAttribute("data-pf-sheet-actions", "");
  const cancel = within(footer as HTMLElement).getByRole("button", { name: "Cancelar" });
  const save = within(footer as HTMLElement).getByRole("button", { name: "Guardar cambios" });
  expect(cancel).toHaveClass("border-border", "bg-background");
  expect(save).toHaveClass("bg-primary", "text-primary-foreground");
  expect(cancel).toHaveClass("min-h-10"); expect(save).toHaveClass("min-h-10");
- expect(cancel.parentElement).toBe(footer);
+ expect(cancel.closest('[data-pf-action-bar]')).not.toBeNull();
  expect(save.closest('[data-pf-action-bar]')).not.toBeNull();
  expect(save).toBeDisabled();
  expect(screen.getByLabelText("Lada de país").closest('[data-slot="field-group"]')).toHaveClass("grid-cols-1");

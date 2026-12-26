@@ -127,7 +127,7 @@ describe("T3e layout defects of the sheet", () => {
     sources.mockResolvedValue({ ok: true, data: chain() });
     const sheet = await openSheet(user);
     const free = await within(sheet).findByText("Quedan 48 de 50 espacios");
-    expect(free).toHaveClass("whitespace-nowrap", "sm:w-full");
+    expect(free).toHaveClass("whitespace-nowrap");
     expect(sheet).toHaveClass("data-[side=right]:w-full");
   });
 });

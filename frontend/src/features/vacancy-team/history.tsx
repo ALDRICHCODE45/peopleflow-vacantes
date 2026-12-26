@@ -5,8 +5,8 @@ import { ArrowLeftRight, History as HistoryIcon, LogOut, UserRoundCog, UserRound
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia } from "@/components/ui/item";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ActionBar } from "@/components/feedback/action-status";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { SnapshotSheet, snapshotSheetClass } from "./snapshot-sheet";
 import { formatDate, functionLabel, modeLabel, reasons, type History, type HistoryItem } from "./model";
@@ -112,7 +112,7 @@ export function TeamHistory({ history, onMore, pending }: { history: History; on
               <Timeline items={items} onSnapshot={setSnapshot} />
               {history.next_cursor && <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={onMore}>{pending ? "Cargando…" : "Ver más"}</Button>}
             </div>
-            <SheetFooter className="border-t"><ActionBar status={null}><SheetClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cerrar</SheetClose></ActionBar></SheetFooter>
+            <SheetActions><SheetClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cerrar</SheetClose></SheetActions>
             {/* Nested in this Sheet only when opened here, so keyboard focus returns to its action. */}
             {open && snapshot && <SnapshotSheet snapshot={snapshot.reassignment.state_snapshot} from={snapshot.reassignment.from_user.name} to={snapshot.reassignment.to_user.name} open onOpenChange={value => { if (!value) setSnapshot(null); }} />}
           </SheetContent>

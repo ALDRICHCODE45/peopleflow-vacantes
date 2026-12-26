@@ -8,7 +8,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceList } from "@/components/ui/choice-list";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { DraftLeaveGuard, LeaveConfirmDialog, type LeavePrompt } from "@/features/jobs/drafts/ui/draft-leave-guard";
@@ -224,13 +225,12 @@ export function TalentBaseVisibilityRow() {
               </div>}
             </div>}
           </div>
-          <SheetFooter className="flex-row flex-wrap items-center justify-end border-t max-md:px-4 max-md:pb-4 [&>[data-slot=button]]:max-md:min-h-11 [&>[data-slot=button]]:max-md:flex-1">
-            <span role="status" className="order-first flex min-h-5 basis-full items-center">{dirty && <Badge variant="review" dot>Cambios sin guardar</Badge>}</span>
+          <SheetActions status={dirty ? <span role="status"><Badge variant="review" dot>Cambios sin guardar</Badge></span> : null}>
             <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={requestClose}>Cancelar</Button>
             <Button type="button" className="min-h-10" disabled={!dirty || disabled || stale} aria-busy={pending} onClick={() => void submit()}>
               {pending && <Spinner data-icon="inline-start" aria-hidden="true" />}{pending ? "Guardando…" : "Guardar cambios"}
             </Button>
-          </SheetFooter>
+          </SheetActions>
           <LeaveConfirmDialog open={confirmDiscard} onOpenChange={setConfirmDiscard} prompt={LEAVE_PROMPT}
             onConfirm={() => { setConfirmDiscard(false); resetDraft(); setOpen(false); }} />
         </SheetContent>

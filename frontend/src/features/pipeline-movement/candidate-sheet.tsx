@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpRight, CalendarDays, Check, CircleMinus, Clock3, FileText, FileType2, Globe2, GraduationCap, Info, History as HistoryIcon, MessageSquareText, Languages, Mail, MapPin, Phone, Sparkles, BriefcaseBusiness, RotateCcw, TrendingUp, UserRoundX, X, Zap } from "lucide-react";
 import { cn } from "cn";
 import { ActionStatus } from "@/components/feedback/action-status";
+import { SheetActions } from "@/components/feedback/sheet-actions";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle }
 import { SectionEmpty, StateCard } from "@/components/feedback/state-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { loadHistoryAction, loadParticipationAction } from "./actions";
@@ -114,11 +115,11 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
   const errorNotice = actionNotice?.tone !== "success" ? actionNotice : undefined;
   return <SheetContent showCloseButton={false} initialFocus={titleRef} className={cn("pf-candidate-sheet gap-0 bg-card data-[side=right]:w-full", expanded ? "data-[side=right]:sm:max-w-[min(1280px,calc(100dvw-2*var(--sheet-inset)))]" : "data-[side=right]:sm:max-w-[560px]")} finalFocus={() => document.getElementById(`candidate-detail-${item.id}`) ?? document.getElementById("board-substate-filter")}>
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
-      {expanded ? <h2 id="psychometric-report-heading" tabIndex={-1} className="text-base font-semibold outline-none">Ficha del candidato / Psicometría</h2> : <span className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground" />Ficha del candidato</span>}
+      {expanded ? <h2 id="psychometric-report-heading" tabIndex={-1} className="text-base font-semibold outline-none">Ficha del candidato / Psicometría</h2> : <span className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground" /><span className="min-w-0 truncate">{vacancyTitle}</span></span>}
       {expanded && <Button type="button" variant="outline" className="min-h-10 sm:ml-auto" onClick={() => setExpanded(false)}>Reducir ficha</Button>}
       <Hint text="Cerrar ficha"><Button type="button" variant="ghost" size="icon" className="size-10" aria-label="Cerrar ficha" onClick={onClose}><X aria-hidden="true" /></Button></Hint>
     </div>
-    <SheetHeader className={cn("gap-4", expanded && "hidden")}>
+    <SheetHeader className={cn("gap-4 pb-4", expanded && "hidden")}>
       <div className="flex items-center gap-3"><Avatar className="size-12 shrink-0"><AvatarFallback className="bg-secondary text-lg text-muted-foreground">{initials(detail.candidate.full_name)}</AvatarFallback></Avatar>
         <div className="flex min-w-0 flex-col gap-1.5"><div className="flex min-w-0 flex-wrap items-center gap-2"><SheetTitle ref={titleRef} tabIndex={-1} title={detail.candidate.full_name} className="min-w-0 break-words text-lg font-semibold outline-none">{detail.candidate.full_name}</SheetTitle>{detail.corrected_fields.includes("full_name") && <Badge variant="accent">Corregido</Badge>}</div>
           {/* Title frozen at application (T13); a null title shows nothing. */}
@@ -128,15 +129,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       </div>
       {manual && <Badge variant="accent">Ingreso manual</Badge>}
       <SheetDescription className="text-xs">{manual ? <>Agregado{detail.added_by ? ` por ${detail.added_by.name}` : ""} el <MovementDate value={detail.applied_at} /></> : <>Postuló el <MovementDate value={detail.applied_at} /> <span className="px-1">·</span> Fuente: Orgánica</>}</SheetDescription>
-      {/* Evaluation context and its action stay together above the scrolling tabs. */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:flex-wrap">
-        {onMove && !item.discard && <CandidateMenu item={item} targets={allowedMoveTargets(board, item)} isBackward={stage => isBackwardMove(board, item, stage)} full disabled={locked} onMove={onMove} onDetail={() => {}} onDisposition={onDisposition ?? (() => {})} />}
-        {onSubstate && <SubstateSelect board={board} item={item} configHref={substateConfigHref(vacancyId)} onChange={onSubstate} disabled={locked} describedBy={errorNotice ? "detail-action-status" : undefined} />}
-        {onDisposition && <Button id={`candidate-disposition-${item.id}`} type="button" variant="outline" className={cn("h-10", !item.discard && "border-status-danger/30 text-status-danger hover:text-status-danger")} disabled={locked} aria-label={item.discard ? "Recuperar" : "Descartar"} aria-describedby={errorNotice ? "detail-action-status" : undefined} onClick={() => onDisposition(item.id, item.discard ? "recover" : "discard")}>
-          {item.discard ? <RotateCcw aria-hidden="true" data-icon="inline-start" /> : <UserRoundX aria-hidden="true" data-icon="inline-start" />}{item.discard ? "Recuperar" : "Descartar"}
-        </Button>}
-      </div>
-      {errorNotice && <ActionStatus id="detail-action-status" tone={errorNotice.tone} text={errorNotice.text} />}
+      {onSubstate && <div className="flex flex-col gap-2 sm:flex-row sm:items-end"><SubstateSelect board={board} item={item} configHref={substateConfigHref(vacancyId)} onChange={onSubstate} disabled={locked} describedBy={errorNotice ? "detail-action-status" : undefined} /></div>}
     </SheetHeader>
     <Tabs value={tab} onValueChange={value => setTab(String(value))} className="min-h-0 flex-1 gap-0">
       {invitations?.failed && <div className="px-4 pb-2 sm:px-6"><Button type="button" variant="ghost" className="min-h-10" disabled={invitations.reading} onClick={invitations.retry}>Actualizar psicometría</Button></div>}
@@ -205,7 +198,12 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
         </TabsContent>
       </ScrollArea>
     </Tabs>
-    <SheetFooter className={cn("border-t py-4 text-xs text-muted-foreground", expanded && "hidden")}><span className="truncate">{vacancyTitle}</span></SheetFooter>
+    {(onMove || onDisposition || errorNotice) && <SheetActions className={cn(expanded && "hidden")} status={errorNotice && <ActionStatus id="detail-action-status" tone={errorNotice.tone} text={errorNotice.text} />}>
+        {onDisposition && <Button id={`candidate-disposition-${item.id}`} type="button" variant="outline" className={cn("h-10", !item.discard && "border-status-danger/30 text-status-danger hover:text-status-danger")} disabled={locked} aria-label={item.discard ? "Recuperar" : "Descartar"} aria-describedby={errorNotice ? "detail-action-status" : undefined} onClick={() => onDisposition(item.id, item.discard ? "recover" : "discard")}>
+          {item.discard ? <RotateCcw aria-hidden="true" data-icon="inline-start" /> : <UserRoundX aria-hidden="true" data-icon="inline-start" />}{item.discard ? "Recuperar" : "Descartar"}
+        </Button>}
+        {onMove && !item.discard && <CandidateMenu item={item} targets={allowedMoveTargets(board, item)} isBackward={stage => isBackwardMove(board, item, stage)} full disabled={locked} onMove={onMove} onDetail={() => {}} onDisposition={onDisposition ?? (() => {})} />}
+    </SheetActions>}
     {children}
   </SheetContent>;
 }

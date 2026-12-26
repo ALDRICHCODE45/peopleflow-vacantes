@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Pencil, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ActionStatus } from "@/components/feedback/action-status";
@@ -101,10 +102,10 @@ export function CompanyLocationDialog({ company, onAdopt }: { company: Company; 
           </SheetHeader>
           <div className="flex min-h-0 flex-1 flex-col px-4 py-4">{fields}</div>
           {/* §20: validation belongs to fields and toast, not a footer status line. */}
-          <SheetFooter className="flex-row flex-wrap items-center justify-end border-t px-4 pb-4 [&>[data-slot=button]]:min-h-11 [&>[data-slot=button]]:flex-1">
+          <SheetActions>
             <DialogClose render={<Button type="button" variant="outline" className="min-h-10" disabled={pending} />}>Cancelar</DialogClose>
             {save}
-          </SheetFooter>
+          </SheetActions>
         </SheetContent>
         : <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col sm:max-w-md">
           {/* pr-12 keeps the description clear of the ✕ (size-10 at right-4). */}

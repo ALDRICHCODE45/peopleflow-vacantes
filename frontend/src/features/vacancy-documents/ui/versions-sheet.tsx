@@ -4,7 +4,8 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { Download, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetActions } from "@/components/feedback/sheet-actions";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listDocumentVersionsAction } from "../actions";
 import { mapDocumentFailure } from "../failure";
@@ -76,7 +77,7 @@ export function VersionsSheet({ draftId, item, limits, onClose, onReplaced, onRe
             <Button type="button" className="min-h-10 self-start" disabled={!file || fileError !== null || sending} aria-busy={sending || undefined} onClick={send}><Upload aria-hidden="true" />{`Subir como versión ${item.version + 1}`}</Button></>}
         </section>}
       </div>
-      <SheetFooter className="border-t"><SheetClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cerrar</SheetClose></SheetFooter>
+      <SheetActions><SheetClose render={<Button type="button" variant="outline" className="min-h-10" />}>Cerrar</SheetClose></SheetActions>
     </SheetContent>
   </Sheet>;
 }

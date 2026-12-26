@@ -142,10 +142,14 @@ describe("one client", () => {
   it("always offers to add somebody, and opens the form only when asked", async () => {
     const user = await show([client(1, "Cerro Alto", { active_contacts: 0 })], []);
     const sheet = await open(user, "Cerro Alto");
-    expect(within(sheet).getByText("Nadie recibe candidatos todavía. Agrega a quien los revisa en Cerro Alto.")).toBeVisible();
+    expect(within(sheet).getByRole("heading", { name: "¿Quién revisa a los candidatos?" })).toBeVisible();
+    expect(within(sheet).getByRole("button", { name: "Agregar persona" }).closest("[data-slot=sheet-footer]")).not.toBeNull();
     expect(within(sheet).queryByRole("textbox")).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Agregar persona" }));
     expect(within(sheet).getByLabelText("Nombre")).toHaveFocus();
+    // The panel does one thing at a time, and its actions never leave the foot.
+    expect(within(sheet).queryByRole("button", { name: "Agregar persona" })).toBeNull();
+    for (const name of ["Cancelar", "Agregar"]) expect(within(sheet).getByRole("button", { name }).closest("[data-slot=sheet-footer]")).not.toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Cancelar" }));
     expect(within(sheet).getByRole("button", { name: "Agregar persona" })).toHaveFocus();
   });
@@ -225,7 +229,7 @@ describe("correcting and removing", () => {
     const form = await within(sheet).findByRole("group", { name: "Editar a Mira Cantú" });
     expect(within(form).getByLabelText("Correo")).toHaveAttribute("readonly");
     await user.click(within(form).getByRole("switch"));
-    await user.click(within(form).getByRole("button", { name: "Guardar" }));
+    await user.click(within(sheet).getByRole("button", { name: "Guardar" }));
     expect(actions.editContactAction).toHaveBeenCalledExactlyOnceWith(id(1), mira.id, { full_name: "Mira Cantú", phone: null, can_decide: true });
     await waitFor(() => expect(within(sheet).queryByText("Solo ve y pregunta")).toBeNull());
     expect(within(sheet).getByText(/No le llegan los correos/)).toBeVisible();
