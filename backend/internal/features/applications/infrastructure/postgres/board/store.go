@@ -17,6 +17,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/candidateview"
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,11 +33,15 @@ type Store struct {
 	storage    Storage
 	decode     app.JSONDecoder
 	stageEntry intake.StageEntryHook
+	calendar   businessdays.Calendar
 }
 
 func NewStore(pool *pgxpool.Pool, audit auditport.AuditEventRepository, vacancy app.VacancyContext, storage Storage, decode app.JSONDecoder) *Store {
 	return &Store{pool: pool, audit: audit, vacancy: vacancy, storage: storage, decode: decode}
 }
+
+// WithCalendar makes the board say how long each candidate has been in their stage. Without it nobody is stalled.
+func (s *Store) WithCalendar(c businessdays.Calendar) *Store { s.calendar = c; return s }
 
 // WithStageEntryHook is optional; nil retains the original no-op behavior.
 func (s *Store) WithStageEntryHook(h intake.StageEntryHook) *Store { s.stageEntry = h; return s }
@@ -231,6 +236,35 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 	i.MovedAt = i.MovedAt.UTC()
 	return i, version, nil
 }
+
+// setStay says how long the active ones have been in their stage. That is not their MovedAt: a change of substate does not
+// start the count again (the StageEntry of the metrics).
+func (s *Store) setStay(ctx context.Context, tx pgx.Tx, p app.Pipeline, items ...*app.Item) error {
+	if s.calendar == nil {
+		return nil
+	}
+	active := map[uuid.UUID]*app.Item{}
+	ids := []uuid.UUID{}
+	for _, item := range items {
+		if item.Discard == nil {
+			active[item.ID] = item
+			ids = append(ids, item.ID)
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT p.id,COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at) FROM process_participations p WHERE p.id=ANY($1)`, ids)
+	if err != nil {
+		return err
+	}
+	var id uuid.UUID
+	var entered time.Time
+	now := time.Now()
+	_, err = pgx.ForEachRow(rows, []any{&id, &entered}, func() error {
+		item := active[id]
+		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(entered, now, item.StageID == placement(p))
+		return nil
+	})
+	return err
+}
 func placement(p app.Pipeline) string {
 	for _, stage := range p.Stages {
 		if stage.Kind == "placement" {
@@ -290,6 +324,13 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	rows.Close()
 	if len(out.Participations) > 1000 {
 		return app.Board{}, app.ErrTooLarge
+	}
+	items := make([]*app.Item, len(out.Participations))
+	for i := range out.Participations {
+		items[i] = &out.Participations[i]
+	}
+	if err := s.setStay(ctx, tx, p, items...); err != nil {
+		return out, err
 	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
@@ -461,6 +502,9 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	defer tx.Rollback(ctx)
 	item, _, err := readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2`, id, pid))
 	if err != nil {
+		return app.Detail{}, err
+	}
+	if err := s.setStay(ctx, tx, p, &item); err != nil {
 		return app.Detail{}, err
 	}
 	if err := setRecoveryStage(&item, p); err != nil {

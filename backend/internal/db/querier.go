@@ -175,6 +175,7 @@ type Querier interface {
 	// One purge batch, oldest first; rows another connection holds are left for
 	// the next batch or run.
 	DeleteExpiredNotifications(ctx context.Context, batchSize int32) (int64, error)
+	DeleteInboxSnooze(ctx context.Context, arg DeleteInboxSnoozeParams) error
 	// Returns the client_id when the row was actually disabled (not already disabled).
 	DisableClientContact(ctx context.Context, arg DisableClientContactParams) (uuid.UUID, error)
 	// Emails to the people of a client (client-approval-v1 §8).
@@ -440,6 +441,8 @@ type Querier interface {
 	// departure time (the same views as ListStartableCreditDetails). Voided and active credits
 	// are not fallen. Ordered by departure, then hire.
 	ListFallenCreditDetails(ctx context.Context, arg ListFallenCreditDetailsParams) ([]ListFallenCreditDetailsRow, error)
+	// What a person postponed in their inbox (recruiter-inbox-v1 C7, C8).
+	ListInboxSnoozes(ctx context.Context, arg ListInboxSnoozesParams) ([]ListInboxSnoozesRow, error)
 	// Group sample (§Grouping): per group, the newest distinct participations
 	// (at most sample_limit) of the caller's member-scope rows.
 	ListMemberNotificationSamples(ctx context.Context, arg ListMemberNotificationSamplesParams) ([]ListMemberNotificationSamplesRow, error)
@@ -585,6 +588,7 @@ type Querier interface {
 	PurgeClientEmails(ctx context.Context, rowsLimit int32) (int64, error)
 	PurgeClientLinks(ctx context.Context, rowsLimit int32) (int64, error)
 	PurgeClientSessions(ctx context.Context, rowsLimit int32) (int64, error)
+	PutInboxSnooze(ctx context.Context, arg PutInboxSnoozeParams) error
 	// One failed attempt, in its own tx after the processing tx rolled back; at
 	// max_attempts the event is given up (failed, processed). Otherwise the next
 	// attempt waits retry_base_ms·2^(attempts-1) after this n-th failure, capped

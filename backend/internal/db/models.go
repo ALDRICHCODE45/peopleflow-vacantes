@@ -465,6 +465,15 @@ type GeoState struct {
 	Abbreviation string `json:"abbreviation"`
 }
 
+type InboxSnooze struct {
+	CompanyID uuid.UUID          `json:"company_id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	ItemID    string             `json:"item_id"`
+	FactAt    pgtype.Timestamptz `json:"fact_at"`
+	Until     pgtype.Timestamptz `json:"until"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Industry struct {
 	ID        string             `json:"id"`
 	LabelEs   string             `json:"label_es"`

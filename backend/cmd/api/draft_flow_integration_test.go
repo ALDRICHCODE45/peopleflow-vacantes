@@ -61,6 +61,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/auth"
 	identityhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/http"
 	identitypostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/businesscalendar"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/publicjobs"
 	jobsusecases "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/usecases"
@@ -299,6 +300,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 	auditHandler := newAuditHandler(pool, auditpostgres.NewAuditEventRepository())
 	metrics := newMetricsService(pool, auditRepo)
 	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(store))
+	boardStore.WithCalendar(businesscalendar.IsBusinessDay)
 	router := newRouter(routerDeps{
 		metricsHandler:        newMetricsHandler(metrics),
 		notificationsHandler:  newNotificationsHandler(pool),
@@ -347,6 +349,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		clientsHandler:     newClientsHandler(pool, auditRepo),
 		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
 		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, files), clientportal.NewLimiter(), draftjson.Decode),
+		inboxHandler:       newInboxHandler(pool),
 		queries:            queries,
 		pool:               pool,
 		readinessTimeout:   2 * time.Second,
