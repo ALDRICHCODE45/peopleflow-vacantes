@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { candidate, inboxItem, inboxOf } from "../testing";
 import type { InboxItem } from "../model";
 
-const load = vi.hoisted(() => vi.fn()), snooze = vi.hoisted(() => vi.fn()), bring = vi.hoisted(() => vi.fn()), notify = vi.hoisted(() => vi.fn());
+const { load, snooze, bring, notify } = vi.hoisted(() => ({ load: vi.fn(), snooze: vi.fn(), bring: vi.fn(), notify: vi.fn() }));
 vi.mock("../actions", () => ({ loadInboxAction: load, snoozeAction: snooze, bringBackAction: bring, countInboxAction: vi.fn() }));
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: notify }));
 vi.mock("next/navigation", async () => {

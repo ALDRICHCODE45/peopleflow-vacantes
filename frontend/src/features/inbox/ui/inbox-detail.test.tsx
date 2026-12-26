@@ -8,7 +8,7 @@ import { boardFixture, detailFixture } from "@/features/pipeline-movement/board-
 import type { InboxItem } from "../model";
 import { inboxItem } from "../testing";
 
-const board = vi.hoisted(() => vi.fn()), overview = vi.hoisted(() => vi.fn()), messages = vi.hoisted(() => vi.fn()), send = vi.hoisted(() => vi.fn()), discard = vi.hoisted(() => vi.fn()), person = vi.hoisted(() => vi.fn()), contacts = vi.hoisted(() => vi.fn());
+const { board, overview, messages, send, discard, person, contacts } = vi.hoisted(() => ({ board: vi.fn(), overview: vi.fn(), messages: vi.fn(), send: vi.fn(), discard: vi.fn(), person: vi.fn(), contacts: vi.fn() }));
 vi.mock("@/features/pipeline-movement/actions", () => ({ loadBoardAction: board, loadParticipationAction: person, loadHistoryAction: vi.fn(), moveParticipationAction: vi.fn(), discardParticipationAction: discard, recoverParticipationAction: vi.fn(), setParticipationSubstateAction: vi.fn() }));
 vi.mock("@/features/client-submissions/actions", () => ({ loadOverviewAction: overview, loadMessagesAction: messages, sendMessageAction: send, withdrawAction: vi.fn(), undoAdvanceAction: vi.fn() }));
 vi.mock("@/features/clients/actions", () => ({ loadContactsAction: contacts }));
