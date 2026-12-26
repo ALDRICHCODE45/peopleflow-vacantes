@@ -62,3 +62,9 @@ it("keeps effective projection values after a confirmed movement", () => {
     cv: current.cv,
   });
 });
+it("opens the board with and without the days in the stage, whichever of the two is deployed first", () => {
+  const counted = { ...current, business_days_in_stage: 8, stalled: true };
+  expect(boardSchema.parse({ ...board, participations: [counted, { ...current, id: detail.candidate.id }] }).participations[0]).toEqual(counted);
+  expect(moveSchema.parse({ ...moved, business_days_in_stage: 0, stalled: false })).toMatchObject({ stalled: false });
+  expect(participationSchema.safeParse({ ...counted, business_days_in_stage: -1 }).success).toBe(false);
+});
