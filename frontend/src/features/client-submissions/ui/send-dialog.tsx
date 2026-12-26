@@ -258,7 +258,7 @@ function DueChips({ labelledBy, draft, set }: { labelledBy: string; draft: Draft
         {draft.due === due ? <Check aria-hidden="true" /> : due === "custom" && <CalendarDays aria-hidden="true" />}{due === "custom" && draft.due !== "custom" ? "Elegir fecha" : dueLabel(due, draft.customDate)}</ToggleGroupItem>)}
     </ToggleGroup>
     <Popover open={choosing} onOpenChange={setChoosing}><PopoverContent anchor={chip} align="start" finalFocus={chip} aria-label="Elegir fecha" className="w-auto p-2">
-      <Calendar mode="single" locale={es} autoFocus selected={draft.due === "custom" ? chosen : undefined} defaultMonth={chosen ?? daysAhead(1)} disabled={[{ before: daysAhead(1) }, { after: daysAhead(FARTHEST) }]}
+      <Calendar mode="single" className="[--cell-size:--spacing(10)]" captionLayout="dropdown" startMonth={daysAhead(1)} endMonth={daysAhead(FARTHEST)} locale={es} autoFocus selected={draft.due === "custom" ? chosen : undefined} defaultMonth={chosen ?? daysAhead(1)} disabled={[{ before: daysAhead(1) }, { after: daysAhead(FARTHEST) }]}
         onSelect={day => { if (day) set({ due: "custom", customDate: today(day) }); setChoosing(false); }} />
     </PopoverContent></Popover></>;
 }
