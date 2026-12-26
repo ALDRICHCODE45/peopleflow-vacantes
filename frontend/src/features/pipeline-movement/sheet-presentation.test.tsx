@@ -14,11 +14,9 @@ it("prioritizes moving forward over the destructive alternative", async () => {
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
   const moveButton = within(sheet).getByRole("button", { name: "Mover a…" });
   expect(moveButton).toHaveClass("bg-primary");
-  const decision = moveButton.closest('[data-slot="sheet-header"]');
-  expect(decision).not.toBeNull();
-  expect(decision).toHaveTextContent("Ana Pérez");
-  expect(decision).toHaveTextContent("Postuló el");
-  expect(decision?.querySelector('[data-slot="badge"]')).not.toBeNull();
+  // Rule 13.3: what the panel is for lives at its foot, the main action last.
+  const foot = moveButton.closest('[data-slot="sheet-footer"]') as HTMLElement;
+  expect(within(foot).getAllByRole("button").map(button => button.textContent)).toEqual(["Descartar", "Mover a…"]);
   const discard = within(sheet).getByRole("button", { name: "Descartar" });
   expect(discard).not.toHaveClass("bg-primary");
   // `--destructive` is ~4.1:1 on the card; the status tone (oklch .45 light) clears 4.5:1 (audit B-F14).
