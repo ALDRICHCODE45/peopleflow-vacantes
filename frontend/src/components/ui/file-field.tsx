@@ -29,7 +29,7 @@ export type FileFieldProps = {
 
 const extensionOf = (file: File) => /\.([^./\\]+)$/.exec(file.name)?.[1].toUpperCase() ?? "";
 function bytesLabel(bytes: number): string {
-  if (bytes >= 1_048_576) { const mb = bytes / 1_048_576; return `${Number.isInteger(mb) ? mb : mb.toFixed(1).replace(".", ",")} MB`; }
+  if (bytes >= 1_048_576) { const mb = bytes / 1_048_576; return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`; }
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 const defaultBadge = (file: File) => <span aria-hidden="true" data-pf-file-badge="" className="grid size-12 shrink-0 place-items-center rounded-xl border bg-muted text-xs font-semibold text-muted-foreground">{extensionOf(file).slice(0, 4) || <FileIcon className="size-5" />}</span>;

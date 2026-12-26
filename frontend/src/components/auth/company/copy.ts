@@ -21,7 +21,7 @@ export const COMPANY_STEP_COPY = {
   // Fallback only when the session carries no usable name (the artboard never asks it here).
   fullNameLabel: "Nombre completo",
   // Requested line (A4.5); the artboard's «Mientras, ya puedes preparar tus vacantes.» is left out: no gate exists yet.
-  verificationNote: "Podrás publicar vacantes cuando verifiquemos tu empresa.",
+  verificationNote: "En cuanto la crees, ya puedes preparar y publicar tus vacantes.",
   submit: "Crear empresa",
   // Invented (A4.5): pending label.
   pending: "Creando empresa…",
