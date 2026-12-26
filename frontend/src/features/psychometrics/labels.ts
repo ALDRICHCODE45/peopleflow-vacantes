@@ -30,8 +30,10 @@ export function signalReason(signal: Quality["signals"][number]): string | null 
   }
 }
 export function questionReason(q: GuideQuestion) {
-  return `${importanceLabels[q.importance]} · banda ${bandLabels[q.observed_band]} · ${q.selector === "quality" ? "seguimiento de cómo se respondió" : q.fit ? fitLabels[q.fit] : "explorar con ejemplos de trabajo"}${q.desired_band ? ` · deseado: ${bandLabels[q.desired_band]}` : ""}`;
+  return `${q.importance ? `${importanceLabels[q.importance]} · banda` : "Banda"} ${bandLabels[q.observed_band]} · ${q.selector === "quality" ? "seguimiento de cómo se respondió" : q.fit ? fitLabels[q.fit] : "explorar con ejemplos de trabajo"}${q.desired_band ? ` · deseado: ${bandLabels[q.desired_band]}` : ""}`;
 }
+/** Null while nobody said what the position needs. */
+export const importanceLabel = (importance: ComparedCompetency["importance"]) => importance ? importanceLabels[importance] : "Importancia sin definir";
 export function comparisonLabel(version: string | null) { return version === null ? "Perfil sin confirmar" : `Perfil versión ${version}`; }
 /** fit is null for two causes (contract): the comparison has no confirmed profile, or the competency is no relevante. */
 export function fitLabel(c: ComparedCompetency, confirmed: boolean) {
