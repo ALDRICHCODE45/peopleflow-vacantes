@@ -60,6 +60,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/auth"
 	identityhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/http"
 	identitypostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/businesscalendar"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftrich"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
@@ -443,6 +444,7 @@ func run() error {
 	// store owns the owner-or-active-tramo rule and every precondition; the HTTP
 	// adapter is a thin transport over drafts.Store.
 	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{draftStore}, movementStorage, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(draftStore))
+	boardStore.WithCalendar(businesscalendar.IsBusinessDay)
 	// client-approval-v1 §2: what a client answered takes effect ten minutes later, every 5 s in every instance. Stopped, and
 	// waited for, on shutdown before the pool is closed.
 	stopClientAnswers := startNotificationFanOut(ctx, newClientAnswers(pool, boardStore, auditRepo))
@@ -566,6 +568,7 @@ func run() error {
 		savedJobsHandler:   jobshttp.NewSavedJobsHandler(savedjobsstore.NewStore(pool)),
 		requesterHandler:   requesterHandler, clientsHandler: clientsHandler, submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, submissionsSwitch.Enabled()),
 		portalHandler: clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, movementStorage), clientportal.NewLimiter(), draftjson.Decode),
+		inboxHandler:  newInboxHandler(pool),
 		queries:       queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.

@@ -140,6 +140,11 @@ type Item struct {
 	// CarriedFromParticipationID is the source participation of a row carried into a
 	// replacement (replacement-processes-v1, «Carried candidates»); null for any other row.
 	CarriedFromParticipationID *uuid.UUID `json:"carried_from_participation_id"`
+	// Recruiter-inbox-v1 C9: the rule of the metrics. Both stay at zero in the answer to a move.
+	BusinessDaysInStage int  `json:"business_days_in_stage"`
+	Stalled             bool `json:"stalled"`
+	// EnteredStageAt is not MovedAt: a change of substate does not start the count again.
+	EnteredStageAt time.Time `json:"-"`
 }
 type Coverage struct {
 	Covered               int64      `json:"covered"`
