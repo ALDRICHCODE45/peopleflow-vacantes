@@ -62,6 +62,8 @@ type Batch struct {
 	ConsentBasis string           `json:"consent_basis"`
 	Share        Share            `json:"share"`
 	Candidates   []BatchCandidate `json:"candidates"`
+	// AutoAdvance off leaves an approved candidate where they are: the recruiter moves them.
+	AutoAdvance bool `json:"-"`
 }
 
 // Hash identifies the content of a batch, so a retry is told apart from a reused id.
@@ -69,6 +71,10 @@ func (b Batch) Hash() ([]byte, error) {
 	raw, err := json.Marshal(b)
 	if err != nil {
 		return nil, err
+	}
+	// Written only when it says something new: a retry of a send made before this existed still matches.
+	if !b.AutoAdvance {
+		raw = append(raw, "auto_advance=false"...)
 	}
 	sum := sha256.Sum256(raw)
 	return sum[:], nil
@@ -87,7 +93,8 @@ type batchBody struct {
 		Salary  *bool `json:"salary"`
 		Contact *bool `json:"contact"`
 	} `json:"share"`
-	Candidates []BatchCandidate `json:"candidates"`
+	Candidates  []BatchCandidate `json:"candidates"`
+	AutoAdvance *bool            `json:"auto_advance"`
 }
 
 type fieldErrors []Field
@@ -201,6 +208,8 @@ func DecodeBatch(body []byte, strict func([]byte) (any, error), now time.Time) (
 	default:
 		out.ConsentBasis = *raw.ConsentBasis
 	}
+	// Absent means true: a page newer than the API still works.
+	out.AutoAdvance = raw.AutoAdvance == nil || *raw.AutoAdvance
 	out.Candidates = errs.candidates(raw.Candidates, out.Share)
 	if len(errs) > 0 {
 		return Batch{}, &Invalid{Fields: errs}

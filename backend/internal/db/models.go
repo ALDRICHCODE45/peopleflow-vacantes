@@ -143,6 +143,7 @@ type ClientBatch struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	ContentHash      []byte             `json:"content_hash"`
 	ClientNote       pgtype.Text        `json:"client_note"`
+	AutoAdvance      bool               `json:"auto_advance"`
 }
 
 type ClientBatchRecipient struct {

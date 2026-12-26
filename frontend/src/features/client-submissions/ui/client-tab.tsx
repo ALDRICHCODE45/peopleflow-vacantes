@@ -66,7 +66,7 @@ function Story({ vacancyId, submission, item, board, locked, children }: { vacan
       : { at: submission.decided_at, icon: X, title: `${decider} prefiere no avanzar`, body: <><Quiet>{sentence(REASON_TEXT[submission.decision_reason_code ?? ""] ?? "Sin motivo")}{open && ` ${sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}`}</Quiet>{submission.decision_comment && <Bubble>{submission.decision_comment}</Bubble>}</> }] : []),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (submission.status === "withdrawn") steps.push({ at: "", icon: Undo2, title: "Se retiró el envío", body: <Quiet>El cliente ya no ve sus datos.</Quiet> });
-  const effect = outcomeText(submission, id => stageName(board, id));
+  const effect = outcomeText(submission, id => stageName(board, id), item);
   // Always after the answer it comes from, whatever was written meanwhile.
   if (effect && submission.effective_at) steps.push({ at: submission.effective_at, icon: Zap, tone: "brand", title: effect, body: canUndo(submission, item) && !locked
     ? <Button type="button" variant="outline" className="mt-2 min-h-10" disabled={state.undoing === submission.id} aria-busy={state.undoing === submission.id} onClick={() => void state.undo(submission)}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button> : undefined });

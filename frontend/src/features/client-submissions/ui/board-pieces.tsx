@@ -64,7 +64,7 @@ export function ClientStatus({ item, board }: { item: Participation; board: Boar
   const submission = state?.latest.get(item.id);
   if (!submission || submission.status === "withdrawn") return null;
   const { icon: Icon, tone, title, detail } = statusOf(submission);
-  const effect = outcomeText(submission, id => stageName(board, id));
+  const effect = outcomeText(submission, id => stageName(board, id), item);
   const undoable = canUndo(submission, item) && board.lifecycle.process !== "finished";
   return <div data-client-status={submission.status} className={cn("flex items-start gap-1.5 text-xs leading-4", tone)}>
     <Icon aria-hidden="true" className="size-3.5 shrink-0" />

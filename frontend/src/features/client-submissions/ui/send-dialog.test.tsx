@@ -1,11 +1,17 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import type * as React from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardFixture } from "@/features/pipeline-movement/board-fixture";
 import type { Contact, SendBody } from "../model";
 
 const actions = vi.hoisted(() => ({ loadContactsAction: vi.fn(), loadPreviewAction: vi.fn(), createContactAction: vi.fn(), editContactAction: vi.fn(), sendBatchAction: vi.fn() }));
+// Base UI's popup loops on focus in jsdom (see `date-picker-field.test.tsx`): opening, closing and focus are seen in a browser.
+vi.mock("@/components/ui/popover", () => ({
+  Popover: ({ open, children }: { open: boolean; children: React.ReactNode }) => open ? <>{children}</> : null,
+  PopoverContent: ({ children, "aria-label": label }: { children: React.ReactNode; "aria-label": string }) => <div role="dialog" aria-label={label}>{children}</div>,
+}));
 vi.mock("../actions", () => actions);
 vi.mock("@/features/clients/actions", () => actions);
 const notify = vi.hoisted(() => vi.fn());
@@ -140,5 +146,52 @@ describe("sending to the client", () => {
     await user.click(send());
     expect(await screen.findByText(`${item.candidate.full_name} tiene el mismo correo que una de las personas que revisan. Elige a otra persona o corrige el correo`)).toBeInTheDocument();
     expect(note).toHaveValue("Referencia directa");
+  });
+
+  it("lets the recruiter keep the candidate where they are", async () => {
+    const user = userEvent.setup();
+    const deepBoard = { ...board, stages: [
+      { id: "new", kind: "new" as const, name: "Entrada", count: 1 },
+      { id: "screen", kind: "screening" as const, name: "Revisión", count: 0 },
+      { id: "interview", kind: "custom" as const, name: "Entrevista", count: 0 },
+      { id: "eval", kind: "custom" as const, name: "Evaluación", count: 0 },
+      { id: "hire", kind: "placement" as const, name: "Contratación", count: 0 },
+    ] };
+    const deepItem = { ...item, stage_id: "screen" };
+    render(<SendDialog vacancyId="v" title="Logística" board={deepBoard} overview={{ items: [], client, sending_enabled: true }} items={[deepItem]} criteria={[]} marks={[]} agency="Altavista" recruiter="Daniela Ríos" onClose={onClose} onSent={onSent} />);
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    const advances = screen.getByRole("switch", { name: /Avanza solo cuando Laura apruebe/ });
+    expect(advances).toBeChecked();
+    expect(advances).toHaveAccessibleName(/Pasa a\s*Evaluación\s*\. Puedes deshacerlo\./);
+    await user.click(advances);
+    expect(advances).toHaveAccessibleName(/Tú decides cuándo moverlo\./);
+    await user.click(consent());
+    await user.click(send());
+    await waitFor(() => expect(onSent).toHaveBeenCalled());
+    expect(bodies()[0].auto_advance).toBe(false);
+  });
+
+  it("asks for the answer on a day of their own", async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    await user.click(screen.getByRole("button", { name: "Elegir fecha" }));
+    const calendar = await screen.findByRole("dialog", { name: "Elegir fecha" });
+    const day = (from: number) => { const date = new Date(); date.setDate(date.getDate() + from); return date; };
+    const cell = (date: Date) => calendar.querySelector<HTMLButtonElement>(`[data-day="${date.toLocaleDateString()}"], [data-day="${date.toISOString().slice(0, 10)}"] button`);
+    // Neither today nor before.
+    expect(cell(day(0)) === null || cell(day(0))!.disabled).toBe(true);
+    const tomorrow = cell(day(1))!;
+    expect(tomorrow).toBeEnabled();
+    await user.click(tomorrow);
+    expect(screen.queryByRole("dialog", { name: "Elegir fecha" })).toBeNull();
+    // It says the day, and opens again although it is already pressed.
+    await user.click(screen.getByRole("button", { name: new RegExp(` ${day(1).getDate()} de `), pressed: true }));
+    await user.click(await within(await screen.findByRole("dialog", { name: "Elegir fecha" })).findByRole("button", { pressed: true }).catch(() => cell(day(1))!));
+    await user.click(consent());
+    await user.click(send());
+    await waitFor(() => expect(onSent).toHaveBeenCalled());
+    expect(new Date(bodies()[0].due_at as string).toDateString()).toBe(day(1).toDateString());
+    expect(bodies()[0]).not.toHaveProperty("auto_advance");
   });
 });
