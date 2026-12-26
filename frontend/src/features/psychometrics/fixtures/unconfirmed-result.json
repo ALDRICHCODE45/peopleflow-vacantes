@@ -1,0 +1,577 @@
+{
+ "invitation_id": "e124ffac-468c-4822-a68f-4998bd3104e6",
+ "content_version": "psychometrics.content.v1",
+ "scoring_version": "psychometrics.scoring.v1",
+ "finished_at": "2026-12-26T14:43:18.870197Z",
+ "facets": [
+  {
+   "facet_id": "facet.n1",
+   "sum": 10,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.n2",
+   "sum": 17,
+   "band": "band.high"
+  },
+  {
+   "facet_id": "facet.n6",
+   "sum": 14,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.e1",
+   "sum": 8,
+   "band": "band.low"
+  },
+  {
+   "facet_id": "facet.e3",
+   "sum": 11,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.e5",
+   "sum": 10,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.o4",
+   "sum": 11,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.o5",
+   "sum": 8,
+   "band": "band.low"
+  },
+  {
+   "facet_id": "facet.a3",
+   "sum": 8,
+   "band": "band.low"
+  },
+  {
+   "facet_id": "facet.a4",
+   "sum": 12,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.c2",
+   "sum": 14,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.c3",
+   "sum": 8,
+   "band": "band.low"
+  },
+  {
+   "facet_id": "facet.c4",
+   "sum": 13,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.c5",
+   "sum": 13,
+   "band": "band.medium"
+  },
+  {
+   "facet_id": "facet.c6",
+   "sum": 13,
+   "band": "band.medium"
+  }
+ ],
+ "competencies": [
+  {
+   "competency_id": "comp.organizacion",
+   "facet_ids": [
+    "facet.c2",
+    "facet.c5"
+   ],
+   "oriented_sums": [
+    14,
+    13
+   ],
+   "oriented_sum": 27,
+   "facet_count": 2,
+   "index": "13.5",
+   "band": "band.medium"
+  },
+  {
+   "competency_id": "comp.compromisos",
+   "facet_ids": [
+    "facet.c3",
+    "facet.c4"
+   ],
+   "oriented_sums": [
+    8,
+    13
+   ],
+   "oriented_sum": 21,
+   "facet_count": 2,
+   "index": "10.5",
+   "band": "band.medium"
+  },
+  {
+   "competency_id": "comp.coordinacion",
+   "facet_ids": [
+    "facet.e3",
+    "facet.e1"
+   ],
+   "oriented_sums": [
+    11,
+    8
+   ],
+   "oriented_sum": 19,
+   "facet_count": 2,
+   "index": "9.5",
+   "band": "band.low"
+  },
+  {
+   "competency_id": "comp.colaboracion",
+   "facet_ids": [
+    "facet.a3",
+    "facet.a4"
+   ],
+   "oriented_sums": [
+    8,
+    12
+   ],
+   "oriented_sum": 20,
+   "facet_count": 2,
+   "index": "10.0",
+   "band": "band.medium"
+  },
+  {
+   "competency_id": "comp.exploracion",
+   "facet_ids": [
+    "facet.o4",
+    "facet.o5"
+   ],
+   "oriented_sums": [
+    11,
+    8
+   ],
+   "oriented_sum": 19,
+   "facet_count": 2,
+   "index": "9.5",
+   "band": "band.low"
+  },
+  {
+   "competency_id": "comp.deliberacion",
+   "facet_ids": [
+    "facet.c6",
+    "facet.e5"
+   ],
+   "oriented_sums": [
+    13,
+    14
+   ],
+   "oriented_sum": 27,
+   "facet_count": 2,
+   "index": "13.5",
+   "band": "band.medium"
+  },
+  {
+   "competency_id": "comp.presion",
+   "facet_ids": [
+    "facet.n1",
+    "facet.n2",
+    "facet.n6"
+   ],
+   "oriented_sums": [
+    14,
+    7,
+    10
+   ],
+   "oriented_sum": 31,
+   "facet_count": 3,
+   "index": "10.3",
+   "band": "band.medium"
+  }
+ ],
+ "interpretations": [
+  {
+   "id": "lib.organizacion.medium",
+   "competency_id": "comp.organizacion",
+   "band": "band.medium",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría combinar un plan básico con ajustes sobre la marcha.\nConviene precisar cuándo usa un método de seguimiento.",
+   "strengths_text": "Podría alternar entre estructura y flexibilidad.\nPuede aportar ejemplos de cómo reorganiza un día con cambios.",
+   "development_text": "Definir qué pendientes siempre deben quedar registrados.\nRevisar qué cambios hacen perder continuidad al plan.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  },
+  {
+   "id": "lib.compromisos.medium",
+   "competency_id": "comp.compromisos",
+   "band": "band.medium",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría sostener acuerdos de manera distinta según la tarea.\nConviene precisar qué facilita mantener el esfuerzo hasta entregar.",
+   "strengths_text": "Podría equilibrar el alcance acordado y los recursos disponibles.\nPuede aportar ejemplos de acuerdos que renegoció a tiempo.",
+   "development_text": "Distinguir un ajuste válido de una entrega que quedó pendiente.\nRegistrar los cambios de fecha y confirmar quién los acepta.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  },
+  {
+   "id": "lib.coordinacion.low",
+   "competency_id": "comp.coordinacion",
+   "band": "band.low",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría preferir contribuir sin tomar la dirección del grupo.\nConviene precisar cómo comunica una propuesta cuando hace falta.",
+   "strengths_text": "Podría dejar espacio para que otras personas conduzcan.\nPuede aportar ejemplos de contribuciones desde un rol de apoyo.",
+   "development_text": "Practicar una propuesta breve de rumbo y responsables.\nAcordar cuándo necesita tomar la iniciativa aunque no dirija siempre.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  },
+  {
+   "id": "lib.colaboracion.medium",
+   "competency_id": "comp.colaboracion",
+   "band": "band.medium",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría ofrecer apoyo según la carga y el contexto.\nConviene precisar cómo mantiene el acuerdo cuando hay diferencias.",
+   "strengths_text": "Podría equilibrar ayuda y responsabilidad propia.\nPuede aportar ejemplos de una diferencia que resolvió con otra persona.",
+   "development_text": "Definir qué apoyo puede ofrecer y en qué plazo.\nConfirmar acuerdos después de una conversación difícil.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  },
+  {
+   "id": "lib.exploracion.low",
+   "competency_id": "comp.exploracion",
+   "band": "band.low",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría preferir métodos conocidos y explicaciones concretas.\nConviene precisar cómo responde cuando un proceso necesita cambiar.",
+   "strengths_text": "Podría dar continuidad a procedimientos que ya funcionan.\nPuede aportar ejemplos de aplicación consistente de un método conocido.",
+   "development_text": "Probar cambios pequeños con un criterio de resultado.\nPedir ejemplos concretos para comprender una propuesta nueva.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  },
+  {
+   "id": "lib.deliberacion.medium",
+   "competency_id": "comp.deliberacion",
+   "band": "band.medium",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría ajustar cuánto revisa según la decisión.\nConviene precisar qué criterio usa para dejar de comprobar y actuar.",
+   "strengths_text": "Podría combinar revisión previa y aprendizaje al ejecutar.\nPuede aportar ejemplos de comprobaciones proporcionales a la tarea.",
+   "development_text": "Hacer explícito el criterio para decidir con información suficiente.\nRegistrar cuándo una comprobación adicional sí cambia la decisión.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  },
+  {
+   "id": "lib.presion.medium",
+   "competency_id": "comp.presion",
+   "band": "band.medium",
+   "intro_text": "Esto resume lo que la persona declaró; son posibilidades para explorar, no conductas comprobadas.",
+   "work_text": "Podría sostener el avance ante algunas exigencias y ajustar su respuesta en otras.\nConviene precisar qué acciones le sirven cuando aumenta la presión de una entrega.",
+   "strengths_text": "Podría combinar una pausa con acciones para seguir avanzando.\nPuede aportar ejemplos de ajustes ante un contratiempo.",
+   "development_text": "Identificar qué pasos de trabajo conviene priorizar cuando algo falla.\nAcordar cómo comunicar un bloqueo antes de comprometer la entrega.",
+   "hypothesis_text": "La relación con esta competencia es una hipótesis. Confírmala con ejemplos de trabajo."
+  }
+ ],
+ "quality": {
+  "tier": "tier.relevantes",
+  "partial": false,
+  "signals": [
+   {
+    "id": "signal.attention",
+    "severity": "strong",
+    "counts": {
+     "misses": 2,
+     "total": 3
+    }
+   },
+   {
+    "id": "signal.long_string",
+    "severity": "none",
+    "counts": {
+     "run": 1
+    }
+   },
+   {
+    "id": "signal.fast",
+    "severity": "strong",
+    "counts": {
+     "fast_count": 59,
+     "total": 60
+    }
+   },
+   {
+    "id": "signal.changes",
+    "severity": "none",
+    "counts": {
+     "clears": 0,
+     "reanswers": 0,
+     "total": 0,
+     "value_changes": 0
+    }
+   }
+  ]
+ },
+ "latest_comparison": {
+  "id": "22d6cf13-548b-4e32-a632-ab7b7e8d8c08",
+  "profile_version": null,
+  "created_at": "2026-12-26T14:43:18.870197Z",
+  "content_version": "psychometrics.content.v1",
+  "scoring_version": "psychometrics.scoring.v1",
+  "competencies": [
+   {
+    "competency_id": "comp.organizacion",
+    "facet_ids": [
+     "facet.c2",
+     "facet.c5"
+    ],
+    "oriented_sums": [
+     14,
+     13
+    ],
+    "oriented_sum": 27,
+    "facet_count": 2,
+    "index": "13.5",
+    "band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   },
+   {
+    "competency_id": "comp.compromisos",
+    "facet_ids": [
+     "facet.c3",
+     "facet.c4"
+    ],
+    "oriented_sums": [
+     8,
+     13
+    ],
+    "oriented_sum": 21,
+    "facet_count": 2,
+    "index": "10.5",
+    "band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   },
+   {
+    "competency_id": "comp.coordinacion",
+    "facet_ids": [
+     "facet.e3",
+     "facet.e1"
+    ],
+    "oriented_sums": [
+     11,
+     8
+    ],
+    "oriented_sum": 19,
+    "facet_count": 2,
+    "index": "9.5",
+    "band": "band.low",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   },
+   {
+    "competency_id": "comp.colaboracion",
+    "facet_ids": [
+     "facet.a3",
+     "facet.a4"
+    ],
+    "oriented_sums": [
+     8,
+     12
+    ],
+    "oriented_sum": 20,
+    "facet_count": 2,
+    "index": "10.0",
+    "band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   },
+   {
+    "competency_id": "comp.exploracion",
+    "facet_ids": [
+     "facet.o4",
+     "facet.o5"
+    ],
+    "oriented_sums": [
+     11,
+     8
+    ],
+    "oriented_sum": 19,
+    "facet_count": 2,
+    "index": "9.5",
+    "band": "band.low",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   },
+   {
+    "competency_id": "comp.deliberacion",
+    "facet_ids": [
+     "facet.c6",
+     "facet.e5"
+    ],
+    "oriented_sums": [
+     13,
+     14
+    ],
+    "oriented_sum": 27,
+    "facet_count": 2,
+    "index": "13.5",
+    "band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   },
+   {
+    "competency_id": "comp.presion",
+    "facet_ids": [
+     "facet.n1",
+     "facet.n2",
+     "facet.n6"
+    ],
+    "oriented_sums": [
+     14,
+     7,
+     10
+    ],
+    "oriented_sum": 31,
+    "facet_count": 3,
+    "index": "10.3",
+    "band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "direction": null,
+    "fit": null
+   }
+  ],
+  "focus_areas": [
+   {
+    "type": "focus.quality",
+    "competency_id": null,
+    "tier": "tier.relevantes",
+    "signal_ids": [
+     "signal.attention",
+     "signal.fast"
+    ],
+    "routed_competency_id": "comp.organizacion"
+   }
+  ],
+  "guide": [
+   {
+    "question_id": "q.colaboracion.medium.1",
+    "competency_id": "comp.colaboracion",
+    "text": "Describe una ocasión en que decidiste cuánto apoyo podías dar a otra persona. ¿Qué acordaron? ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Alcance del apoyo, responsabilidad propia y seguimiento.",
+    "observed_band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "medium",
+    "originating_focus_type": null,
+    "signal_ids": []
+   },
+   {
+    "question_id": "q.colaboracion.medium.2",
+    "competency_id": "comp.colaboracion",
+    "text": "Cuéntame de una diferencia que resolviste con alguien con quien debías seguir trabajando. ¿Qué hiciste después de conversar? ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Acuerdo concreto y continuidad de la colaboración.",
+    "observed_band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "medium",
+    "originating_focus_type": null,
+    "signal_ids": []
+   },
+   {
+    "question_id": "q.compromisos.medium.1",
+    "competency_id": "comp.compromisos",
+    "text": "Describe una ocasión en que tuviste que ajustar un compromiso sin dejar de entregar lo esencial. ¿Cómo lo acordaste? ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Distinción de alcance esencial, comunicación y resultado confirmado.",
+    "observed_band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "medium",
+    "originating_focus_type": null,
+    "signal_ids": []
+   },
+   {
+    "question_id": "q.compromisos.medium.2",
+    "competency_id": "comp.compromisos",
+    "text": "Cuéntame de una tarea que requirió más esfuerzo del que esperabas. ¿Qué hiciste para mantener o ajustar lo acordado? ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Revisión de recursos, decisiones propias y cierre del compromiso.",
+    "observed_band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "medium",
+    "originating_focus_type": null,
+    "signal_ids": []
+   },
+   {
+    "question_id": "q.coordinacion.low.1",
+    "competency_id": "comp.coordinacion",
+    "text": "Háblame de un proyecto en que otra persona llevaba la coordinación. ¿Cómo hiciste llegar tus propuestas? ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Contribución propia, canal de comunicación y efecto en la tarea compartida.",
+    "observed_band": "band.low",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "low",
+    "originating_focus_type": null,
+    "signal_ids": []
+   },
+   {
+    "question_id": "q.coordinacion.low.2",
+    "competency_id": "comp.coordinacion",
+    "text": "Cuéntame de una ocasión en que hizo falta proponer un siguiente paso y nadie lo había hecho. ¿Qué hiciste? ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Iniciativa concreta o solicitud de apoyo, acuerdo del paso y resultado.",
+    "observed_band": "band.low",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "low",
+    "originating_focus_type": null,
+    "signal_ids": []
+   },
+   {
+    "question_id": "q.organizacion.quality.1",
+    "competency_id": "comp.organizacion",
+    "text": "Al responder esta evaluación, ¿hubo alguna frase que tuvieras que releer? Cuéntame además de una ocasión en que revisaste cómo organizabas tus pendientes. ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Contexto de lectura sin exigir explicación privada y ejemplo verificable de organización.",
+    "observed_band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "quality",
+    "originating_focus_type": "focus.quality",
+    "signal_ids": [
+     "signal.attention",
+     "signal.fast"
+    ]
+   },
+   {
+    "question_id": "q.organizacion.quality.2",
+    "competency_id": "comp.organizacion",
+    "text": "¿Cómo elegiste tus respuestas sobre seguimiento de tareas en esta evaluación? Cuéntame de una entrega que ayude a entenderlas. ¿Cuál era la situación y qué necesitabas lograr? ¿Qué hiciste tú, qué resultado hubo y qué aprendiste?",
+    "good_answer_checklist": "Proceso explicado con sus propias palabras y acciones concretas de seguimiento.",
+    "observed_band": "band.medium",
+    "desired_band": null,
+    "importance": null,
+    "fit": null,
+    "selector": "quality",
+    "originating_focus_type": "focus.quality",
+    "signal_ids": [
+     "signal.attention",
+     "signal.fast"
+    ]
+   }
+  ]
+ },
+ "comparisons": [
+  {
+   "id": "22d6cf13-548b-4e32-a632-ab7b7e8d8c08",
+   "profile_version": null
+  }
+ ]
+}
