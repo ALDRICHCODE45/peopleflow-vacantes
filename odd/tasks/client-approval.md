@@ -44,7 +44,7 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T7a | S1,S5 | parent, after T4 | emails to the client: invitation, up to two reminders, new link, reply; stop reminders; purge of old links and sessions (risk 2)
 - [x] T7b | S2a,S2b,S5 | worker + parent, after T8 | notices to the recruiter: one for the whole group once it is final, and one per question (risk 3)
 - [x] T8 | S1,S2a | after T3 | effective answer: system actor, history, undo (risk 1, 3, 4)
-- [ ] T11 | S12 | worker + parent | nobody reviews themselves (risk 2)
+- [x] T11 | S12 | worker + parent | nobody reviews themselves
 - [x] T10 | S8,S11 | parent | actions at the foot of every side panel, better empty panels, the phone foot
 - [x] T9 | S7,S8,S10 | worker + parent | the «Clientes» screen again, with the look of Base de talento
 
@@ -91,3 +91,5 @@ L31 — S11 in the panel of a candidate on the board: «Descartar» and «Mover 
 L32 — S11 in twelve more panels (documents: link and versions; audit; metrics detail; talent visibility; company logo and location; manual intake; vacancy team: history and snapshot; substates; candidate edit), changed by a worker and corrected by the parent: the live notice of «Cambios sin guardar», an empty foot in the metrics detail, long labels at 320 px, and a result line hidden behind the buttons in panels narrower than 448 px (now it goes above them). Filter panels, the inbox and the site editor keep their own foot. Not opened in a browser for lack of data in the demo: documents, metrics detail, vacancy team and substates.
 L33 — User, 2026-12-26, verbatim, on the foot of the panels and the panel of a candidate: «Si, me gusta hamno, justo asi.»
 L34 — User, 2026-12-26, verbatim: «La persona que agrego para que revise candidatos puede ser con un correo que ya esta registrado en el sistema como candidato??», then, to the proposal in S12, «Bien.. pero no tengo otro correo, puede ser una variante de ese correo??»
+L35 — T11 built by a worker; the parent simplified its query (the address the company sees, the account's and the corrected one, against `email_normalized` of the chosen contacts) and ran the send tests again. The original address of a candidate added by hand is not kept once somebody edits it, so only the current one counts there.
+L36 — Found by the user while preparing the walk in staging: adding a candidate by hand with a postal code said HTTP 502 although it created them, and that candidate hid the whole board. The frontend refused any location with a postal code; the contract (`backend/docs/board-filter-data.md`) sends it for manual and corrected candidates. Fixed in #109. The demo had no geo catalog, so nobody had filled that field.

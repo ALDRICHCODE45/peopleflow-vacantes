@@ -197,6 +197,7 @@ export function recipientsText(item: Submission): string {
 export const REJECTED_TEXT: Readonly<Record<string, string>> = {
   not_found: "ya no está en esta vacante", discarded: "fue descartado", submission_open: "ya lo tiene este cliente", stage_skip: "no puede saltarse una etapa",
   placement: "no puede pasar a contratación con un envío", invalid_stage: "no puede pasar a esa etapa", checklist_changed: "tiene una lista de requisitos que cambió mientras preparabas el envío",
+  own_contact: "tiene el mismo correo que una de las personas que revisan. Elige a otra persona o corrige el correo",
 };
 
 export const today = (now = new Date()) => calendarDay(now, Intl.DateTimeFormat().resolvedOptions().timeZone);

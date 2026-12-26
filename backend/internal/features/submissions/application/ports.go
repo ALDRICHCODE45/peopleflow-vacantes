@@ -50,6 +50,7 @@ const (
 	ReasonPlacement      = "placement"
 	ReasonInvalidStage   = "invalid_stage"
 	ReasonChecklistItem  = "checklist_changed"
+	ReasonOwnContact     = "own_contact"
 	StatusSent           = "sent"
 	StatusWithdrawn      = "withdrawn"
 	AuthorRecruiter      = "recruiter"

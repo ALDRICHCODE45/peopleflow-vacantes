@@ -431,7 +431,8 @@ from the recruiter, because they learned them by talking to the person and no re
 ```
 
 Reasons in `send_validation_failed` (`data.items: [{participation_id, reason}]`, every failing candidate at once): `not_found`,
-`discarded`, `submission_open` (already with this client), `stage_skip`, `placement`, `invalid_stage`, `checklist_changed`.
+`discarded`, `submission_open` (already with this client), `stage_skip`, `placement`, `invalid_stage`, `checklist_changed`,
+`own_contact` (an active chosen contact has the same address as this candidate; S12).
 
 `POST …/submissions` is idempotent on `batch_id` (client-generated, carried in the body;
 `409 batch_exists` if the id was used with other content, or anywhere else). `client_batches.content_hash` tells a retry from a reuse.
