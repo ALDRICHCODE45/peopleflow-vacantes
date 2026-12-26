@@ -19,6 +19,14 @@ const source = (file: string) => readFileSync(file, "utf8");
 const files = productionFiles(SRC);
 
 describe("single application-facing request path", () => {
+  it("builds no redirect of a route handler from the address of the request", () => {
+    // Behind the hosting that address is the server's own («https://localhost:3000»): it sent every candidate with an evaluation
+    // link nowhere, and no test saw it. A relative Location is resolved by the browser. The middleware is another matter: Next
+    // turns its redirects into relative ones.
+    const guilty = files.filter(file => /\/route\.tsx?$/.test(file) && /redirect\([^;]*new URL\([^;]*\b_?req(uest)?\.(url|nextUrl)/.test(source(file)));
+    expect(guilty.map(rel)).toEqual([]);
+  });
+
   it("calls fetch only inside guarded transports and fixed same-origin upload/bootstrap adapters", () => {
     const fetchCallers = files.filter((file) => /\bfetch\(/.test(source(file)));
     expect(fetchCallers.map(rel).sort()).toEqual([
