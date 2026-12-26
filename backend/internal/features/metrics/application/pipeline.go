@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 	"github.com/google/uuid"
 )
 
@@ -17,7 +18,7 @@ import (
 const (
 	// StalledThreshold is DV1: 7 business days in the stage, every stage
 	// except placement.
-	StalledThreshold = 7
+	StalledThreshold = businessdays.StalledThreshold
 	// TopVacancies bounds pipeline.top_vacancies.
 	TopVacancies = 5
 	// InProcessQuery is the candidates filter that reproduces a top

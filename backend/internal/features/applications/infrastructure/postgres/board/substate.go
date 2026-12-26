@@ -62,6 +62,7 @@ func (s *Store) SetSubstate(ctx context.Context, company, actor, id, pid uuid.UU
 	if err != nil {
 		return app.Moved{}, err
 	}
+	s.setStay(&item, p)
 	if err = app.CheckIfMatch(item.ETag, tag, present); err != nil {
 		return app.Moved{}, err
 	}

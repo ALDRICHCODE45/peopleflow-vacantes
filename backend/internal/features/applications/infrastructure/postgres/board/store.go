@@ -17,6 +17,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/candidateview"
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,11 +33,15 @@ type Store struct {
 	storage    Storage
 	decode     app.JSONDecoder
 	stageEntry intake.StageEntryHook
+	calendar   businessdays.Calendar
 }
 
 func NewStore(pool *pgxpool.Pool, audit auditport.AuditEventRepository, vacancy app.VacancyContext, storage Storage, decode app.JSONDecoder) *Store {
 	return &Store{pool: pool, audit: audit, vacancy: vacancy, storage: storage, decode: decode}
 }
+
+// WithCalendar makes the board say how long each candidate has been in their stage. Without it nobody is stalled.
+func (s *Store) WithCalendar(c businessdays.Calendar) *Store { s.calendar = c; return s }
 
 // WithStageEntryHook is optional; nil retains the original no-op behavior.
 func (s *Store) WithStageEntryHook(h intake.StageEntryHook) *Store { s.stageEntry = h; return s }
@@ -152,7 +157,8 @@ func itemProjectionSQL(effective bool) string {
  CASE WHEN p.company_candidate_id IS NULL THEN 'organic' ELSE 'manual' END, ad.id,ad.full_name,
  COALESCE((SELECT jsonb_agg(key ORDER BY key) FROM jsonb_object_keys(COALESCE(o.corrections,'{}'::jsonb)) key),'[]'::jsonb),
  CASE WHEN corrected.id IS NULL THEN 'candidate' ELSE 'company' END,
- p.carried_from_participation_id
+ p.carried_from_participation_id,
+ COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at)
  FROM process_participations p
  JOIN vacancy_processes vp ON vp.id=p.process_id
  LEFT JOIN users u ON u.id=p.candidate_id
@@ -176,7 +182,7 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 	var profile, questions, answers, corrections []byte
 	var addedID *uuid.UUID
 	var addedName *string
-	err := row.Scan(&i.ID, &i.StageID, &version, &i.Candidate.ID, &i.Candidate.FullName, &i.AppliedAt, &i.Source, &i.CV.ID, &i.CV.Name, &i.MovedAt, &previous, &group, &code, &discardedAt, &i.SubstateID, &profile, &questions, &answers, &i.Candidate.Kind, &addedID, &addedName, &corrections, &i.CV.Source, &i.CarriedFromParticipationID)
+	err := row.Scan(&i.ID, &i.StageID, &version, &i.Candidate.ID, &i.Candidate.FullName, &i.AppliedAt, &i.Source, &i.CV.ID, &i.CV.Name, &i.MovedAt, &previous, &group, &code, &discardedAt, &i.SubstateID, &profile, &questions, &answers, &i.Candidate.Kind, &addedID, &addedName, &corrections, &i.CV.Source, &i.CarriedFromParticipationID, &i.EnteredStageAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, 0, app.ErrNotFound
 	}
@@ -231,6 +237,13 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 	i.MovedAt = i.MovedAt.UTC()
 	return i, version, nil
 }
+
+// setStay says how long an active candidate has been in their stage.
+func (s *Store) setStay(item *app.Item, p app.Pipeline) {
+	if s.calendar != nil && item.Discard == nil {
+		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(item.EnteredStageAt, time.Now(), item.StageID == placement(p))
+	}
+}
 func placement(p app.Pipeline) string {
 	for _, stage := range p.Stages {
 		if stage.Kind == "placement" {
@@ -282,6 +295,7 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 		if err := setRecoveryStage(&item, p); err != nil {
 			return out, err
 		}
+		s.setStay(&item, p)
 		out.Participations = append(out.Participations, item)
 	}
 	if err = rows.Err(); err != nil {
@@ -463,6 +477,7 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	if err != nil {
 		return app.Detail{}, err
 	}
+	s.setStay(&item, p)
 	if err := setRecoveryStage(&item, p); err != nil {
 		return app.Detail{}, err
 	}

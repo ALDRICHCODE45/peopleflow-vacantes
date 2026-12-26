@@ -3,32 +3,13 @@ package application
 import (
 	"math"
 	"slices"
-	"time"
 
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 	"github.com/google/uuid"
 )
 
-// Calendar is the business-day rule of delivery fulfillment (§2.0), injected
-// by the composition root so this feature owns no copy of the holiday set.
-type Calendar func(time.Time) bool
-
-// Between counts business dates in (from, to]: the earlier date is excluded
-// and the later one included, as delivery fulfillment counts them. A reversed
-// range is 0.
-func (c Calendar) Between(from, to time.Time) int {
-	days := 0
-	for d := from.AddDate(0, 0, 1); !d.After(to); d = d.AddDate(0, 0, 1) {
-		if c(d) {
-			days++
-		}
-	}
-	return days
-}
-
-// BetweenInstants counts business days between the local dates of two instants.
-func (c Calendar) BetweenInstants(from, to time.Time) int {
-	return c.Between(civilOf(from), civilOf(to))
-}
+// Calendar is the business-day rule of delivery fulfillment (§2.0), shared with the board and the inbox.
+type Calendar = businessdays.Calendar
 
 // Rate always travels as an object; Value is null when the denominator is 0 (F4).
 type Rate struct {
