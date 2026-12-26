@@ -1,14 +1,11 @@
 import { z } from "zod";
+import type { Contact, Failure, Result } from "@/features/clients/model";
+
+export type { Contact, Failure, Result };
 
 /** Shapes of `docs/contracts/client-approval-v1.md` §5: the recruiter's side of sending candidates to a client. */
 const id = z.string().uuid();
 const instant = z.string().datetime({ offset: true });
-
-export const contactSchema = z.object({
-  id, full_name: z.string(), email: z.string(), phone: z.string().nullable(), can_decide: z.boolean(), disabled_at: z.string().nullable(),
-});
-export type Contact = z.infer<typeof contactSchema>;
-export const contactListSchema = z.object({ items: z.array(contactSchema) });
 
 /** What the answer did when its ten minutes were over; null until then. */
 const outcomeSchema = z.object({ moved: z.boolean(), reason: z.string().optional(), from_stage_id: id.optional(), to_stage_id: id.optional() });
@@ -51,20 +48,6 @@ export const sendBodySchema = z.object({
   }).strict()).min(1).max(50),
 }).strict();
 export type SendBody = z.infer<typeof sendBodySchema>;
-
-export const contactBodySchema = z.object({ full_name: z.string().trim().min(1), email: z.string().trim().min(3), can_decide: z.boolean() }).strict();
-export type ContactBody = z.infer<typeof contactBodySchema>;
-
-export const envelopeSchema = z.object({
-  code: z.string(), fields: z.array(z.object({ field: z.string(), code: z.string() })).optional(),
-  data: z.object({ items: z.array(z.object({ participation_id: id, reason: z.string() })).optional() }).optional(),
-});
-export type Failure = {
-  ok: false; code: string; fields?: { field: string; code: string }[]; rejected?: { participation_id: string; reason: string }[];
-  /** For the technical line of an error, never for a decision. */
-  reference: { status?: number; code?: string };
-};
-export type Result<T> = { ok: true; data: T } | Failure;
 
 export const REASON_TEXT: Readonly<Record<string, string>> = {
   lacks_experience: "Le falta experiencia", wrong_profile: "El perfil no es lo que busca", location_availability: "Por ubicación o disponibilidad",

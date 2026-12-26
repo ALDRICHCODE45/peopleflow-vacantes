@@ -35,6 +35,8 @@ describe("single application-facing request path", () => {
       // Client portal: the browser's fixed same-origin routes under /portal, and their server-only relay to the configured origin.
       "features/client-portal/api.ts",
       "features/client-portal/relay.ts",
+      // Bodyless DELETE 204 (remove a client's contact), server-only to the configured origin.
+      "features/clients/client.ts",
       "features/company-metrics/detail/export-button.tsx",
       "features/company-metrics/export-client.ts",
       "features/company-site/api/file-client.ts",
@@ -329,7 +331,7 @@ describe("single application-facing request path", () => {
       "features/candidate-cvs/client.ts",
       "features/candidate/profile-client.ts",
       "features/client-portal/server.ts",
-      "features/client-submissions/client.ts",
+      "features/clients/call.ts",
       "features/company-metrics/client.ts",
       "features/company-site/api/client.ts",
       "features/company-site/public/read.ts",
@@ -388,7 +390,7 @@ describe("single application-facing request path", () => {
       "features/candidate-cvs/client.ts",
       "features/candidate/profile-client.ts",
       "features/client-portal/server.ts",
-      "features/client-submissions/client.ts",
+      "features/clients/call.ts",
       "features/company-metrics/client.ts",
       "features/company-site/api/client.ts",
       "features/company-site/public/read.ts",

@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardFixture } from "@/features/pipeline-movement/board-fixture";
 import type { Contact, SendBody } from "../model";
 
-const actions = vi.hoisted(() => ({ loadContactsAction: vi.fn(), loadPreviewAction: vi.fn(), createContactAction: vi.fn(), sendBatchAction: vi.fn() }));
+const actions = vi.hoisted(() => ({ loadContactsAction: vi.fn(), loadPreviewAction: vi.fn(), createContactAction: vi.fn(), editContactAction: vi.fn(), sendBatchAction: vi.fn() }));
 vi.mock("../actions", () => actions);
+vi.mock("@/features/clients/actions", () => actions);
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: notify }));
 
@@ -58,6 +59,18 @@ describe("sending to the client", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("si ya había llegado, no se manda dos veces");
     expect(onSent).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(onSent).toHaveBeenCalledTimes(1));
+    expect(bodies()[1]).toEqual(bodies()[0]);
+  });
+
+  it("can be sent again when this device lost its connection halfway", async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    await user.click(consent());
+    actions.sendBatchAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await user.click(send());
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(onSent).toHaveBeenCalledTimes(1));
     expect(bodies()[1]).toEqual(bodies()[0]);
   });

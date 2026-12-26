@@ -68,6 +68,7 @@ const PRINCIPAL_ITEMS = [
 ] as const;
 const ORGANIZATION_ITEMS = [
   "Equipo",
+  "Clientes",
   "Sitio de empleo",
   "Configuración",
 ] as const;
@@ -78,6 +79,7 @@ const RESOLVED_DESTINATIONS = {
   Vacantes: "/empresa/vacantes",
   "Base de talento": "/empresa/talento",
   Equipo: "/empresa/equipo",
+  Clientes: "/empresa/clientes",
   "Sitio de empleo": "/empresa/sitio",
   "Configuración": "/empresa/configuracion",
 } as const;
@@ -463,7 +465,7 @@ describe("company dashboard sidebar create action", () => {
 
   it("keeps only real links alongside the native creation form", () => {
     renderSidebar();
-    expect(document.querySelectorAll("[data-slot='sidebar-content'] a")).toHaveLength(6);
+    expect(document.querySelectorAll("[data-slot='sidebar-content'] a")).toHaveLength(7);
     expect(document.querySelectorAll("[data-slot='sidebar-content'] button")).toHaveLength(1);
     expect(document.querySelectorAll("a[href='#']")).toHaveLength(0);
 
@@ -825,8 +827,8 @@ describe("company dashboard sidebar while the session resolves", () => {
     await act(async () => { renderFramed(); });
     expect(navLinks()).toEqual([]);
     expect(screen.queryByRole("button", { name: "Nueva vacante" })).toBeNull();
-    // Nueva vacante + three principal rows, and the owner's five organization rows (the longest list).
-    expect(skeletonRows()).toHaveLength(9);
+    // Nueva vacante + three principal rows, and the owner's six organization rows (the longest list).
+    expect(skeletonRows()).toHaveLength(10);
     expect(document.querySelector("[data-pf-nav-skeleton]")).toHaveAttribute("aria-hidden", "true");
     expect(document.querySelector("[data-sidebar=content]")).toHaveAttribute("aria-busy", "true");
     expect(document.querySelector("[data-pf-nav-user-skeleton]")).not.toBeNull();
@@ -841,7 +843,7 @@ describe("company dashboard sidebar while the session resolves", () => {
     await act(async () => { resolve({ ...realCompany, role: "owner", canViewTalentBase: true, canViewMetrics: true }); });
     expect(skeletonRows()).toHaveLength(0);
     expect(document.querySelector("[data-sidebar=content]")).not.toHaveAttribute("aria-busy");
-    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Sitio de empleo", "Configuración", "Métricas", "Auditoría"]);
+    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración", "Métricas", "Auditoría"]);
     expect(screen.getByRole("button", { name: /Ana Pérez/ })).toHaveTextContent("Empresa Real");
   });
 
@@ -849,13 +851,13 @@ describe("company dashboard sidebar while the session resolves", () => {
     companyMock.mockResolvedValue({ ...realCompany, role: "recruiter", canViewTalentBase: true, canViewMetrics: false });
     await act(async () => { renderFramed(); });
     expect(skeletonRows()).toHaveLength(0);
-    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Sitio de empleo", "Configuración"]);
+    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración"]);
   });
 
   it("falls back to the navigation it can show when the membership read fails, instead of waiting forever", async () => {
     companyMock.mockResolvedValue({ kind: "server_error", reference: {} });
     await act(async () => { renderFramed(); });
     expect(skeletonRows()).toHaveLength(0);
-    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Sitio de empleo", "Configuración"]);
+    expect(navLinks()).toEqual(["Dashboard", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración"]);
   });
 });

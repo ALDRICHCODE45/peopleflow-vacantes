@@ -250,7 +250,9 @@ func (q *Queries) InsertClientContact(ctx context.Context, arg InsertClientConta
 }
 
 const listClientContacts = `-- name: ListClientContacts :many
-SELECT id, client_id, full_name, email, phone, can_decide, disabled_at, created_at
+SELECT id, client_id, full_name, email, phone, can_decide, disabled_at, created_at,
+    EXISTS (SELECT 1 FROM email_suppressions s WHERE s.address = email_normalized)::boolean AS email_bounced,
+    (reminder_unsubscribed_at IS NOT NULL)::boolean AS reminders_off
 FROM client_contacts
 WHERE client_id = $1 AND company_id = $2
 ORDER BY created_at, id
@@ -262,17 +264,19 @@ type ListClientContactsParams struct {
 }
 
 type ListClientContactsRow struct {
-	ID         uuid.UUID          `json:"id"`
-	ClientID   uuid.UUID          `json:"client_id"`
-	FullName   string             `json:"full_name"`
-	Email      string             `json:"email"`
-	Phone      pgtype.Text        `json:"phone"`
-	CanDecide  bool               `json:"can_decide"`
-	DisabledAt pgtype.Timestamptz `json:"disabled_at"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ID           uuid.UUID          `json:"id"`
+	ClientID     uuid.UUID          `json:"client_id"`
+	FullName     string             `json:"full_name"`
+	Email        string             `json:"email"`
+	Phone        pgtype.Text        `json:"phone"`
+	CanDecide    bool               `json:"can_decide"`
+	DisabledAt   pgtype.Timestamptz `json:"disabled_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	EmailBounced bool               `json:"email_bounced"`
+	RemindersOff bool               `json:"reminders_off"`
 }
 
-// Lists contacts of a client, ordered by creation time.
+// Lists contacts of a client, ordered by creation time, and what the agency should know before writing to them.
 func (q *Queries) ListClientContacts(ctx context.Context, arg ListClientContactsParams) ([]ListClientContactsRow, error) {
 	rows, err := q.db.Query(ctx, listClientContacts, arg.ClientID, arg.CompanyID)
 	if err != nil {
@@ -291,6 +295,8 @@ func (q *Queries) ListClientContacts(ctx context.Context, arg ListClientContacts
 			&i.CanDecide,
 			&i.DisabledAt,
 			&i.CreatedAt,
+			&i.EmailBounced,
+			&i.RemindersOff,
 		); err != nil {
 			return nil, err
 		}

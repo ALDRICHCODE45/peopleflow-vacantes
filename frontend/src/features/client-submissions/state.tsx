@@ -6,6 +6,7 @@ import { givenName } from "@/features/client-portal/model";
 import { loadOverviewAction, undoAdvanceAction } from "./actions";
 import { latestByCandidate } from "./compose";
 import type { Overview, Submission } from "./model";
+import { reach } from "@/features/clients/reach";
 
 const REFRESH_MS = 60_000;
 /** The step that carries out an answer runs every 5 s; asking a little later finds it done. */
@@ -27,7 +28,7 @@ function useSubmissionsState(vacancyId: string) {
     if (reading.current) return;
     reading.current = true;
     try {
-      const result = await loadOverviewAction(vacancyId);
+      const result = await reach(loadOverviewAction(vacancyId));
       if (!live.current) return;
       // A failed refresh keeps what is on screen: an older answer is better than an empty board.
       if (result.ok) setOverview(result.data);
@@ -54,7 +55,7 @@ function useSubmissionsState(vacancyId: string) {
   const adopt = useCallback((next: Submission) => setOverview(old => old && { ...old, items: old.items.map(item => item.id === next.id ? next : item) }), []);
   const undo = async (submission: Submission) => {
     setUndoing(submission.id);
-    const result = await undoAdvanceAction(vacancyId, submission.id);
+    const result = await reach(undoAdvanceAction(vacancyId, submission.id));
     if (!live.current) return;
     setUndoing(null);
     const name = givenName(submission.candidate_name);

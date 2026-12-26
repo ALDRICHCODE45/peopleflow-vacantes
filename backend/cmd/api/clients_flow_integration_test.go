@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
@@ -57,8 +58,19 @@ func TestClientsFlow_ThroughTheRealRouter(t *testing.T) {
 	}
 	draftFlowAssertCatalogError(t, h.do(t, "PUT", "/v2/me/company/clients/"+uuid.NewString()+"/contacts/"+contact["id"].(string), `{"full_name":"Otra","phone":null,"can_decide":false}`, recruiter, json), 404, "not_found")
 
-	after := h.do(t, "GET", contacts, "", recruiter, nil)
-	shAssertBody(t, after, 200, map[string]any{"items": []any{contact}})
+	// The list also says what happened with their emails.
+	contact["email_bounced"], contact["reminders_off"] = false, false
+	shAssertBody(t, h.do(t, "GET", contacts, "", recruiter, nil), 200, map[string]any{"items": []any{contact}})
+	t.Cleanup(func() {
+		_, _ = h.pool.Exec(context.Background(), `DELETE FROM email_suppressions WHERE address='laura@cerroalto.example'`)
+	})
+	for _, happened := range []string{`INSERT INTO email_suppressions(address,reason) VALUES('laura@cerroalto.example','bounce')`, `UPDATE client_contacts SET reminder_unsubscribed_at=now() WHERE id='` + contact["id"].(string) + `'`} {
+		if _, err := h.pool.Exec(t.Context(), happened); err != nil {
+			t.Fatal(err)
+		}
+	}
+	contact["email_bounced"], contact["reminders_off"] = true, true
+	shAssertBody(t, h.do(t, "GET", contacts, "", recruiter, nil), 200, map[string]any{"items": []any{contact}})
 	if gone := h.do(t, "DELETE", one, "", recruiter, nil); gone.status != http.StatusNoContent {
 		t.Fatalf("disable %d %s", gone.status, gone.body)
 	}

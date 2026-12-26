@@ -427,7 +427,7 @@ type Querier interface {
 	ListCandidateNotificationJobs(ctx context.Context, arg ListCandidateNotificationJobsParams) ([]ListCandidateNotificationJobsRow, error)
 	// The credits each replacement of the chain took, oldest hire first.
 	ListChainReplacedCredits(ctx context.Context, arg ListChainReplacedCreditsParams) ([]VacancyReplacementCredit, error)
-	// Lists contacts of a client, ordered by creation time.
+	// Lists contacts of a client, ordered by creation time, and what the agency should know before writing to them.
 	ListClientContacts(ctx context.Context, arg ListClientContactsParams) ([]ListClientContactsRow, error)
 	// Everybody who may still be reminded; the days are the caller's rule.
 	ListClientReminders(ctx context.Context) ([]ListClientRemindersRow, error)

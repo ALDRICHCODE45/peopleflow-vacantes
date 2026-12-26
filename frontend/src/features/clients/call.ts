@@ -1,0 +1,26 @@
+import "server-only";
+import type { z } from "zod";
+import { requestJson } from "@/lib/api/server";
+import { envelopeSchema, type Failure, type Result } from "./model";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const areIds = (ids: readonly string[]) => ids.every(id => UUID.test(id));
+export const invalid: Failure = { ok: false, code: "invalid_request", reference: {} };
+
+type Write = { method?: "POST" | "PUT"; body?: object; status: number; timeoutMs?: number };
+
+/** One request to the company's own routes: a read, or a write when it says which status means done. */
+export async function call<T>(token: string, path: string, ids: string[], schema: z.ZodType<T, z.ZodTypeDef, unknown>, write?: Write): Promise<Result<T>> {
+  if (!token.trim()) return { ok: false, code: "unauthenticated", reference: {} };
+  if (!areIds(ids)) return invalid;
+  const { serverEnv } = await import("@/lib/env/server");
+  const result = await requestJson(new URL(`/v2/me/company/${path}`, serverEnv.apiBaseUrl).toString(), {
+    method: write ? write.method ?? "POST" : "GET", headers: { authorization: `Bearer ${token.trim()}` }, ...(write?.body ? { body: write.body } : {}), expectedStatus: write?.status ?? 200,
+    redirect: "error", timeoutMs: write?.timeoutMs ?? serverEnv.apiTimeoutMs, maxErrorBodyBytes: 16384, decoder: value => schema.parse(value), errorDecoder: value => envelopeSchema.parse(value),
+  });
+  if (result.ok) return { ok: true, data: result.data };
+  const status = "status" in result.error ? result.error.status : undefined;
+  const { code, fields, data } = result.envelope ?? {};
+  // Without an answer nobody knows whether a write arrived.
+  return { ok: false, code: status === undefined || status >= 500 ? "uncertain" : code ?? "unrecognized", fields, rejected: data?.items, reference: { status, code } };
+}

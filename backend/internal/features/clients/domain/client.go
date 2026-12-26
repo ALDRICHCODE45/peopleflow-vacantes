@@ -27,6 +27,13 @@ type Contact struct {
 	CanDecide  bool
 	DisabledAt *time.Time
 	CreatedAt  time.Time
+	// Delivery is only read with the list.
+	Delivery *Delivery
+}
+
+// Delivery is what happened with the emails to a contact.
+type Delivery struct {
+	Bounced, RemindersOff bool
 }
 
 type CreateContactInput struct {

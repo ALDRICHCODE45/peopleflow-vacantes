@@ -62,6 +62,9 @@ type contactItem struct {
 	CanDecide  bool    `json:"can_decide"`
 	DisabledAt *string `json:"disabled_at"`
 	CreatedAt  string  `json:"created_at"`
+	// Only in the list.
+	EmailBounced *bool `json:"email_bounced,omitempty"`
+	RemindersOff *bool `json:"reminders_off,omitempty"`
 }
 
 type contactList struct {
@@ -305,6 +308,9 @@ func toContactItem(c domain.Contact) contactItem {
 	if c.DisabledAt != nil {
 		s := c.DisabledAt.Format("2006-01-02T15:04:05Z07:00")
 		item.DisabledAt = &s
+	}
+	if c.Delivery != nil {
+		item.EmailBounced, item.RemindersOff = &c.Delivery.Bounced, &c.Delivery.RemindersOff
 	}
 	return item
 }

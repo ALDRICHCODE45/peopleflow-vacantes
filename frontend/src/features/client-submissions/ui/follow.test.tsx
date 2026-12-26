@@ -89,7 +89,7 @@ describe("the story with the client", () => {
     const steps = within(screen.getByRole("list")).getAllByRole("listitem").map(step => step.textContent);
     expect(steps.map(step => step?.match(/lo envió|pregunta|Le interesa/)?.[0])).toEqual(["lo envió", "pregunta", "Le interesa"]);
     expect(steps[2]).toMatch(/Puede entrevistar: jue 7 ene\..*Por la mañana/);
-    actions.sendMessageAction.mockResolvedValueOnce({ ok: false, code: "uncertain", reference: {} });
+    actions.sendMessageAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const field = screen.getByRole("textbox", { name: "Escríbele a Laura" });
     await user.type(field, "Sí, puede");
     await user.click(screen.getByRole("button", { name: "Enviar" }));
