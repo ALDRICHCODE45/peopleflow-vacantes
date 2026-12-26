@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,10 +20,14 @@ type Wrong = { name?: string; email?: string; phone?: string; all?: string };
  * One person of a client: new, or `contact` to correct them. Not a <form>: it also lives inside the dialog of the send,
  * where Enter must only add the person.
  */
-export function ContactForm({ client, contact, intro, withPhone, autoFocus, error, onCancel, onSaved, onGone }: {
+export function ContactForm({ client, contact, intro, withPhone, roomy, autoFocus, error, onDirty, onCancel, onSaved, onGone }: {
   client: { id: string; name: string }; contact?: Contact;
   /** Says what the person is for, when there is nobody yet. */
-  intro?: boolean; withPhone?: boolean; autoFocus?: boolean; error?: string;
+  intro?: boolean; withPhone?: boolean;
+  /** On a surface of its own: no box around it, one field per line. */
+  roomy?: boolean; autoFocus?: boolean; error?: string;
+  /** Whether there is something written that closing would lose. */
+  onDirty?: (dirty: boolean) => void;
   onCancel?: () => void; onSaved: (contact: Contact) => void;
   /** Somebody else removed them meanwhile. */
   onGone?: () => void;
@@ -37,6 +42,8 @@ export function ContactForm({ client, contact, intro, withPhone, autoFocus, erro
   const nameField = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const phoneField = useRef<HTMLInputElement>(null);
+  const dirty = name !== (contact?.full_name ?? "") || email !== "" || phone !== (contact?.phone ?? "") || decides !== (contact?.can_decide ?? true);
+  useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
   useEffect(() => { if (autoFocus) nameField.current?.focus(); }, [autoFocus]);
 
   async function save() {
@@ -59,13 +66,13 @@ export function ContactForm({ client, contact, intro, withPhone, autoFocus, erro
 
   const text = (part: "name" | "email" | "phone", label: string, value: string, set: (value: string) => void, props: ComponentProps<typeof Input>) =>
     <Field data-invalid={Boolean(wrong[part])}><FieldLabel htmlFor={`${id}-${part}`}>{label}</FieldLabel>
-      <Input id={`${id}-${part}`} className="h-10 bg-card" autoComplete="off" value={value} aria-invalid={Boolean(wrong[part])} onChange={event => { set(event.target.value); setWrong({}); }} {...props} />
+      <Input id={`${id}-${part}`} className={cn("h-10", !roomy && "bg-card")} autoComplete="off" value={value} aria-invalid={Boolean(wrong[part])} onChange={event => { set(event.target.value); setWrong({}); }} {...props} />
       {wrong[part] && <FieldError>{wrong[part]}</FieldError>}</Field>;
 
-  return <div role="group" aria-label={contact ? `Editar a ${contact.full_name}` : "Nuevo contacto"} className="flex flex-col gap-4 rounded-2xl bg-muted p-4"
+  return <div role="group" aria-label={contact ? `Editar a ${contact.full_name}` : "Nuevo contacto"} className={cn("flex flex-col gap-4", !roomy && "rounded-2xl bg-muted p-4")}
     onKeyDown={event => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) { event.preventDefault(); if (!busy) void save(); } }}>
     {intro && <p className="text-sm text-pretty">¿Quién revisa a los candidatos en {client.name}? Lo guardamos para la próxima vez.</p>}
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={cn("grid gap-4", !roomy && "sm:grid-cols-2")}>
       {text("name", "Nombre", name, setName, { ref: nameField, maxLength: 120 })}
       {contact
         ? <Field><FieldLabel htmlFor={`${id}-email`}>Correo</FieldLabel><Input id={`${id}-email`} className="h-10 bg-transparent text-muted-foreground" value={contact.email} readOnly aria-describedby={`${id}-fixed`} /><FieldDescription id={`${id}-fixed`}>Para cambiarlo, quita a esta persona y agrégala con el nuevo</FieldDescription></Field>

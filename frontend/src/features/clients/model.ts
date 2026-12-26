@@ -5,6 +5,11 @@ const id = z.string().uuid();
 
 export const clientSchema = z.object({ id, kind: z.enum(["client", "internal_area"]), name: z.string(), active_contacts: z.number().int().nonnegative() });
 export type Client = z.infer<typeof clientSchema>;
+export type ClientKind = Client["kind"];
+export const KIND: Readonly<Record<ClientKind, string>> = { client: "Cliente", internal_area: "Área interna" };
+/** A name as somebody looks for it: without accents or capitals. */
+export const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+export const byName = (a: Client, b: Client) => plain(a.name).localeCompare(plain(b.name), "es-MX");
 export const clientPageSchema = z.object({ items: z.array(clientSchema), next_cursor: z.string().nullable() });
 
 export const contactSchema = z.object({
