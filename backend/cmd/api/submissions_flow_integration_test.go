@@ -564,3 +564,97 @@ func TestSubmissionsSend_OnlyTheVacancyTeamOfAnOpenProcess(t *testing.T) {
 		t.Fatalf("a finished process sent: %d %s", r.status, r.body)
 	}
 }
+
+func (w *sendWorld) seedManualWithEmail(t *testing.T, company *draftFlowCompany, stage int, email string) string {
+	t.Helper()
+	cc, cv, pid := uuid.New(), uuid.New(), uuid.NewString()
+	ctx := t.Context()
+	tag, err := w.h.pool.Exec(ctx, `INSERT INTO geo_countries(code,name_es,name_en) VALUES('US','Estados Unidos','United States') ON CONFLICT DO NOTHING`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tag.RowsAffected() == 1 {
+		t.Cleanup(func() { w.h.pool.Exec(context.Background(), `DELETE FROM geo_countries WHERE code='US'`) })
+	}
+	if _, err := w.h.pool.Exec(ctx, `INSERT INTO company_candidates(id,company_id,full_name,email,email_normalized,country_code,created_by) VALUES($1,$2,'Manual Match',$3,$3,'US',$4)`, cc, company.companyID, email, w.actor.userID); err != nil {
+		t.Fatal(err)
+	}
+	key := strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", "")
+	if _, err := w.h.pool.Exec(ctx, `INSERT INTO company_candidate_cvs(id,company_id,company_candidate_id,storage_key,size,content_type,file_name) VALUES($1,$2,$3,$4,6,'application/pdf','cv.pdf')`, cv, company.companyID, cc, key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.h.pool.Exec(ctx, `INSERT INTO process_participations(id,process_id,company_candidate_id,company_candidate_cv_id,stage_id,source,added_by,profile_snapshot,questions_snapshot,answers_snapshot) VALUES($1,$2,$3,$4,$5,'manual',$6,'{`+snapshot00061Fields+`,"professional_title":"Test"}','[]','[]')`, pid, w.vacancy, cc, cv, w.stages[stage].ID, w.actor.userID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		w.h.pool.Exec(context.Background(), `DELETE FROM participation_stage_history WHERE participation_id=$1`, pid)
+		w.h.pool.Exec(context.Background(), `DELETE FROM process_participations WHERE id=$1`, pid)
+		w.h.pool.Exec(context.Background(), `DELETE FROM company_candidate_cvs WHERE id=$1`, cv)
+		w.h.pool.Exec(context.Background(), `DELETE FROM company_candidates WHERE id=$1`, cc)
+	})
+	w.cleanup(t, pid)
+	return pid
+}
+
+func TestSubmissionsSend_OwnContact(t *testing.T) {
+	h, company, actor := sendHarness(t)
+	w := newSendWorld(t, h, actor)
+
+	setOrganicEmail := func(pid, email string) {
+		t.Helper()
+		if _, err := h.pool.Exec(t.Context(), `UPDATE users SET email=$1 WHERE id=(SELECT candidate_id FROM process_participations WHERE id=$2)`, email, pid); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Organic candidate with matching email (different case proves case-insensitivity).
+	organic := w.seed(t, 1)
+	setOrganicEmail(organic, "LAURA@Cliente.Example")
+
+	// Manual candidate with matching email.
+	manual := w.seedManualWithEmail(t, company, 1, "laura@cliente.example")
+
+	// Both are refused with own_contact and nothing is written.
+	before := w.state(t)
+	w.assertRejected(t, w.send(t, w.body(organic, manual)), map[string]string{
+		organic: "own_contact",
+		manual:  "own_contact",
+	})
+	if w.state(t) != before {
+		t.Fatal("a refused batch changed something")
+	}
+
+	// A corrected email also counts: organic with a random original but a correction that matches.
+	corrected := w.seed(t, 1)
+	if _, err := h.pool.Exec(t.Context(), `INSERT INTO company_candidate_corrections(company_id,user_id,corrections) SELECT $1,candidate_id,'{"email":"laura@cliente.example"}'::jsonb FROM process_participations WHERE id=$2`, company.companyID, corrected); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		h.pool.Exec(context.Background(), `DELETE FROM company_candidate_corrections WHERE user_id=(SELECT candidate_id FROM process_participations WHERE id=$1)`, corrected)
+	})
+	w.assertRejected(t, w.send(t, w.body(corrected)), map[string]string{corrected: "own_contact"})
+
+	// Another contact of the same client that was NOT chosen does not refuse.
+	_ = w.addContact(t, "otro@cliente.example", true)
+	otro := w.seed(t, 1)
+	setOrganicEmail(otro, "otro@cliente.example")
+	w.mustSend(t, w.body(otro))
+
+	// A + variant goes through: laura+test@ is a different address from laura@.
+	plus := w.seed(t, 1)
+	setOrganicEmail(plus, "laura+test@cliente.example")
+	w.mustSend(t, w.body(plus))
+
+	// The same candidates with another contact that does not match go through.
+	safe := w.addContact(t, "seguro@cliente.example", true)
+	body := w.body(organic, manual)
+	body["contact_ids"] = []string{safe}
+	w.mustSend(t, body)
+	afterSent := w.state(t)
+
+	// A retry of a send that went through still answers the first result.
+	replay := w.send(t, body)
+	if replay.status != 201 || w.state(t) != afterSent {
+		t.Fatalf("replay %d %s", replay.status, replay.body)
+	}
+}

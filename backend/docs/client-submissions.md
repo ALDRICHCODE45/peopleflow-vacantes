@@ -7,7 +7,9 @@ A recruiter sends candidates of one vacancy to contacts of its client. Contract:
 
 1. `board.Store.Mutate` opens the vacancy with the board's own authorization and locks, so two sends of one vacancy run one
    after the other.
-2. Recipients, stages and checklist are checked for every candidate before the first write.
+2. Recipients, stages, checklist and own-contact collisions are checked for every candidate before the first write.
+   A candidate whose effective or original email (normalized, case-insensitive) matches any chosen contact's email is
+   refused with `own_contact`. A `+` variant is a different address. The check is one query for the whole batch.
 3. `Mutation.Move` is the ordinary stage move (history, delivery, credit, psychometric invitation, audit, notifications). There is
    no second implementation. Staying in the same stage writes no history.
 4. `client_submissions.disclosed` holds only what the recruiter shares. A phone, email, salary or CV that is not shared is not in

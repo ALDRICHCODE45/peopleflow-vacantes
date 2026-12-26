@@ -128,4 +128,17 @@ describe("sending to the client", () => {
     expect(screen.getByText("Falta decir quién pidió esta vacante")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar" })).toBeNull();
   });
+
+  it("names the candidate when their email matches a reviewer and keeps what was written", async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    const note = screen.getByLabelText(/Tu nota sobre/);
+    await user.type(note, "Referencia directa");
+    await user.click(consent());
+    actions.sendBatchAction.mockResolvedValueOnce({ ok: false, code: "send_validation_failed", rejected: [{ participation_id: item.id, reason: "own_contact" }], reference: {} });
+    await user.click(send());
+    expect(await screen.findByText(`${item.candidate.full_name} tiene el mismo correo que una de las personas que revisan. Elige a otra persona o corrige el correo`)).toBeInTheDocument();
+    expect(note).toHaveValue("Referencia directa");
+  });
 });

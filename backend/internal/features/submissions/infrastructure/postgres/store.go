@@ -61,7 +61,7 @@ func (s *Store) Send(ctx context.Context, company, actor, vacancy uuid.UUID, bat
 		if err != nil {
 			return err
 		}
-		plans, err := plan(ctx, v, batch, checklist)
+		plans, err := plan(ctx, v, company, batch, checklist)
 		if err != nil {
 			return err
 		}
@@ -181,7 +181,7 @@ type planned struct {
 }
 
 // plan locks every candidate in id order and collects all the reasons before anything is written.
-func plan(ctx context.Context, v app.Vacancy, batch app.Batch, checklist []criterion) ([]planned, error) {
+func plan(ctx context.Context, v app.Vacancy, company uuid.UUID, batch app.Batch, checklist []criterion) ([]planned, error) {
 	ids := make([]uuid.UUID, len(batch.Candidates))
 	for i, candidate := range batch.Candidates {
 		ids[i] = candidate.ParticipationID
@@ -230,6 +230,26 @@ func plan(ctx context.Context, v app.Vacancy, batch app.Batch, checklist []crite
 	for _, id := range open {
 		if !slices.ContainsFunc(rejected, func(r app.Rejection) bool { return r.ParticipationID == id }) {
 			rejected = append(rejected, app.Rejection{ParticipationID: id, Reason: app.ReasonAlreadySent})
+		}
+	}
+	// Nobody reviews themselves: neither with the address the company sees now nor, for who applied, with that of their account.
+	ownRows, err := v.Tx().Query(ctx, `SELECT p.id FROM process_participations p
+ LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=$1
+ LEFT JOIN users u ON u.id=p.candidate_id
+ LEFT JOIN company_candidate_corrections o ON o.user_id=p.candidate_id AND o.company_id=$1
+ WHERE p.id=ANY($3) AND EXISTS (SELECT 1 FROM client_contacts c WHERE c.company_id=$1 AND c.id=ANY($2) AND c.disabled_at IS NULL
+  AND c.email_normalized IN (lower(trim(cc.email)),lower(trim(u.email)),lower(trim(o.corrections->>'email'))))
+ ORDER BY p.id`, company, batch.ContactIDs, ids)
+	if err != nil {
+		return nil, fmt.Errorf("check own contacts: %w", err)
+	}
+	ownMatches, err := pgx.CollectRows(ownRows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("check own contacts: %w", err)
+	}
+	for _, id := range ownMatches {
+		if !slices.ContainsFunc(rejected, func(r app.Rejection) bool { return r.ParticipationID == id }) {
+			rejected = append(rejected, app.Rejection{ParticipationID: id, Reason: app.ReasonOwnContact})
 		}
 	}
 	if len(rejected) > 0 {
