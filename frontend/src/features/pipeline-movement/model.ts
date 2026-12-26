@@ -36,6 +36,8 @@ const mutationParticipationSchema = z.object({
   // Source participation of a carried (retomado) candidate. Optional so the current backend (absent) and the new one
   // (always present, UUID or null) both parse; shared by list, detail, move/discard/recover/substate and manual intake.
   carried_from_participation_id: uuidSchema.nullable().optional(),
+  // Said by the server, with the rule and the calendar of the metrics. Optional so that a board without them still opens.
+  business_days_in_stage: z.number().int().nonnegative().optional(), stalled: z.boolean().optional(),
 }).strict();
 export const profileSchema = z.object({
   location: locationReadSchema, skills: z.array(z.string()),
