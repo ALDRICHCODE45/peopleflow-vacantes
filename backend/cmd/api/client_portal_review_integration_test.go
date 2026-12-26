@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -15,6 +16,10 @@ import (
 	"time"
 
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
+	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/clientportal"
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
 
@@ -457,4 +462,41 @@ func portalTime(t *testing.T, value any) time.Time {
 		t.Fatalf("time %v: %v", value, err)
 	}
 	return out
+}
+
+// Reading does not depend on writing down that somebody read.
+func TestPortalReview_ReadsEvenWhenTheViewIsNotRecorded(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	w.exec(t, `UPDATE client_batch_recipients SET first_viewed_at=NULL WHERE batch_id=$1`, w.batch)
+	w.exec(t, `CREATE FUNCTION refuse_views() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no views today'; END $$`)
+	t.Cleanup(func() { _, _ = w.h.pool.Exec(context.Background(), `DROP FUNCTION IF EXISTS refuse_views() CASCADE`) })
+	w.exec(t, `CREATE TRIGGER refuse_views BEFORE UPDATE ON client_batch_recipients FOR EACH ROW EXECUTE FUNCTION refuse_views()`)
+	if got := laura.items(t); len(got) != len(ids) {
+		t.Errorf("%d candidates", len(got))
+	}
+}
+
+func TestPortalReview_SaysThatTheCVStorageIsOut(t *testing.T) {
+	f := newCandidateCVFixture(t, "manual")
+	var vacancy string
+	if err := f.h.pool.QueryRow(t.Context(), `SELECT process_id::text FROM process_participations WHERE id=$1`, f.pid).Scan(&vacancy); err != nil {
+		t.Fatal(err)
+	}
+	send := sendWorldFor(t, f.h, f.owner, vacancy)
+	send.cleanup(t, f.pid.String())
+	body := send.body(f.pid.String())
+	body["share"].(map[string]any)["cv"] = true
+	send.mustSend(t, body)
+	w := &portalWorld{sendWorld: send, company: f.company, batch: body["batch_id"].(string)}
+	laura := w.reviewer(t, send.contact)
+	id := laura.items(t)[0]["id"].(string)
+	router := chi.NewRouter()
+	clientportal.NewHandler(clientportal.NewStore(f.h.pool, auditpostgres.NewAuditEventRepository(), nil), clientportal.NewLimiter(), draftjson.Decode).RegisterRoutes(router)
+	request := httptest.NewRequest("GET", "/v2/portal/submissions/"+id+"/cv", nil)
+	request.Header.Set("X-PF-Portal-Session", laura.session)
+	answer := httptest.NewRecorder()
+	router.ServeHTTP(answer, request)
+	if answer.Code != 503 || !strings.Contains(answer.Body.String(), "cv_storage_unavailable") {
+		t.Errorf("%d %s", answer.Code, answer.Body)
+	}
 }
