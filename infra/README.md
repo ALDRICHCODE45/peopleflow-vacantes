@@ -504,6 +504,20 @@ deletes the function). Links already made stay; unlinking is `aws cognito-idp ad
   `terraform plan` needs; add them narrowly when the plan job is wired.
 - Bootstrap state lives in the state bucket under `bootstrap/terraform.tfstate` (migrated after the first apply; see `infra/bootstrap/backend.tf`). On a new machine: `cp backend.hcl.example backend.hcl`, fill the bucket, `terraform init -backend-config=backend.hcl`.
 
+### 9h. Send candidates to a client (`client_submissions_enabled = true`)
+
+Turns on `CLIENT_SUBMISSIONS_ENABLED` (`backend/docs/client-submissions.md`). **Staging only, with invented candidates.**
+Production needs the published privacy notice, its recorded acceptance and a lawyer's review first. The emails to the client
+leave through SES, so §9d must be done. In `staging.tfvars` set `client_submissions_enabled = true`, then
+
+```sh
+terraform plan -var-file=staging.tfvars -out=staging.tfplan   # only the API task definition is replaced
+terraform apply staging.tfplan
+gh workflow run deploy-staging --ref main                      # the service ignores task-definition drift (§9d)
+```
+
+**Rollback**: set it to `false` and repeat. Nothing more can be sent; what was already sent stays readable.
+
 ## 10. Remove the dev-only demo catalog (staging now, production after its first migrate)
 
 Migration `00008_jobs_seed.sql` is a dev-only seed (3 fake companies, 6 "legacy" jobs) but, being a migration, it

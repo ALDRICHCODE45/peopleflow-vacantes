@@ -332,6 +332,9 @@ module "api" {
     APP_BASE_URL                  = local.app_url
     NOTIFICATIONS_UNSUBSCRIBE_URL = "${local.app_url}/api/notificaciones/baja"
 
+    # Sending candidates to a client (backend/docs/client-submissions.md).
+    CLIENT_SUBMISSIONS_ENABLED = var.client_submissions_enabled ? "on" : "off"
+
     # Only the ALB (inside the VPC) may set X-Forwarded-For.
     TRUSTED_PROXY_CIDRS = module.network.vpc_cidr_block
   })
