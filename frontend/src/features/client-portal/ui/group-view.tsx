@@ -2,7 +2,7 @@
 
 import { useState, type Ref } from "react";
 import { cn } from "cn";
-import { Check, ChevronRight, CircleHelp, X } from "lucide-react";
+import { Check, ChevronRight, CircleHelp, MessageSquare, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { longDay } from "../dates";
 import { answered, givenName, startText, visible, waiting, type Batch, type Criterion, type Submission } from "../model";
@@ -57,7 +57,7 @@ function progressText(batch: Batch, total: number, done: number, zone: string): 
   if (done > 0) return `Respondiste ${done} de ${total}`;
   if (!batch.due_at) return "Responde cuando puedas, uno por uno";
   const late = new Date(batch.due_at).getTime() < Date.now();
-  return `${late ? "La fecha para responder era el" : "Responde antes del"} ${longDay(batch.due_at, zone)}`;
+  return `${late ? "La fecha para responder era el" : "Tienes hasta el"} ${longDay(batch.due_at, zone)}`;
 }
 
 function Pages({ first, second, label, a, b, start = "first" }: { first: string; second: string; label: string; a: React.ReactNode; b: React.ReactNode; start?: string }) {
@@ -74,13 +74,21 @@ function Pages({ first, second, label, a, b, start = "first" }: { first: string;
 
 const Nothing = ({ children }: { children: React.ReactNode }) => <p className="mt-6 px-1 text-[15px] text-muted-foreground">{children}</p>;
 
+/** The email says that there is a message; this says about whom. */
+function News({ item }: { item: Submission }) {
+  const last = item.messages.at(-1);
+  if (last?.author_kind !== "recruiter") return null;
+  const asked = item.messages.some(message => message.author_kind === "client_contact");
+  return <span className="flex basis-full items-center gap-1.5 text-sm leading-snug font-semibold text-primary-text"><MessageSquare aria-hidden="true" className="size-[15px] flex-none" />{givenName(last.author_name)} te {asked ? "respondió" : "escribió"}</span>;
+}
+
 function PersonRow({ item, compact, active, morph, onOpen }: { item: Submission; compact: boolean; active: boolean; morph: boolean; onOpen: (id: string) => void }) {
   const work = [item.candidate_role, item.candidate_current_employer && !item.candidate_role ? item.candidate_current_employer : null].filter(Boolean).join("");
   if (compact) return <li className="not-first:border-t not-first:border-border">
     <button type="button" onClick={() => onOpen(item.id)} aria-current={active ? "true" : undefined} className="flex min-h-16 w-full items-center gap-3 px-3.5 py-2 text-left outline-none hover:bg-muted/60 focus-visible:pf-focus-outline-inset active:bg-muted aria-[current]:bg-brand-selected">
       <PersonAvatar name={item.candidate_name} answer={item.status} morph={morph} className="size-10" />
       <span className="min-w-0 flex-1"><span className="block leading-snug font-semibold break-words">{item.candidate_name}</span>
-        <span className="block text-sm text-muted-foreground">{answered(item) ? <Verdict status={item.status} /> : shortResult(item.checklist) ?? work}</span></span>
+        <span className="block text-sm text-muted-foreground">{answered(item) ? <Verdict status={item.status} /> : shortResult(item.checklist) ?? work}</span><News item={item} /></span>
       <ChevronRight aria-hidden="true" className="size-5 flex-none text-muted-foreground" />
     </button>
   </li>;
@@ -93,6 +101,7 @@ function PersonRow({ item, compact, active, morph, onOpen }: { item: Submission;
     {item.recruiter_note && <span className="col-start-2 col-end-4 mt-1.5 line-clamp-2 text-[15px] leading-normal text-pretty">{item.recruiter_note}</span>}
     <span className="col-start-2 col-end-4 mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-muted-foreground tabular-nums empty:hidden">
       {answered(item) ? <Verdict status={item.status} /> : item.checklist.length > 0 && <><Dots items={item.checklist} />{gaps(item.checklist).map(text => <span key={text}>{text}</span>)}</>}
+      <News item={item} />
     </span>
   </button></li>;
 }

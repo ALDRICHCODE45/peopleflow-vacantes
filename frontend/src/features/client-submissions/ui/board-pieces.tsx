@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { cn } from "cn";
-import { Check, Eye, MessageSquare, Send, Undo2, X } from "lucide-react";
+import { Check, Eye, MailWarning, MessageSquare, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -80,5 +80,7 @@ export function statusOf(submission: Submission) {
   if (submission.status === "rejected") return { icon: X, tone: "text-foreground", title: `${who} prefiere no avanzar`, detail: REASON_TEXT[submission.decision_reason_code ?? ""] ?? null };
   const seen = submission.recipients.filter(recipient => recipient.first_viewed_at !== null);
   if (seen.length > 0) return { icon: Eye, tone: "text-status-info", title: `${recipientsText({ ...submission, recipients: seen })} lo ${seen.length === 1 ? "abrió" : "abrieron"} ${when(submission.first_viewed_at ?? seen[0].first_viewed_at!, zone())}`, detail: null };
+  const lost = submission.recipients.filter(recipient => recipient.undelivered);
+  if (lost.length > 0) return { icon: MailWarning, tone: "text-status-danger", title: `A ${recipientsText({ ...submission, recipients: lost })} no le${lost.length === 1 ? "" : "s"} llegó el correo`, detail: null };
   return { icon: Send, tone: "text-muted-foreground", title: `Enviado a ${recipientsText(submission)} ${when(submission.sent_at, zone())}`, detail: null };
 }

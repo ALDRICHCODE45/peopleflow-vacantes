@@ -118,7 +118,7 @@ describe("small decisions", () => {
   it("keeps the newest submission of each person and names who has it", () => {
     const items = [submission({ id: B, participation_id: A, status: "sent" }), submission({ id: BATCH, participation_id: A, status: "withdrawn" })];
     expect(latestByCandidate(items).get(A)?.id).toBe(B);
-    const person = (name: string) => ({ contact_id: A, full_name: name, first_viewed_at: null });
+    const person = (name: string) => ({ contact_id: A, full_name: name, first_viewed_at: null, undelivered: false });
     expect(recipientsText(submission({ recipients: [person("Laura Méndez"), person("Roberto Salas")] }))).toBe("Laura y Roberto");
     expect(recipientsText(submission({ recipients: [person("Laura Méndez"), person("Roberto Salas"), person("Mira Cantú")] }))).toBe("Laura y 2 más");
   });

@@ -127,6 +127,21 @@ describe("asking", () => {
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("tu pregunta no se envió");
     expect(within(sheet).getByRole("textbox", { name: "Tu pregunta" })).toHaveValue("¿Puede viajar?");
   });
+
+  it("says in the group about whom the recruiter wrote, until the client writes back", () => {
+    const from = (author_kind: "recruiter" | "client_contact", author_name: string) => ({ author_kind, author_name, mine: author_kind !== "recruiter", body: "…", created_at: "2099-01-05T16:42:00Z" });
+    const text = (messages: Submission["messages"]) => {
+      stored = [submission({ id: MARIANA, messages }), submission({ id: JORGE, candidate_name: "Jorge Luis Castañeda Ruiz" })];
+      const view = render(<PortalApp initial={group(stored)} me={me} start={{ page: "group" }} />);
+      const rows = within(view.container).getAllByRole("button").map(row => row.textContent);
+      view.unmount();
+      return rows;
+    };
+    const question = from("client_contact", "Laura Méndez"), reply = from("recruiter", "Pablo Ibarra");
+    expect(text([question, reply]).filter(row => row?.includes("Pablo te respondió"))).toEqual([expect.stringContaining("Mariana")]);
+    expect(text([reply]).filter(row => row?.includes("Pablo te escribió"))).toHaveLength(1);
+    expect(text([question, reply, question]).some(row => /respondió|escribió/.test(row ?? ""))).toBe(false);
+  });
 });
 
 describe("moving around", () => {
