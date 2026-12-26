@@ -1,4 +1,5 @@
 "use client";
+import { DraftLeaveGuard, type LeavePrompt } from "@/features/jobs/drafts/ui/draft-leave-guard";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, CircleAlert, Lock, MailX, RefreshCw, RotateCcw, TriangleAlert } from "lucide-react";
 
@@ -23,6 +24,9 @@ const ACTIONS = {
 } as const;
 
 type Draft = Record<string, boolean>;
+const LEAVE_PROMPT: LeavePrompt = {
+  title: "¿Salir sin guardar los cambios?", description: "Cambiaste qué avisos te llegan y todavía no lo guardas. Si sales ahora, se pierde.", cancelLabel: "Seguir editando", confirmLabel: "Salir sin guardar",
+};
 type Status = { kind: "saved" } | { kind: "error"; text: string } | null;
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; saved: Catalog };
 
@@ -104,6 +108,7 @@ export function NotificationPreferences({ scope }: { scope: NotificationScope })
   };
 
   return <div className="grid gap-6 pb-4">
+    <DraftLeaveGuard dirty={changes.length > 0} prompt={LEAVE_PROMPT} />
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="grid gap-1">
         <h2 className="font-heading text-2xl font-semibold">Notificaciones</h2>

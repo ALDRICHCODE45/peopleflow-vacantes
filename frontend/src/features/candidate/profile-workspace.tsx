@@ -1,5 +1,6 @@
 "use client";
 
+import { DraftLeaveGuard, type LeavePrompt } from "@/features/jobs/drafts/ui/draft-leave-guard";
 import * as React from "react";
 import { Check, CircleAlert, Lock, Pencil, Save, Undo2 } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
@@ -66,6 +67,10 @@ function editSelectors(tab: ProfileCategory, draft: CandidateProfileDraft): read
 const EDIT_BUTTON = ["[data-pf-profile-edit]"];
 const TITLE = ["[data-pf-profile-title]"];
 const isVisibilityField = (path: string): path is VisibilityField => path in PROFILE_VISIBILITY;
+
+const LEAVE_PROMPT: LeavePrompt = {
+  title: "¿Salir sin guardar tu perfil?", description: "Lo que cambiaste todavía no se guarda. Si sales ahora, se pierde.", cancelLabel: "Seguir editando", confirmLabel: "Salir sin guardar",
+};
 
 /** Identity comes from the existing authenticated boundary, never a prototype. */
 export function ProfileWorkspace() {
@@ -235,7 +240,7 @@ function ProfileEditor({ identity, initial, initiallyNew }: { identity: Candidat
           <h3 className="sr-only">{title}</h3>
           <div className="mb-3 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 sm:mb-4">
             {audience === "private" && <p className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground"><Lock aria-hidden="true" className="size-3.5" />Solo tú ves esta pestaña</p>}
-            {audience === "mixed" && <p className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground"><Lock aria-hidden="true" className="size-3.5" /><span>Solo tú · la empresa no lo recibe</span></p>}
+            {audience === "mixed" && <p className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground"><Lock aria-hidden="true" className="size-3.5" /><span>Los datos con candado solo los ves tú; la empresa no los recibe</span></p>}
             <span aria-hidden="true" className="flex-1 max-sm:hidden" />
             <div className="flex flex-wrap gap-2 max-sm:w-full">
               {editing ? <>
@@ -257,5 +262,6 @@ function ProfileEditor({ identity, initial, initiallyNew }: { identity: Candidat
       <Button type="submit" data-pf-profile-review variant={uncertain ? "outline" : "default"} className="min-h-10 transition-colors duration-200 motion-reduce:transition-none" disabled={(!isNew && !dirty) || pending || uncertain} aria-busy={pending} aria-describedby={describedBy}>{pending && !uncertain ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Save data-icon="inline-start" aria-hidden="true" />}{pending && !uncertain ? "Guardando…" : "Guardar perfil"}</Button>
       {uncertain && <Button type="button" className="min-h-10" disabled={pending} aria-busy={pending} onClick={reconcile}>{pending && <Spinner data-icon="inline-start" aria-hidden="true" />}{pending ? "Comprobando…" : "Comprobar"}</Button>}
     </SaveBar>}
+    <DraftLeaveGuard dirty={dirty} prompt={LEAVE_PROMPT} />
   </form></DashboardPageContent>;
 }

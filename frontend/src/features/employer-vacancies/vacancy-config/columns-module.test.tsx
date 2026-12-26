@@ -38,7 +38,7 @@ it("renders the real column editor without a second header", async () => {
   expect(container.querySelector("header")).toBeNull();
 });
 it.each([
-  ["unauthenticated", "Tu sesión expiró"], ["not_found", "No encontramos este borrador"],
+  ["unauthenticated", "Tu sesión expiró"], ["not_found", "No encontramos esta vacante"],
   ["forbidden", "No tienes permiso para abrirlo"], ["company_inactive", "Falta configurar tu empresa"],
   ["company_not_active", "Falta configurar tu empresa"], ["server_error", "El servidor tuvo un problema"],
   ["no_response", "No hubo respuesta del servidor"], ["validation_error", "No pudimos confirmar el resultado"],
@@ -55,7 +55,7 @@ it.each([
 it.each(["server_error", "version_conflict", "not_found"] as const)("shows the existing error state if catalog load fails with %s and retries both reads", async reason => {
   vi.mocked(loadDraftSubstatesAction).mockResolvedValueOnce({ ok: false, reason, reference: {} });
   render(<VacancyColumnsModule draftId={id} />);
-  expect(await screen.findByRole("heading", { name: reason === "server_error" ? "El servidor tuvo un problema" : reason === "not_found" ? "No encontramos este borrador" : "No pudimos confirmar el resultado" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: reason === "server_error" ? "El servidor tuvo un problema" : reason === "not_found" ? "No encontramos esta vacante" : "No pudimos confirmar el resultado" })).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   await screen.findByRole("heading", { name: "Columnas del pipeline" });
@@ -103,7 +103,7 @@ it("does not expose a stale configuration after changing vacancy", async () => {
   vi.mocked(loadDraftPipelineAction).mockReturnValueOnce(new Promise(yes => { resolve = yes; })).mockResolvedValueOnce({ ok: false, reason: "not_found", reference: {} });
   const { rerender } = render(<VacancyColumnsModule draftId={id} />);
   rerender(<VacancyColumnsModule draftId="223e4567-e89b-42d3-a456-426614174000" />);
-  await screen.findByRole("heading", { name: "No encontramos este borrador" });
+  await screen.findByRole("heading", { name: "No encontramos esta vacante" });
   await act(async () => resolve(success()));
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });

@@ -62,7 +62,7 @@ it("replaces the team when access ends during history pagination", async () => {
   expect(await screen.findByRole("heading", { name: "Ya no formas parte del equipo de esta vacante" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Equipo actual" })).not.toBeInTheDocument();
 });
-it.each([[401, "Tu sesión expiró"], [404, "No encontramos este borrador"]] as const)("uses existing configuration handling for %s", async (status, heading) => {
+it.each([[401, "Tu sesión expiró"], [404, "No encontramos esta vacante"]] as const)("uses existing configuration handling for %s", async (status, heading) => {
   const client = createFixtureClient("owner");
   render(<TeamView client={{ ...client, getTeam: async () => { throw new TeamError("failure", status); } }} writesAvailable={false} />);
   expect(await screen.findByRole("heading", { name: heading })).toBeVisible();

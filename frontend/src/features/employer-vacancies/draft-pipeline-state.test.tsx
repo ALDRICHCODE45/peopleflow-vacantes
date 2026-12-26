@@ -134,7 +134,7 @@ it("ignores stale results when the id changes", async () => {
   vi.mocked(loadDraftForEditAction).mockReturnValueOnce(new Promise(yes => { resolve = yes; })).mockResolvedValueOnce({ ok: false, reason: "not_found" });
   const { rerender } = render(<DraftPipelineState draftId={read.id} />);
   rerender(<DraftPipelineState draftId="223e4567-e89b-42d3-a456-426614174000" />);
-  await screen.findByRole("heading", { name: "No encontramos este borrador" });
+  await screen.findByRole("heading", { name: "No encontramos esta vacante" });
   await act(async () => resolve(success));
   expect(screen.queryByText("Esta vacante todavía no tiene pipeline")).not.toBeInTheDocument();
 });

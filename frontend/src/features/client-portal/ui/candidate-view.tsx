@@ -1,5 +1,6 @@
 "use client";
 
+import { displayPhone } from "@/lib/phone";
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { cn } from "cn";
 import { BriefcaseBusiness, CalendarDays, ChevronRight, Coins, FileDown, FileText, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
@@ -26,7 +27,7 @@ export function CandidateView({ item, morph, headingRef, onCv, onAsk, preview }:
   if (item.candidate_city) facts.push({ icon: <MapPin />, text: item.candidate_city });
   if (item.candidate_can_start) facts.push({ icon: <CalendarDays />, text: startText(item.candidate_can_start) });
   if (item.candidate_salary) facts.push({ icon: <Coins />, text: salaryText(item.candidate_salary) });
-  if (item.candidate_phone) facts.push({ icon: <Phone />, text: item.candidate_phone, href: `tel:${item.candidate_phone.replace(/[^+\d]/g, "")}` });
+  if (item.candidate_phone) facts.push({ icon: <Phone />, text: displayPhone(item.candidate_phone), href: `tel:${item.candidate_phone.replace(/[^+\d]/g, "")}` });
   if (item.candidate_email) facts.push({ icon: <Mail />, text: item.candidate_email, href: `mailto:${item.candidate_email}` });
 
   return <div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-8 @xl:max-w-[45rem] @xl:px-10 @xl:pt-6 @xl:pb-12">

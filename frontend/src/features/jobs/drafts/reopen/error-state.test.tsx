@@ -18,8 +18,8 @@ it("prioritizes retry and places outline navigation in the same card", () => {
   expect(attempts).toBe(1);
 });
 it.each([
-  ["invalid_id","No encontramos este borrador","/empresa/vacantes"],
-  ["not_found","No encontramos este borrador","/empresa/vacantes"],
+  ["invalid_id","No encontramos esta vacante","/empresa/vacantes"],
+  ["not_found","No encontramos esta vacante","/empresa/vacantes"],
   ["unauthenticated","Tu sesión expiró","/empresa/login"],
   ["forbidden","No tienes permiso para abrirlo","/empresa/vacantes"],
   ["company_inactive","Falta configurar tu empresa","/empresa/configuracion"],
