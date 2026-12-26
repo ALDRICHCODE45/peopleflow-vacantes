@@ -121,7 +121,7 @@ const DetailSession = forwardRef<DetailSessionHandle, { candidate: OrgCandidateI
         : <>Primera postulación · <MovementDate value={data.created_at} /></>
         : "Información privada de tu organización."}</span></SheetDescription>
       {/* Without an edit the API repeats who added them and when. */}
-      {data?.updated_by && data.updated_at && data.updated_at !== data.created_at && <p className="text-xs text-muted-foreground">Editado por {data.updated_by.name ?? "Cuenta no disponible"} · <MovementDate value={data.updated_at} /></p>}
+      {data?.updated_by && data.updated_at && Date.parse(data.updated_at) !== Date.parse(data.created_at) && <p className="text-xs text-muted-foreground">Editado por {data.updated_by.name ?? "Cuenta no disponible"} · <MovementDate value={data.updated_at} /></p>}
       {data && !editing && <Button ref={editButtonRef} type="button" variant="outline" className="min-h-10 w-full" disabled={busy} onClick={() => setEditing(true)}><Pencil aria-hidden="true" data-icon="inline-start" />Editar datos</Button>}
     </SheetHeader>
     {editing && data ? <><div className="flex shrink-0 items-center gap-2 border-b px-6 pb-3 text-xs text-muted-foreground"><Pencil aria-hidden="true" className="size-3.5 shrink-0" /><span>Editando datos</span></div><CandidateEditForm ref={formRef} candidate={data} onCancel={readView} onSaved={saved} onConflict={refreshConflict} /></> : <>

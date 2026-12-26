@@ -114,6 +114,14 @@ it("adopts the save in read view, notifies the list, and refreshes history", asy
  expect(onCandidateUpdated).toHaveBeenCalledExactlyOnceWith(saved);
  await waitFor(() => expect(loadOrgCandidateHistoryAction).toHaveBeenCalledTimes(2));
 });
+it("names no editor for somebody nobody has edited", async () => {
+ // Without an edit the API repeats who added them and when, in another time zone.
+ const data = { ...editFixture(), created_at: "2026-12-26T13:39:04.495473Z", updated_at: "2026-12-26T07:39:04.495473-06:00", updated_by: { id: editFixture().id, name: "Ana Ríos" } };
+ vi.mocked(loadOrgCandidateDetailAction).mockResolvedValue({ ok: true, data });
+ open();
+ expect(await screen.findByRole("heading", { name: data.full_name })).toBeVisible();
+ expect(screen.queryByText(/Editado por/)).not.toBeInTheDocument();
+});
 it("shows last editor, effective skills and links, corrected badges and independent history tab", async () => {
  const data = { ...editFixture("organic"), updated_at: "2026-10-22T18:00:00Z", updated_by: { id: editFixture().id, name: "Ana Ríos" }, corrected_fields: ["email", "skills", "linkedin_url", "seniority"] as const, skills: ["TypeScript"], portfolio_url: "https://example.com/lucia" };
  vi.mocked(loadOrgCandidateDetailAction).mockResolvedValue({ ok: true, data: { ...data, corrected_fields: [...data.corrected_fields] } });
