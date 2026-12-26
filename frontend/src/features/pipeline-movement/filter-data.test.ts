@@ -24,7 +24,7 @@ it("strict board/detail decoders require filter data and preserve catalog/snapsh
   expect(boardSchema.safeParse({ ...board, screening_filters: undefined }).success).toBe(false);
   for (const invalid of [
     { ...wireItem, extra: true }, { ...wireItem, screening_answers: [{ ...screening_answers[0], label: "Sí" }] },
-    ...[{ ...profile, extra: true }, { ...profile, skills: [3] }, { ...profile, years_of_experience: -1 }, { ...profile, years_of_experience: 0.5 }, { ...profile, education_level: "other" }, { ...profile, location: undefined }, { ...profile, city: null }, ...[{ ...location, postal_code: "44100" }, { ...location, label: undefined }, { ...location, country: { ...location.country, extra: true } }, { ...location, extra: true }].map(location => ({ ...profile, location }))].map(profile => ({ ...wireItem, profile })),
+    ...[{ ...profile, extra: true }, { ...profile, skills: [3] }, { ...profile, years_of_experience: -1 }, { ...profile, years_of_experience: 0.5 }, { ...profile, education_level: "other" }, { ...profile, location: undefined }, { ...profile, city: null }, ...[{ ...location, postal_code: "441" }, { ...location, label: undefined }, { ...location, country: { ...location.country, extra: true } }, { ...location, extra: true }].map(location => ({ ...profile, location }))].map(profile => ({ ...wireItem, profile })),
   ]) expect(participationSchema.safeParse(invalid).success).toBe(false);
   for (const invalid of [
     [{ ...screening_filters[0], score: 2 }],
@@ -123,4 +123,11 @@ it("screening follows catalog order, missing answers match none, removed options
   board.screening_filters = [];
   expect(boardFilterDimensions(board).some(d => d.presentation?.section.key === "screening")).toBe(false);
   expect(applyFilters(board.participations, dimensions, { [question.key]: new Set(["yes", "no"]), skills: new Set(["sql"]) }).map(p => p.id)).toEqual(["0"]);
+});
+// backend/docs/board-filter-data.md: a candidate added by hand, or whose location the company corrected, keeps its postal
+// code. Refusing it hid the whole board because of one candidate.
+it("reads the postal code of a manual or corrected candidate in the board and the detail", () => {
+  const located = { ...profile, location: { ...location, postal_code: "44100" } };
+  expect(boardSchema.parse({ ...board, participations: [wireItem, { ...wireItem, id: detail.id, profile: located }] }).participations[1].profile).toEqual(located);
+  expect(detailSchema.parse({ ...detail, profile: located, screening_answers }).profile).toEqual(located);
 });

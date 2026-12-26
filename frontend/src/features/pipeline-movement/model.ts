@@ -38,7 +38,7 @@ const mutationParticipationSchema = z.object({
   carried_from_participation_id: uuidSchema.nullable().optional(),
 }).strict();
 export const profileSchema = z.object({
-  location: locationReadSchema.refine(location => location === null || location.postal_code === null), skills: z.array(z.string()),
+  location: locationReadSchema, skills: z.array(z.string()),
   years_of_experience: yearsOfExperienceSchema.refine(value => !/\s/.test(value)).nullable(),
   seniority: z.enum(SENIORITIES).nullable(),
   education: z.object({ highest_completed: z.enum(EDUCATION_LEVELS).nullable(), in_progress: z.enum(EDUCATION_LEVELS).nullable() }).strict(),
