@@ -69,7 +69,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function sizeLabel(bytes: number): string {
   if (bytes >= 1_048_576) {
     const mb = bytes / 1_048_576;
-    return `${Number.isInteger(mb) ? mb : mb.toFixed(1).replace(".", ",")} MB`;
+    return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`;
   }
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

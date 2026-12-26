@@ -11,7 +11,7 @@ describe("mapDocumentFailure: the document_* family", () => {
       ok: false, reason: "payload_too_large", message: "El archivo es demasiado grande. El máximo es de 10 MB.", reference: { status: 413, code: "payload_too_large" },
     });
     expect(status(413, env("payload_too_large", { data: { max_bytes: 5242880 } })).message).toBe("El archivo es demasiado grande. El máximo es de 5 MB.");
-    expect(status(413, env("payload_too_large", { data: { max_bytes: 2621440 } })).message).toBe("El archivo es demasiado grande. El máximo es de 2,5 MB.");
+    expect(status(413, env("payload_too_large", { data: { max_bytes: 2621440 } })).message).toBe("El archivo es demasiado grande. El máximo es de 2.5 MB.");
     expect(status(413, env("payload_too_large", { data: { max_bytes: 512000 } })).message).toBe("El archivo es demasiado grande. El máximo es de 500 KB.");
   });
   it("payload_too_large without usable data keeps a message with no number", () => {

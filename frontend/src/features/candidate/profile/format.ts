@@ -21,7 +21,7 @@ export function updatedText(timestamp: string | null): string {
 }
 export function yearsText(value: string): string {
   const years = value.trim();
-  return years ? `${years.replace(".", ",")} ${years === "1" ? "año" : "años"}` : "";
+  return years ? `${years} ${years === "1" ? "año" : "años"}` : "";
 }
 export function moneyText(value: string, currency: string): string {
   const amount = value.trim();

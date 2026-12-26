@@ -80,7 +80,7 @@ describe("«Tu empresa» (artboard 01 · company, Paso 3 de 3)", () => {
     const website = screen.getByLabelText(/Sitio web/);
     expect(website).toHaveAttribute("placeholder", "tuempresa.com");
     expect(website).toHaveAttribute("inputmode", "url");
-    expect(screen.getByText("Podrás publicar vacantes cuando verifiquemos tu empresa.")).toBeInTheDocument();
+    expect(screen.getByText("En cuanto la crees, ya puedes preparar y publicar tus vacantes.")).toBeInTheDocument();
     expect(screen.getByText(/Ingresaste como/)).toHaveTextContent("Ingresaste como andrea@altavista.mx");
     expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
     // The session name was given at «Tu cuenta»: not asked again.
