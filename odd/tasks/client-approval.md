@@ -34,6 +34,7 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
   - S13b The line «Cuando {reader} apruebe, avanza solo a {stage}…» becomes a setting with a switch, on by default: title «Avanza solo cuando {reader} apruebe», detail «Pasa a {stage}. Puedes deshacerlo.»; off, the detail says «Tú decides cuándo moverlo.» (plural for several candidates). It is not offered when nothing can advance on its own (as today). It is chosen per send and is frozen with it.
   - S13c With the switch off the answer of the client is the same for the client (ten minutes to change it, one notice to the recruiter), but the system moves nobody: the outcome says so (`reason: "manual"`), there is nothing to undo, and the recruiter reads on the card and in the tab «Cliente» that the client is interested and that it is their turn to move the candidate. A send without the field behaves as today (`auto_advance` true), also the ones already sent.
   - S13d The CV of the client's portal zooms with two fingers, continuously from 1 to 4 times, around the point between the fingers, and is dragged with one finger in every direction while it is bigger than the screen. A double tap goes to 2.5 times at that point, and back. The page of the browser itself does not zoom, the sheet does not close or move while pinching or dragging a zoomed page, and at 1 the sheet keeps its gestures. Text stays sharp once zoomed. The buttons stay for whoever cannot pinch: «Alejar» and «Acercar» in steps, each disabled at its end, and the keyboard and a mouse wheel with Ctrl work too.
+- S14 — User, 2026-12-26, verbatim: «Listo, ya se movio solo a "Screening Ok" sin embargo, la card del candidato me parece mejorable, es decir, la card del kanban, la dragable, que dices..?»
 
 ## Tasks
 
@@ -49,6 +50,7 @@ Not here: inbox (delivery 2), interviews and calendar (delivery 3), templates, r
 - [x] T7a | S1,S5 | parent, after T4 | emails to the client: invitation, up to two reminders, new link, reply; stop reminders; purge of old links and sessions (risk 2)
 - [x] T7b | S2a,S2b,S5 | worker + parent, after T8 | notices to the recruiter: one for the whole group once it is final, and one per question (risk 3)
 - [x] T8 | S1,S2a | after T3 | effective answer: system actor, history, undo (risk 1, 3, 4)
+- [ ] T14 | S14 | parent | the card of the board: three directions in design/board-card, the user chooses
 - [ ] T12 | S13a-S13c | worker + parent | a date of their own, and a send that does not advance anybody (migration, risk 1)
 - [ ] T13 | S13d | worker + parent | zoom the CV with the fingers
 - [x] T11 | S12 | worker + parent | nobody reviews themselves
@@ -101,3 +103,4 @@ L34 — User, 2026-12-26, verbatim: «La persona que agrego para que revise cand
 L35 — T11 built by a worker; the parent simplified its query (the address the company sees, the account's and the corrected one, against `email_normalized` of the chosen contacts) and ran the send tests again. The original address of a candidate added by hand is not kept once somebody edits it, so only the current one counts there.
 L36 — Found by the user while preparing the walk in staging: adding a candidate by hand with a postal code said HTTP 502 although it created them, and that candidate hid the whole board. The frontend refused any location with a postal code; the contract (`backend/docs/board-filter-data.md`) sends it for manual and corrected candidates. Fixed in #109. The demo had no geo catalog, so nobody had filled that field.
 L37 — First walk of the user in staging with real email and a phone: the question went out, the recruiter got the notice and answered. «la ui del celular para el cliente me parece un acierto tremendo, muy bueno». Comments in S13. They did not find «Deshacer».
+L38 — The whole walk works in staging: the candidate advanced on their own ten minutes after the approval. `design/board-card/` for S14: 01 «Una sola señal» (recommended), 02 «Te toca a ti», 03 «Compacta»; the segmented bar of the checklist, chosen before by the user, stays in the three.
