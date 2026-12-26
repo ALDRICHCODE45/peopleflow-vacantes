@@ -2,10 +2,9 @@ import { plural } from "@/features/employer-vacancies/plural";
 import { CircleAlert } from "lucide-react";
 import { ActionStatus, ActionStatusSlot } from "@/components/feedback/action-status";
 import { StateCard } from "@/components/feedback/state-card";
-import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { BoardProgress } from "./board-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -30,14 +29,12 @@ export function BoardSkeleton({ columnCount = 6 }: { columnCount?: number }) {
         {Array.from({ length: columnCount }, (_, key) => <div key={key} className="stage-neutral stage-column flex min-h-[420px] w-[284px] shrink-0 flex-col rounded-xl p-2">
           <div className="stage-heading mb-3 flex h-10 shrink-0 items-center gap-2 rounded-lg px-2"><Skeleton className="size-2 rounded-full" /><Skeleton className="h-4 w-24" /><Skeleton className="h-5 w-6" /><Skeleton className="ml-auto size-10" /></div>
           <ScrollArea className="pf-column-scroll min-h-0 flex-1"><div className="p-0.5 pr-3"><ul className="flex flex-col gap-3"><li>
-            <Card size="sm" className="pf-candidate-card rounded-xl gap-3 p-3">
-              <CardHeader className="items-center gap-2 px-0">
-                <div className="flex min-w-0 items-center gap-2"><Avatar className="size-8 shrink-0"><AvatarFallback><Skeleton className="size-8 rounded-full" /></AvatarFallback></Avatar><CardTitle className="min-w-0"><Skeleton className="h-10 w-32" /></CardTitle></div>
-                <CardAction className="row-span-1 self-center"><Skeleton className="size-10" /></CardAction>
+            <Card size="sm" className="pf-candidate-card gap-2.5 rounded-xl p-3">
+              <CardHeader className="items-start gap-2 px-0">
+                <div className="flex min-w-0 items-start gap-2.5"><Avatar className="size-8 shrink-0"><AvatarFallback><Skeleton className="size-8 rounded-full" /></AvatarFallback></Avatar><div className="flex flex-col gap-1.5"><CardTitle><Skeleton className="h-4 w-32" /></CardTitle><Skeleton className="h-3 w-24" /></div></div>
+                <CardAction className="row-span-1 -my-1 -mr-1.5"><Skeleton className="size-10" /></CardAction>
               </CardHeader>
-              <CardContent className="flex flex-col gap-1.5 px-0"><Skeleton className="h-4 w-40" /><Skeleton className="h-4 w-44" /></CardContent>
-              <Separator />
-              <CardFooter className="min-h-6 gap-2 px-0"><Skeleton className="h-4 w-36" /><Skeleton className="-my-2 ml-auto size-10" /></CardFooter>
+              <CardContent className="px-0"><Skeleton className="h-1 w-full" /></CardContent>
             </Card>
           </li></ul></div></ScrollArea>
         </div>)}

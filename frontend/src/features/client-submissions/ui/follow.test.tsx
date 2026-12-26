@@ -35,10 +35,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("the card", () => {
   it.each([
     ["sent", mine(), /Enviado a Laura/], ["undelivered", mine({ recipients: [{ ...mine().recipients[0], undelivered: true }] }), /A Laura no le llegó el correo/], ["seen", mine({ recipients: [{ ...mine().recipients[0], first_viewed_at: "2027-01-05T16:00:00Z" }], first_viewed_at: "2027-01-05T16:00:00Z" }), /Laura lo abrió/],
-    ["rejected", mine({ status: "rejected", decided_by_name: "Laura Méndez", decided_at: "2027-01-05T16:42:00Z", decision_reason_code: "wrong_profile" }), /Laura prefiere no avanzar.*El perfil no es lo que busca/],
-    ["asked", mine({ has_unanswered_messages: true }), /Te preguntó algo/],
-    ["next is hiring", approved({ outcome: { moved: false, reason: "next_is_placement" } }), /Le interesa a Laura.*eso lo decides tú/],
-    ["manual", approved({ outcome: { moved: false, reason: "manual" } }), /Le interesa a Laura.*(Te toca moverlo|Elegiste moverlo tú)/],
+    ["rejected", mine({ status: "rejected", decided_by_name: "Laura Méndez", decided_at: "2027-01-05T16:42:00Z", decision_reason_code: "wrong_profile" }), /Laura prefiere no avanzar/],
+    ["interested", approved({ outcome: { moved: false, reason: "manual" } }), /^Le interesa a Laura$/],
   ])("says where the ball is: %s", async (_, value, text) => {
     const { container } = show([value], <ClientStatus item={item} board={board} />);
     await waitFor(() => expect(container.querySelector("[data-client-status]")?.textContent).toMatch(text));
@@ -49,16 +47,16 @@ describe("the card", () => {
     const moved = { ...item, stage_id: next.id };
     actions.undoAdvanceAction.mockResolvedValue({ ok: true, data: approved({ outcome: { moved: false, reason: "undone", from_stage_id: next.id, to_stage_id: waiting.id } }) });
     show([approved({ outcome: advanced })], <><ClientStatus item={moved} board={board} /><SendHost vacancyId="v" title="Logística" board={{ ...board, participations: [moved] }} onMoved={onMoved} /></>);
-    expect(await screen.findByText(`Avanzó solo a «${next.name}»`)).toBeInTheDocument();
+    expect(await screen.findByText("Avanzó solo")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Deshacer el avance/ }));
-    expect(await screen.findByText(`Lo regresaste a «${waiting.name}»`)).toBeInTheDocument();
-    expect(onMoved).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onMoved).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("button", { name: /Deshacer/ })).toBeNull();
   });
 
   it("does not offer to undo once somebody moved them on", async () => {
     show([approved({ outcome: advanced })], <ClientStatus item={{ ...item, stage_id: board.stages[0].id }} board={board} />);
-    await screen.findByText(/Avanzó solo/);
+    await screen.findByText(/Le interesa a Laura/);
+    expect(screen.queryByText("Avanzó solo")).toBeNull();
     expect(screen.queryByRole("button", { name: /Deshacer/ })).toBeNull();
   });
 

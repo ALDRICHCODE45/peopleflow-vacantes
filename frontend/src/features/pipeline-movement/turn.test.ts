@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { submission } from "@/features/client-submissions/testing";
+import type { Submission } from "@/features/client-submissions/model";
+import { boardFixture } from "./board-fixture";
+import { daysSince, STALE_DAYS, stayText, turnOf } from "./turn";
+
+const now = new Date(2027, 0, 20, 12);
+const ago = (days: number) => new Date(2027, 0, 20 - days, 9).toISOString();
+const board = boardFixture();
+const item = { ...board.participations[0], moved_at: ago(2) };
+const laura = { contact_id: "c", full_name: "Laura Méndez", first_viewed_at: null, undelivered: false };
+const sent = (over: Partial<Submission> = {}) => submission({ recipients: [{ ...submission().recipients[0], ...laura }], due_at: null, ...over });
+const answered = (status: "approved" | "rejected", over: Partial<Submission> = {}) => sent({ status, decided_by_name: "Laura Méndez", decided_at: ago(1), effective_at: ago(1), ...over });
+
+describe("whose turn it is", () => {
+  it.each([
+    ["a question comes before anything else", sent({ has_unanswered_messages: true }), { kind: "answer", text: "Laura te preguntó algo", action: "Responder" }],
+    ["nobody got the email", sent({ recipients: [{ ...sent().recipients[0], undelivered: true }] }), { kind: "undelivered", text: "A Laura no le llegó", action: "Revisar" }],
+    ["the day has passed", sent({ due_at: ago(3) }), { kind: "late", text: "Laura no ha respondido", detail: "Venció hace 3 días", action: "Revisar" }],
+    ["approved, and the recruiter chose to move them", answered("approved", { outcome: { moved: false, reason: "manual" } }), { kind: "move", text: "Te toca moverlo", detail: "Le interesa a Laura", action: "Mover" }],
+    ["approved, and what follows is hiring", answered("approved", { outcome: { moved: false, reason: "next_is_placement" } }), { kind: "move", action: "Mover" }],
+    ["the client says no", answered("rejected", { outcome: { moved: false, reason: "rejected" }, decision_reason_code: "wrong_profile" }), { kind: "declined", text: "Laura prefiere no avanzar", detail: "El perfil no es lo que busca", action: "Revisar" }],
+  ])("the recruiter's: %s", (_, value, expected) => { expect(turnOf(item, board, value as Submission, now)).toMatchObject(expected); });
+
+  it.each([
+    ["the client has it", sent({ due_at: ago(-2) })],
+    ["one of two did get the email", sent({ recipients: [{ ...sent().recipients[0], undelivered: true }, sent().recipients[0]] })],
+    ["the client can still change their mind", answered("approved", { effective_at: ago(-1), outcome: null })],
+    ["they advanced on their own", answered("approved", { outcome: { moved: true } })],
+    ["it was withdrawn", sent({ status: "withdrawn", has_unanswered_messages: true })],
+    ["nothing was sent", undefined],
+  ])("somebody else's or nobody's: %s", (_, value) => { expect(turnOf(item, board, value as Submission | undefined, now)).toBeNull(); });
+
+  it("stops being theirs once they move or discard them, or the process ends", () => {
+    const manual = answered("approved", { outcome: { moved: false, reason: "manual" } });
+    expect(turnOf({ ...item, moved_at: ago(0) }, board, manual, now)).toBeNull();
+    expect(turnOf({ ...item, discard: { discarded_at: ago(0) } as never }, board, manual, now)).toBeNull();
+    expect(turnOf(item, { ...board, lifecycle: { ...board.lifecycle, process: "finished" } as never }, manual, now)).toBeNull();
+  });
+
+  it("asks for whoever nobody has moved in a while, unless a client has them or they are hired", () => {
+    const still = { ...item, moved_at: ago(STALE_DAYS) };
+    expect(turnOf(still, board, undefined, now)).toMatchObject({ kind: "stale", text: `Lleva ${STALE_DAYS} días sin moverse`, action: "Revisar" });
+    expect(turnOf({ ...item, moved_at: ago(STALE_DAYS - 1) }, board, undefined, now)).toBeNull();
+    expect(turnOf(still, board, sent(), now)).toBeNull();
+    expect(turnOf({ ...still, stage_id: board.stages.find(stage => stage.kind === "placement")!.id }, board, undefined, now)).toBeNull();
+  });
+});
+
+it("counts days on the calendar", () => {
+  expect(daysSince(new Date(2027, 0, 19, 23, 50).toISOString(), new Date(2027, 0, 20, 0, 10))).toBe(1);
+  expect([0, 1, 5].map(stayText)).toEqual(["Hoy", "1 día", "5 días"]);
+});
