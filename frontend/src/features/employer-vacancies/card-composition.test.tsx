@@ -56,14 +56,14 @@ it("uses the Empty primitive for the dashboard's empty list", () => {
   expect(container.querySelector('[data-pf-active-vacancies-empty] [data-slot="empty"]')).not.toBeNull();
 });
 
-it("replicates the draggable card title, menu, date rows and footer slots", async () => {
+it("replicates the title, menu and checklist bar of a card that asks for nothing, which has no footer", async () => {
   const { container } = render(<BoardSkeleton />);
   await act(async () => {});
   for (const card of container.querySelectorAll('[data-slot="card"]')) {
     expect(card.querySelector('[data-slot="card-title"] [data-slot="skeleton"]')).not.toBeNull();
     expect(card.querySelector('[data-slot="card-action"] [data-slot="skeleton"]')).not.toBeNull();
     expect(card.querySelector('[data-slot="card-content"] [data-slot="skeleton"]')).not.toBeNull();
-    expect(card.querySelector('[data-slot="card-footer"] [data-slot="skeleton"]')).not.toBeNull();
+    expect(card.querySelector('[data-slot="card-footer"]')).toBeNull();
   }
 });
 
