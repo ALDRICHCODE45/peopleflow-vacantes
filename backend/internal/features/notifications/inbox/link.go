@@ -1,6 +1,8 @@
 package inbox
 
 import (
+	"strings"
+
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/domain"
 	"github.com/google/uuid"
 )
@@ -48,6 +50,27 @@ func LinkFor(t domain.Type, job uuid.UUID, count int, participation *uuid.UUID, 
 			return nil
 		}
 		return &Link{Kind: "assessment", InvitationID: invitation}
+	case domain.TypeClientAnswered, domain.TypeClientQuestion:
+		if participation == nil {
+			return &Link{Kind: "vacancy_candidates", JobID: j}
+		}
+		return &Link{Kind: "client", JobID: j, ParticipationID: participation.String()}
 	}
 	return nil
+}
+
+// ContactOf is the person of the client a notice is about, for the types that have one.
+func ContactOf(t domain.Type, payload map[string]any) (uuid.UUID, bool) {
+	if t != domain.TypeClientAnswered && t != domain.TypeClientQuestion {
+		return uuid.Nil, false
+	}
+	text, _ := payload["contact_id"].(string)
+	id, err := uuid.Parse(text)
+	return id, err == nil
+}
+
+// FirstName is how a notice calls somebody.
+func FirstName(full string) string {
+	first, _, _ := strings.Cut(strings.TrimSpace(full), " ")
+	return first
 }

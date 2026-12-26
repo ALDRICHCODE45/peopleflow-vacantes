@@ -338,3 +338,52 @@ func TestBoardMutate_RefusesARequestWithoutAUser(t *testing.T) {
 		t.Errorf("refused with %v", err)
 	}
 }
+
+// Undoing meets a person moving the same candidate, and another undo: they take turns, and the board ends where the last
+// one that was allowed left it.
+func TestClientAnswers_UndoMeetsAMove(t *testing.T) {
+	wins := map[bool]int{}
+	defer func() { t.Logf("the move won %d times, the undo %d", wins[true], wins[false]) }()
+	for round := range 10 {
+		w, laura, _, _, ids := twoReviewers(t)
+		participation := w.participation(t, ids[0])
+		laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", approve)
+		w.expire(t)
+		w.tick(t)
+		etag := draftFlowObject(t, w.recruiter(t, "GET", "/participations/"+participation, "", nil).body)["etag"].(string)
+		statuses := make([]int, 3)
+		start := make(chan struct{})
+		var group sync.WaitGroup
+		for i := range statuses {
+			group.Go(func() {
+				<-start
+				if i == 2 {
+					statuses[i] = w.recruiter(t, "POST", "/participations/"+participation+"/moves", `{"to_stage_id":"`+w.stages[3].ID+`"}`, map[string]string{"If-Match": etag}).status
+					return
+				}
+				statuses[i] = w.recruiter(t, "POST", "/submissions/"+ids[0]+"/undo-advance", "", nil).status
+			})
+		}
+		close(start)
+		group.Wait()
+		stage, reason := w.stage(t, participation), w.outcome(t, ids[0])["reason"]
+		if statuses[2] != 200 && statuses[2] != 409 && statuses[2] != 412 {
+			t.Fatalf("round %d: that was not a move: %v", round, statuses)
+		}
+		moved := statuses[2] == 200
+		wins[moved]++
+		undone := statuses[0] == 200 || statuses[1] == 200
+		switch {
+		case moved == undone:
+			t.Fatalf("round %d: the move and the undo both won or both lost: %v", round, statuses)
+		case moved && (stage != w.stages[3].ID || reason != nil):
+			t.Fatalf("round %d: moved, but at %s with outcome %v", round, stage, reason)
+		case undone && (stage != w.stages[1].ID || reason != "undone" || statuses[0] != 200 || statuses[1] != 200):
+			t.Fatalf("round %d: undone, but at %s with outcome %v: %v", round, stage, reason, statuses)
+		}
+		var undos int
+		if err := w.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM audit_events WHERE event_type='SubmissionAdvanceUndone' AND entity_id=$1`, participation).Scan(&undos); err != nil || (undos == 1) != undone || undos > 1 {
+			t.Fatalf("round %d: %d undos recorded, %v", round, undos, err)
+		}
+	}
+}

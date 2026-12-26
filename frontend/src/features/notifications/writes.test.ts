@@ -114,7 +114,7 @@ it.each([
 
 it.each([
   [{ types: ["made_up"] }, [{ field: "types", code: "invalid" }]],
-  [{ types: Array(15).fill("application_received") }, [{ field: "types", code: "too_many" }]],
+  [{ types: Array(17).fill("application_received") }, [{ field: "types", code: "too_many" }]],
   [{ jobIds: ["nope"] }, [{ field: "job_ids", code: "invalid" }]],
   [{ jobIds: Array(21).fill(jobId) }, [{ field: "job_ids", code: "too_many" }]],
   [{ before: "yesterday" }, [{ field: "before", code: "invalid" }]],

@@ -99,6 +99,24 @@ SELECT candidate_id
 FROM process_participations
 WHERE id = sqlc.arg('participation_id')::uuid AND process_id = sqlc.arg('job_id')::uuid;
 
+-- name: ListNotificationContactNames :many
+-- Read-time names of a client's people (client-approval-v1 C3, C5): never stored in a payload, like every other name.
+SELECT id, full_name FROM client_contacts
+WHERE company_id = sqlc.arg('company_id')::uuid AND id = ANY (sqlc.arg('contact_ids')::uuid[]);
+
+-- name: GetNotificationSender :one
+-- Relation sender: who sent the candidates while they can still open the vacancy (owner, or active assignment), else its
+-- active responsible. No row when there is neither. Stakeholders and deleted companies never.
+SELECT cm.user_id
+FROM company_members cm
+JOIN companies c ON c.id = cm.company_id AND c.deleted_at IS NULL
+LEFT JOIN vacancy_assignments va ON va.draft_id = sqlc.arg('job_id')::uuid AND va.user_id = cm.user_id AND va.ended_at IS NULL
+WHERE cm.company_id = sqlc.arg('company_id')::uuid AND cm.role <> 'stakeholder'
+  AND ((cm.user_id = sqlc.arg('subject_user_id')::uuid AND (cm.role = 'owner' OR va.id IS NOT NULL))
+       OR EXISTS (SELECT 1 FROM vacancy_assignment_functions f WHERE f.assignment_id = va.id AND f.function = 'responsible' AND f.ended_at IS NULL))
+ORDER BY (cm.user_id = sqlc.arg('subject_user_id')::uuid) DESC, cm.user_id
+LIMIT 1;
+
 -- name: InsertNotification :execrows
 -- Immediate notification (D21): a re-processed event inserts nothing twice.
 -- created_at is the event's occurred_at, so a delayed fan-out keeps the group's

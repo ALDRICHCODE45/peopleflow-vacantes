@@ -160,12 +160,63 @@ export function candidatePage(overrides: Partial<NotificationPage> = {}): Notifi
   };
 }
 
+export const contactId = "90000000-0000-4000-8000-000000000001";
+
+export function clientAnsweredGroup(overrides: Partial<NotificationGroup> = {}): NotificationGroup {
+  return {
+    group_key: "n:01937e00-0000-7000-8000-000000000001",
+    type: "client_answered",
+    kind: "operational",
+    urgency: "normal",
+    count: 1,
+    unread_count: 1,
+    read: false,
+    resolved: false,
+    latest_at: "2026-11-27T14:00:00Z",
+    first_at: "2026-11-27T14:00:00Z",
+    job: { id: jobId, title: "Analista de nómina" },
+    latest: {
+      id: "01937e00-0000-7000-8000-000000000001", created_at: "2026-11-27T14:00:00Z", actor: null,
+      payload: { contact_id: contactId, approved: "2", rejected: "1", batch_id: "60000000-0000-4000-8000-000000000001" },
+    },
+    sample: [],
+    link: { kind: "vacancy_candidates", job_id: jobId },
+    contact_first_name: "Laura",
+    ...overrides,
+  };
+}
+
+export function clientQuestionGroup(overrides: Partial<NotificationGroup> = {}): NotificationGroup {
+  return {
+    group_key: "n:01937e00-0000-7000-8000-000000000002",
+    type: "client_question",
+    kind: "operational",
+    urgency: "normal",
+    count: 1,
+    unread_count: 1,
+    read: false,
+    resolved: false,
+    latest_at: "2026-11-27T15:00:00Z",
+    first_at: "2026-11-27T15:00:00Z",
+    job: { id: jobId, title: "Analista de nómina" },
+    latest: {
+      id: "01937e00-0000-7000-8000-000000000002", created_at: "2026-11-27T15:00:00Z", actor: null,
+      payload: { contact_id: contactId },
+    },
+    sample: [{ participation_id: anaParticipation, name: "Ana López" }],
+    contact_first_name: "Laura",
+    link: { kind: "client", job_id: jobId, participation_id: anaParticipation },
+    ...overrides,
+  };
+}
+
 /** Member catalog order and kinds of contract notifications-v2 §Preferences (agreed 07bd4d5a). */
 const MEMBER_KINDS: [string, "mandatory" | "operational"][] = [
   ["application_received", "operational"], ["delivery_due_soon", "operational"], ["delivery_overdue", "mandatory"],
   ["assignment_deadline_due_soon", "operational"], ["assignment_deadline_overdue", "mandatory"], ["vacancy_assigned", "mandatory"],
   ["vacancy_reassigned", "mandatory"], ["vacancy_unassigned", "mandatory"], ["vacancy_team_added", "mandatory"],
   ["psychometric_completed", "operational"], ["psychometric_pending", "operational"],
+  ["client_answered", "operational"], ["client_question", "operational"],
 ];
 const CANDIDATE_TYPES = ["candidate_status_changed", "candidate_message_received", "candidate_test_pending"];
 

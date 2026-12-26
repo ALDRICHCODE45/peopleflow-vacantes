@@ -81,14 +81,16 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
   const visibleItems = bestFit && checklist.checklist?.criteria.length ? orderByFit(matchingItems, checklist.checklist.criteria, checklist.marks) : matchingItems;
   // Each new `?candidato=` value (on load or a client-side navigation) opens that sheet once the board is read, only for a candidate
   // visible under the current search and filters (discarded ones included); anything else opens nothing. A value already handled never reopens by itself.
-  const [requested, clearRequested] = useCandidateParam();
+  const [requested, clearRequested, section] = useCandidateParam();
   const linked = requested && visibleItems.some(item => item.id === requested) ? requested : null;
   const linkHandled = useRef<string | null>(null);
   useEffect(() => {
     if (!board || requested === linkHandled.current) return;
     linkHandled.current = requested;
-    if (linked) setSelected(linked);
-  }, [board, requested, linked]);
+    if (!linked) return;
+    if (section) setSheetTab({ id: linked, tab: section });
+    setSelected(linked);
+  }, [board, requested, linked, section]);
   function changeOrder(value: string | null) {
     const nextBestFit = value === "fit";
     if (nextBestFit === bestFit) return;

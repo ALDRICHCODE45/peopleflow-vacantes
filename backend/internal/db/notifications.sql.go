@@ -499,6 +499,33 @@ func (q *Queries) GetNotificationParticipationCandidate(ctx context.Context, arg
 	return candidate_id, err
 }
 
+const getNotificationSender = `-- name: GetNotificationSender :one
+SELECT cm.user_id
+FROM company_members cm
+JOIN companies c ON c.id = cm.company_id AND c.deleted_at IS NULL
+LEFT JOIN vacancy_assignments va ON va.draft_id = $1::uuid AND va.user_id = cm.user_id AND va.ended_at IS NULL
+WHERE cm.company_id = $2::uuid AND cm.role <> 'stakeholder'
+  AND ((cm.user_id = $3::uuid AND (cm.role = 'owner' OR va.id IS NOT NULL))
+       OR EXISTS (SELECT 1 FROM vacancy_assignment_functions f WHERE f.assignment_id = va.id AND f.function = 'responsible' AND f.ended_at IS NULL))
+ORDER BY (cm.user_id = $3::uuid) DESC, cm.user_id
+LIMIT 1
+`
+
+type GetNotificationSenderParams struct {
+	JobID         uuid.UUID `json:"job_id"`
+	CompanyID     uuid.UUID `json:"company_id"`
+	SubjectUserID uuid.UUID `json:"subject_user_id"`
+}
+
+// Relation sender: who sent the candidates while they can still open the vacancy (owner, or active assignment), else its
+// active responsible. No row when there is neither. Stakeholders and deleted companies never.
+func (q *Queries) GetNotificationSender(ctx context.Context, arg GetNotificationSenderParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getNotificationSender, arg.JobID, arg.CompanyID, arg.SubjectUserID)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const getNotificationUnsubscribeTarget = `-- name: GetNotificationUnsubscribeTarget :one
 SELECT u.user_type,
        c.name AS company_name,
@@ -1060,6 +1087,42 @@ func (q *Queries) ListNotificationCandidateNames(ctx context.Context, arg ListNo
 	for rows.Next() {
 		var i ListNotificationCandidateNamesRow
 		if err := rows.Scan(&i.ID, &i.ProcessID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotificationContactNames = `-- name: ListNotificationContactNames :many
+SELECT id, full_name FROM client_contacts
+WHERE company_id = $1::uuid AND id = ANY ($2::uuid[])
+`
+
+type ListNotificationContactNamesParams struct {
+	CompanyID  uuid.UUID   `json:"company_id"`
+	ContactIds []uuid.UUID `json:"contact_ids"`
+}
+
+type ListNotificationContactNamesRow struct {
+	ID       uuid.UUID `json:"id"`
+	FullName string    `json:"full_name"`
+}
+
+// Read-time names of a client's people (client-approval-v1 C3, C5): never stored in a payload, like every other name.
+func (q *Queries) ListNotificationContactNames(ctx context.Context, arg ListNotificationContactNamesParams) ([]ListNotificationContactNamesRow, error) {
+	rows, err := q.db.Query(ctx, listNotificationContactNames, arg.CompanyID, arg.ContactIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNotificationContactNamesRow
+	for rows.Next() {
+		var i ListNotificationContactNamesRow
+		if err := rows.Scan(&i.ID, &i.FullName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

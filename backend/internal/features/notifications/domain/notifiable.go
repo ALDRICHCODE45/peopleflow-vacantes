@@ -20,7 +20,8 @@ type Field struct {
 // audit type produces (resolved at fan-out) and where the captured ids come
 // from. Empty Participation/Subject means the column stays NULL. HasMessage
 // asks the capture to record whether the participation holds a candidate
-// message (D3, ParticipationDiscarded only).
+// message (D3, ParticipationDiscarded only). Actor, when non-empty, restricts
+// capture to events whose actor_type matches (client-approval-v1 C5).
 type CaptureRule struct {
 	Types         []Type
 	Job           string
@@ -28,6 +29,7 @@ type CaptureRule struct {
 	Subject       string
 	Payload       []Field
 	HasMessage    bool
+	Actor         string
 }
 
 func (r CaptureRule) payloadSources() []string {
@@ -68,6 +70,12 @@ var notifiable = map[string]CaptureRule{
 	// D8: has_message selects candidate_message_received, otherwise candidate_status_changed.
 	audit.EventParticipationDiscarded: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMessageReceived}, Job: "vacancy_id", Participation: SourceEntityID,
 		Payload: stageMove, HasMessage: true},
+	// client-approval-v1 C3: batch answers notified.
+	audit.EventSubmissionAnswersNotified: {Types: []Type{TypeClientAnswered}, Job: "vacancy_id", Subject: "recipient_user_id", Participation: "participation_id",
+		Payload: []Field{{"batch_id", "batch_id"}, {"contact_id", "contact_id"}, {"approved", "approved"}, {"rejected", "rejected"}}},
+	// client-approval-v1 C5: client question; only client_contact actor triggers the notice.
+	audit.EventSubmissionMessageSent: {Types: []Type{TypeClientQuestion}, Job: "vacancy_id", Subject: "recipient_user_id", Participation: "participation_id",
+		Payload: []Field{{"contact_id", "contact_id"}}, Actor: string(audit.ActorTypeClientContact)},
 }
 
 // Rule returns a copy of the capture rule of an audit type; ok is false for

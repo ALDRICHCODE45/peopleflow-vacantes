@@ -229,6 +229,12 @@ func TestMigration00069NotificationsEmail(t *testing.T) {
 		}
 	}
 
+	// 00082 keeps its types while there are rows with them (its own test); here they only stand in the way.
+	for _, table := range []string{"notifications", "notification_email_deliveries", "notification_preferences"} {
+		if _, err := pool.Exec(ctx, `DELETE FROM `+table+` WHERE type IN ('client_answered','client_question')`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Down: the three tables and two columns go, the stage-1 unread index is back.
 	if err := goose.DownTo(sqlDB, ".", 68); err != nil {
 		t.Fatalf("down to 68: %v", err)

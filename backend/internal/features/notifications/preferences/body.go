@@ -13,7 +13,7 @@ import (
 
 // Limits of the PUT body (§Limits).
 const (
-	// MaxEntries is 11 member types × 2 channels rounded to the contract's 28.
+	// MaxEntries is the contract's 28; the largest tree, the member one, has 13 types × 2 channels.
 	MaxEntries = 28
 	// MaxBodyBytes caps the PUT body; 28 entries fit many times over.
 	MaxBodyBytes = 16 << 10

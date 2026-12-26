@@ -159,6 +159,7 @@ const (
 	EventClientAccessLinkCreated    = "ClientAccessLinkCreated"
 	EventClientSessionCreated       = "ClientSessionCreated"
 	EventClientReminderUnsubscribed = "ClientReminderUnsubscribed"
+	EventSubmissionAnswersNotified  = "SubmissionAnswersNotified"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -290,7 +291,7 @@ var catalog = []EventSpec{
 	spec(EventClientContactDisabled, CategoryClients, "contact_id", "client_id"),
 	spec(EventSubmissionSent, CategoryClients, "batch_id", "client_id", "consent_basis", "participation_ids", "target_stage_id", "vacancy_id"),
 	spec(EventSubmissionWithdrawn, CategoryClients, "batch_id", "submission_id"),
-	spec(EventSubmissionMessageSent, CategoryClients, "author_kind", "submission_id"),
+	spec(EventSubmissionMessageSent, CategoryClients, "author_kind", "submission_id", "vacancy_id", "participation_id", "recipient_user_id", "contact_id"),
 	spec(EventSubmissionDecided, CategoryClients, "contact_id", "decision", "submission_id"),
 	spec(EventSubmissionDecisionChanged, CategoryClients, "contact_id", "new_decision", "previous_decision", "submission_id"),
 	spec(EventSubmissionAdvanced, CategoryClients, "from_stage_id", "participation_id", "submission_id", "to_stage_id"),
@@ -298,6 +299,7 @@ var catalog = []EventSpec{
 	spec(EventClientAccessLinkCreated, CategoryClients, "contact_id", "purpose"),
 	spec(EventClientSessionCreated, CategoryClients, "contact_id"),
 	spec(EventClientReminderUnsubscribed, CategoryClients, "contact_id"),
+	spec(EventSubmissionAnswersNotified, CategoryClients, "batch_id", "vacancy_id", "recipient_user_id", "contact_id", "approved", "rejected", "participation_id"),
 
 	// audit
 	spec(EventAuditLogExported, CategoryAudit, "filters", "row_count"),

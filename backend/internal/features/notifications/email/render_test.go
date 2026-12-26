@@ -140,6 +140,17 @@ func goldens() []golden {
 	t17 := candidateView(domain.TypeCandidateTestPending)
 	t17.Link = assessment
 
+	answered := func(approved, rejected int) View {
+		v := memberView(domain.TypeClientAnswered)
+		v.Link, v.Contact, v.Approved, v.Rejected = vacancyLink(LinkVacancyCandidates), "Laura", approved, rejected
+		return v
+	}
+	t20 := answered(1, 0)
+	t20.Link = &Link{Kind: LinkClient, JobID: participation.JobID, ParticipationID: participation.ParticipationID}
+	t21 := memberView(domain.TypeClientQuestion)
+	t21.Link, t21.Contact = t20.Link, "Laura"
+	clientURL := participationURL + "&ver=cliente"
+
 	return []golden{
 		{"T1", t1, "application_received.one", "Nueva postulación en Analista de Datos", "Nueva postulación en Analista de Datos", "Recibiste una postulación nueva el 26 de noviembre de 2026.", "Ver candidatos", participationURL, memberPrefsURL, false},
 		{"T2", t2, "application_received.many", "3 postulaciones nuevas en Analista de Datos", "3 postulaciones nuevas en Analista de Datos", "Llegaron 3 postulaciones nuevas el 26 de noviembre de 2026.", "Ver candidatos", pipelineURL, memberPrefsURL, false},
@@ -158,6 +169,10 @@ func goldens() []golden {
 		{"T15", t15, "candidate_status_changed", "Tu postulación a Analista de Datos cambió de estado", "Tu postulación ahora está «En proceso»", "Acme Talento actualizó tu proceso para Analista de Datos.", "Ver postulación", applicationURL, candidatePrefs, false},
 		{"T16", t16, "candidate_message_received", "Acme Talento te dejó un mensaje", "Tienes un mensaje sobre tu postulación", "Acme Talento te escribió sobre Analista de Datos. Por privacidad no lo incluimos aquí; léelo en PeopleFlow.", "Leer mensaje", applicationURL, candidatePrefs, false},
 		{"T17", t17, "candidate_test_pending", "Tienes una prueba psicométrica pendiente", "Tienes una prueba pendiente", "Acme Talento te envió una prueba psicométrica para Analista de Datos.", "Empezar prueba", assessmentURL, candidatePrefs, false},
+		{"T18", answered(2, 1), "client_answered.mixed", "Laura respondió por 3 candidatos de Analista de Datos", "Laura ya respondió", "Le interesan 2 candidatos para Analista de Datos y 1 no.", "Abrir el pipeline", pipelineURL, memberPrefsURL, false},
+		{"T19", answered(0, 2), "client_answered.no", "Laura respondió por 2 candidatos de Analista de Datos", "Laura ya respondió", "No le interesan 2 candidatos para Analista de Datos.", "Abrir el pipeline", pipelineURL, memberPrefsURL, false},
+		{"T20", t20, "client_answered.yes", "Laura respondió por 1 candidato de Analista de Datos", "Laura ya respondió", "Le interesa 1 candidato para Analista de Datos.", "Abrir el pipeline", clientURL, memberPrefsURL, false},
+		{"T21", t21, "client_question", "Laura tiene una pregunta sobre Analista de Datos", "Laura te hizo una pregunta", "Es sobre un candidato de Analista de Datos. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.", "Responder", clientURL, memberPrefsURL, false},
 	}
 }
 
@@ -180,8 +195,8 @@ func expectedText(g golden) string {
 
 func TestRenderGoldenPerTemplate(t *testing.T) {
 	gs := goldens()
-	if len(gs) != 17 {
-		t.Fatalf("%d goldens, want 17", len(gs))
+	if len(gs) != 21 {
+		t.Fatalf("%d goldens, want 21", len(gs))
 	}
 	for _, g := range gs {
 		t.Run(g.name, func(t *testing.T) {
@@ -565,6 +580,7 @@ func TestTemplateTableCoversTheMap(t *testing.T) {
 		"delivery_due_soon", "delivery_overdue", "assignment_deadline_due_soon", "assignment_deadline_overdue",
 		"vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added",
 		"candidate_status_changed", "candidate_message_received", "candidate_test_pending",
+		"client_answered.yes", "client_answered.mixed", "client_answered.no", "client_question",
 	}
 	got := TemplateIDs()
 	if strings.Join(got, ",") != strings.Join(want, ",") {

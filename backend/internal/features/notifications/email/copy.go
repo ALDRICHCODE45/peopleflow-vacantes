@@ -20,6 +20,11 @@ const (
 	varFunction       = "function"
 	varReason         = "reason"
 	varStatus         = "status"
+	varContact        = "contact"
+	varAnswered       = "answered"
+	varInterested     = "interested"
+	varNotInterested  = "not_interested"
+	varRejected       = "rejected"
 )
 
 // form is the template form of a type: grouped types have .one / .many.
@@ -29,6 +34,10 @@ const (
 	formSingle form = iota
 	formOne
 	formMany
+	// Answers of a client: everybody interests them, some do, nobody does.
+	formYes
+	formMixed
+	formNo
 )
 
 type templateSpec struct {
@@ -77,6 +86,15 @@ var templateSpecs = []templateSpec{
 		"{{.company_name}} te dejó un mensaje", "Tienes un mensaje sobre tu postulación", "{{.company_name}} te escribió sobre {{.job_title}}. Por privacidad no lo incluimos aquí; léelo en PeopleFlow.", "Leer mensaje"},
 	{"candidate_test_pending", domain.TypeCandidateTestPending, formSingle, nil,
 		"Tienes una prueba psicométrica pendiente", "Tienes una prueba pendiente", "{{.company_name}} te envió una prueba psicométrica para {{.job_title}}.", "Empezar prueba"},
+	// What a client answers and asks (client-approval-v1 C3, C5).
+	{"client_answered.yes", domain.TypeClientAnswered, formYes, []string{varContact, varAnswered, varInterested},
+		"{{.contact}} respondió por {{.answered}} de {{.job_title}}", "{{.contact}} ya respondió", "{{.interested}} para {{.job_title}}.", "Abrir el pipeline"},
+	{"client_answered.mixed", domain.TypeClientAnswered, formMixed, []string{varContact, varAnswered, varInterested, varRejected},
+		"{{.contact}} respondió por {{.answered}} de {{.job_title}}", "{{.contact}} ya respondió", "{{.interested}} para {{.job_title}} y {{.rejected}} no.", "Abrir el pipeline"},
+	{"client_answered.no", domain.TypeClientAnswered, formNo, []string{varContact, varAnswered, varNotInterested},
+		"{{.contact}} respondió por {{.answered}} de {{.job_title}}", "{{.contact}} ya respondió", "{{.not_interested}} para {{.job_title}}.", "Abrir el pipeline"},
+	{"client_question", domain.TypeClientQuestion, formSingle, []string{varContact},
+		"{{.contact}} tiene una pregunta sobre {{.job_title}}", "{{.contact}} te hizo una pregunta", "Es sobre un candidato de {{.job_title}}. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.", "Responder"},
 }
 
 // Footers F1 / F2 (§Footers, verbatim).
@@ -91,6 +109,7 @@ const (
 const (
 	fallbackJobTitle    = "una vacante"
 	fallbackCompanyName = "una empresa"
+	fallbackContact     = "El cliente" // always starts a sentence
 )
 
 // Label maps (§Labels, verbatim): code value → label. An unknown code fails

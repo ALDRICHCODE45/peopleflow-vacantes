@@ -64,6 +64,9 @@ type Directory interface {
 	Member(ctx context.Context, company, user uuid.UUID) (bool, error)
 	// Candidate is the account of the participation; nil for a manual one.
 	Candidate(ctx context.Context, job, participation uuid.UUID) (*uuid.UUID, error)
+	// Sender returns the batch sender (subject_user_id) when they can still
+	// open the vacancy, or the active responsible as fallback, or nil.
+	Sender(ctx context.Context, company, job, subject uuid.UUID) (*uuid.UUID, error)
 }
 
 // VisibleStatus is the candidate-visible status (`submitted | in_process |
@@ -208,6 +211,10 @@ func (p Planner) yields(e Event) ([]yield, error) {
 			return nil, nil
 		}
 		return []yield{{domain.TypeCandidateStatusChanged, map[string]any{"status": after}}}, nil
+	case audit.EventSubmissionAnswersNotified:
+		return []yield{{domain.TypeClientAnswered, pick("batch_id", "contact_id", "approved", "rejected")}}, nil
+	case audit.EventSubmissionMessageSent:
+		return []yield{{domain.TypeClientQuestion, pick("contact_id")}}, nil
 	}
 	return nil, nil
 }
@@ -250,6 +257,15 @@ func (p Planner) resolve(ctx context.Context, dir Directory, rule Rule, e Event)
 			return nil, nil
 		}
 		c, err := dir.Candidate(ctx, e.JobID, *e.ParticipationID)
+		if err != nil || c == nil {
+			return nil, err
+		}
+		return []uuid.UUID{*c}, nil
+	case domain.RelationSender:
+		if e.SubjectUserID == nil {
+			return nil, nil
+		}
+		c, err := dir.Sender(ctx, e.CompanyID, e.JobID, *e.SubjectUserID)
 		if err != nil || c == nil {
 			return nil, err
 		}

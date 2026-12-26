@@ -47,6 +47,9 @@ var prefMemberTable = []prefRow{
 	{"vacancy_team_added", "mandatory", true, true},
 	{"psychometric_completed", "operational", true, false},
 	{"psychometric_pending", "operational", true, false},
+	// Somebody outside is waiting: their emails are on (client-approval-v1 §8).
+	{"client_answered", "operational", true, true},
+	{"client_question", "operational", true, true},
 }
 
 var prefCandidateTable = []prefRow{

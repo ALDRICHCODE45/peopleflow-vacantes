@@ -49,7 +49,13 @@ move is the last thing in their history; otherwise `409 undo_not_possible`. The 
 
 Metrics by recruiter count moves made by people, so an advance by approval counts for the vacancy and for nobody in particular.
 
+## What the recruiter is told
+
+`Effects.Notify` (`infrastructure/postgres/notices.go`) tells once about a group when none of its answers can change any more. It only
+writes an audit event; `notifications/capture` and `fanout` make the notice, its email and who gets it (relation `sender`). A question
+of the client takes the same road from `clientportal`.
+
 ## Tests
 
-`make test PKG='./internal/features/submissions/...'`, and `TestSubmissions*` / `TestClientAnswers*`
+`make test PKG='./internal/features/submissions/...'`, and `TestSubmissions*` / `TestClientAnswers*` / `TestClientNotices*`
 in `cmd/api` with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.

@@ -269,6 +269,17 @@ func (d directory) Candidate(ctx context.Context, job, participation uuid.UUID) 
 	return ptrUUID(id), nil
 }
 
+func (d directory) Sender(ctx context.Context, company, job, subject uuid.UUID) (*uuid.UUID, error) {
+	id, err := d.q.GetNotificationSender(ctx, db.GetNotificationSenderParams{CompanyID: company, JobID: job, SubjectUserID: subject})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
 func ptrUUID(id pgtype.UUID) *uuid.UUID {
 	if !id.Valid {
 		return nil

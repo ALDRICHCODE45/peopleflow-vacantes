@@ -61,6 +61,16 @@ it("opens the sheet of the candidate named by ?candidato= on load", async () => 
   expect(await screen.findByRole("dialog", { name: "Luis López" })).toBeVisible();
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });
+it("a notice from the client opens the sheet on that conversation, and any other section as usual", async () => {
+  const view = await open("/empresa/vacantes/v/pipeline?candidato=luis&ver=cliente");
+  const selected = async () => within(await screen.findByRole("dialog", { name: "Luis López" })).queryAllByRole("tab", { selected: true }).map(tab => tab.textContent);
+  // Without the client's list the tab does not exist yet: what matters is that it is not another one.
+  expect(await selected()).not.toContain("Resumen");
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Luis López" })).getByRole("button", { name: "Cerrar ficha" }));
+  await waitFor(() => expect(params().toString()).toBe(""));
+  navigate(view, "/empresa/vacantes/v/pipeline?candidato=luis&ver=constructor");
+  await waitFor(async () => expect(await selected()).toContain("Resumen"));
+});
 it("closing the sheet removes ?candidato= and keeps the other parameters", async () => {
   await open("/empresa/vacantes/v/pipeline?tab=pipeline&q=lu&candidato=luis");
   const sheet = await screen.findByRole("dialog", { name: "Luis López" });
