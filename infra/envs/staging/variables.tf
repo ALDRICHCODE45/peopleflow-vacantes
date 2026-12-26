@@ -161,6 +161,12 @@ variable "enable_ses_sending" {
   default     = false
 }
 
+variable "client_submissions_enabled" {
+  description = "Let recruiters send candidates to a client (CLIENT_SUBMISSIONS_ENABLED=on). Staging only, with invented candidates: production needs the published privacy notice, its recorded acceptance and a lawyer's review first. infra/README.md §9h."
+  type        = bool
+  default     = false
+}
+
 variable "cognito_email_via_ses" {
   description = "Send Cognito verification and password-reset emails through the SES identity (our domain, account quota) instead of Cognito's built-in sender (~50/day). Requires SES production access. infra/README.md §9e."
   type        = bool

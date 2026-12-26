@@ -22,7 +22,8 @@ A retry with the same `batch_id` and content returns the first result.
 | `off` (default) | `422 submissions_disabled`; the vacancy is not even opened. Existing submissions stay readable. |
 | `on` | Sending is allowed. |
 
-Any other value stops the start-up. It stays off in production until the privacy notice is published, its acceptance is recorded
+Any other value stops the start-up. Staging turns it on with `client_submissions_enabled` (Terraform, `infra/README.md` §9h), with
+invented candidates only. It stays off in production until the privacy notice is published, its acceptance is recorded
 and a lawyer has checked §4 of the architecture document.
 
 ## Read, withdraw, messages
