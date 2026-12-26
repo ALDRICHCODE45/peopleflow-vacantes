@@ -868,7 +868,20 @@ configuración del pipeline). Se aplican a cualquier pantalla nueva con el mismo
   datos propios, tiene su propio botón de guardar, independiente del formulario de
   fondo, y cerrarlo con cambios sin guardar pide confirmación con un `Dialog`
   («Seguir editando» / «Descartar»).
-- Su footer es una sola fila con `ActionBar` (sección 12).
+- **Las acciones de un panel viven en su pie, siempre.** Lo que el panel permite hacer (agregar,
+  guardar, cancelar) va en `SheetActions` (`@/components/feedback/sheet-actions`), que no se
+  desplaza con el contenido: es una sola fila con `ActionBar` (sección 12), con la acción
+  principal al final, a la derecha. Nunca queda un botón suelto a media altura. Quedan fuera las
+  acciones de un elemento de la lista (menú «⋯», «Reintentar» de un error). Pedido por el usuario
+  el 2026-12-26.
+- **En teléfono el pie cambia.** Las acciones se reparten todo el ancho y miden 48 px: los dedos
+  fallan más abajo y en las esquinas que en el centro (Hoober: 7 mm al centro, 12 mm en las
+  esquinas), así que acercar el botón al pulgar no basta si queda chico. El pie sube con el
+  teclado, salvo que ya no quede lugar para el campo; ahí guarda la tecla «Listo».
+- **Un panel vacío** centra `SectionEmpty` en el cuerpo (ícono, título que dice qué falta, una
+  frase con lo que pasa después) y deja su única acción en el pie, sin repetirla en el centro.
+- **Una tarea a la vez.** Un formulario reemplaza la lista del panel, no se abre debajo de ella;
+  al guardar o cancelar se vuelve a la lista y el foco regresa a donde estaba.
 
 ### 13.4 Secciones de configuración con apartados
 

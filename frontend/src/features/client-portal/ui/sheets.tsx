@@ -11,7 +11,8 @@ import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } fr
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_COMMENT, MAX_MESSAGE, REASONS } from "../model";
-import { useKeyboardInset, useWide } from "./hooks";
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
+import { useWide } from "./hooks";
 import { BigButton } from "./parts";
 
 /** From the bottom on a phone, where the thumb is and a drag closes it; in the middle on a computer. */
