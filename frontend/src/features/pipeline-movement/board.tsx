@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, BadgeCheck, Columns3, Info, Tags, UserPlus, UsersRound } from "lucide-react";
+import { Columns3, Info, Tags, UserPlus, UsersRound } from "lucide-react";
 import { ActionStatus, ActionStatusSlot } from "@/components/feedback/action-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,7 +13,6 @@ import { plural } from "@/features/employer-vacancies/plural";
 import { ManualIntakeSheet } from "@/features/manual-intake/sheet";
 import { loadParticipationAction } from "./actions";
 import type { Board, Participation } from "./model";
-import { isBackwardMove } from "./helpers";
 import { BoardDelivery } from "./board-delivery";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { LifecycleActionsMenu } from "@/features/vacancy-lifecycle/ui/lifecycle-actions-menu";
@@ -24,8 +23,8 @@ import type { LateActions } from "./departure";
 import { BoardColumns } from "./board-columns";
 import { BoardCoverage, BoardError, BoardSkeleton } from "./board-states";
 import { CandidateSheet } from "./candidate-sheet";
-import { PlacementExitField } from "./placement-exit-field";
 import { DispositionDialog } from "./disposition-dialog";
+import { MoveDialog } from "./move-dialog";
 import { useMovementBoard } from "./use-movement-board";
 import { BoardFilters } from "./board-filters";
 import { activeFilterCount, applyFilters, type FilterSelection } from "./filters";
@@ -35,7 +34,7 @@ import { matchesSearch, useBoardSearch } from "./board-search";
 import { useCandidateParam } from "./board-candidate-param";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
 import { ChecklistProvider, useBoardChecklist } from "@/features/vacancy-checklist/board/state";
-import { ChecklistComparison, ChecklistReminder, ChecklistRetry } from "@/features/vacancy-checklist/board/ui";
+import { ChecklistComparison, ChecklistRetry } from "@/features/vacancy-checklist/board/ui";
 import { orderByFit } from "@/features/vacancy-checklist/board/fit";
 import { InvitationsProvider } from "@/features/psychometrics/sheet/state";
 import { SubmissionsProvider } from "@/features/client-submissions/state";
@@ -125,21 +124,9 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
     state.setSubstate(id, value);
   }
   const selectedItem = board?.participations.find(item => item.id === selected) ?? (externalItem?.id === selected ? externalItem : undefined);
-  const from = board?.stages.find(stage => stage.id === confirmation?.item.stage_id)?.name ?? "Placement";
-  const to = board?.stages.find(stage => stage.id === confirmation?.target)?.name ?? "la etapa seleccionada";
-  const confirming = !!confirmation && state.pending.has(confirmation.item.id);
   const dispositionDialog = !readOnly && board && state.disposition && <DispositionDialog key={`${state.disposition.kind}-${state.disposition.item.id}`} disposition={state.disposition} board={board} pending={pending.has(state.disposition.item.id)} stale={stale} reading={state.reading} notice={state.notices[state.disposition.item.id]} onClose={state.closeDisposition} onConfirm={state.confirmDisposition} finalFocus={() => document.getElementById(`${selectedItem ? "candidate-disposition" : "candidate-move"}-${state.disposition!.item.id}`)} />;
-  const placementDialog = !readOnly && confirmation && <ConfirmActionDialog icon={confirmation.placementExit ? BadgeCheck : ArrowRightLeft} open onOpenChange={open => { if (!open) state.closeConfirmation(); }}
-    finalFocus={() => document.getElementById(`${selectedItem ? "candidate-sheet-move" : "candidate-move"}-${confirmation.item.id}`)}
-    title={`¿Mover a ${confirmation.item.candidate.full_name} a ${to}?`}
-    description={`Pasa de ${from} a ${to}. El cambio queda en su historial.${confirmation.placementExit ? " Las plazas cubiertas disminuyen en una y se conserva el historial de contratación." : ""}`}
-    confirmLabel="Mover" pendingLabel="Moviendo…" pending={confirming} confirmDisabled={state.reading || stale || (confirmation.placementExit && !confirmation.exitReason)} onConfirm={state.confirmMove}>
-    {confirmation.placementExit && <PlacementExitField value={confirmation.exitReason} onChange={state.chooseExitReason} disabled={confirming} />}
-    {!stale && state.notices[confirmation.item.id]?.tone === "error" && <ActionStatus id="placement-exit-status" tone="error" text={state.notices[confirmation.item.id].text} />}
-    {/* Sending a candidate back never reminds: the checklist only nudges forward moves. */}
-    {board && !isBackwardMove(board, confirmation.item, confirmation.target) && <ChecklistReminder item={confirmation.item} target={confirmation.target} onReview={() => { const id = confirmation.item.id; state.closeConfirmation(); setSheetTab({ id, tab: "checklist" }); setSelected(id); }} />}
-    {stale && <ActionStatus id="placement-check-status" tone="info" text={state.reading ? "Actualizando el tablero. Espera antes de confirmar." : "Cancela y usa Reintentar para actualizar el tablero antes de confirmar."} />}
-  </ConfirmActionDialog>;
+  const placementDialog = !readOnly && confirmation && board && <MoveDialog state={state} board={board} finalFocus={() => document.getElementById(`${selectedItem ? "candidate-sheet-move" : "candidate-move"}-${confirmation.item.id}`)}
+    onReview={id => { state.closeConfirmation(); setSheetTab({ id, tab: "checklist" }); setSelected(id); }} />;
   const substate = state.substateConfirmation;
   const substateName = (id: string | null) => board?.substates.find(item => item.id === id)?.name ?? "Sin subestado";
   const substateDialog = !readOnly && substate && <ConfirmActionDialog icon={Tags} open onOpenChange={open => { if (!open) state.closeSubstateConfirmation(); }}
