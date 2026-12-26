@@ -513,8 +513,10 @@ leave through SES, so §9d must be done. In `staging.tfvars` set `client_submiss
 ```sh
 terraform plan -var-file=staging.tfvars -out=staging.tfplan   # only the API task definition is replaced
 terraform apply staging.tfplan
-gh workflow run deploy-staging --ref main                      # the service ignores task-definition drift (§9d)
+gh workflow run deploy-staging --ref main -f image_tag=<deployed SHA>   # the service ignores task-definition drift (§9d)
 ```
+
+Always pass `image_tag`: without it the workflow builds the image again, and ECR refuses to overwrite a tag that exists.
 
 **Rollback**: set it to `false` and repeat. Nothing more can be sent; what was already sent stays readable.
 
