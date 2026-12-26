@@ -658,3 +658,33 @@ func TestSubmissionsSend_OwnContact(t *testing.T) {
 		t.Fatalf("replay %d %s", replay.status, replay.body)
 	}
 }
+
+func TestSubmissionsSend_WhoMovesTheApproved(t *testing.T) {
+	h, _, actor := sendHarness(t)
+	w := newSendWorld(t, h, actor)
+	frozen := func(body map[string]any) (on bool) {
+		t.Helper()
+		if err := h.pool.QueryRow(t.Context(), `SELECT auto_advance FROM client_batches WHERE id=$1`, body["batch_id"]).Scan(&on); err != nil {
+			t.Fatal(err)
+		}
+		return on
+	}
+	// Nothing said is today's behaviour, and saying it is the same request.
+	usual := w.body(w.seed(t, 1))
+	w.mustSend(t, usual)
+	usual["auto_advance"] = true
+	if r := w.send(t, usual); r.status != 201 || !frozen(usual) {
+		t.Fatalf("the same send, said aloud: %d %s", r.status, r.body)
+	}
+	usual["auto_advance"] = false
+	draftFlowAssertCatalogError(t, w.send(t, usual), 409, "batch_exists")
+
+	manual := w.body(w.seed(t, 1))
+	manual["auto_advance"] = false
+	w.mustSend(t, manual)
+	if r := w.send(t, manual); r.status != 201 || frozen(manual) {
+		t.Fatalf("its retry: %d %s", r.status, r.body)
+	}
+	delete(manual, "auto_advance")
+	draftFlowAssertCatalogError(t, w.send(t, manual), 409, "batch_exists")
+}

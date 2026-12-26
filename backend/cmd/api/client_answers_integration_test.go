@@ -120,6 +120,44 @@ func TestClientAnswers_AnApprovalMovesTheCandidateAfterTheWindow(t *testing.T) {
 	}
 }
 
+// The recruiter chose to move the candidates: the approval counts, tells them once and moves nobody.
+func TestClientAnswers_ASendThatDoesNotAdvance(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	w.exec(t, `UPDATE client_batches SET auto_advance=false WHERE id=(SELECT batch_id FROM client_submissions WHERE id=$1)`, ids[0])
+	pid := w.participation(t, ids[0])
+	awaiting := w.stage(t, pid)
+	laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", approve)
+	laura.ok(t, "PUT", "/submissions/"+ids[1]+"/answer", reject)
+	history := len(draftFlowObject(t, w.recruiter(t, "GET", "/participations/"+pid+"/history", "", nil).body)["items"].([]any))
+	w.expire(t)
+	if n := w.tick(t); n != 2 {
+		t.Fatalf("%d carried out, want 2", n)
+	}
+	if out := w.outcome(t, ids[0]); out["moved"] != false || out["reason"] != "manual" || w.stage(t, pid) != awaiting {
+		t.Errorf("%v in %s, want manual in %s", out, w.stage(t, pid), awaiting)
+	}
+	if out := w.outcome(t, ids[1]); out["reason"] != "rejected" {
+		t.Error(out)
+	}
+	if n := len(draftFlowObject(t, w.recruiter(t, "GET", "/participations/"+pid+"/history", "", nil).body)["items"].([]any)); n != history {
+		t.Errorf("%d steps in the history, want %d", n, history)
+	}
+	if n := draftFlowAuditCount(t, w.h.pool, uuid.MustParse(pid), audit.EventSubmissionAdvanced); n != 0 {
+		t.Errorf("%d advances recorded", n)
+	}
+	draftFlowAssertCatalogError(t, w.recruiter(t, "POST", "/submissions/"+ids[0]+"/undo-advance", "", nil), 409, "undo_not_possible")
+	if n := len(w.told(t)); n != 1 {
+		t.Errorf("%d notices, want one", n)
+	}
+	// The recruiter sees how it was sent; the client does not.
+	if got := draftFlowObject(t, w.recruiter(t, "GET", "/submissions/"+ids[0], "", nil).body); got["auto_advance"] != false {
+		t.Errorf("auto_advance %v", got["auto_advance"])
+	}
+	if r := laura.do(t, "GET", "/submissions/"+ids[0], ""); strings.Contains(string(r.body), "auto_advance") {
+		t.Errorf("the client learns it: %s", r.body)
+	}
+}
+
 func TestClientAnswers_WhatStopsAnAdvanceKeepsTheAnswer(t *testing.T) {
 	for reason, prepare := range map[string]func(*testing.T, *portalWorld, string){
 		"already_moved": func(t *testing.T, w *portalWorld, pid string) { w.moveTo(t, pid, w.stages[2].ID) },

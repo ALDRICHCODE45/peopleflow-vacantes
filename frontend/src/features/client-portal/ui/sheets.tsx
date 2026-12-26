@@ -16,14 +16,16 @@ import { useWide } from "./hooks";
 import { BigButton } from "./parts";
 
 /** From the bottom on a phone, where the thumb is and a drag closes it; in the middle on a computer. */
-export function PortalSheet({ open, onClose, title, description, children, footer, tall }: {
+export function PortalSheet({ open, onClose, title, description, children, footer, tall, bare }: {
   open: boolean; onClose: () => void; title: string; description?: string; children: ReactNode; footer?: ReactNode; tall?: boolean;
+  /** The content brings its own scroll and margins. */
+  bare?: boolean;
 }) {
   const wide = useWide();
   const keyboard = useKeyboardInset(open && !wide);
   const heading = useRef<HTMLHeadingElement>(null);
   const change = (next: boolean) => { if (!next) onClose(); };
-  const body = <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-4", tall && "bg-muted p-4")}>{children}</div>;
+  const body = bare ? children : <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-4", tall && "bg-muted p-4")}>{children}</div>;
   const foot = footer && <div className="flex-none border-t border-border px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>;
   const close = <X aria-hidden="true" className="size-5" />;
   const titleClass = "text-[19px] leading-snug font-semibold tracking-[-0.01em] outline-none";

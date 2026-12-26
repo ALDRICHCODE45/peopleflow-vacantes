@@ -3,7 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "cn";
-import { ArrowLeft, Building2, Check, ChevronDown, Eye, Lock, Send, X, Zap } from "lucide-react";
+import { es } from "date-fns/locale";
+import { ArrowLeft, Building2, CalendarDays, Check, ChevronDown, Eye, Lock, Send, X, Zap } from "lucide-react";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { StateCard } from "@/components/feedback/state-card";
@@ -18,6 +19,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { longDay } from "@/features/client-portal/dates";
 import { givenName, listNames } from "@/features/client-portal/model";
 import { PersonAvatar } from "@/features/client-portal/ui/parts";
@@ -25,7 +28,7 @@ import type { Board, Participation } from "@/features/pipeline-movement/model";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
 import { loadContactsAction } from "@/features/clients/actions";
 import { loadPreviewAction, sendBatchAction } from "../actions";
-import { dueDate, effectiveTarget, newDraft, nextAfter, previewGroup, problems, REJECTED_TEXT, sendBody, stagePlan, suggestedMessage, type Draft, type Problem } from "../compose";
+import { dueDate, effectiveTarget, newDraft, nextAfter, previewGroup, problems, REJECTED_TEXT, sendBody, stagePlan, suggestedMessage, today, type Draft, type Problem } from "../compose";
 import type { Contact, Known, Overview } from "../model";
 import { ContactsField } from "./contacts-field";
 import { ClientPreview, type Shown } from "./preview";
@@ -185,9 +188,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
         </Section>
 
         <Section title="Para cuándo necesitas respuesta" id={`${base}-due`}>
-          <ToggleGroup aria-labelledby={`${base}-due`} variant="outline" value={[draft.due]} onValueChange={value => { if (value[0]) set({ due: value[0] as Draft["due"] }); }} className="flex-wrap">
-            {(["soon", "week", "none"] as const).map(due => <ToggleGroupItem key={due} value={due} className="h-10 rounded-xl px-3.5 aria-pressed:border-brand-selected-edge aria-pressed:bg-brand-selected aria-pressed:text-brand-selected-foreground">{draft.due === due && <Check aria-hidden="true" />}{dueLabel(due)}</ToggleGroupItem>)}
-          </ToggleGroup></Section>
+          <DueChips labelledBy={`${base}-due`} draft={draft} set={set} /></Section>
 
         <Section title="Antes de enviar">
           <div data-field="stage" className={cn("overflow-hidden rounded-2xl ring-1 ring-border", problem("stage") && "ring-destructive")}>
@@ -198,7 +199,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
                   {choosingStage && <ChoiceList className="border-t border-border [&_[data-slot=choice-list]]:rounded-none [&_[data-slot=choice-list]]:shadow-none" legend="Etapa al enviar" hideLegend value={target ?? null} onValueChange={value => set({ target: value })}
                     options={plan.choices.map(choice => ({ value: choice.id, title: choice.name, description: choice.detail, disabled: choice.blocked, disabledReason: choice.blocked ? choice.detail : undefined }))} />}</>
               : <p className="px-4 py-3"><span className="block text-sm text-muted-foreground">Al enviar</span><span className="font-semibold">Cada uno pasa a su siguiente etapa</span><span className="block text-sm text-muted-foreground">Vienen de etapas distintas. Si quieres elegir otra, envíalos por separado.</span></p>}
-            {target !== undefined && <Advance board={board} stage={plan.kind === "same" ? target : null} reader={reader} many={many} />}
+            {target !== undefined && <Advance board={board} stage={plan.kind === "same" ? target : null} reader={reader} many={many} autoAdvance={draft.autoAdvance} onToggle={value => set({ autoAdvance: value })} />}
           </div>
           {problem("stage") && <FieldError>{problem("stage")}</FieldError>}
           <label data-field="consent" className={cn("mt-1 flex cursor-pointer items-start gap-3 rounded-2xl bg-muted px-4 py-3.5 leading-normal", problem("consent") && "ring-[1.5px] ring-destructive")}>
@@ -226,18 +227,44 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
 const Labelled = ({ id, label, optional, children }: { id: string; label: string; optional?: boolean; children: ReactNode }) => <div className="flex min-w-0 flex-col gap-1.5"><label htmlFor={id} className="text-sm font-medium">{label}{optional && <span className="font-normal text-muted-foreground"> Opcional</span>}</label>{children}</div>;
 
 /** What happens on its own when the client approves, said before it happens. */
-function Advance({ board, stage, reader, many }: { board: Board; stage: string | null; reader: string; many: boolean }) {
+function Advance({ board, stage, reader, many, autoAdvance, onToggle }: { board: Board; stage: string | null; reader: string; many: boolean; autoAdvance: boolean; onToggle: (value: boolean) => void }) {
   const after = stage ? nextAfter(board, stage) : undefined;
   const hires = after?.kind === "placement";
   if (stage && !after) return null;
-  const Icon = hires ? Lock : Zap;
-  return <p className="flex gap-2.5 border-t border-border bg-brand-wash px-4 py-3 text-sm leading-normal text-muted-foreground"><Icon aria-hidden="true" className="mt-0.5 size-4 flex-none text-primary-text" /><span>{hires
-    ? <>Si {reader} aprueba, te avisamos. A «{after.name}» solo {many ? "los pasas" : "lo pasas"} tú.</>
-    : <>Cuando {reader} apruebe, {many ? "avanzan solos" : "avanza solo"} a <strong className="font-semibold text-foreground">{after ? after.name : "la siguiente etapa"}</strong>. Puedes deshacerlo.</>}</span></p>;
+  if (hires) return <p className="flex gap-2.5 border-t border-border bg-brand-wash px-4 py-3 text-sm leading-normal text-muted-foreground"><Lock aria-hidden="true" className="mt-0.5 size-4 flex-none text-primary-text" /><span>Si {reader} aprueba, te avisamos. A «{after.name}» solo {many ? "los pasas" : "lo pasas"} tú.</span></p>;
+  const plural = many ? "s" : "";
+  return <label className="flex cursor-pointer items-center gap-3 border-t border-border bg-brand-wash px-4 py-3 text-sm leading-normal">
+    <Zap aria-hidden="true" className={cn("size-4 flex-none", autoAdvance ? "text-primary-text" : "text-muted-foreground")} />
+    <span className="min-w-0 flex-1"><span className="block font-medium text-foreground">Avanza{plural && "n"} solo{plural} cuando {reader} apruebe</span>
+      <span className="block text-muted-foreground">{!autoAdvance ? `Tú decides cuándo mover${many ? "los" : "lo"}.` : <>Pasa{plural && "n"} a {after ? <strong className="font-semibold text-foreground">{after.name}</strong> : "la siguiente etapa"}. Puedes deshacerlo.</>}</span></span>
+    <Switch checked={autoAdvance} onCheckedChange={onToggle} />
+  </label>;
 }
 
-function dueLabel(due: Draft["due"]): string {
-  const day = dueDate(due);
+/** How far ahead an answer may be asked for. */
+const FARTHEST = 60;
+const daysAhead = (days: number) => { const day = new Date(); return new Date(day.getFullYear(), day.getMonth(), day.getDate() + days); };
+
+function DueChips({ labelledBy, draft, set }: { labelledBy: string; draft: Draft; set: (next: Partial<Draft>) => void }) {
+  const chip = useRef<HTMLButtonElement>(null);
+  const [choosing, setChoosing] = useState(false);
+  const chosen = draft.customDate ? dueDate("custom", undefined, draft.customDate) ?? undefined : undefined;
+  return <><ToggleGroup aria-labelledby={labelledBy} variant="outline" value={[draft.due]} className="flex-wrap"
+      onValueChange={value => { if (value[0] === "custom") setChoosing(true); else if (value[0]) set({ due: value[0] as Draft["due"] }); }}>
+      {(["soon", "week", "custom", "none"] as const).map(due => <ToggleGroupItem key={due} value={due} ref={due === "custom" ? chip : undefined} aria-haspopup={due === "custom" ? "dialog" : undefined}
+        // Pressed already, the group has nothing to say: this one still opens its calendar.
+        onClick={due === "custom" && draft.due === "custom" ? () => setChoosing(true) : undefined}
+        className="h-10 rounded-xl px-3.5 aria-pressed:border-brand-selected-edge aria-pressed:bg-brand-selected aria-pressed:text-brand-selected-foreground">
+        {draft.due === due ? <Check aria-hidden="true" /> : due === "custom" && <CalendarDays aria-hidden="true" />}{due === "custom" && draft.due !== "custom" ? "Elegir fecha" : dueLabel(due, draft.customDate)}</ToggleGroupItem>)}
+    </ToggleGroup>
+    <Popover open={choosing} onOpenChange={setChoosing}><PopoverContent anchor={chip} align="start" finalFocus={chip} aria-label="Elegir fecha" className="w-auto p-2">
+      <Calendar mode="single" className="[--cell-size:--spacing(10)]" captionLayout="dropdown" startMonth={daysAhead(1)} endMonth={daysAhead(FARTHEST)} locale={es} autoFocus selected={draft.due === "custom" ? chosen : undefined} defaultMonth={chosen ?? daysAhead(1)} disabled={[{ before: daysAhead(1) }, { after: daysAhead(FARTHEST) }]}
+        onSelect={day => { if (day) set({ due: "custom", customDate: today(day) }); setChoosing(false); }} />
+    </PopoverContent></Popover></>;
+}
+
+function dueLabel(due: Draft["due"], custom: string | null): string {
+  const day = dueDate(due, undefined, custom);
   if (!day) return "Sin fecha";
   const text = longDay(day.toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   return text.charAt(0).toLocaleUpperCase("es-MX") + text.slice(1);

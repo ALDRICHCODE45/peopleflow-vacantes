@@ -305,8 +305,8 @@ func disclose(person app.Person, input app.BatchCandidate, share app.Share) app.
 
 func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacancy uuid.UUID, batch app.Batch, hash []byte, plans []planned) (app.Result, error) {
 	tx, now := v.Tx(), time.Now().UTC()
-	if _, err := tx.Exec(ctx, `INSERT INTO client_batches(id,company_id,vacancy_id,client_id,message,due_at,sent_by,sent_at,created_at,content_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9)`,
-		batch.ID, company, vacancy, batch.ClientID, batch.Message, batch.DueAt, actor, now, hash); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO client_batches(id,company_id,vacancy_id,client_id,message,due_at,auto_advance,sent_by,sent_at,created_at,content_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10)`,
+		batch.ID, company, vacancy, batch.ClientID, batch.Message, batch.DueAt, batch.AutoAdvance, actor, now, hash); err != nil {
 		// The id belongs to another vacancy or company: answered like any reused id, without saying whose it is.
 		if violates(err, "client_batches_pkey") {
 			return app.Result{}, app.ErrBatchExists

@@ -1,0 +1,28 @@
+{
+  "title": "Tarjeta del candidato en el tablero",
+  "brief": "La tarjeta que se arrastra mezcla todo al mismo nivel (comentario del usuario en staging, 2026-12-26). Tres formas de ordenarla con los mismos candidatos y estados; se conserva la barra del checklist que ya aprobó.",
+  "feature": "odd/tasks/client-approval.md",
+  "artboards": [
+    {
+      "file": "01-una-sola-senal.html",
+      "title": "01 · Una sola señal (recomendada)",
+      "tradeoff": "Tranquila y clara: el candidato arriba y una franja que dice qué pasa. La tarjeta crece solo cuando hay algo que decir",
+      "width": 1532,
+      "height": 930
+    },
+    {
+      "file": "02-te-toca-a-ti.html",
+      "title": "02 · Te toca a ti",
+      "tradeoff": "Dice al instante dónde actuar; pero las tarjetas cambian de tamaño y el puesto se pierde en las que esperan",
+      "width": 1532,
+      "height": 930
+    },
+    {
+      "file": "03-compacta.html",
+      "title": "03 · Compacta",
+      "tradeoff": "Caben casi el doble de candidatos; menos texto y las acciones quedan en el menú",
+      "width": 1532,
+      "height": 780
+    }
+  ]
+}

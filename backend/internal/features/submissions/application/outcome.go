@@ -9,6 +9,7 @@ const (
 	OutcomeDiscarded      = "candidate_discarded"
 	OutcomeNextIsPlacing  = "next_is_placement"
 	OutcomeVacancyClosed  = "vacancy_closed"
+	OutcomeManual         = "manual"
 	OutcomeUndone         = "undone"
 	outcomeStageNotListed = -1
 )

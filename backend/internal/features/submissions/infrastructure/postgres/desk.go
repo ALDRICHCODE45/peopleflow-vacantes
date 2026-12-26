@@ -23,7 +23,7 @@ const itemSQL = `SELECT cs.id,cs.participation_id,cs.batch_id,cs.status,cs.discl
  b.sent_by,u.full_name,b.sent_at,b.due_at,cs.decided_by_contact,decider.full_name,cs.decided_at,
  cs.decision_reason_code,cs.decision_comment,cs.effective_at,cs.outcome,recipients.list,recipients.first_viewed_at,
  COALESCE((SELECT m.author_kind='client_contact' FROM client_submission_messages m WHERE m.submission_id=cs.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1),false),
- COALESCE(ARRAY(SELECT to_char(day,'YYYY-MM-DD') FROM unnest(b.availability_days) day ORDER BY day),'{}'),b.client_note,
+ COALESCE(ARRAY(SELECT to_char(day,'YYYY-MM-DD') FROM unnest(b.availability_days) day ORDER BY day),'{}'),b.client_note,b.auto_advance,
  cs.disclosed,cs.checklist_snapshot,cs.recruiter_note,cs.version
  FROM client_submissions cs
  JOIN client_batches b ON b.id=cs.batch_id
@@ -41,7 +41,7 @@ func scanDetail(row pgx.CollectableRow) (app.SubmissionDetail, error) {
 	var recipients []byte
 	if err := row.Scan(&d.ID, &d.ParticipationID, &d.BatchID, &d.Status, &d.CandidateName, &d.SentBy, &d.SentByName, &d.SentAt, &d.DueAt,
 		&d.DecidedByContact, &d.DecidedByName, &d.DecidedAt, &d.ReasonCode, &d.Comment, &d.EffectiveAt, &d.Outcome, &recipients, &d.FirstViewedAt,
-		&d.HasUnanswered, &d.AvailabilityDays, &d.ClientNote, &d.Disclosed, &d.ChecklistSnapshot, &d.RecruiterNote, &d.Version); err != nil {
+		&d.HasUnanswered, &d.AvailabilityDays, &d.ClientNote, &d.AutoAdvance, &d.Disclosed, &d.ChecklistSnapshot, &d.RecruiterNote, &d.Version); err != nil {
 		return d, err
 	}
 	if err := json.Unmarshal(recipients, &d.Recipients); err != nil {
