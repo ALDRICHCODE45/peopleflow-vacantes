@@ -13,6 +13,15 @@ describe("SheetActions", () => {
     expect(foot).toHaveTextContent("No se guardó");
   });
 
+  it("puts the result line above the actions on a phone and in a narrow panel, and leaves no gap without one", () => {
+    const view = render(<SheetActions status="Cambios sin guardar"><button>Guardar</button></SheetActions>);
+    const row = () => screen.getByRole("button").closest("[data-pf-action-bar]")?.parentElement as HTMLElement;
+    expect(row()).toHaveClass("max-sm:[&>*]:flex-col", "@max-[28rem]/foot:[&>*]:flex-col");
+    expect(row()).not.toHaveClass("[&>*>:last-child]:hidden");
+    view.rerender(<SheetActions><button>Guardar</button></SheetActions>);
+    expect(row()).toHaveClass("[&>*>:last-child]:hidden");
+  });
+
   it.each([
     [844, 300, "300px"], [844, 0, ""],
     // No room for the field: the foot stays, and the keyboard saves.

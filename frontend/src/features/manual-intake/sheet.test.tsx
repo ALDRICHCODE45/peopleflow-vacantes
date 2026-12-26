@@ -374,7 +374,8 @@ it.each([
 it("stacks the footer status above the actions on small screens instead of squeezing it", () => {
  mount();
  const footer = document.querySelector('[data-slot="sheet-footer"]')!;
- expect(footer.className).toContain("max-sm:[&_[data-pf-action-bar]]:flex-col");
+ // The shared foot does it for every panel; `sheet-actions.test.tsx` pins how.
+ expect(footer).toHaveAttribute("data-pf-sheet-actions");
  expect(footer.className).not.toContain("wrap-anywhere");
 });
 it("remounts the field block on the new/existing switch so Chromium lays out stage and CV again", () => {
