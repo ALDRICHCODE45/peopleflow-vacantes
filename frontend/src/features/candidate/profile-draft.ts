@@ -1,3 +1,4 @@
+import { withHttps } from "@/lib/links";
 import { SALARY_PERIODS, candidateProfileSchema } from "./model";
 import { phoneToDraft, phoneValue, phoneError } from "@/lib/phone";
 import { locationReadToValue, locationValueToWrite, locationWriteSchema, type LocationValue, type LocationWrite } from "@/features/geo/model";
@@ -177,7 +178,7 @@ export function parseProfileDraft(draft: CandidateProfileDraft, baseline: Profil
   const phone = phoneValue(draft.dial, draft.phone);
   if (draft.phone.trim() && phone === null) add("phone", phoneError(draft.dial));
   const candidate = {
-    phone, linkedinUrl: optionalText(draft.linkedinUrl), portfolioUrl: optionalText(draft.portfolioUrl),
+    phone, linkedinUrl: optionalText(withHttps(draft.linkedinUrl)), portfolioUrl: optionalText(withHttps(draft.portfolioUrl)),
     professionalTitle: optionalText(draft.professionalTitle), currentCompany: optionalText(draft.currentCompany),
     yearsOfExperience: draft.yearsOfExperience === "" ? null : draft.yearsOfExperience,
     summary: optionalText(draft.summary), location: locationValueToWrite(draft.location),

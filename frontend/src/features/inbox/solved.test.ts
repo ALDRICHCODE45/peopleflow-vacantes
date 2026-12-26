@@ -1,0 +1,30 @@
+import { expect, it } from "vitest";
+import { submission } from "@/features/client-submissions/testing";
+import { boardFixture } from "@/features/pipeline-movement/board-fixture";
+import type { InboxItem } from "./model";
+import { isSolved } from "./solved";
+import { inboxItem } from "./testing";
+
+const candidate = { participation_id: "person", full_name: "Ana Pérez", submission_id: "s1", business_days_in_stage: 8 };
+const AT = "2026-10-20T12:00:00Z";
+const item = (kind: InboxItem["kind"]) => inboxItem({ kind, at: AT, candidates: [candidate], stage: { id: "new", name: "Entrada" } });
+const world = (person: object = {}, sent: object = {}) => {
+  const board = boardFixture();
+  board.participations[0] = { ...board.participations[0], ...person };
+  return [board, new Map([["person", submission({ id: "s1", participation_id: "person", ...sent })]])] as const;
+};
+
+it.each([
+  ["question", {}, { has_unanswered_messages: true }, false], ["question", {}, { has_unanswered_messages: false }, true], ["question", {}, { id: "s2", has_unanswered_messages: true }, true],
+  ["to_move", {}, { status: "approved" }, false], ["to_move", { moved_at: "2026-10-20T12:00:01Z" }, { status: "approved" }, true],
+  ["declined", {}, { status: "rejected" }, false], ["declined", { discard: {} }, { status: "rejected" }, true], ["declined", {}, { id: "s2" }, true],
+  ["stalled", {}, { status: "withdrawn" }, false], ["stalled", { stage_id: "screen" }, { status: "withdrawn" }, true], ["stalled", {}, { status: "sent" }, true],
+  ["overdue", {}, { status: "sent" }, false], ["overdue", {}, { status: "approved" }, true], ["undelivered", {}, { status: "withdrawn" }, true], ["waiting", {}, { status: "sent" }, false],
+] as const)("%s with %o and %o: %s", (kind, person, sent, solved) => {
+  const [board, latest] = world(person, sent);
+  expect(isSolved(item(kind), candidate, board, latest)).toBe(solved);
+});
+it("is over when the person is no longer in the vacancy", () => {
+  const [board, latest] = world();
+  expect(isSolved(item("question"), { ...candidate, participation_id: "other" }, board, latest)).toBe(true);
+});

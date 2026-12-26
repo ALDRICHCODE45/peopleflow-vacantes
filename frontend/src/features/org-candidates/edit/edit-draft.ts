@@ -4,6 +4,8 @@ import { EDUCATION_LEVEL_LABELS, EDUCATION_STATUS_LABELS, CEFR_LEVEL_LABELS, SEN
 import type { EducationDraft } from "@/features/candidate/profile-draft";
 import type { LanguageValue } from "@/features/languages/language-field";
 import { CANDIDATE_EDIT_FIELDS, buildCandidateEditBody, candidateEditValuesSchema, type CandidateEditField, type CandidateEditValues, type EditableOrgCandidate } from "./edit-model";
+import { specificMessages, studyMessage } from "@/features/manual-intake/draft";
+import { withHttps } from "@/lib/links";
 import { parseSkills } from "@/lib/skills";
 export type CandidateEditDraft = {
  full_name: string; email: string; dial: string; phone: string; location: LocationValue;
@@ -56,14 +58,14 @@ export function prepareCandidateEdit(candidate: EditableOrgCandidate, draft: Can
   ...draft, full_name: text(draft.full_name), email: text(draft.email), phone: phoneValue(draft.dial, draft.phone), location: locationValueToWrite(draft.location),
   professional_title: text(draft.professional_title), current_company: text(draft.current_company), seniority: text(draft.seniority), years_of_experience: text(draft.years_of_experience),
   skills: parseSkills(draft.skills),
-  linkedin_url: text(draft.linkedin_url), portfolio_url: text(draft.portfolio_url),
+  linkedin_url: text(withHttps(draft.linkedin_url)), portfolio_url: text(withHttps(draft.portfolio_url)),
   education: draft.education.map(row => ({ ...row, institution: text(row.institution), field: text(row.field), start_year: year(row.start_year), end_year: year(row.end_year) })),
  };
  const next = { ...baseline };
  for (const field of changed) {
   const value = raw[field];
   const parsed = candidateEditValuesSchema.shape[field].safeParse(value);
-  if (!parsed.success) for (const issue of parsed.error.issues) errors[[field, ...issue.path].join(".")] ??= issue.code === "custom" ? issue.message : "Revisa este dato.";
+  if (!parsed.success) for (const issue of parsed.error.issues) { const key = [field, ...issue.path].join("."); errors[key] ??= issue.code === "custom" ? issue.message : specificMessages[key] ?? studyMessage(key) ?? "Revisa este dato."; }
   else Object.assign(next, { [field]: parsed.data });
  }
  if (changed.includes("full_name") && !raw.full_name) errors.full_name = "Escribe el nombre completo.";

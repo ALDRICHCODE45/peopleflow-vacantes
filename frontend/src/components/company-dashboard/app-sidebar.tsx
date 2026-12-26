@@ -8,6 +8,7 @@ import { PeopleFlowSidebarLogo } from "@/components/brand/logo"
 import { ActionStatus } from "@/components/feedback/action-status"
 import { notifyActionResult } from "@/components/feedback/notify"
 import { signOutWithAudit } from "@/lib/audit/sign-out"
+import { useInboxCount } from "@/features/inbox/use-inbox-count"
 import { useIdentity } from "@/features/identity/identity-session"
 import { useCompanyMembership } from "@/features/employer-company/use-company-membership"
 import { useCompanyMembershipState } from "@/features/employer-company/company-membership-context"
@@ -23,6 +24,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -32,6 +34,7 @@ import {
   IconBriefcase,
   IconChartBar,
   IconCirclePlusFilled,
+  IconInbox,
   IconLayoutDashboard,
   IconSettings,
   IconShieldCheck,
@@ -48,6 +51,13 @@ type NavItem = {
   alsoActiveOn?: (pathname: string) => boolean
 }
 
+/** What depends on the recruiter; its number is the only one in the menu. */
+const INBOX_ITEM: NavItem = {
+  title: "Bandeja",
+  url: "/empresa/bandeja",
+  icon: <IconInbox />,
+}
+
 /** Recruiting navigation: every visible destination has an implemented page. */
 const data = {
   navPrincipal: [
@@ -56,6 +66,7 @@ const data = {
       url: "/empresa/dashboard",
       icon: <IconLayoutDashboard />,
     },
+    INBOX_ITEM,
     {
       title: "Vacantes",
       url: "/empresa/vacantes",
@@ -129,9 +140,11 @@ function isActiveDestination(url: string, pathname: string | null): boolean {
 function NavLink({
   item,
   pathname,
+  count,
 }: {
   item: NavItem
   pathname: string | null
+  count?: number | null
 }) {
   return (
     <SidebarMenuItem>
@@ -141,8 +154,12 @@ function NavLink({
         render={<Link href={item.url} />}
       >
         {item.icon}
-        <span className="group-data-[collapsible=icon]:sr-only">{item.title}</span>
+        <span className="group-data-[collapsible=icon]:sr-only">{item.title}{!!count && <span className="sr-only">, {count} por hacer</span>}</span>
       </SidebarMenuButton>
+      {!!count && <>
+        <SidebarMenuBadge aria-hidden="true" className="top-2.5! right-2 rounded-full bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground">{count > 99 ? "99+" : count}</SidebarMenuBadge>
+        <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block" />
+      </>}
     </SidebarMenuItem>
   )
 }
@@ -180,10 +197,10 @@ const ACCOUNT_MENU = [
  * Audit M2 (design/ui-audit/README.md #7): until identity and the membership are known, the navigation is not painted
  * (an owner's «Métricas» and «Auditoría» used to appear after it, pushing nothing but growing the list). These rows
  * reserve its shape with the real row components, so each skeleton is exactly as tall as the row that replaces it:
- * «Nueva vacante» and three principal rows, then the owner's six organization rows, the longest list. A recruiter's
+ * «Nueva vacante» and four principal rows, then the owner's six organization rows, the longest list. A recruiter's
  * list is shorter: its spare skeleton rows at the end just go, and nothing above them moves.
  */
-const SKELETON_WIDTHS = { principal: ["w-28", "w-20", "w-16", "w-24"], organization: ["w-16", "w-16", "w-24", "w-24", "w-16", "w-20"] } as const
+const SKELETON_WIDTHS = { principal: ["w-28", "w-20", "w-16", "w-16", "w-24"], organization: ["w-16", "w-16", "w-24", "w-24", "w-16", "w-20"] } as const
 
 function SkeletonRow({ width }: { width: string }) {
   return (
@@ -250,6 +267,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const identityPending = status === "loading"
   const sessionPending = identityPending || membershipPending
   const showNavigation = (!result?.ok || employer) && !sessionPending && !(isInvitationRoute(pathname) && !stakeholder)
+  const pending = useInboxCount(Boolean(employer && showNavigation && !stakeholder && membership))
   const account = {
     name: user?.full_name ?? "Mi cuenta",
     email: user?.email ?? "",
@@ -328,7 +346,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             </SidebarMenu>
             <SidebarMenu>
               {data.navPrincipal.filter((item) => item.url !== "/empresa/talento" || membership?.canViewTalentBase !== false).map((item) => (
-                <NavLink key={item.title} item={item} pathname={pathname} />
+                <NavLink key={item.title} item={item} pathname={pathname} count={item === INBOX_ITEM ? pending : null} />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>

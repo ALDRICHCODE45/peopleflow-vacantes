@@ -43,12 +43,13 @@ export function companyGeographyErrors(status: number | undefined, body: unknown
 /**
  * Mirrors the Go contract (backend 44d8468): lengths count characters (code
  * points, like utf8.RuneCountInString), so Ñ and & count as one. No RFC regex
- * and no invented maximum.
+ * and no invented maximum. People paste the RFC as their papers print it
+ * («TNA 200101-AB1»): what separates its parts is not part of it.
  */
 export function validateCompany(input: CompanyInput) {
   const value = {
     name: typeof input?.name === "string" ? input.name.trim() : "",
-    rfc: typeof input?.rfc === "string" ? input.rfc.trim().toUpperCase() : "",
+    rfc: typeof input?.rfc === "string" ? input.rfc.replace(/[\s.-]/g, "").toUpperCase() : "",
     industryId: typeof input?.industryId === "string" ? input.industryId.trim() : "",
     ...(input?.location === undefined ? {} : { location: input.location }),
   };

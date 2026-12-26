@@ -1,5 +1,5 @@
 import "server-only";
-import { areIds, call, invalid } from "./call";
+import { areIds, call, invalid, noContent } from "./call";
 import { clientPageSchema, contactBodySchema, contactEditSchema, contactListSchema, contactSchema, type Client, type Contact, type Result } from "./model";
 
 const PAGE = 50;
@@ -34,20 +34,9 @@ export const editContact = async (token: string, client: string, contact: string
   return parsed.success ? call(token, `clients/${client}/contacts/${contact}`, [client, contact], contactSchema, { method: "PUT", body: parsed.data, status: 200 }) : invalid;
 };
 
-/** A bodyless 204, which the JSON transport does not read. Repeating it is safe: the second one finds nobody. */
+/** Repeating it is safe: the second one finds nobody. */
 export async function removeContact(token: string, client: string, contact: string): Promise<Result<null>> {
-  if (!token.trim()) return { ok: false, code: "unauthenticated", reference: {} };
-  if (!areIds([client, contact])) return invalid;
-  const { serverEnv } = await import("@/lib/env/server");
-  let answer: Response;
-  try {
-    answer = await fetch(new URL(`/v2/me/company/clients/${client}/contacts/${contact}`, serverEnv.apiBaseUrl), {
-      method: "DELETE", headers: { authorization: `Bearer ${token.trim()}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(serverEnv.apiTimeoutMs),
-    });
-  } catch {
-    return { ok: false, code: "uncertain", reference: {} };
-  }
-  void answer.body?.cancel().catch(() => {});
-  if (answer.status === 204 || answer.status === 404) return { ok: true, data: null };
-  return { ok: false, code: answer.status === 401 ? "unauthenticated" : answer.status === 403 ? "forbidden" : answer.status >= 500 ? "uncertain" : "unrecognized", reference: { status: answer.status } };
+  if (!areIds([client, contact])) return token.trim() ? invalid : { ok: false, code: "unauthenticated", reference: {} };
+  const result = await noContent(token, `clients/${client}/contacts/${contact}`, "DELETE");
+  return !result.ok && result.code === "not_found" ? { ok: true, data: null } : result;
 }
