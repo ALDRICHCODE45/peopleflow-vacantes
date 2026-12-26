@@ -20,7 +20,7 @@ it("loads both reads in parallel, withholding the editor behind its skeleton", a
 });
 for (const resource of ["pipeline", "delivery"] as const) it.each(["unauthenticated", "not_found", "no_response", "server_error", "validation_error"] as const)(`${resource} failure %s reuses the existing error/retry state`, async reason => {
   vi.mocked(resource === "pipeline" ? loadDraftPipelineAction : loadDraftDeliveryAction).mockResolvedValueOnce({ ok: false, reason, reference: {} });
-  render(<VacancyDeliveryModule draftId={id} />); expect(await screen.findByRole("heading", { name: reason === "unauthenticated" ? "Tu sesión expiró" : reason === "not_found" ? "No encontramos este borrador" : reason === "no_response" ? "No hubo respuesta del servidor" : reason === "server_error" ? "El servidor tuvo un problema" : "No pudimos confirmar el resultado" })).toBeVisible();
+  render(<VacancyDeliveryModule draftId={id} />); expect(await screen.findByRole("heading", { name: reason === "unauthenticated" ? "Tu sesión expiró" : reason === "not_found" ? "No encontramos esta vacante" : reason === "no_response" ? "No hubo respuesta del servidor" : reason === "server_error" ? "El servidor tuvo un problema" : "No pudimos confirmar el resultado" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" })); await screen.findByRole("heading", { name: "Entrega" }); expect(loadDraftPipelineAction).toHaveBeenCalledTimes(2); expect(loadDraftDeliveryAction).toHaveBeenCalledTimes(2);
 });
 it("handles rejected reads and ignores late reads for a previous draft", async () => {

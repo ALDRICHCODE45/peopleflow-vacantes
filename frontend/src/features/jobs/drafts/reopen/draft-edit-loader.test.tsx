@@ -134,9 +134,9 @@ it("ignores the old request when the draft id changes", async () => {
   vi.mocked(loadDraftForEditAction).mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ok:false,reason:"not_found"});
   const {rerender} = render(<DraftEditLoader draftId={read.id} />);
   rerender(<DraftEditLoader draftId={nextId} />);
-  expect(await screen.findByRole("heading",{name:"No encontramos este borrador"})).toBeVisible();
+  expect(await screen.findByRole("heading",{name:"No encontramos esta vacante"})).toBeVisible();
   await act(async () => pending.resolve(success));
-  expect(screen.getByRole("heading",{name:"No encontramos este borrador"})).toBeVisible();
+  expect(screen.getByRole("heading",{name:"No encontramos esta vacante"})).toBeVisible();
   expect(screen.queryByRole("textbox",{name:"Título"})).not.toBeInTheDocument();
   expect(loadDraftForEditAction).toHaveBeenLastCalledWith(nextId);
 });

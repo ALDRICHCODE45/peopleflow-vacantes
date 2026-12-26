@@ -18,7 +18,7 @@ it("withholds the editor behind the two-field skeleton until the authorized read
 });
 it.each(["unauthenticated", "not_found", "no_response", "server_error", "validation_error"] as const)("failure %s reuses the existing error/retry state", async reason => {
   vi.mocked(loadDraftManagementAction).mockResolvedValueOnce({ ok: false, reason, reference: {} });
-  render(<VacancyManagementModule draftId={id} />); expect(await screen.findByRole("heading", { name: reason === "unauthenticated" ? "Tu sesión expiró" : reason === "not_found" ? "No encontramos este borrador" : reason === "no_response" ? "No hubo respuesta del servidor" : reason === "server_error" ? "El servidor tuvo un problema" : "No pudimos confirmar el resultado" })).toBeVisible();
+  render(<VacancyManagementModule draftId={id} />); expect(await screen.findByRole("heading", { name: reason === "unauthenticated" ? "Tu sesión expiró" : reason === "not_found" ? "No encontramos esta vacante" : reason === "no_response" ? "No hubo respuesta del servidor" : reason === "server_error" ? "El servidor tuvo un problema" : "No pudimos confirmar el resultado" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" })); await screen.findByRole("heading", { name: "Solicitud" }); expect(loadDraftManagementAction).toHaveBeenCalledTimes(2);
 });
 it("handles rejected reads and ignores late reads for a previous draft", async () => {

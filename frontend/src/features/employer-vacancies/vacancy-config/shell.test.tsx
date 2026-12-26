@@ -143,7 +143,7 @@ it("reserves loading content and withholds the module until the draft is authori
 it("replaces the whole area with the draft error, then retries", async () => {
   vi.mocked(loadDraftForEditAction).mockResolvedValueOnce({ ok: false, reason: "not_found" });
   render(shell());
-  expect(await screen.findByRole("heading", { name: "No encontramos este borrador" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "No encontramos esta vacante" })).toBeVisible();
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   expect(screen.queryByText("Contenido del apartado")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -164,7 +164,7 @@ it("ignores the previous vacancy's late draft result", async () => {
   vi.mocked(loadDraftForEditAction).mockReturnValueOnce(new Promise(yes => { resolve = yes; })).mockResolvedValueOnce({ ok: false, reason: "not_found" });
   const { rerender } = render(shell());
   rerender(<VacancyConfigShell draftId="223e4567-e89b-42d3-a456-426614174000"><p>Contenido del apartado</p></VacancyConfigShell>);
-  await screen.findByRole("heading", { name: "No encontramos este borrador" });
+  await screen.findByRole("heading", { name: "No encontramos esta vacante" });
   await act(async () => resolve(success));
   expect(screen.queryByText("Contenido del apartado")).not.toBeInTheDocument();
   expect(screen.queryByText("Borrador")).not.toBeInTheDocument();
@@ -192,7 +192,7 @@ it("preserves generic configuration not-found in api mode", async () => {
   vi.mocked(loadDraftForEditAction).mockResolvedValue({ ok: false, reason: "not_found" });
   vi.mocked(loadTeamAction).mockResolvedValue({ ok: false, code: "not_found", status: 404 });
   render(<VacancyConfigShell draftId={read.id} teamEnabled><p>Private team</p></VacancyConfigShell>);
-  expect(await screen.findByRole("heading", { name: "No encontramos este borrador" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "No encontramos esta vacante" })).toBeVisible();
 });
 it("handles rejected draft reads safely", async () => {
   vi.mocked(loadDraftForEditAction).mockRejectedValueOnce(new Error("network"));

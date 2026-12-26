@@ -42,6 +42,7 @@ import { PsychometricPanel } from "@/features/psychometrics/sheet/result";
 import { PlacementCreditBlock } from "./placement-credit";
 import { TeamAccessEnded } from "@/features/vacancy-team/access-ended";
 import { useSubmissions } from "@/features/client-submissions/state";
+import { displayPhone } from "@/lib/phone";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 
@@ -249,12 +250,6 @@ function CandidateProfile({ profile, manual, correctedFields, record }: { profil
     {record && <><StudyList studies={record.education} /><ProfileSummary>{record.summary}</ProfileSummary></>}
     <p className="text-xs text-muted-foreground">{rows.some(row => correctedFields.includes(row.field)) ? "Incluye correcciones de tu empresa." : manual ? "Registrado al agregar al candidato." : "Copiado del perfil al postularse."}</p>
   </section>;
-}
-/** E.164 for display: «+52 55 1234 5678» for Mexico; anything else (other countries, or the free-text
- * phone of organic profiles) stays as written. The tel: link keeps only digits and «+». */
-function displayPhone(phone: string) {
-  const mx = /^\+52(\d{2})(\d{4})(\d{4})$/.exec(phone);
-  return mx ? `+52 ${mx[1]} ${mx[2]} ${mx[3]}` : phone;
 }
 /** Narrow sheets: let a long address wrap after «@» instead of mid-word. */
 function emailWithBreak(email: string) {

@@ -344,7 +344,7 @@ describe("artboard 01 «Identidad a la izquierda y pestañas»", () => {
 
   it("puts locks only on private labels, one line per tab with private data, and none on Idiomas", async () => {
     await ready();
-    const line = "Solo tú · la empresa no lo recibe";
+    const line = "Los datos con candado solo los ves tú; la empresa no los recibe";
     expect(within(panel()).getByText(line, { exact: false }).closest("p")).toHaveTextContent(line);
     expect(locks()).toEqual(["linkedinUrl", "portfolioUrl"]);
     expect(within(panel()).queryByText(/nacimiento/iu)).not.toBeInTheDocument();
@@ -600,6 +600,16 @@ describe("save flows", () => {
     expect(bar()).toBeNull();
     expect(mocks.save).toHaveBeenCalledTimes(1);
   });
+  it("asks before leaving with a profile that was not saved", async () => {
+    await ready(); edit("Personal"); change("Teléfono", "5512345678");
+    const link = document.body.appendChild(Object.assign(document.createElement("a"), { href: "/candidato/cvs", textContent: "Salir a CVs" }));
+    fireEvent.click(link);
+    expect(await screen.findByRole("alertdialog", { name: "¿Salir sin guardar tu perfil?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+    expect(screen.getByLabelText("Teléfono")).toHaveValue("5512345678");
+    link.remove();
+  });
+
   it("maps bracketed server paths and focuses the first invalid field in visual order", async () => {
     mocks.save.mockResolvedValue({ kind: "failed", part: "profile", failure: { ok: false, reason: "invalid_request", reference: { status: 400, code: "validation_error" }, fields: [{ field: "education[0].status", code: "invalid" }, { field: "years_of_experience", code: "invalid" }] } });
     await ready(); edit("Personal"); change("Teléfono", "5512345678"); save();

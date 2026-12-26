@@ -148,6 +148,7 @@ function schemaIssue(issue: SchemaIssue): ProfileDraftIssue {
   if (root === "yearsOfExperience") return { path: root, message: "Usa un número de 0 a 60 con hasta un decimal, por ejemplo 1.5." };
   if (root === "expectedSalaryPeriod") return { path: root, message: "Selecciona una opción válida para el periodo del salario esperado." };
   if (field?.verb) {
+    if (issue.code === "too_small" && issue.minimum === 0) return { path: root, message: `${capitalize(field.of)} no ${field.verb === "deben" ? "pueden" : "puede"} ser menor que 0.` };
     return issue.code === "too_small"
       ? { path: root, message: `${capitalize(field.of)} ${field.verb} ser un número entero sin decimales.` }
       : { path: root, message: `El máximo para ${field.of} es ${issue.maximum}.` };

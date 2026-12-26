@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { phoneToDraft, phoneValue } from "./phone";
+import { displayPhone, phoneToDraft, phoneValue } from "./phone";
 
 describe("phoneToDraft catalog prefixes", () => {
   it.each([
@@ -22,3 +22,5 @@ describe("phoneToDraft catalog prefixes", () => {
     expect(phoneToDraft(value)).toEqual({ dial: "", phone: value });
   });
 });
+
+it.each([["+528112345678", "+52 81 1234 5678"], ["+14155550123", "+14155550123"], ["81 1234", "81 1234"]])("reads %s as %s", (stored, read) => expect(displayPhone(stored)).toBe(read));

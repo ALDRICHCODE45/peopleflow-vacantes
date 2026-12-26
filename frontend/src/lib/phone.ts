@@ -33,3 +33,9 @@ export function phoneToDraft(value: string | null): { dial: string; phone: strin
   const dial = callingCodes.find(prefix => compact.startsWith(prefix));
   return dial ? { dial, phone: compact.slice(dial.length) } : { dial: "", phone: value };
 }
+
+/** To be read: «+52 81 1234 5678» for Mexico; any other stays as it was written. */
+export function displayPhone(phone: string): string {
+  const mx = /^\+52(\d{2})(\d{4})(\d{4})$/.exec(phone);
+  return mx ? `+52 ${mx[1]} ${mx[2]} ${mx[3]}` : phone;
+}

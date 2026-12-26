@@ -82,6 +82,22 @@ describe("company catalog (design 05)", () => {
     expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
   });
 
+  it("asks before leaving with changes that were not saved, and only then", async () => {
+    const user = await renderCompany();
+    const link = document.body.appendChild(Object.assign(document.createElement("a"), { href: "/empresa/equipo", textContent: "Equipo" }));
+    const left = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener("click", left);
+    await user.click(link);
+    expect(left).toHaveBeenCalledTimes(1);
+    await user.click(sw("Nueva postulación Correo"));
+    await user.click(link);
+    expect(left).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alertdialog", { name: "¿Salir sin guardar los cambios?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Seguir editando" }));
+    expect(sw("Nueva postulación Correo")).toHaveAttribute("aria-checked", "true");
+    link.remove();
+  });
+
   it("«Descartar» returns every switch to the saved catalog without a request", async () => {
     const user = await renderCompany();
     await user.click(sw("Nueva postulación Correo"));
