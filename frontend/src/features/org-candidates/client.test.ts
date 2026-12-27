@@ -13,10 +13,10 @@ it("authenticates an absolute v2 no-store GET and encodes repeated filters", asy
  expect(parsed.searchParams.get("cursor")).toBe("a+/="); expect(parsed.searchParams.get("limit")).toBe("20");
  expect(init).toMatchObject({ cache: "no-store", redirect: "error" }); expect(new Headers(init.headers).get("authorization")).toBe("Bearer token");
 });
-it("guards missing token and rejects response drift", async () => {
+it("guards a missing token and leaves out a key it does not know", async () => {
  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...page, extra: true }))); vi.stubGlobal("fetch", fetch);
  expect(await listCandidates({ token: " " })).toMatchObject({ ok: false }); expect(fetch).not.toHaveBeenCalled();
- expect(await listCandidates({ token: "x" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+ expect(await listCandidates({ token: "x" })).toEqual({ ok: true, data: page });
 });
 it("decodes the L7 fields array", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "unsafe", code: "invalid_filter", fields: [{ field: "vacancy", code: "not_found" }] }), { status: 400 })));

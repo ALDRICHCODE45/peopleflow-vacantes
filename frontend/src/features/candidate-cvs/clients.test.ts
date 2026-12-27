@@ -21,18 +21,20 @@ describe("CV contracts", () => {
     expect(fetchMock.mock.calls[0][1].headers.get("authorization")).toBe("Bearer private-token");
   });
   it.each([
-    { ...library, extra: true }, { ...library, items: [{ ...cv, extra: true }] },
     { ...library, items: [{ ...cv, size: 1.5 }] }, { ...library, items: [{ ...cv, size: -1 }] },
     { ...library, items: [{ ...cv, uploaded_at: "2026-02-30T12:00:00Z" }] },
     { ...library, items: [{ ...cv, uploaded_at: "2026-01-01" }] },
     { ...library, items: [{ ...cv, content_type: "text/html" }] },
     { ...library, limits: { ...library.limits, content_types: ["text/html"] } },
     { ...library, limits: { ...library.limits, max_bytes: 1.2 } },
-    { ...library, limits: { ...library.limits, extra: true } },
     { ...library, items: [cv, cv] },
   ])("rejects malformed list %j", async data => {
     fetchMock.mockResolvedValue(Response.json(data));
     expect(await loadCvs({ token: "private-token" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+  });
+  it("leaves out the keys it does not know, wherever they are", async () => {
+    fetchMock.mockResolvedValue(Response.json({ ...library, extra: true, items: [{ ...cv, extra: true }], limits: { ...library.limits, extra: true } }));
+    expect(await loadCvs({ token: "private-token" })).toEqual({ ok: true, data: { ...library, items: [cv] } });
   });
   it("uses content types and size limits from the response", async () => {
     fetchMock.mockResolvedValue(Response.json({ ...library, limits: { ...library.limits, content_types: [library.limits.content_types[1]] } }));

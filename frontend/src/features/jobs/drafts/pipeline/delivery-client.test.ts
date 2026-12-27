@@ -3,7 +3,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api/server", async () => await import("@/lib/api/requestJson"));
 const env = vi.hoisted(() => ({ reads: 0 }));
 vi.mock("@/lib/env/server", () => ({ get serverEnv() { env.reads++; return { apiBaseUrl: "http://localhost:8080/api/v1/", apiTimeoutMs: 8000 }; } }));
-import { getDraftDelivery, saveDraftDelivery, renegotiateDraftCommitment } from "./delivery-client";
+import { getDraftDelivery, previewDraftDelivery, saveDraftDelivery, renegotiateDraftCommitment } from "./delivery-client";
 const draftId = "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d8e";
 const etag = '"opaque-delivery+/="';
 const delivery = { fulfilled: false, version: "0", cutoffStageId: null, targetQuantity: null, commitmentDate: null, limits: { maxTargetQuantity: 999 }, calendar: { timeZone: "America/Mexico_City", today: "2026-10-16", minDate: "2026-10-16", maxDate: "2027-10-16", nonBusinessDates: ["2026-10-17", "2026-10-18"] } };
@@ -24,6 +24,11 @@ it.each([{ ...commitment, reason: "unknown" }, { ...commitment, note: " " }, { .
   const fetch = response(delivery);
   expect(await renegotiateDraftCommitment({ token: "x", draftId, ifMatch: etag, idempotencyKey: key, body })).toMatchObject({ ok: false, error: { kind: "invalid_request" } });
   expect(fetch).not.toHaveBeenCalled(); expect(env.reads).toBe(0);
+});
+it("refuses a preview with a consequence that the page does not know: somebody accepts a change after reading it", async () => {
+  const preview = { would_fulfill: false, delivered: 0, target: 5, candidates: [] };
+  response(preview); expect(await previewDraftDelivery({ token: "x", draftId, body })).toEqual({ ok: true, data: preview });
+  response({ ...preview, extra: true }); expect(await previewDraftDelivery({ token: "x", draftId, body })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
 });
 it("rejects a delivery PUT missing commitmentDate, which must be carried unchanged after publication", async () => {
   const fetch = response(delivery); const body = { cutoffStageId: null, targetQuantity: 5 };

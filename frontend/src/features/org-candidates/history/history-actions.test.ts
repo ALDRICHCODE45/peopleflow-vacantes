@@ -37,14 +37,19 @@ it("does not request without a session or for an invalid identity/cursor", async
   expect(await loadOrgCandidateHistoryAction(identity, "")).toMatchObject({ ok: false, reason: "unrecognized_response" });
   expect(fetch).not.toHaveBeenCalled();
 });
-it("rejects malformed and redaction-breaking responses, exact-status drift and network loss without retrying", async () => {
+it("never lets the hidden value of a contact reach the page", async () => {
+  const change = { field: "email", contact: true };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...page, items: [{ ...page.items[0], changes: [{ ...change, from: "private" }] }] })));
+  const result = await loadOrgCandidateHistoryAction(identity);
+  expect(result).toEqual({ ok: true, data: { ...page, items: [{ ...page.items[0], changes: [change] }] } }); expect(JSON.stringify(result)).not.toContain("private");
+});
+it("rejects malformed responses, exact-status drift and network loss without retrying", async () => {
   const fetch = vi.fn().mockResolvedValueOnce(Response.json({ secret: "private" }))
-    .mockResolvedValueOnce(Response.json({ ...page, items: [{ ...page.items[0], changes: [{ field: "email", contact: true, from: "private" }] }] }))
     .mockResolvedValueOnce(Response.json(page, { status: 201 })).mockRejectedValueOnce(new Error("private"));
   vi.stubGlobal("fetch", fetch);
-  for (let i = 0; i < 3; i++) expect(await loadOrgCandidateHistoryAction(identity)).toMatchObject({ ok: false, reason: "unrecognized_response" });
+  for (let i = 0; i < 2; i++) expect(await loadOrgCandidateHistoryAction(identity)).toMatchObject({ ok: false, reason: "unrecognized_response" });
   expect(await loadOrgCandidateHistoryAction(identity)).toEqual({ ok: false, reason: "no_response", reference: {} });
-  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
 it("classifies a read timeout without leaking session failures", async () => {
   vi.stubGlobal("fetch", vi.fn((_url, init) => new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("private"))))));

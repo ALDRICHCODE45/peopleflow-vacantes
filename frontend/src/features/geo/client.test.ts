@@ -14,7 +14,7 @@ it("uses public server transport with strict decoders and preserves zeroes in pa
   for (const call of fetcher.mock.calls) expect(new Headers((call as unknown as [string, RequestInit])[1].headers).has("authorization")).toBe(false);
 });
 it("sanitizes malformed, network and known backend errors without retries", async () => {
-  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ items: [], private: "detail" })).mockRejectedValueOnce(new Error("private"))
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ items: "none", private: "detail" })).mockRejectedValueOnce(new Error("private"))
     .mockResolvedValueOnce(Response.json({ code: "postal_code_not_found", error: "private" }, { status: 404 }));
   vi.stubGlobal("fetch", fetcher);
   expect(await getCountries()).toEqual({ ok: false, error: "unrecognized_response" });

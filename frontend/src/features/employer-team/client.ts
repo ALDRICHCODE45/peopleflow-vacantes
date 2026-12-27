@@ -23,7 +23,8 @@ export async function requestOffboard(token: string, id: string, write?: { body:
   if (!memberIdSchema.safeParse(id).success || (write && (!memberIdSchema.safeParse(write.key).success || !offboardBodySchema.safeParse(write.body).success))) return invalid;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/me/company/members/${id}/${write ? "offboard" : "offboard-preview"}`, serverEnv.apiBaseUrl).toString(), {
-    unknownKeys: "ignore",
+    // The preview is what somebody reads to accept that a person leaves: nothing is left out of it in silence.
+    unknownKeys: write ? "ignore" : "refuse",
     method: write ? "POST" : "GET", headers: { authorization: `Bearer ${token.trim()}`, ...(write ? { "idempotency-key": write.key } : {}) },
     ...(write ? { body: offboardBodySchema.parse(write.body) } : {}),
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 65536,
