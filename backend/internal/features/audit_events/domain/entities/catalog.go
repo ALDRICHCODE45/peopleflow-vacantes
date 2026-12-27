@@ -161,6 +161,12 @@ const (
 	EventClientReminderUnsubscribed = "ClientReminderUnsubscribed"
 	EventSubmissionAnswersNotified  = "SubmissionAnswersNotified"
 
+	// Interviews (interviews-v1 §5).
+	EventInterviewScheduled       = "InterviewScheduled"
+	EventInterviewChanged         = "InterviewChanged"
+	EventInterviewCancelled       = "InterviewCancelled"
+	EventInterviewOutcomeRecorded = "InterviewOutcomeRecorded"
+
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
 )
@@ -223,6 +229,11 @@ var catalog = []EventSpec{
 	spec(EventPsychometricConsentGiven, CategoryCandidate, "vacancy_id", "participation_id"),
 	spec(EventPsychometricAssessmentFinished, CategoryCandidate, "vacancy_id", "participation_id"),
 	spec(EventPsychometricComparisonCreated, CategoryCandidate, "vacancy_id", "participation_id", "comparison_id", "profile_version"),
+	// interviews (interviews-v1 §5)
+	spec(EventInterviewScheduled, CategoryCandidate, "vacancy_id", "participation_id", "interview_id"),
+	spec(EventInterviewChanged, CategoryCandidate, "vacancy_id", "participation_id", "interview_id"),
+	spec(EventInterviewCancelled, CategoryCandidate, "vacancy_id", "participation_id", "interview_id"),
+	spec(EventInterviewOutcomeRecorded, CategoryCandidate, "vacancy_id", "participation_id", "interview_id", "outcome"),
 
 	// vacancy
 	spec(EventJobDraftCreated, CategoryVacancy, "version"),

@@ -28,7 +28,7 @@ Design: `design/interviews/`. Style follows `client-approval-v1.md` and `recruit
 | E5 | S2 | Addresses are read when each email is written, never stored in the outbox: company record of a manual candidate, account of an organic one, contact, member. Only «anybody else» stores its own |
 | E6 | S2 | Somebody without an email cannot be told: the API says it (`guest_without_email`) and the screen says who, and lets the recruiter schedule without telling them |
 | E7 | S2, L3 | The buttons of the email open the page with that answer ready to confirm. Only the `POST` of the page answers |
-| E8 | S7 | A change of day, hour, duration or place raises `sequence`, asks everybody again and sends one «changed» email per guest. A change of the message alone sends nothing |
+| E8 | S7 | A change of day, hour, duration, way or place raises `sequence` and sends one «changed» email per guest. It also asks everybody again, except when only the link of a video call changed: that is news, and nobody has to confirm it. A change of the message alone sends nothing |
 | E9 | S7 | Cancelling sends one email to whoever had been told, and nobody else |
 | E10 | S4 | Day before: 09:00 of the day before, only if the interview was scheduled or changed before that moment. Half hour: `starts_at − 30 min`, only if that is still to come. Whoever said «No puedo» gets neither |
 | E11 | S4 | Ten minutes before: an alarm in the calendar file, and a notice in the app for whom the interview belongs to and for the members invited. It travels in the count that the app already asks for (§6): no email, nothing stored |
@@ -64,22 +64,25 @@ All under `requireRecruiter`; a stakeholder gets `403`. Errors keep the envelope
 
 | Route | What |
 | --- | --- |
-| `POST /v2/me/company/job-drafts/{vacancy}/interviews` | `{id, participation_id, starts_at, duration_minutes, mode, place?, message?, guests: {contact_ids[], user_ids[], others: [{name, email}]}}` → `201`. The same `id` with the same content → the same answer; with another → `409 interview_exists` |
-| `PATCH …/interviews/{id}` | The same fields and `version` → `200`. `409 version_conflict` with the current one |
-| `DELETE …/interviews/{id}` | Takes back one that has told nobody yet → `204`; later → `409 already_told` |
+| `POST /v2/me/company/job-drafts/{vacancy}/interviews` | `{id, participation_id, starts_at, duration_minutes, mode, place?, message?, guests: {contact_ids[], user_ids[], others: [{name, email}]}}` → `201`. The same `id` with the same content → the same answer; with another → `409 interview_exists`. `tell_without_email: true` accepts that somebody has no email; without it, `409 guest_without_email` with `data.guests` |
+| `PATCH …/interviews/{id}` | The same fields and `version` → `200`. `409 interview_changed` with `data.current`, the interview as it is now; `409 interview_closed` once it started, was cancelled or answered |
+| `DELETE …/interviews/{id}` | Takes back one that has told nobody yet → `204`; later → `409 interview_already_told` |
 | `POST …/interviews/{id}/cancel` | `{version, message?}` → `200` |
-| `PUT …/interviews/{id}/outcome` | `{version, outcome}`; `outcome: null` undoes it → `200`. Only once it has started: `409 not_started` |
-| `POST …/interviews/{id}/nudge` | `{guest_id}` → `202`. One a day per guest: `409 already_reminded` |
+| `PUT …/interviews/{id}/outcome` | `{version, outcome}`; `outcome: null` undoes it → `200`. Only once it has started: `409 interview_not_started` |
+| `POST …/interviews/{id}/nudge` | `{guest_id}` → `202`. One a day per guest: `409 already_reminded` (slice 2) |
 | `GET …/job-drafts/{vacancy}/interviews?participation_id=` | Those of one candidate, newest first |
 | `GET /v2/me/company/interviews?from=&to=` | At most 45 days → `{items, to_schedule, now}` |
 
 `Interview` = `{id, vacancy: {id, title}, client: {…}|null, candidate: {participation_id, full_name}, starts_at, duration_minutes, mode, place, message, status, outcome, sequence, version, mine, guests: [{id, kind, name, detail, response, responded_at, note, can_days, can_part, leaves_process, told}], scheduled_by_name, can: {change, cancel, outcome}}`.
-Overlaps are computed by the page from what the calendar already has: they are a hint, not a rule.
+A discarded candidate is refused with `409 candidate_discarded`; the interview they already had can only be cancelled. Overlaps are computed by the page from what the calendar already has: they are a hint, not a rule.
 
-**`to_schedule`** — somebody waits for a time when their participation is active, the process is active, they have no interview to come, and either
-(a) the client approved them and they are still in the stage where that approval left them, with `client_days` = the batch's `availability_days` still to come; or
-(b) their last interview is `to_reschedule`, was declined and cancelled, or was a `no_show` that somebody asked to schedule again.
-Nothing is stored: moving the candidate on takes them out, so an agency that schedules by phone is not nagged.
+**`to_schedule`** — `{vacancy, client, candidate, reason, client_days, client_note, since}`. Somebody waits for a time while they are active in an open vacancy, and
+
+- `approved`: the client approved them in the last 30 days, no interview was scheduled since (a cancelled one does not count), and they changed stage at most once since: the approval's own move,
+  or the one the recruiter made because of it. `client_days` are the batch's `availability_days` still to come; or
+- `no_show`, `to_reschedule`: that is how their last interview went, and nobody moved them since.
+
+Whose it is follows E14, with the sender of the batch or whoever scheduled as its author. Nothing is stored: moving the candidate on takes them out, so an agency that schedules by phone is not told for ever.
 
 ## 3. Guest's endpoints
 
@@ -116,7 +119,7 @@ interview: cancelled, changed (`sequence`), declined, removed or late → skippe
 
 ## 5. Audit
 
-`InterviewScheduled`, `InterviewChanged`, `InterviewCancelled`, `InterviewOutcomeRecorded`, `InterviewAnswered` (actor: candidate, client contact, member or system). Ids, enums and instants; never a name, an address, a place or a note.
+`InterviewScheduled`, `InterviewChanged`, `InterviewCancelled` (also one taken back), `InterviewOutcomeRecorded`, `InterviewAnswered` (slice 2) (actor: candidate, client contact, member or system). Ids, enums and instants; never a name, an address, a place or a note.
 
 ## 6. Inbox and notice
 

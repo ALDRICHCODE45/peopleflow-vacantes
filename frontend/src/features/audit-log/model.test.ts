@@ -84,8 +84,8 @@ describe("labels (contract Annex)", () => {
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "EmployerAccountCreated", category: "members" });
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
     expect(order[order.indexOf("StakeholderInvitationAccepted") + 1]).toBe("EmployerAccountCreated");
-    expect(KNOWN_EVENT_TYPES).toHaveLength(91);
-    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(91);
+    expect(KNOWN_EVENT_TYPES).toHaveLength(95);
+    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(95);
     expect(KNOWN_EVENT_TYPES.filter(type => eventLabel(type.event_type) === UNKNOWN_EVENT_LABEL)).toEqual([]);
   });
 

@@ -26,6 +26,7 @@ import (
 	identityhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/http"
 	inboxhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/inbox/infrastructure/http"
 	industrieshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/industries/infrastructure/http"
+	interviewshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/infrastructure/http"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
 	jobshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/http"
 	metricshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/metrics/infrastructure/http"
@@ -143,6 +144,7 @@ type routerDeps struct {
 	submissionsHandler    *submissionshttp.Handler     // send candidates to client (client-approval-v1 §5.2)
 	portalHandler         *clientportal.Handler        // portal access (client-approval-v1 §6)
 	inboxHandler          *inboxhttp.Handler           // recruiter inbox (recruiter-inbox-v1)
+	interviewsHandler     *interviewshttp.Handler      // interview scheduling (interviews-v1 §2)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -639,6 +641,13 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(identityhttp.NoStore, d.requireAuth)
 		d.inboxHandler.RegisterRoutes(r, d.requireRecruiter)
 	})
+	// Interviews (interviews-v1 §2): vacancy team schedules interviews.
+	if d.interviewsHandler != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(identityhttp.NoStore, d.requireAuth)
+			d.interviewsHandler.RegisterRoutes(r, d.requireRecruiter)
+		})
+	}
 	// Portal access (client-approval-v1 §6): a client contact, never an account of the platform.
 	d.portalHandler.RegisterRoutes(r)
 	return r
