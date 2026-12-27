@@ -41,7 +41,7 @@ export function ApplicationReview({ person, profile, salary, cv, questions, answ
       <div className="min-w-0">
         <p className="font-heading text-lg leading-6 font-semibold break-words">{person.full_name}</p>
         {profile?.professional_title && <p className="text-sm break-words">{profile.professional_title}</p>}
-        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{[person.email, profile?.phone && displayPhone(profile.phone)].filter(Boolean).join(" · ")}</p>
+        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground"><span className="[overflow-wrap:anywhere]">{person.email}</span>{profile?.phone && <span className="whitespace-nowrap tabular-nums">{displayPhone(profile.phone)}</span>}</p>
       </div>
     </div>
     <Row id="review-profile" title="Tu perfil" action={<Link href="/candidato/perfil" className={cn(buttonVariants({ variant: "ghost" }), ACTION)}>Ver perfil</Link>}>

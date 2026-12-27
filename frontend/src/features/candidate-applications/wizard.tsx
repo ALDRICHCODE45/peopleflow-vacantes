@@ -337,7 +337,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     Datos: ["Tus datos", "Vienen de tu cuenta de candidato. La empresa los verá tal cual."],
     CV: library.items.length ? ["Elige tu CV", "Selecciona el CV que recibirá el equipo."] : ["Sube tu CV", "Lo necesitas para postularte."],
     Preguntas: [`Preguntas de ${job.company.name}`, questions.length === 1 ? "La pregunta es obligatoria." : `Las ${questions.length} son obligatorias.`],
-    Resumen: ["Revisa y envía", `Esto es lo que recibirá ${job.company.name}.`],
+    Resumen: ["Revisa y envía", `Esto es lo que recibirá ${job.company.name.replace(/\.$/, "")}.`],
   };
   const forwardAction = <Button disabled={busy || (step === "Resumen" && !isUncertain && countryGate.blocked)} aria-busy={pending} aria-describedby={copy ? "application-status" : undefined} className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => step === "Resumen" ? void submit() : next()}>{pending ? <><Spinner aria-hidden="true" data-icon="inline-start" />Enviando…</> : step === "Resumen" ? isUncertain ? <><RefreshCw aria-hidden="true" data-icon="inline-start" />Reintentar</> : <><Send aria-hidden="true" data-icon="inline-start" />Enviar postulación</> : <>Continuar<ArrowRight aria-hidden="true" data-icon="inline-end" /></>}</Button>;
   return <ApplicationFrame ref={root} job={job} stepper={<ApplicationStepper steps={stepItems} />} progress={step === "Resumen" ? undefined : <ApplicationProgress rows={progressRows} />}>
