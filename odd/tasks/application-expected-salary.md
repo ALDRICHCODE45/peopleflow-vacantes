@@ -38,9 +38,9 @@ Nothing is published until the user has seen it in the local demo.
 
 ## Tasks
 
-- [ ] T1 | S5, S6, S10, contract | backend: migration, apply, board and detail, carry, profile basis, tests, docs | worker
-- [ ] T2 | S1-S4, S6-S9 | frontend: wizard, sheet, send dialog, profile, tests | worker
-- [ ] T3 | S1-S10 | used in the demo, desktop and phone, by the parent; shown to the user | parent
+- [x] T1 | S5, S6, S10, contract | backend: migration, apply, board and detail, carry, profile basis, tests, docs | worker
+- [x] T2 | S1-S4, S6-S9 | frontend: wizard, sheet, send dialog, profile, tests | worker
+- [ ] T3 | S1-S10 | walked in the demo by the parent (done); used in the demo, desktop and phone, by the parent; shown to the user | parent
 - [ ] T4 | publish in three steps: pages that accept the new keys, API, pages that send and show it | parent, after the user's yes
 
 ## Log
@@ -53,3 +53,8 @@ Nothing is published until the user has seen it in the local demo.
 - L3 — Reads of the frontend are strict and the body of the API counts its keys, so neither side may go first with everything: three steps (T4).
 - L4 — For the lawyer, before production: it is financial data; the candidate sends it by an explicit act with the text of S3 in view.
 - L5 — Left out on purpose: filtering or ordering the board by it, a required version per vacancy, showing the client whether it is net or gross.
+- L6 — Found while reviewing the workers: a removed amount came back from the profile after a reload; one person in USD put everybody of the same send in USD; a moved card lost the
+  amount until the page was read again; the fingerprint test compared the new code with itself (now it pins the bytes of the previous code, and passed against it); there was no test of
+  a real application with a salary. All fixed and pinned.
+- L7 — Walked on 2026-12-26 in a production build at 1440, 390 and 320 px: prefill, remove and reload, odd amounts, summary, send, sheet, move, send to the client. Full suites green:
+  backend unit and integration, 15,054 frontend tests, lint.
