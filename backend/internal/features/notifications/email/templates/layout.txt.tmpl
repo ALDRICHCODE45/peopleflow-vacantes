@@ -2,6 +2,8 @@
 
 {{if .Line}}{{.Line}}
 
+{{end}}{{if .Facts}}{{range .Facts}}{{if .Gone}}Antes: {{end}}{{.Text}}{{.URL}}
+{{end}}
 {{end}}{{if .Quote}}{{.QuoteText}}
 {{.QuoteBy}}
 
@@ -10,6 +12,10 @@
 {{end}}{{if .Note}}{{.Note}}
 
 {{end}}{{if .Button}}{{.Button}}: {{.AppURL}}
+
+{{end}}{{if .SecondLabel}}{{.SecondLabel}}: {{.SecondURL}}
+
+{{end}}{{if .AsideURL}}{{.Aside}} {{.AsideLabel}}: {{.AsideURL}}
 
 {{end}}{{if .After}}{{range .After}}{{.}}
 {{end}}

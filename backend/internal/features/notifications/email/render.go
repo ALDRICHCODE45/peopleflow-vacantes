@@ -170,6 +170,11 @@ type layoutData struct {
 	Preheader, QuoteText, QuoteBy string
 	Quote                         htmltemplate.HTML
 	After                         []string
+
+	// Used only by the emails of an interview (interview.go).
+	Facts                       []fact
+	SecondLabel, SecondURL      string
+	Aside, AsideLabel, AsideURL string
 }
 
 // Render builds the Message of a delivery: template by type and group form,
