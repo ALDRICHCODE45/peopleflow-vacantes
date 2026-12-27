@@ -1,12 +1,12 @@
 /**
  * The PeopleFlow marketing site (the static Astro site in `marketing/`, odd/tasks/static-marketing-site.md): where
  * links whose intent is «home of PeopleFlow» go — «Volver al inicio», brand logos outside the app panels, «Impulsado
- * por PeopleFlow». The app itself has no landing: its root sends a person to the login or their panel (src/app/route.ts).
+ * por PeopleFlow». The app itself has no landing: its root sends a visitor here and whoever has a session to their panel (src/app/route.ts).
  *
  * Configured with `NEXT_PUBLIC_MARKETING_SITE_URL`, a bare origin (staging: `https://staging.peopleflow.tech`). It
  * is inlined at build time, so it must be set in the build environment (Amplify). Outside production an unset or
  * invalid value falls back to the local Astro dev server (`marketing/`: `pnpm dev`); a production build without a
- * valid https origin falls back to the app root, never a broken link or a foreign scheme.
+ * valid https origin falls back to the app root (which then opens the login), never a broken link or a foreign scheme.
  */
 export const DEV_MARKETING_SITE_URL = "http://localhost:4321/";
 

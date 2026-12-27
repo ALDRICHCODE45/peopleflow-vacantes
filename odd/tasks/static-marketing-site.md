@@ -351,3 +351,5 @@ landings. Coordinated with the backend session (architecture/infra) and the peop
   each linking the other. App root `/` without a session → `/empresa/login` (employers first, L12); with a session →
   candidate `/candidato/dashboard`, recruiter `/empresa/dashboard` (its guards route onboarding and stakeholders); a
   session without a role or an unreadable `/v2/me` → `/empresa/login` too. No new chooser page.
+- **L48** (user, 2026-12-27) to the proposal «sin sesión, a la página pública, que ya tiene las dos puertas; quien ya tenga sesión, directo a su panel»: «Si, asi esta bien.» Changes L46 and L47:
+  app `/` without a session → the marketing site; with one → their panel; a session whose role could not be read → `/empresa/login`, which knows them. Without a configured marketing site → `/empresa/login`, never a loop.

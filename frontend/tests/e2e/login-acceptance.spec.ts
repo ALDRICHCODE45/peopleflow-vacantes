@@ -235,11 +235,9 @@ test.describe("login acceptance boundaries", () => {
     await expect(passwordField(page)).toHaveValue("Secreta#1");
     expect(page.url()).not.toContain("Secreta");
   });
-  test("enters the employer login from the app root and each login from the other's link, without mutation", async ({ page }) => {
+  test("enters each login from the other's link, without mutation", async ({ page }) => {
     const seen = track(page);
-    // The app root has no landing (static-marketing-site L46/L47): a visitor lands on the employer login.
-    await openHydrated(page, "/");
-    await page.waitForURL(`**${ROUTES[0].path}`);
+    await openHydrated(page, ROUTES[0].path);
     for (const route of [ROUTES[1], ROUTES[0]]) {
       const entering = await storage(page);
       const link = page.getByRole("link", { name: "Ingresa aquí", exact: true });
