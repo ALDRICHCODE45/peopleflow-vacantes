@@ -140,9 +140,16 @@ describe("relaying", () => {
   beforeEach(() => jar.set("pf_portal_session", SESSION));
   const json = { headers: { "content-type": "application/json" }, body: "{}" };
 
-  it.each([["GET", "me"], ["GET", `submissions/${ID}/answer`], ["PUT", `submissions/${ID}/messages`], ["GET", `submissions/${ID}/../../me/company`], ["GET", "submissions/x"], ["POST", "entry"]])("does not know %s %s", async (method, path) => {
+  it.each([["GET", "me"], ["GET", `submissions/${ID}/answer`], ["PUT", `submissions/${ID}/messages`], ["GET", `submissions/${ID}/../../me/company`], ["GET", "submissions/x"], ["POST", "entry"], ["POST", "interviews"], ["GET", `interviews/${ID}/confirm`], ["POST", `interviews/${ID}/cancel`], ["POST", "interviews/x/confirm"]])("does not know %s %s", async (method, path) => {
     expect((await relay(new Request("https://app.test/portal/api/x", { method, ...(method === "GET" ? {} : json) }), path)).status).toBe(404);
     expect(calls).not.toHaveBeenCalled();
+  });
+
+  it.each([["GET", "interviews"], ["POST", `interviews/${ID}/confirm`], ["POST", `interviews/${ID}/decline`]])("asks for their interviews: %s %s", async (method, path) => {
+    calls.mockResolvedValue(Response.json({ items: [] }));
+    expect((await ask(method, path, method === "GET" ? {} : json)).status).toBe(200);
+    expect(sent()).toMatchObject({ url: `http://api.test/v2/portal/${path}`, method });
+    expect(sent().headers.get("x-pf-portal-session")).toBe(SESSION);
   });
 
   it("passes an answer with the session in its header, and only the code of an error", async () => {

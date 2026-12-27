@@ -1,4 +1,6 @@
 import type { z } from "zod";
+import type { Decline } from "@/features/interview-guest/api";
+import { mineListSchema, mineSchema } from "./interviews";
 import { batchSchema, groupSchema, submissionSchema } from "./model";
 
 /** What the browser asks to this app's own routes; the session travels in a cookie it cannot read. */
@@ -28,6 +30,9 @@ export const openSubmission = (id: string) => call("GET", `submissions/${id}`, s
 export const sendAnswer = (id: string, decision: Decision) => call("PUT", `submissions/${id}/answer`, submissionSchema, decision);
 export const sendQuestion = (id: string, body: string) => call("POST", `submissions/${id}/messages`, submissionSchema, { body });
 export const saveClosing = (batch: string, days: string[], note: string | null) => call("PUT", `batches/${batch}/closing`, batchSchema, { days, note });
+export const fetchMine = () => call("GET", "interviews", mineListSchema);
+export const confirmMine = (id: string, sequence: number) => call("POST", `interviews/${id}/confirm`, mineSchema, { sequence });
+export const declineMine = (id: string, answer: Decline) => call("POST", `interviews/${id}/decline`, mineSchema, answer);
 export const cvPath = (id: string) => `/portal/api/submissions/${id}/cv`;
 
 /** The PDF that was sent, in memory: it is drawn here, never opened by its address. */
