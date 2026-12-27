@@ -29,8 +29,8 @@ One unexpected value in an answer of our own API must not hide a whole page (the
 ## Tasks
 
 - [x] T1 | S1-S5 | the transport: `unknownKeys` in `lib/api/requestJson.ts`, every caller decides, tests, docs | parent
-- [ ] T2 | S6 | the screens that matter most: board and sheet, talent base, inbox (S6.7: not the evaluation result) | worker
-- [ ] T3 | walked in the demo with an API that sends something new
+- [x] T2 | S6 | the screens that matter most: board and sheet, talent base, inbox (S6.7: not the evaluation result) | worker
+- [x] T3 | walked in the demo with an API that sends something new
 
 ## Log
 
@@ -42,3 +42,5 @@ One unexpected value in an answer of our own API must not hide a whole page (the
 - L6 — 56 tests of 24 files said «one key more refuses everything». Decided one by one: the ones that protect privacy (contacts, history, invitations, evaluations, a candidate's applications, CV upload)
   now assert that the extra data never reaches the page; the previews go back to `refuse` (S2.1); the rest read the same without the key.
 - L7 — Decided by the parent: S6.7, and S6.5 «Editar datos» in pause: languages and studies are saved by replacing the whole list.
+- L8 — Walked (T3) on desktop and phone over a proxy that changes the real answers: new keys everywhere, a seniority, a language level, a type of question, a source, a kind of matter and of candidate that nobody knows.
+  Every page stayed whole and each thing was reported once. Seen and left: in the filters, whoever has an unreadable value is under «Sin dato»; if the preview of a send does not load, the dialog says nothing.

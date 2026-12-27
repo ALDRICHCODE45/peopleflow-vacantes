@@ -174,7 +174,7 @@ it("what could not be read is «No disponible», never what the person left empt
   expect(within(profile).queryByText("Copiado del perfil al postularse.")).toBeNull();
   const salary = screen.getByRole("region", { name: "Expectativa salarial" });
   expect(salary).toHaveTextContent("No disponible"); expect(salary).not.toHaveTextContent("No la compartió");
-  fireEvent.click(screen.getByRole("tab", { name: /^Respuestas/ }));
+  fireEvent.click(screen.getByRole("tab", { name: "Respuestas" }));
   expect(await screen.findByRole("heading", { name: "No pudimos leer las respuestas" })).toBeVisible();
   expect(screen.queryByText("Todavía no hay respuestas")).toBeNull();
 });

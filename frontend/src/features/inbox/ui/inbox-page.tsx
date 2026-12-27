@@ -179,7 +179,7 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
       <p role="status" className="sr-only">{inbox ? `${type ? TYPE_LABEL[type] : VIEW_LABEL[view]}: ${filtered || view === "done" ? items.length + missing : counts?.[view] ?? 0}` : "Cargando tu bandeja"}</p>
       <div className="min-h-0 flex-1 border-t border-border/70 md:overflow-y-auto md:overscroll-contain">
         {view !== "todo" && !empty && <p className="border-b border-border/70 px-5 py-2.5 text-[13px] text-pretty text-muted-foreground max-md:px-4">{VIEW_HELP[view]}</p>}
-        {missing > 0 && <div className="px-4 pt-3"><UnreadableNotice id="inbox-unreadable" count={missing} list="inbox" /></div>}
+        {missing > 0 && <div className="px-4 py-3"><UnreadableNotice id="inbox-unreadable" count={missing} list="inbox" /></div>}
         {reading ? <ListLoading /> : empty && missing ? null : empty ? <div className="px-5 py-12"><SectionEmpty headingLevel={3} icon={filtered ? Search : EmptyIcon} tone="empty" title={search ? "No encontramos eso aquí" : filtered ? "Nada con este filtro" : EMPTY[view].title}
             description={search ? "Prueba con el nombre de la persona, del cliente o de la vacante, o busca en otra vista." : filtered ? "Prueba con otro tipo o cliente." : EMPTY[view].description}
             primaryAction={filtered ? { label: search ? "Borrar la búsqueda" : "Quitar filtro", onClick: clear } : undefined}

@@ -141,7 +141,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
           keep native target geometry, keyboard navigation and an inset for focus. */}
       <div ref={tabsRail.ref} {...tabsRail.hint} className={cn("min-w-0 overflow-x-auto px-4 pb-5 pt-1 [scrollbar-width:thin] sm:px-6", scrollFade, expanded && "hidden")}><TabsList activateOnFocus={false} aria-label="Secciones de la ficha" className={cn("group-data-horizontal/tabs:h-11", showPsychometrics || showClient ? "w-max min-w-full sm:[&_[data-slot=tabs-trigger]]:px-2" : "w-full max-sm:[&_[data-slot=tabs-trigger]]:px-1 max-sm:[&_[data-slot=tabs-trigger]]:gap-1 max-sm:[&_[data-slot=tabs-trigger]]:text-[13px]")}>
         <TabsTrigger value="summary">Resumen</TabsTrigger>
-        <TabsTrigger value="answers">Respuestas <Badge variant="secondary">{loaded?.detail.screening.length ?? "…"}</Badge></TabsTrigger>
+        <TabsTrigger value="answers">Respuestas{!isUnreadable(loaded?.detail.unreadable, "screening") && <> <Badge variant="secondary">{loaded?.detail.screening.length ?? "…"}</Badge></>}</TabsTrigger>
         {checklist && <TabsTrigger value="checklist">Checklist</TabsTrigger>}
         <TabsTrigger value="history">Historial <Badge variant="secondary">{loaded?.history.items.length ?? "…"}</Badge></TabsTrigger>
         {showClient && <TabsTrigger value="client">Cliente{clientSide?.has_unanswered_messages && <><span aria-hidden="true" className="size-2 rounded-full bg-primary" /><span className="sr-only">, pregunta sin contestar</span></>}</TabsTrigger>}
