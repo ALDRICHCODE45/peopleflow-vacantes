@@ -95,7 +95,7 @@ export function useMovementBoard(vacancyId: string) {
   }
   function report(id: string, notice: Notice, title: string, reference?: Failure["reference"]) {
     setNotices(previous => ({ ...previous, [id]: notice }));
-    notifyActionResult({ key: `pipeline-move-${id}`, type: notice.tone,
+    notifyActionResult({ key: `pipeline-move-${id}`, type: notice.tone, person: snapshot.current?.participations.find(item => item.id === id)?.candidate.full_name,
       title, description: notice.text,
       ...(notice.tone === "error" ? { reference: { ...reference, at: new Date().toISOString() } } : {}) });
   }
@@ -120,7 +120,7 @@ export function useMovementBoard(vacancyId: string) {
     if (result.ok) { adopt(result.data); setFailure(null); mustRead.current = false; setStale(false); }
     else setFailure(result);
     for (const [id, failure] of requested) {
-      report(id, { tone: "error", text: reconciliationCopy(failure.reason, result.ok) }, "Actualizamos el tablero", failure.reference);
+      report(id, { tone: "error", text: reconciliationCopy(failure.reason, result.ok) }, result.ok ? "Actualizamos el tablero" : "No pudimos confirmar el cambio", failure.reference);
     }
     readBusy.current = false; setReading(false);
   }

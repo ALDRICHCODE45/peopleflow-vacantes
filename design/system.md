@@ -5,7 +5,7 @@ Synced read-only from the project sources on 2026-10-28; re-synced on 2026-11-22
 
 | Source | What it gave |
 |---|---|
-| `frontend/src/app/globals.css` | every colour, radius, font and ambient token; the selection tokens (2026-11-23); the «Brand purple» ladder (2026-11-29); scheme blocks `:root`, `.dark`, `@media (prefers-color-scheme: dark)`; dashboard tokens, `.pf-hero`, pipeline `--stage`, Sileo toast tokens; public-page helpers (`.pf-public-accent`, `.pf-job-section-nav`, `.pf-job-description`), wordmark and theme-toggle swaps, the theme reveal, keyframes and the reduced-motion rule |
+| `frontend/src/app/globals.css` | every colour, radius, font and ambient token; the selection tokens (2026-11-23); the «Brand purple» ladder (2026-11-29); scheme blocks `:root`, `.dark`, `@media (prefers-color-scheme: dark)`; dashboard tokens, `.pf-hero`, pipeline `--stage`, how far up toasts sit; public-page helpers (`.pf-public-accent`, `.pf-job-section-nav`, `.pf-job-description`), wordmark and theme-toggle swaps, the theme reveal, keyframes and the reduced-motion rule |
 | `frontend/src/features/company-site/public/theme-tokens.ts` | the public careers-site surfaces, the generated `--site-*` token roles and the `--site-tint-*` «Tinte suave» roles |
 | `docs/design/v0/reference-ckk9xqMLQUp/app/globals.css` | v0 reference of the vacancy form redesign (`odd/tasks/vacancy-form-redesign-ui.md`): reference-only tokens, see «v0 reference prototypes» |
 | `docs/design/v0/reference-lqiGtbQJqJc/app/globals.css` | v0 reference of the pipeline board polish (`odd/tasks/ui-polish.md`): reference-only tokens |
@@ -16,7 +16,7 @@ Synced read-only from the project sources on 2026-10-28; re-synced on 2026-11-22
 
 **2026-12-13 re-sync (T2, `odd/tasks/site-areas-and-logo-ui.md`).** No token **value** in `globals.css` changed since the
 2026-11-29 ladder commit (`a4afe816`); this sync records what the earlier syncs had left out: the `--site-tint-*` roles
-(`ea5b6c28`, 2026-11-25), `--brand-header-shadow`, the public-page helpers, the theme chrome, `--pf-toast-*` offsets,
+(`ea5b6c28`, 2026-11-25), `--brand-header-shadow`, the public-page helpers, the theme chrome, `--pf-toast-lift`,
 the board helpers, a separate «Motion» section, the three v0 reference stylesheets, the action status, and component
 corrections (Field invalid text is `--status-danger` since `4f1702b3`; tab count badges; ChoiceList / FileField /
 Avatar / Card / Empty details). Combined token rows (`--card` / `--popover`) were split so every row names one token.
@@ -249,25 +249,19 @@ alike, even where the normal surface is already the band.
 5 roles × 2 themes = 10 tint tokens. Default inks when the base set has no foreground/secondary: `#1A1626` / `#6B6480`
 (light), `#F6F2FF` / `#A79FBF` (dark) (`SITE_DEFAULT_INK`).
 
-## Colors — toasts (`frontend/src/app/globals.css`, `[data-pf-toaster]`)
+## Colors — toasts (`frontend/src/components/feedback/app-toaster.module.css`)
 
-Sileo is the approved toast exception; its tokens are scoped to `[data-pf-toaster] [data-sileo-viewport]`.
+Own card on the `Toast` of Base UI (2026-12-27; it was Sileo): `--popover` surface, radius `calc(var(--radius) * 1.8)`,
+a hairline of `--foreground` at 9 % and a soft shadow, 23.5 rem wide or the screen less 2 rem.
 
 | Token | Value |
 |---|---|
-| `--sileo-state-success` | `var(--status-success)` |
-| `--sileo-state-error` | `var(--status-danger)` |
-| `--sileo-state-warning` | `var(--status-review)` |
-| `--sileo-state-info` | `var(--status-info)` |
-| `--sileo-state-loading` | `var(--muted-foreground)` |
-| `--sileo-state-action` | `var(--foreground)` |
-| `--sileo-width` | `min(350px, calc(100vw - 3rem))` |
-| `--pf-toast-bottom` | `var(--pf-toast-bottom, env(safe-area-inset-bottom, 0px))` (never declared in CSS, only the fallback applies; with `[data-pf-draft-save-bar]` on the page: `calc(env(safe-area-inset-bottom, 0px) + 6.5rem)`) |
-| `--pf-toast-right` | `var(--pf-toast-right, env(safe-area-inset-right, 0px))` (never declared in CSS) |
+| `--tone` | `--status-success`, `--status-danger` (error), `--status-review` (warning) or `--status-info`; the icon takes it, over a circle of 12 % of it on `--popover` |
+| `--pf-toast-lift` | `1rem`; `6.5rem` over the vacancy editor's save bar, `5rem` or `6.75rem` over the apply bar of a vacancy below `lg`, `9.5rem` over the candidate profile's save bar on a phone |
+| `--pf-toast-bottom`, `--pf-toast-right` | set only while a side panel is open (`use-toast-placement.ts`): beside it, or over its foot |
 
-Toasts use `z-index: 100` (above modal backdrops, `z-50`), sit at the bottom right, and lift 6.5 rem above the vacancy
-editor's floating save bar. Below 400 px or with reduced motion the animated canvas is hidden and the toast is a static
-`--popover` surface with `--radius-xl` and `0 0 0 1px var(--border)`.
+About a person: their initials (`bg-primary/10`, `text-primary-text`) with the type as a solid badge of `--tone`. Toasts
+use `z-index: 100` (above modal backdrops, `z-50`), sit at the bottom right, newest at the bottom, up to three, all open.
 
 ## Colors — public pages and theme chrome (`frontend/src/app/globals.css`)
 
@@ -444,7 +438,7 @@ the redesign, so the page no longer mixes the two radii (audit problem 14).
 - Choice list frame and file field (`choice-list.tsx`, `file-field.tsx`): no shadow, a 1 px ring `0 0 0 1px var(--border)`;
   error `0 0 0 1.5px var(--destructive)`; file drag-over `0 0 0 2px var(--selection)`; empty choice mark
   `inset 0 0 0 1.5px var(--control-edge)` (disabled `var(--border)`).
-- Toast fallback below 400 px or with reduced motion: `0 0 0 1px var(--border)` on `--popover` (`globals.css`).
+- Toast: `0 0 0 1px` of `--foreground` at 9 %, `0 1px 2px` and `0 14px 36px -10px` of `#1A1626` at 8 % and 26 % (`app-toaster.module.css`).
 
 | Token | Value | Usage |
 |---|---|---|
@@ -477,8 +471,8 @@ Sources: `frontend/src/app/globals.css` and `frontend/src/components/ui/**`; the
 **Reduced motion** (`globals.css`): under `prefers-reduced-motion: reduce` every element gets `animation-duration:
 0.01ms`, `animation-iteration-count: 1` and `transition-duration: 0.01ms` (all `!important`); states (focus, hover
 colours, open/closed) stay. The live-filter bar becomes a static bar. The one exception is the scroll-linked section-nav
-fade, which restores `animation-duration: auto` because it is not motion. Toasts hide the animated Sileo canvas and
-show a static `--popover` surface. Choice rows and switches add `motion-reduce:transition-none`; the candidate entrance
+fade, which restores `animation-duration: auto` because it is not motion. Toasts keep
+their place and only appear and go. Choice rows and switches add `motion-reduce:transition-none`; the candidate entrance
 runs only inside `prefers-reduced-motion: no-preference`.
 
 ## v0 reference prototypes (`docs/design/v0/reference-*/app/globals.css`)

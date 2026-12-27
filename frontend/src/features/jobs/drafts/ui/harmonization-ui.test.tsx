@@ -16,7 +16,7 @@ vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoCatalog: () => ({ count
 vi.mock("@/features/languages/use-language-catalog", () => ({ useLanguageCatalog: () => ({ status: "success", data: { items: [{ code: "en", name: "Inglés" }] }, retry: vi.fn() }) }));
 vi.mock("@/components/ui/combobox", async original => ({ ...await original<typeof import("@/components/ui/combobox")>(), ComboboxContent: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/ui/select", async original => ({ ...await original<typeof import("@/components/ui/select")>(), SelectContent: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it("places minimum experience and education in requirements without publication markers", () => {
   render(<LocalDraftForm />);

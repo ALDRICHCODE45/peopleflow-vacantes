@@ -2,7 +2,7 @@ import * as React from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { sileo } from "sileo";
+import { dismissActionResult, told } from "@/components/feedback/testing";
 import { saveDraftV2Action, type DraftSaveResult } from "../actions";
 import { DraftSaveFeedback, notifyDraftSaveResult } from "./draft-save-feedback";
 import { LocalDraftForm } from "./local-draft-form";
@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 30_000 });
 vi.mock("../pipeline/publication-actions", () => ({ loadDraftPublicationAction: vi.fn(), publishDraftAction: vi.fn() }));
 vi.mock("../actions", () => ({ saveDraftV2Action: vi.fn() }));
 vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoCatalog: () => ({ countries: { status: "success", data: { items: [{ id: "MX", name: "México" }, { id: "CO", name: "Colombia" }] }, retry: vi.fn() }, states: { status: "success", data: { items: [{ id: "09", name: "Ciudad de México" }] } }, municipalities: { status: "success", data: { items: [] } } }), useGeoPostalCode: () => ({ status: "idle" }) }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "draft-success"), error: vi.fn(() => "draft-error"), dismiss: vi.fn() } }));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 const key = "123e4567-e89b-42d3-a456-426614174000";
 const success = {ok:true, draftId:"saved-id", etag:'"v1"', version:"1", savedAt:"2026-10-06T03:00:00Z"} as const;
 // Scoped to the save bar: whole-editor role queries inside waitFor loops are what made this file slow under load.
@@ -45,15 +45,15 @@ it.each([
     .mockResolvedValueOnce({ok:false,reason:"version_conflict",reference:{status:412,code:"version_conflict"}});
   render(<LocalDraftForm />); review(); fireEvent.click(save());
   expect(await screen.findByRole("status")).toHaveTextContent("Resultado sin confirmar · ver aviso");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title, duration:12000, id:expect.stringMatching(/^draft-save#/)}));
-  const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title, key:"draft-save"}));
+  const {container} = render(<>{vi.mocked(told.error).mock.calls[0][0].description}</>);
   expect(container).toHaveTextContent("no se creará un duplicado");
-  expect(container).toHaveTextContent("HTTP 500 · internal_error");
+  expect(told.error).toHaveBeenCalledWith(expect.objectContaining({ reference: expect.objectContaining({ status: 500, code: "internal_error" }) }));
   expect(save()).toHaveAttribute("aria-describedby", "draft-save-status");
   fireEvent.click(save());
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No se guardó · ver aviso"));
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"Esto cambió en otro lugar"}));
-  expect(sileo.dismiss).toHaveBeenCalledWith("draft-error");
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"Esto cambió en otro lugar"}));
+  expect(dismissActionResult).toHaveBeenCalledWith("draft-save");
   fireEvent.click(save());
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Guardado · versión 1"));
   expect(save()).toHaveAttribute("aria-describedby", "draft-save-status");
@@ -132,7 +132,7 @@ it("creates the validated v2 body, guards pending, then PATCHes the same draft w
   fireEvent.click(save());
   expect(screen.getByRole("button", {name:"Guardando…"})).toBeDisabled();
   expect(screen.getByRole("button", {name:"Guardando…"})).toHaveAttribute("aria-busy","true");
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.success).not.toHaveBeenCalled();
   expect(screen.getByRole("button", {name:"Guardando…"})).toHaveClass("min-h-10");
   expect(screen.getByRole("button", {name:"Guardando…"}).querySelector('[data-slot="spinner"]')).not.toBeNull();
   const input = vi.mocked(saveDraftV2Action).mock.calls[0][0];
@@ -143,18 +143,18 @@ it("creates the validated v2 body, guards pending, then PATCHes the same draft w
   expect(saveDraftV2Action).toHaveBeenCalledTimes(1);
   await act(async () => resolve(success));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Guardado · versión 1"));
-  expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({title:"Borrador guardado",description:expect.stringContaining("versión 1")}));
+  expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({title:"Borrador guardado",description:expect.stringContaining("versión 1")}));
   await waitFor(() => expect(save()).toHaveTextContent("Guardar cambios"));
   // Mark the dirty sentinel, then replace the original entry after its release.
   expect(replace).toHaveBeenCalledTimes(2);
   // Next.js 15 only syncs its router with replaceState when the state is not its own (__NA);
   // passing history.state made Next revert the URL to /nuevo on its next commit (seen in Chromium).
   expect(replace).toHaveBeenLastCalledWith(null, "", "/empresa/vacantes/borradores/saved-id");
-  expect(sileo.success).toHaveBeenCalledTimes(1);
+  expect(told.success).toHaveBeenCalledTimes(1);
   fireEvent.click(save());
   await waitFor(() => expect(saveDraftV2Action).toHaveBeenCalledTimes(2));
   expect(vi.mocked(saveDraftV2Action).mock.calls[1][0]).toEqual({draftId:"saved-id",etag:'"v1"',body:input.body});
-  await waitFor(() => expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({title:"Cambios guardados"})));
+  await waitFor(() => expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({title:"Cambios guardados"})));
   expect(replace).toHaveBeenCalledTimes(2);
 });
 it("requires a saved draft before publication; unsaved edits block the publish dialog", async () => {
@@ -236,7 +236,7 @@ it("keeps the create key after uncertainty, even after an edit and explicit retr
   await waitFor(() => expect(saveDraftV2Action).toHaveBeenCalledTimes(2));
   expect(vi.mocked(saveDraftV2Action).mock.calls[1][0].idempotencyKey).toBe(key);
   expect(crypto.randomUUID).toHaveBeenCalledTimes(1);
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.success).not.toHaveBeenCalled();
 });
 it.each([
   ["unauthenticated",/Inicia sesión/,"/empresa/login"],
@@ -249,11 +249,11 @@ it.each([
   fireEvent.change(screen.getByRole("textbox",{name:"Título"}),{target:{value:"Mi borrador"}});
   review(); fireEvent.click(save());
   expect(await screen.findByRole("status")).toHaveTextContent("No se guardó · ver aviso");
-  const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}{vi.mocked(sileo.error).mock.calls[0][0].title}</>);
+  const {container} = render(<>{vi.mocked(told.error).mock.calls[0][0].description}{vi.mocked(told.error).mock.calls[0][0].title}</>);
   expect(container).toHaveTextContent(copy);
   if(href) expect(screen.getByRole("link")).toHaveAttribute("href",href);
   expect(screen.getByRole("status")).toBeVisible();
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.success).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("tab", { name: "Información básica" }));
   expect(screen.getByRole("textbox",{name:"Título"})).toHaveValue("Mi borrador");
 });
@@ -266,16 +266,14 @@ it("keeps published draft edits and reports missing labels without retry or fiel
   expect(status).toHaveTextContent("No se guardó · faltan datos para una vacante publicada");
   expect(status.closest("[data-pf-action-bar]")).toContainElement(save());
   expect(save()).toHaveAttribute("aria-describedby", "draft-save-status");
-  // User (L1): this exact toast stayed on screen for more than 10 minutes; it now dismisses itself after 12 s.
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "La vacante está publicada", duration: 12000, id: expect.stringMatching(/^draft-save#/) }));
-  const toast = vi.mocked(sileo.error).mock.calls.at(-1)![0];
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "La vacante está publicada", key: "draft-save" }));
+  const toast = vi.mocked(told.error).mock.calls.at(-1)![0];
   const { container } = render(<>{toast.description}</>);
   expect(container).toHaveTextContent("No puedes dejarla sin: Título, Ubicación, Otro requisito pendiente. Tus cambios siguen aquí.");
-  expect(container).toHaveTextContent("HTTP 422 · publication_incomplete");
-  // No retry shortcut: Sileo's only button slot carries the generic «Cerrar».
-  expect(toast.button?.title).toBe("Cerrar");
+  expect(told.error).toHaveBeenCalledWith(expect.objectContaining({ reference: expect.objectContaining({ status: 422, code: "publication_incomplete" }) }));
+  expect(toast.action).toBeUndefined();
   expect(screen.queryByRole("button", { name: /Reintentar|Comprobar/ })).not.toBeInTheDocument();
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.success).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("tab", { name: "Información básica" }));
   expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("Mi edición");
   expect(document.querySelector('[data-slot="field-error"]')).toBeNull();
@@ -327,8 +325,8 @@ it("treats a disconnected action as uncertain and retries with the original crea
   vi.mocked(saveDraftV2Action).mockRejectedValueOnce(new Error("disconnected"));
   render(<LocalDraftForm />); review(); fireEvent.click(save());
   expect(await screen.findByRole("status")).toHaveTextContent("Resultado sin confirmar · ver aviso");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"No hubo respuesta del servidor"}));
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"No hubo respuesta del servidor"}));
+  expect(told.success).not.toHaveBeenCalled();
   fireEvent.click(save());
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Guardado · versión 1"));
   expect(vi.mocked(saveDraftV2Action).mock.calls[1][0].idempotencyKey).toBe(key);
@@ -349,7 +347,7 @@ it.each([
   expect(screen.getByRole("status")).toHaveTextContent("No se guardó · ver aviso");
   expect(screen.getByRole("status")).not.toHaveTextContent(/clave|idempotencia|respuesta inválida/);
   notifyDraftSaveResult({ok:false,reason,reference:{}}, false, "2026-10-06T17:58:46");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title}));
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title}));
   if (action) {
     expect(screen.getByRole("link", {name:action})).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("link", {name:action})).toHaveClass("min-h-10");
@@ -359,7 +357,7 @@ it("explains safe PATCH retry without claiming the update failed", () => {
   render(<DraftSaveFeedback result={{ok:false,reason:"server_error",reference:{status:502}}} dirty />);
   expect(screen.getByRole("status")).toHaveTextContent("Resultado sin confirmar · ver aviso");
   notifyDraftSaveResult({ok:false,reason:"server_error",reference:{status:502}}, true, "2026-10-06T17:58:46");
-  const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
+  const {container} = render(<>{vi.mocked(told.error).mock.calls[0][0].description}</>);
   expect(container).toHaveTextContent("podría haberse actualizado");
   expect(container).toHaveTextContent("no sobrescribiremos una versión más reciente");
 });

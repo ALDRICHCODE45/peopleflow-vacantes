@@ -24,7 +24,7 @@ vi.mock("@/components/ui/combobox", async (original) => ({
 }));
 
 vi.mock("../actions", () => ({ saveDraftV2Action: vi.fn(async () => ({ok:true,draftId:"saved",etag:'"v1"',version:"1",savedAt:"2026-10-06T03:00:00Z"})) }));
-vi.mock("sileo", () => ({sileo:{success:vi.fn(() => "local-draft-success"),error:vi.fn(() => "local-draft-error"),dismiss:vi.fn()}}));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 
 vi.mock("@/features/jobs/drafts/model", async (importOriginal) => {
   const actual =

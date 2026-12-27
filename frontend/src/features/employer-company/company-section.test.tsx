@@ -34,8 +34,8 @@ vi.mock("@/features/geo/use-geo-catalog", () => ({
   useGeoCatalog: () => ({ countries: { status: "ready", data: { items: [{ id: "MX", name: "México" }] }, retry: vi.fn() }, states: { status: "ready", data: { items: [{ id: "09", name: "Ciudad de México" }] }, retry: vi.fn() }, municipalities: { status: "ready", data: { items: [{ id: "09014", name: "Benito Juárez" }] }, retry: vi.fn() } }),
   useGeoPostalCode: () => ({ status: "idle" }),
 }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "company-success"), error: vi.fn(() => "company-error"), dismiss: vi.fn() } }));
-import { sileo } from "sileo";
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
+import { told } from "@/components/feedback/testing";
 import { createCompanyAction, loadCompanyStateAction, updateCompanyLocationAction } from "./actions";
 import type { CompanyState, CreateCompanyState } from "./actions";
 import { CompanySection } from "./company-section";
@@ -70,10 +70,10 @@ it.each(["server_error", "no_response", "unrecognized_response"] as const)("show
   render(<CompanySection />); const user = await fill(); await user.click(screen.getByRole("button", {name:"Crear empresa"}));
   const status = await screen.findByRole("status");
   expect(status).toHaveTextContent("Resultado sin confirmar · ver aviso");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:kind === "server_error" ? "El servidor tuvo un problema" : kind === "no_response" ? "No hubo respuesta del servidor" : "No pudimos confirmar el resultado", duration:12000}));
-  const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title:kind === "server_error" ? "El servidor tuvo un problema" : kind === "no_response" ? "No hubo respuesta del servidor" : "No pudimos confirmar el resultado"}));
+  const {container} = render(<>{vi.mocked(told.error).mock.calls[0][0].description}</>);
   expect(container).toHaveTextContent("podría haberse creado");
-  expect(container).toHaveTextContent("HTTP 500 · internal_error");
+  expect(told.error).toHaveBeenCalledWith(expect.objectContaining({ reference: expect.objectContaining({ status: 500, code: "internal_error" }) }));
   expect(screen.queryByRole("button", {name:"Crear empresa"})).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Reintentar"}));
   expect(await screen.findByRole("button", {name:"Crear empresa"})).toBeVisible();
@@ -89,7 +89,7 @@ it("shows an accessible skeleton with the shape of the identity strip and the ro
   expect(container.querySelectorAll('[data-slot="field"]')).toHaveLength(0);
   expect(container.querySelectorAll('[data-slot="card-header"], [data-slot="card-footer"]')).toHaveLength(0);
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
-  await act(async () => pending.resolve(none)); expect(await screen.findByLabelText("RFC")).toBeInTheDocument(); expect(sileo.success).not.toHaveBeenCalled();
+  await act(async () => pending.resolve(none)); expect(await screen.findByLabelText("RFC")).toBeInTheDocument(); expect(told.success).not.toHaveBeenCalled();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 it("registers the company in a card titled «Tu empresa» when there is none", async () => {
@@ -120,13 +120,13 @@ it("disables pending submit, prevents duplicates, toasts only confirmation and s
   render(<CompanySection />); const user = await fill(); await user.click(screen.getByRole("button", { name: "Crear empresa" }));
   const button = screen.getByRole("button", { name: "Creando empresa…" }); expect(button).toBeDisabled(); expect(button).toHaveAttribute("aria-busy", "true");
   expect(button.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
-  fireEvent.click(button); expect(createCompanyAction).toHaveBeenCalledTimes(1); expect(sileo.success).not.toHaveBeenCalled();
+  fireEvent.click(button); expect(createCompanyAction).toHaveBeenCalledTimes(1); expect(told.success).not.toHaveBeenCalled();
   await act(async () => pending.resolve({ kind: "created", company }));
   expect(await screen.findByText("Empresa confirmada")).toBeInTheDocument(); expect(screen.getByText("En verificación")).toBeInTheDocument();
   expect(screen.getByText("Dueño")).toBeInTheDocument();
   // A registered company is never asked to «Registra tu empresa» again.
   expect(screen.getByRole("region", { name: "Tu empresa" })).toBeInTheDocument(); expect(screen.queryByRole("heading", { name: "Datos de tu empresa" })).not.toBeInTheDocument(); expect(screen.queryByText(/Registra tu empresa/)).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("RFC")).not.toBeInTheDocument(); expect(sileo.success).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText("RFC")).not.toBeInTheDocument(); expect(told.success).toHaveBeenCalledTimes(1);
 });
 it.each([
   [{ kind: "forbidden", reference: {} }, "Necesitas una cuenta de reclutador para crear una empresa."],
@@ -136,10 +136,10 @@ it.each([
 ] as const)("toasts %j error and retains form status", async (result, message) => {
   vi.mocked(createCompanyAction).mockResolvedValue(result); render(<CompanySection />); const user = await fill(); await user.click(screen.getByRole("button", { name: "Crear empresa" }));
   expect(await screen.findByRole("status")).toHaveTextContent("No se creó · ver aviso");
-  const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
+  const {container} = render(<>{vi.mocked(told.error).mock.calls[0][0].description}</>);
   expect(container).toHaveTextContent(message);
-  if (result.kind === "invalid") expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"Revisa los datos de la empresa"}));
-  expect(screen.getByLabelText("RFC")).toHaveValue("abc123456789"); expect(sileo.success).not.toHaveBeenCalled();
+  if (result.kind === "invalid") expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"Revisa los datos de la empresa"}));
+  expect(screen.getByLabelText("RFC")).toHaveValue("abc123456789"); expect(told.success).not.toHaveBeenCalled();
 });
 it("renders unauthenticated login link on load", async () => {
   vi.mocked(loadCompanyStateAction).mockResolvedValue({ kind: "unauthenticated", reference: {} }); render(<CompanySection />);
@@ -151,7 +151,7 @@ it("renders unauthenticated login link after create", async () => {
   expect(screen.getByRole("link", {name:"Iniciar sesión"})).toHaveAttribute("target", "_blank");
   expect(screen.getByLabelText("RFC")).toHaveValue("abc123456789");
   expect(screen.getByRole("status")).toHaveTextContent("No se creó · ver aviso");
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"Tu sesión expiró"}));
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"Tu sesión expiró"}));
 });
 it("explicit retry only reloads after uncertain create, retaining useful form input", async () => {
   vi.mocked(createCompanyAction).mockResolvedValue({ kind: "no_response", reference: {} }); render(<CompanySection />); const user = await fill(); await user.click(screen.getByRole("button", { name: "Crear empresa" }));
@@ -159,16 +159,16 @@ it("explicit retry only reloads after uncertain create, retaining useful form in
   expect(screen.queryByRole("button", { name: "Crear empresa" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("RFC")).toHaveValue("abc123456789");
   await user.click(screen.getByRole("button", { name: "Reintentar" })); await waitFor(() => expect(loadCompanyStateAction).toHaveBeenCalledTimes(2));
-  expect(createCompanyAction).toHaveBeenCalledTimes(1); expect(sileo.success).not.toHaveBeenCalled();
+  expect(createCompanyAction).toHaveBeenCalledTimes(1); expect(told.success).not.toHaveBeenCalled();
 });
 it.each(["server_error", "no_response", "unrecognized_response"] as const)("shows %s load reference with one safe retry", async kind => {
   vi.mocked(loadCompanyStateAction).mockResolvedValueOnce({kind,reference:{status:502,code:"internal_error"}});
   render(<CompanySection />);
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No se cargó · ver aviso"));
   expect(screen.getByRole("button", {name:"Reintentar"})).toHaveAttribute("aria-describedby", "company-action-status");
-  expect(sileo.error).toHaveBeenCalledTimes(1);
-  const {container} = render(<>{vi.mocked(sileo.error).mock.calls[0][0].description}</>);
-  expect(container).toHaveTextContent("HTTP 502 · internal_error");
+  expect(told.error).toHaveBeenCalledTimes(1);
+  const {container} = render(<>{vi.mocked(told.error).mock.calls[0][0].description}</>);
+  expect(told.error).toHaveBeenCalledWith(expect.objectContaining({ reference: expect.objectContaining({ status: 502, code: "internal_error" }) }));
   await userEvent.click(screen.getByRole("button", {name:"Reintentar"}));
   expect(await screen.findByLabelText("RFC")).toBeVisible();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -180,8 +180,8 @@ it("keeps the form and blocks a second create when reconciliation fails", async 
   await screen.findByRole("status");
   vi.mocked(loadCompanyStateAction).mockResolvedValueOnce({kind:"no_response",reference:{}});
   await user.click(screen.getByRole("button", {name:"Reintentar"}));
-  await waitFor(() => expect(sileo.error).toHaveBeenCalledTimes(2));
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"No hubo respuesta del servidor"}));
+  await waitFor(() => expect(told.error).toHaveBeenCalledTimes(2));
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({title:"No hubo respuesta del servidor"}));
   expect(screen.getAllByRole("status")).toHaveLength(1);
   expect(screen.getByLabelText("RFC")).toHaveValue("abc123456789");
   expect(screen.queryByRole("button", {name:"Crear empresa"})).not.toBeInTheDocument();
@@ -229,7 +229,7 @@ it("allows only owners to edit, adopts a conflict, and clears with the new token
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(updateCompanyLocationAction).toHaveBeenLastCalledWith({ location: null, updatedAt: current.updated_at });
   expect(screen.getByText("Sin ubicación")).toHaveClass("text-muted-foreground");
-  expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Ubicación actualizada." }));
+  expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Ubicación actualizada" }));
 });
 it("shows a recruiter the location without an edit button", async () => {
   vi.mocked(loadCompanyStateAction).mockResolvedValue({ kind: "exists", company, role: "recruiter", industryLabel: "Tecnología", canViewTalentBase: true });
@@ -250,7 +250,7 @@ it("keeps edits and shows shared per-level error copy after 422", async () => {
   expect(screen.getByLabelText("Código postal")).toHaveValue("01000");
   expect(screen.getByLabelText("Código postal")).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByRole("dialog")).toBeVisible();
-  expect(sileo.error).toHaveBeenCalled();
+  expect(told.error).toHaveBeenCalled();
   expect(screen.queryByText("No se guardó · ver aviso")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Código postal"), { target: { value: "02000" } });
   expect(screen.queryByText("El código postal no corresponde al municipio.")).not.toBeInTheDocument();
@@ -369,7 +369,7 @@ it("saves the uploaded media as the company logo only on «Guardar logo» and sh
   expect(within(screen.getByRole("region", { name: "Tu empresa" })).getByRole("img", { name: "Logo de Empresa confirmada" })).toHaveAttribute("src", newLogo.logo_url);
   const section = screen.getByRole("region", { name: "Logo de la empresa" });
   expect(within(section).getByRole("img", { name: "Logo actual de Empresa confirmada" })).toHaveAttribute("src", newLogo.logo_url);
-  expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado." }));
+  expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado" }));
   expect(within(section).getByRole("button", { name: "Cambiar logo" })).toBeEnabled();
 });
 it("adopts the logo's updated_at so a later location save uses the current token", async () => {
@@ -397,9 +397,9 @@ it.each([
   vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind, reference: { status: 400, code: "validation_error" } });
   render(<CompanySection />);
   await saveThroughSheet("Cambiar logo");
-  await waitFor(() => expect(sileo.error).toHaveBeenCalled());
-  expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
-  const { container } = render(<>{vi.mocked(sileo.error).mock.calls.at(-1)![0].description}</>);
+  await waitFor(() => expect(told.error).toHaveBeenCalled());
+  expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
+  const { container } = render(<>{vi.mocked(told.error).mock.calls.at(-1)![0].description}</>);
   expect(container).toHaveTextContent(message);
   // The open sheet is modal: the page behind it is hidden from the accessibility tree.
   expect(within(screen.getByRole("region", { name: "Tu empresa", hidden: true })).getByRole("img", { name: "Logo de Empresa confirmada", hidden: true })).toHaveAttribute("src", logoUrl);
@@ -414,7 +414,7 @@ it("removes the logo after confirming, falls back to the initials and refreshes 
   await waitFor(() => expect(screen.queryByRole("img", { name: "Logo de Empresa confirmada" })).not.toBeInTheDocument());
   expect(screen.queryByRole("button", { name: "Cambiar logo" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Subir logo" })).toBeInTheDocument();
-  expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo quitado." }));
+  expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo quitado" }));
   await waitFor(() => expect(loadCompanyStateAction).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   vi.mocked(updateCompanyLocationAction).mockResolvedValue({ kind: "updated", company: { id: company.id, name: company.name, location: null, updated_at: "2026-12-12T11:00:00Z" } });
@@ -427,7 +427,7 @@ it("keeps the logo when removing it fails", async () => {
   vi.mocked(removeCompanyLogoAction).mockResolvedValue({ kind: "forbidden", reference: { status: 403, code: "forbidden" } });
   render(<CompanySection />);
   await removeThroughSheet();
-  await waitFor(() => expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se quitó el logo" })));
+  await waitFor(() => expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se quitó el logo" })));
   expect(within(screen.getByRole("region", { name: "Tu empresa", hidden: true })).getByRole("img", { name: "Logo de Empresa confirmada", hidden: true })).toHaveAttribute("src", logoUrl);
   await waitFor(() => expect(within(logoSheet()).getByRole("button", { name: "Quitar" })).toBeEnabled());
 });

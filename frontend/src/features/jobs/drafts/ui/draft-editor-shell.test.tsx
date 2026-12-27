@@ -11,7 +11,7 @@ vi.mock("@/features/employer-company/actions", () => ({ loadCompanyStateAction: 
 vi.mock("../actions", () => ({ saveDraftV2Action: vi.fn() }));
 vi.mock("../pipeline/publication-actions", () => ({ loadDraftPublicationAction: vi.fn(), publishDraftAction: vi.fn() }));
 vi.mock("../requesters/actions", () => ({ searchRequestersAction: vi.fn(async () => ({ ok: true, items: [], nextCursor: null })), createRequesterAction: vi.fn() }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoCatalog: () => ({ countries: { status: "success", data: { items: [] } }, states: { status: "success", data: { items: [] } }, municipalities: { status: "success", data: { items: [] } } }), useGeoPostalCode: () => ({ status: "idle" }) }));
 const nav = (name: string) => within(screen.getByRole("tablist", { name: "Secciones de la vacante" })).getByRole("tab", { name });
 const save = () => screen.getByRole("button", { name: /^Guardar (borrador|cambios)$/ });

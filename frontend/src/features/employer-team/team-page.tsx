@@ -96,10 +96,11 @@ function ConnectedTeam({ userId, role, companyId }: { userId: string; role: Team
       if (!active.current) return;
       if (offboardApiEnabled()) {
         const count = result?.handed_over.length ?? 0;
-        const text = `${offboard.preview.user.full_name} salió de la empresa.${count ? ` ${count === 1 ? "Pasó" : "Pasaron"} ${plural(count, "vacante", "vacantes")} a otras personas.` : ""}`;
+        const name = offboard.preview.user.full_name, moved = count ? `${count === 1 ? "Pasó" : "Pasaron"} ${plural(count, "vacante", "vacantes")} a otras personas.` : undefined;
+        const text = `${name} salió de la empresa.${moved ? ` ${moved}` : ""}`;
         setOffboard(null);
         setStatus({ tone: "success", text });
-        notifyActionResult({ key: "team-member-write", type: "success", title: text });
+        notifyActionResult({ key: "team-member-write", type: "success", person: name, title: `${name} salió de la empresa`, description: moved });
         await team.refresh();
         return;
       }
@@ -129,7 +130,7 @@ function ConnectedTeam({ userId, role, companyId }: { userId: string; role: Team
     if (result.ok) {
       const text = action.kind === "role" ? "Rol actualizado" : "Miembro quitado del equipo";
       setStatus({ tone: "success", text });
-      notifyActionResult({ key: "team-member-write", type: "success", title: text, description: "El cambio fue confirmado. Estamos actualizando la lista del equipo." });
+      notifyActionResult({ key: "team-member-write", type: "success", person: member.user?.full_name, title: text });
       await team.refresh();
       if (!active.current) return;
       setSelection(null);

@@ -45,7 +45,7 @@ export function usePortfolioDrafts() {
           if (result.nextCursor === null || page === 9) {
             const items = [...rows.values()].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id.localeCompare(a.id));
             setState({ items, pending: false, failure: null, capped: result.nextCursor !== null });
-            if (attempt > 0) notifyActionResult({ key: "portfolio-drafts", type: "success", title: "Borradores cargados", description: "La lista de vacantes está actualizada." });
+            if (attempt > 0) notifyActionResult({ key: "portfolio-drafts", type: "success", title: "Borradores cargados" });
             return;
           }
           cursor = result.nextCursor;

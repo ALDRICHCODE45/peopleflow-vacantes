@@ -56,7 +56,7 @@ export function CompanyLocationDialog({ company, onAdopt }: { company: Company; 
     busy.current = false; setPending(false);
     if (next.kind === "updated") {
       adopt(next.company); setOpen(false); setResult(next);
-      notifyActionResult({ key: "company-location", type: "success", title: "Ubicación actualizada.", description: "La ubicación de tu empresa quedó guardada." });
+      notifyActionResult({ key: "company-location", type: "success", title: "Ubicación actualizada" });
     } else {
       if (next.kind === "conflict") adopt(next.company);
       failure(next);

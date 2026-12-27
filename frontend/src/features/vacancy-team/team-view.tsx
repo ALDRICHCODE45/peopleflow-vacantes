@@ -63,7 +63,7 @@ export function TeamView({ client, writesAvailable = true }: { client: TeamClien
       } catch { setHistoryFailed(true); }
       const text = client.persisted ? `${label}.` : `${label} en esta vista.`;
       setStatus({ tone: "info", text });
-      notifyActionResult({ key: "vacancy-team", type: client.persisted ? "success" : "info", title: label, description: client.persisted ? "El cambio se guardó." : "El cambio vive en memoria y se pierde al recargar. No se guardó en el servidor." });
+      notifyActionResult({ key: "vacancy-team", type: client.persisted ? "success" : "info", title: label, description: client.persisted ? undefined : "El cambio vive en memoria y se pierde al recargar. No se guardó en el servidor." });
     } catch (error) {
       const code = error instanceof TeamError ? error.code : "unconfirmed_result";
       const httpStatus = error instanceof TeamError ? error.status : 0;

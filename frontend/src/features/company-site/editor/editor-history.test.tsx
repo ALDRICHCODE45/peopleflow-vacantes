@@ -3,14 +3,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { sileo } from "sileo";
+import { told } from "@/components/feedback/testing";
 import { CareersSiteEditor } from "./index";
 import { publishedFixture } from "../public/fixtures.test-support";
 import { defaultBlockV2 as defaultBlock } from "../defaults";
 import type { SiteResult, SiteState } from "../api/model";
 import { saveDraftAction } from "../api/actions";
 import { v2Draft } from "./site-state.test-support";
-vi.mock("sileo", () => ({ sileo: { success: vi.fn().mockReturnValue("toast"), error: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "editorial" }), Plus_Jakarta_Sans: () => ({ variable: "modern" }) }));
 vi.mock("../api/actions", () => ({ saveDraftAction: vi.fn(), slugAvailabilityAction: vi.fn().mockResolvedValue({ kind: "uncertain" }), publishSiteAction: vi.fn(), unpublishSiteAction: vi.fn() }));
 vi.mock("@/components/ui/dropdown-menu", async original => {
@@ -110,9 +110,9 @@ it("deletes at once without a confirmation and offers Deshacer in a toast that r
   fireEvent.click(within(row("Historia")).getByRole("menuitem", { name: "Eliminar" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(names()).not.toContain("Seleccionar Historia");
-  expect(sileo.success).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Sección eliminada", button: { title: "Deshacer", onClick: expect.any(Function) } }));
+  expect(told.success).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Sección eliminada", action: { title: "Deshacer", onClick: expect.any(Function) } }));
   fireEvent.click(within(list()).getByRole("button", { name: "Seleccionar Vacantes abiertas" }));
-  act(() => vi.mocked(sileo.success).mock.calls[0][0].button!.onClick());
+  act(() => vi.mocked(told.success).mock.calls[0][0].action!.onClick());
   expect(names()).toEqual(before); expect(names()[index]).toBe("Seleccionar Historia");
   expect(screen.getByRole("heading", { name: "Propiedades de Historia" })).toBeVisible();
 });

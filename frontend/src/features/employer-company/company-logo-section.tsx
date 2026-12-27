@@ -231,7 +231,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     onSaved(next.logo);
     close();
     setResult("saved");
-    notifyActionResult({ key: "company-logo", type: "success", title: "Logo actualizado.", description: "El logo de tu empresa quedó guardado." });
+    notifyActionResult({ key: "company-logo", type: "success", title: "Logo actualizado" });
   }
   /** «Usar este logo»: with the automatic size the uploaded file is saved as it is; otherwise the adjusted one is uploaded first. */
   async function saveAdjusted() {
@@ -280,7 +280,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     onRemoved();
     close();
     setResult("removed");
-    notifyActionResult({ key: "company-logo", type: "success", title: "Logo quitado.", description: "Agrega otro logo antes de volver a publicar tu sitio de empleo." });
+    notifyActionResult({ key: "company-logo", type: "success", title: "Logo quitado", description: "Agrega otro logo antes de volver a publicar tu sitio de empleo." });
   }
 
   function startCrop() {

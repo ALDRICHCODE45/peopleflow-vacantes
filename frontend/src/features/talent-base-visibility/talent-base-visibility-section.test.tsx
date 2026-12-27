@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("./actions", () => ({ loadTalentBaseVisibilityAction: vi.fn(), saveTalentBaseVisibilityAction: vi.fn() }));
 vi.mock("@/features/employer-team/actions", () => ({ listTeamMembersAction: vi.fn() }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "tb-success"), error: vi.fn(() => "tb-error"), dismiss: vi.fn() } }));
-import { sileo } from "sileo";
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
+import { told } from "@/components/feedback/testing";
 import { listTeamMembersAction } from "@/features/employer-team/actions";
 import { loadTalentBaseVisibilityAction, saveTalentBaseVisibilityAction } from "./actions";
 import { TalentBaseVisibilityRow } from "./talent-base-visibility-section";
@@ -98,7 +98,7 @@ it("saves the chosen users with the loaded version, then adopts the returned doc
   expect(saveTalentBaseVisibilityAction).toHaveBeenCalledWith({ mode: "selected_users", userIds: [anaId], version: 1 });
   // Saving closes the sheet, confirms with the audit note and the row shows the new value.
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(sileo.success).toHaveBeenLastCalledWith(SAVED_TOAST);
+  expect(told.success).toHaveBeenLastCalledWith(SAVED_TOAST);
   expect(screen.getByText("1 reclutador")).toBeInTheDocument();
   // The next change is made against the version the backend just returned.
   vi.mocked(saveTalentBaseVisibilityAction).mockResolvedValue({ ok: true, document: { ...next, version: 3 } });
@@ -122,7 +122,7 @@ it("warns before saving that only the owner will see the base when no user is se
   expect(saveTalentBaseVisibilityAction).not.toHaveBeenCalled();
   await user.click(save());
   expect(saveTalentBaseVisibilityAction).toHaveBeenCalledWith({ mode: "selected_users", userIds: [], version: 1 });
-  await waitFor(() => expect(sileo.success).toHaveBeenLastCalledWith(SAVED_TOAST));
+  await waitFor(() => expect(told.success).toHaveBeenLastCalledWith(SAVED_TOAST));
   expect(screen.getByText("Solo el dueño")).toBeInTheDocument();
 });
 
@@ -150,7 +150,7 @@ it("treats reverting a change as no change and keeps a single submit in flight",
   expect(screen.getByRole("button", { name: /Guardando/ })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: /Guardando/ }));
   pending.resolve({ ok: true, document: visibility({ mode: "selected_users", version: 2 }) });
-  await waitFor(() => expect(sileo.success).toHaveBeenLastCalledWith(SAVED_TOAST));
+  await waitFor(() => expect(told.success).toHaveBeenLastCalledWith(SAVED_TOAST));
   expect(saveTalentBaseVisibilityAction).toHaveBeenCalledTimes(1);
 });
 
@@ -170,7 +170,7 @@ function expectDraftKept() {
   expect(box("Ana Pérez")).toBeChecked();
   expect(box("Luis Soto")).toBeChecked();
   expect(box("Marta Ruiz")).not.toBeChecked();
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.success).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog", { name: SHEET })).toBeInTheDocument();
 }
 
@@ -185,7 +185,7 @@ it("on a version conflict keeps the owner's choice, shows the current setting an
   vi.mocked(saveTalentBaseVisibilityAction).mockResolvedValue({ ok: true, document: visibility({ mode: "selected_users", version: 8 }) });
   await user.click(save());
   expect(saveTalentBaseVisibilityAction).toHaveBeenLastCalledWith({ mode: "selected_users", userIds: [anaId, luisId], version: 7 });
-  await waitFor(() => expect(sileo.success).toHaveBeenLastCalledWith(SAVED_TOAST));
+  await waitFor(() => expect(told.success).toHaveBeenLastCalledWith(SAVED_TOAST));
 });
 
 it("on a version conflict without a document asks to reload and does not guess a version", async () => {
@@ -332,7 +332,7 @@ it("warns on reload or close only while the visibility has unsaved changes", asy
   await user.click(box("Ana Pérez"));
   expect(unloadPrevented()).toBe(true);
   await user.click(save());
-  await waitFor(() => expect(sileo.success).toHaveBeenCalled());
+  await waitFor(() => expect(told.success).toHaveBeenCalled());
   expect(unloadPrevented()).toBe(false);
 });
 
@@ -432,7 +432,7 @@ it("discarding closes the sheet, keeps the saved value in the row and reopens on
   await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Descartar cambios" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(saveTalentBaseVisibilityAction).not.toHaveBeenCalled();
-  expect(sileo.success).not.toHaveBeenCalled();
+  expect(told.success).not.toHaveBeenCalled();
   expect(screen.getByText("Todos los reclutadores")).toBeInTheDocument();
   expect(unloadPrevented()).toBe(false);
   await openSheet(user);

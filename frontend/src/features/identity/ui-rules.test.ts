@@ -10,7 +10,7 @@ describe("candidate identity UI rules §9/§11–13", () => {
   it("composes installed primitives without raw paint or local animation substitutes", () => {
     for (const source of [onboarding, states, login, nav]) {
       expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(|dark:|space-[xy]-|animate-pulse|<Alert/);
-      expect(source).not.toMatch(/from ["']sileo["']|<Toaster/);
+      expect(source).not.toMatch(/from ["']@base-ui\/react\/toast["']|<Toaster/);
     }
     expect(states).toContain("<Skeleton"); expect(onboarding).toContain("<Spinner");
   });

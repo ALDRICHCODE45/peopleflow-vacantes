@@ -15,8 +15,8 @@ vi.mock("react-easy-crop", () => ({
     <button type="button" onClick={() => onCropComplete({}, { x: 0, y: 0, width: 300, height: 300 })}>Encuadre de prueba</button>
   ),
 }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "s"), error: vi.fn(() => "e"), dismiss: vi.fn() } }));
-import { sileo } from "sileo";
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
+import { told } from "@/components/feedback/testing";
 import { cropImage } from "@/features/company-site/editor/media/crop-image";
 import { readLogoFit, type LogoFit } from "@/components/brand/company-logo-fit";
 import type { UploadedMedia } from "@/features/company-site/media";
@@ -217,8 +217,8 @@ describe("step 2 · upload, review and save", () => {
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // Exactly one toast (the standard notify one: title, description and «Cerrar» in Sileo's single pill + body) next to the inline status.
-    expect(sileo.success).toHaveBeenCalledTimes(1);
-    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado.", description: "El logo de tu empresa quedó guardado.", button: expect.objectContaining({ title: "Cerrar" }) }));
+    expect(told.success).toHaveBeenCalledTimes(1);
+    expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo actualizado" }));
     expect(within(region()).getByRole("status")).toHaveTextContent("Logo guardado. Ya puedes publicar tu sitio de empleo.");
     // In the row's text column, under the title, whatever the tile width (a fixed indent missed a wide logo by 104 px; L16).
     const column = within(region()).getByRole("status").closest("[data-logo-text]");
@@ -251,8 +251,8 @@ describe("step 2 · upload, review and save", () => {
     await act(async () => uploads[0].done({ kind: "done", media }));
     vi.mocked(setCompanyLogoAction).mockResolvedValue({ kind: "invalid_media", reference: { status: 400, code: "validation_error" } });
     await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
-    expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
-    render(<>{vi.mocked(sileo.error).mock.lastCall![0].description}</>);
+    expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se guardó el logo" }));
+    render(<>{vi.mocked(told.error).mock.lastCall![0].description}</>);
     expect(screen.getByText("Sube el logo de nuevo. La imagen no es un logo válido de tu empresa.")).toBeInTheDocument();
     expect(within(sheet()).getByRole("status")).toHaveTextContent("No se guardó · ver aviso");
     expect(within(sheet()).getByRole("button", { name: "Usar este logo" })).toBeEnabled();
@@ -403,7 +403,7 @@ describe("change and remove", () => {
     expect(removeCompanyLogoAction).toHaveBeenCalledTimes(1);
     expect(onRemoved).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo quitado." }));
+    expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Logo quitado" }));
     expect(within(region()).getByRole("status")).toHaveTextContent("Logo quitado.");
   });
 
@@ -429,8 +429,8 @@ describe("change and remove", () => {
     await user.click(screen.getByRole("button", { name: "Cambiar logo" }));
     await user.click(within(sheet()).getByRole("button", { name: "Quitar" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitar logo" }));
-    await waitFor(() => expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se quitó el logo" })));
-    render(<>{vi.mocked(sileo.error).mock.lastCall![0].description}</>);
+    await waitFor(() => expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "No se quitó el logo" })));
+    render(<>{vi.mocked(told.error).mock.lastCall![0].description}</>);
     expect(screen.getByText("Solo la persona dueña de la cuenta puede cambiar el logo.")).toBeInTheDocument();
     expect(onRemoved).not.toHaveBeenCalled();
   });
@@ -517,7 +517,7 @@ describe("adjust step", () => {
     await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));
     await waitFor(() => expect(uploads).toHaveLength(2));
     await act(async () => uploads[1].done({ kind: "failed", message: "Error de red." }));
-    expect(sileo.error).toHaveBeenCalledOnce();
+    expect(told.error).toHaveBeenCalledOnce();
     expect(setCompanyLogoAction).not.toHaveBeenCalled();
     expect(range()).toHaveValue("0.8");
     await user.click(within(sheet()).getByRole("button", { name: "Usar este logo" }));

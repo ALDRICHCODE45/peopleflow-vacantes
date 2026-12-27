@@ -147,7 +147,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
     // `batch_exists` is this same send, which had arrived before the text was edited: nothing else can own its id.
     if (result.ok || result.code === "batch_exists") {
       const who = listNames(chosen.map(contact => givenName(contact.full_name)));
-      notifyActionResult({ key: "client-send", type: "success", title: many ? `${items.length} candidatos enviados a ${who}` : `${givenName(items[0].candidate.full_name)} enviado a ${who}`.replace("enviado a", "se envió a"), description: "Aquí mismo vas a ver cuando los abra y qué responde." });
+      notifyActionResult({ key: "client-send", type: "success", person: many ? undefined : items[0].candidate.full_name, title: `${who} ya ${chosen.length > 1 ? "pueden" : "puede"} ver a ${many ? `${items.length} candidatos` : givenName(items[0].candidate.full_name)}`, description: `Aquí mismo vas a ver cuando ${chosen.length > 1 ? "abran el enlace y qué responden" : "abra el enlace y qué responde"}.` });
       return onSent(target !== undefined);
     }
     if (result.rejected?.length) {

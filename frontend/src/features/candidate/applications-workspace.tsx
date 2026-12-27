@@ -110,7 +110,7 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
     if (result.ok) {
       setFailure(undefined); setLoaded(true);
       setData(current => ({ ...result.data, items: [...(current?.items ?? []), ...result.data.items.filter(item => !current?.items.some(existing => existing.id === item.id))] }));
-      notifyActionResult({ key: "applications-load", type: "success", title: "Postulaciones cargadas", description: "El listado está actualizado con los resultados recibidos." });
+      notifyActionResult({ key: "applications-load", type: "success", title: "Postulaciones cargadas" });
     } else {
       setFailure(result);
       notifyActionResult({ key: "applications-load", type: "error", title: "No pudimos cargar las postulaciones", description: "Conservamos el listado. Puedes reintentar sin enviar otra postulación.", reference: { ...result.reference, at: new Date().toISOString() } });
