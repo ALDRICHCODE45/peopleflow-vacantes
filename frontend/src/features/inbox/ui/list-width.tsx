@@ -28,6 +28,8 @@ export function ListHandle({ list, width, onChange }: { list: RefObject<HTMLElem
   const [dragging, setDragging] = useState(false);
   // What is on screen may be less than what was asked for, in a narrow window.
   const shown = () => list.current?.getBoundingClientRect().width || width;
+  // At once, without waiting for the page: a fast hand, or a key held down, starts each time from where the last one left it.
+  const show = (next: number) => { if (list.current) list.current.style.flexBasis = `${within(next)}px`; };
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -39,20 +41,21 @@ export function ListHandle({ list, width, onChange }: { list: RefObject<HTMLElem
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     // Only the style while it moves: the list and the conversation are not drawn again at each pixel.
-    if (from.current && list.current) list.current.style.flexBasis = `${within(from.current.width + event.clientX - from.current.x)}px`;
+    if (from.current) show(from.current.width + event.clientX - from.current.x);
   }
   function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
     if (!from.current) return;
     const moved = event.clientX - from.current.x, next = from.current.width + moved;
     from.current = null;
     setDragging(false);
-    if (event.type === "pointercancel" || moved === 0) { if (list.current) list.current.style.flexBasis = `${width}px`; return; }
+    if (event.type === "pointercancel" || moved === 0) return show(width);
     onChange(next);
   }
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const next = { ArrowLeft: shown() - STEP, ArrowRight: shown() + STEP, Home: LIST_WIDTH.min, End: LIST_WIDTH.max }[event.code];
     if (next === undefined) return;
     event.preventDefault();
+    show(next);
     onChange(next);
   }
 
