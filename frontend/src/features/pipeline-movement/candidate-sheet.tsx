@@ -45,6 +45,7 @@ import { useSubmissions } from "@/features/client-submissions/state";
 import { displayPhone } from "@/lib/phone";
 import { formatExpectedSalary, type ExpectedSalary } from "@/lib/expected-salary";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
+import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { Unavailable, isUnreadable } from "@/components/feedback/unreadable";
 
@@ -133,6 +134,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       </div>
       {manual && <Badge variant="accent">Ingreso manual</Badge>}
       <SheetDescription className="text-xs">{manual ? <>Agregado{detail.added_by ? ` por ${detail.added_by.name}` : ""} el <MovementDate value={detail.applied_at} /></> : <>Postuló el <MovementDate value={detail.applied_at} /> <span className="px-1">·</span> Fuente: Orgánica</>}</SheetDescription>
+      {onMove && <CandidateInterview item={item} disabled={locked} />}
       {onSubstate && <div className="flex flex-col gap-2 sm:flex-row sm:items-end"><SubstateSelect board={board} item={item} configHref={substateConfigHref(vacancyId)} onChange={onSubstate} disabled={locked} describedBy={errorNotice ? "detail-action-status" : undefined} /></div>}
     </SheetHeader>
     <Tabs value={tab} onValueChange={value => setTab(String(value))} className="min-h-0 flex-1 gap-0">

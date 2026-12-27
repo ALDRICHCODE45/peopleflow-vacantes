@@ -11,6 +11,8 @@ import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from
 import { cannotSend } from "@/features/client-submissions/compose";
 import { useSubmissions } from "@/features/client-submissions/state";
 import { ClientStatus, SendSelection } from "@/features/client-submissions/ui/board-pieces";
+import { CardInterview } from "@/features/interviews/board/pieces";
+import { useVacancyInterviews } from "@/features/interviews/board/state";
 import { PsychometricCardStatus } from "@/features/psychometrics/card/status";
 import { ChecklistFit, ChecklistSelection } from "@/features/vacancy-checklist/board/ui";
 import { isReplacementAware } from "@/features/vacancy-lifecycle/replacement-state";
@@ -42,7 +44,9 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
   });
   const submissions = useSubmissions();
   const submission = submissions?.latest.get(item.id);
-  const turn = turnOf(item, board, submission);
+  const asked = turnOf(item, board, submission), interviews = useVacancyInterviews();
+  // Somebody with an interview pending is not waiting for nobody.
+  const turn = asked?.kind === "stale" && interviews?.nextOf(item.id) ? null : asked;
   const error = notice && notice.tone !== "success" ? notice : undefined;
   const statusId = error ? `move-status-${item.id}` : undefined;
   // Replacement entry points: a hire in Placement can be marked «No se sostuvo» (even on a finished board);
@@ -102,6 +106,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
     </CardHeader>
     <CardContent className="flex flex-col gap-2 px-0 text-xs text-muted-foreground empty:hidden">
       {typeof item.carried_from_participation_id === "string" && <Hint text="Retomado de un proceso anterior"><Badge variant="neutral" className="w-fit"><History aria-hidden="true" />Retomado</Badge></Hint>}
+      {!item.discard && <CardInterview item={item} />}
       <ChecklistFit item={item} bare={!turn} />
       <PsychometricCardStatus participationId={item.id} />
       {isInProcess(board, item) && item.substate_id !== null && <Badge variant="secondary" className="max-w-full" title={substateName(board, item.substate_id)}><span className="truncate">{substateName(board, item.substate_id)}</span></Badge>}

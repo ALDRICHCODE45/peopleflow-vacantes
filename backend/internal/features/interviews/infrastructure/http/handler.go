@@ -137,10 +137,14 @@ func (h *Handler) of(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	participation, err := uuid.Parse(r.URL.Query().Get("participation_id"))
-	if err != nil {
-		writeError(w, app.ErrInvalidRequest)
-		return
+	// Without a candidate, those of the whole vacancy that still ask for something.
+	var participation uuid.UUID
+	if text := r.URL.Query().Get("participation_id"); text != "" {
+		var err error
+		if participation, err = uuid.Parse(text); err != nil {
+			writeError(w, app.ErrInvalidRequest)
+			return
+		}
 	}
 	items, err := h.desk.Of(r.Context(), in.company, in.actor, in.vacancy, participation, h.now())
 	if err != nil {

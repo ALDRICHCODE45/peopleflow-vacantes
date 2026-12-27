@@ -188,6 +188,18 @@ func TestInterviews_ScheduleSaysEverythingAndTwiceIsOnce(t *testing.T) {
 	if r.status != 200 || len(draftFlowObject(t, r.body)["items"].([]any)) != 1 {
 		t.Errorf("%d %s", r.status, r.body)
 	}
+	// The whole vacancy: only what still asks for something.
+	count := func(want int) {
+		t.Helper()
+		r := w.meet(t, w.actor, "GET", "", nil)
+		if r.status != 200 || len(draftFlowObject(t, r.body)["items"].([]any)) != want {
+			t.Errorf("%d, want %d: %s", r.status, want, r.body)
+		}
+	}
+	count(1)
+	w.exec(t, `UPDATE interviews SET outcome='took_place',outcome_at=now(),outcome_by=$2 WHERE id=$1`, out.ID, w.actor.userID)
+	count(0)
+	w.refused(t, "not a candidate", w.meet(t, w.actor, "GET", "?participation_id=x", nil), 400, "invalid_request")
 }
 
 func TestInterviews_WhatIsRefusedWritesNothing(t *testing.T) {

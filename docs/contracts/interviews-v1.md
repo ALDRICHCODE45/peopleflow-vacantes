@@ -71,7 +71,7 @@ All under `requireRecruiter`; a stakeholder gets `403`. Errors keep the envelope
 | `POST …/interviews/{id}/cancel` | `{version, message?}` → `200` |
 | `PUT …/interviews/{id}/outcome` | `{version, outcome}`; `outcome: null` undoes it → `200`. Only once it has started: `409 interview_not_started` |
 | `POST …/interviews/{id}/nudge` | `{guest_id}` → `202`. One a day per guest, and none while the invitation is about to leave: `409 already_reminded` |
-| `GET …/job-drafts/{vacancy}/interviews?participation_id=` | Those of one candidate, newest first |
+| `GET …/job-drafts/{vacancy}/interviews?participation_id=` | Those of one candidate, newest first. Without `participation_id`, those of the vacancy that are to come or that nobody has said how they went, the oldest first: what its board shows |
 | `GET /v2/me/company/interviews?from=&to=` | At most 45 days → `{items, to_schedule, now, me}` |
 | `GET /v2/me/company/interviews/candidates?q=` | Who can be invited: `{items: [{vacancy, client, candidate}]}`, at most 20 active candidates of the vacancies they may open, by name or vacancy, without accents; the last to apply first |
 

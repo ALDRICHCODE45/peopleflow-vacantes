@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Board, Participation } from "./model";
 import { NO_SUBSTATE, substateOptions } from "./substates";
 import { stageClass } from "./pipeline-presentation";
+import { ScheduleMenuItem } from "@/features/interviews/board/pieces";
 import { SendMenuItem } from "@/features/client-submissions/ui/board-pieces";
 
 type Props = {
@@ -54,6 +55,7 @@ export function CandidateMenu({ board, item, targets, isBackward, disabled, pend
       {!full && <><DropdownMenuSeparator /><DropdownMenuGroup>
         <DropdownMenuItem className="min-h-10" onClick={() => onDetail(item.id)}><UserRound aria-hidden="true" />Ver ficha</DropdownMenuItem>
         <SendMenuItem item={item} board={board} disabled={disabled} />
+        <ScheduleMenuItem item={item} disabled={disabled} />
         {!item.discard && <DropdownMenuItem className="min-h-10" variant="destructive" disabled={disabled} onClick={() => onDisposition(item.id, "discard")}><UserRoundX aria-hidden="true" />Descartar</DropdownMenuItem>}
       </DropdownMenuGroup></>}
       {!full && start && <><DropdownMenuSeparator /><DropdownMenuGroup><ReplacementItems start={start} disabled={disabled} /></DropdownMenuGroup></>}

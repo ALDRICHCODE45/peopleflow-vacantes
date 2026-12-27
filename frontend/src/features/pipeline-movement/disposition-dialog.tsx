@@ -6,6 +6,8 @@ import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DiscardInterview } from "@/features/interviews/board/pieces";
+import { useVacancyInterviews } from "@/features/interviews/board/state";
 import { buildDiscardBody, discardCatalog, validateDiscardText } from "./discard-text";
 import type { Notice } from "./board-feedback";
 import type { Board, DiscardBody, DiscardReason, RecoverBody, PlacementExitReason } from "./model";
@@ -37,6 +39,7 @@ export function DispositionDialog({ disposition, board, pending, stale, reading,
   const internalError = attempted ? textError(internal.error, 1000) : null;
   const candidateError = attempted ? textError(candidate.error, 500) : null;
   const discarding = disposition.kind === "discard";
+  const interviews = useVacancyInterviews(), standing = discarding ? interviews?.toCancel(disposition.item.id) ?? [] : [], [dropInterview, setDropInterview] = useState(false);
   // A manual candidate has no PeopleFlow account: nothing they could read is ever shown to them.
   const noAccount = disposition.item.candidate.kind === "manual";
   const previous = [...board.stages, ...board.retired_stages].find(stage => stage.id === disposition.item.discard?.previous_stage_id);
@@ -61,6 +64,7 @@ export function DispositionDialog({ disposition, board, pending, stale, reading,
     if (internal.error) { commentControl.current?.focus(); return; }
     if (!noAccount && candidate.error) { messageControl.current?.focus(); return; }
     if (disposition.placementConfirmation && !exitReason) return;
+    interviews?.cancelOnceOut(disposition.item.id, dropInterview ? standing : []);
     onConfirm(buildDiscardBody(reason, comment, noAccount ? "" : message, disposition.placementConfirmation ? exitReason : undefined));
   }
   const consequence = discarding
@@ -86,6 +90,7 @@ export function DispositionDialog({ disposition, board, pending, stale, reading,
           </Select>
           {attempted && !reason && <FieldError id="discard-reason-error">Elige un motivo.</FieldError>}
         </Field>
+        <DiscardInterview interviews={standing} checked={dropInterview} disabled={pending} onChange={setDropInterview} />
         <Field data-invalid={!!internalError} data-disabled={pending}>
           <div className="flex items-center justify-between gap-2"><FieldLabel htmlFor="discard-comment"><NotebookPen aria-hidden="true" className="size-3.5" />Comentario interno{reason?.key === "other" ? " (obligatorio)" : " (opcional)"}</FieldLabel><FieldDescription id="discard-comment-count" className="shrink-0 text-xs tabular-nums">{internal.count} / 1000</FieldDescription></div>
           <Textarea className="min-h-24 resize-none" placeholder="Agrega contexto para tu equipo…" id="discard-comment" ref={commentControl} disabled={pending} value={comment} onChange={event => setComment(event.target.value)} aria-invalid={!!internalError} aria-describedby={`discard-comment-count${internalError ? " discard-comment-error" : ""}`} />
