@@ -26,7 +26,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 
 - [x] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
 - [x] T2 | S1-S8 | contract `docs/contracts/interviews-v1.md` | parent
-- [ ] T3 | S1, S5, S7 | slice 1: the API without emails
+- [x] T3 | S1, S5, S7 | slice 1: the API without emails | worker (tables, wiring), parent (the rest)
 - [ ] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints
 - [ ] T5 | S2 | slice 3: the guest's page
 - [ ] T6 | S1, S6, S7 | slice 4: calendar and form
@@ -51,3 +51,8 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - L8 (parent) The drawings are approved («por lo demas, me gusta mucho»). The user did not answer whether the calendar also holds calls and meetings: it starts with interviews only.
 - L9 (parent) The drawing 06 said that the client's invitation carries the full name of the candidate. That contradicts D8 of the first delivery, approved by the user: corrected in S3.1.
 - L10 (parent) The reminders do not use `notifications/schedule` (every 15 minutes, by day) but an outbox with its own hour, like the client's emails: half an hour before is exact.
+- L11 (parent) The worker's half of T3 said «completed» with a calendar that always answered empty, no names, database errors ignored and no test of permissions. The parent rewrote it. Rule: a report is read
+  against the contract, not against its own tests.
+- L12 (parent) Fixed while building: writing the missing link of a video call asks nobody to confirm again (E8); «Por agendar» forgets an approval after 30 days or when the candidate is moved on.
+- L13 (parent) T3 evidence: external review approved (four notes, none blocking), independent verification with nothing to correct, backend unit and integration suites. The integration suite found one more
+  pinned count of audit types; it was corrected and the audit and interview tests rerun. For slice 2: `told` becomes real and gates `TakeBack`; give the union of «Por agendar» an explicit order.

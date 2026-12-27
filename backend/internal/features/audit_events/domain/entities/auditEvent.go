@@ -63,6 +63,8 @@ const (
 	EntityClientPortalSession = "client_portal_session"
 	// EntityClientBatch is a batch of candidates sent to a client.
 	EntityClientBatch = "client_batch"
+	// EntityInterview is a scheduled interview (interviews-v1 §5).
+	EntityInterview = "interview"
 )
 
 // CompanyDeletedMetadata assembles the PII-free CompanyDeleted metadata

@@ -485,6 +485,49 @@ type Industry struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Interview struct {
+	ID              uuid.UUID          `json:"id"`
+	CompanyID       uuid.UUID          `json:"company_id"`
+	VacancyID       uuid.UUID          `json:"vacancy_id"`
+	ParticipationID uuid.UUID          `json:"participation_id"`
+	ScheduledBy     uuid.UUID          `json:"scheduled_by"`
+	StartsAt        pgtype.Timestamptz `json:"starts_at"`
+	DurationMinutes int32              `json:"duration_minutes"`
+	Mode            string             `json:"mode"`
+	Place           pgtype.Text        `json:"place"`
+	Message         pgtype.Text        `json:"message"`
+	Status          string             `json:"status"`
+	CancelMessage   pgtype.Text        `json:"cancel_message"`
+	CancelledBy     pgtype.UUID        `json:"cancelled_by"`
+	CancelledAt     pgtype.Timestamptz `json:"cancelled_at"`
+	Outcome         pgtype.Text        `json:"outcome"`
+	OutcomeBy       pgtype.UUID        `json:"outcome_by"`
+	OutcomeAt       pgtype.Timestamptz `json:"outcome_at"`
+	Sequence        int32              `json:"sequence"`
+	Version         int64              `json:"version"`
+	ContentHash     []byte             `json:"content_hash"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type InterviewGuest struct {
+	ID            uuid.UUID          `json:"id"`
+	InterviewID   uuid.UUID          `json:"interview_id"`
+	Kind          string             `json:"kind"`
+	ContactID     pgtype.UUID        `json:"contact_id"`
+	UserID        pgtype.UUID        `json:"user_id"`
+	Name          pgtype.Text        `json:"name"`
+	Email         pgtype.Text        `json:"email"`
+	Response      string             `json:"response"`
+	RespondedAt   pgtype.Timestamptz `json:"responded_at"`
+	Note          pgtype.Text        `json:"note"`
+	CanDays       []pgtype.Date      `json:"can_days"`
+	CanPart       pgtype.Text        `json:"can_part"`
+	LeavesProcess bool               `json:"leaves_process"`
+	RemovedAt     pgtype.Timestamptz `json:"removed_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type Job struct {
 	ID             uuid.UUID          `json:"id"`
 	CompanyID      uuid.UUID          `json:"company_id"`

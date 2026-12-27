@@ -68,6 +68,12 @@ func (w *sendWorld) seed(t *testing.T, stage int) string {
 func (w *sendWorld) cleanup(t *testing.T, pid string) {
 	t.Helper()
 	t.Cleanup(func() {
+		if _, err := w.h.pool.Exec(context.Background(), `DELETE FROM interview_guests WHERE interview_id IN (SELECT id FROM interviews WHERE participation_id=$1)`, pid); err != nil {
+			t.Error(err)
+		}
+		if _, err := w.h.pool.Exec(context.Background(), `DELETE FROM interviews WHERE participation_id=$1`, pid); err != nil {
+			t.Error(err)
+		}
 		if _, err := w.h.pool.Exec(context.Background(), `DELETE FROM client_submission_messages WHERE submission_id IN (SELECT id FROM client_submissions WHERE participation_id=$1)`, pid); err != nil {
 			t.Error(err)
 		}
