@@ -16,12 +16,12 @@ it("appears ten minutes before, stays while people enter and goes on its own", a
   const { rerender } = render(<SoonNotice next={next()} />);
   expect(notice()).toBeNull();
   await at("2027-01-07T16:20:00Z");
-  expect(notice()).toHaveTextContent("Tu entrevista es en 10 minutos");
+  expect(notice()).toHaveTextContent("Entrevista en 10 min");
   expect(screen.getByRole("button", { name: "Entrar" })).toHaveAttribute("href", "https://meet.example/paola");
   expect(screen.getByRole("link", { name: "Ver la entrevista de Paola Garza Ruiz" })).toHaveAttribute("href", "/empresa/calendario?dia=2027-01-07&entrevista=00000000-0000-4000-8000-000000000001");
   await at("2027-01-07T16:31:00Z");
   rerender(<SoonNotice next={null} />);
-  expect(notice()).toHaveTextContent("Tu entrevista empieza ahora");
+  expect(notice()).toHaveTextContent("Tu entrevista empieza");
   await at("2027-01-07T16:35:00Z");
   expect(notice()).toBeNull();
 });

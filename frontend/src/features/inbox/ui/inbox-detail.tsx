@@ -36,14 +36,14 @@ import { accentAvatar } from "@/lib/accent";
 import { titleOf } from "../copy";
 import type { InboxItem } from "../model";
 import { isSolved } from "../solved";
-import { InterviewMatter } from "./interview-matter";
+import { InterviewMatter, type Settle } from "./interview-matter";
 import { Reach } from "./reach";
 import { SnoozeMenu } from "./snooze-menu";
 
 type Props = {
   item: InboxItem; busy: boolean; /** What comes after this one; null when nothing is left. */ next: InboxItem | null;
   onBack: () => void; onNext: () => void; onSolved: (item: InboxItem) => void; onSnooze: (item: InboxItem, until: Date) => void; onBringBack: (item: InboxItem) => void;
-  /** What was done and its undo. */ onSaid: (text: string, undo?: () => void) => void; /** Something asks again, or somebody else changed it: the list is read. */ onAgain: () => void;
+  /** Something asks again, or somebody else changed it: the list is read. */ onAgain: () => void;
 };
 
 /** One vacancy at a time: going from one candidate to another of the same vacancy reads nothing again. */
@@ -60,13 +60,13 @@ function Desk(props: Props) {
 
 const ASKS_CLIENT: readonly InboxItem["kind"][] = ["undelivered", "overdue", "waiting"];
 
-function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onSaid, onAgain, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
+function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onAgain, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
   const vacancyId = item.vacancy.id;
   const submissions = useSubmissions()!;
   const { board } = state;
   const [open, setOpen] = useState<{ id: string; tab?: string } | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
-  const [bar, setBar] = useState<HTMLElement | null>(null), [settled, setSettled] = useState<{ id: string; said: string | null; quiet?: boolean } | null>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null), [settled, setSettled] = useState<{ id: string; said: string | null; quiet?: boolean; undo?: () => void } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { setOpen(null); setSettled(null); body.current?.scrollTo?.({ top: 0 }); if (window.matchMedia("(max-width: 1023px)").matches) heading.current?.focus({ preventScroll: true }); }, [item.id]);
@@ -75,7 +75,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   const people = item.candidates.map(candidate => ({ candidate, person: board?.participations.find(entry => entry.id === candidate.participation_id), solved: known && !item.done && isSolved(item, candidate, board, submissions.latest) }));
   const byInterview = item.interview !== null && settled?.id === item.id;
   const solved = !item.done && (byInterview || known && !state.stale && people.every(entry => entry.solved));
-  const settle = useCallback((said: string | null, quiet?: boolean) => setSettled({ id: item.id, said, quiet }), [item.id]);
+  const settle = useCallback<Settle>((said, how) => setSettled({ id: item.id, said, ...how }), [item.id]);
   const told = useRef<string | null>(null);
   useEffect(() => {
     if (!solved || told.current === item.id) return;
@@ -114,7 +114,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
             menu={item.kind === "stalled" && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
       {single?.person && item.kind === "stalled" && !item.done && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} stage={item.stage?.name ?? "esta etapa"} since={item.at} />}
-      {item.interview && <InterviewMatter key={item.id} item={item} head={single && <PersonLine bare name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />} meeting={item.interview} person={single?.person} bar={bar} solved={solved} onSettled={settle} onSaid={onSaid}
+      {item.interview && <InterviewMatter key={item.id} item={item} head={single && <PersonLine bare name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />} meeting={item.interview} person={single?.person} bar={bar} solved={solved} onSettled={settle}
         onReopened={() => { setSettled(null); told.current = null; onAgain(); }}
         // Once it is said how it went, what follows is offered here and never asked for.
         decide={single?.person && !single.person.discard && !finished && !single.solved ? <>
@@ -139,7 +139,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     {/* A reply is written here; the place exists before the conversation that fills it. */}
     <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-3xl", solved && "hidden")} />
     {!solved && <div ref={setBar} className="empty:hidden max-lg:sticky max-lg:bottom-0" />}
-    {solved && <SolvedFoot quiet={byInterview && !!settled?.quiet} said={byInterview && settled?.said ? settled.said : single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
+    {solved && <SolvedFoot quiet={byInterview && !!settled?.quiet} undo={byInterview ? settled?.undo : undefined} said={byInterview && settled?.said ? settled.said : single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
     {decides && board && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
       <Button id={`candidate-disposition-${single.candidate.participation_id}`} type="button" variant="outline" className="h-10 border-status-danger/30 text-status-danger hover:text-status-danger" disabled={lockedFor(single.candidate.participation_id)} onClick={() => state.requestDisposition(single.candidate.participation_id, "discard")}><UserRoundX aria-hidden="true" data-icon="inline-start" />Descartar</Button>
       <CandidateMenu item={single.person!} targets={allowedMoveTargets(board, single.person!)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />
@@ -207,13 +207,14 @@ function Reviewers({ item }: { item: InboxItem }) {
   </section>;
 }
 
-function SolvedFoot({ said, quiet, next, onNext, onBack }: { /** Something is open over it: the focus stays there. */ quiet: boolean; /** What the last change did. */ said: string | null; next: InboxItem | null; onNext: () => void; onBack: () => void }) {
+function SolvedFoot({ said, quiet, undo, next, onNext, onBack }: { /** Something is open over it: the focus stays there. */ quiet: boolean; undo?: () => void; /** What the last change did. */ said: string | null; next: InboxItem | null; onNext: () => void; onBack: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   // Whoever solves things with the keyboard goes straight to the next one.
   useEffect(() => { if (quiet) return; const timer = setTimeout(() => button.current?.focus({ preventScroll: true }), 50); return () => clearTimeout(timer); }, [quiet]);
   return <footer role="status" className="flex flex-wrap items-center gap-3 border-t border-border bg-card px-4 py-3 max-lg:sticky max-lg:bottom-0 max-lg:pb-[calc(--spacing(3)+env(safe-area-inset-bottom,0px))] sm:px-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
     <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-status-success/14 text-status-success"><Check className="size-[18px]" /></span>
     <p className="min-w-0 flex-1 text-sm"><strong className="block font-semibold">Resuelto</strong><span className="text-muted-foreground">{said ?? (next ? "Salió de tus pendientes" : "No te falta nada más")}</span></p>
+    {undo && <Button type="button" variant="ghost" className="h-10 max-sm:h-11" onClick={undo}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button>}
     {next ? <Button ref={button} id="inbox-solved" type="button" className="h-10 max-sm:h-12 max-sm:w-full" onClick={onNext}>Siguiente pendiente<ArrowRight aria-hidden="true" data-icon="inline-end" /></Button>
       : <Button ref={button} id="inbox-solved" type="button" variant="outline" className="h-10 max-sm:h-12 max-sm:w-full lg:hidden" onClick={onBack}><InboxIcon aria-hidden="true" data-icon="inline-start" />Volver a la bandeja</Button>}
   </footer>;

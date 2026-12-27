@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { dashboardInsetClassName, dashboardProviderClassName } from "@/components/dashboard-frame/frame-classes"
 import { DashboardScrollArea } from "@/components/dashboard-scroll-area"
+import { SOON_SLOT } from "@/features/interviews/soon"
 
 import { AppSidebar } from "./app-sidebar"
 import { SidebarInset, SidebarProvider } from "./ui/sidebar"
@@ -33,6 +34,7 @@ export function EmployerShell({
       {/* The inset keeps the className shared with the candidate frame; the viewport-tall
           card comes from the scroll area's fixed md height inside it. */}
       <SidebarInset className={dashboardInsetClassName}>
+        <div id={SOON_SLOT} className="contents" />
         <DashboardScrollArea slot="employer-scroll-area">{children}</DashboardScrollArea>
       </SidebarInset>
     </SidebarProvider>

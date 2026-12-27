@@ -29,6 +29,9 @@ import type { InboxItem } from "../model";
 import { Reach } from "./reach";
 import { SnoozeMenu } from "./snooze-menu";
 
+/** What was done, for the foot of the panel; `quiet` when something is open over it, and the focus stays there. */
+export type Settle = (said: string | null, how?: { quiet?: boolean; undo?: () => void }) => void;
+
 /** What the API reads at once is 45 days: enough to warn about what overlaps when another hour is chosen. */
 const DAYS = 42;
 const sentence = (text: string) => text.charAt(0).toLocaleUpperCase("es-MX") + text.slice(1);
@@ -63,13 +66,15 @@ function useInterview(item: InboxItem, at: string) {
 }
 
 /** What an interview asks of the recruiter, and the way to solve it without leaving the inbox. */
-export function InterviewMatter({ item, meeting, person, bar, solved, head, decide, onSettled, onReopened, onSaid }: {
+export function InterviewMatter({ item, meeting, person, bar, solved, head, decide, onSettled, onReopened }: {
   item: InboxItem; meeting: NonNullable<InboxItem["interview"]>; person: Participation | undefined; /** The foot of the panel. */ bar: HTMLElement | null; solved: boolean; /** Who it is about. */ head: ReactNode; /** Moving and discarding. */ decide: ReactNode;
-  onSettled: (said: string | null, quiet?: boolean) => void; onReopened: () => void; onSaid: (text: string, undo?: () => void) => void;
+  onSettled: Settle; onReopened: () => void;
 }) {
   const { calendar, interview, failed, read, put } = useInterview(item, meeting.starts_at);
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [form, setForm] = useState<Subject | null>(null), [cancelling, setCancelling] = useState(false);
-  const [link, setLink] = useState(""), [later, setLater] = useState<Date | null>(null), [mine, setMine] = useState(false);
+  const [link, setLink] = useState(""), [later, setLater] = useState<Date | null>(null), [note, setNote] = useState<string | null>(null), [mine, setMine] = useState(false);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const field = useId(), name = givenName(item.candidates[0].full_name), { kind } = item;
   const view = interview ?? meeting, way = wayOf(view.mode), Way = way.icon, from = minuteOf(starts(view));
 
@@ -77,8 +82,8 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
   const elsewhere = !item.done && !solved && !mine && calendar !== null && (interview ? !asks(kind, interview) : kind !== "interview_next");
   useEffect(() => { if (elsewhere) onSettled(null); }, [elsewhere, onSettled]);
 
-  async function run<T>(what: string, action: () => Promise<T>): Promise<T> { setBusy(what); setError(null); const result = await action(); setBusy(null); return result; }
-  function settle(next: Interview, said: string, quiet?: boolean) { setMine(true); put(next); onSettled(said, quiet); }
+  async function run<T>(what: string, action: () => Promise<T>): Promise<T> { setBusy(what); setError(null); setNote(null); const result = await action(); setBusy(null); return result; }
+  function settle(next: Interview, said: string, how?: { quiet?: boolean; undo?: () => void }) { setMine(true); put(next); onSettled(said, how); }
   const refused = (code: string) => code === "interview_changed" ? (void read(), "Alguien respondió o la cambió hace un momento. Ya ves lo último: vuelve a intentar.") : null;
 
   async function say(outcome: Outcome | null) {
@@ -86,8 +91,9 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
     const result = await run(outcome ?? "undo", () => reach(recordAction(interview.vacancy.id, interview.id, interview.version, outcome)));
     if (!result.ok) return setError(refused(result.code) ?? failureOf(result, true));
     if (!outcome) { put(result.data); setLater(null); setMine(false); return onReopened(); }
-    if (outcome === "to_reschedule") setForm(ofRepeat(result.data));
-    settle(result.data, "Ya quedó anotado", outcome === "to_reschedule");
+    const again = outcome === "to_reschedule";
+    if (again) setForm(ofRepeat(result.data));
+    settle(result.data, "Ya quedó anotado", { quiet: again });
   }
   async function saveLink() {
     if (!interview || !calendar) return;
@@ -102,7 +108,7 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
     if (!interview) return;
     const results = await run("nudge", async () => { const out = []; for (const guest of guests) out.push(await reach(nudgeAction(interview.vacancy.id, interview.id, guest.id))); return out; });
     const sent = guests.filter((_, index) => results[index].ok), already = results.every(result => !result.ok && result.code === "already_reminded");
-    if (sent.length > 0) return onSaid(`Le${sent.length > 1 ? "s" : ""} recordamos a ${listNames(sent.map(guest => givenName(guest.name)))}. Sale de aquí cuando confirme${sent.length > 1 ? "n" : ""}.`);
+    if (sent.length > 0) return setNote(`Le${sent.length > 1 ? "s" : ""} recordamos a ${listNames(sent.map(guest => givenName(guest.name)))}. Sale de aquí cuando confirme${sent.length > 1 ? "n" : ""}.`);
     setError(already ? "Hoy ya recibió un correo de esta entrevista. Mañana puedes recordarle otra vez." : "El recordatorio no salió. Vuelve a intentar.");
   }
   async function remember(until: Date) {
@@ -112,14 +118,18 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
   function landed(next: Interview, told: boolean) {
     const changing = form?.changing;
     setForm(null);
-    settle(changing ? next : interview!, `${name}, ${whereabouts(next)}`);
-    if (changing) return;
-    onSaid(`${name}, ${whereabouts(next)}.${told ? " Los correos salen en 1 minuto." : ""}`, () => void reach(takeBackAction(next.vacancy.id, next.id)).then(result => onSaid(result.ok ? "Deshecho. Nadie recibió nada." : "Ya no se puede deshacer. Si no va, cancélala en el calendario.")));
+    if (changing) return settle(next, `${name}, ${whereabouts(next)}`);
+    settle(interview!, `${name}, ${whereabouts(next)}.${told ? " Los correos salen en 1 minuto." : ""}`, { undo: () => void reach(takeBackAction(next.vacancy.id, next.id)).then(result => {
+      if (!here.current) return;
+      if (!result.ok) return onSettled("Ya no se puede deshacer. Si no va, cancélala en el calendario.");
+      // What was answered stays; what was only waiting for this asks again.
+      if (kind === "interview_next") { setMine(false); onReopened(); } else onSettled("Deshecho. Nadie recibió nada.");
+    }) });
   }
 
   const spin = (what: string) => busy === what && <Spinner aria-hidden="true" data-icon="inline-start" />;
   const said = interview?.outcome ?? null, pending = interview?.guests.filter(guest => guest.response === "pending" && !guest.me) ?? [], no = interview?.guests.filter(guest => guest.response === "declined") ?? [];
-  const status = error ? <ActionStatus id="interview-matter-error" tone="error" text={error} /> : undefined;
+  const status = error ? <ActionStatus id="interview-matter-error" tone="error" text={error} /> : note ? <ActionStatus id="interview-matter-note" tone="success" text={note} /> : undefined;
   const again = interview && <Button type="button" variant="outline" className="h-10" onClick={() => setForm(ofRepeat(interview))}><CalendarPlus aria-hidden="true" data-icon="inline-start" />{said === "took_place" || kind === "interview_next" ? "Agendar otra entrevista" : "Ponerle otra fecha"}</Button>;
   const other = interview && <Button type="button" variant={kind === "interview_declined" ? "default" : "outline"} disabled={busy !== null} onClick={() => setForm(ofInterview(interview))}>{kind === "interview_declined" ? "Buscar otra hora" : "Cambiar hora"}</Button>;
   const drop = <Button type="button" variant="ghost" className="text-status-danger hover:text-status-danger" disabled={busy !== null} onClick={() => setCancelling(true)}>Cancelarla</Button>;
@@ -133,7 +143,7 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
     <div className="divide-y divide-border rounded-2xl ring-1 ring-border">{head}<div className="flex items-center gap-3 p-3"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-muted"><Way className="size-[18px]" /></span>
       <div className="min-w-0 flex-1"><p className={cn("text-[15px] font-semibold", kind === "interview_declined" && !solved && "text-muted-foreground line-through")}>{sentence(dayWords(starts(view)))}, de {clock(from)} a {clock(minuteOf(ends(view)))}</p>
         <p className="text-[13px] text-muted-foreground">{way.label}, {withWhom(meeting)}</p></div>
-      <Button variant="outline" className="h-10 shrink-0" nativeButton={false} aria-label="Ver en el calendario" render={<Link href={`/empresa/calendario?dia=${dayOf(starts(view))}&entrevista=${view.id}`} />}><CalendarDays aria-hidden="true" data-icon="inline-start" />Calendario</Button></div></div>
+      <Button variant="outline" className="h-10 shrink-0 max-sm:size-10 max-sm:px-0" nativeButton={false} aria-label="Ver en el calendario" render={<Link href={`/empresa/calendario?dia=${dayOf(starts(view))}&entrevista=${view.id}`} />}><CalendarDays aria-hidden="true" data-icon="inline-start" /><span className="max-sm:hidden">Calendario</span></Button></div></div>
 
     {failed && !item.done && <div className="flex flex-col items-start gap-3"><ActionStatus id="interview-matter-failed" tone="error" text="No pudimos leer la entrevista. Revisa tu conexión y vuelve a intentar." /><Button type="button" variant="outline" className="min-h-10" onClick={() => void read()}>Reintentar</Button></div>}
 
@@ -147,7 +157,7 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
         <div><SnoozeMenu label={later ? "Cambiar el día" : "Recordármelo antes"} busy={busy === "later"} onChoose={until => void remember(until)} /></div></>
         : <p className="text-[15px] text-pretty text-muted-foreground">Queda en «Por agendar» de tu calendario, por si le vas a poner otra fecha.</p>}
     </section>}
-    {(kind === "interview_how" && said && !item.done || kind === "interview_next" && !solved) && interview && (decide || kind === "interview_next") && <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{kind === "interview_next" ? "O si hace falta verse otra vez" : "Si ya sabes qué sigue"}</h3>
+    {(kind === "interview_how" && said && !item.done || kind === "interview_next" && !solved) && interview && (decide || kind === "interview_next") && <section className="flex flex-col gap-2.5">{kind === "interview_next" ? <p className="mb-1 text-[15px] text-pretty">La entrevista se hizo y pediste que te lo recordáramos. Decide si {name} avanza, queda fuera o si hace falta otra entrevista.</p> : <h3 className="text-[13px] font-medium text-muted-foreground">Si ya sabes qué sigue</h3>}
       <div className="flex flex-wrap items-center gap-2">{again}{kind === "interview_how" && decide}</div></section>}
 
     {kind === "interview_left" && !solved && <p className="text-[15px] text-pretty">{name} quedó fuera del proceso. Si la cancelas, les avisamos a quienes estaban invitados.</p>}

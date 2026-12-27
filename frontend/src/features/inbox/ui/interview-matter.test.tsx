@@ -7,9 +7,9 @@ import { guest, interview } from "@/features/interviews/testing";
 import type { InboxItem } from "../model";
 import { interviewItem, invited } from "../testing";
 
-const { calendar, record, change, cancel, nudge, snooze } = vi.hoisted(() => ({ calendar: vi.fn(), record: vi.fn(), change: vi.fn(), cancel: vi.fn(), nudge: vi.fn(), snooze: vi.fn() }));
-vi.mock("@/features/interviews/actions", () => ({ loadCalendarAction: calendar, recordAction: record, changeAction: change, cancelAction: cancel, nudgeAction: nudge, scheduleAction: vi.fn(), takeBackAction: vi.fn() }));
-vi.mock("@/features/interviews/ui/schedule-form", () => ({ ScheduleForm: ({ subject }: { subject: { changing: unknown } }) => <div role="dialog" aria-label={subject.changing ? "Cambiar" : "Agendar"} /> }));
+const { takeBack, calendar, record, change, cancel, nudge, snooze } = vi.hoisted(() => ({ takeBack: vi.fn(), calendar: vi.fn(), record: vi.fn(), change: vi.fn(), cancel: vi.fn(), nudge: vi.fn(), snooze: vi.fn() }));
+vi.mock("@/features/interviews/actions", () => ({ loadCalendarAction: calendar, recordAction: record, changeAction: change, cancelAction: cancel, nudgeAction: nudge, scheduleAction: vi.fn(), takeBackAction: takeBack }));
+vi.mock("@/features/interviews/ui/schedule-form", () => ({ ScheduleForm: ({ subject, onDone }: { subject: { changing: unknown }; onDone: (made: Interview, told: boolean) => void }) => <div role="dialog" aria-label={subject.changing ? "Cambiar" : "Agendar"}><button onClick={() => onDone(interview(2, { starts_at: "2027-01-08T16:00:00Z" }), true)}>Listo</button></div> }));
 vi.mock("@/features/clients/actions", () => ({ loadContactsAction: vi.fn(async () => ({ ok: true, data: [{ id: guest("contact", "Laura Méndez").contact_id, full_name: "Laura Méndez", email: "laura@cliente.mx", phone: "81 1234 5678", can_decide: true, disabled_at: null }] })) }));
 vi.mock("@/features/pipeline-movement/actions", () => ({ loadParticipationAction: vi.fn(async () => ({ ok: true, data: { contact: { email: "paola@correo.mx", phone: null } } })) }));
 vi.mock("../actions", () => ({ snoozeAction: snooze }));
@@ -17,13 +17,13 @@ vi.mock("../actions", () => ({ snoozeAction: snooze }));
 vi.mock("./snooze-menu", () => ({ SnoozeMenu: ({ label, onChoose }: { label?: string; onChoose: (until: Date) => void }) => <button onClick={() => onChoose(new Date(Date.now() + 86_400_000))}>{label}</button> }));
 import { InterviewMatter } from "./interview-matter";
 
-const settled = vi.fn(), reopened = vi.fn(), said = vi.fn();
+const settled = vi.fn(), reopened = vi.fn();
 const base = (over: Partial<Interview> = {}) => interview(1, { ...over });
 const read = (...items: Interview[]) => calendar.mockResolvedValue({ ok: true, data: { items, to_schedule: [], now: "2027-01-07T18:00:00Z", me: guest("member", "x").user_id } });
 const itemOf = (kind: InboxItem["kind"], from: Interview): InboxItem => interviewItem(kind, { id: from.id, starts_at: from.starts_at, mode: from.mode, place: from.place, guests: from.guests.map(entry => invited(entry.name, entry.kind, entry.response, { note: entry.note })) });
 
 function Host({ item, solved }: { item: InboxItem; solved: boolean }) {
-  return <InterviewMatter item={item} meeting={item.interview!} person={undefined} head={null} bar={document.getElementById("bar")} solved={solved} decide={<button>Mover a…</button>} onSettled={settled} onReopened={reopened} onSaid={said} />;
+  return <InterviewMatter item={item} meeting={item.interview!} person={undefined} head={null} bar={document.getElementById("bar")} solved={solved} decide={<button>Mover a…</button>} onSettled={settled} onReopened={reopened} />;
 }
 async function show(kind: InboxItem["kind"], from: Interview) {
   read(from);
@@ -44,7 +44,7 @@ it("asks how it went, and answering only offers what comes next", async () => {
   record.mockResolvedValue({ ok: true, data: { ...over, outcome: "took_place", version: 2 } });
   await press(/^Se hizo/);
   expect(record).toHaveBeenCalledWith(over.vacancy.id, over.id, 1, "took_place");
-  expect(settled).toHaveBeenCalledWith("Ya quedó anotado", false);
+  expect(settled).toHaveBeenCalledWith("Ya quedó anotado", { quiet: false });
   await solve();
   expect(screen.getByText(/No tienes que decidir nada ahora/)).toBeInTheDocument();
   for (const name of ["Recordármelo antes", "Agendar otra entrevista", "Mover a…"]) expect(screen.getByRole("button", { name })).toBeEnabled();
@@ -72,7 +72,7 @@ it("goes straight to the new date when it changed, and offers one when nobody ca
   await show("interview_how", over);
   await press(/^Se cambió/);
   expect(screen.getByRole("dialog", { name: "Agendar" })).toBeInTheDocument();
-  expect(settled).toHaveBeenCalledWith("Ya quedó anotado", true);
+  expect(settled).toHaveBeenCalledWith("Ya quedó anotado", { quiet: true });
 });
 
 it("shows what somebody who cannot come wrote, and looks for another hour", async () => {
@@ -94,7 +94,7 @@ it("reminds only whoever has not answered, and says how to call them", async () 
   nudge.mockResolvedValueOnce({ ok: true, data: null });
   await press("Recordarle");
   expect(nudge).toHaveBeenCalledTimes(1);
-  expect(said).toHaveBeenCalledWith("Le recordamos a Laura. Sale de aquí cuando confirme.");
+  expect(screen.getByText("Le recordamos a Laura. Sale de aquí cuando confirme.")).toBeInTheDocument();
   nudge.mockResolvedValueOnce({ ok: false, code: "already_reminded", reference: {} });
   await press("Recordarle");
   expect(screen.getByText(/Hoy ya recibió un correo/)).toBeInTheDocument();
@@ -139,4 +139,19 @@ it("keeps what it knows when the interview could not be read", async () => {
   await press("Reintentar");
   expect(screen.getByRole("button", { name: /^Se hizo/ })).toBeEnabled();
   expect(settled).not.toHaveBeenCalled();
+});
+
+it("offers what follows on the day that was asked for, and undoing a new interview asks again", async () => {
+  const done = base({ outcome: "took_place" });
+  await show("interview_next", done);
+  expect(screen.getByText(/pediste que te lo recordáramos/)).toBeInTheDocument();
+  await press("Agendar otra entrevista"); await press("Listo");
+  expect(settled).toHaveBeenCalledWith("Paola, viernes 8 a las 10:00. Los correos salen en 1 minuto.", { undo: expect.any(Function) });
+  takeBack.mockResolvedValueOnce({ ok: false, code: "interview_already_told", reference: {} });
+  await act(async () => { settled.mock.calls[0][1].undo(); });
+  expect(settled).toHaveBeenLastCalledWith("Ya no se puede deshacer. Si no va, cancélala en el calendario.");
+  expect(reopened).not.toHaveBeenCalled();
+  takeBack.mockResolvedValueOnce({ ok: true, data: null });
+  await act(async () => { settled.mock.calls[0][1].undo(); });
+  expect(reopened).toHaveBeenCalledTimes(1);
 });

@@ -29,7 +29,7 @@ const sent = (over: Partial<Submission> = {}) => submission({ id: "s1", particip
 const solved = vi.fn(), next = vi.fn();
 async function show(shown: InboxItem, submissions: Submission[], following: InboxItem | null = item({ id: "question:22222222-2222-4222-8222-222222222222" })) {
   overview.mockResolvedValue({ ok: true, data: { items: submissions, client: null, sending_enabled: true } });
-  await act(async () => { render(<InboxDetail item={shown} busy={false} next={following} onBack={vi.fn()} onNext={next} onSolved={solved} onSnooze={vi.fn()} onBringBack={vi.fn()} onSaid={vi.fn()} onAgain={vi.fn()} />); });
+  await act(async () => { render(<InboxDetail item={shown} busy={false} next={following} onBack={vi.fn()} onNext={next} onSolved={solved} onSnooze={vi.fn()} onBringBack={vi.fn()} onAgain={vi.fn()} />); });
 }
 
 beforeEach(() => {
