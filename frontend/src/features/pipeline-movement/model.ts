@@ -40,6 +40,7 @@ const mutationParticipationSchema = z.object({
   carried_from_participation_id: uuidSchema.nullable().optional(),
   // Said by the server, with the rule and the calendar of the metrics. Optional so that a board without them still opens.
   business_days_in_stage: z.number().int().nonnegative().optional(), stalled: z.boolean().optional(),
+  unreadable: z.array(z.string()).optional(),
 }).strict();
 export const profileSchema = z.object({
   location: locationReadSchema, skills: z.array(z.string()),
@@ -65,6 +66,7 @@ export const boardSchema = z.object({
   exit: z.object({ id: uuidSchema, kind: z.literal("discarded"), name: text, count }).strict(),
   substates: z.array(z.object({ id: uuidSchema, name: text }).strict()),
   delivery: deliverySummarySchema, coverage: coverageSchema, participations: z.array(participationSchema).max(1000),
+  unreadable_items: z.number().int().positive().optional(),
 }).strict().refine(board => board.participations.every(item => item.discard === null
   ? item.stage_id !== board.exit.id
   : item.stage_id === board.exit.id && Date.parse(item.moved_at) === Date.parse(item.discard.discarded_at)

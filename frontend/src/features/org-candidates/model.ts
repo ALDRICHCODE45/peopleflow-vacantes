@@ -17,8 +17,9 @@ export const candidateSchema = z.object({
     state: z.enum(["active", "discarded"]), applied_at: timestamp,
   }).strict().nullable(),
   last_activity_at: timestamp,
+  unreadable: z.array(z.string()).optional(),
 }).strict();
-export const listSchema = z.object({ items: z.array(candidateSchema).max(50), total: count, next_cursor: z.string().nullable() }).strict();
+export const listSchema = z.object({ items: z.array(candidateSchema).max(50), total: count, next_cursor: z.string().nullable(), unreadable_items: z.number().int().positive().optional() }).strict();
 export const filterIssueSchema = z.object({ field: text, code: z.enum(["unknown", "invalid", "duplicate", "required", "not_found"]) }).strict();
 export const errorEnvelopeSchema = z.union([
   z.object({ error: text, code: z.literal("invalid_filter"), fields: z.array(filterIssueSchema).min(1) }).strict(),

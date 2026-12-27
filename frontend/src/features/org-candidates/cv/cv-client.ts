@@ -1,4 +1,4 @@
-import { readAnswer } from "@/lib/api/unknown-keys";
+import { decodeAnswer, type Readable } from "@/lib/api/unknown-keys";
 import "server-only";
 import { boundedJson } from "@/features/candidate-cvs/bounded-body";
 import { orgCandidateDetailSchema, type OrgCandidateIdentity } from "../detail/detail-model";
@@ -25,9 +25,12 @@ export async function uploadOrgCandidateCv(token: string, candidate: OrgCandidat
   try { value = await boundedJson(response, response.status === 200 ? 1_048_576 : 8192, abort); }
   catch { return cvFailure(response.ok ? 502 : response.status); }
   if (response.status !== 200) return cvFailure(response.status, value);
-  const parsed = readAnswer(orgCandidateDetailSchema, value, "ignore", "/v2/me/company/candidates/cv");
+  const cvReadable: Readable = { shown: { "profile.location": null, "profile.skills": [], "profile.years_of_experience": null, "profile.seniority": null, "profile.education.highest_completed": null, "profile.education.in_progress": null, "profile.languages": [], "professional_title": null, "current_company": null, "corrected_fields": [], "skills": [], "education": null, "summary": null, "linkedin_url": null, "portfolio_url": null }, list: "participations" };
+  let data;
+  try { data = decodeAnswer(answer => orgCandidateDetailSchema.parse(answer), value, "ignore", "/v2/me/company/candidates/cv", cvReadable); }
+  catch { return cvFailure(502, { code: "unrecognized_response" }); }
   const header = response.headers.get("etag");
-  if (!parsed.success || parsed.data.kind !== candidate.kind || parsed.data.id.toLowerCase() !== candidate.id.toLowerCase() || !parsed.data.participations.some(item => item.id.toLowerCase() === participationId.toLowerCase()) || (header && header !== parsed.data.etag)) return cvFailure(502, { code: "unrecognized_response" });
-  return { ok: true, data: parsed.data };
+  if (data.kind !== candidate.kind || data.id.toLowerCase() !== candidate.id.toLowerCase() || !data.participations.some(item => item.id.toLowerCase() === participationId.toLowerCase()) || (header && header !== data.etag)) return cvFailure(502, { code: "unrecognized_response" });
+  return { ok: true, data };
  } catch { return cvFailure(); }
 }

@@ -25,6 +25,7 @@ export const orgCandidateDetailSchema = orgCandidateIdentitySchema.extend({
   full_name: text, professional_title: z.string().nullable(), current_company: z.string().nullable(),
   contact: contactSchema, profile: profileSchema, participations: z.array(orgCandidateParticipationSchema),
   created_by: z.object({ id: uuidSchema, name: z.string().nullable() }).strict().nullable(), created_at: timestamp,
+  unreadable: z.array(z.string()).optional(), unreadable_items: z.number().int().positive().optional(),
 }).strict();
 export type OrgCandidateDetail = z.infer<typeof orgCandidateDetailSchema>;
 export type OrgCandidateParticipation = z.infer<typeof orgCandidateParticipationSchema>;

@@ -46,6 +46,7 @@ import { displayPhone } from "@/lib/phone";
 import { formatExpectedSalary, type ExpectedSalary } from "@/lib/expected-salary";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
+import { Missing, isUnreadable } from "@/components/feedback/missing";
 
 type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
 export function CandidateSheet(props: Props) {
@@ -164,8 +165,8 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
               </section><Separator />
               {loaded.detail.placement_credit && <><PlacementCreditBlock vacancyId={vacancyId} detail={loaded.detail} onDetail={detail => setLoaded(previous => previous ? { ...previous, detail } : previous)} onAccessEnded={setFailure} /><Separator /></>}
               <CandidateContact contact={loaded.detail.contact} correctedFields={loaded.detail.corrected_fields} /><Separator />
-              <CandidateProfile profile={loaded.detail.profile} manual={manual} correctedFields={loaded.detail.corrected_fields} record={loaded.detail.record ?? null} />
-              {!manual && loaded.detail.expected_salary !== undefined && <><Separator /><CandidateExpectedSalary salary={loaded.detail.expected_salary} /></>}
+              <CandidateProfile profile={loaded.detail.profile} manual={manual} correctedFields={loaded.detail.corrected_fields} record={loaded.detail.record ?? null} unreadable={loaded.detail.unreadable} />
+              {!manual && loaded.detail.expected_salary !== undefined && <><Separator /><CandidateExpectedSalary salary={loaded.detail.expected_salary} unreadable={loaded.detail.unreadable} /></>}
               <Separator />
               <section className="flex flex-col gap-3"><SectionTitle>CV</SectionTitle><DocumentItem icon={FileIcon} title={detail.cv.name}
                 description={filePresentation(detail.cv.name) === "pdf" ? "Documento PDF" : "Documento Word"} badge={detail.cv.source === "company" && <Badge variant="accent">CV corregido por tu empresa</Badge>}
@@ -182,7 +183,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
               <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs leading-5 text-muted-foreground"><Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />Esta información es visible únicamente para tu equipo de reclutamiento.</p>
             </div>}
             {tab === "answers" && <section className="flex flex-col gap-6"><SectionTitle>Preguntas de filtro</SectionTitle>
-              {loaded.detail.screening.length ? <dl className="flex flex-col gap-6">{loaded.detail.screening.map(answer => <div key={answer.question_id} className="flex flex-col gap-2 border-b pb-5"><dt className="break-words text-[13px] text-muted-foreground">{answer.prompt}</dt><dd className="whitespace-pre-wrap break-words text-sm leading-6">{answer.type === "open" ? answer.answer.text : answer.answer.label}</dd></div>)}</dl> : <SectionEmpty icon={MessageSquareText} tone="empty" title="Todavía no hay respuestas" description="Esta postulación no incluye respuestas de filtro. Puedes consultar el perfil y el CV en Resumen." primaryAction={{ label: "Ver resumen", onClick: () => setTab("summary") }} />}
+              {loaded.detail.screening.length ? <dl className="flex flex-col gap-6">{loaded.detail.screening.map(answer => <div key={answer.question_id} className="flex flex-col gap-2 border-b pb-5"><dt className="break-words text-[13px] text-muted-foreground">{answer.prompt}</dt><dd className="whitespace-pre-wrap break-words text-sm leading-6">{answer.type === "open" ? answer.answer.text : answer.answer.label}</dd></div>)}</dl> : isUnreadable(loaded.detail.unreadable, "screening") ? <SectionEmpty icon={MessageSquareText} tone="empty" title="No pudimos leer las respuestas" description="Las respuestas de filtro no están disponibles. Puedes consultar el perfil y el CV en Resumen." primaryAction={{ label: "Ver resumen", onClick: () => setTab("summary") }} /> : <SectionEmpty icon={MessageSquareText} tone="empty" title="Todavía no hay respuestas" description="Esta postulación no incluye respuestas de filtro. Puedes consultar el perfil y el CV en Resumen." primaryAction={{ label: "Ver resumen", onClick: () => setTab("summary") }} />}
             </section>}
             {tab === "history" && <section className="flex flex-col gap-6"><SectionTitle>{manual ? "Actividad del candidato" : "Actividad de la postulación"}</SectionTitle>
               {events.length ? <ol>{events.map((entry, index) => <li key={`${entry.at}-${index}`} className="relative flex gap-4 pb-7 last:pb-0">
@@ -228,30 +229,31 @@ export function CandidateDetailSkeleton({ tab, discarded, answerCount = 2, histo
     <Skeleton className="h-16 w-full rounded-lg" />
   </div>;
 }
-function CandidateProfile({ profile, manual, correctedFields, record }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null }) {
+function CandidateProfile({ profile, manual, correctedFields, record, unreadable }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null; unreadable?: readonly string[] }) {
   const catalog = useLanguageCatalog();
+  const unavailable = (field: string) => isUnreadable(unreadable, `profile.${field}`) || isUnreadable(unreadable, field);
   const education = [profile.education.highest_completed && educationLabels[profile.education.highest_completed], profile.education.in_progress && `${educationLabels[profile.education.in_progress]} en curso`].filter(Boolean).join(" · ");
-  // One pill per language («Inglés B2»), like skills; a joined string made the levels ambiguous.
   const languages = profile.languages.length ? <div className="flex flex-wrap gap-2">{profile.languages.map(language => <Badge key={language.code} variant="outline">{`${catalog.data?.items.find(item => item.code === language.code)?.name ?? "Idioma no disponible"} ${language.level === "native" ? "Nativo" : language.level}`}</Badge>)}</div> : null;
   const missing = <span className="text-muted-foreground">Sin dato</span>;
   const skills = profile.skills.filter(skill => normalizedProfileLabel(skill));
   const links = record && <ProfileLinks linkedin={record.linkedin_url} portfolio={record.portfolio_url} />;
   const rows: { field: CorrectedField; label: string; icon: typeof Mail; value: ReactNode }[] = [
     ...(record?.current_company ? [{ field: "current_company" as const, label: "Empresa actual", icon: Building2, value: record.current_company }] : []),
-    { field: "location", label: "Ubicación", icon: MapPin, value: profile.location?.label ?? missing },
-    { field: "skills", label: "Habilidades", icon: Sparkles, value: skills.length ? <div className="flex flex-wrap gap-2">{skills.map((skill, index) => <Badge key={index} variant="outline">{skill}</Badge>)}</div> : missing },
-    { field: "years_of_experience", label: "Años de experiencia", icon: BriefcaseBusiness, value: profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
-    { field: "seniority", label: "Seniority", icon: TrendingUp, value: profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
-    { field: "education", label: "Nivel de estudios", icon: GraduationCap, value: education || missing },
-    { field: "languages", label: "Idiomas", icon: Languages, value: languages || missing },
+    { field: "location", label: "Ubicación", icon: MapPin, value: unavailable("location") ? <Missing /> : profile.location?.label ?? missing },
+    { field: "skills", label: "Habilidades", icon: Sparkles, value: unavailable("skills") ? <Missing /> : skills.length ? <div className="flex flex-wrap gap-2">{skills.map((skill, index) => <Badge key={index} variant="outline">{skill}</Badge>)}</div> : missing },
+    { field: "years_of_experience", label: "Años de experiencia", icon: BriefcaseBusiness, value: unavailable("years_of_experience") ? <Missing /> : profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
+    { field: "seniority", label: "Seniority", icon: TrendingUp, value: unavailable("seniority") ? <Missing /> : profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
+    { field: "education", label: "Nivel de estudios", icon: GraduationCap, value: unavailable("education.highest_completed") || unavailable("education.in_progress") ? <Missing /> : education || missing },
+    { field: "languages", label: "Idiomas", icon: Languages, value: unavailable("languages") ? <Missing /> : languages || missing },
     ...(record && (record.linkedin_url || record.portfolio_url) ? [{ field: "linkedin_url" as const, label: "Enlaces", icon: Link2, value: links }] : []),
   ];
+  const correctionsUnreadable = isUnreadable(unreadable, "corrected_fields");
   return <section aria-label="Perfil" className="flex flex-col gap-5"><SectionTitle>Perfil</SectionTitle>
     <dl className="grid grid-cols-2 items-center gap-x-4 gap-y-5">{rows.map(({ field, label, icon: Icon, value }) => <div key={label} className="contents">
-      <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</dt><dd className="min-w-0 break-words text-sm font-medium"><CorrectedValue corrected={correctedFields.includes(field)}>{value}</CorrectedValue></dd>
+      <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</dt><dd className="min-w-0 break-words text-sm font-medium"><CorrectedValue corrected={!correctionsUnreadable && correctedFields.includes(field)}>{value}</CorrectedValue></dd>
     </div>)}</dl>
     {record && <><StudyList studies={record.education} /><ProfileSummary>{record.summary}</ProfileSummary></>}
-    <p className="text-xs text-muted-foreground">{rows.some(row => correctedFields.includes(row.field)) ? "Incluye correcciones de tu empresa." : manual ? "Registrado al agregar al candidato." : "Copiado del perfil al postularse."}</p>
+    <p className="text-xs text-muted-foreground">{correctionsUnreadable ? "No pudimos leer qué datos corrigió tu empresa." : rows.some(row => correctedFields.includes(row.field)) ? "Incluye correcciones de tu empresa." : manual ? "Registrado al agregar al candidato." : "Copiado del perfil al postularse."}</p>
   </section>;
 }
 /** Narrow sheets: let a long address wrap after «@» instead of mid-word. */
@@ -271,9 +273,9 @@ function CandidateContact({ contact, correctedFields }: { contact: Participation
     </div>)}</dl>
   </section>;
 }
-function CandidateExpectedSalary({ salary }: { salary: ExpectedSalary | null }) {
+function CandidateExpectedSalary({ salary, unreadable }: { salary: ExpectedSalary | null; unreadable?: readonly string[] }) {
   return <section aria-label="Expectativa salarial" className="flex flex-col gap-5"><SectionTitle>Expectativa salarial</SectionTitle>
-    <p className={cn("text-sm", salary ? "font-medium tabular-nums" : "text-muted-foreground")}>{salary ? formatExpectedSalary(salary) : "No la compartió"}</p>
+    <p className={cn("text-sm", salary ? "font-medium tabular-nums" : "text-muted-foreground")}>{isUnreadable(unreadable, "expected_salary") ? <Missing /> : salary ? formatExpectedSalary(salary) : "No la compartió"}</p>
   </section>;
 }
 function CorrectedValue({ corrected, children }: { corrected: boolean; children: ReactNode }) {

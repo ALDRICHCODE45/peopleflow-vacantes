@@ -69,3 +69,37 @@ it("guards ids and exact move body before transport", async () => {
   expect(await moveParticipation({ ...input, participationId: item.id, etag: item.etag, body: { to_stage_id: id(2), version: "1" } })).toMatchObject({ ok: false });
   expect(fetch).not.toHaveBeenCalled();
 });
+it("reads a board with an unreadable profile field without losing the person (S6.3)", async () => {
+  respond({ ...board, participations: [{ ...item, profile: { ...item.profile, seniority: "wizard" } }] });
+  const result = await getBoard(input);
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  expect(result.data.participations).toHaveLength(1);
+  expect(result.data.participations[0].profile.seniority).toBeNull();
+  expect(result.data.participations[0].unreadable).toEqual(["profile.seniority"]);
+});
+it("counts an entirely unreadable person instead of dropping them in silence (S6.3)", async () => {
+  respond({ ...board, participations: [item, { ...item, id: id(99), stage_id: "unknown" }] });
+  const result = await getBoard(input);
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  expect(result.data.participations).toHaveLength(1);
+  expect(result.data.participations[0].id).toBe(item.id);
+  expect(result.data.unreadable_items).toBe(1);
+});
+it("reads a detail with an unreadable screening array (S6.4)", async () => {
+  respond({ ...detail, screening: [{ question_id: id(20), prompt: "X", type: "alien", answer: {} }] });
+  const result = await getParticipation({ ...input, participationId: item.id });
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  expect(result.data.screening).toEqual([]);
+  expect(result.data.unreadable).toContain("screening");
+});
+it("reads a move response with an unreadable corrected_fields value", async () => {
+  respond({ ...moved, corrected_fields: ["full_name", "future_field"] }, 200, { etag: moved.etag });
+  const result = await moveParticipation({ ...input, participationId: item.id, etag: item.etag, body: { to_stage_id: id(2) } });
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  expect(result.data.corrected_fields).toEqual([]);
+  expect(result.data.unreadable).toContain("corrected_fields");
+});

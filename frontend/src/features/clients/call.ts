@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { requestJson } from "@/lib/api/server";
+import type { Readable } from "@/lib/api/unknown-keys";
 import { envelopeSchema, type Failure, type Result } from "./model";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,12 +11,12 @@ export const invalid: Failure = { ok: false, code: "invalid_request", reference:
 type Write = { method?: "POST" | "PUT"; body?: object; status: number; timeoutMs?: number };
 
 /** One request to the company's own routes: a read, or a write when it says which status means done. */
-export async function call<T>(token: string, path: string, ids: string[], schema: z.ZodType<T, z.ZodTypeDef, unknown>, write?: Write): Promise<Result<T>> {
+export async function call<T>(token: string, path: string, ids: string[], schema: z.ZodType<T, z.ZodTypeDef, unknown>, write?: Write, readable?: Readable): Promise<Result<T>> {
   if (!token.trim()) return { ok: false, code: "unauthenticated", reference: {} };
   if (!areIds(ids)) return invalid;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/${path}`, serverEnv.apiBaseUrl).toString(), {
-    unknownKeys: "ignore",
+    unknownKeys: "ignore", readable,
     method: write ? write.method ?? "POST" : "GET", headers: { authorization: `Bearer ${token.trim()}` }, ...(write?.body ? { body: write.body } : {}), expectedStatus: write?.status ?? 200,
     redirect: "error", timeoutMs: write?.timeoutMs ?? serverEnv.apiTimeoutMs, maxErrorBodyBytes: 16384, decoder: value => schema.parse(value), errorDecoder: value => envelopeSchema.parse(value),
   });

@@ -22,6 +22,7 @@ import { useReplacementSummary } from "./use-departure-credits";
 import type { LateActions } from "./departure";
 import { BoardColumns } from "./board-columns";
 import { BoardCoverage, BoardError, BoardSkeleton } from "./board-states";
+import { UnreadableNotice } from "@/components/feedback/missing";
 import { CandidateSheet } from "./candidate-sheet";
 import { DispositionDialog } from "./disposition-dialog";
 import { MoveDialog } from "./move-dialog";
@@ -163,12 +164,13 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
     {!board && state.reading && !state.failure && <BoardSkeleton columnCount={state.columns.editor ? state.columns.editor.stages.length + 1 : undefined} />}
     {state.failure && <BoardError failure={state.failure} reading={state.reading} notice={state.readNotice} retry={() => void state.retry()} />}
     {!state.failure && state.readNotice && <ActionStatusSlot><ActionStatus id="board-read-status" tone={state.readNotice.tone} text={state.readNotice.text} /></ActionStatusSlot>}
+    {board && <UnreadableNotice id="board-unreadable" count={board.unreadable_items ?? 0} context="board" />}
     {state.stale && state.reading && !state.columns.busy && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" />Comprobando el estado del tablero…</p>}
     {board && <>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {/* One quiet progress line: the candidate count, coverage and delivery (their accessible text and data are unchanged). */}
         <div role="group" aria-label="Progreso de la vacante" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4">
-          <p className="flex shrink-0 items-center gap-2 max-sm:col-span-full"><UsersRound aria-hidden="true" className="size-4" /><span><strong className="font-medium text-foreground tabular-nums">{board.participations.length}</strong> {plural(board.participations.length, "candidato", "candidatos").split(" ")[1]} en el pipeline</span></p>
+          <p className="flex shrink-0 items-center gap-2 max-sm:col-span-full"><UsersRound aria-hidden="true" className="size-4" /><span><strong className="font-medium text-foreground tabular-nums">{board.participations.length + (board.unreadable_items ?? 0)}</strong> {plural(board.participations.length + (board.unreadable_items ?? 0), "candidato", "candidatos").split(" ")[1]} en el pipeline</span></p>
           <BoardCoverage coverage={board.coverage} />
           <BoardDelivery delivery={board.delivery} status={state.deliveryStatus} finished={readOnly} />
         </div>

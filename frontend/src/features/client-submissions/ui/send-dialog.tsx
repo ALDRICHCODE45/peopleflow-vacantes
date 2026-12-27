@@ -173,7 +173,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
                   <Labelled id={`${base}-start-${item.id}`} label="Cuándo puede empezar" optional><Input id={`${base}-start-${item.id}`} className="h-10 bg-card" maxLength={60} autoComplete="off" value={draft.starts[item.id] ?? ""} onChange={event => setFor("starts", item.id, event.target.value)} placeholder="En 2 semanas" /></Labelled>
                   {draft.share.salary && <Labelled id={`${base}-pay-${item.id}`} label={`Espera ganar al mes (${salaryCurrency(item)})`}>
                     <Input id={`${base}-pay-${item.id}`} className="h-10 bg-card tabular-nums" inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={Boolean(problem("salary", item.id))} aria-describedby={item.expected_salary ? `${base}-said-${item.id}` : undefined} value={salaryText(draft, item)} onChange={event => setFor("salaries", item.id, event.target.value)} placeholder="32,000" />
-                    {item.expected_salary && <p id={`${base}-said-${item.id}`} className="text-xs text-muted-foreground">Lo indicó al postularse: {formatExpectedSalary(item.expected_salary)}</p>}
+                    {item.expected_salary ? <p id={`${base}-said-${item.id}`} className="text-xs text-muted-foreground">Lo indicó al postularse: {formatExpectedSalary(item.expected_salary)}</p> : item.unreadable?.includes("expected_salary") ? <p id={`${base}-said-${item.id}`} className="text-xs text-muted-foreground">Lo indicó al postularse: no disponible</p> : null}
                     {problem("salary", item.id) && <FieldError>{problem("salary", item.id)}</FieldError>}
                   </Labelled>}
                 </div>
