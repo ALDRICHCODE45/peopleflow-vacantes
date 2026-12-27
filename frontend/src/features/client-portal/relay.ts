@@ -18,9 +18,9 @@ const PRIVATE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
 const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** Everything the browser may ask for. Any other path or method does not exist. */
 const ALLOWED: Readonly<Record<string, RegExp>> = {
-  GET: new RegExp(`^(batches/${ID}/submissions|submissions/${ID}(/cv)?)$`),
+  GET: new RegExp(`^(interviews|batches/${ID}/submissions|submissions/${ID}(/cv)?)$`),
   PUT: new RegExp(`^(batches/${ID}/closing|submissions/${ID}/answer)$`),
-  POST: new RegExp(`^submissions/${ID}/messages$`),
+  POST: new RegExp(`^(submissions/${ID}/messages|interviews/${ID}/(confirm|decline))$`),
 };
 
 const refuse = (status: number, code: string) => NextResponse.json({ code }, { status, headers: PRIVATE });

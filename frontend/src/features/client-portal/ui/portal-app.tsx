@@ -7,6 +7,7 @@ import { ChevronLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { failureText, fetchGroup, openSubmission, sendAnswer, sendQuestion, type Decision } from "../api";
 import { sentence, when } from "../dates";
+import type { Mine } from "../interviews";
 import { givenName, nextWaiting, visible, type Batch, type Group, type Me, type Submission } from "../model";
 import { viewOf, type View } from "../view";
 import { AccessSheet, AskSheet, RejectSheet, type Rejection } from "./sheets";
@@ -15,14 +16,17 @@ import { CvSheet } from "./cv-sheet";
 import { DoneView } from "./done-view";
 import { GroupView } from "./group-view";
 import { buzz, useWide, useZone } from "./hooks";
+import { DeclineSheet, InterviewItem, MyInterviews } from "./my-interviews";
 import { AgencyBar, BigButton, BottomBar, Notice, NoticeIcon, PersonAvatar, PortalPage } from "./parts";
+import { useMine } from "./use-mine";
 
 const IDLE: BarState = { busy: null, error: null, changing: false, beaten: false };
 const NO_REJECTION: Rejection = { reason: null, comment: "" };
+const NONE: Mine[] = [];
 type SheetName = "reject" | "ask" | "cv" | "access" | null;
 
 /** `others` counts the other groups of this contact; `pending` those that still wait for an answer. */
-export function PortalApp({ initial, me, start, others = 0, pending = 0 }: { initial: Group; me: Me; start: View; others?: number; pending?: number }) {
+export function PortalApp({ initial, me, start, interviews = NONE, others = 0, pending = 0 }: { initial: Group; me: Me; start: View; interviews?: Mine[]; others?: number; pending?: number }) {
   const [group, setGroup] = useState(initial);
   const [view, setView] = useState<View>(start);
   const [morph, setMorph] = useState<string | undefined>(start.page === "candidate" ? start.id : undefined);
@@ -54,6 +58,7 @@ export function PortalApp({ initial, me, start, others = 0, pending = 0 }: { ini
   const patchItem = useCallback((next: Submission) => setGroup(old => ({ ...old, items: old.items.map(entry => entry.id === next.id ? next : entry) })), []);
   const patchBatch = useCallback((batch: Batch) => setGroup(old => ({ ...old, batch })), []);
   const expired = useCallback(() => window.location.assign("/portal"), []);
+  const mine = useMine(interviews, expired), [declining, setDeclining] = useState<Mine | null>(null);
   const refresh = useCallback(async () => {
     const result = await fetchGroup(initial.batch.id);
     if (result.ok) setGroup(result.data);
@@ -170,10 +175,12 @@ export function PortalApp({ initial, me, start, others = 0, pending = 0 }: { ini
     setAsking({ busy: false, error: failureText(result.code, "tu pregunta") });
   };
 
+  const theirs = item && mine.items.find(entry => entry.submission_id === item.id);
   const upcoming = item ? nextWaiting(items, item.id) : undefined;
   const single = people.length === 1;
   const accessButton = <Button variant="ghost" aria-label={`Tu acceso: ${me.contact_name}`} onClick={() => setSheet("access")} className="size-11 rounded-xl"><PersonAvatar name={me.contact_name} size="sm" /></Button>;
   const sheets = <>
+    <DeclineSheet item={declining} state={mine} onClose={() => setDeclining(null)} />
     <AccessSheet open={sheet === "access"} onClose={() => setSheet(null)} name={me.contact_name} agency={me.agency_name} others={others} />
     {item && <>
       <RejectSheet open={sheet === "reject"} onClose={() => setSheet(null)} name={givenName(item.candidate_name)} recruiter={givenName(item.recruiter_name)} draft={rejections[item.id] ?? NO_REJECTION}
@@ -197,6 +204,8 @@ export function PortalApp({ initial, me, start, others = 0, pending = 0 }: { ini
     <section aria-label="El grupo" className={cn("min-h-0 flex-1 flex-col lg:flex lg:border-r lg:border-border", inDetail ? "hidden" : "flex")}>
       <AgencyBar agency={me.agency_name} action={accessButton} />
       <div ref={groupScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <MyInterviews state={mine} onDecline={setDeclining} className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-7"
+          open={entry => people.some(person => person.id === entry.submission_id) ? { onClick: () => go({ page: "candidate", id: entry.submission_id! }) } : entry.batch_id && entry.submission_id ? { href: `/portal/envios/${entry.batch_id}?c=${entry.submission_id}` } : null} />
         <GroupView batch={group.batch} items={items} current={wide ? item?.id : undefined} morph={wide ? undefined : morph} onOpen={id => go({ page: "candidate", id })} headingRef={groupHeading} />
       </div>
       <BottomBar className="lg:hidden">{(() => {
@@ -216,7 +225,7 @@ export function PortalApp({ initial, me, start, others = 0, pending = 0 }: { ini
             {item.status === "withdrawn"
               ? <Notice headingRef={detailHeading} icon={<NoticeIcon><Lock /></NoticeIcon>} title={`${givenName(item.candidate_name)} ya no está disponible`} action={<BigButton className="w-full" onClick={() => wide ? go({ page: "candidate", id: (nextWaiting(items) ?? people[0]).id }) : back()}>{people.length === 1 ? "Ver al otro candidato" : `Ver a los otros ${people.length}`}</BigButton>}>
                   <p>{sentence(`${givenName(item.recruiter_name)} retiró su propuesta${item.withdrawn_at ? ` ${when(item.withdrawn_at, zone)}` : ""}`)}</p></Notice>
-              : <><div ref={detailScroller} data-scroller="" className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain"><CandidateView item={item} morph={!wide} headingRef={detailHeading} onCv={() => setSheet("cv")} onAsk={() => setSheet("ask")} /></div>
+              : <><div ref={detailScroller} data-scroller="" className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain"><CandidateView item={item} interview={theirs && <InterviewItem item={theirs} state={mine} onDecline={setDeclining} />} morph={!wide} headingRef={detailHeading} onCv={() => setSheet("cv")} onAsk={() => setSheet("ask")} /></div>
                   <DecisionBar item={item} state={bar} canDecide={me.can_decide} next={upcoming} single={single}
                     onApprove={() => void decide(item, { decision: "approved" })} onReject={() => setSheet("reject")} onRetry={() => { const again = failed[item.id]; if (again) void decide(item, again); }}
                     onChange={() => patchBar(item.id, { changing: true })} onKeep={() => patchBar(item.id, IDLE)} onAsk={() => setSheet("ask")}

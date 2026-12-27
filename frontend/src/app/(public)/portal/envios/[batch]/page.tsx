@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { readBatches, readGroup, readMe } from "@/features/client-portal/server";
+import { readBatches, readGroup, readMe, readMine } from "@/features/client-portal/server";
 import { PortalApp } from "@/features/client-portal/ui/portal-app";
 import { viewOf } from "@/features/client-portal/view";
 
@@ -23,14 +23,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PortalGroupPage({ params, searchParams }: Props) {
   const { batch } = await params;
   if (!UUID.test(batch)) redirect("/portal");
-  const [me, group, batches] = await Promise.all([readMe(), readGroup(batch), readBatches()]);
+  const [me, group, batches, mine] = await Promise.all([readMe(), readGroup(batch), readBatches(), readMine()]);
   // `/portal` knows how to explain every way of not being able to be here.
   if (!me.ok || !group.ok) {
     if ((!me.ok && me.reason === "unavailable") || (!group.ok && group.reason === "unavailable")) throw new Error("client portal unavailable");
     redirect("/portal");
   }
   const search = await searchParams;
-  // Only to point at the other groups: this page works without them.
+  // Only to point at the other groups, and to say their interviews: this page works without either.
   const others = batches.ok ? batches.data.items.filter(entry => entry.id !== batch) : [];
-  return <PortalApp key={batch} initial={group.data} me={me.data} start={viewOf({ c: one(search.c), fin: one(search.fin) }, group.data.items)} others={others.length} pending={others.filter(entry => entry.answered < entry.total).length} />;
+  return <PortalApp key={batch} initial={group.data} me={me.data} start={viewOf({ c: one(search.c), fin: one(search.fin) }, group.data.items)} interviews={mine.ok ? mine.data.items : []} others={others.length} pending={others.filter(entry => entry.answered < entry.total).length} />;
 }

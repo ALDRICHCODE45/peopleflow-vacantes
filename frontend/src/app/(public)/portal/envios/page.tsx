@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { when } from "@/features/client-portal/dates";
 import { givenName, groupPeople, groupProgress, type Batch } from "@/features/client-portal/model";
-import { readBatches, readMe } from "@/features/client-portal/server";
+import { readBatches, readMe, readMine } from "@/features/client-portal/server";
+import { MyInterviewsHome } from "@/features/client-portal/ui/my-interviews";
 import { AgencyBar, PortalPage } from "@/features/client-portal/ui/parts";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const runtime = "nodejs";
 
 /** Every group this person received, the ones that still wait for an answer first. */
 export default async function PortalGroupsPage() {
-  const [me, batches] = await Promise.all([readMe(), readBatches()]);
+  const [me, batches, mine] = await Promise.all([readMe(), readBatches(), readMine()]);
   if (!me.ok || !batches.ok || batches.data.items.length === 0) redirect("/portal");
   const items = batches.data.items;
   const waiting = items.filter(batch => batch.answered < batch.total);
@@ -22,6 +23,7 @@ export default async function PortalGroupsPage() {
     <AgencyBar agency={me.data.agency_name} />
     <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-8">
       <h1 className="text-[28px] leading-[1.15] font-semibold tracking-tight text-balance">{waiting.length === 0 ? "Ya respondiste todo" : waiting.length === 1 ? "Tienes un grupo por responder" : `Tienes ${waiting.length} grupos por responder`}</h1>
+      {mine.ok && <MyInterviewsHome initial={mine.data.items} />}
       {waiting.length > 0 && <Groups items={waiting} label="Por responder" />}
       {done.length > 0 && <><h2 className="mt-7.5 text-[19px] leading-snug font-semibold tracking-[-0.01em]">Respondidos</h2><Groups items={done} label="Respondidos" /></>}
     </div></div>

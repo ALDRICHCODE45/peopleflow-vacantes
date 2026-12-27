@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import type { z } from "zod";
 import { requestJson } from "@/lib/api/server";
 import { auditForwardHeaders, parseAuditForwardEnv } from "@/lib/audit/forward";
+import { mineListSchema } from "./interviews";
 import { batchListSchema, entrySchema, groupSchema, meSchema } from "./model";
 
 /**
@@ -49,4 +50,5 @@ async function read<T>(path: string, cookie: typeof LINK_COOKIE | typeof SESSION
 export const readEntry = cache(() => read("/entry", LINK_COOKIE, entrySchema));
 export const readMe = cache(() => read("/me", SESSION_COOKIE, meSchema));
 export const readBatches = cache(() => read("/batches", SESSION_COOKIE, batchListSchema));
+export const readMine = cache(() => read("/interviews", SESSION_COOKIE, mineListSchema));
 export const readGroup = cache((batch: string) => read(`/batches/${encodeURIComponent(batch)}/submissions`, SESSION_COOKIE, groupSchema));

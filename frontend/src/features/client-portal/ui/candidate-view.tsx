@@ -17,7 +17,7 @@ const PDF = "application/pdf";
 
 /** One person: why the recruiter chose them first, then the facts, what was asked for, and the ways to know more. */
 /** `preview`: the recruiter reading it before sending. Nothing leaves the page and its title is not the page's. */
-export function CandidateView({ item, morph, headingRef, onCv, onAsk, preview }: { item: Submission; morph: boolean; headingRef?: Ref<HTMLHeadingElement>; onCv: () => void; onAsk: () => void; preview?: boolean }) {
+export function CandidateView({ item, morph, headingRef, onCv, onAsk, preview, interview }: { item: Submission; /** The one they have with this person, over everything else. */ interview?: ReactNode; morph: boolean; headingRef?: Ref<HTMLHeadingElement>; onCv: () => void; onAsk: () => void; preview?: boolean }) {
   const Heading = preview ? "h4" : "h1";
   const name = givenName(item.candidate_name);
   const recruiter = givenName(item.recruiter_name);
@@ -38,6 +38,7 @@ export function CandidateView({ item, morph, headingRef, onCv, onAsk, preview }:
     </div>
     {facts.length > 0 && <ul className="mt-4.5 flex flex-wrap gap-x-4.5 gap-y-2 text-[15px]">{facts.map(fact => <li key={fact.text} className="flex min-w-0 items-center gap-1.5 [&>svg]:size-[18px] [&>svg]:flex-none [&>svg]:text-muted-foreground">
       {fact.icon}{fact.href && !preview ? <a href={fact.href} className="-my-2 min-w-0 rounded-sm py-2 break-all text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline">{fact.text}</a> : <span className="min-w-0 break-words">{fact.text}</span>}</li>)}</ul>}
+    {interview && <section aria-label={`Tu entrevista con ${name}`} className="mt-5.5 rounded-2xl bg-card p-4 ring-1 ring-border @xl:bg-background"><h2 className="mb-2.5 text-[17px] leading-snug font-semibold tracking-[-0.01em]">Tu entrevista con {name}</h2>{interview}</section>}
     {item.recruiter_note && <RecruiterSays featured className="mt-5.5" text={item.recruiter_note} author={`${item.recruiter_name}, sobre ${name}`} />}
 
     {item.checklist.length > 0 && <section className="mt-7.5"><h2 className="text-[19px] leading-snug font-semibold tracking-[-0.01em]">Lo que pediste</h2>
@@ -56,7 +57,7 @@ export function CandidateView({ item, morph, headingRef, onCv, onAsk, preview }:
         : <MoreRow icon={<FileDown />} title="Descargar su CV" detail="Documento de Word" {...(preview ? { onClick: onCv } : { href: cvPath(item.id) })} />)}
       <MoreRow icon={<MessageSquare />} title={`Preguntarle a ${recruiter}`} detail={answered(item) ? "Lo que quieras saber" : "Puedes decidir después"} onClick={onAsk} />
       <Conversation item={item} recruiter={recruiter} />
-      <p className="mt-1 text-sm text-pretty text-muted-foreground">¿Quieres hablar con {name}? {recruiter} lo coordina contigo.</p>
+      {!interview && <p className="mt-1 text-sm text-pretty text-muted-foreground">¿Quieres hablar con {name}? {recruiter} lo coordina contigo.</p>}
     </section>
   </div>;
 }
