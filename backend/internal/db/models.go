@@ -104,6 +104,7 @@ type CandidateProfile struct {
 	StateCode            pgtype.Text        `json:"state_code"`
 	MunicipalityCode     pgtype.Text        `json:"municipality_code"`
 	Seniority            pgtype.Text        `json:"seniority"`
+	ExpectedSalaryBasis  pgtype.Text        `json:"expected_salary_basis"`
 }
 
 type CandidateProfile0039Field struct {
@@ -795,6 +796,10 @@ type ProcessParticipation struct {
 	CandidateMessageReadAt     pgtype.Timestamptz `json:"candidate_message_read_at"`
 	OriginChannel              string             `json:"origin_channel"`
 	CarriedFromParticipationID pgtype.UUID        `json:"carried_from_participation_id"`
+	ExpectedSalaryAmount       pgtype.Int4        `json:"expected_salary_amount"`
+	ExpectedSalaryCurrency     pgtype.Text        `json:"expected_salary_currency"`
+	ExpectedSalaryPeriod       pgtype.Text        `json:"expected_salary_period"`
+	ExpectedSalaryBasis        pgtype.Text        `json:"expected_salary_basis"`
 }
 
 type ProfileLanguageName struct {

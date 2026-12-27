@@ -58,6 +58,11 @@ is stored).
 
 GET and successful PUT always return `years_of_experience`, `seniority`, and an
 `education` array; every returned study has exactly the six keys above.
+- `expected_salary_basis`: null or exactly `net` or `gross`. Trimmed, case-insensitive.
+  Added by migration 00085 on `candidate_profiles`. Readable and writable on
+  `GET/PUT /me/profile/` with the same full-replacement semantics as
+  `expected_salary_period`. Unknown values return 400 `invalid salary basis`.
+
 Other profile fields retain their existing types and omission behavior.
 Skills responses return stored casing (for example `React`, `TypeScript`, `SQL`).
 There is no migration or rewrite of legacy lowercase values. Application snapshots
@@ -113,6 +118,7 @@ this API switch does not rewrite previously captured application snapshots.
 | Phone E.164 rule, clearing with null/omitted/empty | `TestProfilePhoneValidation` |
 | Vocabulary, code points, year boundaries, duplicate studies | `TestProfileFieldsVocabulariesAndBoundaries`, `TestLanguagesCatalogLevelsAndBoundaries` |
 | Exact response shape, removed/unknown keys | `TestHarmonizedProfileExactShape`, `TestHarmonizedUnknownFields` |
+| Salary basis parse and round-trip | `TestParseSalaryBasis`, `TestSalaryBasisString` |
 | DB-backed PUT/GET and replacement | `TestProfileHTTPHarmonizationRoundTripAndReplacement` |
 | Rejection preserves stored profile | `TestProfileHTTPHarmonizationRejectionPreservesData` |
 | Catalog-code languages, native, atomic rejection | `TestProfileHTTPLanguagesCodesAndAtomicRejection` |

@@ -30,7 +30,17 @@ This route is anonymous like detail, without private no-store headers or ETag.
 {"cv_id":"…","questionnaire_revision":"opaque","answers":[{"question_id":"…","text":"My answer"},{"question_id":"…","option_id":"…"}],"channel":"careers_site"}
 ```
 
-`channel` is the one optional key (`docs/contracts/stakeholder-metrics-v1.md` §2.5):
+Two optional keys exist:
+
+- `channel` (`docs/contracts/stakeholder-metrics-v1.md` §2.5): see below.
+- `expected_salary`: `{"amount":32000,"currency":"MXN"|"USD","period":"monthly"|"annual","basis":"net"|"gross"}`.
+  Absent = not shared. `null`, extra/missing sub-keys, decimals or string amounts: 400 `invalid_request`.
+  Amount range: 1–100,000,000. Stored on `process_participations` (four nullable columns, all-or-none CHECK).
+  Frozen with the application; profile edits never change it.
+  Never written to the audit log (amounts are not logged).
+  The fingerprint of a body without `expected_salary` does not change (older pages replay).
+
+`channel` is the other optional key (§2.5):
 `"portal"` (`/vacantes`) or `"careers_site"` (company careers site); missing means
 `portal`. Any other value, including `null` or a non-string, is
 `400 validation_error` with `fields:[{"field":"channel","code":"invalid"}]` after
@@ -223,6 +233,9 @@ and `TestSubstateSetClearNoOpWireSnapshotsAndCatalog` pin the nine-key list shap
 | `TestMigration00022ParticipationDownRefusesDataAndSucceedsEmpty` (integration) | down refuses participation/history or idempotency-only data transactionally; empty down succeeds |
 | `TestProcessParticipationMigration` | additive table/uniqueness/version-reference definitions, legacy table untouched |
 | G4 country/snapshot/migration tests | See [G4 test map](geo-apply.md) for gate order, no writes, frozen replay, strict 00033 CHECK and expanded board/detail privacy |
+| `TestDecodeExpectedSalaryAcceptedAndMalformed` | accepted, absent, null, string, extra/missing keys, decimal, string amount, zero, negative, over-max, bad currency/period/basis |
+| `TestFingerprintWithoutExpectedSalaryIsTheOldOne`, `TestFingerprintTellsSalariesApart` | an older request hashes to the same bytes; every part of the salary counts |
+| `TestApplyExpectedSalary`, `TestApplyExpectedSalaryReplay` | stored, frozen, not logged, nothing written when refused; replay and conflict |
 
 Run integration tests only against an existing, isolated loopback database named
 `draft_test`, configured by `DRAFT_TEST_DATABASE_URL`. Missing variable explicitly

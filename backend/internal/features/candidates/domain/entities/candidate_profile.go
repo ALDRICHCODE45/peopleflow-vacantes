@@ -48,6 +48,9 @@ type CandidateProfileInput struct {
 	// ExpectedSalaryPeriod is a raw string the factory validates through
 	// the VO. Empty string is treated as "not set".
 	ExpectedSalaryPeriod string
+	// ExpectedSalaryBasis is a raw string the factory validates through
+	// the VO. Empty string is treated as "not set".
+	ExpectedSalaryBasis string
 	// Skills is the raw list — the factory calls NormalizeSkills so the
 	// stored row matches what the GIN index will find.
 	Skills []string
@@ -96,6 +99,7 @@ type CandidateProfile struct {
 	ExpectedSalary       *int
 	SalaryCurrency       string
 	ExpectedSalaryPeriod *valueobjects.SalaryPeriod
+	ExpectedSalaryBasis  *valueobjects.SalaryBasis
 
 	// CV S3 key — populated when the candidate uploads a CV (out of scope
 	// for this slice).
@@ -146,6 +150,14 @@ func NewCandidateProfile(userID string, in CandidateProfileInput) (*CandidatePro
 			return nil, err
 		}
 		profile.ExpectedSalaryPeriod = &period
+	}
+
+	if in.ExpectedSalaryBasis != "" {
+		basis, err := valueobjects.ParseSalaryBasis(in.ExpectedSalaryBasis)
+		if err != nil {
+			return nil, err
+		}
+		profile.ExpectedSalaryBasis = &basis
 	}
 
 	if len(in.Languages) > 0 {
