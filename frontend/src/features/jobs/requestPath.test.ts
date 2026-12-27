@@ -58,6 +58,9 @@ describe("single application-facing request path", () => {
       "features/employer-dashboard/export-client.ts",
       "features/employer-team/client.ts",
       "features/geo/use-geo-catalog.ts",
+      // Whoever is invited to an interview: the browser's fixed same-origin routes under /entrevista, and their server-only relay.
+      "features/interview-guest/api.ts",
+      "features/interview-guest/relay.ts",
       "features/languages/use-language-catalog.ts",
       "features/manual-intake/file-client.ts",
       "features/manual-intake/upload.ts",
@@ -104,6 +107,20 @@ describe("single application-facing request path", () => {
     expect(relay.match(/\bfetch\(target\.url, \{/g)).toHaveLength(relay.match(/\bfetch\(/g)!.length);
     expect(relay.match(/redirect: "error"/g)).toHaveLength(relay.match(/\bfetch\(/g)!.length);
     expect(source(join(SRC, "app/(public)/portal/api/[...path]/route.ts"))).not.toMatch(/\bfetch\(/);
+  });
+
+  it("keeps the page of an interview on same-origin routes in the browser and its secret in the server-only relay", () => {
+    const browser = source(join(SRC, "features/interview-guest/api.ts"));
+    expect(browser.match(/\bfetch\(/g) ?? []).toHaveLength(1);
+    expect(browser).toContain("fetch(`/entrevista/api/${link}/${what}`");
+    expect(browser).toContain('redirect: "error"');
+    expect(browser).not.toMatch(/https?:\/\/|lib\/api\/|lib\/auth|authorization|cookie:|x-pf-interview/i);
+    const relay = source(join(SRC, "features/interview-guest/relay.ts"));
+    expect(relay).toContain('import "server-only"');
+    expect(relay.match(/\bfetch\(/g)).toHaveLength(1);
+    expect(relay).toContain("fetch(target.url, {");
+    expect(relay).toContain('redirect: "error"');
+    expect(source(join(SRC, "app/(public)/entrevista/api/[...path]/route.ts"))).not.toMatch(/\bfetch\(/);
   });
 
   it("lets the browser read the public geo catalog only through its same-origin routes, without credentials", () => {
@@ -352,6 +369,7 @@ describe("single application-facing request path", () => {
       "features/identity/candidate-account-client.ts",
       "features/identity/employer-account-client.ts",
       "features/identity/me-client.ts",
+      "features/interview-guest/server.ts",
       "features/jobs/api/getJob.ts",
       "features/jobs/api/listJobs.ts",
       "features/jobs/api/listRelatedJobs.ts",
@@ -411,6 +429,7 @@ describe("single application-facing request path", () => {
       "features/identity/candidate-account-client.ts",
       "features/identity/employer-account-client.ts",
       "features/identity/me-client.ts",
+      "features/interview-guest/server.ts",
       "features/jobs/api/getJob.ts",
       "features/jobs/api/listJobs.ts",
       "features/jobs/api/listRelatedJobs.ts",
@@ -451,6 +470,9 @@ describe("single application-facing request path", () => {
   it("allows only identity handlers, the candidate/recruiter CV file boundaries and the public geo catalog, not client stores", () => {
     const handlers = files.filter((file) => file.endsWith("route.ts"));
     expect(handlers.map(rel).sort()).toEqual([
+      // Whoever is invited to an interview: the link of the email (cookie and redirect only) and the thin handler of its relay.
+      "app/(public)/entrevista/[token]/route.ts",
+      "app/(public)/entrevista/api/[...path]/route.ts",
       "app/(public)/evaluacion/[token]/route.ts",
       // Client portal: the link of the email (cookie and redirect only) and the thin handler of its relay.
       // …and its «stop reminders» twin: opening it only redirects; its POST is a mail program's one-click (RFC 8058).

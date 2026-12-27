@@ -28,7 +28,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - [x] T2 | S1-S8 | contract `docs/contracts/interviews-v1.md` | parent
 - [x] T3 | S1, S5, S7 | slice 1: the API without emails | worker (tables, wiring), parent (the rest)
 - [x] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints | workers (first drafts), parent (calendar, rewrite of both, guest)
-- [ ] T5 | S2 | slice 3: the guest's page
+- [x] T5 | S2 | slice 3: the guest's page | parent
 - [ ] T6 | S1, S6, S7 | slice 4: calendar and form
 - [ ] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before
 - [ ] T8 | S1, S3 | slice 6: where it starts (inbox, card, sheet), the client's link, the discard dialog
@@ -60,3 +60,6 @@ Google Calendar is not part of this delivery: it comes later and is optional.
   moving the hour, lost the second nudge and let old links die when the interview moved later. The letters had an answer that could not be pressed and nothing of the drawing. Both rewritten, a test for each.
 - L15 (parent) Found on the way, already in staging: a vacancy called «¡Urgente!!» broke the emails to the client (reminder, new link, reply), because `!!` and `**` are the marks of the style. Fixed with its test.
 - L16 (parent) Departures from drawing 06, to tell the user: «hasta las 11:15» next to the duration; the first word of the name in the greeting; the row «entrevista.ics» is not drawn, the mail program shows it.
+- L17 (user, 2026-12-27, after using the page in the demo) «Me encanta lo que veo en la demo.»
+- L18 (parent) T5: departures from drawing 07, told to the user: «Otro día» beside the six days; after saying no they read what they said and can still say yes; leaving the process does not cancel the interview, the
+  recruiter does (S8). A page left open asks again when they come back to it, so nobody confirms an hour that moved.
