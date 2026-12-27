@@ -43,7 +43,8 @@ func NewHandler(store *Store, limit *Limiter, strict func([]byte) (any, error)) 
 	return &Handler{store: store, limit: limit, strict: strict}
 }
 
-func (h *Handler) RegisterRoutes(r chi.Router) {
+// RegisterRoutes takes the routes that other features add behind the session of the portal.
+func (h *Handler) RegisterRoutes(r chi.Router, more ...func(chi.Router)) {
 	r.Route("/v2/portal", func(r chi.Router) {
 		r.Use(private)
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
@@ -58,6 +59,9 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 			r.Use(h.RequireSession)
 			r.Get("/me", h.me)
 			h.registerReview(r)
+			for _, routes := range more {
+				routes(r)
+			}
 		})
 	})
 }
