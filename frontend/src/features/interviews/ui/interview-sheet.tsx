@@ -17,25 +17,24 @@ import { accentAvatar } from "@/lib/accent";
 import { cancelAction, nudgeAction, recordAction } from "../actions";
 import { failureOf } from "../form";
 import { MAX_CANCEL, type Guest, type Interview, type Outcome } from "../model";
-import { isOver, OUTCOME_LABEL, starts, unanswered } from "../state";
+import { isOver, OUTCOME_LABEL, starts, unanswered, webLink } from "../state";
 import { capital, clock, dayOf, duration, longDay, minuteOf, nearDay } from "../time";
 import { TONE, wayOf } from "./standing";
 
-const SAID = { confirmed: { label: "Confirmó", icon: Check, tone: TONE.ok }, pending: { label: "Sin responder", icon: Clock, tone: TONE.missing }, declined: { label: "No puede", icon: X, tone: TONE.no } } as const;
+export const ANSWER = { confirmed: { label: "Confirmó", icon: Check, tone: TONE.ok }, pending: { label: "Sin responder", icon: Clock, tone: TONE.missing }, declined: { label: "No puede", icon: X, tone: TONE.no } } as const;
 /** As the invited chose it in their page. */
 const PART: Readonly<Record<string, string>> = { morning: "por la mañana", afternoon: "por la tarde" };
-const HOW: readonly { outcome: Outcome; icon: typeof Check; help: () => string; tone: string }[] = [
+export const HOW: readonly { outcome: Outcome; icon: typeof Check; help: () => string; tone: string }[] = [
   { outcome: "took_place", icon: Check, help: () => "Decides después, sin prisa", tone: "bg-status-success/12 text-status-success" },
   { outcome: "no_show", icon: X, help: () => "Alguien faltó. Decides si le pones otra fecha", tone: "bg-status-danger/12 text-status-danger" },
   { outcome: "to_reschedule", icon: CalendarClock, help: () => "Le ponemos la fecha nueva", tone: "bg-brand-selected text-brand-selected-foreground" },
 ];
-export const webLink = (text: string | null) => { try { const url = new URL(text?.trim() ?? ""); return /^https?:$/.test(url.protocol) && !/\s/.test(text!.trim()) ? url.toString() : null; } catch { return null; } };
 
 const roleOf = (guest: Guest, interview: Interview) => guest.kind === "candidate" ? "Candidato" : guest.kind === "contact" ? interview.client?.name ?? "Cliente" : guest.kind === "member" ? "Tu agencia" : guest.email ?? "Invitado";
 
 /** What somebody who cannot come wrote, and when they can. */
-function Decline({ guest }: { guest: Guest }) {
-  const part = guest.can_part === "any" ? null : PART[guest.can_part ?? ""], days = guest.can_days.map(nearDay);
+export function Decline({ guest }: { guest: Guest }) {
+  const part = guest.can_part === "any" ? null : PART[guest.can_part ?? ""], days = guest.can_days.map(day => `el ${nearDay(day)}`);
   return <div className="mb-3 rounded-2xl bg-muted px-4 py-3 text-[15px] leading-snug">
     {guest.leaves_process && <p className="font-semibold">Ya no quiere seguir en el proceso.</p>}
     {guest.note && <p className="break-words whitespace-pre-line">«{guest.note}»</p>}
@@ -87,7 +86,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
         {interview.outcome && <div className="mb-5 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-[15px]"><span className="min-w-0 flex-1"><b className="font-semibold">{OUTCOME_LABEL[interview.outcome]}.</b> {interview.outcome === "took_place" ? `${who} sigue en su etapa hasta que tú decidas.` : `Si le vas a poner otra fecha, está en «Por agendar».`}</span>
           {interview.can.outcome && <Button type="button" variant="ghost" className="min-h-11 shrink-0" disabled={busy !== null} onClick={() => void say(null)}>{spin("undo") || <Undo2 aria-hidden="true" />}Corregir</Button>}</div>}
         {tell && <h3 className="mb-1 text-[15px] font-semibold">Quién estaba invitado</h3>}
-        <ul>{interview.guests.map(guest => { const { label, icon: Icon, tone } = SAID[guest.response]; return <li key={guest.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0 first:pt-1">
+        <ul>{interview.guests.map(guest => { const { label, icon: Icon, tone } = ANSWER[guest.response]; return <li key={guest.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0 first:pt-1">
           <Avatar aria-hidden="true" className="size-10"><AvatarFallback className={cn("text-[13px]", accentAvatar)}>{initials(guest.name)}</AvatarFallback></Avatar>
           <span className="min-w-0 flex-1"><span className="block leading-snug font-semibold break-words">{guest.me ? "Tú" : guest.name}</span><span className="block truncate text-sm text-muted-foreground">{roleOf(guest, interview)}</span></span>
           {!over && <span className={cn("flex shrink-0 items-center gap-1 text-sm font-semibold", tone)}><Icon aria-hidden="true" className="size-3.5" strokeWidth={2.6} />{label}</span>}</li>; })}</ul>
@@ -113,7 +112,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
 }
 
 /** Cancelling tells other people, so it says who before doing it (S7). It cannot be undone: the emails leave at once. */
-function CancelDialog({ interview, onClose, onDone }: { interview: Interview; onClose: () => void; onDone: (next: Interview) => void }) {
+export function CancelDialog({ interview, onClose, onDone }: { interview: Interview; onClose: () => void; onDone: (next: Interview) => void }) {
   const id = useId(), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const who = givenName(interview.candidate.full_name), told = interview.guests.filter(guest => guest.told).map(guest => guest.me ? "ti" : givenName(guest.name));
   async function cancel() {

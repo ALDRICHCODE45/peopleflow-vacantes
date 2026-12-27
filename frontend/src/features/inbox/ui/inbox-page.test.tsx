@@ -63,7 +63,7 @@ it("reads like mail: who and their client, what happens and the first words", as
 
 it("counts by type and filters by type and client, both in the address", async () => {
   const client = { id: uuid(8), kind: "client" as const, name: "Cerro Alto", count: 3 };
-  load.mockResolvedValue({ ok: true, data: inboxOf(three, { types: { question: 3, decide: 2, delivery: 0, stalled: 1 }, clients: [client] }) });
+  load.mockResolvedValue({ ok: true, data: inboxOf(three, { types: { question: 3, decide: 2, delivery: 0, stalled: 1, interview: 0 }, clients: [client] }) });
   window.history.replaceState(null, "", "/empresa/bandeja?vista=done");
   await show();
   const nav = screen.getByRole("navigation", { name: "Vistas, tipos y clientes" });

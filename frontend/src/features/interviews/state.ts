@@ -75,3 +75,6 @@ export function hoursOf(placed: readonly Pick<Placed, "from" | "to">[]): { from:
   const from = Math.min(OFFICE.from, ...placed.map(entry => Math.floor(entry.from / 60) * 60));
   return { from, to: Math.max(OFFICE.to, ...placed.map(entry => Math.ceil(entry.to / 60) * 60)) };
 }
+
+/** The address of a video call, when what was pasted is one. */
+export const webLink = (text: string | null) => { try { const url = new URL(text?.trim() ?? ""); return /^https?:$/.test(url.protocol) && !/\s/.test(text!.trim()) ? url.toString() : null; } catch { return null; } };

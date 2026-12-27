@@ -95,7 +95,7 @@ describe("one interview", () => {
     await open([no]);
     press(/Paola Garza Ruiz, jueves/);
     expect(screen.getByText("«Viajo a Laredo»")).toBeInTheDocument();
-    expect(screen.getByText("Puede viernes 8, por la tarde.")).toBeInTheDocument();
+    expect(screen.getByText("Puede el viernes 8, por la tarde.")).toBeInTheDocument();
     press("Buscar otra hora");
     const day = await screen.findByRole("region", { name: "Viernes 8" });
     expect(screen.getByText(/Paola puede viernes 8\./)).toBeInTheDocument();

@@ -28,3 +28,12 @@ it("is over when the person is no longer in the vacancy", () => {
   const [board, latest] = world();
   expect(isSolved(item("question"), { ...candidate, participation_id: "other" }, board, latest)).toBe(true);
 });
+
+it("closes how an interview went when they are moved or discarded after it, and leaves the rest to the interview itself", () => {
+  const solved = (kind: InboxItem["kind"], person: object) => { const [board, latest] = world(person); return isSolved(item(kind), candidate, board, latest); };
+  for (const kind of ["interview_how", "interview_next"] as const) {
+    expect(solved(kind, { moved_at: "2026-10-19T12:00:00Z" })).toBe(false);
+    expect(solved(kind, { moved_at: "2026-10-21T12:00:00Z" })).toBe(true);
+  }
+  for (const kind of ["interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left"] as const) expect(solved(kind, { moved_at: "2026-10-21T12:00:00Z" })).toBe(false);
+});

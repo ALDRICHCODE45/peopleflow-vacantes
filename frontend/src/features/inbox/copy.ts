@@ -1,6 +1,7 @@
 import { when, longDay, clock, calendarDay } from "@/features/client-portal/dates";
 import { givenName, listNames } from "@/features/client-portal/model";
 import { REASON_TEXT } from "@/features/client-submissions/model";
+import { addDays, clock as hour, dayOf, minuteOf, nearDay } from "@/features/interviews/time";
 import type { InboxItem, ItemType, View } from "./model";
 
 export const VIEW_LABEL: Readonly<Record<View, string>> = { todo: "Por hacer", waiting: "Esperando", snoozed: "Pospuestos", done: "Hechos" };
@@ -25,14 +26,63 @@ export function whom({ candidates, candidates_total: total }: Pick<InboxItem, "c
 const contacts = (item: InboxItem) => item.contacts.length ? listNames(item.contacts.map(contact => givenName(contact.full_name))) : "El cliente";
 const many = (item: InboxItem) => item.contacts.length > 1;
 
+type Meeting = NonNullable<InboxItem["interview"]>;
+export const starts = (meeting: Pick<Meeting, "starts_at">) => new Date(meeting.starts_at);
+export const ends = (meeting: Pick<Meeting, "starts_at" | "duration_minutes">) => new Date(starts(meeting).getTime() + meeting.duration_minutes * 60_000);
+/** «hoy», «mañana», «el miércoles 6», on the clock of the interviews. */
+export function dayWords(at: Date, now = new Date()): string {
+  const day = dayOf(at), today = dayOf(now);
+  return day === today ? "hoy" : day === addDays(today, 1) ? "mañana" : day === addDays(today, -1) ? "ayer" : `el ${nearDay(day)}`;
+}
+const atWords = (at: Date, now?: Date) => `${dayWords(at, now)} a las ${hour(minuteOf(at))}`;
+/** «contigo», «con Laura y 1 más»: who else, without the candidate. */
+export function withWhom(meeting: Meeting): string {
+  const others = meeting.guests.filter(guest => guest.kind !== "candidate" && !guest.me);
+  return others.length === 0 ? "contigo" : `con ${givenName(others[0].name)}${others.length > 1 ? ` y ${others.length - 1} más` : ""}`;
+}
+/** Whoever organizes it and comes does not have to answer. */
+export const missing = (meeting: Meeting) => meeting.guests.filter(guest => guest.response === "pending" && !guest.me);
+export const refused = (meeting: Meeting) => meeting.guests.filter(guest => guest.response === "declined");
+
+/** An interview as a row (who, what happens and the first words) and as a title. */
+function interviewWords(item: InboxItem, now = new Date()): { title: string; subject: string; words: string } {
+  const meeting = item.interview!, name = givenName(item.candidates[0].full_name), at = starts(meeting), when = atWords(at, now), is = at < now ? `Fue ${when}` : `Es ${when}`;
+  if (item.done) {
+    const by = item.done.by_name ? ` Lo anotó ${givenName(item.done.by_name)}.` : "", words = `Fue ${when}.${by}`;
+    switch (item.done.result) {
+      case "took_place": return { title: `La entrevista de ${name} se hizo`, subject: "Su entrevista se hizo", words };
+      case "no_show": return { title: `Alguien no llegó a la entrevista de ${name}`, subject: "Alguien no llegó a su entrevista", words };
+      default: return { title: `La entrevista de ${name} se cambió de fecha`, subject: "Su entrevista se cambió de fecha", words: `Era ${when}.${by}` };
+    }
+  }
+  switch (item.kind) {
+    case "interview_declined": {
+      const [no] = refused(meeting), day = dayWords(at, now), words = no?.note ? `«${no.note}»` : `Es ${when}, ${withWhom(meeting)}.`;
+      if (!no) return { title: `Alguien no puede ir a la entrevista de ${name}`, subject: "Alguien no puede", words };
+      if (no.me) return { title: `No puedes ir a la entrevista de ${name}`, subject: `No puedes ${day}`, words };
+      return no.kind === "candidate" ? { title: `${name} no puede ${day}`, subject: `No puede ${when}`, words } : { title: `${givenName(no.name)} no puede ir a la entrevista de ${name}`, subject: `${givenName(no.name)} no puede ${when}`, words };
+    }
+    case "interview_unconfirmed": {
+      const late = missing(meeting), words = `${is}.`;
+      if (late.length !== 1) return { title: `Faltan ${late.length} por confirmar la entrevista de ${name}`, subject: `Faltan ${late.length} por confirmar`, words };
+      return late[0].kind === "candidate" ? { title: `${name} no ha confirmado su entrevista`, subject: "No ha confirmado su entrevista", words } : { title: `${givenName(late[0].name)} no ha confirmado la entrevista de ${name}`, subject: `Falta que confirme ${givenName(late[0].name)}`, words };
+    }
+    case "interview_no_link": return { title: `Falta el enlace de la entrevista de ${name}`, subject: "Falta el enlace de su entrevista", words: `${is}, ${withWhom(meeting)}.` };
+    case "interview_left": return { title: `${name} ya no sigue, y su entrevista sigue en pie`, subject: "Ya no sigue, y su entrevista sigue en pie", words: `${is}, ${withWhom(meeting)}.` };
+    case "interview_next": return { title: `¿Qué sigue con ${name}?`, subject: "Decide qué sigue", words: `Su entrevista fue ${when}.` };
+    default: return { title: `¿Cómo fue la entrevista de ${name}?`, subject: "¿Cómo fue su entrevista?", words: `Fue ${when}, ${withWhom(meeting)}.` };
+  }
+}
+
 /** What happened, said as somebody would tell a colleague. */
 export function titleOf(item: InboxItem): string {
+  if (item.interview) return interviewWords(item).title;
   const who = givenName(item.contact_name ?? "El cliente"), name = givenName(item.candidates[0].full_name);
   if (item.done) switch (item.done.result) {
     case "answered": return `${who} ya tiene respuesta sobre ${name}`;
     case "advanced": return `${who} aprobó a ${name}`;
     case "moved": return `${name} cambió de etapa`;
-    case "discarded": return `${name} quedó fuera`;
+    default: return `${name} quedó fuera`;
   }
   switch (item.kind) {
     case "question": return `${who} pregunta por ${name}`;
@@ -46,10 +96,12 @@ export function titleOf(item: InboxItem): string {
       return `${contacts({ ...item, contacts: opened })} ya ${opened.length > 1 ? "vieron" : "vio"} a ${whom(item)}`;
     }
     case "stalled": return item.candidates_total === 1 ? `${name} lleva ${days(item.candidates[0].business_days_in_stage)} en ${item.stage?.name ?? "su etapa"}` : `${people(item.candidates_total)} sin moverse en ${item.stage?.name ?? "su etapa"}`;
+    default: return "Entrevista";
   }
 }
 
 export function detailOf(item: InboxItem): string {
+  if (item.interview) return interviewWords(item).words;
   if (item.done) {
     if (item.done.result === "advanced") return `Pasó en automático${item.stage ? ` a ${item.stage.name}` : ""}.`;
     const by = item.done.by_name ? givenName(item.done.by_name) : null;
@@ -65,6 +117,7 @@ export function detailOf(item: InboxItem): string {
     case "overdue": return `Esperas respuesta por ${whom(item)}.`;
     case "waiting": return item.contacts.some(contact => contact.opened_at) ? "Todavía no responde." : `Enviaste a ${whom(item)}.`;
     case "stalled": return item.candidates_total === 1 ? "Decide si avanza o no." : `${whom(item)}. El que más, ${days(Math.max(...item.candidates.map(candidate => candidate.business_days_in_stage)))}.`;
+    default: return "";
   }
 }
 
@@ -86,11 +139,12 @@ export function soon(iso: string, zone: string, now = new Date()): string {
   return `el ${longDay(iso, zone)}`;
 }
 
-export const TYPE_LABEL: Readonly<Record<ItemType, string>> = { question: "Preguntas del cliente", decide: "Te toca decidir", delivery: "Envíos por revisar", stalled: "Detenidos" };
+export const TYPE_LABEL: Readonly<Record<ItemType, string>> = { question: "Preguntas del cliente", decide: "Te toca decidir", delivery: "Envíos por revisar", stalled: "Detenidos", interview: "Entrevistas" };
 
 const full = (item: InboxItem) => item.contacts.length === 1 ? item.contacts[0].full_name : contacts(item);
 /** The row reads like mail: who first, then what happens. Together they say the same as `titleOf`. */
 export function rowOf(item: InboxItem): { who: string; subject: string; words: string } {
+  if (item.interview) { const { subject, words } = interviewWords(item); return { who: item.candidates[0].full_name, subject, words }; }
   const name = givenName(item.candidates[0].full_name), plural = many(item) ? "n" : "", words = detailOf(item);
   if (item.done) {
     if (item.done.result === "moved" || item.done.result === "discarded") return { who: item.candidates[0].full_name, subject: item.done.result === "moved" ? "Cambió de etapa" : "Quedó fuera", words };
@@ -111,6 +165,7 @@ export function rowOf(item: InboxItem): { who: string; subject: string; words: s
     case "stalled": return item.candidates_total === 1
       ? { who: item.candidates[0].full_name, subject: `Lleva ${days(item.candidates[0].business_days_in_stage)} en ${item.stage?.name ?? "su etapa"}`, words }
       : { who: people(item.candidates_total), subject: `Sin moverse en ${item.stage?.name ?? "su etapa"}`, words };
+    default: return { who: item.candidates[0].full_name, subject: "Entrevista", words };
   }
 }
 
@@ -119,9 +174,9 @@ const near = (iso: string, zone: string, now: Date): "today" | "yesterday" | "to
   return day === at(0) ? "today" : day === at(-1) ? "yesterday" : day === at(1) ? "tomorrow" : null;
 };
 /** «10:39 a.m.», «ayer», «20 dic» */
-function short(iso: string, zone: string, now: Date): string {
+function short(iso: string, zone: string, now: Date, /** The clock of the interviews, beside their own hours. */ exact = false): string {
   const day = near(iso, zone, now);
-  if (day === "today") return clock(iso, zone);
+  if (day === "today") return exact ? hour(minuteOf(new Date(iso))) : clock(iso, zone);
   if (day) return day === "yesterday" ? "ayer" : "mañana";
   return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: zone }).format(new Date(iso)).replace(" de ", " ").replace(".", "");
 }
@@ -129,11 +184,11 @@ function short(iso: string, zone: string, now: Date): string {
 export function shortDateOf(item: InboxItem, zone: string, now = new Date()): string {
   const day = (iso: string) => near(iso, zone, now) === "today" ? "hoy" : short(iso, zone, now);
   if (item.snoozed_until) return `Vuelve ${day(item.snoozed_until)}`;
-  if (item.done) return upper(short(item.done.at, zone, now));
+  if (item.done) return upper(short(item.done.at, zone, now, item.interview !== null));
   if (item.kind === "overdue") return `Venció ${day(item.at)}`;
   if (item.kind === "waiting" && item.due_at) return `Hasta ${day(item.due_at)}`;
   if (item.kind === "stalled") { const most = Math.max(...item.candidates.map(candidate => candidate.business_days_in_stage)); return `${most} ${most === 1 ? "día" : "días"}`; }
-  return upper(short(item.at, zone, now));
+  return upper(short(item.at, zone, now, item.interview !== null));
 }
 
 /** The headings of a view, in the order the API sends its items. */
