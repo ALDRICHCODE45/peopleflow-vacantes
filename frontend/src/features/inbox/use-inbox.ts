@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Failure, Result } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
 import { loadInboxAction } from "./actions";
-import type { Inbox, InboxItem, View } from "./model";
+import type { Asked, Inbox, InboxItem } from "./model";
 import { tellCount } from "./use-inbox-count";
 
 export const INBOX_REFRESH_MS = 60_000;
@@ -12,8 +12,8 @@ export const INBOX_REFRESH_MS = 60_000;
 const joined = (shown: InboxItem[], next: InboxItem[]) => [...shown, ...next.filter(item => !shown.some(entry => entry.id === item.id))];
 
 /** The list of one view, kept fresh. A failed refresh keeps what is on screen. */
-export function useInbox(view: View, client: string | null) {
-  const asked = `${view}:${client ?? ""}`;
+export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) {
+  const asked = JSON.stringify([view, type, client, search]);
   const [state, setState] = useState<{ asked: string; inbox: Inbox | null; failure: Failure | null }>({ asked, inbox: null, failure: null });
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
@@ -27,7 +27,7 @@ export function useInbox(view: View, client: string | null) {
     // As many pages as are on screen, so that a refresh never shortens the list.
     for (let page = 0; page < pages.current; page++) {
       const cursor: string | null = last?.next_cursor ?? null;
-      const result: Result<Inbox> = await reach(loadInboxAction({ view, client, cursor }));
+      const result: Result<Inbox> = await reach(loadInboxAction({ view, type, client, search, cursor }));
       if (mine !== generation.current) return;
       if (!result.ok) return setState(old => old.asked === asked && old.inbox && result.code !== "unauthenticated" ? old : { asked, inbox: null, failure: result });
       items = joined(items, result.data.items);
@@ -37,7 +37,7 @@ export function useInbox(view: View, client: string | null) {
     if (!last) return;
     setState({ asked, inbox: { ...last, items }, failure: null });
     if (!client) tellCount(last.counts.todo);
-  }, [asked, view, client]);
+  }, [asked, view, type, client, search]);
 
   useEffect(() => {
     pages.current = 1;
@@ -55,7 +55,7 @@ export function useInbox(view: View, client: string | null) {
     if (!cursor || loadingMore) return;
     const mine = ++generation.current;
     setLoadingMore(true); setMoreFailed(false);
-    const result = await reach(loadInboxAction({ view, client, cursor }));
+    const result = await reach(loadInboxAction({ view, type, client, search, cursor }));
     setLoadingMore(false);
     if (mine !== generation.current) return;
     if (!result.ok) return setMoreFailed(true);
@@ -72,5 +72,5 @@ export function useInbox(view: View, client: string | null) {
 
   // What belongs to another view is never shown as this one's.
   const mine = state.asked === asked;
-  return { inbox: mine ? state.inbox : null, failure: mine ? state.failure : null, counts: state.inbox?.counts, clients: state.inbox?.clients ?? [], read, more, loadingMore, moreFailed, drop };
+  return { inbox: mine ? state.inbox : null, failure: mine ? state.failure : null, counts: state.inbox?.counts, types: state.inbox?.types, clients: state.inbox?.clients ?? [], read, more, loadingMore, moreFailed, drop };
 }

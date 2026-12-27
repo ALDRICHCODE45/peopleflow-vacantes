@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
 import { Check, Eye, MailWarning, MessageSquare, Send, Undo2, X, Zap } from "lucide-react";
@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { clock, dayParts, longDay, sentence, when } from "@/features/client-portal/dates";
-import { givenName, listNames } from "@/features/client-portal/model";
+import { givenName, initials, listNames } from "@/features/client-portal/model";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import { loadMessagesAction, sendMessageAction, withdrawAction } from "../actions";
 import { cannotSend, canUndo, outcomeText, recipientsText } from "../compose";
@@ -36,7 +36,8 @@ export function ClientTab({ vacancyId, item, board, locked, foot }: { vacancyId:
   return <Story key={submission.id} vacancyId={vacancyId} submission={submission} item={item} board={board} locked={locked} foot={foot}>{canSend && submission.status !== "approved" && <Button type="button" variant="outline" className="min-h-10 self-start" onClick={send}><Send aria-hidden="true" data-icon="inline-start" />Volver a enviar</Button>}</Story>;
 }
 
-type Step = { at: string; icon: typeof Send; tone?: "yes" | "seen" | "brand" | "lost"; title: string; body?: ReactNode; question?: boolean };
+/** `by` makes it something somebody wrote: with a foot for the reply it reads as a conversation. */
+type Step = { by?: { name: string; ours: boolean }; /** What the client wrote with their decision. */ words?: string | null; at: string; icon: typeof Send; tone?: "yes" | "seen" | "brand" | "lost"; title: string; body?: ReactNode; question?: boolean };
 
 function Story({ vacancyId, submission, item, board, locked, foot, children }: { vacancyId: string; submission: Submission; item: Participation; board: Board; locked: boolean; foot?: HTMLElement | null; children: ReactNode }) {
   const state = useSubmissions()!;
@@ -62,14 +63,15 @@ function Story({ vacancyId, submission, item, board, locked, foot, children }: {
   const decider = givenName(submission.decided_by_name ?? "El cliente");
   const open = submission.effective_at !== null && new Date(submission.effective_at).getTime() > Date.now();
   const days = submission.availability_days.map(day => { const { weekday, number, month } = dayParts(day); return `${weekday} ${number} ${month}`; });
+  const talk = foot !== undefined;
   const steps: Step[] = [
     { at: submission.sent_at, icon: Send, title: `${givenName(submission.sent_by_name)} lo envió a ${listNames(submission.recipients.map(recipient => givenName(recipient.full_name)))}`, body: submission.due_at && submission.status === "sent" ? <Quiet>Tiene hasta el {longDay(submission.due_at, here)}.</Quiet> : undefined },
     ...submission.recipients.flatMap((recipient): Step[] => recipient.first_viewed_at ? [{ at: recipient.first_viewed_at, icon: Eye, tone: "seen", title: `${givenName(recipient.full_name)} abrió el envío` }] : []),
     ...(submission.status === "sent" ? submission.recipients.filter(recipient => recipient.undelivered) : []).map((recipient): Step => ({ at: submission.sent_at, icon: MailWarning, tone: "lost", title: `A ${givenName(recipient.full_name)} no le llegó el correo`, body: <Quiet>Confirma su dirección. Si está mal, retira este envío y mándalo a la correcta.</Quiet> })),
-    ...(messages ?? []).map((message): Step => ({ at: message.created_at, icon: MessageSquare, tone: "brand", question: message.author_kind === "client_contact", title: message.author_kind === "recruiter" ? `${givenName(message.author_name)} respondió` : `${givenName(message.author_name)} pregunta`, body: <Bubble ours={message.author_kind === "recruiter"}>{message.body}</Bubble> })),
+    ...(messages ?? []).map((message): Step => ({ by: { name: message.author_name, ours: message.author_kind === "recruiter" }, at: message.created_at, icon: MessageSquare, tone: "brand", question: message.author_kind === "client_contact", title: message.author_kind === "recruiter" ? `${givenName(message.author_name)} respondió` : `${givenName(message.author_name)} pregunta`, body: <Bubble ours={message.author_kind === "recruiter"}>{message.body}</Bubble> })),
     ...(submission.decided_at && submission.status !== "withdrawn" ? [submission.status === "approved"
-      ? { at: submission.decided_at, icon: Check, tone: "yes" as const, title: `Le interesa a ${decider}`, body: <>{open && <Quiet>{sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}</Quiet>}{days.length > 0 && <Quiet>Puede entrevistar: {listNames(days)}.</Quiet>}{submission.client_note && <Bubble>{submission.client_note}</Bubble>}</> }
-      : { at: submission.decided_at, icon: X, title: `${decider} prefiere no avanzar`, body: <><Quiet>{sentence(REASON_TEXT[submission.decision_reason_code ?? ""] ?? "Sin motivo")}{open && ` ${sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}`}</Quiet>{submission.decision_comment && <Bubble>{submission.decision_comment}</Bubble>}</> }] : []),
+      ? { at: submission.decided_at, icon: Check, tone: "yes" as const, title: `Le interesa a ${decider}`, body: <>{open && <Quiet>{sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}</Quiet>}{days.length > 0 && <Quiet>Puede entrevistar: {listNames(days)}.</Quiet>}{!talk && submission.client_note && <Bubble>{submission.client_note}</Bubble>}</>, words: submission.client_note }
+      : { at: submission.decided_at, icon: X, title: `${decider} prefiere no avanzar`, body: <><Quiet>{sentence(REASON_TEXT[submission.decision_reason_code ?? ""] ?? "Sin motivo")}{open && ` ${sentence(`Puede cambiar de opinión hasta las ${clock(submission.effective_at!, here)}`)}`}</Quiet>{!talk && submission.decision_comment && <Bubble>{submission.decision_comment}</Bubble>}</>, words: submission.decision_comment }] : []),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (submission.status === "withdrawn") steps.push({ at: "", icon: Undo2, title: "Se retiró el envío", body: <Quiet>El cliente ya no ve sus datos.</Quiet> });
   const effect = outcomeText(submission, id => stageName(board, id), item);
@@ -94,7 +96,7 @@ function Story({ vacancyId, submission, item, board, locked, foot, children }: {
 
   const reply = !locked && submission.status !== "withdrawn" && <Reply vacancyId={vacancyId} submission={submission} onSent={message => { setMessages(old => [...(old ?? []), message]); state.adopt({ ...submission, has_unanswered_messages: false }); }} />;
   return <div className="flex flex-col gap-5">
-    <ol ref={story} className="flex flex-col">{steps.map((step, index) => <li key={index} data-question={step.question ? "" : undefined} className="relative grid scroll-mt-4 scroll-mb-56 lg:scroll-mb-4 grid-cols-[1.75rem_1fr] gap-3 pb-5 last:pb-0 not-last:before:absolute not-last:before:top-8 not-last:before:bottom-1 not-last:before:left-[13.5px] not-last:before:w-px not-last:before:bg-border">
+    <ol ref={story} className={cn("flex flex-col", talk && "gap-5")}>{talk ? steps.map((step, index) => { const at = step.at && when(step.at, here); return <Fragment key={index}><Said step={step} when={at} />{step.words && <Said step={{ ...step, by: { name: submission.decided_by_name ?? "El cliente", ours: false }, body: <Bubble>{step.words}</Bubble> }} when={at} />}</Fragment>; }) : steps.map((step, index) => <li key={index} data-question={step.question ? "" : undefined} className="relative grid scroll-mt-4 scroll-mb-56 lg:scroll-mb-4 grid-cols-[1.75rem_1fr] gap-3 pb-5 last:pb-0 not-last:before:absolute not-last:before:top-8 not-last:before:bottom-1 not-last:before:left-[13.5px] not-last:before:w-px not-last:before:bg-border">
       <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-full bg-muted text-muted-foreground", step.tone === "yes" && "bg-status-success/14 text-status-success", step.tone === "seen" && "bg-status-info/12 text-status-info", step.tone === "brand" && "bg-brand-selected text-brand-selected-foreground", step.tone === "lost" && "bg-status-danger/12 text-status-danger")}><step.icon className="size-[15px]" /></span>
       <div className="min-w-0 pt-1"><p className="text-sm leading-snug font-semibold break-words">{step.title}</p>{step.at && <p className="text-xs text-muted-foreground first-letter:uppercase">{when(step.at, here)}</p>}{step.body}</div>
     </li>)}</ol>
@@ -107,8 +109,18 @@ function Story({ vacancyId, submission, item, board, locked, foot, children }: {
   </div>;
 }
 
+/** One turn of the conversation, or a line for what happened between two of them. */
+function Said({ step, when }: { step: Step; when: string }) {
+  if (step.by) return <li data-question={step.question ? "" : undefined} className="grid scroll-mt-4 scroll-mb-56 grid-cols-[2.25rem_minmax(0,1fr)] gap-3 lg:scroll-mb-4">
+    <span aria-hidden="true" className={cn("grid size-9 place-items-center rounded-full text-xs font-semibold", step.by.ours ? "bg-brand-selected text-brand-selected-foreground" : "bg-muted")}>{initials(step.by.name)}</span>
+    <div className="min-w-0"><p className="flex flex-wrap items-baseline gap-x-2 text-sm"><span className="font-semibold break-words">{step.by.name}</span><span className="text-xs text-muted-foreground first-letter:uppercase">{when}</span></p>{step.body}</div>
+  </li>;
+  const line = <><step.icon aria-hidden="true" className={cn("size-3.5 shrink-0", step.tone === "yes" && "text-status-success", step.tone === "lost" && "text-status-danger", step.tone === "brand" && "text-primary")} /><span className="min-w-0 text-center text-pretty"><span className={cn(step.body && "font-medium text-foreground")}>{step.title}</span>{when && <span className="whitespace-nowrap"> · {when}</span>}</span></>;
+  return <li className="flex flex-col items-center text-[13px] text-muted-foreground"><p className="flex w-full items-center gap-2 before:h-px before:min-w-4 before:flex-1 before:bg-border after:h-px after:min-w-4 after:flex-1 after:bg-border">{line}</p>{step.body && <div className="max-w-prose text-center">{step.body}</div>}</li>;
+}
+
 const Quiet = ({ children }: { children: ReactNode }) => <p className="mt-1 text-sm text-pretty text-muted-foreground">{children}</p>;
-const Bubble = ({ children, ours }: { children: ReactNode; ours?: boolean }) => <p className={cn("mt-2 rounded-2xl px-4 py-3 text-[15px] leading-normal break-words whitespace-pre-line", ours ? "rounded-tr-sm bg-brand-selected" : "rounded-tl-sm bg-muted")}>{children}</p>;
+const Bubble = ({ children, ours }: { children: ReactNode; ours?: boolean }) => <p className={cn("mt-2 rounded-2xl px-4 py-3 text-[15px] leading-normal break-words whitespace-pre-line", ours ? "rounded-tr-sm bg-brand-selected" : "rounded-tl-sm bg-muted dark:ring-1 dark:ring-border dark:ring-inset")}>{children}</p>;
 
 function Reply({ vacancyId, submission, onSent }: { vacancyId: string; submission: Submission; onSent: (message: Message) => void }) {
   const id = useId();

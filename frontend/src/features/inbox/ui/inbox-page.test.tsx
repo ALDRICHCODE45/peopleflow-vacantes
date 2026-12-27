@@ -29,7 +29,7 @@ const screenIs = (wide: boolean) => vi.stubGlobal("matchMedia", (query: string) 
 const opened = () => screen.queryByRole("region", { name: "Abierto" });
 async function show(wide = true) { screenIs(wide); await act(async () => { render(<InboxPage />); }); }
 
-beforeEach(() => { window.history.replaceState(null, "", "/empresa/bandeja"); load.mockResolvedValue({ ok: true, data: inboxOf(three) }); snooze.mockResolvedValue({ ok: true, data: null }); bring.mockResolvedValue({ ok: true, data: null }); });
+beforeEach(() => { window.localStorage.clear(); window.history.replaceState(null, "", "/empresa/bandeja"); load.mockResolvedValue({ ok: true, data: inboxOf(three) }); snooze.mockResolvedValue({ ok: true, data: null }); bring.mockResolvedValue({ ok: true, data: null }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it("opens the first one beside the list, and goes to the next one when it is solved", async () => {
@@ -44,9 +44,70 @@ it("opens the first one beside the list, and goes to the next one when it is sol
   expect(opened()).toHaveTextContent(three[1].id);
 });
 
-it("keeps the late ones under their own name", async () => {
+it("puts the late ones first, and names each group by its day", async () => {
+  const today = new Date(), at = (days: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - days, 12).toISOString();
+  load.mockResolvedValue({ ok: true, data: inboxOf([entry(3, "Paola Garza", { late: true }), entry(1, "Ana Beltrán", { at: at(0) }), entry(2, "Mariana Torres", { at: at(1) }), entry(4, "Iván Robles", { at: at(5) })]) });
   await show();
-  expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual(["Lo más reciente", "Se están atrasando"]);
+  const list = screen.getByRole("region", { name: "Pendientes" });
+  expect(within(list).getAllByRole("heading").map(heading => heading.textContent)).toEqual(["Por hacer4", "Se están atrasando", "Hoy", "Ayer", "Antes"]);
+});
+
+it("reads like mail: who and their client, what happens and the first words", async () => {
+  await show();
+  const row = screen.getByRole("button", { name: "Laura pregunta por Ana" }).closest("li")!;
+  expect(row).toHaveTextContent("Laura Méndez · Cerro Alto");
+  expect(row).toHaveTextContent("Pregunta por Ana");
+  expect(row).toHaveTextContent("¿Puede viajar a Saltillo?");
+  expect(row).toHaveTextContent("Coordinador de Logística");
+});
+
+it("counts by type and filters by type and client, both in the address", async () => {
+  const client = { id: uuid(8), kind: "client" as const, name: "Cerro Alto", count: 3 };
+  load.mockResolvedValue({ ok: true, data: inboxOf(three, { types: { question: 3, decide: 2, delivery: 0, stalled: 1 }, clients: [client] }) });
+  window.history.replaceState(null, "", "/empresa/bandeja?vista=done");
+  await show();
+  const nav = screen.getByRole("navigation", { name: "Vistas, tipos y clientes" });
+  expect(within(nav).getByRole("button", { name: "Preguntas del cliente 3" })).not.toHaveAttribute("aria-current");
+  expect(within(nav).getByRole("button", { name: "Envíos por revisar" })).toBeVisible();
+  // A type is a part of «Por hacer», wherever one was.
+  await act(async () => { fireEvent.click(within(nav).getByRole("button", { name: "Te toca decidir 2" })); });
+  expect(load).toHaveBeenLastCalledWith({ view: "todo", type: "decide", client: null, search: "", cursor: null });
+  await act(async () => { fireEvent.click(within(nav).getByRole("button", { name: "Cerro Alto 3" })); });
+  expect(load).toHaveBeenLastCalledWith({ view: "todo", type: "decide", client: client.id, search: "", cursor: null });
+  const address = new URLSearchParams(window.location.search);
+  expect([address.get("vista"), address.get("tipo"), address.get("cliente")]).toEqual([null, "decide", client.id]);
+  expect(screen.getByRole("heading", { name: "Te toca decidir" })).toBeInTheDocument();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Quitar filtro" })); });
+  expect(load).toHaveBeenLastCalledWith({ view: "todo", type: null, client: null, search: "", cursor: null });
+});
+
+it("searches a moment after the last letter, says when there is nothing and goes back", async () => {
+  vi.useFakeTimers();
+  try {
+    await show();
+    load.mockResolvedValue({ ok: true, data: inboxOf([]) });
+    const box = screen.getByRole("textbox", { name: "Buscar en la bandeja" });
+    fireEvent.change(box, { target: { value: "so" } }); fireEvent.change(box, { target: { value: "sofia " } });
+    const before = load.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(load.mock.calls.slice(before).map(call => call[0].search)).toEqual(["sofia"]);
+    expect(screen.getByRole("heading", { name: "No encontramos eso aquí" })).toBeInTheDocument();
+    load.mockResolvedValue({ ok: true, data: inboxOf(three) });
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Borrar la búsqueda" })[0]); await vi.advanceTimersByTimeAsync(400); });
+    expect(box).toHaveValue("");
+    expect(load.mock.lastCall![0].search).toBe("");
+  } finally { vi.useRealTimers(); }
+});
+
+it("remembers that this person hides the column", async () => {
+  await show();
+  fireEvent.click(screen.getByRole("button", { name: "Ocultar vistas y clientes" }));
+  expect(screen.queryByRole("navigation", { name: "Vistas, tipos y clientes" })).toBeNull();
+  cleanup();
+  await show();
+  expect(screen.queryByRole("navigation", { name: "Vistas, tipos y clientes" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Mostrar vistas y clientes" }));
+  expect(screen.getByRole("navigation", { name: "Vistas, tipos y clientes" })).toBeInTheDocument();
 });
 
 it("on a phone shows the list first, opens one over it and comes back with the button of the browser", async () => {
@@ -84,7 +145,7 @@ it("answers with calm when there is nothing to do, and points to what waits for 
   await show();
   expect(screen.getByRole("heading", { name: "No te falta nada" })).toBeInTheDocument();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Ver lo que espera al cliente (2)" })); });
-  expect(load).toHaveBeenLastCalledWith({ view: "waiting", client: null, cursor: null });
+  expect(load).toHaveBeenLastCalledWith({ view: "waiting", type: null, client: null, search: "", cursor: null });
 });
 
 it("reads the following page without repeating what is already there", async () => {

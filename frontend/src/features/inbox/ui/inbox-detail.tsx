@@ -114,18 +114,18 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     </>;
   }
 
-  return <section aria-label={titleOf(item)} className="flex min-h-0 min-w-0 flex-1 flex-col">
-    <header className="flex items-start gap-2 border-b border-border px-4 py-3.5 sm:px-6">
+  return <section aria-label={titleOf(item)} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
+    <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-6">
       <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 lg:hidden" aria-label="Volver a la bandeja" onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
-      <div className="min-w-0 flex-1 max-lg:pt-1.5"><h2 ref={heading} tabIndex={-1} className="text-lg leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>
-        <p className="mt-0.5 text-sm break-words text-muted-foreground"><Link href={vacancyPipelineHref(vacancyId)} className="underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:pf-focus-outline">{item.vacancy.title}</Link>{item.client && ` · ${item.client.name}`}</p></div>
+      <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>
+        <p className="text-[13px] break-words text-muted-foreground"><Link href={vacancyPipelineHref(vacancyId)} className="underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:pf-focus-outline">{item.vacancy.title}</Link>{item.client && ` · ${item.client.name}`}</p></div>
       {!item.done && !solved && item.kind !== "waiting" && (item.snoozed_until
         ? <Button type="button" variant="outline" className="h-10 shrink-0" disabled={busy} aria-busy={busy} onClick={() => onBringBack(item)}>{busy ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Undo2 aria-hidden="true" data-icon="inline-start" />}Traer ahora</Button>
         : <SnoozeMenu busy={busy} onChoose={until => onSnooze(item, until)} />)}
     </header>
-    <div ref={body} className="flex min-h-0 flex-1 flex-col gap-6 px-4 py-5 sm:px-6 lg:overflow-y-auto">{content()}</div>
+    <div ref={body} className="min-h-0 flex-1 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6">{content()}</div></div>
     {/* A reply is written here; the place exists before the conversation that fills it. */}
-    <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0", solved && "hidden")} />
+    <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-3xl", solved && "hidden")} />
     {solved && <SolvedFoot said={single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
     {decides && board && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
       <Button id={`candidate-disposition-${single.candidate.participation_id}`} type="button" variant="outline" className="h-10 border-status-danger/30 text-status-danger hover:text-status-danger" disabled={lockedFor(single.candidate.participation_id)} onClick={() => state.requestDisposition(single.candidate.participation_id, "discard")}><UserRoundX aria-hidden="true" data-icon="inline-start" />Descartar</Button>

@@ -1,11 +1,11 @@
 import "server-only";
 import { call, invalid, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
-import { countSchema, inboxItemSchema, inboxSchema, VIEWS, type Asked, type Inbox } from "./model";
+import { countSchema, inboxItemSchema, inboxSchema, MAX_SEARCH, TYPES, VIEWS, type Asked, type Inbox } from "./model";
 
-export const getInbox = async (token: string, { view, client, cursor }: Asked): Promise<Result<Inbox>> => {
-  if (!VIEWS.includes(view)) return invalid;
-  const query = new URLSearchParams({ view, ...(client ? { client_id: client } : {}), ...(cursor ? { cursor } : {}) });
+export const getInbox = async (token: string, { view, type, client, search, cursor }: Asked): Promise<Result<Inbox>> => {
+  if (!VIEWS.includes(view) || (type && !TYPES.includes(type))) return invalid;
+  const query = new URLSearchParams({ view, ...(type ? { type } : {}), ...(search.trim() ? { q: search.trim().slice(0, MAX_SEARCH) } : {}), ...(client ? { client_id: client } : {}), ...(cursor ? { cursor } : {}) });
   return call(token, `inbox?${query}`, client ? [client] : [], inboxSchema);
 };
 
