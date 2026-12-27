@@ -7,10 +7,10 @@ Nothing is published until the user has seen it in the local demo.
 
 - S1. In the application wizard, step «Datos», the candidate finds «¿Cuánto esperas ganar?», marked «Opcional». It is prefilled from the
   profile (`expected_salary` + `salary_currency` + `expected_salary_period` + `expected_salary_basis`) and may be changed or removed for
-  this vacancy only. The profile is never written from here. No prefill when the profile amount is empty or 0, or its currency is not MXN or USD.
+  this vacancy only. What they decide wins: a removed amount never comes back from the profile, nor one they did not see. The profile is never written from here. No prefill when the profile amount is empty or 0, or its currency is not MXN or USD.
 - S2. The field has an amount in whole units (1 to 100,000,000), currency (MXN default, USD), period (monthly default, annual) and basis
-  (`net` «Neto (lo que recibes)», `gross` «Bruto (antes de impuestos)»). An empty amount means «not shared» and nothing else is required. With an amount,
-  the basis is required: «Elige si es neto o bruto.». A bad amount says «Escribe una cantidad entre 1 y 100,000,000, sin centavos.».
+  (`net` «Neto», `gross` «Bruto», explained under the field). An empty amount means «not shared» and nothing else is required. With an amount,
+  the basis is required: «Elige si es neto o bruto, o borra la cantidad.». A bad amount says «Escribe una cantidad entre 1 y 100,000,000, sin centavos.».
 - S3. The step says who receives it: «{empresa} la recibirá con tu postulación. Si prefieres no decirla, deja el campo vacío.». When the vacancy
   publishes its pay, the same place shows it («La vacante ofrece …»). Nothing compares both numbers for the candidate.
 - S4. The summary shows it in its own section «Expectativa salarial» with «Editar» («No la compartes» when empty), and the line about what the company receives
@@ -18,8 +18,8 @@ Nothing is published until the user has seen it in the local demo.
 - S5. It is stored with the application and never changes when the profile changes. A process that carries its candidates into a replacement carries it.
 - S6. The recruiter sees it in the candidate's sheet of the board, «Expectativa salarial», e.g. «$32,000 MXN al mes · Neto». Whoever applied without it: «No la compartió».
   A candidate added by hand has no such row. The card of the board does not change.
-- S7. Sending to a client: with «Sueldo que espera» on, the monthly amount comes written from the application (annual / 12, rounded to units; the currency of the
-  application), and the recruiter may change or clear it. The switch stays off by default and the written permission is still required.
+- S7. Sending to a client: with «Sueldo que espera» on, the monthly amount comes written from the application (annual / 12, rounded to units; each person in the currency of
+  their own application), and the recruiter may change or clear it. The switch stays off by default and the written permission is still required.
 - S8. The profile gains «¿Neto o bruto?» for the expected salary (optional). The current salary is never shared with anybody.
 - S9. The texts stay true: the profile says that the expected salary is only seen by the candidate until they decide to include it when applying.
 - S10. It never reaches: the talent base, stakeholders (internal areas), metrics, exports, notifications, emails, or the audit log (amounts are not logged).

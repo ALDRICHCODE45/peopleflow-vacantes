@@ -33,10 +33,10 @@ it.each([
   expect(screen.getByRole("tab", { name: "Resumen" })).toHaveAttribute("aria-selected", "true");
   expect(await screen.findByRole("region", { name: "Perfil" })).toBeVisible();
 });
-function SheetHarness() {
+function SheetHarness({ manual = false }: { manual?: boolean } = {}) {
   const [open, setOpen] = useState(true);
   const board = boardFixture();
-  return open ? <CandidateSheet vacancyId={vacancyId} vacancyTitle="Software Developer" item={board.participations[0]} board={board} onClose={() => setOpen(false)} /> : null;
+  return open ? <CandidateSheet vacancyId={vacancyId} vacancyTitle="Software Developer" item={manual ? { ...board.participations[0], source: "manual" } : board.participations[0]} board={board} onClose={() => setOpen(false)} /> : null;
 }
 it.each(["0", "1", "2.5", null])("profile shows exact years %s and honest missing data", async years => {
   const detail = detailFixture();
@@ -137,4 +137,25 @@ it("the summary links to this candidate's documents in the vacancy Documentos ta
   render(<SheetHarness />);
   const link = await screen.findByRole("link", { name: "Documentos" });
   expect(link).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/documentos?candidato=person`);
+});
+
+it.each([
+  [{ amount: 32000, currency: "MXN", period: "monthly", basis: "net" } as const, "$32,000 MXN al mes · Neto"],
+  [null, "No la compartió"],
+])("says what they expect to earn: %j", async (expected_salary, text) => {
+  vi.mocked(loadParticipationAction).mockResolvedValue({ ok: true, data: { ...detailFixture(), expected_salary } });
+  render(<SheetHarness />);
+  expect(within(await screen.findByRole("region", { name: "Expectativa salarial" })).getByText(text)).toBeVisible();
+});
+it("says nothing about the pay of whoever the company added, nor of an older API", async () => {
+  const detail = detailFixture();
+  vi.mocked(loadParticipationAction).mockResolvedValue({ ok: true, data: detail });
+  render(<SheetHarness />);
+  await screen.findByRole("region", { name: "Perfil" });
+  expect(screen.queryByRole("region", { name: "Expectativa salarial" })).toBeNull();
+  cleanup();
+  vi.mocked(loadParticipationAction).mockResolvedValue({ ok: true, data: { ...detail, source: "manual", expected_salary: null, candidate: { ...detail.candidate, kind: "manual" } } });
+  render(<SheetHarness manual />);
+  await screen.findByRole("region", { name: "Perfil" });
+  expect(screen.queryByRole("region", { name: "Expectativa salarial" })).toBeNull();
 });

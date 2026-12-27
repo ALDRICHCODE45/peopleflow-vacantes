@@ -21,6 +21,7 @@ const editable = {
   expected_salary: fields.expectedSalary.optional(),
   salary_currency: fields.salaryCurrency,
   expected_salary_period: fields.expectedSalaryPeriod.optional(),
+  expected_salary_basis: fields.expectedSalaryBasis.optional(),
 };
 export const profileReadSchema = z.object({
   ...editable,

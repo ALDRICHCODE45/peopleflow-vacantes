@@ -33,6 +33,7 @@ type UpsertMyProfileDto struct {
 	ExpectedSalary       *int
 	SalaryCurrency       *string
 	ExpectedSalaryPeriod *string // validated by valueobjects.ParseSalaryPeriod
+	ExpectedSalaryBasis  *string // validated by valueobjects.ParseSalaryBasis
 }
 
 // LanguageDto is a single language entry on PUT /me/profile/languages. The

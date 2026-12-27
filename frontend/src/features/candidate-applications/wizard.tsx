@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, FileText, Info, ListChecks, Lock, Mail, Pencil, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CircleAlert, CircleCheck, FileText, Info, ListChecks, Lock, Mail, Pencil, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
 import { failureCopy as cvFailureCopy, failureStatus as cvFailureStatus } from "@/features/candidate-cvs/feedback";
 import { loadMeAction } from "@/features/identity/actions";
@@ -40,6 +40,8 @@ import { candidateAuthHref } from "@/features/identity/return-to";
 
 import { useCountryGate } from "./country-gate";
 import { cn } from "@/lib/utils";
+import { EMPTY_SALARY, formatExpectedSalary, readSalary, salaryFromProfile, type SalaryDraft, type SalaryErrors } from "@/lib/expected-salary";
+import { SalaryField } from "./salary-field";
 
 type Job = ApplicationJob;
 type Step = "Datos" | "CV" | "Preguntas" | "Resumen";
@@ -98,6 +100,9 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   const [sent, setSent] = useState<Submitted>();
   // Set by «Editar» on the summary: Continuar on the edited step returns straight to the summary.
   const [editing, setEditing] = useState(false);
+  // Null until the candidate decides something about it: what they remove must not come back from the profile.
+  const [decidedSalary, setDecidedSalary] = useState<SalaryDraft | null>(null);
+  const [salaryErrors, setSalaryErrors] = useState<SalaryErrors>({});
   const key = useRef<string | null>(null);
   const snapshot = useRef<ApplicationBody | null>(null);
   const locked = useRef(false);
@@ -152,16 +157,20 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     const sameQuestions = progress.revision === screening.questionnaire_revision;
     if (cvKept) setSelected(progress.cvId);
     if (sameQuestions) setAnswers(progress.answers);
+    // Past the first step without it: a page older than this field. They never saw it, so nothing is shared for them.
+    if (progress.salary || progress.step !== "Datos") setDecidedSalary(progress.salary ?? EMPTY_SALARY);
     if (progress.cvId && !cvKept) { setCvError("Ese CV ya no está en tu biblioteca. Elige otro."); go("CV"); }
     else if (!sameQuestions && screening.questions.length && (progress.step === "Preguntas" || progress.step === "Resumen")) { setNotice("Las preguntas cambiaron. Revisa tus respuestas."); go("Preguntas"); }
     else { setRestored(true); go(progress.step === "Preguntas" && !screening.questions.length ? "Resumen" : progress.step); }
   }, [candidate, screening, library, job.id]);
   useEffect(() => {
     if (sent || existing.application) { clearApplicationProgress(); return; }
-    if (!candidate || !screening || (!selected && !Object.keys(answers).length)) return;
-    saveApplicationProgress({ userId: candidate.id, jobId: job.id, revision: screening.questionnaire_revision, step, cvId: selected, answers });
-  }, [candidate, screening, selected, answers, step, sent, existing.application, job.id]);
+    if (!candidate || !screening || (!selected && !Object.keys(answers).length && !decidedSalary)) return;
+    saveApplicationProgress({ userId: candidate.id, jobId: job.id, revision: screening.questionnaire_revision, step, cvId: selected, answers, ...(decidedSalary ? { salary: decidedSalary } : {}) });
+  }, [candidate, screening, selected, answers, step, sent, existing.application, job.id, decidedSalary]);
   const countryGate = useCountryGate(job, !!candidate, failure);
+  const salary = decidedSalary ?? salaryFromProfile(countryGate.profile);
+  const expectedSalary = readSalary(salary).value;
   const steps: Step[] = screening?.questions.length === 0 ? ["Datos", "CV", "Resumen"] : ["Datos", "CV", "Preguntas", "Resumen"];
   const copy = failure ? failureCopy(failure) : undefined;
   const notAccepting = failure?.reason === "vacancy_not_accepting_applications";
@@ -216,7 +225,13 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   }
   function next() {
     const advance = (target: Step) => { if (editing || target === "Resumen") { setEditing(false); go("Resumen"); } else go(target); };
-    if (step === "Datos") { advance("CV"); return; }
+    if (step === "Datos") {
+      const { errors: invalid } = readSalary(salary);
+      setSalaryErrors(invalid);
+      if (invalid.amount || invalid.basis) { root.current?.querySelector<HTMLElement>(invalid.amount ? "#salary-amount" : "#salary-basis button")?.focus(); return; }
+      // Going on is the decision: a profile that loads later cannot add an amount they did not see.
+      setDecidedSalary(salary); advance("CV"); return;
+    }
     if (step === "CV") {
       if (!library?.items.some(cv => cv.id === selected)) { setCvError("Elige un CV para continuar."); root.current?.querySelector<HTMLElement>('[data-slot="choice-list"] [role="radio"], #apply-cv-upload')?.focus(); return; }
       setCvError(undefined); advance(screening?.questions.length ? "Preguntas" : "Resumen"); return;
@@ -237,7 +252,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   async function submit() {
     if (locked.current || notAccepting || !screening || !selected || (!isUncertain && countryGate.blocked)) return;
     locked.current = true; setPending(true);
-    const body: ApplicationBody = isUncertain && snapshot.current ? snapshot.current : { cv_id: selected, questionnaire_revision: screening.questionnaire_revision, answers: screening.questions.map(question => question.type === "open" ? { question_id: question.id, text: (answers[question.id] ?? "").trim() } : { question_id: question.id, option_id: answers[question.id] ?? "" }), ...(channel ? { channel } : {}) };
+    const body: ApplicationBody = isUncertain && snapshot.current ? snapshot.current : { cv_id: selected, questionnaire_revision: screening.questionnaire_revision, answers: screening.questions.map(question => question.type === "open" ? { question_id: question.id, text: (answers[question.id] ?? "").trim() } : { question_id: question.id, option_id: answers[question.id] ?? "" }), ...(channel ? { channel } : {}), ...(expectedSalary ? { expected_salary: expectedSalary } : {}) };
     key.current ??= crypto.randomUUID(); snapshot.current = body; setFailure(undefined); setNotice(undefined);
     try {
       const result = await submitApplicationAction(job.id, key.current, body).catch(() => noResponse);
@@ -307,7 +322,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   const questions = screening.questions;
   const answered = questions.filter(question => (answers[question.id] ?? "").trim() !== "").length;
   const openErrors = questions.filter(question => errors[question.id]);
-  const stepError = step === "Preguntas" && openErrors.length ? `${openErrors.length} por ${openErrors.every(question => errors[question.id] === answerMessages.required) ? "responder" : "corregir"}` : step === "Datos" && countryGate.blocked ? "Falta tu país" : undefined;
+  const stepError = step === "Preguntas" && openErrors.length ? `${openErrors.length} por ${openErrors.every(question => errors[question.id] === answerMessages.required) ? "responder" : "corregir"}` : step === "Datos" && (salaryErrors.amount || salaryErrors.basis) ? "Revisa la expectativa" : step === "Datos" && countryGate.blocked ? "Falta tu país" : undefined;
   const stepItems: StepItem[] = steps.map((name, index) => index < position
     ? { name, state: "done", status: "Listo", onSelect: busy || isUncertain ? undefined : () => go(name) }
     : index === position ? { name, state: stepError ? "error" : "current", status: stepError ?? "En curso" }
@@ -341,10 +356,13 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
         {countryGate.notice}
         {restored && !notice && <ActionStatus id="application-restored" tone="info" text="Recuperamos el avance de tu postulación. Revísalo antes de enviar." />}
         {notice && <ActionStatus id="application-notice" tone="warning" text={notice} />}
-        {step === "Datos" && <dl className="grid gap-4 sm:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound aria-hidden="true" className="size-4" />Nombre completo</dt><dd className="font-medium break-words">{candidate.full_name}</dd></div>
-          <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Mail aria-hidden="true" className="size-4" />Correo electrónico</dt><dd className="font-medium [overflow-wrap:anywhere]">{candidate.email}</dd></div>
-        </dl>}
+        {step === "Datos" && <>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound aria-hidden="true" className="size-4" />Nombre completo</dt><dd className="font-medium break-words">{candidate.full_name}</dd></div>
+            <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Mail aria-hidden="true" className="size-4" />Correo electrónico</dt><dd className="font-medium [overflow-wrap:anywhere]">{candidate.email}</dd></div>
+          </dl>
+          <SalaryField job={job} value={salary} errors={salaryErrors} onChange={value => { setDecidedSalary(value); setSalaryErrors({}); }} />
+        </>}
         {step === "CV" && <CvPicker library={library} selected={selected} onSelect={value => { setSelected(value); setCvError(undefined); }} onLibrary={setLibrary} error={cvError} onBusy={setUploading} onWrongRole={setLibraryError} />}
         {step === "Preguntas" && <FieldGroup>{questions.map(question => <Field key={question.id} data-question-id={question.id} data-invalid={!!errors[question.id]}>
           {question.type === "open" ? <>
@@ -360,6 +378,9 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
         </Field>)}</FieldGroup>}
         {step === "Resumen" && <div className="flex flex-col gap-4">
           {reviewSection("review-datos", UserRound, "Tus datos", edit("Datos", "tus datos"), <p className="break-words"><span className="font-medium">{candidate.full_name}</span> · <span className="text-muted-foreground [overflow-wrap:anywhere]">{candidate.email}</span></p>)}
+          {reviewSection("review-salary", Banknote, "Expectativa salarial", edit("Datos", "la expectativa salarial"), expectedSalary
+            ? <p className="font-medium tabular-nums">{formatExpectedSalary(expectedSalary)}</p>
+            : <p className="text-muted-foreground">No la compartes</p>)}
           {reviewSection("review-cv", FileText, "CV", edit("CV", "el CV"), cv && <div className="flex min-w-0 items-center gap-3"><FileTile cv={cv} size="detail" /><span className="flex min-w-0 flex-col"><span className="font-medium break-words">{cv.name}</span><span className="text-xs text-muted-foreground tabular-nums">{formatWord(cv)} · {formatSize(cv.size)} · Subido el {SHORT_DATE.format(new Date(cv.uploaded_at))}</span></span></div>)}
           {questions.length > 0 && reviewSection("review-preguntas", ListChecks, "Preguntas", edit("Preguntas", "las respuestas"), <dl className="flex flex-col gap-3">
             {questions.map(question => <div key={question.id} className="flex min-w-0 flex-col gap-0.5"><dt className="text-xs text-muted-foreground">{question.prompt}</dt><dd className="whitespace-pre-wrap break-words">{question.type === "open" ? answers[question.id]?.trim() : question.options.find(option => option.id === answers[question.id])?.label}</dd></div>)}
@@ -370,7 +391,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
       <CardFooter className="flex-col flex-wrap items-stretch gap-3 border-t sm:flex-row sm:items-start sm:[&>[data-pf-action-bar]]:min-w-0 sm:[&>[data-pf-action-bar]]:w-auto sm:[&>[data-pf-action-bar]]:flex-1 [&_[data-pf-action-bar-actions]]:min-w-0 [&_[data-pf-action-bar-actions]]:shrink [&_[data-pf-action-bar-actions]]:max-sm:flex-1 [&_[data-pf-action-bar-actions]]:max-sm:flex-col">
         {step === "Resumen" && <p role="group" aria-label="Destino de la postulación" className="flex w-full min-w-0 items-start gap-2 text-sm text-muted-foreground sm:basis-full">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0 break-words">Al enviar, <span className="font-medium text-foreground">{job.company.name}</span> recibirá tu postulación a <span className="font-medium text-foreground">{job.title}</span>: tus datos, el CV que elegiste y tus respuestas. Tu CV se guarda como copia en esta postulación.</span>
+          <span className="min-w-0 break-words">Al enviar, <span className="font-medium text-foreground">{job.company.name}</span> recibirá tu postulación a <span className="font-medium text-foreground">{job.title}</span>: tus datos, el CV que elegiste{expectedSalary ? ", tu expectativa salarial" : ""} y tus respuestas. Tu CV se guarda como copia en esta postulación.</span>
         </p>}
         {step !== "Datos" && !isUncertain && <Button variant="outline" disabled={busy} className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => go(steps[position - 1])}><ArrowLeft aria-hidden="true" data-icon="inline-start" />Atrás</Button>}
         {step === "Resumen" || copy ? <ActionBar status={copy ? <ActionStatus id="application-status" tone={failure?.reason === "questionnaire_changed" ? "warning" : "error"} text={copy.title} /> : null}>{forwardAction}</ActionBar> : <div className="flex w-full justify-end sm:ml-auto sm:w-auto">{forwardAction}</div>}

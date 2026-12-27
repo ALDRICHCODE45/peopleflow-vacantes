@@ -86,7 +86,7 @@ function editorBaseline(profile: ProfileRead | null, languages: ProfileLanguages
     currentCompany: null, yearsOfExperience: null, summary: null,
     location: null, seniority: null, education: [], skills: [],
     currentSalaryGross: null, currentSalaryNet: null, expectedSalary: null,
-    salaryCurrency: "MXN", expectedSalaryPeriod: null, languages: languages.languages,
+    salaryCurrency: "MXN", expectedSalaryPeriod: null, expectedSalaryBasis: null, languages: languages.languages,
     createdAt: null, updatedAt: null,
   };
 }
@@ -239,7 +239,7 @@ function ProfileEditor({ identity, initial, initiallyNew }: { identity: Candidat
           className={cn("min-w-0 rounded-b-[min(var(--radius-4xl),24px)] px-4 pt-1 pb-5 transition-colors duration-150 motion-reduce:transition-none sm:px-7 sm:pt-5 sm:pb-7", editing && styles.editing)}>
           <h3 className="sr-only">{title}</h3>
           <div className="mb-3 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 sm:mb-4">
-            {audience === "private" && <p className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground"><Lock aria-hidden="true" className="size-3.5" />Solo tú ves esta pestaña</p>}
+            {audience === "private" && <p className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground"><Lock aria-hidden="true" className="size-3.5" />Solo tú ves esta pestaña{tab === "compensation" && ". Al postularte decides si incluyes lo que esperas ganar."}</p>}
             {audience === "mixed" && <p className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground"><Lock aria-hidden="true" className="size-3.5" /><span>Los datos con candado solo los ves tú; la empresa no los recibe</span></p>}
             <span aria-hidden="true" className="flex-1 max-sm:hidden" />
             <div className="flex flex-wrap gap-2 max-sm:w-full">

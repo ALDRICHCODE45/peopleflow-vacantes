@@ -31,12 +31,13 @@ export const PROFILE_VISIBILITY = {
   currentSalaryNet: "private",
   expectedSalary: "private",
   expectedSalaryPeriod: "private",
+  expectedSalaryBasis: "private",
   salaryCurrency: "private",
 } satisfies Record<string, Audience> as Record<VisibilityField, Audience>;
 export type VisibilityField =
   | "fullName" | "email" | "phone" | "location" | "professionalTitle" | "yearsOfExperience" | "seniority" | "educationLevel"
   | "skills" | "languages" | "linkedinUrl" | "portfolioUrl" | "currentCompany" | "summary" | "educationDetails"
-  | "currentSalaryGross" | "currentSalaryNet" | "expectedSalary" | "expectedSalaryPeriod" | "salaryCurrency";
+  | "currentSalaryGross" | "currentSalaryNet" | "expectedSalary" | "expectedSalaryPeriod" | "expectedSalaryBasis" | "salaryCurrency";
 
 export const visibleToCompany = (field: VisibilityField): boolean => PROFILE_VISIBILITY[field] === "company";
 
@@ -46,7 +47,7 @@ export const SECTION_FACTS: Readonly<Record<ProfileCategory, readonly Visibility
   education: ["educationLevel", "educationDetails", "skills"],
   languages: ["languages"],
   personal: ["phone", "location", "email", "linkedinUrl", "portfolioUrl"],
-  compensation: ["currentSalaryGross", "currentSalaryNet", "expectedSalary", "expectedSalaryPeriod", "salaryCurrency"],
+  compensation: ["currentSalaryGross", "currentSalaryNet", "expectedSalary", "expectedSalaryPeriod", "expectedSalaryBasis", "salaryCurrency"],
 };
 export function sectionVisibility(section: ProfileCategory): Audience | "mixed" {
   const audiences = new Set(SECTION_FACTS[section].map(field => PROFILE_VISIBILITY[field]));
@@ -70,11 +71,12 @@ const COPY: Readonly<Record<VisibilityField, { company: string; private: string 
   currentCompany: { company: "empresa actual", private: "empresa actual" },
   summary: { company: "resumen profesional", private: "resumen profesional" },
   educationDetails: { company: "detalles de tus estudios", private: "los detalles de tus estudios" },
-  currentSalaryGross: { company: "compensación", private: "tu compensación" },
-  currentSalaryNet: { company: "compensación", private: "tu compensación" },
-  expectedSalary: { company: "compensación", private: "tu compensación" },
-  expectedSalaryPeriod: { company: "compensación", private: "tu compensación" },
-  salaryCurrency: { company: "compensación", private: "tu compensación" },
+  currentSalaryGross: { company: "compensación", private: "tu salario actual" },
+  currentSalaryNet: { company: "compensación", private: "tu salario actual" },
+  expectedSalary: { company: "compensación", private: "lo que esperas ganar, salvo que lo incluyas al postularte" },
+  expectedSalaryPeriod: { company: "compensación", private: "lo que esperas ganar, salvo que lo incluyas al postularte" },
+  expectedSalaryBasis: { company: "compensación", private: "lo que esperas ganar, salvo que lo incluyas al postularte" },
+  salaryCurrency: { company: "compensación", private: "tu salario actual" },
 };
 /** «a, b y c»; «e» before a word that sounds like «i» («habilidades e idiomas»). */
 function list(items: readonly string[]): string {

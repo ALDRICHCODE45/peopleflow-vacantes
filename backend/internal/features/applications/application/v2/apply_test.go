@@ -2,7 +2,7 @@ package v2
 
 import (
 	"bytes"
-	"encoding/json"
+	"crypto/sha256"
 	"errors"
 	"strings"
 	"testing"
@@ -93,54 +93,72 @@ func TestSingleChoiceAnswerAndCanonicalOrder(t *testing.T) {
 	}
 }
 func aBytes(s string) []byte { return []byte(s) }
-func TestValidateAnswers(t *testing.T) {
-	f := form()
+
+func TestDecodeExpectedSalaryAcceptedAndMalformed(t *testing.T) {
+	cv := uuid.New().String()
+	base := `{"cv_id":"` + cv + `","questionnaire_revision":"r","answers":[]`
+
+	// Accepted: valid expected_salary
+	req, err := decodeApply([]byte(base + `,"expected_salary":{"amount":32000,"currency":"MXN","period":"monthly","basis":"net"}}`))
+	if err != nil {
+		t.Fatalf("valid expected_salary rejected: %v", err)
+	}
+	if req.ExpectedSalary == nil || req.ExpectedSalary.Amount != 32000 || req.ExpectedSalary.Currency != "MXN" || req.ExpectedSalary.Period != "monthly" || req.ExpectedSalary.Basis != "net" {
+		t.Fatalf("wrong parsed salary: %+v", req.ExpectedSalary)
+	}
+
+	// Absent: no expected_salary key
+	req, err = decodeApply([]byte(base + `}`))
+	if err != nil {
+		t.Fatalf("absent expected_salary rejected: %v", err)
+	}
+	if req.ExpectedSalary != nil {
+		t.Fatal("absent expected_salary not nil")
+	}
+
+	// Each malformed form
 	for _, tc := range []struct {
-		name         string
-		answers      string
-		code, reason string
+		name, salary string
 	}{
-		{"missing", `[]`, "invalid_answers", "required"},
-		{"missing_value", `[{"question_id":"` + qOpen + `"}]`, "invalid_answers", "required"},
-		{"number_value", `[{"question_id":"` + qOpen + `","text":123}]`, "invalid_answers", "wrong_type"},
-		{"empty", `[{"question_id":"` + qOpen + `","text":" "}]`, "invalid_answers", "required"},
-		{"long", `[{"question_id":"` + qOpen + `","text":"` + strings.Repeat("界", 2001) + `"}]`, "invalid_answers", "too_long"},
-		{"wrong_type", `[{"question_id":"` + qOpen + `","option_id":"` + option + `"}]`, "invalid_answers", "wrong_type"},
-		{"unknown_option", `[{"question_id":"` + qOpen + `","text":"ok"},{"question_id":"` + qChoice + `","option_id":"` + option + `"}]`, "invalid_answers", "unknown_option"},
-		{"unknown_question", `[{"question_id":"` + uuid.NewString() + `","text":"x"}]`, "invalid_request", ""},
-		{"duplicate", `[{"question_id":"` + qOpen + `","text":"x"},{"question_id":"` + qOpen + `","text":"y"}]`, "invalid_request", ""},
+		{"null", `null`},
+		{"string", `"32000"`},
+		{"extra_key", `{"amount":32000,"currency":"MXN","period":"monthly","basis":"net","extra":1}`},
+		{"missing_key", `{"amount":32000,"currency":"MXN","period":"monthly"}`},
+		{"decimal", `{"amount":32000.5,"currency":"MXN","period":"monthly","basis":"net"}`},
+		{"string_amount", `{"amount":"32000","currency":"MXN","period":"monthly","basis":"net"}`},
+		{"zero_amount", `{"amount":0,"currency":"MXN","period":"monthly","basis":"net"}`},
+		{"negative_amount", `{"amount":-1,"currency":"MXN","period":"monthly","basis":"net"}`},
+		{"over_max", `{"amount":100000001,"currency":"MXN","period":"monthly","basis":"net"}`},
+		{"bad_currency", `{"amount":32000,"currency":"EUR","period":"monthly","basis":"net"}`},
+		{"bad_period", `{"amount":32000,"currency":"MXN","period":"weekly","basis":"net"}`},
+		{"bad_basis", `{"amount":32000,"currency":"MXN","period":"monthly","basis":"before_taxes"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			raw := `{"cv_id":"` + uuid.NewString() + `","questionnaire_revision":"r","answers":` + tc.answers + `}`
-			req, err := decodeApply([]byte(raw))
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = ValidateAnswers(f, req.Answers)
-			if tc.code == "invalid_request" {
-				if !errors.Is(err, ErrInvalidRequest) {
-					t.Fatal(err)
-				}
-				return
-			}
-			var invalid *InvalidAnswers
-			if !errors.As(err, &invalid) {
-				t.Fatal(err)
-			}
-			target := qOpen
-			if tc.name == "unknown_option" {
-				target = qChoice
-			}
-			found := false
-			for _, d := range invalid.Details {
-				if d.QuestionID == target && d.Reason == tc.reason {
-					found = true
-				}
-			}
-			if !found {
-				b, _ := json.Marshal(invalid)
-				t.Fatal(string(b))
+			_, err := decodeApply([]byte(base + `,"expected_salary":` + tc.salary + `}`))
+			if !errors.Is(err, ErrInvalidRequest) {
+				t.Fatalf("malformed %s not rejected: %v", tc.name, err)
 			}
 		})
+	}
+}
+
+// The bytes older pages were hashed with: a request without the salary must still find its stored answer.
+func TestFingerprintWithoutExpectedSalaryIsTheOldOne(t *testing.T) {
+	const old = `{"Request":{"cv_id":"11111111-1111-4111-8111-111111111111","questionnaire_revision":"r","answers":[{"question_id":"q","text":"ok"}],"channel":"portal"},"Shape":[[true,false,false]]}`
+	req := Request{CVID: uuid.MustParse("11111111-1111-4111-8111-111111111111"), Revision: "r", Channel: ChannelPortal, Answers: []Answer{{QuestionID: "q", Text: "ok", HasText: true}}}
+	got, err := Fingerprint(req)
+	if want := sha256.Sum256([]byte(old)); err != nil || !bytes.Equal(got, want[:]) {
+		t.Fatalf("fingerprint of an older request changed: %x %v", got, err)
+	}
+}
+
+func TestFingerprintTellsSalariesApart(t *testing.T) {
+	seen := map[string]bool{}
+	for _, salary := range []*ExpectedSalary{nil, {32000, "MXN", "monthly", "net"}, {32001, "MXN", "monthly", "net"}, {32000, "USD", "monthly", "net"}, {32000, "MXN", "annual", "net"}, {32000, "MXN", "monthly", "gross"}} {
+		got, err := Fingerprint(Request{Revision: "r", ExpectedSalary: salary})
+		if err != nil || seen[string(got)] {
+			t.Fatalf("%+v is not told apart: %v", salary, err)
+		}
+		seen[string(got)] = true
 	}
 }

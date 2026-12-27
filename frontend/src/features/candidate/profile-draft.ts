@@ -1,4 +1,5 @@
 import { withHttps } from "@/lib/links";
+import { SALARY_BASES, type SalaryBasis } from "@/lib/expected-salary";
 import { SALARY_PERIODS, candidateProfileSchema } from "./model";
 import { phoneToDraft, phoneValue, phoneError } from "@/lib/phone";
 import { locationReadToValue, locationValueToWrite, locationWriteSchema, type LocationValue, type LocationWrite } from "@/features/geo/model";
@@ -27,7 +28,8 @@ export interface CandidateProfileDraft {
   yearsOfExperience: string; summary: string; location: LocationValue;
   seniority: "" | NonNullable<CandidateProfile["seniority"]>; education: readonly EducationDraft[]; skills: string;
   currentSalaryGross: string; currentSalaryNet: string; expectedSalary: string; salaryCurrency: string;
-  expectedSalaryPeriod: "" | SalaryPeriod; languages: readonly CandidateLanguageDraft[];
+  expectedSalaryPeriod: "" | SalaryPeriod; expectedSalaryBasis: "" | SalaryBasis;
+  languages: readonly CandidateLanguageDraft[];
 }
 /** One failing draft field, addressed by a stable path such as `languages.0.name`. */
 export interface ProfileDraftIssue { path: string; message: string }
@@ -37,7 +39,7 @@ export type ProfileDraftParseResult =
   | { ok: false; issues: readonly ProfileDraftIssue[] };
 
 /** Canonical report order, mirroring the `candidateProfileSchema` shape order. */
-const FIELD_ORDER = ["phone", "linkedinUrl", "portfolioUrl", "professionalTitle", "currentCompany", "yearsOfExperience", "summary", "location", "seniority", "education", "skills", "currentSalaryGross", "currentSalaryNet", "expectedSalary", "salaryCurrency", "expectedSalaryPeriod", "languages"] as const;
+const FIELD_ORDER = ["phone", "linkedinUrl", "portfolioUrl", "professionalTitle", "currentCompany", "yearsOfExperience", "summary", "location", "seniority", "education", "skills", "currentSalaryGross", "currentSalaryNet", "expectedSalary", "salaryCurrency", "expectedSalaryPeriod", "expectedSalaryBasis", "languages"] as const;
 /** Spanish noun phrase and integer verb per field, composed into messages. */
 const FIELDS: Readonly<Record<string, { of: string; verb?: string }>> = {
   phone: { of: "el teléfono" },
@@ -69,6 +71,7 @@ export function profileToDraft(profile: ProfileBaseline): CandidateProfileDraft 
     currentSalaryGross: integer(profile.currentSalaryGross), currentSalaryNet: integer(profile.currentSalaryNet),
     expectedSalary: integer(profile.expectedSalary), salaryCurrency: profile.salaryCurrency,
     expectedSalaryPeriod: profile.expectedSalaryPeriod ?? "",
+    expectedSalaryBasis: profile.expectedSalaryBasis ?? "",
     languages: profile.languages.map(({ code, level }) => ({ code, level })),
   };
 }
@@ -147,6 +150,7 @@ function schemaIssue(issue: SchemaIssue): ProfileDraftIssue {
   if (root === "seniority") return { path: root, message: "Selecciona un nivel de experiencia válido." };
   if (root === "yearsOfExperience") return { path: root, message: "Usa un número de 0 a 60 con hasta un decimal, por ejemplo 1.5." };
   if (root === "expectedSalaryPeriod") return { path: root, message: "Selecciona una opción válida para el periodo del salario esperado." };
+  if (root === "expectedSalaryBasis") return { path: root, message: "Selecciona una opción válida para neto o bruto." };
   if (field?.verb) {
     if (issue.code === "too_small" && issue.minimum === 0) return { path: root, message: `${capitalize(field.of)} no ${field.verb === "deben" ? "pueden" : "puede"} ser menor que 0.` };
     return issue.code === "too_small"
@@ -190,6 +194,7 @@ export function parseProfileDraft(draft: CandidateProfileDraft, baseline: Profil
     expectedSalary: optionalInteger(draft.expectedSalary, "expectedSalary", add),
     salaryCurrency: readCurrency(draft.salaryCurrency, add),
     expectedSalaryPeriod: optionalEnum(draft.expectedSalaryPeriod, SALARY_PERIODS, "expectedSalaryPeriod", add, enumMessages.expectedSalaryPeriod),
+    expectedSalaryBasis: optionalEnum(draft.expectedSalaryBasis, SALARY_BASES, "expectedSalaryBasis", add, "Selecciona una opción válida para neto o bruto."),
     languages: readLanguages(draft.languages, add),
     createdAt: baseline.createdAt,
     updatedAt: baseline.updatedAt,

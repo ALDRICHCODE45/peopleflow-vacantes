@@ -246,7 +246,7 @@ alone cannot address organic applicants, who have no company candidate, hence th
   (`reason: not_in_chain`, which also covers other companies; no leak).
 - **Template copy.** The new participation copies the template's identity, `source`, CV references
   (`cv_version_id` / `company_candidate_cv_id` / `corrected_company_cv_id`), `profile_snapshot`,
-  `questions_snapshot`, `answers_snapshot` and `origin_channel`, so no file is duplicated (the CV storage key is unique).
+  `questions_snapshot`, `answers_snapshot`, `origin_channel` and the expected salary given when applying, so no file is duplicated (the CV storage key is unique).
   `added_by` is the caller for `source = manual` and stays NULL for `source = organic` (constraint `00038:13-16`);
   `created_at` = `started_at`; `version = 1`; `carried_from_participation_id` = the template. It is **never discarded
   and never has a stage history from the source**: one `intake` history row (`actor_kind = recruiter`, shape allowed by
@@ -436,7 +436,7 @@ audit events commit or roll back together (fail-closed audit, as `Append` does t
 - **Stage.** `stage_id` must be a stage of the **source** process (the one the start runs from): built-ins by their source id, custom by their id. The same mapping as the
   clone gives the replacement's stage; `stage_map` and `carried[].stage_id` are consistent. The replacement's own built-in ids are not accepted (`stage_not_found`).
 - **Copy.** `INSERT … SELECT` from the template: identity, `source`, `cv_version_id` / `company_candidate_cv_id` / `corrected_company_cv_id`, `profile_snapshot`,
-  `questions_snapshot`, `answers_snapshot`, `origin_channel`. `added_by` = the caller for `source = manual`, NULL for `organic`; `created_at` = `started_at`; `version = 1`;
+  `questions_snapshot`, `answers_snapshot`, `origin_channel`, `expected_salary_*`. `added_by` = the caller for `source = manual`, NULL for `organic`; `created_at` = `started_at`; `version = 1`;
   never discarded, no substate, no checklist marks. One `intake` history row per carried participation (recruiter actor, `created_at` = `started_at`).
   The template is not touched and is not locked (a participation lock after the credit locks could deadlock with a late departure); every process of the chain but
   the source and the root is finished, and the two locked ones cannot change, so the only race is a late departure, which can only make a candidate eligible.

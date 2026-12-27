@@ -1,3 +1,4 @@
+import { SALARY_BASES } from "@/lib/expected-salary";
 import { z } from "zod";
 import { phoneSchema } from "@/lib/phone";
 import { locationReadSchema } from "@/features/geo/model";
@@ -73,6 +74,7 @@ export const educationSchema = z.object({
 });
 export type Education = z.infer<typeof educationSchema>;
 const salaryPeriodSchema = z.string().trim().toLowerCase().pipe(z.enum(SALARY_PERIODS));
+const salaryBasisSchema = z.string().trim().toLowerCase().pipe(z.enum(SALARY_BASES));
 
 /**
  * Strict identity of the signed-in candidate. Only the fields the prototype
@@ -145,6 +147,7 @@ export const candidateProfileSchema = z
     expectedSalary: optionalMoneySchema,
     salaryCurrency: z.string().trim().length(3),
     expectedSalaryPeriod: salaryPeriodSchema.nullable(),
+    expectedSalaryBasis: salaryBasisSchema.nullable(),
     languages: languagesSchema,
     createdAt: z.string().datetime({ offset: true }),
     updatedAt: z.string().datetime({ offset: true }),

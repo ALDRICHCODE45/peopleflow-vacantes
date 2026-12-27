@@ -8,6 +8,7 @@ import { locationReadToValue, type LocationValue } from "@/features/geo/model";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
 import { cn } from "@/lib/utils";
 import { CEFR_LEVEL_LABELS, SALARY_PERIOD_LABELS, SENIORITY_LABELS } from "../model";
+import { SALARY_BASIS_LABELS } from "@/lib/expected-salary";
 import type { CandidateProfileDraft, ProfileBaseline } from "../profile-draft";
 import type { ProfileCategory } from "../profile-form-fields";
 import { levelText, moneyText, phoneText, skillList, studyDetails, urlText, yearsText } from "./format";
@@ -116,6 +117,7 @@ export function TabRead({ tab, draft, baseline, email, onAdd }: { tab: ProfileCa
     <Fact tab={tab} field="currentSalaryNet" label="Salario neto actual" value={moneyText(draft.currentSalaryNet, draft.salaryCurrency)} />
     <Fact tab={tab} field="salaryCurrency" label="Moneda" value={draft.salaryCurrency.trim().toUpperCase()} />
     <Fact tab={tab} field="expectedSalary" label="Salario esperado" value={moneyText(draft.expectedSalary, draft.salaryCurrency)} />
-    <Fact tab={tab} field="expectedSalaryPeriod" label="Periodo del salario esperado" value={draft.expectedSalaryPeriod ? SALARY_PERIOD_LABELS[draft.expectedSalaryPeriod] : ""} className="min-[480px]:col-span-2" />
+    <Fact tab={tab} field="expectedSalaryPeriod" label="Periodo del salario esperado" value={draft.expectedSalaryPeriod ? SALARY_PERIOD_LABELS[draft.expectedSalaryPeriod] : ""} />
+    <Fact tab={tab} field="expectedSalaryBasis" label="¿Neto o bruto?" value={draft.expectedSalaryBasis ? SALARY_BASIS_LABELS[draft.expectedSalaryBasis] : ""} />
   </dl>;
 }

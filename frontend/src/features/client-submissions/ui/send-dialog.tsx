@@ -28,7 +28,8 @@ import type { Board, Participation } from "@/features/pipeline-movement/model";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
 import { loadContactsAction } from "@/features/clients/actions";
 import { loadPreviewAction, sendBatchAction } from "../actions";
-import { dueDate, effectiveTarget, newDraft, nextAfter, previewGroup, problems, REJECTED_TEXT, sendBody, stagePlan, suggestedMessage, today, type Draft, type Problem } from "../compose";
+import { formatExpectedSalary } from "@/lib/expected-salary";
+import { dueDate, effectiveTarget, newDraft, nextAfter, previewGroup, problems, REJECTED_TEXT, salaryCurrency, salaryText, sendBody, stagePlan, suggestedMessage, today, type Draft, type Problem } from "../compose";
 import type { Contact, Known, Overview } from "../model";
 import { ContactsField } from "./contacts-field";
 import { ClientPreview, type Shown } from "./preview";
@@ -170,7 +171,11 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
                 <Labelled id={`${base}-note-${item.id}`} label={`Tu nota sobre ${givenName(item.candidate.full_name)}`}><Textarea id={`${base}-note-${item.id}`} maxLength={2000} value={draft.notes[item.id] ?? ""} onChange={event => setFor("notes", item.id, event.target.value)} placeholder="Qué ha hecho que le sirva a este cliente" className="min-h-20 resize-none bg-card text-[15px] md:text-[15px]" /></Labelled>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Labelled id={`${base}-start-${item.id}`} label="Cuándo puede empezar" optional><Input id={`${base}-start-${item.id}`} className="h-10 bg-card" maxLength={60} autoComplete="off" value={draft.starts[item.id] ?? ""} onChange={event => setFor("starts", item.id, event.target.value)} placeholder="En 2 semanas" /></Labelled>
-                  {draft.share.salary && <Labelled id={`${base}-pay-${item.id}`} label="Espera ganar al mes (MXN)"><Input id={`${base}-pay-${item.id}`} className="h-10 bg-card tabular-nums" inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={Boolean(problem("salary", item.id))} value={draft.salaries[item.id] ?? ""} onChange={event => setFor("salaries", item.id, event.target.value)} placeholder="32,000" />{problem("salary", item.id) && <FieldError>{problem("salary", item.id)}</FieldError>}</Labelled>}
+                  {draft.share.salary && <Labelled id={`${base}-pay-${item.id}`} label={`Espera ganar al mes (${salaryCurrency(item)})`}>
+                    <Input id={`${base}-pay-${item.id}`} className="h-10 bg-card tabular-nums" inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={Boolean(problem("salary", item.id))} aria-describedby={item.expected_salary ? `${base}-said-${item.id}` : undefined} value={salaryText(draft, item)} onChange={event => setFor("salaries", item.id, event.target.value)} placeholder="32,000" />
+                    {item.expected_salary && <p id={`${base}-said-${item.id}`} className="text-xs text-muted-foreground">Lo indicó al postularse: {formatExpectedSalary(item.expected_salary)}</p>}
+                    {problem("salary", item.id) && <FieldError>{problem("salary", item.id)}</FieldError>}
+                  </Labelled>}
                 </div>
               </AccordionContent>
             </AccordionItem>)}

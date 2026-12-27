@@ -24,12 +24,12 @@ vi.mock("@/features/geo/optional-location-field", () => ({ OptionalLocationField
 const SOURCE = readFileSync(join(process.cwd(), "src/features/candidate", "profile-form-fields.tsx"), "utf8");
 const RAW_COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|color-mix)\(/u;
 /** The scalar draft fields in canonical group order; `languages` is the last draft field. */
-const SCALARS = ["professionalTitle", "currentCompany", "yearsOfExperience", "summary", "dial", "phone", "linkedinUrl", "portfolioUrl", "seniority", "skills", "currentSalaryGross", "currentSalaryNet", "expectedSalary", "salaryCurrency", "expectedSalaryPeriod"] as const;
+const SCALARS = ["professionalTitle", "currentCompany", "yearsOfExperience", "summary", "dial", "phone", "linkedinUrl", "portfolioUrl", "seniority", "skills", "currentSalaryGross", "currentSalaryNet", "expectedSalary", "salaryCurrency", "expectedSalaryPeriod", "expectedSalaryBasis"] as const;
 const LABELS: Readonly<Record<(typeof SCALARS)[number], string>> = {
   professionalTitle: "Título profesional", currentCompany: "Empresa actual o última", yearsOfExperience: "Años de experiencia", summary: "Resumen profesional",
   dial: "Lada de país", phone: "Teléfono", linkedinUrl: "Perfil de LinkedIn", portfolioUrl: "Portafolio o sitio web",
   seniority: "Seniority", skills: "Habilidades",
-  currentSalaryGross: "Salario bruto actual", currentSalaryNet: "Salario neto actual", expectedSalary: "Salario esperado", salaryCurrency: "Moneda", expectedSalaryPeriod: "Periodo del salario esperado",
+  currentSalaryGross: "Salario bruto actual", currentSalaryNet: "Salario neto actual", expectedSalary: "Salario esperado", salaryCurrency: "Moneda", expectedSalaryPeriod: "Periodo del salario esperado", expectedSalaryBasis: "¿Neto o bruto?",
 };
 const GROUPS = [["contact", "Contacto"], ["location", "Ubicación"], ["professional", "Perfil profesional"], ["trajectory", "Trayectoria"], ["education", "Formación académica"], ["skills", "Habilidades"], ["compensation", "Salario actual"], ["expectation", "Expectativas salariales"], ["languages", "Idiomas"]] as const;
 const BOUNDED = [["yearsOfExperience", "60"], ["currentSalaryGross", "100000000"], ["currentSalaryNet", "100000000"], ["expectedSalary", "100000000"]] as const;
@@ -328,12 +328,12 @@ describe("profile form fields composition", () => {
     expect(container.querySelectorAll('[data-slot="field-legend"]')).toHaveLength(9 + draft().languages.length + draft().education.length);
     expect(container.querySelectorAll('[data-slot="field-description"]')).toHaveLength(3);
     expect(container.querySelectorAll('[data-slot="field-label"]')).toHaveLength(SCALARS.length + 2 * draft().languages.length + 6 * draft().education.length);
-    expect(container.querySelectorAll('[data-slot="input-group"]')).toHaveLength(SCALARS.length + 4);
+    expect(container.querySelectorAll('[data-slot="input-group"]')).toHaveLength(SCALARS.length + 3);
     expect(container.querySelectorAll('[data-slot="date-picker-field"]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
     expect(container.querySelector('[data-pf-profile-fields]')).toHaveClass("flex-col");
     expect(container.querySelectorAll("[data-pf-profile-divider]")).toHaveLength(0);
-    expect(container.querySelectorAll('[data-slot="select-trigger"]')).toHaveLength(2 + draft().languages.length + 2 * draft().education.length);
+    expect(container.querySelectorAll('[data-slot="select-trigger"]')).toHaveLength(3 + draft().languages.length + 2 * draft().education.length);
     for (const trigger of container.querySelectorAll('[data-slot="select-trigger"]')) expect(trigger.querySelector('[data-slot="select-value"]')).not.toBeNull();
     expect(container.querySelectorAll('[style]:not([aria-hidden="true"])')).toHaveLength(0);
   });
@@ -363,7 +363,7 @@ describe("profile form fields contract", () => {
     expect(rowGrid).toHaveClass("grid-cols-[minmax(0,1fr)_auto]", "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]");
     expect(SOURCE).toContain("motion-reduce:transition-none");
     expect(container.querySelector("[data-pf-profile-language-add]")).toHaveTextContent("Agregar idioma");
-    expect(container.querySelectorAll("[data-slot='select-trigger']")).toHaveLength(2 + draft().languages.length + 2 * draft().education.length);
+    expect(container.querySelectorAll("[data-slot='select-trigger']")).toHaveLength(3 + draft().languages.length + 2 * draft().education.length);
     expect(container.querySelectorAll("[data-pf-profile-language-remove], [data-pf-profile-language-add]")).toHaveLength(3);
     expect(RAW_COLOR.test(Array.from(container.querySelectorAll("[class]")).map(classes).join(" "))).toBe(false);
     expect(container.querySelectorAll('[style]:not([aria-hidden="true"])')).toHaveLength(0);
@@ -377,7 +377,7 @@ describe("profile form fields contract", () => {
     expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
     expect(container.querySelectorAll('[role="group"]').length).toBeGreaterThan(0);
     expect(container.querySelectorAll('[type="submit"], [type="reset"]')).toHaveLength(0);
-    expect(modulesOf(SOURCE)).toEqual(["./model", "./profile-draft", "@/components/forms/dial-code-field", "@/components/ui/field", "@/components/ui/input-group", "@/components/ui/select", "@/features/candidate/education-fields", "@/features/geo/model", "@/features/geo/optional-location-field", "@/features/languages/language-field"]);
+    expect(modulesOf(SOURCE)).toEqual(["./model", "./profile-draft", "@/components/forms/dial-code-field", "@/components/ui/field", "@/components/ui/input-group", "@/components/ui/select", "@/features/candidate/education-fields", "@/features/geo/model", "@/features/geo/optional-location-field", "@/features/languages/language-field", "@/lib/expected-salary"]);
     expect(SOURCE).toMatch(/^"use client";/u);
     for (const forbidden of ["email", "fullName", "userId", "createdAt", "updatedAt", "cv", "auth", "password", "useState", "useReducer", "useEffect", "useRef", "<form", "onSubmit", "submit", "reset", "fetch(", "XMLHttpRequest", "localStorage", "sessionStorage", "indexedDB", "navigator.", "document.", "window.", "useRouter", "next/navigation", "setTimeout", "setInterval", "Math.random", "Date.now", "prototype-", "profile-draft.test", "parseProfileDraft", "safeParse", "validate"]) {
       expect(SOURCE, `profile-form-fields.tsx must not declare ${forbidden}`).not.toContain(forbidden);

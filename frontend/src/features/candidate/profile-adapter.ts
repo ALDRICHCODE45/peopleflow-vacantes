@@ -11,8 +11,8 @@ export function profileFromWire(p: ProfileRead, languages: ProfileLanguages): Ca
     seniority: p.seniority ?? null, education: p.education ?? [], skills: p.skills ?? [],
     currentSalaryGross: p.current_salary_gross ?? null, currentSalaryNet: p.current_salary_net ?? null,
     expectedSalary: p.expected_salary ?? null, salaryCurrency: p.salary_currency,
-    expectedSalaryPeriod: p.expected_salary_period ?? null, languages: languages.languages,
-    createdAt: p.created_at, updatedAt: p.updated_at,
+    expectedSalaryPeriod: p.expected_salary_period ?? null, expectedSalaryBasis: p.expected_salary_basis ?? null,
+    languages: languages.languages, createdAt: p.created_at, updatedAt: p.updated_at,
   };
 }
 /** A changed profile is always a FULL replacement, including explicit nulls.
@@ -27,5 +27,6 @@ export function profileToWrite(p: EditedProfile): ProfileWrite {
     current_salary_gross: p.currentSalaryGross, current_salary_net: p.currentSalaryNet,
     expected_salary: p.expectedSalary, salary_currency: p.salaryCurrency,
     expected_salary_period: p.expectedSalaryPeriod,
+    expected_salary_basis: p.expectedSalaryBasis,
   };
 }

@@ -321,7 +321,7 @@ describe("artboard 01 «Identidad a la izquierda y pestañas»", () => {
     const pop = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(pop).toHaveAccessibleName("¿Qué ve una empresa?");
     expect(within(pop).getByText(COMPANY_LINE)).toBeInTheDocument();
-    expect(within(pop).getByText("Y el CV que elijas al postularte.")).toBeInTheDocument();
+    expect(within(pop).getByText("Y el CV que elijas al postularte. Lo que esperas ganar, solo si lo incluyes.")).toBeInTheDocument();
     expect(within(pop).getByText(COPY_LINE)).toBeInTheDocument();
     closeWho();
   });
@@ -356,7 +356,7 @@ describe("artboard 01 «Identidad a la izquierda y pestañas»", () => {
     expect(within(panel()).getByText(line, { exact: false }).closest("p")).toHaveTextContent(line);
     expect(locks()).toEqual(["educationDetails"]);
     show("Compensación");
-    expect(within(panel()).getByText("Solo tú ves esta pestaña")).toBeVisible();
+    expect(within(panel()).getByText("Solo tú ves esta pestaña. Al postularte decides si incluyes lo que esperas ganar.")).toBeVisible();
     expect(within(panel()).queryByText(line, { exact: false })).not.toBeInTheDocument();
     expect(locks()).toEqual([]);
     show("Idiomas");
@@ -379,7 +379,7 @@ describe("artboard 01 «Identidad a la izquierda y pestañas»", () => {
       ["Personal", ["dial", "phone", "linkedinUrl", "portfolioUrl", "location"]],
       ["Experiencia", ["professionalTitle", "currentCompany", "yearsOfExperience", "seniority", "summary"]],
       ["Educación", ["education.0.level", "education.0.institution", "education.0.field", "education.0.status", "education.0.start_year", "education.0.end_year", "skills"]],
-      ["Compensación", ["currentSalaryGross", "currentSalaryNet", "salaryCurrency", "expectedSalary", "expectedSalaryPeriod"]],
+      ["Compensación", ["currentSalaryGross", "currentSalaryNet", "salaryCurrency", "expectedSalary", "expectedSalaryPeriod", "expectedSalaryBasis"]],
       ["Idiomas", ["languages.0.code", "languages.0.level", "languages.1.code", "languages.1.level"]],
     ] as const;
     for (const [name, fields] of expected) {

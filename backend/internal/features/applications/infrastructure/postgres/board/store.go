@@ -157,7 +157,8 @@ func itemProjectionSQL(effective bool) string {
  CASE WHEN p.company_candidate_id IS NULL THEN 'organic' ELSE 'manual' END, ad.id,ad.full_name,
  COALESCE((SELECT jsonb_agg(key ORDER BY key) FROM jsonb_object_keys(COALESCE(o.corrections,'{}'::jsonb)) key),'[]'::jsonb),
  CASE WHEN corrected.id IS NULL THEN 'candidate' ELSE 'company' END,
- p.carried_from_participation_id
+ p.carried_from_participation_id,
+ p.expected_salary_amount,p.expected_salary_currency,p.expected_salary_period,p.expected_salary_basis
  FROM process_participations p
  JOIN vacancy_processes vp ON vp.id=p.process_id
  LEFT JOIN users u ON u.id=p.candidate_id
@@ -181,7 +182,9 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 	var profile, questions, answers, corrections []byte
 	var addedID *uuid.UUID
 	var addedName *string
-	err := row.Scan(&i.ID, &i.StageID, &version, &i.Candidate.ID, &i.Candidate.FullName, &i.AppliedAt, &i.Source, &i.CV.ID, &i.CV.Name, &i.MovedAt, &previous, &group, &code, &discardedAt, &i.SubstateID, &profile, &questions, &answers, &i.Candidate.Kind, &addedID, &addedName, &corrections, &i.CV.Source, &i.CarriedFromParticipationID)
+	var salaryAmount *int
+	var salaryCurrency, salaryPeriod, salaryBasis *string
+	err := row.Scan(&i.ID, &i.StageID, &version, &i.Candidate.ID, &i.Candidate.FullName, &i.AppliedAt, &i.Source, &i.CV.ID, &i.CV.Name, &i.MovedAt, &previous, &group, &code, &discardedAt, &i.SubstateID, &profile, &questions, &answers, &i.Candidate.Kind, &addedID, &addedName, &corrections, &i.CV.Source, &i.CarriedFromParticipationID, &salaryAmount, &salaryCurrency, &salaryPeriod, &salaryBasis)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, 0, app.ErrNotFound
 	}
@@ -214,6 +217,9 @@ func readItem(row pgx.Row) (app.Item, int64, error) {
 		return i, 0, err
 	}
 	i.ScreeningAnswers = app.ChoiceAnswers(qs, as)
+	if salaryAmount != nil && salaryCurrency != nil && salaryPeriod != nil && salaryBasis != nil {
+		i.ExpectedSalary = &app.ItemExpectedSalary{Amount: *salaryAmount, Currency: *salaryCurrency, Period: *salaryPeriod, Basis: *salaryBasis}
+	}
 	if i.Source == "manual" {
 		if addedID == nil || addedName == nil {
 			return i, 0, errors.New("manual participation missing actor")

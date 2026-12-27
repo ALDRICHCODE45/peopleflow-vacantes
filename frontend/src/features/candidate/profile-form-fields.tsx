@@ -11,6 +11,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegen
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText, InputGroupTextarea } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SENIORITIES, SENIORITY_LABELS, SALARY_PERIOD_LABELS, SALARY_PERIODS } from "./model";
+import { SALARY_BASES, SALARY_BASIS_LABELS } from "@/lib/expected-salary";
 import type { CandidateProfileDraft, ProfileDraftIssue } from "./profile-draft";
 
 /**
@@ -97,7 +98,8 @@ const SECTIONS: readonly Section[] = [
   ] },
   { slug: "expectation", legend: "Expectativas salariales", category: "compensation", grid: "grid grid-cols-1 gap-4 sm:grid-cols-3", fields: [
     { path: "expectedSalary", label: "Salario esperado", type: "number", min: 0, max: 100_000_000, step: 1, span: "sm:col-span-1", unit: currencyOf, keyboard: { inputMode: "numeric" } },
-    { path: "expectedSalaryPeriod", label: "Periodo del salario esperado", options: optionsOf(SALARY_PERIODS, SALARY_PERIOD_LABELS), span: "sm:col-span-2" },
+    { path: "expectedSalaryPeriod", label: "Periodo del salario esperado", options: optionsOf(SALARY_PERIODS, SALARY_PERIOD_LABELS), span: "sm:col-span-1" },
+    { path: "expectedSalaryBasis", label: "¿Neto o bruto?", options: optionsOf(SALARY_BASES, SALARY_BASIS_LABELS), span: "sm:col-span-1" },
   ] },
 ];
 

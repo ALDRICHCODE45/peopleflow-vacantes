@@ -235,7 +235,7 @@ it("blocks recruiter and unregistered identities, each with a way on that keeps 
   expect(screen.getByText("Solo falta confirmar tu nombre; después sigues con Backend Go.")).toBeVisible();
 });
 it("renders readonly identity, mandatory CV, required answers, counter and exact summary/submit", async () => {
-  mount(); await identityShown(); expect(within(stepCard()).getByText("Ana Pérez").tagName).toBe("DD"); expect(within(stepCard()).getByText("ana@example.test").tagName).toBe("DD"); expect(within(stepCard()).queryByRole("textbox")).toBeNull();
+  mount(); await identityShown(); expect(within(stepCard()).getByText("Ana Pérez").tagName).toBe("DD"); expect(within(stepCard()).getByText("ana@example.test").tagName).toBe("DD");
   await toCv(); await user().click(screen.getByRole("button", { name: "Continuar" })); expect(await screen.findByText("Elige un CV para continuar.")).toBeVisible();
   await user().click(screen.getByRole("radio", { name: cv.name })); await user().click(screen.getByRole("button", { name: "Continuar" }));
   await user().click(screen.getByRole("button", { name: "Continuar" })); expect(screen.getByLabelText("Cuéntanos tu experiencia")).toHaveFocus();

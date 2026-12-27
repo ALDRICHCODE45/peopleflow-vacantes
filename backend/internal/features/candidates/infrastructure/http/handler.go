@@ -104,6 +104,7 @@ type upsertProfileRequest struct {
 	ExpectedSalary       *int    `json:"expected_salary"`
 	SalaryCurrency       *string `json:"salary_currency"`
 	ExpectedSalaryPeriod *string `json:"expected_salary_period"`
+	ExpectedSalaryBasis  *string `json:"expected_salary_basis"`
 }
 
 // candidateProfileResponse is the JSON shape for /me/profile. It is
@@ -133,6 +134,7 @@ type candidateProfileResponse struct {
 	ExpectedSalary       *int    `json:"expected_salary,omitempty"`
 	SalaryCurrency       string  `json:"salary_currency"`
 	ExpectedSalaryPeriod *string `json:"expected_salary_period,omitempty"`
+	ExpectedSalaryBasis  *string `json:"expected_salary_basis,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -217,6 +219,7 @@ func (h *CandidateHandler) upsertMyProfile(w http.ResponseWriter, r *http.Reques
 		ExpectedSalary:       req.ExpectedSalary,
 		SalaryCurrency:       req.SalaryCurrency,
 		ExpectedSalaryPeriod: req.ExpectedSalaryPeriod,
+		ExpectedSalaryBasis:  req.ExpectedSalaryBasis,
 	})
 	if err != nil {
 		if writeFieldError(w, err) {
@@ -372,6 +375,10 @@ func toProfileResponse(p *entities.CandidateProfile, location *geo.ReadLocation)
 		s := p.ExpectedSalaryPeriod.String()
 		resp.ExpectedSalaryPeriod = &s
 	}
+	if p.ExpectedSalaryBasis != nil {
+		s := p.ExpectedSalaryBasis.String()
+		resp.ExpectedSalaryBasis = &s
+	}
 	return resp
 }
 
@@ -411,6 +418,7 @@ func classifyCandidateError(err error) httpjson.Definition {
 	case errors.Is(err, valueobjects.ErrInvalidCefrLevel),
 		errors.Is(err, valueobjects.ErrInvalidEducationLevel),
 		errors.Is(err, valueobjects.ErrInvalidSalaryPeriod),
+		errors.Is(err, valueobjects.ErrInvalidSalaryBasis),
 		errors.Is(err, entities.ErrDuplicateLanguage),
 		errors.Is(err, entities.ErrEmptyUserIDForProfile):
 		return httpjson.SafeMessage(httpjson.Resolve(httpjson.CodeInvalidRequest), err.Error())
