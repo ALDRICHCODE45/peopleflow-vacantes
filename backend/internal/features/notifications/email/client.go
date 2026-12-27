@@ -154,9 +154,9 @@ func clientText(v ClientView, recruiter, agency, vacancy, message string) (clien
 		missing := plural(v.Remaining, "Te falta ", "Te faltan ") + strconv.Itoa(v.Remaining)
 		out = clientCopy{subject: missing + " por responder", heading: missing + plural(v.Remaining, " candidato", " candidatos") + " por responder", button: see}
 		if answered := v.Total - v.Remaining; answered == 0 {
-			out.line = recruiter + " espera tu respuesta sobre **" + vacancy + "**."
+			out.line = recruiter + " espera tu respuesta sobre **" + unmarked(vacancy) + "**."
 		} else {
-			out.line = "Ya hay respuesta sobre " + strconv.Itoa(answered) + " de los " + strconv.Itoa(v.Total) + " que te mandó " + recruiter + " para **" + vacancy + "**."
+			out.line = "Ya hay respuesta sobre " + strconv.Itoa(answered) + " de los " + strconv.Itoa(v.Total) + " que te mandó " + recruiter + " para **" + unmarked(vacancy) + "**."
 			out.button = "Seguir donde me quedé"
 		}
 		if until != "" {
@@ -164,11 +164,11 @@ func clientText(v ClientView, recruiter, agency, vacancy, message string) (clien
 		}
 	case ClientRenewal:
 		out = clientCopy{subject: "Tu enlace nuevo para " + agency, heading: "Aquí está tu enlace nuevo",
-			line:   "Abre lo que te mandó " + recruiter + " para **" + vacancy + "**.",
+			line:   "Abre lo que te mandó " + recruiter + " para **" + unmarked(vacancy) + "**.",
 			button: see, after: []string{"Sirve una vez y dura 14 días.", "Si no lo pediste, ignora este correo."}}
 	case ClientReply:
 		out = clientCopy{subject: recruiter + " te respondió sobre " + vacancy, heading: recruiter + " te respondió",
-			line:   "Tienes un mensaje nuevo sobre un candidato para **" + vacancy + "**. Por privacidad no lo incluimos aquí.",
+			line:   "Tienes un mensaje nuevo sobre un candidato para **" + unmarked(vacancy) + "**. Por privacidad no lo incluimos aquí.",
 			button: "Leer el mensaje"}
 	default:
 		return out, errors.New("email: unknown client email")

@@ -148,3 +148,15 @@ func TestClientEmails_Goldens(t *testing.T) {
 		}
 	}
 }
+
+// A vacancy may be called «¡Urgente!!»: those are not our marks, and the email must leave.
+func TestClientEmails_TitleWithMarks(t *testing.T) {
+	for _, kind := range []ClientKind{ClientReminder, ClientRenewal, ClientReply} {
+		v := clientView(kind)
+		v.Vacancy = "¡Urgente!! **Chef"
+		m, err := clientRenderer(t).Render(v)
+		if err != nil || !strings.Contains(m.Text, "¡Urgente! *Chef") {
+			t.Errorf("%s: %v\n%s", kind, err, m.Text)
+		}
+	}
+}
