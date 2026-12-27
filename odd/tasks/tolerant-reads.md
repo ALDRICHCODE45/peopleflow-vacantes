@@ -12,11 +12,23 @@ One unexpected value in an answer of our own API must not hide a whole page (the
 - S5 — Schemas do not change, so what validates a write, or tells two variants apart, is as exact as before.
 - S6 — Second slice: a value that is only shown and cannot be read says «No disponible» and the rest stays; an item of a list that cannot be read is counted on screen, never dropped in
   silence. What changes a meaning (`discard`, state, permissions, sessions, the client's decisions, contact) is never guessed.
+  - S6.1 — The transport does it (`Readable` in `lib/api/unknown-keys.ts`): `unreadable` names the fields of an item that are not there, `unreadable_items` counts the items of a list. Reported like S4, as `api_unreadable_value`.
+  - S6.2 — Where a field is in `unreadable` the screen says «No disponible», never «Sin dato», «No la compartió» or an empty state that lies.
+  - S6.3 — Board: person by person. Only shown: `profile.location`, `profile.skills`, `profile.years_of_experience`, `profile.seniority`, `profile.education.highest_completed`, `profile.education.in_progress`,
+    `profile.languages`, `profile.professional_title`, `expected_salary`, `corrected_fields`. Anybody else unreadable is counted: «Falta 1 candidato en este tablero: no pudimos leer sus datos. Sigue en la vacante, sin cambios.» /
+    «Faltan 2 candidatos en este tablero: no pudimos leer sus datos. Siguen en la vacante, sin cambios.» A move keeps `unreadable` and does not lose the count of a column with somebody unreadable.
+  - S6.4 — Candidate's sheet of the board: the same fields, and `screening` (a new type of question), `record` and `original`. The answers tab says «No pudimos leer las respuestas», not «Todavía no hay respuestas».
+  - S6.5 — Talent base: list (the profile fields of S6.3, `professional_title`, `current_company`, `corrected_fields`; «Falta 1 candidato en esta lista: no pudimos leer sus datos. Sigue en tu base de talento.») and
+    sheet (its fields, and its `participations` one by one: «Falta 1 proceso en esta lista: no pudimos leer sus datos.»). The CSV writes «No disponible» in those cells.
+    With anything unreadable, «Editar datos» is disabled and says why: «No pudimos leer todos sus datos. Para no perderlos, la edición está en pausa.» (S2).
+  - S6.6 — Inbox: item by item: «Falta 1 asunto en esta lista: no pudimos leerlo. Búscalo en el tablero de su vacante.» / «Faltan 2 asuntos en esta lista: no pudimos leerlos. Búscalos en el tablero de su vacante.»
+    With nothing else to show, never the «all done» empty state.
+  - S6.7 — The evaluation result stays exact: half a result may lead to a wrong decision about a person, and its failure stays inside its own tab.
 
 ## Tasks
 
-- [ ] T1 | S1-S5 | the transport: `unknownKeys` in `lib/api/requestJson.ts`, every caller decides, tests, docs | parent
-- [ ] T2 | S6 | the screens that matter most: board and sheet, talent base, inbox, evaluation result | parent
+- [x] T1 | S1-S5 | the transport: `unknownKeys` in `lib/api/requestJson.ts`, every caller decides, tests, docs | parent
+- [ ] T2 | S6 | the screens that matter most: board and sheet, talent base, inbox (S6.7: not the evaluation result) | worker
 - [ ] T3 | walked in the demo with an API that sends something new
 
 ## Log
@@ -26,3 +38,4 @@ One unexpected value in an answer of our own API must not hide a whole page (the
 - L3 — Found by the parent, not by the map: the editors that replace what they read (S2).
 - L4 — A union with two variants alike blames, in zod 3, the keys that only the second one knows (`org-candidates/history`): the fewest keys that make the answer readable are taken out.
 - L5 — The test that refused a list of evaluations with `scores` protects that a candidate never receives their result: now it asserts that the result does not reach them and that we are told.
+- L6 — Decided by the parent: S6.7, and S6.5 «Editar datos» in pause: languages and studies are saved by replacing the whole list.

@@ -1,5 +1,5 @@
 import { DEFAULT_API_TIMEOUT_MS } from "../env/validate";
-import { decodeAnswer, type UnknownKeys } from "./unknown-keys";
+import { decodeAnswer, type Readable, type UnknownKeys } from "./unknown-keys";
 
 export type RequestJsonError =
   | { kind: "timeout"; retryable: true }
@@ -27,6 +27,8 @@ export type RequestJsonOptions<T, E = never> = {
    * replacing what was read, where ignoring would erase it. Every caller says it: there is no default to forget.
    */
   unknownKeys: UnknownKeys;
+  /** What may be missing from this answer without losing the rest; without it, a value that cannot be read refuses the whole answer. */
+  readable?: Readable;
   timeoutMs?: number;
   /** Exact status that maps to a not-found result; every other status never does. */
   notFoundStatus?: number;
@@ -140,7 +142,7 @@ export async function requestJson<T, E = never>(
       };
     }
     try {
-      const data = decodeAnswer(options.decoder, payload, options.unknownKeys, url);
+      const data = decodeAnswer(options.decoder, payload, options.unknownKeys, url, options.readable);
       const headers = captureHeaders(response, options.captureResponseHeaders);
       return headers === undefined ? { ok: true, data } : { ok: true, data, headers };
     } catch {
