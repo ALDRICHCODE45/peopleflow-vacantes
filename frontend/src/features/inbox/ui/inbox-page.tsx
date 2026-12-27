@@ -161,7 +161,7 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
     {!hidden && <nav aria-label="Vistas, tipos y clientes" className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pt-3 pb-5 @[66rem]/main:flex">
       <InboxViews view={view} type={type} counts={counts} onView={onView} /><InboxFilters {...nav} />
     </nav>}
-    <section ref={pane} aria-label="Pendientes" style={wide ? { flexBasis: listWidth } : undefined} className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:min-w-72 lg:grow-0 lg:basis-98", alone && "hidden")}>
+    <section ref={pane} aria-label="Pendientes" style={wide ? { flexBasis: listWidth } : undefined} className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-card transition-none lg:min-w-72 lg:grow-0 lg:basis-98", alone && "hidden")}>
       <header className="flex min-h-14 shrink-0 items-center gap-1 pr-3 pl-5 max-md:pl-4">
         <Button type="button" variant="ghost" size="icon" className="-ml-2.5 hidden size-9 text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted @[66rem]/main:inline-flex" aria-expanded={!hidden} aria-label={hidden ? "Mostrar vistas y clientes" : "Ocultar vistas y clientes"} onClick={() => hide(!hidden)}><PanelLeft aria-hidden="true" /></Button>
         <h2 id="inbox-title" tabIndex={-1} className="min-w-0 flex-1 truncate font-heading text-[17px] font-semibold tracking-tight outline-none">{type ? TYPE_LABEL[type] : VIEW_LABEL[view]}{!!total && <span className="ml-2 text-sm font-medium text-muted-foreground tabular-nums">{new Intl.NumberFormat("es-MX").format(total)}</span>}</h2>
