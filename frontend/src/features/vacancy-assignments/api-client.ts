@@ -9,6 +9,7 @@ export async function getHistory(input: { token: string; cursor?: string }): Pro
   const { serverEnv } = await import("@/lib/env/server");
   const query = input.cursor === undefined ? "" : `?${new URLSearchParams({ cursor: input.cursor })}`;
   const result = await requestJson(new URL(`/v2/me/vacancy-assignments/history${query}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", headers: { authorization: `Bearer ${input.token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => historySchema.parse(value), errorDecoder: value => envelope.parse(value),

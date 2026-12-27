@@ -25,7 +25,11 @@ it.each([201, 204])("rejects unexpected success status %s", async status => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(status === 204 ? null : JSON.stringify(summary), { status })));
   expect(await getCandidatesSummary({ token: "x" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
 });
-it.each([{ ...summary, total: 9 }, { ...summary, extra: true }, { total: -1 }, null])("rejects malformed or inconsistent data", async body => {
+it("leaves out a key it does not know", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...summary, extra: true }))));
+  expect(await getCandidatesSummary({ token: "x" })).toEqual({ ok: true, data: summary });
+});
+it.each([{ ...summary, total: 9 }, { total: -1 }, null])("rejects malformed or inconsistent data", async body => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body))));
   expect(await getCandidatesSummary({ token: "x" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
 });

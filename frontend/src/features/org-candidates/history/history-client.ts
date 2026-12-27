@@ -13,6 +13,7 @@ export async function fetchOrgCandidateHistory(token: string, candidate: OrgCand
   url.searchParams.set("limit", "20");
   if (cursor !== undefined) url.searchParams.set("cursor", cursor);
   return requestJson(url.toString(), {
+    unknownKeys: "ignore",
     method: "GET", headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => orgCandidateHistorySchema.parse(value), errorDecoder: value => envelopeSchema.parse(value),

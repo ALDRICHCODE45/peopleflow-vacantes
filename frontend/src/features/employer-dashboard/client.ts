@@ -40,6 +40,7 @@ export async function getDashboardSection<K extends DashboardSectionName>(token:
   const serverEnv = await loadServerEnv();
   const url = new URL(`/v2/me/company/dashboard/${section}?${new URLSearchParams({ window: String(parseWindow(window)) })}`, serverEnv.apiBaseUrl);
   const result = await requestJson(url.toString(), {
+    unknownKeys: "ignore",
     method: "GET", headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => schema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),
@@ -60,6 +61,7 @@ export async function listDashboard(token: string, kind: DashboardListKind, quer
   const schema = LISTS[kind] as z.ZodTypeAny;
   const serverEnv = await loadServerEnv();
   const result = await requestJson(new URL(`/v2/me/company/dashboard/lists/${kind}?${params}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => schema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),

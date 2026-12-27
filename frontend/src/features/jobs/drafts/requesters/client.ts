@@ -74,6 +74,7 @@ export async function listRequesters(
   return requestJson(
     new URL(`/me/company/requesters?${query}`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "ignore",
       headers: { authorization: `Bearer ${input.token.trim()}` },
       redirect: "error",
       expectedStatus: 200,
@@ -101,6 +102,7 @@ export async function createRequester(
   const result = await requestJson(
     new URL("/me/company/requesters", serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "ignore",
       method: "POST",
       body: { kind: input.kind, name: input.name },
       headers: { authorization: `Bearer ${input.token.trim()}` },

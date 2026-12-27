@@ -26,6 +26,7 @@ function guard(input: ReadInput) {
 async function requestPublication<T>(input: ReadInput, decoder: (value: unknown) => T, write?: PublishDraftInput) {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/publication`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: write ? "POST" : "GET", redirect: "error", expectedStatus: write ? 201 : 200,
     headers: { authorization: `Bearer ${input.token.trim()}`, ...(write ? { "if-match": write.ifMatch, "idempotency-key": write.idempotencyKey } : {}) },
     ...(write ? { body: {} } : {}), captureResponseHeaders: ["idempotency-replayed"],

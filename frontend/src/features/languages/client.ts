@@ -7,6 +7,7 @@ import { languageCatalogSchema, type LanguageCatalog } from "./model";
 export async function getLanguages(): Promise<GeoResult<LanguageCatalog>> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL("/v2/catalogs/languages", serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", expectedStatus: 200, redirect: "error", timeoutMs: serverEnv.apiTimeoutMs,
     decoder: value => languageCatalogSchema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value), maxErrorBodyBytes: 8192,
   });

@@ -21,11 +21,13 @@ it("reads preview and posts the exact offboard contract with a UUID key", async 
   expect(new Headers(init.headers).get("idempotency-key")).toBe(members[0].id);
   expect(new Headers(init.headers).get("authorization")).toBe("Bearer secret");
 });
-it("strictly rejects malformed offboard shapes and validates before transport", async () => {
+it("rejects a preview with anything it does not know, reads the result without it, and validates before transport", async () => {
   fetchMock.mockResolvedValue(Response.json({ ...preview, vacancies: [{ ...vacancy, hand_over: "unknown" }] }));
   expect(await previewOffboardAction(members[1].id)).toMatchObject({ ok: false, reason: "unrecognized_response" });
+  fetchMock.mockResolvedValue(Response.json({ ...preview, extra: true }));
+  expect(await previewOffboardAction(members[1].id)).toMatchObject({ ok: false, reason: "unrecognized_response" });
   fetchMock.mockResolvedValue(Response.json({ ...result, extra: true }));
-  expect(await offboardMemberAction(members[1].id, {}, members[0].id)).toMatchObject({ ok: false, reason: "unrecognized_response" });
+  expect(await offboardMemberAction(members[1].id, {}, members[0].id)).toEqual({ ok: true, data: result });
   fetchMock.mockClear();
   expect(await previewOffboardAction("../bad")).toMatchObject({ ok: false, reason: "invalid_request" });
   expect(await offboardMemberAction(members[1].id, {}, "bad")).toMatchObject({ ok: false, reason: "invalid_request" });

@@ -33,6 +33,7 @@ async function call<T>(
   const { serverEnv } = await import("@/lib/env/server");
   const url = new URL(`${scope}${suffix}${options.query ?? ""}`, serverEnv.apiBaseUrl).toString();
   const result = await requestJson<T, DocumentEnvelope | undefined>(url, {
+    unknownKeys: "ignore",
     method: options.method, redirect: "error", expectedStatus: options.expectedStatus, headers: { authorization: `Bearer ${input.token.trim()}` },
     ...(options.body === undefined ? {} : { body: options.body }),
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, decoder: value => options.schema.parse(value), errorDecoder: decodeDocumentEnvelope,

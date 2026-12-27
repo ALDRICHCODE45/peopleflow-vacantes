@@ -57,12 +57,16 @@ for (const endpoint of [...endpoints, ...candidates]) {
     expect(await endpoint.call()).toEqual({ ok: false, reason: "no_response", reference: {} }); expect(fetch).toHaveBeenCalledTimes(1);
   });
 }
-it("guards the account list session and rejects result data in list responses", async () => {
+it("guards the account list session, and result data in it never reaches the candidate", async () => {
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
   expect(await c.getAccountAssessments({ token: " " })).toEqual({ ok: false, reason: "unauthenticated", reference: {} });
   expect(fetch).not.toHaveBeenCalled();
   fetch.mockResolvedValue(new Response(JSON.stringify({ items: [], scores: [1] })));
-  expect(await c.getAccountAssessments({ token: "session" })).toMatchObject({ ok: false, reason: "unrecognized_response" });
+  // It is taken out here, on the server, and we are told; the person keeps the rest of the page.
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  expect(await c.getAccountAssessments({ token: "session" })).toEqual({ ok: true, data: { items: [] } });
+  expect(warn).toHaveBeenCalledWith("api_unknown_key", "/v2/me/assessments", "scores");
+  warn.mockRestore();
 });
 it("guards identifiers, credentials, profile preconditions and candidate payloads before transport", async () => {
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);

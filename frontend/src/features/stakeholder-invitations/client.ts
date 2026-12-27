@@ -14,6 +14,7 @@ async function call<T>(token: string, path: string, schema: z.ZodType<T, z.ZodTy
   const { serverEnv } = await import("@/lib/env/server");
   // Audit headers ride on every authenticated API call through the server fetch wrapper (lib/audit/install).
   const result = await requestJson(new URL(path, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method, ...(body === undefined ? {} : { body }),
     headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,

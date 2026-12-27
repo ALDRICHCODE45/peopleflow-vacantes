@@ -53,8 +53,10 @@ it.each([[404, "team_access_ended"], [404, "not_found"], [401, "unauthenticated"
   reply({ error: "private backend text", code }, status);
   expect(await getHistory(input)).toEqual({ ok: false, code, status });
 });
-it("rejects malformed successes, unknown fields and guards before transport", async () => {
-  for (const [call, payload] of [[getTeam, { ...await fixture.getTeam(), unexpected: true }], [getHistory, { items: [{ kind: "unknown" }], next_cursor: null }], [getCompanyMembers, { members: [{ id: "membership", user: {} }] }]] as const) {
+it("leaves out an unknown field, rejects malformed successes and guards before transport", async () => {
+  const team = await fixture.getTeam(); reply({ ...team, unexpected: true });
+  expect(await getTeam(input)).toEqual({ ok: true, data: team, etag: '"team-1"' });
+  for (const [call, payload] of [[getTeam, {}], [getHistory, { items: [{ kind: "unknown" }], next_cursor: null }], [getCompanyMembers, { members: [{ id: "membership", user: {} }] }]] as const) {
     reply(payload); expect(await call(input)).toMatchObject({ ok: false, code: "invalid_response" });
   }
   const fetch = reply({});

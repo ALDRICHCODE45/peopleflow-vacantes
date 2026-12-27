@@ -33,6 +33,7 @@ async function get<T>(path: string, token: string, schema: z.ZodType<T, z.ZodTyp
   if (typeof token !== "string" || !token.trim()) return noToken;
   const serverEnv = await loadServerEnv();
   const result = await requestJson(new URL(`${path}${query?.size ? `?${query}` : ""}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => schema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),

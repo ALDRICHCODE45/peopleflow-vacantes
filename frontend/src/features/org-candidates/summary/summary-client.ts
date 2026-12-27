@@ -16,6 +16,7 @@ export async function getCandidatesSummary(input: { token: string }): Promise<{ 
   }
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL("/v2/me/company/candidates/summary", serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET",
     headers: { authorization: `Bearer ${input.token.trim()}` },
     redirect: "error",

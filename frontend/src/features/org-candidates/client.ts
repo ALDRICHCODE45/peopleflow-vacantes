@@ -12,6 +12,7 @@ export async function listCandidates(input: CandidateQuery & { token: string }):
   params.set("limit", String(input.limit ?? 20));
   if (input.cursor !== undefined) params.set("cursor", input.cursor);
   const result = await requestJson(new URL(`/v2/me/company/candidates?${params}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     headers: { authorization: `Bearer ${input.token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => listSchema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),

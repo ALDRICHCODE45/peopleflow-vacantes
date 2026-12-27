@@ -34,6 +34,7 @@ export type CompanyResult<T> = { ok: true; data: T } | CompanyFailure;
 async function call<T>(path: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, token?: string, body?: unknown, method: "GET" | "POST" | "PATCH" = "GET", updatedAt?: string): Promise<CompanyResult<T>> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(path, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method, body,
     headers: token === undefined ? undefined : { authorization: `Bearer ${token.trim()}`, ...(updatedAt === undefined ? {} : { "If-Unmodified-Since": updatedAt }) },
     expectedStatus: method === "POST" ? 201 : 200,

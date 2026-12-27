@@ -17,9 +17,13 @@ describe("identity transport", () => {
     expect(init).toMatchObject({ cache: "no-store", redirect: "error" });
     expect(init.headers.get("authorization")).toBe("Bearer access");
   });
-  it.each([{ role: null, user }, { role: "candidate", user: null }, { ...candidate, extra: true }, { role: "owner", user }, { role: "candidate", user: { ...user, extra: true } }, { role: "candidate", user: { ...user, email: 2 } }])("rejects inconsistent/unknown data %j", async data => {
+  it.each([{ role: null, user }, { role: "candidate", user: null }, { role: "owner", user }, { role: "candidate", user: { ...user, email: 2 } }])("rejects inconsistent data %j", async data => {
     fetchMock.mockResolvedValue(Response.json(data));
     expect(await loadMe({ token: "access" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+  });
+  it("leaves out the keys it does not know instead of closing the door", async () => {
+    fetchMock.mockResolvedValue(Response.json({ ...candidate, extra: true, user: { ...candidate.user, extra: true } }));
+    expect(await loadMe({ token: "access" })).toEqual({ ok: true, data: candidate });
   });
   it("treats any uncontracted 2xx (for example 202) as an unconfirmed result, never as a created account", async () => {
     fetchMock.mockResolvedValue(Response.json(candidate, { status: 202 }));

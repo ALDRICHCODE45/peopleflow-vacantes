@@ -29,6 +29,7 @@ export async function listStakeholderVacancies(input: StakeholderVacanciesQuery 
   const search = query.size > 0 ? `?${query}` : "";
   // Same absolute v2 path construction as the job-drafts list (never inherit /v1).
   const result = await requestJson(new URL(`/v2/me/company/stakeholder/vacancies${search}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     headers: { authorization: `Bearer ${input.token.trim()}` },
     redirect: "error",
     expectedStatus: 200,

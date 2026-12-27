@@ -42,7 +42,7 @@ it("lists pending invitations without any token", async () => {
   expect(await listStakeholderInvitationsAction()).toEqual({ ok: true, items: [pendingInvitation()] });
   expect(call().url).toBe("https://api.example.test/v2/me/company/stakeholder-invitations");
   fetchMock.mockResolvedValue(Response.json({ items: [{ ...pendingInvitation(), url_token: urlToken }] }));
-  expect(await listStakeholderInvitationsAction()).toMatchObject({ ok: false, reason: "unrecognized_response" });
+  expect(await listStakeholderInvitationsAction()).toEqual({ ok: true, items: [pendingInvitation()] });
 });
 
 it.each([

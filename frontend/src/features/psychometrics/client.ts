@@ -1,3 +1,4 @@
+import { decodeAnswer } from "@/lib/api/unknown-keys";
 import "server-only";
 import { z } from "zod";
 import { requestJson } from "@/lib/api/server";
@@ -32,7 +33,7 @@ function guard(input: ReadInput | ParticipationTarget | InvitationTarget): m.Res
 async function employerRequest<T>(input: ReadInput, path: string, schema: z.ZodType<T>, method = "GET", expectedStatus: number | readonly number[] = 200, body?: unknown, withEtag = false, ifMatch?: string): Promise<m.Result<T>> {
   try {
     const { serverEnv } = await import("@/lib/env/server");
-    const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.vacancyId}/${path}`, serverEnv.apiBaseUrl).toString(), { method, expectedStatus, headers: { authorization: `Bearer ${input.token.trim()}`, ...(ifMatch ? { "if-match": ifMatch } : {}) }, ...(body === undefined ? {} : { body }), redirect: "error", captureResponseHeaders: ["etag"], timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, decoder: value => schema.parse(value), errorDecoder: value => envelopeSchema.parse(value) });
+    const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.vacancyId}/${path}`, serverEnv.apiBaseUrl).toString(), { unknownKeys: path === "psychometric-profile" ? "refuse" : "ignore", method, expectedStatus, headers: { authorization: `Bearer ${input.token.trim()}`, ...(ifMatch ? { "if-match": ifMatch } : {}) }, ...(body === undefined ? {} : { body }), redirect: "error", captureResponseHeaders: ["etag"], timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, decoder: value => schema.parse(value), errorDecoder: value => envelopeSchema.parse(value) });
     if (!result.ok) return result.error.kind === "invalid_response" ? fail("unrecognized_response") : failure("status" in result.error ? result.error.status : undefined, result.envelope);
     if (withEtag && !etagSchema.safeParse(result.headers?.etag).success) return fail("unrecognized_response");
     return { ok: true, data: result.data, ...(withEtag ? { etag: result.headers!.etag! } : {}) };
@@ -77,7 +78,7 @@ async function candidateRequest<T>(input: CandidateInput, suffix: string, schema
     const response = await fetch(url, { method, headers: { accept: "application/json", ...(input.access === "account" ? { authorization: `Bearer ${input.token.trim()}` } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), cache: "no-store", redirect: "error", credentials: "omit", referrerPolicy: "no-referrer", signal });
     if (response.status === status) {
       if (status === 204) return { ok: true, data: schema.parse(null) };
-      try { return { ok: true, data: schema.parse(await boundedJson(response, 1048576, signal)) }; } catch { return fail("unrecognized_response"); }
+      try { return { ok: true, data: decodeAnswer(value => schema.parse(value), await boundedJson(response, 1048576, signal), "ignore", `${input.access === "public" ? "/v2/assessments" : "/v2/me/assessments"}/:id${suffix}`) }; } catch { return fail("unrecognized_response"); }
     }
     if (response.ok) return fail("unrecognized_response");
     let envelope: Envelope | undefined;
@@ -95,6 +96,7 @@ export async function getAccountAssessments({ token }: { token: string }): Promi
   try {
     const { serverEnv } = await import("@/lib/env/server");
     const result = await requestJson(new URL("/v2/me/assessments", serverEnv.apiBaseUrl).toString(), {
+      unknownKeys: "ignore",
       method: "GET", expectedStatus: 200, headers: { authorization: `Bearer ${token.trim()}` },
       redirect: "error", timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
       decoder: value => m.accountAssessmentsSchema.parse(value), errorDecoder: value => envelopeSchema.parse(value),

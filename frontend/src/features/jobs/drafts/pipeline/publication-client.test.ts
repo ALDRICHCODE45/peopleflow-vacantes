@@ -14,7 +14,8 @@ it("GET uses absolute v2 private no-store and accepts unknown missing codes", as
  expect(fetch.mock.calls[0][0]).toBe(`http://localhost:8080/v2/me/company/job-drafts/${draftId}/publication`);
  expect(fetch.mock.calls[0][1]).toMatchObject({ cache: "no-store", redirect: "error" });
 });
-it.each([{ ...readiness, extra: true }, { status: "paused", publishedAt: null, missing: [] }, { ...readiness, publishedAt: "2026-02-30" }, { ...readiness, publishedAt: undefined }, { ...readiness, missing: [""] }, { ...readiness, missing: [" "] }, { ...readiness, missing: null }])("rejects readiness shape %#", async value => { respond(value); expect(await getDraftPublication(input)).toMatchObject({ ok: false, error: { kind: "invalid_response" } }); });
+it("leaves out a key it does not know", async () => { respond({ ...readiness, extra: true }); expect(await getDraftPublication(input)).toEqual({ ok: true, data: readiness }); });
+it.each([{ status: "paused", publishedAt: null, missing: [] }, { ...readiness, publishedAt: "2026-02-30" }, { ...readiness, publishedAt: undefined }, { ...readiness, missing: [""] }, { ...readiness, missing: [" "] }, { ...readiness, missing: null }])("rejects readiness shape %#", async value => { respond(value); expect(await getDraftPublication(input)).toMatchObject({ ok: false, error: { kind: "invalid_response" } }); });
 it("POST sends exactly {} with caller key and draft ETag, accepts replay", async () => {
  const fetch = respond(published, 201, { "Idempotency-Replayed": "true" }); expect(await publishDraft(input)).toEqual({ ok: true, data: published, idempotencyReplayed: "true" });
  const init = fetch.mock.calls[0][1]; expect(init.method).toBe("POST"); expect(init.body).toBe("{}"); expect(new Headers(init.headers).get("if-match")).toBe(input.ifMatch); expect(new Headers(init.headers).get("idempotency-key")).toBe(draftId); expect(fetch).toHaveBeenCalledTimes(1);

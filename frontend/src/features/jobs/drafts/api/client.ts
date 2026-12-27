@@ -171,6 +171,7 @@ export async function createDraft(input: CreateDraftInput): Promise<CreateDraftR
   const result = await requestJson<DraftReadEnvelope, DraftErrorEnvelope>(
     new URL(DRAFTS_PATH, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       decoder: (value: unknown) => draftReadEnvelopeSchema.parse(value),
       errorDecoder: decodeErrorEnvelope,
       method: "POST",
@@ -205,6 +206,7 @@ export async function getDraft(input: GetDraftInput): Promise<GetDraftResult> {
   const result = await requestJson<DraftReadEnvelope, DraftErrorEnvelope>(
     new URL(`${DRAFTS_PATH}/${input.id}`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       decoder: decodeReadEnvelope(input.id),
       errorDecoder: decodeErrorEnvelope,
       expectedStatus: READ_STATUS,
@@ -240,6 +242,7 @@ export async function saveDraft(input: SaveDraftInput): Promise<SaveDraftResult>
   const result = await requestJson<DraftReadEnvelope, DraftErrorEnvelope>(
     new URL(`${DRAFTS_PATH}/${input.id}`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       decoder: decodeReadEnvelope(input.id),
       errorDecoder: decodeErrorEnvelope,
       method: "PATCH",

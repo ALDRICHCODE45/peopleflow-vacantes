@@ -28,6 +28,7 @@ export async function getVacancyPermissions({ token, ids }: { token: string; ids
   const url = new URL("/v2/me/company/vacancy-permissions", serverEnv.apiBaseUrl);
   url.search = `ids=${canonical.join(",")}`;
   const result = await requestJson(url.toString(), {
+    unknownKeys: "ignore",
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs,
     headers: { authorization: `Bearer ${token.trim()}` }, decoder: value => permissionsSchema.parse(value),
   });

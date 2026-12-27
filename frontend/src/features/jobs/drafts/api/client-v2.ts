@@ -206,6 +206,7 @@ export async function createDraftV2(input: CreateDraftV2Input): Promise<CreateDr
   const result = await requestJson<DraftWriteEnvelopeV2, DraftV2ErrorEnvelope>(
     new URL(DRAFTS_V2_PATH, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       decoder: (value: unknown) => draftWriteEnvelopeV2Schema.parse(value),
       errorDecoder: decodeErrorEnvelope,
       method: "POST",
@@ -241,6 +242,7 @@ export async function getDraftV2(input: GetDraftV2Input): Promise<GetDraftV2Resu
   const result = await requestJson<DraftReadEnvelopeV2, DraftV2ErrorEnvelope>(
     new URL(`${DRAFTS_V2_PATH}/${input.id}`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       decoder: decodeReadEnvelopeV2(input.id),
       errorDecoder: decodeErrorEnvelope,
       redirect: "error",
@@ -277,6 +279,7 @@ export async function saveDraftV2(input: SaveDraftV2Input): Promise<SaveDraftV2R
   const result = await requestJson<DraftWriteEnvelopeV2, DraftV2ErrorEnvelope>(
     new URL(`${DRAFTS_V2_PATH}/${input.id}`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       decoder: decodeWriteEnvelopeV2(input.id),
       errorDecoder: decodeSaveErrorEnvelope,
       method: "PATCH",

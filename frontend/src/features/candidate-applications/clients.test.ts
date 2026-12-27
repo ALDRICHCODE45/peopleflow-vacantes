@@ -36,7 +36,7 @@ describe("candidate application contracts", () => {
     expect(fetchMock.mock.calls[0][1].headers.has("authorization")).toBe(false);
   });
   it.each([
-    { ...screening, extra: true }, { ...screening, questionnaire_revision: "" },
+    { ...screening, questionnaire_revision: "" },
     { ...screening, limits: { open_answer_max_length: 0 } },
     { ...screening, limits: { open_answer_max_length: 1.5 } },
     { ...screening, questions: [{ ...screening.questions[0], options: [] }] },
@@ -47,6 +47,14 @@ describe("candidate application contracts", () => {
   ])("rejects malformed screening %j", async value => {
     fetchMock.mockResolvedValue(Response.json(value));
     expect(await loadScreening(id)).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+  });
+  it("leaves out the keys it does not know: the candidate still applies and sees their applications", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ ...screening, extra: true }));
+    expect(await loadScreening(id)).toEqual({ ok: true, data: screening });
+    fetchMock.mockResolvedValueOnce(Response.json({ ...submitted, extra: true }, { status: 201 }));
+    expect(await submitApplication({ token: "private-token", id, key, body })).toEqual({ ok: true, data: submitted });
+    fetchMock.mockResolvedValueOnce(Response.json({ ...page, extra: true, items: [{ ...page.items[0], vacancy: { ...page.items[0].vacancy, private: true } }] }));
+    expect(await loadApplications({ token: "private-token" })).toEqual({ ok: true, data: { ...page, items: [page.items[0]] } });
   });
   it("accepts an empty questionnaire", async () => {
     fetchMock.mockResolvedValue(Response.json({ ...screening, questions: [] }));
@@ -63,7 +71,7 @@ describe("candidate application contracts", () => {
     fetchMock.mockResolvedValueOnce(Response.json(submitted));
     expect(await submitApplication({ token: "private-token", id, key, body })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
   });
-  it.each([{ ...submitted, extra: true }, { ...submitted, status: "in_review" }, { ...submitted, applied_at: "2026-02-30T12:00:00Z" }, { ...submitted, vacancy_id: key }])("rejects malformed 201 %j", async value => {
+  it.each([{ ...submitted, status: "in_review" }, { ...submitted, applied_at: "2026-02-30T12:00:00Z" }, { ...submitted, vacancy_id: key }])("rejects malformed 201 %j", async value => {
     fetchMock.mockResolvedValue(Response.json(value, { status: 201 }));
     expect(await submitApplication({ token: "private-token", id, key, body })).toMatchObject({ ok: false });
   });
@@ -106,16 +114,17 @@ describe("candidate application contracts", () => {
     fetchMock.mockResolvedValue(Response.json({ ...page, items: [{ ...page.items[0], status: "closed", message, message_read_at }] }));
     expect(await loadApplications({ token: "private-token" })).toMatchObject({ ok: false });
   });
-  it("still rejects any other unknown item key next to updated_at", async () => {
+  it("never lets an internal stage reach the candidate", async () => {
     fetchMock.mockResolvedValue(Response.json({ ...page, items: [{ ...page.items[0], updated_at: "2026-10-20T09:30:00Z", stage: "entrevista" }] }));
-    expect(await loadApplications({ token: "private-token" })).toMatchObject({ ok: false });
+    const result = await loadApplications({ token: "private-token" });
+    expect(result).toMatchObject({ ok: true }); expect(JSON.stringify(result)).not.toContain("entrevista");
   });
   it("pages the candidate list with encoded opaque cursor", async () => {
     fetchMock.mockResolvedValue(Response.json(page));
     expect(await loadApplications({ token: "private-token", query: { cursor: "a+/=", limit: 10 } })).toEqual({ ok: true, data: page });
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/v2/me/applications?cursor=a%2B%2F%3D&limit=10");
   });
-  it.each([{ ...page, extra: true }, { ...page, next_cursor: "" }, { ...page, items: [{ ...page.items[0], status: "hired" }] }, { ...page, items: [{ ...page.items[0], vacancy: { id, title: "x", state: "open", private: true } }] }, { ...page, items: [{ ...page.items[0], vacancy: { id, title: "x" } }] }, { ...page, items: [{ ...page.items[0], vacancy: { id, title: "x", state: "paused" } }] }])("rejects malformed list %j", async value => {
+  it.each([{ ...page, next_cursor: "" }, { ...page, items: [{ ...page.items[0], status: "hired" }] }, { ...page, items: [{ ...page.items[0], vacancy: { id, title: "x" } }] }, { ...page, items: [{ ...page.items[0], vacancy: { id, title: "x", state: "paused" } }] }])("rejects malformed list %j", async value => {
     fetchMock.mockResolvedValue(Response.json(value));
     expect(await loadApplications({ token: "private-token" })).toMatchObject({ ok: false });
   });

@@ -21,7 +21,7 @@ async function failsWith(
   options: { notFoundStatus?: number } = {},
 ) {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(status)));
-  await expect(requestJson(url, { decoder, ...options })).resolves.toEqual({
+  await expect(requestJson(url, { unknownKeys: "ignore", decoder, ...options })).resolves.toEqual({
     ok: false,
     error,
   });
@@ -42,7 +42,7 @@ describe("opt-in response headers", () => {
   it("captures only requested allowed headers on a successfully decoded response", async () => {
     const fetchMock = vi.fn().mockResolvedValue(withHeaders(201));
     vi.stubGlobal("fetch", fetchMock);
-    const result = await requestJson(url, { decoder, expectedStatus: 201, captureResponseHeaders: selected });
+    const result = await requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: 201, captureResponseHeaders: selected });
     expect(result).toEqual({ ok: true, data: { hello: "mundo" }, headers: { etag: '"opaque-draft-tag"', "idempotency-replayed": "false" } });
     expect(Object.hasOwn(result, "headers")).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -57,7 +57,7 @@ describe("opt-in response headers", () => {
 
   it("preserves final response values without constructing tags or parsing replay booleans", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ...withHeaders(), redirected: true, headers: new Headers({ etag: 'W/"tag"', "idempotency-replayed": "true" }) }));
-    expect(await requestJson(url, { decoder, captureResponseHeaders: selected })).toEqual({
+    expect(await requestJson(url, { unknownKeys: "ignore", decoder, captureResponseHeaders: selected })).toEqual({
       ok: true, data: { hello: "mundo" }, headers: { etag: 'W/"tag"', "idempotency-replayed": "true" },
     });
   });
@@ -65,7 +65,7 @@ describe("opt-in response headers", () => {
   it("captures a subset, ignores duplicate requests and filters unsafe runtime names", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(withHeaders()));
     const unsafe = ["etag", "etag", "set-cookie", "authorization", "__proto__"] as unknown as typeof selected;
-    expect(await requestJson(url, { decoder, captureResponseHeaders: unsafe })).toEqual({
+    expect(await requestJson(url, { unknownKeys: "ignore", decoder, captureResponseHeaders: unsafe })).toEqual({
       ok: true, data: { hello: "mundo" }, headers: { etag: '"opaque-draft-tag"' },
     });
   });
@@ -73,12 +73,12 @@ describe("opt-in response headers", () => {
   it("omits the result key for missing, empty, disallowed and unrequested headers", async () => {
     for (const captureResponseHeaders of [undefined, [], ["set-cookie"] as unknown as typeof selected]) {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(withHeaders()));
-      const result = await requestJson(url, { decoder, captureResponseHeaders });
+      const result = await requestJson(url, { unknownKeys: "ignore", decoder, captureResponseHeaders });
       expect(result).toEqual({ ok: true, data: { hello: "mundo" } });
       expect(Object.hasOwn(result, "headers")).toBe(false);
     }
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ...withHeaders(), headers: new Headers() }));
-    const absent = await requestJson(url, { decoder, captureResponseHeaders: selected });
+    const absent = await requestJson(url, { unknownKeys: "ignore", decoder, captureResponseHeaders: selected });
     expect(absent).toEqual({ ok: true, data: { hello: "mundo" } });
     expect(Object.hasOwn(absent, "headers")).toBe(false);
   });
@@ -88,24 +88,25 @@ describe("opt-in response headers", () => {
     const res = response(200, { hello: "mundo" });
     Object.defineProperty(res, "headers", { get: getHeaders });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res));
-    expect(await requestJson(url, { decoder })).toEqual({ ok: true, data: { hello: "mundo" } });
+    expect(await requestJson(url, { unknownKeys: "ignore", decoder })).toEqual({ ok: true, data: { hello: "mundo" } });
     expect(getHeaders).not.toHaveBeenCalled();
   });
 
   it.each([400, 409, 429, 503])("keeps status %s errors and decoded envelopes without headers", async (status) => {
     const envelope = { code: "failure" };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(withHeaders(status, envelope)));
-    expect(await requestJson(url, { decoder, captureResponseHeaders: selected, errorDecoder: (value) => value })).toEqual({
+    expect(await requestJson(url, { unknownKeys: "ignore", decoder, captureResponseHeaders: selected, errorDecoder: (value) => value })).toEqual({
       ok: false, error: { kind: "status", status, retryable: status === 429 || status >= 500 }, envelope,
     });
   });
 
   it("preserves not-found, mismatched status, invalid JSON and decoder failure classifications", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(withHeaders(404)));
-    expect(await requestJson(url, { decoder, notFoundStatus: 404, captureResponseHeaders: selected })).toEqual({ ok: false, error: { kind: "not_found", retryable: false, status: 404 } });
+    expect(await requestJson(url, { unknownKeys: "ignore", decoder, notFoundStatus: 404, captureResponseHeaders: selected })).toEqual({ ok: false, error: { kind: "not_found", retryable: false, status: 404 } });
     for (const scenario of ["status", "json", "decoder"]) {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(scenario === "json" ? { ...withHeaders(), json: async () => { throw new Error("secret detail"); } } : withHeaders()));
       const result = await requestJson(url, {
+        unknownKeys: "ignore",
         decoder: scenario === "decoder" ? () => { throw new Error("secret detail"); } : decoder,
         expectedStatus: scenario === "status" ? 201 : 200, captureResponseHeaders: selected,
       });
@@ -116,14 +117,14 @@ describe("opt-in response headers", () => {
 
   it("does not attach headers to network errors or timeout while consuming the body", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("secret network detail")));
-    expect(await requestJson(url, { decoder, captureResponseHeaders: selected })).toEqual({ ok: false, error: { kind: "network", retryable: true } });
+    expect(await requestJson(url, { unknownKeys: "ignore", decoder, captureResponseHeaders: selected })).toEqual({ ok: false, error: { kind: "network", retryable: true } });
     vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => Promise.resolve({
       ...withHeaders(), json: () => new Promise((_resolve, reject) => {
         init.signal?.addEventListener("abort", () => reject(new Error("secret timeout detail")));
       }),
     })));
-    const pending = requestJson(url, { decoder, timeoutMs: 10, captureResponseHeaders: selected });
+    const pending = requestJson(url, { unknownKeys: "ignore", decoder, timeoutMs: 10, captureResponseHeaders: selected });
     await vi.advanceTimersByTimeAsync(11);
     expect(await pending).toEqual({ ok: false, error: { kind: "timeout", retryable: true } });
   });
@@ -135,7 +136,7 @@ describe("generic JSON transport", () => {
       .fn()
       .mockResolvedValue(response(200, { hello: "mundo" }));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(requestJson(url, { decoder })).resolves.toEqual({
+    await expect(requestJson(url, { unknownKeys: "ignore", decoder })).resolves.toEqual({
       ok: true,
       data: { hello: "mundo" },
     });
@@ -163,7 +164,7 @@ describe("generic JSON transport", () => {
     );
     vi.useFakeTimers();
     const assertion = expect(
-      requestJson(url, { timeoutMs: 1000, decoder }),
+      requestJson(url, { unknownKeys: "ignore", timeoutMs: 1000, decoder }),
     ).resolves.toEqual({
       ok: false,
       error: { kind: "timeout", retryable: true },
@@ -177,7 +178,7 @@ describe("generic JSON transport", () => {
       "fetch",
       vi.fn().mockRejectedValue(new TypeError("fetch failed")),
     );
-    await expect(requestJson(url, { decoder })).resolves.toEqual({
+    await expect(requestJson(url, { unknownKeys: "ignore", decoder })).resolves.toEqual({
       ok: false,
       error: { kind: "network", retryable: true },
     });
@@ -211,6 +212,7 @@ describe("generic JSON transport", () => {
       vi.fn().mockResolvedValue(response(200, { hello: "mundo" })),
     );
     const result = await requestJson(url, {
+      unknownKeys: "ignore",
       decoder: () => {
         throw new Error("schema violation details");
       },
@@ -228,7 +230,7 @@ describe("generic JSON transport", () => {
       .fn()
       .mockResolvedValue(response(200, { hello: "mundo" }));
     vi.stubGlobal("fetch", fetchMock);
-    await requestJson(url, { decoder });
+    await requestJson(url, { unknownKeys: "ignore", decoder });
     const [calledUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(calledUrl).toBe(url);
     expect(init.method === undefined || init.method === "GET").toBe(true);
@@ -247,7 +249,7 @@ describe("generic JSON transport", () => {
     vi.stubGlobal("fetch", fetchMock);
     const body = { title: "Ingeniera Frontend", salary_min: 25000 };
     await expect(
-      requestJson(url, { decoder, method: "POST", body }),
+      requestJson(url, { unknownKeys: "ignore", decoder, method: "POST", body }),
     ).resolves.toEqual({ ok: true, data: { hello: "mundo" } });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.method).toBe("POST");
@@ -264,6 +266,7 @@ describe("generic JSON transport", () => {
       .mockResolvedValue(response(201, { hello: "mundo" }));
     vi.stubGlobal("fetch", fetchMock);
     await requestJson(url, {
+      unknownKeys: "ignore",
       decoder,
       method: "POST",
       body: { hello: "mundo" },
@@ -287,7 +290,7 @@ describe("generic JSON transport", () => {
       value as { error: string; code: string };
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(409, envelope)));
-    await expect(requestJson(url, { decoder, errorDecoder })).resolves.toEqual({
+    await expect(requestJson(url, { unknownKeys: "ignore", decoder, errorDecoder })).resolves.toEqual({
       ok: false,
       error: { kind: "status", retryable: false, status: 409 },
       envelope,
@@ -295,7 +298,7 @@ describe("generic JSON transport", () => {
 
     // Without the opt-in decoder the failure result is byte-for-byte the old one.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(409, envelope)));
-    const undecoded = await requestJson(url, { decoder });
+    const undecoded = await requestJson(url, { unknownKeys: "ignore", decoder });
     expect(undecoded).toEqual({
       ok: false,
       error: { kind: "status", retryable: false, status: 409 },
@@ -305,7 +308,7 @@ describe("generic JSON transport", () => {
     // A non-JSON body, and a decoder that rejects the body, keep the status
     // classification and never surface error-body detail.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(500)));
-    const unparsable = await requestJson(url, { decoder, errorDecoder });
+    const unparsable = await requestJson(url, { unknownKeys: "ignore", decoder, errorDecoder });
     expect(unparsable).toEqual({
       ok: false,
       error: { kind: "status", retryable: true, status: 500 },
@@ -317,6 +320,7 @@ describe("generic JSON transport", () => {
       vi.fn().mockResolvedValue(response(500, { message: "raw failure detail" })),
     );
     const rejected = await requestJson(url, {
+      unknownKeys: "ignore",
       decoder,
       errorDecoder: () => {
         throw new Error("not an envelope: raw failure detail");
@@ -336,7 +340,7 @@ describe("generic JSON transport", () => {
 
     // No decoder: the legacy failure shape owns no `envelope` property at all.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(403, envelope)));
-    const noDecoder = await requestJson(url, { decoder });
+    const noDecoder = await requestJson(url, { unknownKeys: "ignore", decoder });
     expect(Object.hasOwn(noDecoder, "envelope")).toBe(false);
     expect(noDecoder).toEqual({
       ok: false,
@@ -345,12 +349,12 @@ describe("generic JSON transport", () => {
 
     // The not-found branch keeps the same legacy shape.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(404)));
-    const notFound = await requestJson(url, { decoder, notFoundStatus: 404 });
+    const notFound = await requestJson(url, { unknownKeys: "ignore", decoder, notFoundStatus: 404 });
     expect(Object.hasOwn(notFound, "envelope")).toBe(false);
 
     // Unparsable error body.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(500)));
-    const unparsable = await requestJson(url, { decoder, errorDecoder });
+    const unparsable = await requestJson(url, { unknownKeys: "ignore", decoder, errorDecoder });
     expect(Object.hasOwn(unparsable, "envelope")).toBe(false);
 
     // A decoder that rejects the body.
@@ -359,6 +363,7 @@ describe("generic JSON transport", () => {
       vi.fn().mockResolvedValue(response(500, { message: "raw failure detail" })),
     );
     const rejected = await requestJson(url, {
+      unknownKeys: "ignore",
       decoder,
       errorDecoder: () => {
         throw new Error("not an envelope: raw failure detail");
@@ -369,6 +374,7 @@ describe("generic JSON transport", () => {
     // A decoder that resolves to no value.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(500, envelope)));
     const undefinedEnvelope = await requestJson(url, {
+      unknownKeys: "ignore",
       decoder,
       errorDecoder: () => undefined,
     });
@@ -376,7 +382,7 @@ describe("generic JSON transport", () => {
 
     // A decoded value is the only case that owns the key.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(403, envelope)));
-    const decoded = await requestJson(url, { decoder, errorDecoder });
+    const decoded = await requestJson(url, { unknownKeys: "ignore", decoder, errorDecoder });
     expect(Object.hasOwn(decoded, "envelope")).toBe(true);
     expect(decoded).toEqual({
       ok: false,
@@ -391,7 +397,7 @@ describe("generic JSON transport", () => {
         "fetch",
         vi.fn().mockResolvedValue(response(statusCode, { hello: "mundo" })),
       );
-      await expect(requestJson(url, { decoder })).resolves.toEqual({
+      await expect(requestJson(url, { unknownKeys: "ignore", decoder })).resolves.toEqual({
         ok: true,
         data: { hello: "mundo" },
       });
@@ -401,11 +407,11 @@ describe("generic JSON transport", () => {
   it("accepts a list of expected statuses and fails closed on any other 2xx", async () => {
     for (const status of [200, 201]) {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(status, { hello: "mundo" })));
-      await expect(requestJson(url, { decoder, expectedStatus: [200, 201] })).resolves.toEqual({ ok: true, data: { hello: "mundo" } });
+      await expect(requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: [200, 201] })).resolves.toEqual({ ok: true, data: { hello: "mundo" } });
     }
     const jsonSpy = vi.fn(async () => ({ hello: "mundo" }));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 202, json: jsonSpy }));
-    await expect(requestJson(url, { decoder, expectedStatus: [200, 201] })).resolves.toEqual({
+    await expect(requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: [200, 201] })).resolves.toEqual({
       ok: false, error: { kind: "invalid_response", retryable: false },
     });
     expect(jsonSpy).not.toHaveBeenCalled();
@@ -417,7 +423,7 @@ describe("generic JSON transport", () => {
       vi.fn().mockResolvedValue(response(201, { hello: "mundo" })),
     );
     await expect(
-      requestJson(url, { decoder, expectedStatus: 201 }),
+      requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: 201 }),
     ).resolves.toEqual({ ok: true, data: { hello: "mundo" } });
 
     const jsonSpy = vi.fn(async () => ({ hello: "mundo" }));
@@ -425,7 +431,7 @@ describe("generic JSON transport", () => {
       "fetch",
       vi.fn().mockResolvedValue({ ok: true, status: 200, json: jsonSpy }),
     );
-    const result = await requestJson(url, { decoder, expectedStatus: 201 });
+    const result = await requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: 201 });
 
     expect(result).toEqual({
       ok: false,
@@ -444,7 +450,7 @@ describe("generic JSON transport", () => {
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(401, envelope)));
     await expect(
-      requestJson(url, { decoder, expectedStatus: 201, errorDecoder }),
+      requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: 201, errorDecoder }),
     ).resolves.toEqual({
       ok: false,
       error: { kind: "status", retryable: false, status: 401 },
@@ -453,7 +459,7 @@ describe("generic JSON transport", () => {
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(503)));
     await expect(
-      requestJson(url, { decoder, expectedStatus: 201 }),
+      requestJson(url, { unknownKeys: "ignore", decoder, expectedStatus: 201 }),
     ).resolves.toEqual({
       ok: false,
       error: { kind: "status", retryable: true, status: 503 },
@@ -462,6 +468,7 @@ describe("generic JSON transport", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(404)));
     await expect(
       requestJson(url, {
+        unknownKeys: "ignore",
         decoder,
         expectedStatus: 201,
         notFoundStatus: 404,
@@ -478,6 +485,7 @@ describe("generic JSON transport", () => {
     );
     await expect(
       requestJson(url, {
+        unknownKeys: "ignore",
         decoder: () => {
           throw new Error("schema violation details");
         },
@@ -499,11 +507,12 @@ describe("generic JSON transport", () => {
         "fetch",
         vi.fn().mockRejectedValue(new TypeError("fetch failed")),
       );
-      await requestJson(url, { decoder });
+      await requestJson(url, { unknownKeys: "ignore", decoder });
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(500)));
-      await requestJson(url, { decoder });
+      await requestJson(url, { unknownKeys: "ignore", decoder });
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(200)));
       await requestJson(url, {
+        unknownKeys: "ignore",
         decoder: () => {
           throw new Error("secret decoder detail");
         },

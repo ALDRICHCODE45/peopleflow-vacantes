@@ -13,6 +13,7 @@ export async function patchOrgCandidate(token: string, candidate: OrgCandidateId
  const { serverEnv } = await import("@/lib/env/server");
  const { kind, id } = identity.data;
  return requestJson(new URL(`/v2/me/company/candidates/${kind}/${id}`, serverEnv.apiBaseUrl).toString(), {
+  unknownKeys: "ignore",
   method: "PATCH", headers: { authorization: `Bearer ${token.trim()}`, "If-Match": tag.data }, body: patch.data,
   redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
   decoder: value => {

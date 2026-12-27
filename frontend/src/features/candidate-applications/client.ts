@@ -9,7 +9,7 @@ const invalid = (): ClientFailure => ({ ok: false, error: { kind: "invalid_reque
 export async function loadScreening(id: unknown): Promise<ClientResult<Screening>> {
   if (!uuidSchema.safeParse(id).success) return invalid();
   const { serverEnv } = await import("@/lib/env/server");
-  return requestJson(new URL(`/v2/jobs/${id}/screening`, serverEnv.apiBaseUrl).toString(), { method: "GET", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, decoder: value => screeningSchema.parse(value), errorDecoder: value => errorSchema.parse(value), maxErrorBodyBytes: 4096 });
+  return requestJson(new URL(`/v2/jobs/${id}/screening`, serverEnv.apiBaseUrl).toString(), { unknownKeys: "ignore", method: "GET", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, decoder: value => screeningSchema.parse(value), errorDecoder: value => errorSchema.parse(value), maxErrorBodyBytes: 4096 });
 }
 export async function submitApplication({ token, id, key, body }: { token: string; id: unknown; key: unknown; body: unknown }): Promise<ClientResult<Submitted>> {
   if (!usableToken(token)) return { ok: false, error: { kind: "missing_token" } };
@@ -17,6 +17,7 @@ export async function submitApplication({ token, id, key, body }: { token: strin
   if (!uuidSchema.safeParse(id).success || !uuidSchema.safeParse(key).success || !parsed.success) return invalid();
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL(`/v2/jobs/${id}/applications`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "POST", expectedStatus: 201, body: parsed.data, redirect: "error", headers: { authorization: `Bearer ${token}`, "idempotency-key": key as string }, timeoutMs: serverEnv.apiTimeoutMs,
     decoder: value => { const data = submittedSchema.parse(value); if (data.vacancy_id.toLowerCase() !== (id as string).toLowerCase()) throw new Error("Unexpected vacancy"); return data; },
     errorDecoder: value => errorSchema.parse(value), maxErrorBodyBytes: 65536,
@@ -29,7 +30,7 @@ export async function loadApplications({ token, query = {} }: { token: string; q
   const { serverEnv } = await import("@/lib/env/server");
   const url = new URL("/v2/me/applications", serverEnv.apiBaseUrl);
   for (const [name, value] of Object.entries(parsed.data)) if (value !== undefined) url.searchParams.set(name, String(value));
-  return requestJson(url.toString(), { method: "GET", expectedStatus: 200, redirect: "error", headers: { authorization: `Bearer ${token}` }, timeoutMs: serverEnv.apiTimeoutMs, decoder: value => applicationsSchema.parse(value), errorDecoder: value => errorSchema.parse(value), maxErrorBodyBytes: 4096 });
+  return requestJson(url.toString(), { unknownKeys: "ignore", method: "GET", expectedStatus: 200, redirect: "error", headers: { authorization: `Bearer ${token}` }, timeoutMs: serverEnv.apiTimeoutMs, decoder: value => applicationsSchema.parse(value), errorDecoder: value => errorSchema.parse(value), maxErrorBodyBytes: 4096 });
 }
 /** 204 has no JSON body, so this bypasses requestJson; redirects and caching are refused like the other credentialed calls. */
 export async function markMessageRead({ token, id, body }: { token: string; id: unknown; body: unknown }): Promise<ClientResult<null>> {

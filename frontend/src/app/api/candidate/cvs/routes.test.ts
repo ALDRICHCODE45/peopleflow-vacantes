@@ -137,9 +137,9 @@ describe("bounded multipart upload", () => {
     fetchMock.mockImplementation((_url, init) => init?.method === "POST" ? Promise.resolve(status === 204 ? new Response(null, { status }) : Response.json(cv, { status })) : Promise.resolve(Response.json(library)));
     const response = await POST(request(form())); expect(response.status).toBe(502); expect(await response.json()).toEqual({ error: "unrecognized_response", code: "unrecognized_response" });
   });
-  it("rejects unknown success bodies instead of leaking extra fields", async () => {
+  it("never leaks a field that this page does not know, and the upload still counts", async () => {
     fetchMock.mockImplementation((url, init) => init?.method === "POST" ? Promise.resolve(Response.json({ ...cv, token: "secret-bearer" }, { status: 201 })) : Promise.resolve(Response.json(library)));
-    const response = await POST(request(form())); expect(response.status).toBe(502); expect(await response.text()).not.toContain("secret-bearer");
+    const response = await POST(request(form())); expect(response.status).toBe(201); expect(await response.json()).toEqual(cv);
   });
   it("accepts the public Origin when request.url reports the internal host (Amplify)", async () => {
     stubPublicOrigin();

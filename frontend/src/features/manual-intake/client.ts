@@ -9,6 +9,7 @@ export async function checkDuplicates(token: string, vacancyId: string, body: un
   if (!uuidSchema.safeParse(vacancyId).success || !parsed.success) return intakeFailure(400, { error: "invalid request", code: "invalid_request" });
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${vacancyId}/pipeline/candidates/manual/duplicates-check`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "POST", headers: { authorization: `Bearer ${token.trim()}` }, body: parsed.data, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 16_384, decoder: value => duplicatesSchema.parse(value), errorDecoder: value => errorSchema.parse(value),
   });

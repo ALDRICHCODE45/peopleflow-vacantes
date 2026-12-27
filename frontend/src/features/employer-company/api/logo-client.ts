@@ -24,6 +24,7 @@ export async function setCompanyLogo({ token, mediaId }: { token: string; mediaI
   if (typeof token !== "string" || !token.trim()) return missing;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(LOGO_PATH, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "PUT", body: { media_id: mediaId },
     headers: { authorization: `Bearer ${token.trim()}` },
     expectedStatus: 200, redirect: "error", maxErrorBodyBytes: 8192, timeoutMs: serverEnv.apiTimeoutMs,

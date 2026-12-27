@@ -12,6 +12,7 @@ export async function createCandidateAccount(input: { token: string; body: unkno
   if (!body.success) return { ok: false, error: { kind: "invalid_request" } };
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL("/v2/me/candidate-account", serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "POST", body: body.data, redirect: "error", headers: { authorization: `Bearer ${input.token}` },
     // Contract: 201 created or 200 already a candidate; any other 2xx is unconfirmed.
     expectedStatus: [200, 201],

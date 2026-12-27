@@ -51,6 +51,7 @@ async function requestLifecycle(input: ReadInput, write?: TransitionInput): Prom
   const { serverEnv } = await import("@/lib/env/server");
   const suffix = write ? `/${write.action.replace("_", "-")}` : "";
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/lifecycle${suffix}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: write ? "POST" : "GET", redirect: "error", expectedStatus: 200,
     headers: { authorization: `Bearer ${input.token.trim()}`, ...(write ? { "if-match": write.ifMatch, "idempotency-key": write.idempotencyKey } : {}) },
     ...(write ? { body: write.action === "close" ? closeBodySchema.parse(write.body) : write.body } : {}),

@@ -38,18 +38,23 @@ it("rejects disagreeing response ETags rather than confirming an uncertain move"
   expect(await moveParticipation({ ...input, participationId: item.id, etag: item.etag, body: { to_stage_id: id(2) } })).toMatchObject({ ok: false, error: { kind: "invalid_response", retryable: false } });
 });
 it.each([
-  { ...board, extra: true }, { ...board, stages: [{ ...board.stages[0], kind: "discarded" }] },
+  { ...board, stages: [{ ...board.stages[0], kind: "discarded" }] },
   { ...board, exit: { ...board.exit, kind: "custom" } }, { ...board, coverage: { ...board.coverage, covered: -1 } },
-  ...[{ ...item, source: "recruiter" }, { ...item, etag: 'W/"weak"' }, { ...item, version: "01" }, { ...item, candidate: { ...item.candidate, email: "private" } }].map(value => ({ ...board, participations: [value] })),
-])("rejects malformed or widened board contract %#", async data => {
+  ...[{ ...item, source: "recruiter" }, { ...item, etag: 'W/"weak"' }, { ...item, version: "01" }].map(value => ({ ...board, participations: [value] })),
+])("rejects a malformed board contract %#", async data => {
   respond(data); expect(await getBoard(input)).toMatchObject({ ok: false, error: { kind: "invalid_response", retryable: false } });
 });
 it.each([
-  { ...detail, screening: [{ ...detail.screening[0], score: 1 }] },
   { ...detail, screening: [{ ...detail.screening[0], type: "unknown" }] },
   { ...detail, screening: [{ ...detail.screening[0], answer: { option_id: id(22), label: "Sí" } }] },
-])("rejects scores and mismatched screening answers %#", async data => {
+])("rejects mismatched screening answers %#", async data => {
   respond(data); expect(await getParticipation({ ...input, participationId: item.id })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+});
+it("opens the board and the sheet without the keys it does not know, and they never reach the page", async () => {
+  respond({ ...board, extra: true, participations: [{ ...item, candidate: { ...item.candidate, email: "private" } }] });
+  expect(await getBoard(input)).toEqual({ ok: true, data: { ...board, participations: [item] } });
+  respond({ ...detail, screening: [{ ...detail.screening[0], score: 1 }, ...detail.screening.slice(1)] });
+  expect(await getParticipation({ ...input, participationId: item.id })).toEqual({ ok: true, data: detail });
 });
 it.each([null, { kind: "system", id: id(11), full_name: "System" }, { id: id(11), full_name: "Ana" }])("requires the closed nonnull history actor %#", async actor => {
   respond({ items: [{ ...history.items[0], actor }] }); expect(await getHistory({ ...input, participationId: item.id })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });

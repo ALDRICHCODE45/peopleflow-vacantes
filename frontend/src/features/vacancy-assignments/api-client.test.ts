@@ -23,8 +23,10 @@ it.each([[401, "anything", "unauthenticated"], [400, "invalid_cursor", "invalid_
   reply({ code, error: "private backend text" }, Number(status));
   expect(await getHistory({ token: "token" })).toEqual({ ok: false, code: expected, status });
 });
-it("rejects malformed success and guards empty session before transport", async () => {
+it("leaves out a key it does not know, rejects a malformed success and guards empty session before transport", async () => {
   const fetch = reply({ items: [], next_cursor: null, candidate: {} });
+  expect(await getHistory({ token: "token" })).toEqual({ ok: true, data: { items: [], next_cursor: null } });
+  fetch.mockResolvedValue(new Response(JSON.stringify({ items: null, next_cursor: null })));
   expect(await getHistory({ token: "token" })).toEqual({ ok: false, code: "read_failed" });
   fetch.mockClear();
   expect(await getHistory({ token: " " })).toEqual({ ok: false, code: "unauthenticated", status: 401 });

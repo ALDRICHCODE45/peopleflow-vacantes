@@ -50,9 +50,10 @@ describe("reads", () => {
     await getDocumentSources({ ...base, participationId: ids.participation });
     expect(lastCall().url).toBe(`${P}/document-sources`);
   });
-  it("fails closed on an unknown key, an unknown enum or a non-200 success", async () => {
+  it("leaves out an unknown key, and fails closed on an unknown enum or a non-200 success", async () => {
     fetchMock.mockResolvedValueOnce(json({ ...listWire(), cursor: "x" }));
-    expect(await listDocuments(base)).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+    const read = await listDocuments(base);
+    expect(read).toMatchObject({ ok: true, data: { items: [{ name: "Contrato marco" }] } }); expect(read.ok && read.data).not.toHaveProperty("cursor");
     const wire = listWire(); wire.items[0].format = "doc";
     fetchMock.mockResolvedValueOnce(json(wire));
     expect(await listDocuments(base)).toMatchObject({ ok: false, error: { kind: "invalid_response" } });

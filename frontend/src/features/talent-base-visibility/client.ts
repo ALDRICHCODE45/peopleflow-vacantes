@@ -18,6 +18,7 @@ function decodeErrorBody(value: unknown): ErrorBody {
 export async function getTalentBaseVisibility(token: string) {
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL(PATH, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "refuse",
     headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 16384,
     decoder: value => talentBaseVisibilitySchema.parse(value), errorDecoder: decodeErrorBody,
@@ -29,6 +30,7 @@ export async function putTalentBaseVisibility(token: string, etag: string, body:
   const payload = talentBaseVisibilityBodySchema.parse(body);
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL(PATH, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "refuse",
     method: "PUT", headers: { authorization: `Bearer ${token.trim()}`, "if-match": etag }, body: payload,
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 16384,
     decoder: value => talentBaseVisibilitySchema.parse(value), errorDecoder: decodeErrorBody,

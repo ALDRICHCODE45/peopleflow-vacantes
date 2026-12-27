@@ -23,6 +23,8 @@ function guard(input: ReadInput | MarkTarget): Result<never> | undefined {
 async function request<T>(input: ReadInput, path: string, schema: z.ZodType<T>, write?: { body: unknown; ifMatch?: string }, withEtag = false): Promise<Result<T>> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.vacancyId}/${path}`, serverEnv.apiBaseUrl).toString(), {
+    // The list of criteria is saved whole; the marks one by one.
+    unknownKeys: path === "checklist" ? "refuse" : "ignore",
     method: write ? "PUT" : "GET", headers: { authorization: `Bearer ${input.token.trim()}`, ...(write?.ifMatch ? { "if-match": write.ifMatch } : {}) },
     ...(write ? { body: write.body } : {}), expectedStatus: 200, redirect: "error", captureResponseHeaders: ["etag"], timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => schema.parse(value), errorDecoder: value => envelopeSchema.parse(value),

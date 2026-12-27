@@ -10,6 +10,7 @@ export async function postCandidateContacts(input: { token: string; candidates: 
  const { serverEnv } = await import("@/lib/env/server");
  const requested = body.data.candidates.map(contactIdentityKey);
  const result = await requestJson(new URL("/v2/me/company/candidates/contacts", serverEnv.apiBaseUrl).toString(), {
+  unknownKeys: "ignore",
   method: "POST", headers: { authorization: `Bearer ${input.token.trim()}` }, body: body.data,
   redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
   decoder: value => {
