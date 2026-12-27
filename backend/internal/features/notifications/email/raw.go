@@ -16,7 +16,7 @@ import (
 )
 
 // Raw is one Message rendered as an RFC 5322 multipart/alternative message
-// (text + HTML, quoted-printable, CRLF line ends) together with its parsed
+// (text + HTML and, for an interview, its calendar file; quoted-printable, CRLF line ends) together with its parsed
 // envelope addresses. Every transport adapter (smtp, ses) sends these exact
 // bytes, so From, To, Subject, Date, Message-ID, Auto-Submitted and the RFC
 // 8058 List-Unsubscribe / List-Unsubscribe-Post headers are identical across
@@ -80,10 +80,15 @@ func build(msg Message, from, to *mail.Address, now time.Time) ([]byte, error) {
 
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	for _, part := range []struct{ contentType, content string }{
-		{"text/plain; charset=utf-8", msg.Text},
-		{"text/html; charset=utf-8", msg.HTML},
-	} {
+	type alternative struct{ contentType, content string }
+	alternatives := []alternative{{"text/plain; charset=utf-8", msg.Text}, {"text/html; charset=utf-8", msg.HTML}}
+	if msg.Calendar != nil {
+		if msg.Calendar.Method != CalendarRequest && msg.Calendar.Method != CalendarCancel {
+			return nil, errors.New("invalid calendar method")
+		}
+		alternatives = append(alternatives, alternative{"text/calendar; charset=utf-8; method=" + msg.Calendar.Method, msg.Calendar.Content})
+	}
+	for _, part := range alternatives {
 		pw, err := mw.CreatePart(textproto.MIMEHeader{
 			"Content-Type":              {part.contentType},
 			"Content-Transfer-Encoding": {"quoted-printable"},
