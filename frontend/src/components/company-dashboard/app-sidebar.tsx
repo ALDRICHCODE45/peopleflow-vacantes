@@ -32,6 +32,7 @@ import {
 import {
   IconBuilding,
   IconBriefcase,
+  IconCalendar,
   IconChartBar,
   IconCirclePlusFilled,
   IconInbox,
@@ -58,6 +59,12 @@ const INBOX_ITEM: NavItem = {
   icon: <IconInbox />,
 }
 
+const CALENDAR_ITEM: NavItem = {
+  title: "Calendario",
+  url: "/empresa/calendario",
+  icon: <IconCalendar />,
+}
+
 /** Recruiting navigation: every visible destination has an implemented page. */
 const data = {
   navPrincipal: [
@@ -67,6 +74,7 @@ const data = {
       icon: <IconLayoutDashboard />,
     },
     INBOX_ITEM,
+    CALENDAR_ITEM,
     {
       title: "Vacantes",
       url: "/empresa/vacantes",

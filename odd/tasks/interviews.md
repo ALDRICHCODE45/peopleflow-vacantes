@@ -66,3 +66,6 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - L19 (parent) T6: departures from drawings 01 to 05, told to the user: taken hours are crossed out and can be chosen (S1.2); the weekend shows only when it has something or is today; an interview that changes also takes
   or loses guests; on a phone there are arrows for the week. The address of the client and the phone of the candidate are not filled in: the API does not give them here.
 - L20 (parent) «Agendar entrevista» finds any active candidate through its own search: the talent base may be restricted by the owner and does not say in which process somebody is.
+- L21 (user, 2026-12-27, after using the calendar in the demo) «Me encanta hermano, lo unico que le agregaria es la capacidad para cambiar el calendario a la fecha que yo quiera de forma mas rapida, como pasa con el
+  calendar de shadcn (pero creo que lo podemos hacer mejor jeje) que pueda seleccionar el mes me sigues? incluso el Año para saltar rapidamente a los dias de ese mes, porque se vuelve tedioso ir mes por mes hasta el
+  mes que quieres.. me sigues?» Done: the title of the month opens the twelve months of any year in the same place, with arrows beside it; on a phone it opens from the title of the week.

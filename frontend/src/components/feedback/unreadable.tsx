@@ -9,6 +9,7 @@ const NOTICES = {
   board: ["Falta 1 candidato en este tablero: no pudimos leer sus datos. Sigue en la vacante, sin cambios.", (n: number) => `Faltan ${n} candidatos en este tablero: no pudimos leer sus datos. Siguen en la vacante, sin cambios.`],
   talent: ["Falta 1 candidato en esta lista: no pudimos leer sus datos. Sigue en tu base de talento.", (n: number) => `Faltan ${n} candidatos en esta lista: no pudimos leer sus datos. Siguen en tu base de talento.`],
   inbox: ["Falta 1 asunto en esta lista: no pudimos leerlo. Búscalo en el tablero de su vacante.", (n: number) => `Faltan ${n} asuntos en esta lista: no pudimos leerlos. Búscalos en el tablero de su vacante.`],
+  calendar: ["Falta 1 entrevista en tu calendario: no pudimos leer sus datos. Sigue agendada.", (n: number) => `Faltan ${n} entrevistas en tu calendario: no pudimos leer sus datos. Siguen agendadas.`],
   processes: ["Falta 1 proceso en esta lista: no pudimos leer sus datos.", (n: number) => `Faltan ${n} procesos en esta lista: no pudimos leer sus datos.`],
 } as const;
 

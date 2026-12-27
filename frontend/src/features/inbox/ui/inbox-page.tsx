@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "cn";
-import { Check, CircleAlert, ListChecks, ListFilter, Lock, LogIn, PanelLeft, Search, X } from "lucide-react";
+import { CircleAlert, ListChecks, ListFilter, Lock, LogIn, PanelLeft, Search, X } from "lucide-react";
 import { notifyActionResult } from "@/components/feedback/notify";
+import { SaidBar, useSaid } from "@/components/feedback/said-bar";
 import { UnreadableNotice } from "@/components/feedback/unreadable";
 import { SectionEmpty, StateCard } from "@/components/feedback/state-card";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,6 @@ import { InboxFilters, InboxViews, VIEW_ICON } from "./inbox-nav";
 const EMPTY_ICON = { ...VIEW_ICON, todo: ListChecks } as const;
 const HIDDEN = "peopleflow.inbox.views";
 const SEARCH_MS = 300;
-const SAID_MS = 10_000;
 const NONE: InboxItem[] = [];
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const FAILURES: Readonly<Record<string, { title: string; description: string; icon: typeof Lock }>> = {
@@ -64,8 +64,7 @@ export function InboxPage() {
   // What was open stays open after it leaves the list, until the person goes on.
   const [kept, setKept] = useState<InboxItem | null>(null);
   // Beside the list and not as a toast, which would cover the actions of what opens next.
-  const [said, setSaid] = useState<{ text: string; undo?: InboxItem } | null>(null);
-  useEffect(() => { if (!said) return; const timer = setTimeout(() => setSaid(null), SAID_MS); return () => clearTimeout(timer); }, [said]);
+  const { said, say, hush } = useSaid();
   const place = useRef(0);
   const pushed = useRef(false);
 
@@ -79,7 +78,7 @@ export function InboxPage() {
   }, [pathname]);
 
   /** Another list: nothing of the one before stays open. */
-  const list = useCallback((next: Place) => { setKept(null); setSaid(null); setFiltering(false); go({ ...next, item: null }); }, [go]);
+  const list = useCallback((next: Place) => { setKept(null); hush(); setFiltering(false); go({ ...next, item: null }); }, [go, hush]);
   useEffect(() => {
     if (typed.trim() === search) return;
     const timer = setTimeout(() => { setKept(null); go({ search: typed.trim(), item: null }); }, SEARCH_MS);
@@ -126,7 +125,7 @@ export function InboxPage() {
     const result = await reach(bringBackAction(target.id));
     setBusy(false);
     if (!result.ok) return notifyActionResult({ key: "inbox-snooze", type: "error", title: "No se pudo traer", description: "Sigue pospuesto. Vuelve a intentar.", reference: { ...result.reference, at: new Date().toISOString() } });
-    setSaid({ text: "Volvió a «Por hacer»" });
+    say("Volvió a «Por hacer»");
     if (undo) void read(); else leave(target);
   }
   async function snooze(target: InboxItem, until: Date) {
@@ -138,7 +137,7 @@ export function InboxPage() {
       return notifyActionResult({ key: "inbox-snooze", type: "error", title: "No se pospuso", description: "Sigue en «Por hacer». Vuelve a intentar.", reference: { ...result.reference, at: new Date().toISOString() } });
     }
     leave(target);
-setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target, snoozed_until: null } });
+    say(`Vuelve ${soon(until.toISOString(), zone())}`, () => void bringBack({ ...target, snoozed_until: null }, true));
   }
 
   const reading = !inbox && !failure;
@@ -190,11 +189,7 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
     <ListHandle list={pane} width={listWidth} onChange={setListWidth} />
     {item && wide !== null ? <InboxDetail item={item} busy={busy} next={next} onBack={back} onNext={onNext} onSolved={solved} onSnooze={(target, until) => void snooze(target, until)} onBringBack={target => void bringBack(target)} />
       : <div aria-hidden={reading} className="hidden min-w-0 flex-1 flex-col bg-card lg:flex lg:min-w-100">{reading ? <div className="p-6"><Skeleton className="h-6 w-64" /><Skeleton className="mt-3 h-4 w-48" /></div> : <p className="m-auto px-6 text-sm text-muted-foreground">{empty ? "" : "Elige un pendiente para verlo aquí."}</p>}</div>}
-    <div role="status" className="pointer-events-none z-20 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(--spacing(4)+env(safe-area-inset-bottom,0px))] lg:absolute lg:bottom-4 lg:left-4">
-      {said && <div className="pointer-events-auto flex min-h-12 w-fit max-w-full items-center gap-3 rounded-xl bg-foreground py-1 pr-1 pl-4 text-sm text-background shadow-lg max-lg:mx-auto motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
-        <Check aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 py-1.5">{said.text}</span>
-        {said.undo ? <Button type="button" variant="ghost" className="h-10 shrink-0 font-semibold text-background underline underline-offset-4 hover:bg-background/15 hover:text-background" disabled={busy} onClick={() => void bringBack(said.undo!, true)}>Deshacer</Button> : <span className="w-3" />}</div>}
-    </div>
+    <SaidBar said={said} busy={busy} />
     <Sheet open={filtering} onOpenChange={setFiltering}><SheetContent side="bottom" className="max-h-[86dvh] gap-0 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md"><SheetHeader><SheetTitle>Filtrar la bandeja</SheetTitle></SheetHeader><div className="px-3 [&>h2:first-child]:pt-0"><InboxFilters {...nav} /></div></SheetContent></Sheet>
   </div>;
 }

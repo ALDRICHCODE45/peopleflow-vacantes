@@ -66,6 +66,7 @@ const source = readFileSync(
 const PRINCIPAL_ITEMS = [
   "Dashboard",
   "Bandeja",
+  "Calendario",
   "Vacantes",
   "Base de talento",
 ] as const;
@@ -80,6 +81,7 @@ const ORGANIZATION_ITEMS = [
 const RESOLVED_DESTINATIONS = {
   Dashboard: "/empresa/dashboard",
   Bandeja: "/empresa/bandeja",
+  Calendario: "/empresa/calendario",
   Vacantes: "/empresa/vacantes",
   "Base de talento": "/empresa/talento",
   Equipo: "/empresa/equipo",
@@ -469,7 +471,7 @@ describe("company dashboard sidebar create action", () => {
 
   it("keeps only real links alongside the native creation form", () => {
     renderSidebar();
-    expect(document.querySelectorAll("[data-slot='sidebar-content'] a")).toHaveLength(8);
+    expect(document.querySelectorAll("[data-slot='sidebar-content'] a")).toHaveLength(9);
     expect(document.querySelectorAll("[data-slot='sidebar-content'] button")).toHaveLength(1);
     expect(document.querySelectorAll("a[href='#']")).toHaveLength(0);
 
@@ -847,7 +849,7 @@ describe("company dashboard sidebar while the session resolves", () => {
     await act(async () => { resolve({ ...realCompany, role: "owner", canViewTalentBase: true, canViewMetrics: true }); });
     expect(skeletonRows()).toHaveLength(0);
     expect(document.querySelector("[data-sidebar=content]")).not.toHaveAttribute("aria-busy");
-    expect(navLinks()).toEqual(["Dashboard", "Bandeja", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración", "Métricas", "Auditoría"]);
+    expect(navLinks()).toEqual(["Dashboard", "Bandeja", "Calendario", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración", "Métricas", "Auditoría"]);
     expect(screen.getByRole("button", { name: /Ana Pérez/ })).toHaveTextContent("Empresa Real");
   });
 
@@ -868,19 +870,20 @@ describe("company dashboard sidebar while the session resolves", () => {
     await act(async () => { renderFramed(); });
     expect(inboxCountMock).not.toHaveBeenCalled();
     expect(navLinks()).not.toContain("Bandeja");
+    expect(navLinks()).not.toContain("Calendario");
   });
 
   it("paints a recruiter's shorter list in the same rows (the spare reserved rows just go)", async () => {
     companyMock.mockResolvedValue({ ...realCompany, role: "recruiter", canViewTalentBase: true, canViewMetrics: false });
     await act(async () => { renderFramed(); });
     expect(skeletonRows()).toHaveLength(0);
-    expect(navLinks()).toEqual(["Dashboard", "Bandeja", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración"]);
+    expect(navLinks()).toEqual(["Dashboard", "Bandeja", "Calendario", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración"]);
   });
 
   it("falls back to the navigation it can show when the membership read fails, instead of waiting forever", async () => {
     companyMock.mockResolvedValue({ kind: "server_error", reference: {} });
     await act(async () => { renderFramed(); });
     expect(skeletonRows()).toHaveLength(0);
-    expect(navLinks()).toEqual(["Dashboard", "Bandeja", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración"]);
+    expect(navLinks()).toEqual(["Dashboard", "Bandeja", "Calendario", "Vacantes", "Base de talento", "Equipo", "Clientes", "Sitio de empleo", "Configuración"]);
   });
 });
