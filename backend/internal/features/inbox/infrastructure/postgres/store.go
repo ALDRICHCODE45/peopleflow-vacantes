@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
@@ -38,12 +39,36 @@ func (s *Store) Page(ctx context.Context, company, user uuid.UUID, now time.Time
 	return world.Page(q), nil
 }
 
-func (s *Store) Count(ctx context.Context, company, user uuid.UUID, now time.Time) (int, error) {
+func (s *Store) Count(ctx context.Context, company, user uuid.UUID, now time.Time) (int, *app.Next, error) {
 	world, err := s.world(ctx, company, user, now, false)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return len(world.Items()[app.ViewTodo]), nil
+	next, err := s.next(ctx, company, user, now)
+	if err != nil {
+		return 0, nil, err
+	}
+	return len(world.Items()[app.ViewTodo]), next, nil
+}
+
+// next is the nearest interview about to start that is theirs, or where they are expected (interviews-v1 E11). It says it
+// also to somebody who cannot open the vacancy: they were invited.
+func (s *Store) next(ctx context.Context, company, user uuid.UUID, now time.Time) (*app.Next, error) {
+	var out app.Next
+	err := s.pool.QueryRow(ctx, `SELECT i.id,i.vacancy_id,`+nameSQL+`,i.starts_at,i.mode,i.place FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN process_participations p ON p.id=i.participation_id`+personSQL+`
+ CROSS JOIN LATERAL (SELECT cm.role='owner' AS owner FROM company_members cm WHERE cm.company_id=$1 AND cm.user_id=$2 AND cm.role IN ('owner','recruiter')) me
+ WHERE i.company_id=$1 AND i.status='scheduled' AND i.outcome IS NULL AND i.starts_at>$3 AND i.starts_at<=$4
+ AND (CASE WHEN `+fmt.Sprintf(openSQL, "i.scheduled_by")+` THEN i.scheduled_by=$2 ELSE COALESCE(`+responsibleSQL+`=$2,me.owner) END
+  OR EXISTS (SELECT 1 FROM interview_guests g WHERE g.interview_id=i.id AND g.user_id=$2 AND g.removed_at IS NULL AND g.response<>'declined'))
+ ORDER BY i.starts_at,i.id LIMIT 1`, company, user, now, now.Add(app.NextInterview)).Scan(&out.ID, &out.Vacancy, &out.Candidate, &out.StartsAt, &out.Mode, &out.Place)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read next interview: %w", err)
+	}
+	out.StartsAt = out.StartsAt.UTC()
+	return &out, nil
 }
 
 func (s *Store) Snooze(ctx context.Context, company, user uuid.UUID, item string, now, until time.Time) error {
@@ -62,6 +87,13 @@ func (s *Store) Snooze(ctx context.Context, company, user uuid.UUID, item string
 }
 
 func (s *Store) BringBack(ctx context.Context, company, user uuid.UUID, item string) error {
+	// Without its date this one would not come back: it would be gone.
+	if strings.HasPrefix(item, app.KindInterviewNext+":") {
+		if _, err := s.pool.Exec(ctx, `UPDATE inbox_snoozes SET until=now() WHERE company_id=$1 AND user_id=$2 AND item_id=$3 AND until>now()`, company, user, item); err != nil {
+			return fmt.Errorf("bring back inbox item: %w", err)
+		}
+		return nil
+	}
 	if err := db.New(s.pool).DeleteInboxSnooze(ctx, db.DeleteInboxSnoozeParams{CompanyID: company, UserID: user, ItemID: item}); err != nil {
 		return fmt.Errorf("bring back inbox item: %w", err)
 	}
@@ -95,10 +127,18 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 	if out.Idle, err = r.idle(ctx); err != nil {
 		return nil, err
 	}
+	if out.Meetings, err = r.meetings(ctx); err != nil {
+		return nil, err
+	}
 	if done {
 		if out.Done, err = r.done(ctx); err != nil {
 			return nil, err
 		}
+		met, err := r.met(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out.Done = append(out.Done, met...)
 	}
 	snoozes, err := db.New(tx).ListInboxSnoozes(ctx, db.ListInboxSnoozesParams{CompanyID: company, UserID: user, Until: timestamp(now)})
 	if err != nil {
@@ -262,6 +302,44 @@ func (r *reader) idle(ctx context.Context) ([]app.Person, error) {
 	return out, nil
 }
 
+// guestsSQL is who comes to the interview i, the candidate first.
+const guestsSQL = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('name',CASE g.kind WHEN 'candidate' THEN ` + nameSQL + ` WHEN 'contact' THEN gc.full_name WHEN 'member' THEN gu.full_name ELSE COALESCE(g.name,'') END,
+    'kind',g.kind,'response',g.response,'responded_at',g.responded_at,'note',g.note,'me',COALESCE(g.user_id=$3,false)) ORDER BY array_position(ARRAY['candidate','contact','member','other'],g.kind),g.created_at,g.id),'[]'::jsonb)
+  FROM interview_guests g LEFT JOIN client_contacts gc ON gc.id=g.contact_id LEFT JOIN users gu ON gu.id=g.user_id WHERE g.interview_id=i.id AND g.removed_at IS NULL)`
+
+// settledSQL is whether somebody did something with the candidate once the interview i was over: then nobody has to say how
+// it went, nor to remember what follows.
+const settledSQL = `(EXISTS (SELECT 1 FROM participation_stage_history h WHERE h.participation_id=i.participation_id AND h.event_kind IN ('move','discard') AND h.created_at>COALESCE(i.outcome_at,i.starts_at+make_interval(mins=>i.duration_minutes)))
+  OR EXISTS (SELECT 1 FROM interviews later WHERE later.participation_id=i.participation_id AND later.status='scheduled' AND later.id<>i.id AND later.created_at>i.starts_at))`
+
+// meetings reads the interviews that may ask for something: to come, or over and with nothing done since. One that took
+// place long ago is no longer worth a reminder.
+func (r *reader) meetings(ctx context.Context) ([]app.Meeting, error) {
+	rows, err := r.tx.Query(ctx, `SELECT i.id,i.participation_id,i.vacancy_id,`+nameSQL+`,p.stage_id,`+enteredSQL+`,CASE WHEN `+fmt.Sprintf(openSQL, "i.scheduled_by")+` THEN i.scheduled_by=$3 ELSE `+followsSQL+` END,
+ i.starts_at,i.duration_minutes,i.mode,i.place,i.created_at,p.discarded_at IS NOT NULL,COALESCE(i.outcome,''),i.outcome_at,`+settledSQL+`,`+guestsSQL+`
+ FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN process_participations p ON p.id=i.participation_id`+personSQL+`
+ WHERE i.company_id=$1 AND i.vacancy_id=ANY($2) AND i.status='scheduled' AND (i.outcome IS NULL OR i.outcome_at>$5)`,
+		r.company, r.ids, r.user, r.owner, r.now.Add(-app.MaxSnooze))
+	if err != nil {
+		return nil, fmt.Errorf("read inbox interviews: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Meeting, error) {
+		var m app.Meeting
+		var vacancy uuid.UUID
+		var stage string
+		if err := row.Scan(&m.ID, &m.Participation, &vacancy, &m.Name, &stage, &m.EnteredStage, &m.Mine, &m.StartsAt, &m.Minutes, &m.Mode, &m.Place, &m.Created, &m.Discarded, &m.Outcome, &m.OutcomeAt, &m.Settled, &m.Guests); err != nil {
+			return m, err
+		}
+		r.place(&m.Person, vacancy, stage)
+		m.StartsAt, m.Created, m.OutcomeAt = m.StartsAt.UTC(), m.Created.UTC(), utc(m.OutcomeAt)
+		return m, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read inbox interviews: %w", err)
+	}
+	return out, nil
+}
+
 // done reads what was solved in the last days (C5): questions with an answer, approvals that advanced on their own, and the
 // first thing somebody did after any other answer of the client.
 func (r *reader) done(ctx context.Context) ([]app.Item, error) {
@@ -314,4 +392,34 @@ func utc(at *time.Time) *time.Time {
 	}
 	value := at.UTC()
 	return &value
+}
+
+// met reads the interviews of the last days whose question was answered: how each one went and who said it.
+func (r *reader) met(ctx context.Context) ([]app.Item, error) {
+	rows, err := r.tx.Query(ctx, `SELECT i.id,i.participation_id,i.vacancy_id,`+nameSQL+`,p.stage_id,i.starts_at,i.duration_minutes,i.mode,i.place,`+guestsSQL+`,i.outcome,i.outcome_at,au.full_name
+ FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN process_participations p ON p.id=i.participation_id`+personSQL+` LEFT JOIN users au ON au.id=i.outcome_by
+ WHERE i.company_id=$1 AND i.vacancy_id=ANY($2) AND i.status='scheduled' AND i.outcome_at>=$5 AND CASE WHEN `+fmt.Sprintf(openSQL, "i.scheduled_by")+` THEN i.scheduled_by=$3 ELSE `+followsSQL+` END
+ ORDER BY i.outcome_at DESC,i.id LIMIT `+fmt.Sprint(app.MaxDone), r.company, r.ids, r.user, r.owner, r.now.AddDate(0, 0, -app.DoneDays))
+	if err != nil {
+		return nil, fmt.Errorf("read answered interviews: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Item, error) {
+		item := app.Item{Kind: app.KindInterviewHow, CandidatesTotal: 1, Contacts: []app.Contact{}, Done: &app.Done{}, Interview: &app.Interview{}}
+		var person app.Person
+		var vacancy uuid.UUID
+		var stage string
+		if err := row.Scan(&item.Interview.ID, &person.Participation, &vacancy, &person.Name, &stage, &item.Interview.StartsAt, &item.Interview.Minutes, &item.Interview.Mode, &item.Interview.Place, &item.Interview.Guests, &item.Done.Result, &item.Done.At, &item.Done.ByName); err != nil {
+			return item, err
+		}
+		r.place(&person, vacancy, stage)
+		item.ID = item.Kind + ":" + item.Interview.ID.String()
+		item.Interview.StartsAt, item.Done.At = item.Interview.StartsAt.UTC(), item.Done.At.UTC()
+		item.At, item.Vacancy, item.Client, item.Stage = item.Done.At, person.Vacancy, person.Client, &person.Stage
+		item.Candidates = []app.Candidate{{ParticipationID: person.Participation, FullName: person.Name}}
+		return item, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read answered interviews: %w", err)
+	}
+	return out, nil
 }

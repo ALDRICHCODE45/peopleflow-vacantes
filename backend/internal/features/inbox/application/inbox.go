@@ -32,10 +32,20 @@ const (
 	KindToMove      = "to_move"
 	KindStalled     = "stalled"
 
+	// About an interview (interviews-v1 §6).
+	KindInterviewHow         = "interview_how"
+	KindInterviewDeclined    = "interview_declined"
+	KindInterviewNoLink      = "interview_no_link"
+	KindInterviewUnconfirmed = "interview_unconfirmed"
+	KindInterviewLeft        = "interview_left"
+	KindInterviewNext        = "interview_next"
+
 	TypeQuestion = "question"
 	TypeDecide   = "decide"
 	TypeDelivery = "delivery"
 	TypeStalled  = "stalled"
+
+	TypeInterview = "interview"
 
 	ResultAnswered  = "answered"
 	ResultAdvanced  = "advanced"
@@ -49,6 +59,14 @@ const (
 	MaxDone  = 100
 	// MaxSnooze is the farthest somebody may postpone.
 	MaxSnooze = 60 * 24 * time.Hour
+
+	// InterviewSoon is when an interview without a link or without an answer starts to matter.
+	InterviewSoon = 24 * time.Hour
+	// NextInterview is how long before it the app is told, to say it ten minutes before.
+	NextInterview = 15 * time.Minute
+
+	// viewHidden is what exists only once somebody asks to be told.
+	viewHidden = "hidden"
 
 	maxCandidates = 50
 	// lateAfter is when something that only needed a moment is late, in business days.
@@ -117,11 +135,105 @@ type Item struct {
 	RemindersSent   int         `json:"reminders_sent"`
 	SnoozedUntil    *time.Time  `json:"snoozed_until"`
 	Done            *Done       `json:"done"`
+	// Interview is the one an item of that type is about.
+	Interview *Interview `json:"interview"`
 	// names are all its candidates, also those that Candidates leaves out.
 	names []string
 }
 
 // typeOf groups the kinds by what they ask of the recruiter (C10). What waits for somebody else has none.
+// Interview is what the inbox says of one; the calendar has the rest.
+type Interview struct {
+	ID       uuid.UUID        `json:"id"`
+	StartsAt time.Time        `json:"starts_at"`
+	Minutes  int              `json:"duration_minutes"`
+	Mode     string           `json:"mode"`
+	Place    *string          `json:"place"`
+	Guests   []InterviewGuest `json:"guests"`
+}
+
+func (i Interview) endsAt() time.Time { return i.StartsAt.Add(time.Duration(i.Minutes) * time.Minute) }
+
+type InterviewGuest struct {
+	Name        string     `json:"name"`
+	Kind        string     `json:"kind"`
+	Response    string     `json:"response"`
+	RespondedAt *time.Time `json:"responded_at"`
+	Note        *string    `json:"note"`
+	// Me is whoever reads.
+	Me bool `json:"me"`
+}
+
+// Meeting is an interview with what decides whether it asks for something.
+type Meeting struct {
+	Person
+	Interview
+	Created time.Time
+	// Discarded is that the candidate is out of the process.
+	Discarded bool
+	Outcome   string
+	OutcomeAt *time.Time
+	// Settled is that somebody did something with the candidate after it: a move, a discard, another interview.
+	Settled bool
+}
+
+// kindOf is the first thing an interview asks for, and since when.
+func (m *Meeting) kindOf(now time.Time) (kind string, at time.Time) {
+	switch {
+	case m.Outcome == "took_place" && !m.Settled && !m.Discarded:
+		return KindInterviewNext, *m.OutcomeAt
+	case m.Outcome != "":
+		return "", time.Time{}
+	case !m.endsAt().After(now):
+		if m.Settled || m.Discarded {
+			return "", time.Time{}
+		}
+		return KindInterviewHow, m.endsAt()
+	case m.Discarded:
+		return KindInterviewLeft, m.Created
+	}
+	var declined *time.Time
+	pending := false
+	for _, guest := range m.Guests {
+		if guest.Response == "declined" && guest.RespondedAt != nil && (declined == nil || guest.RespondedAt.After(*declined)) {
+			declined = guest.RespondedAt
+		}
+		// Whoever organizes it and comes does not have to be asked.
+		pending = pending || guest.Response == "pending" && !guest.Me
+	}
+	if declined != nil {
+		return KindInterviewDeclined, *declined
+	}
+	soon := m.StartsAt.Add(-InterviewSoon)
+	if soon.After(now) || !m.StartsAt.After(now) {
+		return "", time.Time{}
+	}
+	// What today's interview lacks is a matter of today, and one scheduled this morning for this afternoon asks since it exists.
+	if today := businessdays.StartOfDay(now); today.After(soon) {
+		soon = today
+	}
+	if m.Created.After(soon) {
+		soon = m.Created
+	}
+	switch {
+	case m.Mode == "video" && m.Place == nil:
+		return KindInterviewNoLink, soon
+	case pending:
+		return KindInterviewUnconfirmed, soon
+	}
+	return "", time.Time{}
+}
+
+// Next is the interview about to start for whoever asks.
+type Next struct {
+	ID        uuid.UUID `json:"id"`
+	Vacancy   uuid.UUID `json:"vacancy_id"`
+	Candidate string    `json:"candidate_name"`
+	StartsAt  time.Time `json:"starts_at"`
+	Mode      string    `json:"mode"`
+	Place     *string   `json:"place"`
+}
+
 func typeOf(kind string) string {
 	switch kind {
 	case KindQuestion:
@@ -132,6 +244,8 @@ func typeOf(kind string) string {
 		return TypeDelivery
 	case KindStalled:
 		return TypeStalled
+	case KindInterviewHow, KindInterviewDeclined, KindInterviewNoLink, KindInterviewUnconfirmed, KindInterviewLeft, KindInterviewNext:
+		return TypeInterview
 	}
 	return ""
 }
@@ -160,6 +274,11 @@ func (i Item) says(words []string) bool {
 	}
 	if i.Client != nil {
 		parts = append(parts, i.Client.Name)
+	}
+	if i.Interview != nil {
+		for _, guest := range i.Interview.Guests {
+			parts = append(parts, guest.Name)
+		}
 	}
 	for _, text := range []*string{i.ContactName, i.Text} {
 		if text != nil {
@@ -218,9 +337,11 @@ type World struct {
 	Calendar businessdays.Calendar
 	Sent     []Sent
 	// Idle are the active candidates of open vacancies that no client has.
-	Idle    []Person
-	Done    []Item
-	Snoozes map[string]Snooze
+	Idle []Person
+	// Meetings are the interviews that may ask for something.
+	Meetings []Meeting
+	Done     []Item
+	Snoozes  map[string]Snooze
 }
 
 // kindOf is what a submission asks of the recruiter, the first that applies (C2). Empty when it asks for nothing.
@@ -295,6 +416,20 @@ func (w *World) Items() map[string][]Item {
 			}
 		}
 	}
+	for i := range w.Meetings {
+		m := &w.Meetings[i]
+		// Whoever has an interview to come, or one nobody has said how it went, is not stalled; and once somebody says it,
+		// they have as many days to decide as anybody who has just arrived (interviews-v1 S5.2).
+		if !m.Settled && (m.Outcome == "" || w.Calendar.BetweenInstants(*m.OutcomeAt, w.Now) < businessdays.StalledThreshold) {
+			busy[m.Participation] = true
+		}
+		kind, at := m.kindOf(w.Now)
+		if kind == "" || !m.Mine {
+			continue
+		}
+		add(kind+":"+m.ID.String(), kind, at, m.Person, nil)
+		matters[kind+":"+m.ID.String()].Interview = &m.Interview
+	}
 	for _, person := range w.Idle {
 		if _, stalled := w.Calendar.Stalled(person.EnteredStage, w.Now, person.Stage.Placement); stalled && person.Mine && !busy[person.Participation] {
 			add(KindStalled+":"+person.Vacancy.ID.String()+":"+person.Stage.ID, KindStalled, person.EnteredStage, person, nil)
@@ -313,9 +448,21 @@ func (w *World) Items() map[string][]Item {
 		}
 		item.Candidates = item.Candidates[:min(len(item.Candidates), maxCandidates)]
 		view := ViewTodo
-		if item.Kind == KindWaiting {
+		switch item.Kind {
+		case KindWaiting:
 			view = ViewWaiting
-		} else {
+		case KindInterviewNext:
+			// It is there for whoever said when to think of it: until then it waits, and from then on it asks.
+			switch snooze, ok := w.Snoozes[id]; {
+			case !ok || item.At.After(snooze.FactAt):
+				view = viewHidden
+			case snooze.Until.After(w.Now):
+				view, item.SnoozedUntil = ViewSnoozed, &snooze.Until
+			default:
+				item.At = snooze.Until
+				item.Late = w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
+			}
+		default:
 			item.Late = item.Kind == KindOverdue || item.Kind == KindStalled || w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
 			// Something new about the same matter brings it back before its time (C8); one more stalled person does not.
 			if snooze, ok := w.Snoozes[id]; ok && snooze.Until.After(w.Now) && (item.Kind == KindStalled || !item.At.After(snooze.FactAt)) {
@@ -401,7 +548,7 @@ type Asked struct {
 // NewQuery refuses a view or a type that do not exist, and a cursor that this feature did not write.
 func NewQuery(asked Asked) (Query, error) {
 	out := Query{View: cmp.Or(asked.View, ViewTodo), Client: asked.Client, Type: asked.Type, Limit: asked.Limit, words: strings.Fields(fold(asked.Search))}
-	if !slices.Contains([]string{ViewTodo, ViewWaiting, ViewSnoozed, ViewDone}, out.View) || !slices.Contains([]string{"", TypeQuestion, TypeDecide, TypeDelivery, TypeStalled}, out.Type) ||
+	if !slices.Contains([]string{ViewTodo, ViewWaiting, ViewSnoozed, ViewDone}, out.View) || !slices.Contains([]string{"", TypeQuestion, TypeDecide, TypeDelivery, TypeStalled, TypeInterview}, out.Type) ||
 		out.Limit < 1 || out.Limit > MaxLimit || utf8.RuneCountInString(asked.Search) > MaxSearch {
 		return Query{}, ErrInvalidRequest
 	}
@@ -426,6 +573,8 @@ type Types struct {
 	Decide   int `json:"decide"`
 	Delivery int `json:"delivery"`
 	Stalled  int `json:"stalled"`
+
+	Interview int `json:"interview"`
 }
 
 func (t *Types) add(kind string) {
@@ -438,6 +587,8 @@ func (t *Types) add(kind string) {
 		t.Delivery++
 	case TypeStalled:
 		t.Stalled++
+	case TypeInterview:
+		t.Interview++
 	}
 }
 
@@ -475,7 +626,7 @@ func (w *World) Page(q Query) Page {
 	}
 	for view, items := range views {
 		for _, item := range items {
-			if item.Client == nil || view == ViewDone && q.View != ViewDone {
+			if view == viewHidden || item.Client == nil || view == ViewDone && q.View != ViewDone {
 				continue
 			}
 			at := slices.IndexFunc(out.Clients, func(c ClientCount) bool { return c.ID == item.Client.ID })
@@ -509,7 +660,7 @@ func (w *World) Page(q Query) Page {
 // Find is an item this person may postpone: one of theirs, still to be solved.
 func (w *World) Find(id string) (Item, error) {
 	views := w.Items()
-	for _, item := range slices.Concat(views[ViewTodo], views[ViewSnoozed]) {
+	for _, item := range slices.Concat(views[ViewTodo], views[ViewSnoozed], views[viewHidden]) {
 		if item.ID == id {
 			return item, nil
 		}
