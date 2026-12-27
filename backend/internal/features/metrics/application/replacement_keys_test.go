@@ -188,16 +188,16 @@ func TestExports_GainAProcessKindColumn(t *testing.T) {
 			got = append(got, rec[last])
 		}
 		slices.Sort(got)
-		if !slices.Contains(got, "replacement") || !slices.Contains(got, "original") && kind != "reassignments" {
+		if !slices.Contains(got, "Reemplazo") || !slices.Contains(got, "Original") && kind != "reassignments" {
 			t.Errorf("%s: process kinds %v", kind, got)
 		}
-		// The export of a process_kind is that kind's rows, every cell its code.
+		// The export of a process_kind is that kind's rows, every cell its word.
 		only, err := fx.svc.Export(ctx, fx.company, fx.actor, kind, q1+"&process_kind=replacement")
 		if err != nil {
 			t.Fatal(err)
 		}
 		for i := 0; i < only.Len(); i++ {
-			if only.Record(i)[last] != "replacement" {
+			if only.Record(i)[last] != "Reemplazo" {
 				t.Errorf("%s: %v", kind, only.Record(i))
 			}
 		}
@@ -329,7 +329,7 @@ func TestDashboard_ActiveReplacementCountsOnceAndCarriesTheKeys(t *testing.T) {
 			continue
 		}
 		for i := 0; i < e.Len(); i++ {
-			if rec := e.Record(i); len(rec) != len(e.Header) || (rec[len(rec)-1] != "original" && rec[len(rec)-1] != "replacement") {
+			if rec := e.Record(i); len(rec) != len(e.Header) || (rec[len(rec)-1] != "Original" && rec[len(rec)-1] != "Reemplazo") {
 				t.Errorf("%s: %v", kind, rec)
 			}
 		}

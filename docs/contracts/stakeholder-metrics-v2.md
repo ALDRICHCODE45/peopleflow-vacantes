@@ -352,7 +352,7 @@ Opening read-only boards to stakeholders remains a separate later slice. (Decisi
 
 `GET …/metrics/{kind}/export` for every list kind of §5, same filters, `sort` and `order`, no `cursor`/`limit`.
 
-- **Server-generated, streaming**, from the snapshot: UTF-8 BOM, Spanish column headers matching the table, one
+- **Server-generated, streaming**, from the snapshot: UTF-8 BOM, Spanish column headers and values matching the table (`export_words.go`, never the API codes), one
   line per row, ISO dates, the audit export's formula guard on every cell, `Content-Disposition` attachment
   `metricas-<kind>-<from>-<to>.csv`.
 - Limit 50,000 rows like the audit export; above it 422 `metrics_export_too_large` with `row_count` and `limit`

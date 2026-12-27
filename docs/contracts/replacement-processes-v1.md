@@ -777,7 +777,7 @@ process' figures.** **The table below is NORMATIVE** (point 9): which figures ig
   - The per-vacancy detail responses `GET …/metrics/vacancies/{draftId}/deliveries|placements` (`Detail[T]`, `details.go:94`) gain a top-level
     `process: { kind, root_draft_id, sequence }` next to their `draft_id`.
 - **Facets.** Process-level lists add `facets.process_kind = { original: n, replacement: n }` computed with every filter but
-  its own (v2 §5). CSV exports keep API codes in enum cells and gain a `process_kind` column.
+  its own (v2 §5). CSV exports gain a `process_kind` column. Their cells say the words of the screens (2026-12-27; before, the API codes).
 - **Scope.** `scopeSQL` (`…/postgres/store.go:69`) loads, for every in-scope process, its **whole chain** (so root-level
   figures and `assigned` can see the replacement tramos). `Vacancy` gets `Kind`, `RootID`, `Sequence`; `Scope` gets
   `ProcessKind`.
@@ -972,7 +972,7 @@ and the latest-only rule (D14) match what they meant by «uno solo por vacante l
 - **`VacancyRef`** is one Go type, so `kind`, `root_draft_id` and `sequence` appear on exactly the rows the Metrics section lists, metrics and dashboard,
   and `Detail` carries `process`; `VacancyRow` gains `replacements`. `applied_filters.vacancy`, the dashboard `recent` rows and the flat `vacancies`
   rows (apart from `replacements`) are unchanged.
-- **Exports.** The `process_kind` column is the **last** one (header `Tipo de proceso`, cells `original | replacement`) of the `deliveries`,
+- **Exports.** The `process_kind` column is the **last** one (header `Tipo de proceso`, cells `Original | Reemplazo`) of the `deliveries`,
   `placements`, `reassignments`, `candidates` and `applications` exports and of the four dashboard list exports; the `vacancies` export (roots only)
   keeps its columns. The dashboard applications CSV keeps it when it drops channel columns.
 - **Q1 needed no query change.** The history snapshot reads every `vacancy_processes` row of the company, never the projection, so an active private

@@ -414,7 +414,7 @@ func TestCandidates_PagesAuditedFailClosed(t *testing.T) {
 		!reflect.DeepEqual(last.Filters, map[string]any{"from": "2026-01-01", "to": "2026-03-31", "sort": "business_days_in_stage", "order": "desc", "stalled": true}) {
 		t.Fatalf("export audit %+v", last)
 	}
-	if rec := export.Record(0); len(rec) != len(export.Header) || rec[8] != "true" {
+	if rec := export.Record(0); len(rec) != len(export.Header) || rec[5] != "Columna retirada" || rec[8] != "Sí" {
 		t.Fatalf("%q %q", export.Header, rec)
 	}
 	fx.svc.WithExportLimit(2)
@@ -545,7 +545,7 @@ func TestApplications_TotalIsTheChannelSumWithFacets(t *testing.T) {
 		}
 	}
 	export, err := svc.Export(context.Background(), uuid.New(), uuid.New(), "applications", q1+"&channel=careers_site")
-	if err != nil || export.Len() != 1 || !reflect.DeepEqual(export.Record(0), []string{v2.ID.String(), "dos", "Sin solicitante", "0", "3", "0", "0", "3", "original"}) {
+	if err != nil || export.Len() != 1 || !reflect.DeepEqual(export.Record(0), []string{v2.ID.String(), "dos", "Sin solicitante", "0", "3", "0", "0", "3", "Original"}) {
 		t.Fatalf("%+v %v", export, err)
 	}
 	if len(store.audits) != 0 {

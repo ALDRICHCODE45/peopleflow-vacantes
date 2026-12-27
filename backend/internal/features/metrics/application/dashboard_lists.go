@@ -629,8 +629,8 @@ func dashboardVacancyRecord(r DashboardVacancyRow) []string {
 	if r.Responsible != nil {
 		responsible = cellPerson(*r.Responsible)
 	}
-	return []string{r.Vacancy.DraftID.String(), r.Vacancy.Title, cellRequester(r.Requester), responsible, r.Status, cellInstant(r.PublishedAt),
-		strconv.Itoa(r.InProcess), strconv.Itoa(r.Positions.Covered), strconv.Itoa(r.Positions.Required), r.Vacancy.Kind}
+	return []string{r.Vacancy.DraftID.String(), r.Vacancy.Title, cellRequester(r.Requester), responsible, word(vacancyStatusWords, r.Status), cellInstant(r.PublishedAt),
+		strconv.Itoa(r.InProcess), strconv.Itoa(r.Positions.Covered), strconv.Itoa(r.Positions.Required), word(processKindWords, r.Vacancy.Kind)}
 }
 
 // dashboardApplicationColumns lists the applicationHeader columns the

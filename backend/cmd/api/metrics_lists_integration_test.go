@@ -390,11 +390,11 @@ func TestMetricsLists_ExportCSV(t *testing.T) {
 	// Same filters and order as the list; ISO dates.
 	rows := parseCSV(t, export("deliveries", "&sort=title&order=desc&result=on_time,late").body)
 	if len(rows) != 3 || rows[1][1] != "Uno" || rows[2][1] != "Cinco" || rows[2][4] != "2025-01-31" || rows[2][7] != "2025-02-05T18:00:00Z" ||
-		rows[2][2] != "Acme" || rows[2][3] != "Beto" || rows[2][9] != "2" {
+		rows[2][2] != "Acme" || rows[2][3] != "Beto" || rows[2][9] != "2" || rows[2][8] != "Tarde" {
 		t.Fatalf("%q", rows)
 	}
 	vac := parseCSV(t, export("vacancies", "&requester_id=none").body)
-	if len(vac) != 2 || vac[1][2] != "Sin solicitante" || vac[1][5] != "2025-01-31" || vac[1][6] != "cancelled" {
+	if len(vac) != 2 || vac[1][2] != "Sin solicitante" || vac[1][5] != "2025-01-31" || vac[1][6] != "Cancelada" {
 		t.Fatalf("%q", vac)
 	}
 	// The placements export is audited once, with the row count.
