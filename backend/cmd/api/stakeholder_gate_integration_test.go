@@ -86,6 +86,7 @@ func TestStakeholderGate_RejectsRecruiterAndOwnerRoutes(t *testing.T) {
 		{"GET", "/v2/me/company/job-drafts/" + draft + "/submissions/" + uuid.NewString() + "/messages", ""},
 		{"POST", "/v2/me/company/job-drafts/" + draft + "/submissions/" + uuid.NewString() + "/messages", `{"body":"Hola"}`},
 		{"GET", "/v2/me/company/interviews", ""},
+		{"GET", "/v2/me/company/interviews/candidates", ""},
 		{"POST", "/v2/me/company/job-drafts/" + draft + "/interviews", `{}`},
 		{"GET", "/v2/me/company/job-drafts/" + draft + "/interviews", ""},
 		{"PATCH", "/v2/me/company/job-drafts/" + draft + "/interviews/" + uuid.NewString(), `{}`},

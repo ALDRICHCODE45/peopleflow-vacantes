@@ -218,7 +218,7 @@ func (s *Store) Calendar(ctx context.Context, company, actor uuid.UUID, from, to
 		return app.Page{}, fmt.Errorf("read calendar: %w", err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
-	out := app.Page{Now: now.UTC()}
+	out := app.Page{Now: now.UTC(), Me: actor}
 	out.Items, err = interviews(ctx, tx, company, actor, now, `i.status='scheduled' AND i.starts_at<$4 AND i.starts_at+make_interval(mins=>i.duration_minutes)>$3
  AND (`+mineSQL+` OR EXISTS (SELECT 1 FROM interview_guests g WHERE g.interview_id=i.id AND g.user_id=$2 AND g.removed_at IS NULL))
  ORDER BY i.starts_at,i.id`, from, to)
@@ -384,4 +384,14 @@ func names(others []app.Other) []string {
 		out[i] = other.Name
 	}
 	return out
+}
+
+// People is who can be invited to an interview. It opens no vacancy: each row is one they may open.
+func (s *Store) People(ctx context.Context, company, actor uuid.UUID, search string) ([]app.Person, error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, fmt.Errorf("search candidates to interview: %w", err)
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	return people(ctx, tx, company, actor, search)
 }

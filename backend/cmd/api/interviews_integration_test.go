@@ -50,7 +50,7 @@ type meetingAnswer struct {
 	Guests      []struct {
 		Kind, Name, Response string
 		Email                *string
-		Told                 bool
+		Told, Me             bool
 	}
 	Can struct{ Change, Cancel, Outcome bool }
 }
@@ -77,6 +77,7 @@ type calendarAnswer struct {
 		Note    *string  `json:"client_note"`
 	} `json:"to_schedule"`
 	Now time.Time
+	Me  string
 }
 
 const tomorrow = 24 * time.Hour
@@ -290,15 +291,21 @@ func TestInterviews_WhoMay(t *testing.T) {
 	}
 }
 
+// discards takes somebody out of the process, as the recruiter does it.
+func (w *portalWorld) discards(t *testing.T, participation string) {
+	t.Helper()
+	item := w.recruiter(t, "GET", "/participations/"+participation, "", nil)
+	if r := w.recruiter(t, "POST", "/participations/"+participation+"/discard", `{"reason":{"group":"recruiter","key":"profile_mismatch"}}`, map[string]string{"If-Match": draftFlowObject(t, item.body)["etag"].(string)}); r.status != 200 {
+		t.Fatalf("discard %d %s", r.status, r.body)
+	}
+}
+
 func TestInterviews_NeedsAnActiveCandidateAndProcess(t *testing.T) {
 	w := newPortalWorld(t)
 	pid, gone := w.seed(t, 0), w.seed(t, 0)
 	w.exec(t, `UPDATE vacancy_processes SET status='paused',paused_at=now() WHERE id=$1`, w.vacancy)
 	paused := w.met(t, w.meet(t, w.actor, "POST", "", plan(gone, tomorrow)), 201)
-	item := w.recruiter(t, "GET", "/participations/"+gone, "", nil)
-	if r := w.recruiter(t, "POST", "/participations/"+gone+"/discard", `{"reason":{"group":"recruiter","key":"profile_mismatch"}}`, map[string]string{"If-Match": draftFlowObject(t, item.body)["etag"].(string)}); r.status != 200 {
-		t.Fatalf("discard %d %s", r.status, r.body)
-	}
+	w.discards(t, gone)
 	w.refused(t, "discarded", w.meet(t, w.actor, "POST", "", plan(gone, tomorrow)), 409, "candidate_discarded")
 	// The one they had stays until somebody cancels it: it can no longer be changed.
 	if now := w.calendar(t, w.actor).Items; len(now) != 1 || now[0].Candidate.Active || now[0].Can.Change || !now[0].Can.Cancel {
@@ -422,7 +429,11 @@ func TestInterviews_WhoseCalendar(t *testing.T) {
 	check := func(when string, sees map[string]draftFlowActor, blind ...draftFlowActor) {
 		t.Helper()
 		for name, who := range sees {
-			items := w.calendar(t, who).Items
+			page := w.calendar(t, who)
+			items := page.Items
+			if page.Me != who.userID.String() || len(items) == 1 && items[0].Guests[1].Me != (name == "guest") {
+				t.Errorf("%s, the %s is not told who they are: %s %+v", when, name, page.Me, items)
+			}
 			if len(items) != 1 || items[0].ID != out.ID || items[0].Mine != (name != "guest") || items[0].Can.Change != (name != "guest") {
 				t.Errorf("%s, the %s: %+v", when, name, items)
 			}
@@ -439,6 +450,50 @@ func TestInterviews_WhoseCalendar(t *testing.T) {
 	check("the sender left and nobody is responsible", map[string]draftFlowActor{"owner": owner, "guest": guest}, sender, other, outside)
 	responsible := w.member(t, "recruiter", "responsible")
 	check("the sender left", map[string]draftFlowActor{"responsible": responsible, "guest": guest}, sender, other, outside, owner)
+}
+
+// Who can be invited: the active candidates of what each one may open, whatever accents are typed.
+func TestInterviews_Candidates(t *testing.T) {
+	w := newPortalWorld(t)
+	renata, out := w.seed(t, 0), w.seed(t, 0)
+	w.exec(t, `UPDATE users SET full_name='Renáta Solís Núñez' WHERE id=(SELECT candidate_id FROM process_participations WHERE id=$1)`, renata)
+	w.exec(t, `UPDATE users SET full_name='Renata Descartada' WHERE id=(SELECT candidate_id FROM process_participations WHERE id=$1)`, out)
+	w.discards(t, out)
+	find := func(who draftFlowActor, search string) string {
+		t.Helper()
+		r := w.h.do(t, "GET", "/v2/me/company/interviews/candidates?"+url.Values{"q": {search}}.Encode(), "", who.token, nil)
+		var page struct {
+			Items []struct {
+				Vacancy   struct{ ID, Title string }
+				Client    *struct{ Name string }
+				Candidate struct {
+					ID   string `json:"participation_id"`
+					Name string `json:"full_name"`
+				}
+			}
+		}
+		if err := json.Unmarshal(r.body, &page); err != nil || r.status != 200 {
+			t.Fatalf("%d %s", r.status, r.body)
+		}
+		names := []string{}
+		for _, item := range page.Items {
+			if item.Vacancy.ID != w.vacancy || item.Client == nil || item.Candidate.Name == "Renáta Solís Núñez" && item.Candidate.ID != renata {
+				t.Errorf("%+v", item)
+			}
+			names = append(names, item.Candidate.Name)
+		}
+		return strings.Join(names, ", ")
+	}
+	for search, want := range map[string]string{"renata": "Renáta Solís Núñez", "NUNEZ  solis": "Renáta Solís Núñez", "backend renata": "Renáta Solís Núñez", "renata%": "", "_enata": "", "nadie": ""} {
+		is(t, search, find(w.actor, search), want)
+	}
+	if all := find(w.actor, " "); strings.Count(all, ", ") < 2 || strings.Contains(all, "Descartada") {
+		t.Errorf("everybody: %s", all)
+	}
+	is(t, "somebody outside the vacancy", find(w.member(t, "recruiter"), "renata"), "")
+	if r := w.h.do(t, "GET", "/v2/me/company/interviews/candidates?q="+strings.Repeat("a", 101), "", w.actor.token, nil); r.status != 400 {
+		t.Errorf("%d", r.status)
+	}
 }
 
 func TestInterviews_AnApprovalWaitsForATime(t *testing.T) {
