@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { when } from "@/features/client-portal/dates";
-import { givenName, groupPeople, type Batch } from "@/features/client-portal/model";
+import { givenName, groupPeople, groupProgress, type Batch } from "@/features/client-portal/model";
 import { readBatches, readMe } from "@/features/client-portal/server";
 import { AgencyBar, PortalPage } from "@/features/client-portal/ui/parts";
 
@@ -33,7 +33,7 @@ function Groups({ items, label }: { items: Batch[]; label: string }) {
     <Link href={`/portal/envios/${batch.id}`} prefetch={false} className="pf-portal-press flex min-h-18 items-center gap-3 rounded-2xl bg-card py-3.5 pr-3.5 pl-4 ring-1 ring-border outline-none hover:ring-brand-selected-edge focus-visible:pf-focus-outline">
       <span className="min-w-0 flex-1"><span className="block text-[17px] leading-snug font-semibold break-words">{batch.vacancy_title}</span>
         {groupPeople(batch) && <span className="mt-0.5 block text-[15px] break-words">{groupPeople(batch)}</span>}
-        <span className="mt-0.5 block text-sm text-muted-foreground tabular-nums">{batch.total} {batch.total === 1 ? "candidato" : "candidatos"}{batch.answered > 0 && batch.answered < batch.total ? `, respondiste ${batch.answered}` : ""}</span>
+        {groupProgress(batch) && <span className="mt-0.5 block text-sm text-muted-foreground tabular-nums">{groupProgress(batch)}</span>}
         <span className="block text-sm text-muted-foreground">{givenName(batch.recruiter_name)} {batch.total === 1 ? "te lo mandó" : "te los mandó"} {when(batch.sent_at, "America/Mexico_City")}</span></span>
       <ChevronRight aria-hidden="true" className="size-5 flex-none text-muted-foreground" />
     </Link></li>)}</ul>;

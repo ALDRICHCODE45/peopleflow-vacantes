@@ -99,6 +99,13 @@ export function groupPeople({ candidate_names: names = [], total }: Pick<Batch, 
   return total <= names.length ? listNames(names.map(givenName)) : `${names.slice(0, 2).map(givenName).join(", ")} y ${total - Math.min(2, names.length)} más`;
 }
 
+/** How many and how far, when the names do not already say it. */
+export function groupProgress({ candidate_names: names = [], total, answered }: Pick<Batch, "candidate_names" | "total" | "answered">): string {
+  const some = answered > 0 && answered < total;
+  if (names.length > 0 && total <= names.length) return some ? `Respondiste ${answered} de ${total}` : "";
+  return `${total} ${total === 1 ? "candidato" : "candidatos"}${some ? `, respondiste ${answered}` : ""}`;
+}
+
 const PERIODS: Readonly<Record<string, string>> = { monthly: "al mes", annual: "al año" };
 
 /** Amounts travel in cents. */
