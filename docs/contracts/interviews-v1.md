@@ -73,7 +73,7 @@ All under `requireRecruiter`; a stakeholder gets `403`. Errors keep the envelope
 | `GET …/job-drafts/{vacancy}/interviews?participation_id=` | Those of one candidate, newest first |
 | `GET /v2/me/company/interviews?from=&to=` | At most 45 days → `{items, to_schedule, now}` |
 
-`Interview` = `{id, vacancy: {id, title}, client: {…}|null, candidate: {participation_id, full_name}, starts_at, duration_minutes, mode, place, message, status, outcome, sequence, version, mine, guests: [{id, kind, name, detail, response, responded_at, note, can_days, can_part, leaves_process, told}], scheduled_by_name, can: {change, cancel, outcome}}`.
+`Interview` = `{id, vacancy: {id, title}, client: {…}|null, candidate: {participation_id, full_name, active}, starts_at, duration_minutes, mode, place, message, status, outcome, sequence, version, mine, guests: [{id, kind, contact_id, user_id, name, email, response, responded_at, note, can_days, can_part, leaves_process, told}], scheduled_by_name, can: {change, cancel, outcome}}`.
 A discarded candidate is refused with `409 candidate_discarded`; the interview they already had can only be cancelled. Overlaps are computed by the page from what the calendar already has: they are a hint, not a rule.
 
 **`to_schedule`** — `{vacancy, client, candidate, reason, client_days, client_note, since}`. Somebody waits for a time while they are active in an open vacancy, and

@@ -54,3 +54,5 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - L11 (parent) The worker's half of T3 said «completed» with a calendar that always answered empty, no names, database errors ignored and no test of permissions. The parent rewrote it. Rule: a report is read
   against the contract, not against its own tests.
 - L12 (parent) Fixed while building: writing the missing link of a video call asks nobody to confirm again (E8); «Por agendar» forgets an approval after 30 days or when the candidate is moved on.
+- L13 (parent) T3 evidence: external review approved (four notes, none blocking), independent verification with nothing to correct, backend unit and integration suites. The integration suite found one more
+  pinned count of audit types; it was corrected and the audit and interview tests rerun. For slice 2: `told` becomes real and gates `TakeBack`; give the union of «Por agendar» an explicit order.
