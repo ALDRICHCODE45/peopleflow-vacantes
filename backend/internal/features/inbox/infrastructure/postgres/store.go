@@ -318,7 +318,7 @@ func (r *reader) meetings(ctx context.Context) ([]app.Meeting, error) {
 	rows, err := r.tx.Query(ctx, `SELECT i.id,i.participation_id,i.vacancy_id,`+nameSQL+`,p.stage_id,`+enteredSQL+`,CASE WHEN `+fmt.Sprintf(openSQL, "i.scheduled_by")+` THEN i.scheduled_by=$3 ELSE `+followsSQL+` END,
  i.starts_at,i.duration_minutes,i.mode,i.place,i.created_at,p.discarded_at IS NOT NULL,COALESCE(i.outcome,''),i.outcome_at,`+settledSQL+`,`+guestsSQL+`
  FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN process_participations p ON p.id=i.participation_id`+personSQL+`
- WHERE i.company_id=$1 AND i.vacancy_id=ANY($2) AND i.status='scheduled' AND (i.outcome IS NULL OR i.outcome='took_place' AND i.outcome_at>$5)`,
+ WHERE i.company_id=$1 AND i.vacancy_id=ANY($2) AND i.status='scheduled' AND (i.outcome IS NULL OR i.outcome_at>$5)`,
 		r.company, r.ids, r.user, r.owner, r.now.Add(-app.MaxSnooze))
 	if err != nil {
 		return nil, fmt.Errorf("read inbox interviews: %w", err)

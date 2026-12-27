@@ -198,7 +198,8 @@ func (m *Meeting) kindOf(now time.Time) (kind string, at time.Time) {
 		if guest.Response == "declined" && guest.RespondedAt != nil && (declined == nil || guest.RespondedAt.After(*declined)) {
 			declined = guest.RespondedAt
 		}
-		pending = pending || guest.Response == "pending"
+		// Whoever organizes it and comes does not have to be asked.
+		pending = pending || guest.Response == "pending" && !guest.Me
 	}
 	if declined != nil {
 		return KindInterviewDeclined, *declined
@@ -207,7 +208,10 @@ func (m *Meeting) kindOf(now time.Time) (kind string, at time.Time) {
 	if soon.After(now) || !m.StartsAt.After(now) {
 		return "", time.Time{}
 	}
-	// One that was scheduled this morning for this afternoon asks since it exists.
+	// What today's interview lacks is a matter of today, and one scheduled this morning for this afternoon asks since it exists.
+	if today := businessdays.StartOfDay(now); today.After(soon) {
+		soon = today
+	}
 	if m.Created.After(soon) {
 		soon = m.Created
 	}
@@ -414,8 +418,9 @@ func (w *World) Items() map[string][]Item {
 	}
 	for i := range w.Meetings {
 		m := &w.Meetings[i]
-		// Whoever has an interview to come, or one nobody has said how it went, is not stalled.
-		if m.Outcome == "" && !m.Settled {
+		// Whoever has an interview to come, or one nobody has said how it went, is not stalled; and once somebody says it,
+		// they have as many days to decide as anybody who has just arrived (interviews-v1 S5.2).
+		if !m.Settled && (m.Outcome == "" || w.Calendar.BetweenInstants(*m.OutcomeAt, w.Now) < businessdays.StalledThreshold) {
 			busy[m.Participation] = true
 		}
 		kind, at := m.kindOf(w.Now)
