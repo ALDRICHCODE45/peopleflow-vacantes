@@ -104,7 +104,7 @@ describe("candidate identity and profile model", () => {
   it("mirrors the self-service profile fields without the reserved CV key", () => {
     expect(Object.keys(CANDIDATE_PROFILE).sort()).toEqual([
       "createdAt", "currentCompany", "currentSalaryGross", "currentSalaryNet",
-      "education", "expectedSalary", "expectedSalaryPeriod", "languages", "linkedinUrl", "location",
+      "education", "expectedSalary", "expectedSalaryBasis", "expectedSalaryPeriod", "languages", "linkedinUrl", "location",
       "phone", "portfolioUrl", "professionalTitle", "salaryCurrency", "seniority", "skills", "summary", "updatedAt",
       "yearsOfExperience",
     ]);
@@ -157,7 +157,7 @@ describe("candidate identity and profile model", () => {
   });
 
   it("stays free of React, browser, transport, and employer coupling", () => {
-    expect(modulesOf(modelSource)).toEqual(["zod", "@/lib/phone", "@/features/geo/model", "@/lib/skills"]);
+    expect(modulesOf(modelSource)).toEqual(["@/lib/expected-salary", "zod", "@/lib/phone", "@/features/geo/model", "@/lib/skills"]);
     expect(modulesOf(fixtureSource)).toEqual(["./model"]);
     for (const source of [modelSource, fixtureSource]) {
       expect(source).not.toMatch(/\bfetch\(|XMLHttpRequest|axios|localStorage|sessionStorage/u);

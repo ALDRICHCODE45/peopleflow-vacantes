@@ -42,5 +42,5 @@ export function useCountryGate(job: CountryScope, candidate: boolean, failure?: 
     {excluded && <ActionStatus id="application-country-verdict" tone="warning" text={country ? `Tu perfil indica ${country.name}. Esta vacante no acepta postulaciones desde ahí.` : "Esta vacante no acepta postulaciones desde el país de tu perfil."} />}
     {blocked && <Link href="/candidato/perfil" className={cn(buttonVariants({ variant: "outline", className: "min-h-10 self-start" }))}>{excluded ? "Cambiar ubicación" : "Completar perfil"}</Link>}
   </section> : null;
-  return { blocked, notice };
+  return { blocked, notice, profile: profile?.ok ? profile.data.profile : null };
 }

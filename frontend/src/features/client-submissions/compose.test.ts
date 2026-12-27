@@ -145,3 +145,22 @@ describe("small decisions", () => {
     expect(outcomeText(submission({ status: "approved", outcome: { moved: true, from_stage_id: "a", to_stage_id: "b" } }), name)).toMatch(/Avanzó solo/);
   });
 });
+
+describe("the pay each one asked for when applying", () => {
+  const salary = { amount: 32000, currency: "MXN", period: "monthly", basis: "net" } as const;
+  const items = [{ ...at(1, A), expected_salary: salary }, { ...at(1, B), expected_salary: { amount: 36000, currency: "USD", period: "annual", basis: "gross" } as const }];
+  const plan = stagePlan(board, items);
+  const pays = (draft: Draft, people: Participation[] = items) => sendBody(draft, overview, people, plan, "Hola", [], [])!.candidates.map(person => person.expected_salary);
+  const share = { ...newDraft(BATCH).share, salary: true };
+  it("is not sent until the recruiter turns it on", () => expect(pays(ready())).toEqual([null, null]));
+  it("comes by month, each person in their own currency, and the client's page shows the same", () => {
+    const sent = [{ amount: 3_200_000, currency: "MXN", period: "monthly" }, { amount: 300_000, currency: "USD", period: "monthly" }];
+    expect(pays(ready({ share }))).toEqual(sent);
+    expect(previewGroup(ready({ share }), items, [], "Hola", "Logística", "Daniela", [], []).items.map(person => person.candidate_salary)).toEqual(sent);
+  });
+  it("gives way to what the recruiter writes, and stays empty when they empty it", () => {
+    expect(pays(ready({ share, salaries: { [A]: "30,500", [B]: "" } }))).toEqual([{ amount: 3_050_000, currency: "MXN", period: "monthly" }, null]);
+    expect(problems(ready({ share, salaries: { [A]: "", [B]: "" } }), [laura], items, plan, "Hola").map(problem => problem.field)).toContain("salary");
+  });
+  it("leaves the box empty for whoever did not say it", () => expect(pays(ready({ share }), [items[0], { ...at(1, B), expected_salary: null }])).toEqual([{ amount: 3_200_000, currency: "MXN", period: "monthly" }, null]));
+});

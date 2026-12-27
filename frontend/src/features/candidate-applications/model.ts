@@ -1,3 +1,4 @@
+import { expectedSalarySchema } from "@/lib/expected-salary";
 import { z } from "zod";
 import { availabilitySchema, vacancyUnavailableEnvelopeSchema, type UnavailableVacancy } from "@/features/jobs/api/vacancy-availability";
 import { countryCodeSchema } from "@/features/geo/model";
@@ -20,7 +21,7 @@ export const answerSchema = z.union([
 ]);
 /** Self-reported analytics origin; optional, the backend defaults to portal. */
 export const applicationChannelSchema = z.enum(["portal", "careers_site"]);
-export const applicationBodySchema = z.object({ cv_id: uuid, questionnaire_revision: text, answers: z.array(answerSchema).refine(items => new Set(items.map(item => item.question_id.toLowerCase())).size === items.length), channel: applicationChannelSchema.optional() }).strict();
+export const applicationBodySchema = z.object({ cv_id: uuid, questionnaire_revision: text, answers: z.array(answerSchema).refine(items => new Set(items.map(item => item.question_id.toLowerCase())).size === items.length), channel: applicationChannelSchema.optional(), expected_salary: expectedSalarySchema.optional() }).strict();
 export const submittedSchema = z.object({ id: uuid, vacancy_id: uuid, status: z.literal("submitted"), applied_at: timestamp }).strict();
 export const applicationsSchema = z.object({ items: z.array(z.object({ id: uuid, vacancy: z.object({ id: uuid, title: text, state: z.enum(["open", "closed"]) }).strict(), company: z.object({ id: uuid, name: text }).strict(), applied_at: timestamp, updated_at: timestamp.optional(), first_response_at: timestamp.nullable().optional(), status: z.enum(["submitted", "in_process", "closed"]), message: text.nullable(), message_read_at: timestamp.nullable().optional() }).strict().refine(item => item.status === "closed" || item.message === null).refine(item => item.updated_at === undefined || Date.parse(item.updated_at) >= Date.parse(item.applied_at)).refine(item => item.first_response_at == null || Date.parse(item.first_response_at) >= Date.parse(item.applied_at)).refine(item => item.message_read_at == null || (item.message !== null && Date.parse(item.message_read_at) >= Date.parse(item.applied_at)))).refine(items => new Set(items.map(item => item.id.toLowerCase())).size === items.length), next_cursor: z.string().min(1).nullable() }).strict();
 // Concurrency token: the updated_at the candidate saw; a newer message makes the backend answer 409 message_changed.

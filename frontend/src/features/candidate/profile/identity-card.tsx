@@ -16,7 +16,7 @@ import { companyReceives } from "./visibility";
 import styles from "./profile.module.css";
 
 export const WHO_TITLE = "¿Qué ve una empresa?";
-export const CV_NOTE = "Y el CV que elijas al postularte.";
+export const CV_NOTE = "Y el CV que elijas al postularte. Lo que esperas ganar, solo si lo incluyes.";
 export const COPY_NOTE = "Recibe una copia de estos datos al momento de postularte; si después editas tu perfil, esa copia no cambia (salvo tu teléfono).";
 const SKILLS_SHOWN = 6;
 /** The one action the meter offers for the next missing key data point. */

@@ -178,7 +178,7 @@ describe("sending to the client", () => {
     await user.click(screen.getByRole("button", { name: "Elegir fecha" }));
     const calendar = await screen.findByRole("dialog", { name: "Elegir fecha" });
     const day = (from: number) => { const date = new Date(); date.setDate(date.getDate() + from); return date; };
-    const cell = (date: Date) => calendar.querySelector<HTMLButtonElement>(`[data-day="${date.toLocaleDateString()}"], [data-day="${date.toISOString().slice(0, 10)}"] button`);
+    const cell = (date: Date) => calendar.querySelector<HTMLButtonElement>(`[data-day="${date.toLocaleDateString()}"], [data-day="${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}"] button`);
     // Neither today nor before.
     expect(cell(day(0)) === null || cell(day(0))!.disabled).toBe(true);
     const tomorrow = cell(day(1))!;

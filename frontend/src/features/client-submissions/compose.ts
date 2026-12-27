@@ -1,6 +1,7 @@
 import { calendarDay } from "@/features/client-portal/dates";
 import { givenName, listNames, type Group, type Submission as PortalSubmission } from "@/features/client-portal/model";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
+import { formatUnits, monthlyAmount, type SalaryCurrency } from "@/lib/expected-salary";
 import { allowedMoveTargets } from "@/features/pipeline-movement/helpers";
 import { evaluateCriterion } from "@/features/vacancy-checklist/evaluate";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
@@ -101,6 +102,11 @@ export function cents(value: string): number | null {
   return amount > 0 ? amount : null;
 }
 
+/** The monthly amount in the box: what the recruiter wrote (an emptied box stays empty) or what the candidate said when applying. */
+export const salaryText = (draft: Draft, item: Participation): string => draft.salaries[item.id] ?? (item.expected_salary ? formatUnits(monthlyAmount(item.expected_salary)) : "");
+/** Each person keeps their own currency: one group may mix them. */
+export const salaryCurrency = (item: Participation): SalaryCurrency => item.expected_salary?.currency ?? "MXN";
+
 export type Problem = { field: "contacts" | "message" | "stage" | "consent" | "salary"; participation?: string; text: string };
 
 /** Everything that keeps the send from going out, in the order of the form. */
@@ -111,8 +117,8 @@ export function problems(draft: Draft, contacts: Contact[], items: Participation
   else if (!chosen.some(contact => contact.can_decide)) out.push({ field: "contacts", text: "Elige al menos a una persona que pueda responder" });
   if (!message.trim()) out.push({ field: "message", text: "Escribe un mensaje" });
   if (draft.share.salary) {
-    for (const item of items) if (draft.salaries[item.id]?.trim() && cents(draft.salaries[item.id]) === null) out.push({ field: "salary", participation: item.id, text: "Escribe solo la cantidad, por ejemplo 32,000" });
-    if (!items.some(item => draft.salaries[item.id]?.trim())) out.push({ field: "salary", participation: items[0]?.id, text: "Escribe cuánto espera al menos una persona, o no lo muestres" });
+    for (const item of items) if (salaryText(draft, item).trim() && cents(salaryText(draft, item)) === null) out.push({ field: "salary", participation: item.id, text: "Escribe solo la cantidad, por ejemplo 32,000" });
+    if (!items.some(item => salaryText(draft, item).trim())) out.push({ field: "salary", participation: items[0]?.id, text: "Escribe cuánto espera al menos una persona, o no lo muestres" });
   }
   if (effectiveTarget(plan, draft.target) === undefined) out.push({ field: "stage", text: plan.kind === "mixed" ? `${listNames(plan.blocked.map(givenName))} no ${plan.blocked.length === 1 ? "tiene" : "tienen"} una etapa siguiente. Envíalos por separado para elegirla` : "Elige una etapa" });
   if (!draft.consent) out.push({ field: "consent", text: "Confírmalo para poder enviar. Si alguien no lo sabe, avísale primero" });
@@ -136,9 +142,9 @@ export function sendBody(draft: Draft, overview: Overview, items: Participation[
     ...(!draft.autoAdvance ? { auto_advance: false } : {}),
     // The pay is financial data: showing it needs their written permission, not only that they know.
     candidates: items.map(item => {
-      const amount = draft.share.salary ? cents(draft.salaries[item.id] ?? "") : null;
+      const amount = draft.share.salary ? cents(salaryText(draft, item)) : null;
       return {
-        participation_id: item.id, recruiter_note: text(draft.notes[item.id]), can_start: text(draft.starts[item.id]), expected_salary: amount === null ? null : { amount, currency: "MXN", period: "monthly" },
+        participation_id: item.id, recruiter_note: text(draft.notes[item.id]), can_start: text(draft.starts[item.id]), expected_salary: amount === null ? null : { amount, currency: salaryCurrency(item), period: "monthly" },
         checklist: draft.share.checklist && criteria.length ? checklistOf(item, criteria, marks).map(({ criterion, mark, result }) => ({ id: criterion.id, result, share_note: draft.share.notes && Boolean(mark?.note) })) : null,
       };
     }),
@@ -150,13 +156,13 @@ export function previewGroup(draft: Draft, items: Participation[], known: readon
   const batch = "00000000-0000-4000-8000-000000000000";
   const people = items.map((item): PortalSubmission => {
     const facts = known.find(entry => entry.participation_id === item.id);
-    const amount = draft.share.salary ? cents(draft.salaries[item.id] ?? "") : null;
+    const amount = draft.share.salary ? cents(salaryText(draft, item)) : null;
     const word = item.cv.name.toLowerCase().endsWith(".docx");
     return {
       id: item.id, batch_id: batch, vacancy_title: title, recruiter_name: recruiter, status: "sent", candidate_name: facts?.disclosed.full_name ?? item.candidate.full_name,
       candidate_role: facts?.disclosed.professional_title ?? null, candidate_current_employer: facts?.disclosed.current_company ?? null, candidate_city: facts?.disclosed.location ?? null,
       candidate_experience_years: facts?.disclosed.years_of_experience ?? null, candidate_can_start: text(draft.starts[item.id]),
-      candidate_salary: amount === null ? null : { amount, currency: "MXN", period: "monthly" },
+      candidate_salary: amount === null ? null : { amount, currency: salaryCurrency(item), period: "monthly" },
       candidate_phone: draft.share.contact ? facts?.disclosed.phone ?? null : null, candidate_email: draft.share.contact ? facts?.disclosed.email ?? null : null,
       recruiter_note: text(draft.notes[item.id]),
       checklist: draft.share.checklist ? checklistOf(item, criteria, marks).map(({ criterion, mark, result }) => ({ label: criterion.label, importance: criterion.importance, result, note: draft.share.notes ? mark?.note ?? null : null })) : [],

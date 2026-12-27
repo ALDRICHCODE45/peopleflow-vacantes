@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salaryDraftSchema } from "@/lib/expected-salary";
 
 /**
  * What a candidate had filled in when the page went away (the session expired,
@@ -11,6 +12,8 @@ const progressSchema = z.object({
   userId: z.string(), jobId: z.string(), revision: z.string(),
   step: z.enum(["Datos", "CV", "Preguntas", "Resumen"]),
   cvId: z.string(), answers: z.record(z.string(), z.string()),
+  /** Only once the candidate decided about it (typed, removed or went on): until then the profile is the starting point. */
+  salary: salaryDraftSchema.optional(),
 });
 export type ApplicationProgress = z.infer<typeof progressSchema>;
 

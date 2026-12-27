@@ -34,6 +34,7 @@ const PROFILE_SOURCE: CandidateProfile = {
   expectedSalary: 75000,
   salaryCurrency: "MXN",
   expectedSalaryPeriod: "monthly",
+  expectedSalaryBasis: "net",
   languages: [
     { code: "es", level: "C2" },
     { code: "en", level: "B2" },

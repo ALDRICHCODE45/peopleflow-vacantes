@@ -8,16 +8,16 @@ import type { EditedProfile, CandidateLanguageDraft, CandidateProfileDraft, Prof
 
 const SOURCE = readFileSync(join(process.cwd(), "src", "features", "candidate", "profile-draft.ts"), "utf8");
 /** Every editable draft key, sorted: the form fields and nothing else. */
-const DRAFT_KEYS = ["dial", "location", "currentCompany", "currentSalaryGross", "currentSalaryNet", "education", "expectedSalary", "expectedSalaryPeriod", "seniority", "languages", "linkedinUrl", "phone", "portfolioUrl", "professionalTitle", "salaryCurrency", "skills", "summary", "yearsOfExperience"].sort();
+const DRAFT_KEYS = ["dial", "location", "currentCompany", "currentSalaryGross", "currentSalaryNet", "education", "expectedSalary", "expectedSalaryPeriod", "expectedSalaryBasis", "seniority", "languages", "linkedinUrl", "phone", "portfolioUrl", "professionalTitle", "salaryCurrency", "skills", "summary", "yearsOfExperience"].sort();
 /** The validated profile keys: the draft plus the two server-owned timestamps. */
 const PROFILE_KEYS = [...DRAFT_KEYS.filter(key => key !== "dial"), "createdAt", "updatedAt"].sort();
 /** Nullable profile fields a blank draft value must clear. */
-const NULLABLE_KEYS = ["phone", "linkedinUrl", "portfolioUrl", "professionalTitle", "currentCompany", "yearsOfExperience", "summary", "location", "seniority", "currentSalaryGross", "currentSalaryNet", "expectedSalary", "expectedSalaryPeriod"] as const;
+const NULLABLE_KEYS = ["phone", "linkedinUrl", "portfolioUrl", "professionalTitle", "currentCompany", "yearsOfExperience", "summary", "location", "seniority", "currentSalaryGross", "currentSalaryNet", "expectedSalary", "expectedSalaryPeriod", "expectedSalaryBasis"] as const;
 /** A valid profile with every nullable field unset; it also proves baseline timestamp ownership. */
 const EMPTY_PROFILE: CandidateProfile = {
   phone: null, linkedinUrl: null, portfolioUrl: null, professionalTitle: null, currentCompany: null, yearsOfExperience: null,
   summary: null, location: null, seniority: null, education: [], skills: [],
-  currentSalaryGross: null, currentSalaryNet: null, expectedSalary: null, salaryCurrency: "MXN", expectedSalaryPeriod: null,
+  currentSalaryGross: null, currentSalaryNet: null, expectedSalary: null, salaryCurrency: "MXN", expectedSalaryPeriod: null, expectedSalaryBasis: null,
   languages: [], createdAt: "2020-01-02T03:04:05+00:00", updatedAt: "2021-02-03T04:05:06+00:00",
 };
 
@@ -92,6 +92,7 @@ describe("candidate profile draft adapter", () => {
       currentSalaryGross: "  ", currentSalaryNet: "  ", expectedSalary: "  ", languages: [],
       seniority: "",
       expectedSalaryPeriod: "  " as CandidateProfileDraft["expectedSalaryPeriod"],
+      expectedSalaryBasis: "  " as CandidateProfileDraft["expectedSalaryBasis"],
     };
     const draft = draftWith(blank);
     const draftBefore = JSON.stringify(draft);
@@ -189,7 +190,7 @@ describe("candidate profile draft adapter", () => {
     }
   });
   it("stays free of fixture, React, browser, and side-effect coupling", () => {
-    expect([...new Set([...SOURCE.matchAll(/from "([^"]+)"/gu)].map((match) => match[1]))]).toEqual(["@/lib/links", "./model", "@/lib/phone", "@/features/geo/model"]);
+    expect([...new Set([...SOURCE.matchAll(/from "([^"]+)"/gu)].map((match) => match[1]))]).toEqual(["@/lib/links", "@/lib/expected-salary", "./model", "@/lib/phone", "@/features/geo/model"]);
     expect(SOURCE).not.toMatch(/prototype-candidate|CANDIDATE_PROFILE/u);
     for (const pattern of [/\bfetch\(|XMLHttpRequest|axios/u, /localStorage|sessionStorage|indexedDB/u, /document\.|window\.|navigator\.|from "react"|"use client"|useRouter/u, /Math\.random|new Date\(|Date\.now|randomUUID/u]) expect(SOURCE).not.toMatch(pattern);
   });

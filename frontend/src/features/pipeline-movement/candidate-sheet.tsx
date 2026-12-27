@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDownToLine, ArrowUpRight, BriefcaseBusiness, Building2, CalendarDays, Check, CircleMinus, Clock3, FileText, FileType2, Globe2, GraduationCap, History as HistoryIcon, Info, Languages, Link2, Mail, MapPin, MessageSquareText, Phone, RotateCcw, Sparkles, TrendingUp, UserRoundX, X, Zap } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, Banknote, BriefcaseBusiness, Building2, CalendarDays, Check, CircleMinus, Clock3, FileText, FileType2, Globe2, GraduationCap, History as HistoryIcon, Info, Languages, Link2, Mail, MapPin, MessageSquareText, Phone, RotateCcw, Sparkles, TrendingUp, UserRoundX, X, Zap } from "lucide-react";
 import { cn } from "cn";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { SheetActions } from "@/components/feedback/sheet-actions";
@@ -43,6 +43,7 @@ import { PlacementCreditBlock } from "./placement-credit";
 import { TeamAccessEnded } from "@/features/vacancy-team/access-ended";
 import { useSubmissions } from "@/features/client-submissions/state";
 import { displayPhone } from "@/lib/phone";
+import { formatExpectedSalary, type ExpectedSalary } from "@/lib/expected-salary";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 
@@ -163,7 +164,9 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
               </section><Separator />
               {loaded.detail.placement_credit && <><PlacementCreditBlock vacancyId={vacancyId} detail={loaded.detail} onDetail={detail => setLoaded(previous => previous ? { ...previous, detail } : previous)} onAccessEnded={setFailure} /><Separator /></>}
               <CandidateContact contact={loaded.detail.contact} correctedFields={loaded.detail.corrected_fields} /><Separator />
-              <CandidateProfile profile={loaded.detail.profile} manual={manual} correctedFields={loaded.detail.corrected_fields} record={loaded.detail.record ?? null} /><Separator />
+              <CandidateProfile profile={loaded.detail.profile} manual={manual} correctedFields={loaded.detail.corrected_fields} record={loaded.detail.record ?? null} />
+              {!manual && loaded.detail.expected_salary !== undefined && <><Separator /><CandidateExpectedSalary salary={loaded.detail.expected_salary} /></>}
+              <Separator />
               <section className="flex flex-col gap-3"><SectionTitle>CV</SectionTitle><DocumentItem icon={FileIcon} title={detail.cv.name}
                 description={filePresentation(detail.cv.name) === "pdf" ? "Documento PDF" : "Documento Word"} badge={detail.cv.source === "company" && <Badge variant="accent">CV corregido por tu empresa</Badge>}
                 actions={<>
@@ -266,6 +269,11 @@ function CandidateContact({ contact, correctedFields }: { contact: Participation
     <dl className="grid grid-cols-2 items-center gap-x-4 gap-y-5">{rows.map(({ field, label, icon: Icon, value }) => <div key={label} className="contents">
       <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</dt><dd className="min-w-0 break-words text-sm font-medium"><CorrectedValue corrected={correctedFields.includes(field)}>{value}</CorrectedValue></dd>
     </div>)}</dl>
+  </section>;
+}
+function CandidateExpectedSalary({ salary }: { salary: ExpectedSalary | null }) {
+  return <section aria-label="Expectativa salarial" className="flex flex-col gap-5"><SectionTitle>Expectativa salarial</SectionTitle>
+    <p className={cn("text-sm", salary ? "font-medium tabular-nums" : "text-muted-foreground")}>{salary ? formatExpectedSalary(salary) : "No la compartió"}</p>
   </section>;
 }
 function CorrectedValue({ corrected, children }: { corrected: boolean; children: ReactNode }) {

@@ -41,7 +41,7 @@ Nothing is published until the user has seen it in the local demo.
 
 - [x] T1 | S5, S6, S10, contract | backend: migration, apply, board and detail, carry, profile basis, tests, docs | worker
 - [x] T2 | S1-S4, S6-S9 | frontend: wizard, sheet, send dialog, profile, tests | worker
-- [ ] T3 | S1-S10 | walked in the demo by the parent (done); used in the demo, desktop and phone, by the parent; shown to the user | parent
+- [x] T3 | S1-S10 | walked in the demo by the parent (done); used in the demo, desktop and phone, by the parent; shown to the user | parent
 - [ ] T4 | publish in three steps: pages that accept the new keys, API, pages that send and show it | parent, after the user's yes
 
 ## Log
@@ -62,3 +62,4 @@ Nothing is published until the user has seen it in the local demo.
 - L8 (user, 2026-12-26, after trying the demo, verbatim): «me gusta mucho en general, son solo algunos detalles los que me gustaria cambiar, como por ejemplo, cuando selecciono un cv en
   el flujo de postulacion, por alguna razon aparece una card a aun lado, con cv elegido.. pero yo lo considero innecesario, no aporta nada que no vea en el renglon de eleccion (en el
   select) y yo lo quitaria. esta pantalla: [the step «Revisa y envía»] no me convence del todo tampoco, creo que se puede mejorar.. lo demas, me gusta mucho.» S4 rewritten.
+- L9 (user, 2026-12-27, after seeing the new last step, verbatim): «Si hermano, ya recuerdo, y si, me gusta mucho como se ven las dos cosas, doy mi visto bueno.» T4: #123 (pages accept) and #124 (API) are in staging; this is the third.

@@ -14,7 +14,7 @@ export const TAB_DRAFT_KEYS: Readonly<Record<ProfileCategory, readonly (keyof Ca
   personal: ["dial", "phone", "linkedinUrl", "portfolioUrl", "location"],
   experience: ["professionalTitle", "currentCompany", "yearsOfExperience", "seniority", "summary"],
   education: ["education", "skills"],
-  compensation: ["currentSalaryGross", "currentSalaryNet", "salaryCurrency", "expectedSalary", "expectedSalaryPeriod"],
+  compensation: ["currentSalaryGross", "currentSalaryNet", "salaryCurrency", "expectedSalary", "expectedSalaryPeriod", "expectedSalaryBasis"],
   languages: ["languages"],
 };
 export const tabTitle = (key: ProfileCategory) => PROFILE_TABS.find(tab => tab.key === key)!.title;
