@@ -136,6 +136,17 @@ describe("sending to the client", () => {
     expect(within(preview).getByRole("status")).toHaveTextContent("Es una vista previa. Aquí responde Laura.");
   });
 
+  it("says that the preview is incomplete when their data did not load, and loads it again", async () => {
+    const user = userEvent.setup();
+    actions.loadPreviewAction.mockResolvedValueOnce({ ok: false, code: "uncertain", reference: {} });
+    show();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esta vista está incompleta. No pudimos cargar todos sus datos.");
+    actions.loadPreviewAction.mockResolvedValueOnce({ ok: true, data: [{ participation_id: item.id, disclosed: { full_name: item.candidate.full_name, professional_title: "Jefa de Tráfico" }, has_cv: true }] });
+    await user.click(screen.getByRole("button", { name: "Cargar otra vez" }));
+    expect(await screen.findByText("Jefa de Tráfico")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("says what to fix when the vacancy has no client", () => {
     show({ client: null });
     expect(screen.getByText("Falta decir quién pidió esta vacante")).toBeInTheDocument();
