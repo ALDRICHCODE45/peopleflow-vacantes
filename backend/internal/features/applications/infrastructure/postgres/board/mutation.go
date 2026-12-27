@@ -33,7 +33,20 @@ func (s *Store) Read(ctx context.Context, company, actor, process uuid.UUID, fn 
 
 // Mutate runs fn inside one board write and commits when it returns nil. A finished process refuses it.
 func (s *Store) Mutate(ctx context.Context, company, actor, process uuid.UUID, fn func(context.Context, *Mutation) error) error {
-	tx, pipeline, err := s.beginMutation(ctx, company, actor, process)
+	return s.mutate(ctx, company, actor, process, false, fn)
+}
+
+// Settle is Mutate for what a finished process still accepts: closing something that was left open in it, never a move.
+func (s *Store) Settle(ctx context.Context, company, actor, process uuid.UUID, fn func(context.Context, *Mutation) error) error {
+	return s.mutate(ctx, company, actor, process, true, fn)
+}
+
+func (s *Store) mutate(ctx context.Context, company, actor, process uuid.UUID, settling bool, fn func(context.Context, *Mutation) error) error {
+	tx, pipeline, finished, err := s.beginMutationState(ctx, company, actor, process)
+	if err == nil && finished != nil && !settling {
+		_ = tx.Rollback(ctx)
+		return finished
+	}
 	if err != nil {
 		return err
 	}

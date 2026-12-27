@@ -371,6 +371,8 @@ func TestInterviews_WhatTheyAskFor(t *testing.T) {
 		"in person nobody needs a link":        {now.Add(time.Hour), all(noLink, func(m *Meeting) { m.Mode = "in_person" }), ""},
 		"without an answer, and it started":    {ago(time.Minute), pending, ""},
 		"the candidate left and it goes on":    {now.Add(5 * day), func(m *Meeting) { m.Discarded = true }, "todo: interview_left"},
+		"the process ended before it":            {now.Add(5 * day), all(pending, func(m *Meeting) { m.Finished, m.FinishedAt = true, ptr(ago(time.Hour)) }), "todo: interview_left"},
+		"the process ended after it":             {ago(2 * time.Hour), func(m *Meeting) { m.Finished, m.FinishedAt = true, ptr(ago(time.Hour)) }, ""},
 		"it is somebody else's":                {now.Add(5 * day), all(declined, func(m *Meeting) { m.Mine = false }), ""},
 	} {
 		w := world(nil)

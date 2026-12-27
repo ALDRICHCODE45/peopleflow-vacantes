@@ -8,9 +8,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Board opens a vacancy with the board's own authorization. Mutate holds the lock of its process until the end.
+// Board opens a vacancy with the board's own authorization. Mutate holds the lock of its process until the end, and a
+// finished process refuses it; Settle is the same for what a finished process still accepts.
 type Board interface {
 	Mutate(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error
+	Settle(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error
 	Read(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error
 }
 

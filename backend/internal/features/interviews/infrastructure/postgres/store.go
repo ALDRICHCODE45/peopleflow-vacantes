@@ -82,7 +82,7 @@ func (s *Store) Schedule(ctx context.Context, company, actor, vacancy uuid.UUID,
 
 // Change replaces when, how and with whom. Whoever stays is asked again only when it matters to them (E8).
 func (s *Store) Change(ctx context.Context, company, actor, vacancy, id uuid.UUID, in app.Change, now time.Time) (app.Interview, error) {
-	return s.write(ctx, company, actor, vacancy, id, in.Version, now, func(ctx context.Context, tx pgx.Tx, before app.Interview) error {
+	return s.write(ctx, s.board.Mutate, company, actor, vacancy, id, in.Version, now, func(ctx context.Context, tx pgx.Tx, before app.Interview) error {
 		if before.Status != app.StatusScheduled || before.Outcome != nil || !now.Before(before.StartsAt) {
 			return app.ErrClosed
 		}
@@ -124,7 +124,7 @@ func (s *Store) Change(ctx context.Context, company, actor, vacancy, id uuid.UUI
 
 // Cancel works for somebody who is already out of the process: their interview is what has to go.
 func (s *Store) Cancel(ctx context.Context, company, actor, vacancy, id uuid.UUID, in app.Cancel, now time.Time) (app.Interview, error) {
-	return s.write(ctx, company, actor, vacancy, id, in.Version, now, func(ctx context.Context, tx pgx.Tx, before app.Interview) error {
+	return s.write(ctx, s.board.Settle, company, actor, vacancy, id, in.Version, now, func(ctx context.Context, tx pgx.Tx, before app.Interview) error {
 		if before.Status != app.StatusScheduled || before.Outcome != nil || !now.Before(before.EndsAt()) {
 			return app.ErrClosed
 		}
@@ -138,9 +138,9 @@ func (s *Store) Cancel(ctx context.Context, company, actor, vacancy, id uuid.UUI
 	})
 }
 
-// Record keeps how it went. It moves nobody (S8).
+// Record keeps how it went. It moves nobody (S8), so a finished process accepts it.
 func (s *Store) Record(ctx context.Context, company, actor, vacancy, id uuid.UUID, in app.Outcome, now time.Time) (app.Interview, error) {
-	return s.write(ctx, company, actor, vacancy, id, in.Version, now, func(ctx context.Context, tx pgx.Tx, before app.Interview) error {
+	return s.write(ctx, s.board.Settle, company, actor, vacancy, id, in.Version, now, func(ctx context.Context, tx pgx.Tx, before app.Interview) error {
 		if before.Status != app.StatusScheduled {
 			return app.ErrClosed
 		}
@@ -235,10 +235,13 @@ func (s *Store) Calendar(ctx context.Context, company, actor uuid.UUID, from, to
 	return out, nil
 }
 
+// opening is how the vacancy is held: Mutate or Settle.
+type opening func(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error
+
 // write holds the interview, checks that the page saw the last version, and answers with what is left.
-func (s *Store) write(ctx context.Context, company, actor, vacancy, id uuid.UUID, version int64, now time.Time, fn func(context.Context, pgx.Tx, app.Interview) error) (app.Interview, error) {
+func (s *Store) write(ctx context.Context, open opening, company, actor, vacancy, id uuid.UUID, version int64, now time.Time, fn func(context.Context, pgx.Tx, app.Interview) error) (app.Interview, error) {
 	var out app.Interview
-	err := s.board.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, tx pgx.Tx) error {
+	err := open(ctx, company, actor, vacancy, func(ctx context.Context, tx pgx.Tx) error {
 		// The guests answer without the lock of the vacancy, so the row is held too.
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM interviews WHERE id=$1 AND company_id=$2 AND vacancy_id=$3 FOR UPDATE`, id, company, vacancy); err != nil {
 			return fmt.Errorf("lock interview: %w", err)

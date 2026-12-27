@@ -65,6 +65,7 @@ it.each([
   ["interview_unconfirmed", { starts_at: "2027-01-08T16:30:00Z", guests: [invited("Paola Garza Ruiz", "candidate", "pending"), invited("Laura Méndez", "contact", "pending")] }, "Faltan 2 por confirmar la entrevista de Paola", "Faltan 2 por confirmar", "Es mañana a las 10:30."],
   ["interview_no_link", { starts_at: "2027-01-08T16:30:00Z" }, "Falta el enlace de la entrevista de Paola", "Falta el enlace de su entrevista", "Es mañana a las 10:30, con Laura."],
   ["interview_left", { starts_at: "2027-01-12T16:30:00Z", guests: [invited("Paola Garza Ruiz", "candidate")] }, "Paola ya no sigue, y su entrevista sigue en pie", "Ya no sigue, y su entrevista sigue en pie", "Es el martes 12 a las 10:30, contigo."],
+  ["interview_left", { starts_at: "2027-01-12T16:30:00Z", process_finished: true }, "La vacante ya cerró, y la entrevista de Paola sigue en pie", "La vacante cerró, y su entrevista sigue en pie", "Es el martes 12 a las 10:30, con Laura."],
   ["interview_next", { starts_at: "2027-01-06T16:30:00Z" }, "¿Qué sigue con Paola?", "Decide qué sigue", "Su entrevista fue ayer a las 10:30."],
 ] as const)("says what an interview asks for: %s", (kind, over, title, subject, words) => {
   vi.useFakeTimers({ now: new Date("2027-01-07T19:00:00Z") });

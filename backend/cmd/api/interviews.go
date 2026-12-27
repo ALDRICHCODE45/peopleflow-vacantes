@@ -29,6 +29,12 @@ func (b interviewsBoard) Mutate(ctx context.Context, company, actor, vacancy uui
 	}))
 }
 
+func (b interviewsBoard) Settle(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
+	return interviewsBoardError(b.store.Settle(ctx, company, actor, vacancy, func(ctx context.Context, m *boardstore.Mutation) error {
+		return fn(ctx, m.Tx())
+	}))
+}
+
 func (b interviewsBoard) Read(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
 	return interviewsBoardError(b.store.Read(ctx, company, actor, vacancy, fn))
 }

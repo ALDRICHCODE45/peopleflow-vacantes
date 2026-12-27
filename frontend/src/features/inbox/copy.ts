@@ -68,7 +68,7 @@ function interviewWords(item: InboxItem, now = new Date()): { title: string; sub
       return late[0].kind === "candidate" ? { title: `${name} no ha confirmado su entrevista`, subject: "No ha confirmado su entrevista", words } : { title: `${givenName(late[0].name)} no ha confirmado la entrevista de ${name}`, subject: `Falta que confirme ${givenName(late[0].name)}`, words };
     }
     case "interview_no_link": return { title: `Falta el enlace de la entrevista de ${name}`, subject: "Falta el enlace de su entrevista", words: `${is}, ${withWhom(meeting)}.` };
-    case "interview_left": return { title: `${name} ya no sigue, y su entrevista sigue en pie`, subject: "Ya no sigue, y su entrevista sigue en pie", words: `${is}, ${withWhom(meeting)}.` };
+    case "interview_left": return meeting.process_finished ? { title: `La vacante ya cerró, y la entrevista de ${name} sigue en pie`, subject: "La vacante cerró, y su entrevista sigue en pie", words: `${is}, ${withWhom(meeting)}.` } : { title: `${name} ya no sigue, y su entrevista sigue en pie`, subject: "Ya no sigue, y su entrevista sigue en pie", words: `${is}, ${withWhom(meeting)}.` };
     case "interview_next": return { title: `¿Qué sigue con ${name}?`, subject: "Decide qué sigue", words: `Su entrevista fue ${when}.` };
     default: return { title: `¿Cómo fue la entrevista de ${name}?`, subject: "¿Cómo fue su entrevista?", words: `Fue ${when}, ${withWhom(meeting)}.` };
   }

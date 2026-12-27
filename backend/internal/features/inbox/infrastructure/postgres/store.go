@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -102,11 +104,12 @@ func (s *Store) BringBack(ctx context.Context, company, user uuid.UUID, item str
 
 func timestamp(at time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: at, Valid: true} }
 
-// vacancy is one this person can open, with an unfinished process.
+// vacancy is one this person can open. A finished one is only here for the interviews that it left standing.
 type vacancy struct {
 	app.Vacancy
-	client *app.Client
-	stages map[string]app.Stage
+	finished *time.Time
+	client   *app.Client
+	stages   map[string]app.Stage
 }
 
 // world reads everything in one snapshot, so that nobody is in two places at once.
@@ -118,7 +121,7 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 	defer tx.Rollback(context.WithoutCancel(ctx))
 	r := reader{tx: tx, company: company, user: user, now: now}
 	out := &app.World{Now: now, Calendar: s.calendar, Snoozes: map[string]app.Snooze{}}
-	if err := r.vacancies(ctx, s.stages); err != nil || len(r.ids) == 0 {
+	if err := r.vacancies(ctx, s.stages); err != nil || len(r.byID) == 0 {
 		return out, err
 	}
 	if out.Sent, err = r.sent(ctx); err != nil {
@@ -193,11 +196,12 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 	if err != nil {
 		return fmt.Errorf("read inbox role: %w", err)
 	}
-	rows, err := r.tx.Query(ctx, `SELECT d.id,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),rq.id,rq.kind,rq.name,pc.configuration
+	rows, err := r.tx.Query(ctx, `SELECT d.id,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),rq.id,rq.kind,rq.name,pc.configuration,CASE WHEN vp.process_status='finished' THEN COALESCE(vp.process_finished_at,vp.closed_at,vp.published_at) END
  FROM job_drafts d JOIN vacancy_processes vp ON vp.id=d.id
  LEFT JOIN job_draft_requesters rq ON rq.id=d.requester_id AND rq.company_id=d.company_id
  LEFT JOIN job_draft_pipeline_configs pc ON pc.draft_id=d.id
- WHERE d.company_id=$1 AND vp.process_status<>'finished' AND `+fmt.Sprintf(openSQL, "$2"), r.company, r.user)
+ WHERE d.company_id=$1 AND (vp.process_status<>'finished' OR EXISTS (SELECT 1 FROM interviews i WHERE i.vacancy_id=d.id AND i.status='scheduled' AND i.outcome IS NULL
+  AND i.starts_at+make_interval(mins=>i.duration_minutes)>$3)) AND `+fmt.Sprintf(openSQL, "$2"), r.company, r.user, r.now)
 	if err != nil {
 		return fmt.Errorf("read inbox vacancies: %w", err)
 	}
@@ -207,7 +211,7 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 		var client *uuid.UUID
 		var kind, name *string
 		var config []byte
-		if err := rows.Scan(&v.ID, &v.Title, &client, &kind, &name, &config); err != nil {
+		if err := rows.Scan(&v.ID, &v.Title, &client, &kind, &name, &config, &v.finished); err != nil {
 			return fmt.Errorf("read inbox vacancies: %w", err)
 		}
 		if client != nil {
@@ -217,7 +221,9 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 			return fmt.Errorf("read stages of vacancy %s: %w", v.ID, err)
 		}
 		r.byID[v.ID] = v
-		r.ids = append(r.ids, v.ID)
+		if v.finished == nil {
+			r.ids = append(r.ids, v.ID)
+		}
 	}
 	return rows.Err()
 }
@@ -315,11 +321,12 @@ const settledSQL = `(EXISTS (SELECT 1 FROM participation_stage_history h WHERE h
 // meetings reads the interviews that may ask for something: to come, or over and with nothing done since. One that took
 // place long ago is no longer worth a reminder.
 func (r *reader) meetings(ctx context.Context) ([]app.Meeting, error) {
+	opened := slices.Collect(maps.Keys(r.byID))
 	rows, err := r.tx.Query(ctx, `SELECT i.id,i.participation_id,i.vacancy_id,`+nameSQL+`,p.stage_id,`+enteredSQL+`,CASE WHEN `+fmt.Sprintf(openSQL, "i.scheduled_by")+` THEN i.scheduled_by=$3 ELSE `+followsSQL+` END,
  i.starts_at,i.duration_minutes,i.mode,i.place,i.created_at,p.discarded_at IS NOT NULL,COALESCE(i.outcome,''),i.outcome_at,`+settledSQL+`,`+guestsSQL+`
  FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN process_participations p ON p.id=i.participation_id`+personSQL+`
  WHERE i.company_id=$1 AND i.vacancy_id=ANY($2) AND i.status='scheduled' AND (i.outcome IS NULL OR i.outcome_at>$5)`,
-		r.company, r.ids, r.user, r.owner, r.now.Add(-app.MaxSnooze))
+		r.company, opened, r.user, r.owner, r.now.Add(-app.MaxSnooze))
 	if err != nil {
 		return nil, fmt.Errorf("read inbox interviews: %w", err)
 	}
@@ -331,6 +338,8 @@ func (r *reader) meetings(ctx context.Context) ([]app.Meeting, error) {
 			return m, err
 		}
 		r.place(&m.Person, vacancy, stage)
+		m.FinishedAt = utc(r.byID[vacancy].finished)
+		m.Finished = m.FinishedAt != nil
 		m.StartsAt, m.Created, m.OutcomeAt = m.StartsAt.UTC(), m.Created.UTC(), utc(m.OutcomeAt)
 		return m, nil
 	})

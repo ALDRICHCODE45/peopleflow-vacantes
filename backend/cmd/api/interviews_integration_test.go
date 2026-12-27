@@ -331,6 +331,24 @@ func TestInterviews_NeedsAnActiveCandidateAndProcess(t *testing.T) {
 	}
 	w.exec(t, `UPDATE vacancy_processes SET status='closed',process_status='finished' WHERE id=$1`, w.vacancy)
 	w.refused(t, "finished", w.meet(t, w.actor, "POST", "", plan(pid, tomorrow)), 409, "process_finished")
+
+	// One that was left standing can still be cancelled, or answered for, and nothing else.
+	w.exec(t, `UPDATE vacancy_processes SET status='published',process_status='active',closed_at=NULL,process_finished_at=NULL WHERE id=$1`, w.vacancy)
+	standing, over := w.met(t, w.meet(t, w.actor, "POST", "", plan(pid, inFiveDays)), 201), w.met(t, w.meet(t, w.actor, "POST", "", plan(pid, tomorrow)), 201)
+	w.exec(t, `UPDATE interviews SET starts_at=now()-interval '2 hours' WHERE id=$1`, over.ID)
+	w.exec(t, `UPDATE vacancy_processes SET status='closed',process_status='finished',process_finished_at=now() WHERE id=$1`, w.vacancy)
+	for _, item := range w.calendar(t, w.actor).Items {
+		if item.Candidate.Active || item.Can.Change || item.Can.Cancel != (item.ID == standing.ID) || item.Can.Outcome != (item.ID == over.ID) {
+			t.Errorf("%+v", item)
+		}
+	}
+	w.refused(t, "changing it", w.change(t, standing, meeting{"message": "Otra cosa"}), 409, "process_finished")
+	stranger := w.member(t, "recruiter")
+	w.refused(t, "somebody outside the vacancy", w.meet(t, stranger, "POST", "/"+standing.ID+"/cancel", meeting{"version": 1, "message": nil}), 404, "not_found")
+	if out := w.met(t, w.meet(t, w.actor, "POST", "/"+standing.ID+"/cancel", meeting{"version": 1, "message": nil}), 200); out.Status != "cancelled" {
+		t.Errorf("%+v", out)
+	}
+	w.met(t, w.meet(t, w.actor, "PUT", "/"+over.ID+"/outcome", meeting{"version": 1, "outcome": "took_place"}), 200)
 }
 
 func TestInterviews_SomebodyWithoutEmailIsNamed(t *testing.T) {
