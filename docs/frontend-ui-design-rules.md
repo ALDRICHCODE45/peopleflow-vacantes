@@ -1156,7 +1156,9 @@ Referencia: `docs/design/v0/reference-lqiGtbQJqJc/` y capturas de L5 en
   El foco inicial va al título y vuelve al detalle al cerrar. Se conserva la ficha
   flotante de §13.3 y el overlay instalado; ningún cambio global de overlay.
 - Resumen con dl de etiqueta/valor e íconos; CV en tarjeta descargable real; preguntas
-  de filtro y actividad en tabs independientes, con skeleton/error/reintento según la
+  de filtro y actividad en tabs independientes (hasta seis, siempre todas a la vista: una fila
+  en computadora y filas de tres en celular, sin contadores ni desplazamiento lateral; pedido
+  del usuario, 2026-12-27), con skeleton/error/reintento según la
   lectura real (sin timers de demostración). Timeline ordenado más reciente primero,
   actores reales y badges «Contratación» / «Salida de Placement». Footer: título real
   de la vacante, sin número de postulación ni datos inventados.

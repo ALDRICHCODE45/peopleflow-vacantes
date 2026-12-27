@@ -30,8 +30,8 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - [x] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints | workers (first drafts), parent (calendar, rewrite of both, guest)
 - [x] T5 | S2 | slice 3: the guest's page | parent
 - [x] T6 | S1, S6, S7 | slice 4: calendar and form | parent
-- [ ] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before
-- [ ] T8 | S1, S3 | slice 6: where it starts (inbox, card, sheet), the client's link, the discard dialog
+- [x] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before | parent
+- [x] T8 | S1, S3 | slice 6: where it starts (inbox, card, sheet), the client's link, the discard dialog | parent
 
 ## Log
 
@@ -75,3 +75,6 @@ Google Calendar is not part of this delivery: it comes later and is optional.
   scheduling from the board, the sheet and the inbox. Beyond the drawing 08: only what asks for an answer or is about to start is a card, the rest is one line, because eleven interviews pushed the candidates out of
   the screen. An interview shows in the portal 60 seconds after it is scheduled, as its email. Discarding offers to cancel the interview, unchecked: without it the inbox reminds them (E13).
 - L25 (parent) Somebody with an interview to come is no longer «Lleva N días sin moverse» on the board, as in the inbox. The rule of «stalled» of the server did not change.
+- L26 (user, 2026-12-27, after using the demo with everything) «Si, publicalo todo, me gusta, lo unico que me llamo la atencion es que no me gusta nada esta barra con tabs en la ficha del candidato, es muy larga y se sale
+  del ancho completo del sheet, como lo arreglamos?» #140 to #144 merged and live in staging (e281a3e5). The sections of the sheet: #145, one row on a computer and rows of three on a phone, without counts.
+- L27 (parent) Open: the calendar file with a real Gmail and Outlook in staging (S2), by the user, before it is used with real people; end-to-end tests of the interviews.

@@ -473,9 +473,9 @@ it("sheet displays screening, stage names, timeline badges/actors/dates and a pr
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
   expect(await within(sheet).findByRole("link", { name: "Descargar CV" })).toHaveAttribute("href", `/api/company/vacancies/${vacancyId}/participations/person/cv`);
   expect(within(sheet).getByRole("link", { name: "Descargar CV" })).toHaveAttribute("download");
-  await act(async () => { fireEvent.click(within(sheet).getByRole("tab", { name: "Respuestas 2" })); });
+  await act(async () => { fireEvent.click(within(sheet).getByRole("tab", { name: "Respuestas" })); });
   for (const copy of ["¿Disponibilidad?", "Inmediata", "¿Por qué te interesa?", "Quiero aportar al equipo."]) expect(within(sheet).getByText(copy)).toBeVisible();
-  await act(async () => { fireEvent.click(within(sheet).getByRole("tab", { name: "Historial 3" })); });
+  await act(async () => { fireEvent.click(within(sheet).getByRole("tab", { name: "Historial" })); });
   for (const copy of ["Postulación recibida", "Entrevista → Contratación", "Contratación → Revisión", "Contratación", "Salida de Placement", "Ana Pérez · Candidato", "Luis López · Reclutador"]) expect(within(sheet).getAllByText(copy).length).toBeGreaterThan(0);
   expect(sheet.querySelectorAll("time").length).toBe(4);
   expect(loadParticipationAction).toHaveBeenCalledExactlyOnceWith(vacancyId, "person");
@@ -562,7 +562,7 @@ it("sheet has independent loading/error/retry without reloading board or moving"
   await mount(); fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }));
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
   fireEvent.click(await within(sheet).findByRole("button", { name: "Reintentar" }));
-  fireEvent.click(await within(sheet).findByRole("tab", { name: "Historial 3" }));
+  fireEvent.click(await within(sheet).findByRole("tab", { name: "Historial" }));
   expect(await within(sheet).findByText("Entrevista → Contratación")).toBeVisible();
   expect(loadBoardAction).toHaveBeenCalledTimes(1); expect(loadHistoryAction).toHaveBeenCalledTimes(2);
   expect(moveParticipationAction).not.toHaveBeenCalled();
@@ -616,7 +616,7 @@ it("sheet selector uses confirmed board value and snapshot history survives cata
   fireEvent.click(within(sheet).getByRole("option", { name: "Oferta" }));
   fireEvent.click(screen.getByRole("button", { name: "Cambiar subestado" }));
   await waitFor(() => expect(within(sheet).getByRole("combobox", { name: "Subestado" })).toHaveTextContent("Oferta"));
-  fireEvent.click(within(sheet).getByRole("tab", { name: "Historial 1" }));
+  fireEvent.click(within(sheet).getByRole("tab", { name: "Historial" }));
   expect(await within(sheet).findByText("Subestado: Sin subestado → Nombre anterior")).toBeVisible();
 });
 async function openDiscard(board?: Board) {
@@ -770,7 +770,7 @@ it("sheet offers discard, shows current discard details and renders discard/reco
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
   expect(await within(sheet).findByText("Solo interno")).toBeVisible();
   expect(within(sheet).getByText("Gracias por participar")).toBeVisible();
-  fireEvent.click(within(sheet).getByRole("tab", { name: "Historial 2" }));
+  fireEvent.click(within(sheet).getByRole("tab", { name: "Historial" }));
   for (const text of ["Cambió de planes", "Mensaje histórico", "Recuperación", "Contratación", "Salida de Placement"]) expect(within(sheet).getByText(text)).toBeVisible();
   fireEvent.click(within(sheet).getByRole("button", { name: "Recuperar" }));
   expect(await screen.findByRole("alertdialog", { name: "¿Recuperar a Ana Pérez?" })).toBeVisible();
