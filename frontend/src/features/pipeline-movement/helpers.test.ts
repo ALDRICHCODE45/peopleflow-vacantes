@@ -40,3 +40,8 @@ it("keeps the current lifecycle when the response carries none or an older one",
   const newer = { ...board, lifecycle: { ...board.lifecycle, version: "9" } };
   expect(applyMoveToBoard(newer, { ...moved, lifecycle }).lifecycle).toEqual(newer.lifecycle);
 });
+it("keeps what the candidate expects to earn: the answer to a move does not repeat it", () => {
+  const said = { amount: 32000, currency: "MXN", period: "monthly", basis: "net" } as const;
+  const after = applyMoveToBoard({ ...board, participations: [{ ...item, expected_salary: said }] }, moved);
+  expect(after.participations[0]).toMatchObject({ stage_id: moved.stage_id, expected_salary: said });
+});

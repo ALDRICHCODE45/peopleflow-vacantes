@@ -1,5 +1,6 @@
 import { companyRecordSchema } from "@/features/candidate/company-record";
 import { z } from "zod";
+import { expectedSalarySchema } from "@/lib/expected-salary";
 import { EDUCATION_LEVELS, SENIORITIES, candidateLanguageSchema, yearsOfExperienceSchema } from "@/features/candidate/model";
 import { lifecycleSchema, type Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { replacementErrorEnvelopeSchema, validationErrorEnvelopeSchema } from "@/features/vacancy-lifecycle/replacement-errors";
@@ -53,6 +54,7 @@ export const boardProfileSchema = profileSchema.extend({ professional_title: z.s
 export const participationSchema = mutationParticipationSchema.extend({
   profile: boardProfileSchema,
   screening_answers: z.array(z.object({ question_id: uuidSchema, option_id: uuidSchema }).strict()),
+  expected_salary: expectedSalarySchema.nullable().optional(),
 }).strict();
 export const coverageSchema = z.object({ covered: count, required: z.number().int().positive().safe().nullable(), full_coverage_reached_at: timestamp.nullable() }).strict();
 export const boardSchema = z.object({

@@ -22,7 +22,7 @@ export function applyParticipationToBoard(board: Board, move: Move): Board {
   const previous = board.participations.find(item => item.id === updated.id);
   // A write can only update a known item; never invent missing snapshot data.
   if (!previous) return board;
-  const item: Participation = { ...updated, profile: previous.profile, screening_answers: previous.screening_answers };
+  const item: Participation = { ...updated, profile: previous.profile, screening_answers: previous.screening_answers, expected_salary: previous.expected_salary };
   const order = new Map([...board.stages, board.exit].map((stage, index) => [stage.id, index]));
   const participations = [...board.participations.filter(previous => previous.id !== item.id), item].sort((a, b) =>
     (order.get(a.stage_id) ?? Infinity) - (order.get(b.stage_id) ?? Infinity)

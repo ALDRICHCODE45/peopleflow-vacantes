@@ -71,3 +71,8 @@ describe("S3 profile phone", () => {
     expect(profileFieldIssues([{ field: "phone", code: "invalid" }], dial)).toEqual([{ path: "phone", message }]);
   });
 });
+
+it("reads a profile that already says if the expected salary is net or gross", () => {
+  const profile = { user_id: "6f1a3c2e-9b4d-4e7a-8c2f-5d3b1a9e7f04", salary_currency: "MXN", location: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+  for (const basis of ["net", "gross", null, undefined]) expect(profileReadSchema.safeParse({ ...profile, expected_salary_basis: basis }).success).toBe(true);
+});
