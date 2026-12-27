@@ -26,19 +26,20 @@ it("prioritizes moving forward over the destructive alternative", async () => {
   expect(disposition).toHaveBeenCalledWith(board.participations[0].id, "discard");
   expect(move).not.toHaveBeenCalled();
 });
-it("has one close, counted tabs, real vacancy footer and newest-first activity", async () => {
+it("has one close, every section in sight, real vacancy footer and newest-first activity", async () => {
   const board = boardFixture();
   render(<CandidateSheet vacancyId={vacancyId} vacancyTitle="Software Developer" item={board.participations[0]} board={board} onClose={vi.fn()} />);
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
   expect(within(sheet).getAllByRole("button", { name: /Cerrar/ })).toHaveLength(1);
   expect(within(sheet).getByRole("button", { name: "Cerrar ficha" })).toBeVisible();
-  expect(await within(sheet).findByRole("tab", { name: "Respuestas 2" })).toBeVisible();
-  // Up to four tabs (with Checklist) fit a 390px viewport: triggers tighten below sm instead of clipping «Resumen».
-  expect(within(sheet).getByRole("tab", { name: "Respuestas 2" }).closest('[data-slot="tabs-list"]')!.className).toContain("max-sm:[&_[data-slot=tabs-trigger]]:text-[13px]");
+  expect(await within(sheet).findByRole("tab", { name: "Respuestas" })).toBeVisible();
+  // Nothing scrolls sideways: a few sections share one row, and from five on a phone has rows of three.
+  expect(within(sheet).getByRole("tablist", { name: "Secciones de la ficha" }).parentElement!.className).not.toContain("overflow-x");
+  expect(within(sheet).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Resumen", "Respuestas", "Historial"]);
   expect(within(sheet).getByText("Software Developer")).toBeVisible();
   expect(sheet).not.toHaveTextContent("Postulación #");
   expect(within(sheet).getByRole("link", { name: "Descargar CV" })).toHaveAttribute("download");
-  await act(async () => { fireEvent.click(within(sheet).getByRole("tab", { name: "Historial 3" })); });
+  await act(async () => { fireEvent.click(within(sheet).getByRole("tab", { name: "Historial" })); });
   expect(within(sheet).getAllByRole("listitem")[0]).toHaveTextContent("Contratación → Revisión");
 });
 it("shows honest empty discard notes rather than omitting their private/public meaning", async () => {

@@ -17,8 +17,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 it.each([
-  ["Respuestas 0", "Todavía no hay respuestas", "Esta postulación no incluye respuestas de filtro. Puedes consultar el perfil y el CV en Resumen."],
-  ["Historial 0", "Todavía no hay actividad registrada", "Aquí verás los movimientos y cambios de etapa de esta postulación. Mientras tanto, puedes revisar su información en Resumen."],
+  ["Respuestas", "Todavía no hay respuestas", "Esta postulación no incluye respuestas de filtro. Puedes consultar el perfil y el CV en Resumen."],
+  ["Historial", "Todavía no hay actividad registrada", "Aquí verás los movimientos y cambios de etapa de esta postulación. Mientras tanto, puedes revisar su información en Resumen."],
 ])("empty %s offers a real return to summary", async (tab, title, description) => {
   vi.mocked(loadParticipationAction).mockResolvedValue({ ok: true, data: { ...detailFixture(), screening: [] } });
   vi.mocked(loadHistoryAction).mockResolvedValue({ ok: true, data: { ...historyFixture(), items: [] } });
@@ -102,8 +102,8 @@ it("a rejected detail load offers retry; screening/history display no invented s
   expect(within(sheet).getByText("No pudimos cargar el detalle")).toHaveClass("text-xl", "font-semibold");
   expect(retry).toHaveClass("w-full", "sm:w-auto");
   fireEvent.click(retry);
-  await within(sheet).findByRole("tab", { name: "Respuestas 2" });
-  fireEvent.click(within(sheet).getByRole("tab", { name: "Respuestas 2" }));
+  await within(sheet).findByRole("tab", { name: "Respuestas" });
+  fireEvent.click(within(sheet).getByRole("tab", { name: "Respuestas" }));
   expect(await within(sheet).findByText("¿Disponibilidad?")).toBeVisible();
   expect(sheet).not.toHaveTextContent(/Compatibilidad|Puntuación|Correcta|Experiencia/);
   expect(loadParticipationAction).toHaveBeenCalledTimes(2);

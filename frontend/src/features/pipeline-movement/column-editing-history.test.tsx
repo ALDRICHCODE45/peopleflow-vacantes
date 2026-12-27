@@ -16,7 +16,7 @@ it("renders not-applicable history with real current/retired names, actor/date a
     { ...historyFixture().items[1], from_stage_id: "retired", to_stage_id: "screen", hire: false },
   ] } });
   render(<CandidateSheet vacancyId={vacancyId} item={board.participations[0]} board={board} onClose={vi.fn()} />);
-  const tab = await screen.findByRole("tab", { name: "Historial 4" });
+  const tab = await screen.findByRole("tab", { name: "Historial" });
   await act(async () => { fireEvent.click(tab); });
   for (const name of ["Prueba técnica", "Revisión", "Columna eliminada"]) {
     const title = screen.getByText(`No aplica por cambio de proceso · ${name}`);

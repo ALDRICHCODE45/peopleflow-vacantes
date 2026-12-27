@@ -23,7 +23,6 @@ import { CandidateMenu } from "./candidate-menu";
 import { SubstateSelect } from "./substate-controls";
 import { substateConfigHref } from "./substates";
 import { CandidateDocuments } from "@/features/vacancy-documents/ui/candidate-documents";
-import { scrollFade, useScrollHint } from "./scroll-hint";
 import { discardGroupLabel, discardReasonLabel } from "./discard-text";
 import { allowedMoveTargets, isBackwardMove } from "./helpers";
 import { participationCvHref } from "./cv-href";
@@ -59,7 +58,6 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
   const submissions = useSubmissions();
   const clientSide = submissions?.latest.get(item.id);
   const showClient = submissions?.enabled || clientSide !== undefined;
-  const tabsRail = useScrollHint<HTMLDivElement>();
   const manual = item.source === "manual";
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useState(tabRequest?.tab ?? "summary");
@@ -116,6 +114,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
   const detail = loaded?.detail ?? item;
   const stage = stages.find(stage => stage.id === item.stage_id);
   const FileIcon = filePresentation(detail.cv.name) === "pdf" ? FileText : FileType2;
+  const sections = 3 + Number(Boolean(checklist)) + Number(showClient) + Number(Boolean(showPsychometrics));
   const events = loaded ? [...loaded.history.items].reverse().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
   const errorNotice = actionNotice?.tone !== "success" ? actionNotice : undefined;
   return <SheetContent showCloseButton={false} initialFocus={titleRef} className={cn("pf-candidate-sheet gap-0 bg-card data-[side=right]:w-full", expanded ? "data-[side=right]:sm:max-w-[min(1280px,calc(100dvw-2*var(--sheet-inset)))]" : "data-[side=right]:sm:max-w-[560px]")} finalFocus={() => document.getElementById(`candidate-detail-${item.id}`) ?? document.getElementById("board-substate-filter")}>
@@ -139,15 +138,16 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
     </SheetHeader>
     <Tabs value={tab} onValueChange={value => setTab(String(value))} className="min-h-0 flex-1 gap-0">
       {invitations?.failed && <div className="px-4 pb-2 sm:px-6"><Button type="button" variant="ghost" className="min-h-10" disabled={invitations.reading} onClick={invitations.retry}>Actualizar psicometría</Button></div>}
-      {/* Five full labels cannot fit a 390px sheet. Scroll the rail, not the panel;
-          keep native target geometry, keyboard navigation and an inset for focus. */}
-      <div ref={tabsRail.ref} {...tabsRail.hint} className={cn("min-w-0 overflow-x-auto px-4 pb-5 pt-1 [scrollbar-width:thin] sm:px-6", scrollFade, expanded && "hidden")}><TabsList activateOnFocus={false} aria-label="Secciones de la ficha" className={cn("group-data-horizontal/tabs:h-11", showPsychometrics || showClient ? "w-max min-w-full sm:[&_[data-slot=tabs-trigger]]:px-2" : "w-full max-sm:[&_[data-slot=tabs-trigger]]:px-1 max-sm:[&_[data-slot=tabs-trigger]]:gap-1 max-sm:[&_[data-slot=tabs-trigger]]:text-[13px]")}>
+      {/* Up to six sections, always all in sight: one row where the panel has its full width, rows of three on a phone. Nothing
+          scrolls sideways, so the labels go without counts, which decide nothing. */}
+      <div className={cn("px-4 pt-1 pb-4 sm:px-6", expanded && "hidden")}><TabsList activateOnFocus={false} aria-label="Secciones de la ficha" className={cn("w-full group-data-horizontal/tabs:h-11 sm:[&_[data-slot=tabs-trigger]]:px-2 max-sm:[&_[data-slot=tabs-trigger]]:px-1",
+        sections > 4 && "max-sm:grid max-sm:grid-cols-6 max-sm:group-data-horizontal/tabs:h-auto max-sm:[&>*]:col-span-2 max-sm:[&>*]:h-10", sections === 5 && "max-sm:[&>:nth-child(n+4)]:col-span-3")}>
         <TabsTrigger value="summary">Resumen</TabsTrigger>
-        <TabsTrigger value="answers">Respuestas{!isUnreadable(loaded?.detail.unreadable, "screening") && <> <Badge variant="secondary">{loaded?.detail.screening.length ?? "…"}</Badge></>}</TabsTrigger>
+        <TabsTrigger value="answers">Respuestas</TabsTrigger>
         {checklist && <TabsTrigger value="checklist">Checklist</TabsTrigger>}
-        <TabsTrigger value="history">Historial <Badge variant="secondary">{loaded?.history.items.length ?? "…"}</Badge></TabsTrigger>
         {showClient && <TabsTrigger value="client">Cliente{clientSide?.has_unanswered_messages && <><span aria-hidden="true" className="size-2 rounded-full bg-primary" /><span className="sr-only">, pregunta sin contestar</span></>}</TabsTrigger>}
         {showPsychometrics && <TabsTrigger value="psychometrics">Psicometría</TabsTrigger>}
+        <TabsTrigger value="history">Historial</TabsTrigger>
       </TabsList></div><Separator />
       <ScrollArea className={cn("pf-sheet-scroll min-h-0 flex-1", expanded && "[&_[data-slot=scroll-area-content]]:h-full [&_[data-slot=scroll-area-viewport]]:overflow-hidden!")} key={tab}>
         <TabsContent value={tab} className={expanded ? "h-full min-h-0" : "p-6"} aria-busy={tab === "psychometrics" ? invitation?.status === "finished" && !psychometric.value : reading && tab !== "client"}>
