@@ -179,6 +179,6 @@ export function VacancyDocumentsTab({ draftId, onOverview }: { draftId: string; 
       finalFocus={() => focusTrigger.current?.isConnected ? focusTrigger.current : region.current}
       title={removal?.kind === "unlink" ? "¿Quitar este vínculo?" : `¿Eliminar «${removal?.row.kind === "item" ? removal.row.item.name : ""}»?`}
       confirmLabel={removal?.kind === "unlink" ? "Desvincular" : "Eliminar documento"}
-      description={removal?.kind === "unlink" ? "El documento original no se toca. Solo deja de verse en este proceso." : removal?.row.kind === "item" ? `Se elimina el documento y sus ${removal.row.item.version_count} versiones; no se puede deshacer. Queda registrado quién lo eliminó y cuándo. Si algún proceso de reemplazo lo tenía vinculado, ese vínculo pasará a «Documento eliminado».` : ""} />
+      description={removal?.kind === "unlink" ? "El documento original no se toca. Solo deja de verse en este proceso." : removal?.row.kind === "item" ? `Se elimina el documento${removal.row.item.version_count > 1 ? ` y sus ${removal.row.item.version_count} versiones` : ""}; no se puede deshacer. Queda registrado quién lo eliminó y cuándo. Si algún proceso de reemplazo lo tenía vinculado, ese vínculo pasará a «Documento eliminado».` : ""} />
   </section>;
 }
