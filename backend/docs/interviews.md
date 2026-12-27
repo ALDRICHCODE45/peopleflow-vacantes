@@ -15,5 +15,6 @@ Worth knowing:
 - `infrastructure/postgres/outbox.go` queues every email with the write that causes it; `mail` sends them, and reads the interview again before each one. A row is a fact to tell later, never an order.
 - An email carries a new link each time and only its hash is stored. How long a link works is read from the interview, so moving the interview moves it too.
 - `guest` is the page of whoever is invited: no session, one interview, one person. Its answer raises `version`, so a recruiter who was editing finds out.
+- A contact of the client also finds theirs in the portal, with the same reads and rules: `guest.RegisterContact`, mounted behind the session of the portal by `cmd/api/router.go`.
 - The words and the calendar file live in `notifications/email/{interview,calendar}.go`; `cmd/api/interviews_mail.go` joins both.
 - To look at the emails: `INTERVIEW_EMAILS_DIR=/some/dir make test PKG=./internal/features/notifications/email/...` writes them there as HTML.

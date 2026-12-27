@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -45,6 +46,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/google/uuid"
 )
 
 // routerDeps = the composition root's explicit dependencies (gates built in main.go,
@@ -651,10 +653,14 @@ func newRouter(d routerDeps) chi.Router {
 		})
 	}
 	// Portal access (client-approval-v1 §6): a client contact, never an account of the platform.
-	d.portalHandler.RegisterRoutes(r)
 	if d.interviewGuestHandler != nil {
 		d.interviewGuestHandler.RegisterRoutes(r)
 	}
+	d.portalHandler.RegisterRoutes(r, func(r chi.Router) {
+		if d.interviewGuestHandler != nil {
+			d.interviewGuestHandler.RegisterContact(r, func(ctx context.Context) uuid.UUID { return clientportal.FromContext(ctx).ContactID })
+		}
+	})
 	return r
 }
 

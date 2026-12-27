@@ -149,7 +149,21 @@ New type `interview` («Entrevistas»), id `{kind}:{interview id}`. An interview
 `GET inbox/count` gains `next_interview: {id, vacancy_id, candidate_name, starts_at, mode, place}|null`: the next one that starts within 15 minutes, that belongs to them or where they are invited and have not said no, also when they cannot open the vacancy. The app shows the notice at ten.
 The pages ignore a key and count a kind that they do not know (`odd/tasks/tolerant-reads.md`), so the API may go first.
 
-## 7. Slices
+## 7. In the client's portal
+
+Behind the session of the portal (`X-PF-Portal-Session`, client-approval-v1 §6): a contact sees and answers their own interviews without looking for the email. `interviews/guest` serves it with the same reads and rules as the link; `cmd/api` joins the two.
+
+| Request | Answer |
+| --- | --- |
+| `GET /v2/portal/interviews` | `{items: [{id, submission_id\|null, batch_id\|null, …the interview of §3}]}`: where they are invited, to come or going on, the nearest first, at most 50. One appears 60 seconds after they were invited, as its email |
+| `POST /v2/portal/interviews/{id}/confirm` | §3 `confirm`. 200 with the same item |
+| `POST /v2/portal/interviews/{id}/decline` | §3 `decline` |
+
+- `submission_id` is the last send of that candidate that this contact received and was not withdrawn: from there the page opens the profile. Null when they only know the candidate from the interview.
+- 404 `not_found` for an interview that is not theirs, or that they were taken out of. The other codes are those of §3. A contact who only looks (`can_decide: false`) answers too: it is their time.
+- Cancelled, answered for (`outcome`) and finished ones leave the list. Whoever holds the email still reads there that it was cancelled.
+
+## 8. Slices
 
 Each one is a pull request or a short chain, green, walked in the demo before the pages that use it are published.
 
@@ -160,6 +174,6 @@ Each one is a pull request or a short chain, green, walked in the demo before th
 5. **Inbox and notice**: four kinds, the notice ten minutes before.
 6. **Where it starts and where it is seen**: «Agendar» from the inbox, the card and the sheet; the client's portal; the discard dialog.
 
-## 8. Not in this version
+## 9. Not in this version
 
 Google Calendar and Outlook connected to the account; creating the video call; several times for the candidate to choose; calls and meetings that are not interviews; repeated or panel interviews; reminders by WhatsApp or SMS; a zone per company.

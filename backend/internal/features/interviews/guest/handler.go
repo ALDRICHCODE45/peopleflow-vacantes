@@ -13,6 +13,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/ratelimit"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 )
 
 const (
@@ -81,24 +82,8 @@ func (h *Handler) use(w http.ResponseWriter, r *http.Request, do func(ctx contex
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeNotFound))
 		return View{}, "", false
 	}
-	var invalid *app.Invalid
-	var changed *app.Changed
-	switch {
-	case err == nil:
-	case errors.As(err, &invalid):
-		fields := make([]httpjson.ValidationField, 0, len(invalid.Fields))
-		for _, field := range invalid.Fields {
-			fields = append(fields, httpjson.ValidationField{Field: field.Field, Code: field.Code})
-		}
-		httpjson.WriteValidationError(w, fields)
-	case errors.As(err, &changed):
-		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInterviewChanged))
-	case errors.Is(err, app.ErrClosed):
-		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInterviewClosed))
-	default:
+	if !refuse(w, r, err) {
 		// A bad minute of ours must not lock out a good link: it does not count.
-		slog.ErrorContext(r.Context(), "interview link failed", "code_class", "internal_error", "error", err)
-		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
 		return View{}, "", false
 	}
 	h.known.Admit(key)
@@ -159,4 +144,73 @@ func (h *Handler) file(w http.ResponseWriter, r *http.Request) {
 	if _, err := io.WriteString(w, content); err != nil && r.Context().Err() == nil {
 		slog.WarnContext(r.Context(), "interview calendar cut short")
 	}
+}
+
+// refuse writes why it did not work, if it did not. It says whether the fault, if any, is of whoever asks.
+func refuse(w http.ResponseWriter, r *http.Request, err error) bool {
+	var invalid *app.Invalid
+	var changed *app.Changed
+	switch {
+	case err == nil:
+	case errors.Is(err, ErrUnknown):
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeNotFound))
+	case errors.As(err, &invalid):
+		fields := make([]httpjson.ValidationField, 0, len(invalid.Fields))
+		for _, field := range invalid.Fields {
+			fields = append(fields, httpjson.ValidationField{Field: field.Field, Code: field.Code})
+		}
+		httpjson.WriteValidationError(w, fields)
+	case errors.As(err, &changed):
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInterviewChanged))
+	case errors.Is(err, app.ErrClosed):
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInterviewClosed))
+	default:
+		slog.ErrorContext(r.Context(), "interview of a guest failed", "code_class", "internal_error", "error", err)
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
+		return false
+	}
+	return true
+}
+
+// RegisterContact adds the interviews of a client's contact to their portal, which has already checked who they are and
+// how often they ask (interviews-v1 §7).
+func (h *Handler) RegisterContact(r chi.Router, contact func(context.Context) uuid.UUID) {
+	r.Get("/interviews", func(w http.ResponseWriter, r *http.Request) {
+		items, err := h.store.OfContact(r.Context(), contact(r.Context()), h.now())
+		if err != nil {
+			refuse(w, r, err)
+			return
+		}
+		httpjson.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	})
+	say := func(decode func([]byte) (Answer, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			id, err := uuid.Parse(chi.URLParam(r, "id"))
+			if err != nil {
+				refuse(w, r, ErrUnknown)
+				return
+			}
+			body, ok := httpjson.ReadBody(w, r, maxBytes)
+			if !ok {
+				return
+			}
+			in, err := decode(body)
+			if errors.Is(err, app.ErrInvalidRequest) {
+				httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInvalidRequest))
+				return
+			}
+			if err != nil {
+				refuse(w, r, err)
+				return
+			}
+			after, err := h.store.AnswerAs(r.Context(), contact(r.Context()), id, in, h.now())
+			if err != nil {
+				refuse(w, r, err)
+				return
+			}
+			httpjson.WriteJSON(w, http.StatusOK, after)
+		}
+	}
+	r.Post("/interviews/{id}/confirm", say(func(body []byte) (Answer, error) { return DecodeConfirm(body, h.strict) }))
+	r.Post("/interviews/{id}/decline", say(func(body []byte) (Answer, error) { return DecodeDecline(body, h.strict, h.now()) }))
 }
