@@ -29,6 +29,8 @@ export const inboxItemSchema = z.object({
   interview: z.object({
     id, starts_at: instant, duration_minutes: z.number().int().positive(), mode: z.string(), place: z.string().nullable(),
     guests: z.array(z.object({ name: z.string(), kind: z.string(), response: z.enum(["pending", "confirmed", "declined"]), responded_at: instant.nullable(), note: z.string().nullable(), me: z.boolean() })),
+    /** The process of its vacancy ended, and it was left standing. */
+    process_finished: z.boolean().default(false),
   }).nullable().default(null),
 });
 export type InboxItem = z.infer<typeof inboxItemSchema>;

@@ -155,3 +155,12 @@ it("offers what follows on the day that was asked for, and undoing a new intervi
   await act(async () => { settled.mock.calls[0][1].undo(); });
   expect(reopened).toHaveBeenCalledTimes(1);
 });
+
+it("says that the vacancy closed, and not that somebody left, when that is why", async () => {
+  const from = base(), item = itemOf("interview_left", from);
+  read(from);
+  render(<Host item={{ ...item, interview: { ...item.interview!, process_finished: true } }} solved={false} />, { container: document.body.appendChild(document.createElement("div")) });
+  await act(async () => {});
+  expect(screen.getByText(/El proceso de esta vacante finalizó\. Al cancelar la entrevista avisamos/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cancelar la entrevista" })).toBeEnabled();
+});

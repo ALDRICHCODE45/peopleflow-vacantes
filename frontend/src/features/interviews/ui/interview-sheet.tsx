@@ -123,7 +123,7 @@ export function CancelDialog({ interview, onClose, onDone }: { interview: Interv
     setError(result.code === "interview_changed" ? "Alguien respondió o la cambió hace un momento. Ciérrala, revisa lo último y vuelve a intentar." : failureOf(result, true));
   }
   return <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}><DialogContent className="sm:max-w-md">
-    <DialogHeader><DialogTitle>¿Cancelar la entrevista de {who}?</DialogTitle>
+    <DialogHeader><DialogTitle className="pr-10 leading-snug text-balance">¿Cancelar la entrevista de {who}?</DialogTitle>
       <DialogDescription className="text-[15px] text-pretty">{told.length > 0 ? `Le avisamos por correo a ${listNames(told)}.` : "Nadie había recibido la invitación, así que nadie recibe un correo."}{interview.candidate.active && ` ${who} sigue en el proceso.`}</DialogDescription></DialogHeader>
     {told.length > 0 && <div><label htmlFor={id} className="mb-2 block text-[15px] font-semibold">Un mensaje para {told.length === 1 ? told[0] : "ellos"} <span className="font-normal text-muted-foreground">Opcional</span></label><Textarea id={id} maxLength={MAX_CANCEL} value={message} onChange={event => setMessage(event.target.value)} className="min-h-24" /></div>}
     {error && <ActionStatus id="cancel-error" tone="error" text={error} />}

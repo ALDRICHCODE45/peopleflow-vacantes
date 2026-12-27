@@ -14,6 +14,6 @@ export const invited = (name: string, kind: string, response: Guest["response"] 
 /** Thursday 7 January 2027, 10:30 in central Mexico, with Laura. */
 export const interviewItem = (kind: InboxItem["kind"], over: Partial<NonNullable<InboxItem["interview"]>> = {}, rest: Partial<InboxItem> = {}): InboxItem => inboxItem({
   id: `${kind}:${uuid(4)}`, kind, contacts: [], contact_name: null, text: null, sent_at: null, candidates: [{ ...candidate(1, "Paola Garza Ruiz"), submission_id: null }],
-  interview: { id: uuid(4), starts_at: "2027-01-07T16:30:00Z", duration_minutes: 45, mode: "video", place: "https://meet.example/paola", guests: [invited("Paola Garza Ruiz", "candidate"), invited("Laura Méndez", "contact")], ...over }, ...rest,
+  interview: { id: uuid(4), starts_at: "2027-01-07T16:30:00Z", duration_minutes: 45, mode: "video", place: "https://meet.example/paola", guests: [invited("Paola Garza Ruiz", "candidate"), invited("Laura Méndez", "contact")], process_finished: false, ...over }, ...rest,
 });
 export const inboxOf = (items: InboxItem[], over: Partial<Inbox> = {}): Inbox => ({ counts: { todo: items.length, waiting: 0, snoozed: 0 }, types: { question: items.length, decide: 0, delivery: 0, stalled: 0, interview: 0 }, clients: [], items, next_cursor: null, ...over });

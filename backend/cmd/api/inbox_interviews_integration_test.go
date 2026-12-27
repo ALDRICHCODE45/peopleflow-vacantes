@@ -124,3 +124,17 @@ func TestInboxInterviews_AboutToStart(t *testing.T) {
 	w.exec(t, `UPDATE interviews SET starts_at=now()-interval '1 second' WHERE id=$1`, out.ID)
 	is(t, "started", w.next(t, w.actor), "")
 }
+
+// Ending a process does not forget its interviews: they are the only thing of it that is still told, until somebody cancels them.
+func TestInboxInterviews_TheProcessEnded(t *testing.T) {
+	w := newPortalWorld(t)
+	w.sentLongAgo(t)
+	out := w.met(t, w.meet(t, w.actor, "POST", "", plan(w.seed(t, 0), 5*tomorrow)), 201)
+	w.exec(t, `UPDATE vacancy_processes SET status='closed',process_status='finished',closed_at=now(),process_finished_at=now() WHERE id=$1`, w.vacancy)
+	page := w.inbox(t, w.actor, "")
+	if len(page.Items) != 1 || page.Counts.Todo != 1 || page.Counts.Waiting != 0 || page.Items[0].ID != "interview_left:"+out.ID {
+		t.Fatalf("%+v", page)
+	}
+	w.met(t, w.meet(t, w.actor, "POST", "/"+out.ID+"/cancel", meeting{"version": 1, "message": nil}), 200)
+	w.wantKinds(t, "cancelled", "")
+}

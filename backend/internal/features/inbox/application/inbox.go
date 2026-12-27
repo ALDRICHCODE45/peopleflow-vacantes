@@ -150,6 +150,8 @@ type Interview struct {
 	Mode     string           `json:"mode"`
 	Place    *string          `json:"place"`
 	Guests   []InterviewGuest `json:"guests"`
+	// Finished is that the process of its vacancy ended.
+	Finished bool `json:"process_finished"`
 }
 
 func (i Interview) endsAt() time.Time { return i.StartsAt.Add(time.Duration(i.Minutes) * time.Minute) }
@@ -171,8 +173,10 @@ type Meeting struct {
 	Created time.Time
 	// Discarded is that the candidate is out of the process.
 	Discarded bool
-	Outcome   string
-	OutcomeAt *time.Time
+	// FinishedAt is when the process ended, and is never null then.
+	FinishedAt *time.Time
+	Outcome    string
+	OutcomeAt  *time.Time
 	// Settled is that somebody did something with the candidate after it: a move, a discard, another interview.
 	Settled bool
 }
@@ -180,6 +184,12 @@ type Meeting struct {
 // kindOf is the first thing an interview asks for, and since when.
 func (m *Meeting) kindOf(now time.Time) (kind string, at time.Time) {
 	switch {
+	case m.Finished:
+		// Nobody works on that vacancy any more: all that matters is that nobody goes to an interview that is off.
+		if m.Outcome != "" || !m.endsAt().After(now) {
+			return "", time.Time{}
+		}
+		return KindInterviewLeft, *m.FinishedAt
 	case m.Outcome == "took_place" && !m.Settled && !m.Discarded:
 		return KindInterviewNext, *m.OutcomeAt
 	case m.Outcome != "":

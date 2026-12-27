@@ -36,7 +36,7 @@ const (
 )
 
 var (
-	opensSQL = `(vp.process_status<>'finished' AND ` + fmt.Sprintf(openSQL, "$2") + `)`
+	opensSQL = `(` + fmt.Sprintf(openSQL, "$2") + `)`
 	mineSQL  = `CASE WHEN ` + fmt.Sprintf(openSQL, "i.scheduled_by") + ` THEN i.scheduled_by=$2 ELSE ` + followsSQL + ` END`
 
 	guestsSQL = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',g.id,'kind',g.kind,'contact_id',g.contact_id,'user_id',g.user_id,'me',COALESCE(g.user_id=$2,false),
@@ -47,7 +47,7 @@ var (
   FROM interview_guests g LEFT JOIN client_contacts gc ON gc.id=g.contact_id LEFT JOIN users gu ON gu.id=g.user_id
   WHERE g.interview_id=i.id AND g.removed_at IS NULL)`
 
-	interviewSQL = `SELECT i.id,d.id,` + titleSQL + `,rq.id,rq.kind,rq.name,p.id,` + nameSQL + `,p.discarded_at IS NULL,i.starts_at,i.duration_minutes,i.mode,i.place,i.message,
+	interviewSQL = `SELECT i.id,d.id,` + titleSQL + `,rq.id,rq.kind,rq.name,p.id,` + nameSQL + `,p.discarded_at IS NULL AND vp.process_status<>'finished',i.starts_at,i.duration_minutes,i.mode,i.place,i.message,
  i.status,i.outcome,i.sequence,i.version,by_user.full_name,` + mineSQL + `,` + opensSQL + `,` + guestsSQL + `
  FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN vacancy_processes vp ON vp.id=d.id JOIN process_participations p ON p.id=i.participation_id
  JOIN users by_user ON by_user.id=i.scheduled_by` + requesterSQL + personSQL + ` WHERE i.company_id=$1 AND `
