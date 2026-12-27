@@ -17,10 +17,12 @@ import {
   type NotificationScope, type PreferenceEntry, type PreferenceItem,
 } from "../model";
 
+/** An action rejects when this device has no connection: then it is one more failure, and nothing stays waiting. */
+const reach = <T,>(call: Promise<T>) => call.catch((): NotificationFailure => ({ ok: false, reason: "no_response", reference: {} }));
 /** Fixed action pair per scope; bindings are read at call time so a test mock only needs the scope it exercises. */
 const ACTIONS = {
-  company: { get: () => getPreferencesAction(), update: (entries: PreferenceEntry[], catalog: Catalog) => updatePreferencesAction(entries, catalog) },
-  candidate: { get: () => getCandidatePreferencesAction(), update: (entries: PreferenceEntry[], catalog: Catalog) => updateCandidatePreferencesAction(entries, catalog) },
+  company: { get: () => reach(getPreferencesAction()), update: (entries: PreferenceEntry[], catalog: Catalog) => reach(updatePreferencesAction(entries, catalog)) },
+  candidate: { get: () => reach(getCandidatePreferencesAction()), update: (entries: PreferenceEntry[], catalog: Catalog) => reach(updateCandidatePreferencesAction(entries, catalog)) },
 } as const;
 
 type Draft = Record<string, boolean>;
@@ -42,6 +44,7 @@ function saveError(failure: NotificationFailure): string {
   if (failure.reason === "preference_locked") return "Algunos avisos son obligatorios y no se pueden apagar. Actualizamos la lista.";
   if (failure.reason === "unauthenticated") return "Tu sesión terminó. Inicia sesión de nuevo para guardar tus preferencias.";
   if (failure.reason === "forbidden") return "Tu cuenta no puede cambiar estas preferencias.";
+  if (failure.reason === "no_response") return "No hubo respuesta. Tus cambios siguen aquí: revisa tu conexión y vuelve a guardar.";
   return "No pudimos guardar tus preferencias. Inténtalo de nuevo.";
 }
 

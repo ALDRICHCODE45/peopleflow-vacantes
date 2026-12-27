@@ -119,6 +119,16 @@ describe("company catalog (design 05)", () => {
     expect(sw("Nueva postulación Correo")).toHaveAttribute("aria-checked", "false");
   });
 
+  it("without connection a save gives the button back, says so and keeps the choice", async () => {
+    m.updatePreferencesAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = await renderCompany();
+    await user.click(sw("Nueva postulación Correo"));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No hubo respuesta. Tus cambios siguen aquí: revisa tu conexión y vuelve a guardar.");
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
+    expect(sw("Nueva postulación Correo")).toHaveAttribute("aria-checked", "true");
+  });
+
   it("a 422 lock re-reads the catalog and explains the mandatory notices", async () => {
     const relocked = memberPreferences({ items: memberPreferences().items.map(item => item.type === "application_received" ? preferenceItem(item.type, "mandatory") : item) });
     m.updatePreferencesAction.mockResolvedValue({ ok: false, reason: "preference_locked", lockedTypes: ["application_received"], reference: { status: 422 } });
@@ -165,8 +175,9 @@ describe("company catalog (design 05)", () => {
     expect(screen.getByText("1 cambio sin guardar")).toBeInTheDocument();
   });
 
-  it("offers «Reintentar» when the catalog cannot be read", async () => {
-    m.getPreferencesAction.mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} });
+  it.each([["fails", () => m.getPreferencesAction.mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} })],
+    ["rejects without connection", () => m.getPreferencesAction.mockRejectedValueOnce(new TypeError("Failed to fetch"))]])("offers «Reintentar» when reading the catalog %s", async (_, arrange) => {
+    arrange();
     const user = userEvent.setup();
     render(<NotificationPreferences scope="company" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar tus preferencias.");

@@ -365,6 +365,17 @@ describe("delete and unlink (S10)", () => {
     expect(await screen.findByText("No tienes permiso para modificar los documentos de esta vacante.")).toBeVisible();
     expect(screen.getByRole("row", { name: /Contrato marco/, hidden: true })).toBeInTheDocument();
   });
+  it("a delete without connection gives the dialog back and says how to check it", async () => {
+    const user = userEvent.setup();
+    await renderTab(manage());
+    vi.mocked(deleteDocumentAction).mockRejectedValue(new TypeError("Failed to fetch"));
+    await user.click(within(row(/Contrato marco/)).getByRole("button", { name: /Más acciones/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Eliminar documento" }));
+    const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Eliminar documento" });
+    await user.click(confirm);
+    expect(await screen.findByText(/No pudimos confirmar la operación\. Actualiza la lista/)).toBeVisible();
+    expect(confirm).toBeEnabled();
+  });
   it("unlinking asks first, says the original is untouched and deletes the link in its owner's scope", async () => {
     const user = userEvent.setup();
     await renderTab(wire(value => { value.links[1].allowed_actions = ["unlink"]; }));

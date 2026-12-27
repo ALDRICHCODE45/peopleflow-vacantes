@@ -7,6 +7,7 @@ import { notifyActionResult } from "@/components/feedback/notify";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { mapDocumentFailure } from "../failure";
 import { deleteDocumentAction, deleteDocumentLinkAction } from "../actions";
 import type { DocumentOverview, ItemWrite, LinkWrite } from "../model";
 import { DangerConfirmDialog } from "./confirm-dialog";
@@ -108,7 +109,8 @@ export function VacancyDocumentsTab({ draftId, onOverview }: { draftId: string; 
     const participationId = participationIdOf(row.owner);
     const scope = { draftId, ...(participationId ? { participationId } : {}) };
     setRemoving({ pending: true, error: null });
-    const result = row.kind === "item" ? await deleteDocumentAction({ ...scope, documentId: row.id }) : await deleteDocumentLinkAction({ ...scope, linkId: row.id });
+    // Without connection an action rejects, and the dialog would stay busy for ever.
+    const result = await (row.kind === "item" ? deleteDocumentAction({ ...scope, documentId: row.id }) : deleteDocumentLinkAction({ ...scope, linkId: row.id })).catch(() => mapDocumentFailure({ error: { kind: "network" } }));
     if (!result.ok) {
       setRemoving({ pending: false, error: result.message });
       if (result.reload) reload();
@@ -177,6 +179,6 @@ export function VacancyDocumentsTab({ draftId, onOverview }: { draftId: string; 
       finalFocus={() => focusTrigger.current?.isConnected ? focusTrigger.current : region.current}
       title={removal?.kind === "unlink" ? "¿Quitar este vínculo?" : `¿Eliminar «${removal?.row.kind === "item" ? removal.row.item.name : ""}»?`}
       confirmLabel={removal?.kind === "unlink" ? "Desvincular" : "Eliminar documento"}
-      description={removal?.kind === "unlink" ? "El documento original no se toca. Solo deja de verse en este proceso." : removal?.row.kind === "item" ? `Se elimina el documento y sus ${removal.row.item.version_count} versiones; no se puede deshacer. Queda registrado quién lo eliminó y cuándo. Si algún proceso de reemplazo lo tenía vinculado, ese vínculo pasará a «Documento eliminado».` : ""} />
+      description={removal?.kind === "unlink" ? "El documento original no se toca. Solo deja de verse en este proceso." : removal?.row.kind === "item" ? `Se elimina el documento${removal.row.item.version_count > 1 ? ` y sus ${removal.row.item.version_count} versiones` : ""}; no se puede deshacer. Queda registrado quién lo eliminó y cuándo. Si algún proceso de reemplazo lo tenía vinculado, ese vínculo pasará a «Documento eliminado».` : ""} />
   </section>;
 }
