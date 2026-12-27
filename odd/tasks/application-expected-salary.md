@@ -9,9 +9,10 @@ Nothing is published until the user has seen it in the local demo.
   profile (`expected_salary` + `salary_currency` + `expected_salary_period` + `expected_salary_basis`) and may be changed or removed for
   this vacancy only. What they decide wins: a removed amount never comes back from the profile, nor one they did not see. The profile is never written from here. No prefill when the profile amount is empty or 0, or its currency is not MXN or USD.
 - S2. The field has an amount in whole units (1 to 100,000,000), currency (MXN default, USD), period (monthly default, annual) and basis
-  (`net` «Neto», `gross` «Bruto», explained under the field). An empty amount means «not shared» and nothing else is required. With an amount,
+  (`net` «Neto», `gross` «Bruto», explained under the field). An empty amount means «not shared», and
+  then the other three are not even shown. With an amount,
   the basis is required: «Elige si es neto o bruto, o borra la cantidad.». A bad amount says «Escribe una cantidad entre 1 y 100,000,000, sin centavos.».
-- S3. The step says who receives it: «{empresa} la recibirá con tu postulación. Si prefieres no decirla, deja el campo vacío.». When the vacancy
+- S3. The step says who receives it: «{empresa} lo verá en tu postulación. Si prefieres no decirlo, deja el campo vacío.». When the vacancy
   publishes its pay, the same place shows it («La vacante ofrece …»). Nothing compares both numbers for the candidate.
 - S4. The summary shows it in its own section «Expectativa salarial» with «Editar» («No la compartes» when empty), and the line about what the company receives
   names it only when there is one. Progress kept in the tab keeps it as well.

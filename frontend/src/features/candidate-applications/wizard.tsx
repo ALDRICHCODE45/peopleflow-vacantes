@@ -169,7 +169,8 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     saveApplicationProgress({ userId: candidate.id, jobId: job.id, revision: screening.questionnaire_revision, step, cvId: selected, answers, ...(decidedSalary ? { salary: decidedSalary } : {}) });
   }, [candidate, screening, selected, answers, step, sent, existing.application, job.id, decidedSalary]);
   const countryGate = useCountryGate(job, !!candidate, failure);
-  const salary = decidedSalary ?? salaryFromProfile(countryGate.profile);
+  const suggestedSalary = salaryFromProfile(countryGate.profile);
+  const salary = decidedSalary ?? suggestedSalary;
   const expectedSalary = readSalary(salary).value;
   const steps: Step[] = screening?.questions.length === 0 ? ["Datos", "CV", "Resumen"] : ["Datos", "CV", "Preguntas", "Resumen"];
   const copy = failure ? failureCopy(failure) : undefined;
@@ -361,7 +362,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
             <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound aria-hidden="true" className="size-4" />Nombre completo</dt><dd className="font-medium break-words">{candidate.full_name}</dd></div>
             <div className="flex min-w-0 flex-col gap-1"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Mail aria-hidden="true" className="size-4" />Correo electrónico</dt><dd className="font-medium [overflow-wrap:anywhere]">{candidate.email}</dd></div>
           </dl>
-          <SalaryField job={job} value={salary} errors={salaryErrors} onChange={value => { setDecidedSalary(value); setSalaryErrors({}); }} />
+          <SalaryField job={job} value={salary} errors={salaryErrors} fromProfile={salary.amount !== "" && salary.amount === suggestedSalary.amount} onChange={value => { setDecidedSalary(value); setSalaryErrors({}); }} />
         </>}
         {step === "CV" && <CvPicker library={library} selected={selected} onSelect={value => { setSelected(value); setCvError(undefined); }} onLibrary={setLibrary} error={cvError} onBusy={setUploading} onWrongRole={setLibraryError} />}
         {step === "Preguntas" && <FieldGroup>{questions.map(question => <Field key={question.id} data-question-id={question.id} data-invalid={!!errors[question.id]}>

@@ -59,7 +59,8 @@ it("starts from the profile, says who receives it and travels with the applicati
   mount();
   await waitFor(async () => expect(await amount()).toHaveValue("32,000"));
   expect(basis("Neto")).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText(`${job.company.name} la recibirá con tu postulación. Si prefieres no decirla, deja el campo vacío.`)).toBeVisible();
+  expect(screen.getByText("Viene de tu perfil. Si lo cambias aquí, tu perfil queda igual.")).toBeVisible();
+  expect(screen.getByText(`${job.company.name} lo verá en tu postulación. Si prefieres no decirlo, deja el campo vacío.`)).toBeVisible();
   await toSummary();
   expect(summary()).toHaveTextContent("$32,000 MXN al mes · Neto");
   expect(screen.getByRole("group", { name: "Destino de la postulación" })).toHaveTextContent("tu expectativa salarial");
@@ -71,6 +72,7 @@ it("changes it for this vacancy only", async () => {
   mount();
   await waitFor(async () => expect(await amount()).toHaveValue("32,000"));
   fireEvent.change(await amount(), { target: { value: "3 000" } });
+  expect(screen.queryByText(/Viene de tu perfil/)).toBeNull();
   await user().click(within(screen.getByRole("group", { name: "Moneda" })).getByRole("button", { name: "USD" }));
   await user().click(basis("Bruto"));
   await toSummary();
@@ -84,6 +86,8 @@ it("never brings back what the candidate removed, not even after a reload", asyn
   await user().click(screen.getByRole("button", { name: "Quitar la cantidad" }));
   expect(await amount()).toHaveValue("");
   expect(await amount()).toHaveFocus();
+  // With nothing to share there is nothing else to answer.
+  expect(screen.queryByRole("group", { name: "¿Neto o bruto?" })).toBeNull();
   cleanup();
   mount();
   await waitFor(() => expect(loadProfileAction).toHaveBeenCalledTimes(2));
