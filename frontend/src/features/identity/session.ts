@@ -2,18 +2,17 @@ import "server-only";
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import { loadMe } from "./me-client";
 
-export type Session = { signedIn: boolean; role: "candidate" | "recruiter" | null };
+/** `visitor` only when it is known that nobody is signed in: when it could not be read, they may be. */
+export type Session = { visitor: boolean; role: "candidate" | "recruiter" | null };
 
-/** Whether somebody has a session, and the role of their account when it could be read. Never throws: without a token there is no session. */
+/** Who is there, and the role of their account when it could be read. Never throws. */
 export async function loadSession(): Promise<Session> {
-  let signedIn = false;
   try {
     const token = await getActionAccessToken();
-    if (!token) return { signedIn, role: null };
-    signedIn = true;
+    if (!token) return { visitor: true, role: null };
     const result = await loadMe({ token });
-    return { signedIn, role: result.ok ? result.data.role : null };
+    return { visitor: false, role: result.ok ? result.data.role : null };
   } catch {
-    return { signedIn, role: null };
+    return { visitor: false, role: null };
   }
 }

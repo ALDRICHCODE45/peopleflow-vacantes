@@ -13,10 +13,9 @@ export const dynamic = "force-dynamic";
  * the access token, and only here (as in a Server Action) can the rotated session cookie be written to the response.
  */
 export async function GET(): Promise<Response> {
-  const { signedIn, role } = await loadSession();
-  const visitor = !signedIn && MARKETING_SITE_URL !== "/";
+  const { visitor, role } = await loadSession();
   return new Response(null, {
     status: 307,
-    headers: { location: visitor ? MARKETING_SITE_URL : panelPathForRole(role), "cache-control": "private, no-store" },
+    headers: { location: visitor && MARKETING_SITE_URL !== "/" ? MARKETING_SITE_URL : panelPathForRole(role), "cache-control": "private, no-store" },
   });
 }
