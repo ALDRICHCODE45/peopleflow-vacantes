@@ -1,0 +1,31 @@
+# Interviews and calendar (delivery 3)
+
+A recruiter puts a time to an interview in under a minute, everybody finds out without the recruiter chasing them, and no interview is forgotten afterwards.
+Google Calendar is not part of this delivery: it comes later and is optional.
+
+## Specs
+
+- S1 — The recruiter chooses the day and the time. The days the client said they can (`availability_days` of the send) are suggested; nobody is forced to use them.
+- S2 — The candidate gets an email with the invitation, ready for their calendar, and answers «Confirmo» or «No puedo» without a password. It only goes out when the recruiter says so.
+- S3 — The client's contact gets the same invitation by email and also sees the interview in their link, where they approve candidates.
+- S4 — Reminders to the invited: an email the day before, and a short one half an hour before with the link or the address. Ten minutes before: the alarm that travels in the
+  calendar invitation, and a notice inside PeopleFlow for the recruiter.
+- S5 — After the interview the inbox asks «¿Cómo fue la entrevista?»: it took place, somebody did not come, or it changed date.
+- S6 — A calendar with all the interviews: by week on a computer, by day on a phone.
+- S7 — Moving or cancelling an interview tells other people, so it is always confirmed first, saying who will be told.
+- S8 — The system never moves, discards or advances a candidate because of an interview: a person decides.
+
+## Tasks
+
+- [ ] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
+- [ ] T2 | S1-S8 | contract and slices, after the user approves the drawings | parent
+
+## Log
+
+- L1 (user, 2026-12-27, verbatim, to the proposal in five points: the recruiter chooses the hour; email to the candidate with «Confirmo» and «No puedo» without a password; the client gets it
+  by email and in their link; a reminder the day before; «¿Cómo fue la entrevista?» in the inbox; and a calendar by week and by day):
+  «Me parece perfecto, lo unico que agregaria un recordatorio media hora antes y 10 minutos antes de la entrevista.. o lo vez mucho?»
+- L2 (parent, 2026-12-27) Answered: not too much, but spread out so that nobody gets three emails about the same thing: S4. The user can still ask for the three emails.
+- L3 (parent) The buttons of the email open a page with the two answers instead of answering by themselves: mail filters open the links on their own, and would confirm for the person.
+- L4 (parent, 2026-12-27) T1 drawn in `design/interviews/`: 01 schedule with your day beside it (recommended), 02 schedule by touching the week (alternative), 03 calendar, 04 and 05 on a phone,
+  06 emails and notices, 07 what the candidate sees, 08 what the client sees, 09 the inbox. Waiting for the user.
