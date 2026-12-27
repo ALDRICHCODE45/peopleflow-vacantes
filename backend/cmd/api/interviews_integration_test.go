@@ -143,6 +143,7 @@ func (w *portalWorld) rows(t *testing.T) string {
 	var out string
 	if err := w.h.pool.QueryRow(t.Context(), `SELECT jsonb_build_object('interviews',(SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM interviews i WHERE i.company_id=$1),
  'guests',(SELECT jsonb_agg(to_jsonb(g) ORDER BY g.id) FROM interview_guests g JOIN interviews i ON i.id=g.interview_id WHERE i.company_id=$1),
+ 'emails',(SELECT jsonb_agg(jsonb_build_object('kind',e.kind,'status',e.status,'guest_id',e.guest_id,'sequence',e.sequence) ORDER BY e.id) FROM interview_emails e JOIN interviews i ON i.id=e.interview_id WHERE i.company_id=$1),
  'audit',(SELECT count(*) FROM audit_events WHERE company_id=$1 AND entity_type='interview'))::text`, w.company.companyID).Scan(&out); err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +255,7 @@ func TestInterviews_WhoMay(t *testing.T) {
 	w.met(t, w.meet(t, inside, "POST", "", plan(pid, tomorrow)), 201)
 	before := w.rows(t)
 	for _, tc := range []struct{ method, path, body string }{
-		{"POST", "", ""}, {"GET", "?participation_id=" + pid, ""}, {"PATCH", "/" + out.ID, "x"}, {"DELETE", "/" + out.ID, ""}, {"POST", "/" + out.ID + "/cancel", "v"}, {"PUT", "/" + out.ID + "/outcome", "o"},
+		{"POST", "", ""}, {"GET", "?participation_id=" + pid, ""}, {"PATCH", "/" + out.ID, "x"}, {"DELETE", "/" + out.ID, ""}, {"POST", "/" + out.ID + "/cancel", "v"}, {"PUT", "/" + out.ID + "/outcome", "o"}, {"POST", "/" + out.ID + "/nudge", "n"},
 	} {
 		var body any
 		switch {
@@ -269,6 +270,8 @@ func TestInterviews_WhoMay(t *testing.T) {
 			body = meeting{"version": 1}
 		case tc.body == "o":
 			body = meeting{"version": 1, "outcome": "took_place"}
+		case tc.body == "n":
+			body = meeting{"guest_id": uuid.NewString()}
 		}
 		name := tc.method + " " + tc.path
 		w.refused(t, "a stakeholder: "+name, w.meet(t, stakeholder, tc.method, tc.path, body), 403, "forbidden")
@@ -401,8 +404,12 @@ func TestInterviews_TakenBackLeavesNothing(t *testing.T) {
 		t.Fatalf("%d %s", r.status, r.body)
 	}
 	w.refused(t, "twice", w.meet(t, w.actor, "DELETE", "/"+out.ID, nil), 404, "not_found")
-	if !strings.Contains(w.rows(t), `"interviews": null`) {
-		t.Error(w.rows(t))
+	rows := w.rows(t)
+	if !strings.Contains(rows, `"interviews": null`) {
+		t.Error(rows)
+	}
+	if !strings.Contains(rows, `"emails": null`) {
+		t.Errorf("emails left behind: %s", rows)
 	}
 }
 

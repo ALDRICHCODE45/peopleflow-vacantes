@@ -48,15 +48,16 @@ interview_guests        id, interview_id, kind (candidate|contact|member|other),
                         name null, email null (both only for `other`),
                         response (pending|confirmed|declined), responded_at, note ≤ 500 null, can_days date[] , can_part (morning|afternoon|any) null,
                         leaves_process bool, removed_at null
-interview_links         id, guest_id, token_sha256 unique, expires_at, revoked_at null, created_at
+interview_links         id, guest_id, token_sha256 unique, created_at (how long it works is read from the interview)
 interview_emails        id (also the Message-ID), interview_id, guest_id, kind, sequence, dedupe_key unique, status, skip_reason,
                         due_at, lease_until, attempts, provider_message_id, sent_at, created_at
 ```
 
 - Every table is scoped by `company_id` directly or through `interviews`. `CHECK`s hold the ranges and that each `kind` of guest has exactly its own columns.
-- `interview_emails.kind`: `invitation`, `changed`, `cancelled`, `day_before`, `soon`, `nudge`. `dedupe_key` = interview, guest, kind, sequence.
-- `skip_reason`: `taken_back`, `cancelled`, `changed`, `declined`, `removed`, `no_address`, `suppressed`, `answered`, `too_late`.
-- Purge, with the clean-up that already runs every hour: links 30 days after the interview, emails after 180 days, name and email of `other` 180 days after the interview.
+- `interview_emails.kind`: `invitation`, `changed`, `cancelled`, `day_before`, `soon`, `nudge`. `dedupe_key` = interview, guest, kind, sequence; for `nudge`, the day instead; one `cancelled` per guest.
+- «Told» is said of a guest: an `invitation`, a `changed` or a `nudge` of theirs was sent, or is being sent right now.
+- `skip_reason`: `cancelled`, `changed`, `declined`, `removed`, `no_address`, `suppressed`, `answered`, `too_late`, `recipient_gone`.
+- Purge, with the clean-up that already runs every hour: links 30 days after the interview, emails after 180 days (never before the interview is 30 days past), name and email of `other` 180 days after the interview.
 
 ## 2. Recruiter's endpoints
 
@@ -69,7 +70,7 @@ All under `requireRecruiter`; a stakeholder gets `403`. Errors keep the envelope
 | `DELETE …/interviews/{id}` | Takes back one that has told nobody yet → `204`; later → `409 interview_already_told` |
 | `POST …/interviews/{id}/cancel` | `{version, message?}` → `200` |
 | `PUT …/interviews/{id}/outcome` | `{version, outcome}`; `outcome: null` undoes it → `200`. Only once it has started: `409 interview_not_started` |
-| `POST …/interviews/{id}/nudge` | `{guest_id}` → `202`. One a day per guest: `409 already_reminded` (slice 2) |
+| `POST …/interviews/{id}/nudge` | `{guest_id}` → `202`. One a day per guest, and none while the invitation is about to leave: `409 already_reminded` |
 | `GET …/job-drafts/{vacancy}/interviews?participation_id=` | Those of one candidate, newest first |
 | `GET /v2/me/company/interviews?from=&to=` | At most 45 days → `{items, to_schedule, now}` |
 
@@ -114,7 +115,7 @@ Signed by the recruiter with the agency's logo and `Reply-To` their address, thr
 interview: cancelled, changed (`sequence`), declined, removed or late → skipped with its reason. `invitation`, `changed` and `cancelled` carry the calendar file.
 
 **Calendar file.** `BuildRaw` gains one optional part, `text/calendar; charset=utf-8; method=REQUEST|CANCEL` inside `multipart/alternative`; without it the bytes of today's emails do not change (pinned by a test).
-`UID` = `interview-{id}@{sender domain}`, `SEQUENCE`, UTC times, `ORGANIZER` = the recruiter, one `ATTENDEE` with `RSVP=FALSE`, `VALARM` 10 minutes before, text escaped and folded as RFC 5545 asks.
+`UID` = `interview-{id}@{sender domain}`, `SEQUENCE` = the seconds between the interview and the email being queued, so that every file is newer than the one before, also for somebody taken out and invited again, UTC times, `ORGANIZER` = the recruiter, one `ATTENDEE` with `RSVP=FALSE`, `VALARM` 10 minutes before, text escaped and folded as RFC 5545 asks.
 **To check in staging with a real Gmail and a real Outlook, before the pages are published:** that a change moves the same event, that a cancellation removes it, and what their own «Sí / No» buttons do.
 
 ## 5. Audit

@@ -69,6 +69,7 @@ var (
 	ErrClosed           = errors.New("interview is cancelled, over or already answered")
 	ErrNotStarted       = errors.New("interview has not started")
 	ErrAlreadyTold      = errors.New("somebody was already told")
+	ErrAlreadyReminded  = errors.New("already reminded today")
 )
 
 // ProcessFinished carries the vacancy's own lifecycle view, as the board does.
@@ -236,6 +237,19 @@ func DecodeOutcome(body []byte, strict Strict) (Outcome, error) {
 		bad.add("outcome", "invalid")
 	}
 	return out, bad.err()
+}
+
+func DecodeNudge(body []byte, strict Strict) (uuid.UUID, error) {
+	var raw struct {
+		GuestID *uuid.UUID `json:"guest_id"`
+	}
+	if err := decode(body, strict, &raw); err != nil {
+		return uuid.Nil, err
+	}
+	if raw.GuestID == nil || *raw.GuestID == uuid.Nil {
+		return uuid.Nil, &Invalid{Fields: []Field{{"guest_id", "required"}}}
+	}
+	return *raw.GuestID, nil
 }
 
 func decode(body []byte, strict Strict, into any) error {

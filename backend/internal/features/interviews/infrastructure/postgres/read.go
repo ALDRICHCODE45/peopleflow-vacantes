@@ -27,6 +27,10 @@ const (
 	personSQL = ` LEFT JOIN users u ON u.id=p.candidate_id
  LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=$1
  LEFT JOIN company_candidate_corrections o ON o.company_id=$1 AND o.user_id=p.candidate_id`
+	// CandidateNameSQL and CandidateEmailSQL are for the loop that sends the emails, with the same aliases.
+	CandidateNameSQL  = nameSQL
+	CandidateEmailSQL = emailSQL
+
 	requesterSQL = ` LEFT JOIN job_draft_requesters rq ON rq.id=d.requester_id AND rq.company_id=d.company_id`
 )
 
@@ -37,7 +41,7 @@ var (
 	guestsSQL = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',g.id,'kind',g.kind,'contact_id',g.contact_id,'user_id',g.user_id,
    'name',CASE g.kind WHEN 'candidate' THEN ` + nameSQL + ` WHEN 'contact' THEN gc.full_name WHEN 'member' THEN gu.full_name ELSE COALESCE(g.name,'') END,
    'email',g.email,'response',g.response,'responded_at',g.responded_at,'note',g.note,'can_days',COALESCE(to_jsonb(g.can_days),'[]'::jsonb),'can_part',g.can_part,
-   'leaves_process',g.leaves_process,'told',false)
+   'leaves_process',g.leaves_process,'told',` + toldSQL + `)
    ORDER BY array_position(ARRAY['candidate','contact','member','other'],g.kind),g.created_at,g.id),'[]'::jsonb)
   FROM interview_guests g LEFT JOIN client_contacts gc ON gc.id=g.contact_id LEFT JOIN users gu ON gu.id=g.user_id
   WHERE g.interview_id=i.id AND g.removed_at IS NULL)`
@@ -97,14 +101,15 @@ func waiting(ctx context.Context, tx pgx.Tx, company, me uuid.UUID, now time.Tim
  FROM process_participations p JOIN job_drafts d ON d.id=p.process_id JOIN vacancy_processes vp ON vp.id=d.id`+requesterSQL+personSQL+`
  LEFT JOIN LATERAL (SELECT i.outcome,i.outcome_at,i.scheduled_by FROM interviews i WHERE i.participation_id=p.id AND i.status='scheduled' ORDER BY i.starts_at DESC,i.id DESC LIMIT 1) last ON true
  JOIN LATERAL (SELECT * FROM (
-  SELECT last.outcome AS reason,NULL::date[] AS days,NULL::text AS note,last.outcome_at AS since,last.scheduled_by AS author,0 AS moves
+  SELECT last.outcome AS reason,NULL::date[] AS days,NULL::text AS note,last.outcome_at AS since,last.scheduled_by AS author,0 AS moves,
+   CASE last.outcome WHEN 'no_show' THEN 1 WHEN 'to_reschedule' THEN 2 END AS priority
    WHERE last.outcome IN ('no_show','to_reschedule')
   UNION ALL
-  (SELECT 'approved',ARRAY(SELECT x FROM unnest(b.availability_days) x WHERE x>=($3::timestamptz AT TIME ZONE 'America/Mexico_City')::date ORDER BY x),b.client_note,cs.effective_at,b.sent_by,1
+  (SELECT 'approved',ARRAY(SELECT x FROM unnest(b.availability_days) x WHERE x>=($3::timestamptz AT TIME ZONE 'America/Mexico_City')::date ORDER BY x),b.client_note,cs.effective_at,b.sent_by,1,3
    FROM client_submissions cs JOIN client_batches b ON b.id=cs.batch_id
    WHERE cs.participation_id=p.id AND cs.status='approved' AND cs.outcome IS NOT NULL AND cs.effective_at>=$4
    AND NOT EXISTS (SELECT 1 FROM interviews i WHERE i.participation_id=p.id AND i.status='scheduled' AND i.created_at>=cs.decided_at)
-   ORDER BY cs.effective_at DESC LIMIT 1)) every LIMIT 1
+   ORDER BY cs.effective_at DESC LIMIT 1)) every ORDER BY priority LIMIT 1
  ) w ON true
  WHERE d.company_id=$1 AND vp.process_status<>'finished' AND vp.status<>'closed' AND p.discarded_at IS NULL AND `+fmt.Sprintf(openSQL, "$2")+`
  AND CASE WHEN `+fmt.Sprintf(openSQL, "w.author")+` THEN w.author=$2 ELSE `+followsSQL+` END
