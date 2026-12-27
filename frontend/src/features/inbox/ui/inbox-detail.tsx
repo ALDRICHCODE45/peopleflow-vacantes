@@ -16,6 +16,8 @@ import { SubmissionsProvider, useSubmissions } from "@/features/client-submissio
 import { stageName } from "@/features/client-submissions/ui/board-pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { SendHost } from "@/features/client-submissions/ui/send-host";
+import { CandidateInterview } from "@/features/interviews/board/pieces";
+import { InterviewHost, useVacancyInterviews, VacancyInterviewsProvider } from "@/features/interviews/board/state";
 import { loadContactsAction } from "@/features/clients/actions";
 import type { Contact } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
@@ -55,14 +57,14 @@ function Desk(props: Props) {
   const vacancyId = props.item.vacancy.id;
   const state = useMovementBoard(vacancyId);
   return <InvitationsProvider vacancyId={vacancyId} movementKey={state.board?.participations.map(item => `${item.id}:${item.stage_id}:${item.moved_at}`).join("|")}>
-    <ChecklistProvider vacancyId={vacancyId} readOnly={state.board?.lifecycle.process === "finished"}><SubmissionsProvider vacancyId={vacancyId}><Content {...props} state={state} /></SubmissionsProvider></ChecklistProvider></InvitationsProvider>;
+    <ChecklistProvider vacancyId={vacancyId} readOnly={state.board?.lifecycle.process === "finished"}><SubmissionsProvider vacancyId={vacancyId}><VacancyInterviewsProvider vacancyId={vacancyId} participations={state.board?.participations}><Content {...props} state={state} /></VacancyInterviewsProvider></SubmissionsProvider></ChecklistProvider></InvitationsProvider>;
 }
 
 const ASKS_CLIENT: readonly InboxItem["kind"][] = ["undelivered", "overdue", "waiting"];
 
 function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onAgain, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
   const vacancyId = item.vacancy.id;
-  const submissions = useSubmissions()!;
+  const submissions = useSubmissions()!, interviews = useVacancyInterviews();
   const { board } = state;
   const [open, setOpen] = useState<{ id: string; tab?: string } | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
@@ -72,7 +74,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   useEffect(() => { setOpen(null); setSettled(null); body.current?.scrollTo?.({ top: 0 }); if (window.matchMedia("(max-width: 1023px)").matches) heading.current?.focus({ preventScroll: true }); }, [item.id]);
 
   const known = board !== null && (submissions.overview !== null || submissions.failed);
-  const people = item.candidates.map(candidate => ({ candidate, person: board?.participations.find(entry => entry.id === candidate.participation_id), solved: known && !item.done && isSolved(item, candidate, board, submissions.latest) }));
+  const people = item.candidates.map(candidate => ({ candidate, person: board?.participations.find(entry => entry.id === candidate.participation_id), solved: known && !item.done && (isSolved(item, candidate, board, submissions.latest) || item.kind === "stalled" && !!interviews?.nextOf(candidate.participation_id)) }));
   const byInterview = item.interview !== null && settled?.id === item.id;
   const solved = !item.done && (byInterview || known && !state.stale && people.every(entry => entry.solved));
   const settle = useCallback<Settle>((said, how) => setSettled({ id: item.id, said, ...how }), [item.id]);
@@ -94,6 +96,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   const focusAfter = (id: string) => () => document.getElementById("inbox-solved") ?? document.getElementById(`${opened ? "candidate-sheet-move" : "candidate-move"}-${id}`);
 
   const dialogs = board && !finished && <>
+    <InterviewHost />
     {state.confirmation && <MoveDialog state={state} board={board} finalFocus={focusAfter(state.confirmation.item.id)} onReview={id => { state.closeConfirmation(); setOpen({ id, tab: "checklist" }); }} />}
     {state.disposition && <DispositionDialog key={state.disposition.item.id} disposition={state.disposition} board={board} pending={state.pending.has(state.disposition.item.id)} stale={state.stale} reading={state.reading} notice={state.notices[state.disposition.item.id]} onClose={state.closeDisposition} onConfirm={state.confirmDisposition} finalFocus={focusAfter(state.disposition.item.id)} />}
   </>;
@@ -112,6 +115,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
         : <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "stalled" ? "Decide por cada quien" : `${item.candidates_total} candidatos en este envío`}</h3><ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl ring-1 ring-border">{people.map(({ candidate, person, solved: done }) =>
           <PersonRow key={candidate.participation_id} name={candidate.full_name} person={person} board={board} done={done} note={noteOf(item, candidate, person, board, done)} disabled={lockedFor(candidate.participation_id)} pending={state.pending.has(candidate.participation_id)}
             menu={item.kind === "stalled" && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
+      {single?.person && !item.done && !finished && (item.kind === "to_move" || item.kind === "stalled") && <CandidateInterview item={single.person} disabled={lockedFor(single.candidate.participation_id)} />}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
       {single?.person && item.kind === "stalled" && !item.done && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} stage={item.stage?.name ?? "esta etapa"} since={item.at} />}
       {item.interview && <InterviewMatter key={item.id} item={item} head={single && <PersonLine bare name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />} meeting={item.interview} person={single?.person} bar={bar} solved={solved} onSettled={settle}

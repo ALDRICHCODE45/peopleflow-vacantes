@@ -39,6 +39,8 @@ export const peopleSchema = z.object({ items: z.array(personSchema), unreadable_
 export const calendarSchema = z.object({ items: z.array(interviewSchema), to_schedule: z.array(waitingSchema), now: instant, me: id, unreadable_items: z.number().int().positive().optional() });
 export type Calendar = z.infer<typeof calendarSchema>;
 
+export const ofVacancySchema = z.object({ items: z.array(interviewSchema), unreadable_items: z.number().int().positive().optional() });
+
 const text = (max: number) => z.string().trim().max(max).nullable();
 export const planSchema = z.object({
   starts_at: instant, duration_minutes: z.number().int().min(MIN_MINUTES).max(MAX_MINUTES), mode: z.enum(MODES), place: text(MAX_PLACE), message: text(MAX_MESSAGE),

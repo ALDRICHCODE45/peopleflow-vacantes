@@ -1,7 +1,7 @@
 import "server-only";
 import { areIds, call, invalid, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
-import { calendarSchema, changeSchema, interviewSchema, MAX_CANCEL, MAX_SEARCH, newSchema, OUTCOMES, peopleSchema, type Calendar, type Change, type Interview, type New, type Outcome, type Person } from "./model";
+import { calendarSchema, changeSchema, interviewSchema, MAX_CANCEL, MAX_SEARCH, newSchema, ofVacancySchema, OUTCOMES, peopleSchema, type Calendar, type Change, type Interview, type New, type Outcome, type Person } from "./model";
 
 const desk = (vacancy: string) => `job-drafts/${vacancy}/interviews`;
 /** Scheduling writes to several people: nobody retries by hand before the API has had time to answer. */
@@ -10,6 +10,10 @@ const TIMEOUT_MS = 30_000;
 export async function getCalendar(token: string, from: string, to: string): Promise<Result<Calendar>> {
   if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) return invalid;
   return call(token, `interviews?${new URLSearchParams({ from, to })}`, [], calendarSchema, undefined, { list: "items" });
+}
+/** The ones of a vacancy that are to come, or that nobody has said how they went. */
+export async function getOfVacancy(token: string, vacancy: string): Promise<Result<{ items: Interview[] }>> {
+  return call(token, desk(vacancy), [vacancy], ofVacancySchema, undefined, { list: "items" });
 }
 export async function findPeople(token: string, search: string): Promise<Result<{ items: Person[] }>> {
   return call(token, `interviews/candidates?${new URLSearchParams({ q: search.trim().slice(0, MAX_SEARCH) })}`, [], peopleSchema, undefined, { list: "items" });

@@ -1,7 +1,7 @@
 "use server";
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import type { Result } from "@/features/clients/model";
-import { cancel, change, findPeople, getCalendar, nudge, record, schedule, takeBack } from "./client";
+import { cancel, change, findPeople, getCalendar, getOfVacancy, nudge, record, schedule, takeBack } from "./client";
 import type { Change, New, Outcome } from "./model";
 
 async function signedIn<T>(call: (token: string) => Promise<Result<T>>): Promise<Result<T>> {
@@ -14,6 +14,7 @@ async function signedIn<T>(call: (token: string) => Promise<Result<T>>): Promise
 }
 
 export async function loadCalendarAction(from: string, to: string) { return signedIn(token => getCalendar(token, from, to)); }
+export async function loadOfVacancyAction(vacancy: string) { return signedIn(token => getOfVacancy(token, vacancy)); }
 export async function findPeopleAction(search: string) { return signedIn(token => findPeople(token, search)); }
 /** Safe to repeat with the same `id`: the API answers with the interview it already has. */
 export async function scheduleAction(vacancy: string, body: New) { return signedIn(token => schedule(token, vacancy, body)); }

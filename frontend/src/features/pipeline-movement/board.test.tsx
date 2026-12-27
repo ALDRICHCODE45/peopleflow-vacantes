@@ -381,7 +381,7 @@ it.each(["menu", "sheet", "pointer", "keyboard"])("%s move waits for confirmatio
 it("menu lists next forward and earlier targets plus discard, never current, skipped or exit as a move", async () => {
   const board = boardFixture(); board.participations[0].stage_id = "interview";
   await mount(board);
-  expect(within(menu()).getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Entrada", "Revisión", "Contratación", "Ver ficha", "Descartar"]);
+  expect(within(menu()).getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Entrada", "Revisión", "Contratación", "Ver ficha", "Agendar entrevista", "Descartar"]);
 });
 it("disables non-adjacent forward columns and the exit as drop targets", async () => {
   await mount();

@@ -199,11 +199,15 @@ func (s *Store) TakeBack(ctx context.Context, company, actor, vacancy, id uuid.U
 	})
 }
 
-// Of is the interviews of one candidate, the latest first.
+// Of is the interviews of one candidate, the latest first; or, without one, those of the vacancy that still ask for something.
 func (s *Store) Of(ctx context.Context, company, actor, vacancy, participation uuid.UUID, now time.Time) ([]app.Interview, error) {
 	var out []app.Interview
 	err := s.board.Read(ctx, company, actor, vacancy, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
+		if participation == uuid.Nil {
+			out, err = interviews(ctx, tx, company, actor, now, `i.vacancy_id=$3 AND i.status='scheduled' AND i.outcome IS NULL ORDER BY i.starts_at,i.id`, vacancy)
+			return err
+		}
 		out, err = interviews(ctx, tx, company, actor, now, `i.vacancy_id=$3 AND i.participation_id=$4 ORDER BY i.starts_at DESC,i.id`, vacancy, participation)
 		return err
 	})
