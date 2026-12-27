@@ -524,6 +524,7 @@ type InterviewEmail struct {
 	Attempts          int32              `json:"attempts"`
 	ProviderMessageID pgtype.Text        `json:"provider_message_id"`
 	SentAt            pgtype.Timestamptz `json:"sent_at"`
+	SaidStartsAt      pgtype.Timestamptz `json:"said_starts_at"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 

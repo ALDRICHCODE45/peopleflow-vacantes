@@ -166,6 +166,7 @@ const (
 	EventInterviewChanged         = "InterviewChanged"
 	EventInterviewCancelled       = "InterviewCancelled"
 	EventInterviewOutcomeRecorded = "InterviewOutcomeRecorded"
+	EventInterviewAnswered        = "InterviewAnswered"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -234,6 +235,7 @@ var catalog = []EventSpec{
 	spec(EventInterviewChanged, CategoryCandidate, "vacancy_id", "participation_id", "interview_id"),
 	spec(EventInterviewCancelled, CategoryCandidate, "vacancy_id", "participation_id", "interview_id"),
 	spec(EventInterviewOutcomeRecorded, CategoryCandidate, "vacancy_id", "participation_id", "interview_id", "outcome"),
+	spec(EventInterviewAnswered, CategoryCandidate, "vacancy_id", "participation_id", "interview_id", "guest_kind", "response"),
 
 	// vacancy
 	spec(EventJobDraftCreated, CategoryVacancy, "version"),

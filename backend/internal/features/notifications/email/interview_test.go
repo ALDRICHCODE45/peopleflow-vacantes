@@ -137,6 +137,21 @@ func TestInterviewEmails_SoonTakesThemThere(t *testing.T) {
 	}
 }
 
+// An email that could not leave on time does not say «media hora» five minutes before.
+func TestInterviewEmails_SoonButLate(t *testing.T) {
+	r, err := NewInterviewRenderer(Settings{From: "no-reply@peopleflow.example", AppBaseURL: "https://app.peopleflow.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := interviewView(InterviewSoon, nil)
+	for before, want := range map[time.Duration]string{30 * time.Minute: "Empieza en media hora: tu entrevista", 5 * time.Minute: "Empieza muy pronto: tu entrevista"} {
+		got, err := r.Render(v, v.StartsAt.Add(-before))
+		if err != nil || got.Subject != want || before < lateReminder && strings.Contains(got.Text+got.HTML, "media hora") {
+			t.Errorf("%s before: %q %v", before, got.Subject, err)
+		}
+	}
+}
+
 // What a person types is text: in HTML, in the marks of the style, and in the headers.
 func TestInterviewEmails_WhatPeopleType(t *testing.T) {
 	got := renderInterview(t, interviewView(InterviewInvitation, func(v *InterviewView) {

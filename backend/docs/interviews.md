@@ -12,4 +12,8 @@ Worth knowing:
 - An interview belongs to whoever scheduled it while they can open the vacancy, else to its responsible, else to the owners (the rule of the inbox). Somebody only invited sees it and can do nothing with it.
 - «Por agendar» is read from facts and stores nothing: moving the candidate on takes them out.
 - `sequence` counts the changes worth telling, for the calendar file; `version` counts every write, for the pages.
-- Slice 1 tells nobody: `told` is always false.
+- `infrastructure/postgres/outbox.go` queues every email with the write that causes it; `mail` sends them, and reads the interview again before each one. A row is a fact to tell later, never an order.
+- An email carries a new link each time and only its hash is stored. How long a link works is read from the interview, so moving the interview moves it too.
+- `guest` is the page of whoever is invited: no session, one interview, one person. Its answer raises `version`, so a recruiter who was editing finds out.
+- The words and the calendar file live in `notifications/email/{interview,calendar}.go`; `cmd/api/interviews_mail.go` joins both.
+- To look at the emails: `INTERVIEW_EMAILS_DIR=/some/dir make test PKG=./internal/features/notifications/email/...` writes them there as HTML.

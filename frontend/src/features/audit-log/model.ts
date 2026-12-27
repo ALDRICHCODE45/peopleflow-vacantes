@@ -94,6 +94,7 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["InterviewChanged", "candidate", "Cambió una entrevista"],
   ["InterviewCancelled", "candidate", "Canceló una entrevista"],
   ["InterviewOutcomeRecorded", "candidate", "Anotó cómo fue una entrevista"],
+  ["InterviewAnswered", "candidate", "Un invitado respondió a una entrevista"],
   ["JobDraftCreated", "vacancy", "Creó una vacante"],
   ["JobDraftSaved", "vacancy", "Guardó cambios en una vacante"],
   ["JobDraftRequesterCreated", "vacancy", "Agregó un solicitante al catálogo"],

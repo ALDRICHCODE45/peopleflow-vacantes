@@ -33,6 +33,8 @@ CREATE TABLE interview_emails (
     attempts            INTEGER NOT NULL DEFAULT 0,
     provider_message_id TEXT NULL,
     sent_at             TIMESTAMPTZ NULL,
+    -- The hour that email said: a later one can show it crossed out.
+    said_starts_at      TIMESTAMPTZ NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT interview_emails_skipped CHECK ((status = 'skipped') = (skip_reason IS NOT NULL)),
     CONSTRAINT interview_emails_sent CHECK ((status = 'sent') = (sent_at IS NOT NULL)),

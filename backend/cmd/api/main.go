@@ -290,6 +290,16 @@ func run() error {
 		slog.Error("client emails configuration invalid", "reason", err.Error())
 		return staticFailure(startupClassConfig, "client emails configuration invalid", err)
 	}
+	interviewMailer, err := newInterviewMailer(ctx, pool, notificationsEmail, emailPace, slog.Default())
+	if err != nil {
+		slog.Error("interview emails configuration invalid", "reason", err.Error())
+		return staticFailure(startupClassConfig, "interview emails configuration invalid", err)
+	}
+	interviewGuestHandler, err := newInterviewGuestHandler(pool, notificationsEmail, auditRepo)
+	if err != nil {
+		slog.Error("interview emails configuration invalid", "reason", err.Error())
+		return staticFailure(startupClassConfig, "interview emails configuration invalid", err)
+	}
 	// embedded-auth-v1 D8: one configured provider (userinfo | cognito_getuser
 	// | none) shared by the candidate and employer onboardings.
 	identityProvider := newIdentityProvider(identityConfig, slog.Default())
@@ -451,6 +461,8 @@ func run() error {
 	defer stopClientAnswers()
 	stopClientMailer := startNotificationFanOut(ctx, clientMailer)
 	defer stopClientMailer()
+	stopInterviewMailer := startNotificationFanOut(ctx, interviewMailer)
+	defer stopInterviewMailer()
 	movementHandler := movementhttp.NewHandler(boardStore).WithManualCVPorts(manualCVInspector{}, manualStorage)
 	candidatePoolHandler := poolhttp.NewHandler(poolapp.NewService(poolpostgres.NewStore(pool, auditRepo, poolStageNames).WithStorage(movementStorage))).WithManualCVPorts(manualCVInspector{}, manualStorage)
 	draftHandler := jobshttp.NewDraftHandler(draftStore)
@@ -569,8 +581,8 @@ func run() error {
 		requesterHandler:   requesterHandler, clientsHandler: clientsHandler, submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, submissionsSwitch.Enabled()),
 		portalHandler:     clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, movementStorage), clientportal.NewLimiter(), draftjson.Decode),
 		inboxHandler:      newInboxHandler(pool),
-		interviewsHandler: newInterviewsHandler(pool, boardStore, auditRepo),
-		queries:           queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
+		interviewsHandler: newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
+		queries: queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.
 		httpMetrics: runtimemetrics.Default,

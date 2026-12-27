@@ -350,13 +350,13 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
 		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, files), clientportal.NewLimiter(), draftjson.Decode),
 		inboxHandler:       newInboxHandler(pool),
-		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo),
-		queries:            queries,
-		pool:               pool,
-		readinessTimeout:   2 * time.Second,
-		httpMetrics:        runtimemetrics.Default,
-		readinessLogger:    slog.Default(),
-		readinessMetrics:   runtimemetrics.Default,
+		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestForTests(t, pool, auditRepo),
+		queries:          queries,
+		pool:             pool,
+		readinessTimeout: 2 * time.Second,
+		httpMetrics:      runtimemetrics.Default,
+		readinessLogger:  slog.Default(),
+		readinessMetrics: runtimemetrics.Default,
 	})
 
 	server := httptest.NewServer(router)

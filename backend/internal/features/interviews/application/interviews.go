@@ -29,7 +29,9 @@ const (
 	StatusScheduled = "scheduled"
 	StatusCancelled = "cancelled"
 
-	ResponsePending = "pending"
+	ResponsePending   = "pending"
+	ResponseConfirmed = "confirmed"
+	ResponseDeclined  = "declined"
 
 	OutcomeTookPlace    = "took_place"
 	OutcomeNoShow       = "no_show"

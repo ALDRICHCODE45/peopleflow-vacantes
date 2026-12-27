@@ -128,7 +128,7 @@ func TestInterviewsMail_WhatIsQueued(t *testing.T) {
 	is(t, "in twenty minutes", w.queue(t, near.ID), "candidate invitation 1 pending")
 }
 
-// The letter says what the interview is now, its link is stored only as a hash, and the same request twice queues once.
+// The letter says what the interview is now (an internal area is no client), its link is stored only as a hash, and the same request twice queues once.
 func TestInterviewsMail_TheLetter(t *testing.T) {
 	w := newPortalWorld(t)
 	f := &fakePost{}
@@ -136,11 +136,14 @@ func TestInterviewsMail_TheLetter(t *testing.T) {
 	for _, letter := range f.letters {
 		if letter.ID.String() != out.ID || letter.Agency == "" || letter.Recruiter != out.ScheduledBy || !strings.Contains(letter.RecruiterEmail, "@") || letter.VacancyTitle != out.Vacancy.Title ||
 			letter.CandidateName != name || !letter.StartsAt.Equal(out.StartsAt) || letter.Minutes != 45 || letter.Mode != "video" || letter.Place != nil || letter.Message == nil || *letter.Message != "Trae tu portafolio" ||
-			letter.Answered || letter.ForCandidate != (letter.GuestName == name) || letter.Revision < 1 {
+			letter.ClientName != "" || letter.Before != nil || letter.Answered || letter.ForCandidate != (letter.GuestName == name) || letter.Revision < 1 {
 			t.Errorf("%+v", letter)
 		}
 		if letter.GuestName == "Ana Otra" && letter.GuestEmail != "ana.otra@correo.example" {
 			t.Errorf("to %s", letter.GuestEmail)
+		}
+		if with := strings.Join(letter.With, ", "); with != map[bool]string{true: "Ana Otra", false: ""}[letter.ForCandidate] {
+			t.Errorf("%s goes with %q", letter.GuestName, with)
 		}
 		hash := sha256.Sum256([]byte(letter.Link))
 		var guest string
@@ -199,14 +202,15 @@ func TestInterviewsMail_AChange(t *testing.T) {
 	if again := w.met(t, w.change(t, moved, meeting{"duration_minutes": 60, "guests": both}), 200); again.Sequence != 3 {
 		t.Fatalf("sequence %d", again.Sequence)
 	}
-	w.due(t, out.ID, "invitation", "changed", "day_before", "soon")
-	is(t, "one each, about the last hour", w.post(t, f), sorted("changed to "+name, "changed to Ana Otra", "invitation to Beto Nuevo",
-		"day_before to "+name, "day_before to Ana Otra", "day_before to Beto Nuevo", "soon to "+name, "soon to Ana Otra", "soon to Beto Nuevo"))
+	w.due(t, out.ID, "invitation", "changed")
+	is(t, "one each, about the last hour", w.post(t, f), sorted("changed to "+name, "changed to Ana Otra", "invitation to Beto Nuevo"))
 	for _, letter := range f.letters {
-		if letter.Minutes != 60 || letter.Revision <= first {
+		if letter.Minutes != 60 || letter.Revision <= first || letter.Kind == mail.Changed && (letter.Before == nil || !letter.Before.Equal(out.StartsAt)) {
 			t.Errorf("%+v", letter)
 		}
 	}
+	w.due(t, out.ID, "day_before", "soon")
+	is(t, "one reminder of each, about the new hour", w.post(t, f), sorted("day_before to "+name, "day_before to Ana Otra", "day_before to Beto Nuevo", "soon to "+name, "soon to Ana Otra", "soon to Beto Nuevo"))
 }
 
 // Adding somebody without moving anything invites them and nobody else; a new message alone sends nothing.

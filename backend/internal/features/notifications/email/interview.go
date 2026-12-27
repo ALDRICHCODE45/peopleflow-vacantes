@@ -67,6 +67,8 @@ const (
 	labelConfirm        = "Confirmo"
 	labelDecline        = "No puedo"
 	labelDetails        = "Ver los detalles"
+	// lateReminder is when «en media hora» stops being true, for an email that could not leave on time.
+	lateReminder = 20 * time.Minute
 )
 
 // InterviewRenderer writes the emails about an interview and their calendar file.
@@ -101,7 +103,7 @@ func (r *InterviewRenderer) Render(v InterviewView, now time.Time) (Message, err
 	if v.Candidate = clean(v.Candidate); !v.ForCandidate {
 		v.Candidate = givenName(v.Candidate)
 	}
-	text, err := interviewText(v)
+	text, err := interviewText(v, now)
 	if err != nil {
 		return Message{}, err
 	}
@@ -186,7 +188,7 @@ func (r *InterviewRenderer) Calendar(v InterviewView, now time.Time) (*Calendar,
 
 func (r *InterviewRenderer) page(v InterviewView) string { return r.base + pathInterview + v.LinkToken }
 
-func interviewText(v InterviewView) (interviewCopy, error) {
+func interviewText(v InterviewView, now time.Time) (interviewCopy, error) {
 	day, at := formatWeekday(v.StartsAt), clock(v.StartsAt)
 	when := day + ", " + at
 	// «tu entrevista» for the candidate, «la entrevista con Ana» for everybody else.
@@ -232,7 +234,11 @@ func interviewText(v InterviewView) (interviewCopy, error) {
 			out.button, out.after, out.aside = labelDetails, []string{"Ya confirmaste."}, true
 		}
 	case InterviewSoon:
-		out.subject, out.heading = "Empieza en media hora: "+mine+with, upper(mine)+with+" empieza en media hora"
+		in := "en media hora"
+		if v.StartsAt.Sub(now) < lateReminder {
+			in = "muy pronto"
+		}
+		out.subject, out.heading = "Empieza "+in+": "+mine+with, upper(mine)+with+" empieza "+in
 		out.preheader, out.button, out.aside = at+", "+v.Vacancy, labelDetails, true
 		switch {
 		case v.Mode == "video" && webLink(v.Place):

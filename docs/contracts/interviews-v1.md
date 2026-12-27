@@ -49,7 +49,7 @@ interview_guests        id, interview_id, kind (candidate|contact|member|other),
                         response (pending|confirmed|declined), responded_at, note ≤ 500 null, can_days date[] , can_part (morning|afternoon|any) null,
                         leaves_process bool, removed_at null
 interview_links         id, guest_id, token_sha256 unique, created_at (how long it works is read from the interview)
-interview_emails        id (also the Message-ID), interview_id, guest_id, kind, sequence, dedupe_key unique, status, skip_reason,
+interview_emails        id (also the Message-ID), interview_id, guest_id, kind, sequence, said_starts_at (the hour it said, to cross it out later), dedupe_key unique, status, skip_reason,
                         due_at, lease_until, attempts, provider_message_id, sent_at, created_at
 ```
 
@@ -87,15 +87,15 @@ Whose it is follows E14, with the sender of the batch or whoever scheduled as it
 
 ## 3. Guest's endpoints
 
-Public, with the token in a header, the rate limits of the portal and the same answer for unknown, expired and revoked (`404 link_not_valid`).
+Public, with the token in a header, the rate limits of the portal and the same answer for unknown and expired (`404 not_found`), also when the contact was turned off, the member left or the agency is not active. The header is `X-PF-Interview-Link`.
 The link works until 24 hours after the interview ends, as many times as needed; a change of time does not break it.
 
 | Route | What |
 | --- | --- |
-| `GET /v2/interview` | What this guest may see: agency, recruiter's name, vacancy title, client's name, when, how, place, message, their own answer, `state` (`open`, `cancelled`, `past`), and who else comes (names, no emails). The candidate's full name only for contacts and members |
-| `POST /v2/interview/confirm` | `{sequence}` → `200`. An older `sequence` → `409 interview_changed`: nobody confirms an hour that no longer exists |
-| `POST /v2/interview/decline` | `{sequence, days: [], part?, note?, leaves_process?}` → `200` |
-| `GET /v2/interview/calendar` | The `.ics` of this guest |
+| `GET /v2/interview` | What this guest may see: agency, recruiter's name, vacancy title, client's name, when, how, place, message, their own answer, `state` (`open`, `cancelled`, `past`; for whoever was taken out it is `cancelled`, without place, message or people), `can_answer` (until it starts), and who else comes (names, no emails). For `other` guests the candidate is only a first name |
+| `POST /v2/interview/confirm` | `{sequence}` → `200` with the same view; saying it again changes nothing. `409 interview_closed` once it started or was cancelled. An older `sequence` → `409 interview_changed`: nobody confirms an hour that no longer exists |
+| `POST /v2/interview/decline` | `{sequence, days: [], part?, note?, leaves_process?}` → `200`. Only `sequence` is required; up to 14 days, from today to 180 days ahead |
+| `GET /v2/interview/calendar` | The `.ics` of this guest; `409 interview_closed` when there is nothing to attend |
 
 `leaves_process` only for the candidate, and it moves nobody (S8): it is told to the recruiter.
 The page is `(public)/entrevista`: `[token]/route.ts` sets the cookie with a **relative** `Location`, as `evaluacion/[token]/route.ts`; `noindex`, `no-referrer`, `no-store`.
@@ -105,14 +105,16 @@ The page is `(public)/entrevista`: `[token]/route.ts` sets the cookie with a **r
 | Kind | When | To |
 | --- | --- | --- |
 | `invitation` | 60 s after scheduling | everybody told |
-| `changed` | 60 s after a change (E8) | everybody; whoever is removed gets `cancelled` |
+| `changed` | 60 s after a change (E8) | who had been told, unless they declined and are not asked again; who had not gets `invitation`; whoever is removed gets `cancelled` |
 | `cancelled` | at once | whoever had been told |
-| `day_before` | 09:00 of the day before | whoever has not declined; asks for the answer if it is missing |
+| `day_before` | 09:00 of the day before, never on the day itself | whoever has not declined; asks for the answer if it is missing |
 | `soon` | 30 min before | whoever has not declined; one button: the link, the map, or who calls and to which number |
 | `nudge` | when the recruiter asks | one guest without an answer |
 
 Signed by the recruiter with the agency's logo and `Reply-To` their address, through `ClientRenderer` and the same sender. Before sending, the row is checked against the
 interview: cancelled, changed (`sequence`), declined, removed or late → skipped with its reason. `invitation`, `changed` and `cancelled` carry the calendar file.
+
+Whoever scheduled and then left the agency signs no more: «Tu reclutador», without `Reply-To`.
 
 **Calendar file.** `BuildRaw` gains one optional part, `text/calendar; charset=utf-8; method=REQUEST|CANCEL` inside `multipart/alternative`; without it the bytes of today's emails do not change (pinned by a test).
 `UID` = `interview-{id}@{sender domain}`, `SEQUENCE` = the seconds between the interview and the email being queued, so that every file is newer than the one before, also for somebody taken out and invited again, UTC times, `ORGANIZER` = the recruiter, one `ATTENDEE` with `RSVP=FALSE`, `VALARM` 10 minutes before, text escaped and folded as RFC 5545 asks.

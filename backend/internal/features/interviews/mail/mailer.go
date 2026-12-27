@@ -121,6 +121,7 @@ type claimed struct {
 
 type result struct {
 	provider, skip string
+	startsAt       time.Time
 	err            error
 }
 
@@ -139,7 +140,7 @@ func (m *Mailer) attempt(ctx context.Context, c claimed) (out result) {
 	send, stop := context.WithTimeout(ctx, sendTimeout)
 	defer stop()
 	provider, err := m.post.Deliver(send, letter)
-	return result{provider: provider, err: err}
+	return result{provider: provider, startsAt: letter.StartsAt, err: err}
 }
 
 // write reads the letter as things are now and gives it a fresh link, or says why it should not go.
@@ -168,7 +169,7 @@ func (m *Mailer) write(ctx context.Context, c claimed) (Letter, string, error) {
 		ID: c.interview, DeliveryID: c.id, Kind: Kind(c.kind),
 		GuestName: row.guestName, GuestEmail: *row.email, ForCandidate: row.forCandidate,
 		Recruiter: row.recruiter, RecruiterEmail: row.recruiterEmail,
-		Agency: row.agency, VacancyTitle: row.vacancyTitle, CandidateName: row.candidateName,
+		Agency: row.agency, VacancyTitle: row.vacancyTitle, CandidateName: row.candidateName, ClientName: row.client, With: row.with, Before: row.before,
 		Revision: row.revision, Minutes: row.minutes, StartsAt: row.startsAt,
 		Mode: row.mode, Place: row.place, Message: row.message, CancelMessage: row.cancelMessage,
 		Answered: row.response == "confirmed", Link: secret,
@@ -181,6 +182,9 @@ type letterRow struct {
 	agency, vacancyTitle, candidateName            string
 	mode, status, response                         string
 	place, message, cancelMessage                  *string
+	client                                         string
+	with                                           []string
+	before                                         *time.Time
 	sequence, revision, minutes                    int
 	startsAt                                       time.Time
 	forCandidate, removed, suppressed, unreachable bool
@@ -192,18 +196,22 @@ func (m *Mailer) readLetter(ctx context.Context, c claimed) (letterRow, error) {
 	const address = `CASE g.kind WHEN 'candidate' THEN ` + postgres.CandidateEmailSQL + ` WHEN 'contact' THEN gc.email WHEN 'member' THEN gu.email ELSE g.email END`
 	var r letterRow
 	err := m.pool.QueryRow(ctx, `SELECT x.address,x.name,g.kind='candidate',COALESCE(sc.full_name,''),COALESCE(sc.email,''),co.name,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),
- `+postgres.CandidateNameSQL+`,i.sequence,1+floor(extract(epoch FROM e.created_at-i.created_at))::int,i.duration_minutes,i.starts_at,i.mode,i.place,i.message,i.cancel_message,g.response,i.status,g.removed_at IS NOT NULL,
+ `+postgres.CandidateNameSQL+`,i.sequence,1+floor(extract(epoch FROM e.created_at-i.created_at))::int,i.duration_minutes,i.starts_at,i.mode,i.place,i.message,i.cancel_message,COALESCE(CASE WHEN rq.kind='client' THEN rq.name END,''),
+ ARRAY(SELECT CASE y.kind WHEN 'contact' THEN yc.full_name WHEN 'member' THEN yu.full_name ELSE y.name END FROM interview_guests y LEFT JOIN client_contacts yc ON yc.id=y.contact_id LEFT JOIN users yu ON yu.id=y.user_id
+  WHERE y.interview_id=i.id AND y.id<>g.id AND y.kind<>'candidate' AND y.removed_at IS NULL ORDER BY array_position(ARRAY['contact','member','other'],y.kind),y.created_at,y.id),
+ (SELECT t.said_starts_at FROM interview_emails t WHERE t.guest_id=g.id AND t.status='sent' ORDER BY t.sent_at DESC,t.id DESC LIMIT 1),g.response,i.status,g.removed_at IS NOT NULL,
  EXISTS (SELECT 1 FROM email_suppressions s WHERE s.address=lower(btrim(x.address))),
  co.deleted_at IS NOT NULL OR co.status<>'active' OR gc.disabled_at IS NOT NULL OR g.kind='member' AND NOT EXISTS (SELECT 1 FROM company_members cm WHERE cm.company_id=i.company_id AND cm.user_id=g.user_id)
  FROM interview_emails e JOIN interviews i ON i.id=e.interview_id JOIN interview_guests g ON g.id=e.guest_id JOIN job_drafts d ON d.id=i.vacancy_id
  JOIN companies co ON co.id=i.company_id JOIN process_participations p ON p.id=i.participation_id
  LEFT JOIN users u ON u.id=p.candidate_id LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=i.company_id
  LEFT JOIN company_candidate_corrections o ON o.company_id=i.company_id AND o.user_id=p.candidate_id
+ LEFT JOIN job_draft_requesters rq ON rq.id=d.requester_id AND rq.company_id=d.company_id
  LEFT JOIN client_contacts gc ON gc.id=g.contact_id LEFT JOIN users gu ON gu.id=g.user_id
  LEFT JOIN users sc ON sc.id=i.scheduled_by AND EXISTS (SELECT 1 FROM company_members cm WHERE cm.company_id=i.company_id AND cm.user_id=sc.id)
  CROSS JOIN LATERAL (SELECT NULLIF(btrim(`+address+`),'') AS address,CASE g.kind WHEN 'candidate' THEN `+postgres.CandidateNameSQL+` WHEN 'contact' THEN gc.full_name WHEN 'member' THEN gu.full_name ELSE COALESCE(g.name,'') END AS name) x
  WHERE e.id=$1`, c.id).Scan(&r.email, &r.guestName, &r.forCandidate, &r.recruiter, &r.recruiterEmail, &r.agency, &r.vacancyTitle,
-		&r.candidateName, &r.sequence, &r.revision, &r.minutes, &r.startsAt, &r.mode, &r.place, &r.message, &r.cancelMessage, &r.response, &r.status, &r.removed, &r.suppressed, &r.unreachable)
+		&r.candidateName, &r.sequence, &r.revision, &r.minutes, &r.startsAt, &r.mode, &r.place, &r.message, &r.cancelMessage, &r.client, &r.with, &r.before, &r.response, &r.status, &r.removed, &r.suppressed, &r.unreachable)
 	return r, err
 }
 
@@ -264,29 +272,23 @@ func (m *Mailer) finish(ctx context.Context, c claimed, out result) error {
 		return nil
 	case out.err != nil:
 		log.Error("interview email failed", "permanent", errors.Is(out.err, ErrPermanent))
-		return m.finishRow(ctx, c, "failed", "", "")
+		return m.finishRow(ctx, c, "failed", out)
 	case out.skip != "":
 		log.Info("interview email skipped", "reason", out.skip)
-		return m.finishSkipped(ctx, c, out.skip)
+		return m.finishRow(ctx, c, "skipped", out)
 	default:
 		log.Info("interview email sent")
-		return m.finishRow(ctx, c, "sent", out.provider, "")
+		return m.finishRow(ctx, c, "sent", out)
 	}
 }
 
-func (m *Mailer) finishRow(ctx context.Context, c claimed, status, provider, skipReason string) error {
-	_, err := m.pool.Exec(ctx, `UPDATE interview_emails SET status=$2,skip_reason=$3,provider_message_id=$4,
- sent_at=CASE WHEN $2='sent' THEN now() END,lease_until=NULL
- WHERE id=$1 AND status='pending' AND lease_until=$5`,
-		c.id, status, nilText(skipReason), nilText(provider), c.leaseUntil)
-	if err != nil {
+func (m *Mailer) finishRow(ctx context.Context, c claimed, status string, out result) error {
+	if _, err := m.pool.Exec(ctx, `UPDATE interview_emails SET status=$2,skip_reason=$3,provider_message_id=$4,
+ sent_at=CASE WHEN $2='sent' THEN now() END,said_starts_at=CASE WHEN $2='sent' THEN $6::timestamptz END,lease_until=NULL
+ WHERE id=$1 AND status='pending' AND lease_until=$5`, c.id, status, nilText(out.skip), nilText(out.provider), c.leaseUntil, out.startsAt); err != nil {
 		return fmt.Errorf("finish email: %w", err)
 	}
 	return nil
-}
-
-func (m *Mailer) finishSkipped(ctx context.Context, c claimed, reason string) error {
-	return m.finishRow(ctx, c, "skipped", "", reason)
 }
 
 func (m *Mailer) claim(ctx context.Context) (claimed, error) {

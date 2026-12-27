@@ -35,6 +35,11 @@ type Letter struct {
 	Agency         string
 	VacancyTitle   string
 	CandidateName  string
+	// ClientName is empty when an internal area asks; With is who else comes, without the candidate.
+	ClientName string
+	With       []string
+	// Before is the hour the last email to this guest said, if any.
+	Before *time.Time
 	// Revision grows with every email of an interview: a calendar only obeys a file newer than the one it has.
 	Revision      int
 	Minutes       int

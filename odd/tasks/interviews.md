@@ -27,7 +27,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - [x] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
 - [x] T2 | S1-S8 | contract `docs/contracts/interviews-v1.md` | parent
 - [x] T3 | S1, S5, S7 | slice 1: the API without emails | worker (tables, wiring), parent (the rest)
-- [ ] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints
+- [x] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints | workers (first drafts), parent (calendar, rewrite of both, guest)
 - [ ] T5 | S2 | slice 3: the guest's page
 - [ ] T6 | S1, S6, S7 | slice 4: calendar and form
 - [ ] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before
@@ -56,3 +56,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - L12 (parent) Fixed while building: writing the missing link of a video call asks nobody to confirm again (E8); «Por agendar» forgets an approval after 30 days or when the candidate is moved on.
 - L13 (parent) T3 evidence: external review approved (four notes, none blocking), independent verification with nothing to correct, backend unit and integration suites. The integration suite found one more
   pinned count of audit types; it was corrected and the audit and interview tests rerun. For slice 2: `told` becomes real and gates `TakeBack`; give the union of «Por agendar» an explicit order.
+- L14 (parent) T4: both workers said «complete» with green tests. The outbox never sent a reminder scheduled more than three days ahead, did not tell whoever was taken out, forgot whoever was added without
+  moving the hour, lost the second nudge and let old links die when the interview moved later. The letters had an answer that could not be pressed and nothing of the drawing. Both rewritten, a test for each.
+- L15 (parent) Found on the way, already in staging: a vacancy called «¡Urgente!!» broke the emails to the client (reminder, new link, reply), because `!!` and `**` are the marks of the style. Fixed with its test.
+- L16 (parent) Departures from drawing 06, to tell the user: «hasta las 11:15» next to the duration; the first word of the name in the greeting; the row «entrevista.ics» is not drawn, the mail program shows it.

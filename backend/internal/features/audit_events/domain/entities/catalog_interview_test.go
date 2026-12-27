@@ -14,6 +14,7 @@ func TestCatalogRegistersInterviewTypes(t *testing.T) {
 		EventInterviewScheduled:       {CategoryCandidate, []string{"interview_id", "participation_id", "vacancy_id"}},
 		EventInterviewChanged:         {CategoryCandidate, []string{"interview_id", "participation_id", "vacancy_id"}},
 		EventInterviewOutcomeRecorded: {CategoryCandidate, []string{"interview_id", "outcome", "participation_id", "vacancy_id"}},
+		EventInterviewAnswered:        {CategoryCandidate, []string{"guest_kind", "interview_id", "participation_id", "response", "vacancy_id"}},
 		EventInterviewCancelled:       {CategoryCandidate, []string{"interview_id", "participation_id", "vacancy_id"}},
 	} {
 		spec, ok := LookupEvent(eventType)
