@@ -1,3 +1,4 @@
+import { decodeAnswer } from "@/lib/api/unknown-keys";
 import "server-only";
 import { boundedJson } from "./bounded-body";
 import { CONTENT_TYPES, cvSchema, errorEnvelopeSchema, type Cv, type CvLimits } from "./model";
@@ -35,7 +36,7 @@ export function uploadFile(token: string, body: FormData, limits: CvLimits): Pro
   return withBackend("/v2/me/cvs", token, { method: "POST", body }, async (response, signal) => {
     if (response.status !== 201) { void response.body?.cancel().catch(() => {}); return { ok: false, error: { kind: "invalid_response" } }; }
     try {
-      const cv = cvSchema.parse(await boundedJson(response, 4096, signal));
+      const cv = decodeAnswer(value => cvSchema.parse(value), await boundedJson(response, 4096, signal), "ignore", "/v2/me/cvs");
       if (cv.size > limits.max_bytes || !limits.content_types.includes(cv.content_type)) throw new Error("Invalid CV");
       return { ok: true, data: cv };
     } catch { return { ok: false, error: { kind: signal.aborted ? "timeout" : "invalid_response" } }; }

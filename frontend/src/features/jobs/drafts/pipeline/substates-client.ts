@@ -30,6 +30,7 @@ function guard(input: ReadInput): DraftPipelineFailure | undefined {
 async function requestSubstates(input: ReadInput, write?: { ifMatch: string; body: z.infer<typeof putBodySchema> }): Promise<DraftSubstatesResult> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/pipeline/substates`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "refuse",
     method: write ? "PUT" : "GET",
     headers: { authorization: `Bearer ${input.token.trim()}`, ...(write ? { "if-match": write.ifMatch } : {}) },
     ...(write ? { body: write.body } : {}),

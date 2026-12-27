@@ -64,6 +64,7 @@ export async function getJob(
  const url = new URL(`/v2/jobs/${jobId}`, serverEnv.apiBaseUrl);
 
  return requestJson(url.toString(), {
+  unknownKeys: "ignore",
   decoder: (value: unknown) => publicJobDetailSchema.parse(value),
   errorDecoder: (value: unknown) => {
    const envelope = vacancyUnavailableEnvelopeSchema.parse(value);

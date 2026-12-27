@@ -67,6 +67,7 @@ async function call<T>(
   if (!hasToken(token)) return noToken;
   const serverEnv = await loadServerEnv();
   const result = await requestJson(new URL(`${path}${query?.size ? `?${query}` : ""}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: path.endsWith("/preferences") ? "refuse" : "ignore",
     ...(body ? { method, body } : {}),
     headers: { authorization: `Bearer ${token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,

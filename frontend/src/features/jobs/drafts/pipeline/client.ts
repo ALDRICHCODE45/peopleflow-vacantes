@@ -73,6 +73,7 @@ async function requestPipeline(
   const result = await requestJson(
     new URL(`/v2/me/company/job-drafts/${input.draftId}/pipeline`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "refuse",
       method: write ? "PUT" : "GET",
       headers: {
         authorization: `Bearer ${input.token.trim()}`,
@@ -103,6 +104,7 @@ export async function previewPipeline(input: ReadInput & { body: unknown }): Pro
   if (!body.success) return invalid("invalid_request");
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/pipeline/preview`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "POST", headers: { authorization: `Bearer ${input.token.trim()}` }, body: body.data,
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => previewSchema.parse(value), errorDecoder: value => envelopeSchema.parse(value),

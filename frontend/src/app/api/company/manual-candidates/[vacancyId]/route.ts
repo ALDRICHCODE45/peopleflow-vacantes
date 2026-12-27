@@ -1,3 +1,4 @@
+import { readAnswer } from "@/lib/api/unknown-keys";
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { BodyTooLarge, boundedJson, readBoundedBody } from "@/features/candidate-cvs/bounded-body";
@@ -40,7 +41,7 @@ export async function POST(request: Request, context: { params: Promise<{ vacanc
   let value: unknown; try { value = await boundedJson(response, 131_072, signal); } catch { return error(502, "unrecognized_response"); }
   const headers = new Headers({ "cache-control": "no-store" });
   if (response.status === 201) {
-   const result = intakeResponseSchema.safeParse(value); if (!result.success) return error(502, "unrecognized_response");
+   const result = readAnswer(intakeResponseSchema, value, "ignore", "/pipeline/candidates/manual"); if (!result.success) return error(502, "unrecognized_response");
    const etag = response.headers.get("etag"); if (etag && etag !== result.data.etag) return error(502, "unrecognized_response");
    if (etag) headers.set("etag", etag);
    const replayed = response.headers.get("idempotency-replayed"); if (replayed === "true" || replayed === "false") headers.set("idempotency-replayed", replayed);

@@ -40,6 +40,7 @@ export async function listRelatedJobs(query: RelatedJobsQuery): Promise<RequestJ
     if (query.company_id !== undefined) url.searchParams.set("company_id", query.company_id);
     url.searchParams.set("limit", String(query.limit));
     return await requestJson(url.toString(), {
+      unknownKeys: "ignore",
       decoder: value => publicJobsListSchema.parse(value),
       timeoutMs: serverEnv.apiTimeoutMs,
     });

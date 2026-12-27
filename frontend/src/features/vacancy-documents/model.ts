@@ -3,8 +3,8 @@ import { z } from "zod";
 /**
  * `placement-vacancy-documents-v1` (backend branch `feat/placement-vacancy-documents-backend`, slices P1–P7b). Pure schemas (no
  * `server-only`): shared by the server client, the actions, the BFF routes and the later Documentos tab. Every object is `.strict()`
- * and every enum is closed exactly as the contract's «Closed enums» table: an unlisted key or value is a contract violation and fails
- * the whole read (deployment order step 4: a new `format` needs the frontend first).
+ * and every enum is closed exactly as the contract's «Closed enums» table. An unlisted value fails the whole read (deployment order
+ * step 4: a new `format` needs the frontend first); an unlisted key is taken out and reported by the transport (`lib/api/unknown-keys.ts`).
  */
 /** D8: 10 MB per file. The UI takes the live value from `scope.limits.max_bytes`; this one only feeds the BFF cap and its 413 envelope. */
 export const MAX_DOCUMENT_BYTES = 10_485_760;

@@ -16,6 +16,7 @@ function guard(input: ReadInput | ParticipationInput): ClientFailure | undefined
 async function request<T>(input: ReadInput, path: string, schema: z.ZodType<T>, write?: { etag: string; body: object }): Promise<ClientResult<T>> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.vacancyId}/${path}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: write ? "POST" : "GET", headers: { authorization: `Bearer ${input.token.trim()}`, ...(write ? { "if-match": write.etag } : {}) },
     ...(write ? { body: write.body } : {}), redirect: "error", expectedStatus: 200, captureResponseHeaders: ["etag"],
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, decoder: value => schema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),
@@ -40,6 +41,7 @@ export async function correctPlacementCredit(input: CreditInput): Promise<Client
   if (!uuidSchema.safeParse(input.creditId).success || !uuidSchema.safeParse(input.idempotencyKey).success || !["void", "restore"].includes(input.action)) return invalid("invalid_request");
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.vacancyId}/participations/${input.participationId}/placement-credits/${input.creditId}/${input.action}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "POST", headers: { authorization: `Bearer ${input.token.trim()}`, "idempotency-key": input.idempotencyKey }, body: {},
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => placementCreditSchema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),

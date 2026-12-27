@@ -1,4 +1,5 @@
 "use client";
+import { readAnswer } from "@/lib/api/unknown-keys";
 import { orgCandidateDetailSchema, type OrgCandidateIdentity } from "../detail/detail-model";
 import { candidateCvHref } from "../detail/detail-model";
 import { cvFailure, validateCvUpload, type CvResult } from "./cv-model";
@@ -14,7 +15,7 @@ export async function submitOrgCandidateCv(candidate: OrgCandidateIdentity, part
    return response.ok ? cvFailure(502, { code: "unrecognized_response" }) : cvFailure(response.status);
   }
   if (response.status !== 200) return cvFailure(response.status, value);
-  const parsed = orgCandidateDetailSchema.safeParse(value);
+  const parsed = readAnswer(orgCandidateDetailSchema, value, "ignore", "/v2/me/company/candidates/cv");
   if (!parsed.success || parsed.data.id.toLowerCase() !== candidate.id.toLowerCase() || parsed.data.kind !== candidate.kind) return cvFailure(502, { code: "unrecognized_response" });
   return { ok: true, data: parsed.data };
  } catch { return cvFailure(); }

@@ -49,6 +49,7 @@ export async function backendCheck(
   const { accessToken, cookies } = session;
   if (!accessToken || /\s/.test(accessToken)) return checkResponse(401, "unauthenticated", cookies, "frontend_session_unavailable");
   const result = await requestJson(`${env.apiBaseUrl}/me/company`, {
+    unknownKeys: "ignore",
     decoder: decodeCompanyCheck,
     timeoutMs: env.apiTimeoutMs,
     expectedStatus: 200,

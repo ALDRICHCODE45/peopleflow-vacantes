@@ -17,6 +17,7 @@ async function read<T>(input: ReadInput, path: string, schema: z.ZodType<T, z.Zo
   const invalid = guard(input); if (invalid) return invalid;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(path, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", headers: { authorization: `Bearer ${input.token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, captureResponseHeaders: ["etag"],
     decoder: value => schema.parse(value), errorDecoder: value => envelope.parse(value),
@@ -53,6 +54,7 @@ export async function writeTeam(input: TeamWriteInput): Promise<ReadResult<Team>
   const body = "body" in write ? write.body : write.kind === "deadline" ? { recruiter_deadline: write.deadline } : {};
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`${root(input)}/team${path}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method, headers: { authorization: `Bearer ${input.token.trim()}`, "if-match": input.ifMatch, ...(method === "POST" ? { "idempotency-key": input.idempotencyKey! } : {}) }, body,
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, captureResponseHeaders: ["etag"],
     decoder: value => apiTeamSchema.parse(value), errorDecoder: value => envelope.parse(value),

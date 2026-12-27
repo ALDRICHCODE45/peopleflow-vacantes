@@ -15,6 +15,7 @@ export async function call<T>(token: string, path: string, ids: string[], schema
   if (!areIds(ids)) return invalid;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/${path}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: write ? write.method ?? "POST" : "GET", headers: { authorization: `Bearer ${token.trim()}` }, ...(write?.body ? { body: write.body } : {}), expectedStatus: write?.status ?? 200,
     redirect: "error", timeoutMs: write?.timeoutMs ?? serverEnv.apiTimeoutMs, maxErrorBodyBytes: 16384, decoder: value => schema.parse(value), errorDecoder: value => envelopeSchema.parse(value),
   });

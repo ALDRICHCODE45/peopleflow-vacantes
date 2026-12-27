@@ -18,6 +18,7 @@ export async function loadMe({ token }: { token: string }): Promise<ClientResult
   if (!usableToken(token)) return { ok: false, error: { kind: "missing_token" } };
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL("/v2/me", serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", expectedStatus: 200, redirect: "error", headers: { authorization: `Bearer ${token}` },
     timeoutMs: serverEnv.apiTimeoutMs, decoder: decodeIdentity,
     errorDecoder: value => errorEnvelopeSchema.parse(value), maxErrorBodyBytes: 1024,

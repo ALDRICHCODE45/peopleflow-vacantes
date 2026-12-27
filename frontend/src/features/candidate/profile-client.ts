@@ -7,6 +7,7 @@ async function request<T>(token: string, path: "/me/profile/" | "/me/profile/lan
   if (!usableToken(token)) return profileFailure({ error: { kind: "missing_token" } });
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(path, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "refuse",
     method, ...(body === undefined ? {} : { body }), expectedStatus: 200, redirect: "error",
     headers: { authorization: `Bearer ${token}` }, timeoutMs: serverEnv.apiTimeoutMs,
     decoder, errorDecoder: value => profileErrorSchema.parse(value), maxErrorBodyBytes: 4096,

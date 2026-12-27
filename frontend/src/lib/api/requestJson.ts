@@ -1,4 +1,5 @@
 import { DEFAULT_API_TIMEOUT_MS } from "../env/validate";
+import { decodeAnswer, type UnknownKeys } from "./unknown-keys";
 
 export type RequestJsonError =
   | { kind: "timeout"; retryable: true }
@@ -21,6 +22,11 @@ export type RequestJsonResult<T, E = never> =
 export type RequestJsonOptions<T, E = never> = {
   /** Feature-owned decoder; the shared transport never imports feature schemas. */
   decoder: (value: unknown) => T;
+  /**
+   * What to do with a key of the answer that the decoder does not know. `ignore` shows everything else; `refuse` is for what is saved by
+   * replacing what was read, where ignoring would erase it. Every caller says it: there is no default to forget.
+   */
+  unknownKeys: UnknownKeys;
   timeoutMs?: number;
   /** Exact status that maps to a not-found result; every other status never does. */
   notFoundStatus?: number;
@@ -134,7 +140,7 @@ export async function requestJson<T, E = never>(
       };
     }
     try {
-      const data = options.decoder(payload);
+      const data = decodeAnswer(options.decoder, payload, options.unknownKeys, url);
       const headers = captureHeaders(response, options.captureResponseHeaders);
       return headers === undefined ? { ok: true, data } : { ok: true, data, headers };
     } catch {

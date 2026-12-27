@@ -6,6 +6,7 @@ import { countriesSchema, statesSchema, municipalitiesSchema, postalSchema, stat
 async function get<T>(path: string, schema: z.ZodType<T>): Promise<GeoResult<T>> {
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/geo/${path}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", expectedStatus: 200, redirect: "error", timeoutMs: serverEnv.apiTimeoutMs,
     decoder: value => schema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value), maxErrorBodyBytes: 8192,
   });

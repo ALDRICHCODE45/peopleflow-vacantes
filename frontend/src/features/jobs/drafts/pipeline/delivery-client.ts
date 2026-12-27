@@ -37,6 +37,7 @@ async function requestDelivery(input: ReadInput, write?: { ifMatch: string; body
   const commitment = write && "idempotencyKey" in write ? write : undefined;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/${commitment ? "commitment" : "pipeline/delivery"}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "refuse",
     method: commitment ? "POST" : write ? "PUT" : "GET",
     headers: { authorization: `Bearer ${input.token.trim()}`, ...(write ? { "if-match": write.ifMatch } : {}), ...(commitment ? { "idempotency-key": commitment.idempotencyKey } : {}) },
     ...(write ? { body: write.body } : {}),
@@ -55,6 +56,7 @@ async function readProjection<T>(input: ReadInput, path: string, decoder: (value
   if (failure) return failure;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/pipeline/delivery/${path}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: body ? "POST" : "GET", headers: { authorization: `Bearer ${input.token.trim()}` }, ...(body ? { body } : {}),
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder, errorDecoder: value => publicationErrorEnvelopeSchema.parse(value),

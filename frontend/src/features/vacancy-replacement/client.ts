@@ -43,6 +43,7 @@ export async function getReplacements(input: ReadInput): Promise<ReplacementsRes
   if (!isValidJobId(input.draftId)) return invalid("invalid_request");
   const { url, serverEnv } = await endpoint(input.draftId);
   const result = await requestJson(url, {
+    unknownKeys: "ignore",
     method: "GET", redirect: "error", expectedStatus: 200, headers: { authorization: `Bearer ${input.token.trim()}` },
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192, decoder: value => replacementsViewSchema.parse(value), errorDecoder: decodeReplacementError,
   });
@@ -63,6 +64,7 @@ export async function startReplacement(input: StartInput): Promise<StartResult> 
   try { decodeLifecycleEtag(input.ifMatch, input.draftId); } catch { return invalid("invalid_request"); }
   const { url, serverEnv } = await endpoint(input.draftId);
   const result = await requestJson(url, {
+    unknownKeys: "ignore",
     method: "POST", redirect: "error", expectedStatus: 201, body: body.data,
     headers: { authorization: `Bearer ${input.token.trim()}`, "if-match": input.ifMatch, "idempotency-key": input.idempotencyKey },
     captureResponseHeaders: ["etag", "idempotency-replayed"], timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,

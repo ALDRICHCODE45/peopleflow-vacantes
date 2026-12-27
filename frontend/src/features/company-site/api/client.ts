@@ -23,6 +23,7 @@ async function request<T>(token: string, suffix: string, schema: z.ZodType<T, z.
   if (!token?.trim()) return { kind: "unauthenticated" };
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(path + suffix, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "refuse",
     method, ...(body === undefined ? {} : { body }),
     headers: { authorization: `Bearer ${token.trim()}`, ...(ifMatch === undefined ? {} : { "if-match": ifMatch }) },
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs,
@@ -44,6 +45,7 @@ export async function getCompanyProfile(companyId: string): Promise<CompanyProfi
   try {
     const { serverEnv } = await import("@/lib/env/server");
     const result = await requestJson(new URL(`/companies/${companyId}`, serverEnv.apiBaseUrl).toString(), {
+      unknownKeys: "ignore",
       expectedStatus: 200, redirect: "error", timeoutMs: serverEnv.apiTimeoutMs,
       decoder: value => companyProfileSchema.parse(value),
     });

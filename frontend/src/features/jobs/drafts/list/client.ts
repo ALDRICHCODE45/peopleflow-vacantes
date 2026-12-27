@@ -86,6 +86,7 @@ export async function listDrafts(input: DraftListQuery & { token: string }): Pro
   const result = await requestJson(
     new URL(`/v2/me/company/job-drafts?${query}`, serverEnv.apiBaseUrl).toString(),
     {
+      unknownKeys: "ignore",
       headers: { authorization: `Bearer ${input.token.trim()}` },
       redirect: "error",
       expectedStatus: 200,

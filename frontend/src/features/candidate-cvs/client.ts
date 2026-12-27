@@ -9,6 +9,7 @@ export async function loadCvs({ token }: { token: string }): Promise<ClientResul
   if (!usableToken(token)) return { ok: false, error: { kind: "missing_token" } };
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL("/v2/me/cvs", serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "GET", expectedStatus: 200, redirect: "error", headers: { authorization: `Bearer ${token}` },
     timeoutMs: serverEnv.apiTimeoutMs, decoder: value => librarySchema.parse(value),
     errorDecoder: value => errorEnvelopeSchema.parse(value), maxErrorBodyBytes: 1024,
@@ -20,6 +21,7 @@ export async function renameCv({ token, id, body }: { token: string; id: unknown
   if (!uuidSchema.safeParse(id).success || !parsed.success) return { ok: false, error: { kind: "invalid_request" } };
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL(`/v2/me/cvs/${id}`, serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "PATCH", body: parsed.data, expectedStatus: 200, redirect: "error", headers: { authorization: `Bearer ${token}` },
     timeoutMs: serverEnv.apiTimeoutMs, decoder: value => {
       const cv = cvSchema.parse(value);

@@ -18,6 +18,7 @@ export async function createEmployerAccount(input: { token: string; body: unknow
   if (!body.success) return { ok: false, error: { kind: "invalid_request" } };
   const { serverEnv } = await import("@/lib/env/server");
   return requestJson(new URL("/v2/me/employer-account", serverEnv.apiBaseUrl).toString(), {
+    unknownKeys: "ignore",
     method: "POST", body: body.data, redirect: "error", headers: { authorization: `Bearer ${input.token}` },
     // Contract: 201 created or 200 already a recruiter (retry); any other 2xx is unconfirmed.
     expectedStatus: [200, 201],

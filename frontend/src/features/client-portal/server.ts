@@ -40,7 +40,7 @@ async function read<T>(path: string, cookie: typeof LINK_COOKIE | typeof SESSION
   const token = (await cookies()).get(cookie)?.value;
   if (!token || !TOKEN_PATTERN.test(token)) return { ok: false, reason: "missing" };
   const target = await portalRequest(path, cookie === LINK_COOKIE ? { link: token } : { session: token }, await headers());
-  const result = await requestJson(target.url, { decoder: value => schema.parse(value), headers: target.headers, expectedStatus: 200, redirect: "error", timeoutMs: target.timeoutMs });
+  const result = await requestJson(target.url, { unknownKeys: "ignore", decoder: value => schema.parse(value), headers: target.headers, expectedStatus: 200, redirect: "error", timeoutMs: target.timeoutMs });
   if (result.ok) return { ok: true, data: result.data };
   const status = "status" in result.error ? result.error.status : 0;
   return { ok: false, reason: status === 401 || status === 404 ? "unknown" : status === 429 ? "rate_limited" : "unavailable" };

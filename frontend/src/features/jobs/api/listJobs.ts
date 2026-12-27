@@ -64,6 +64,7 @@ export async function listJobs(
  url.search = canonicalSearch(query);
 
  return requestJson(url.toString(), {
+  unknownKeys: "ignore",
   decoder: (payload: unknown) => publicJobsListSchema.parse(payload),
   errorDecoder: (payload: unknown) => listErrorSchema.parse(payload),
   timeoutMs: serverEnv.apiTimeoutMs,
