@@ -28,3 +28,8 @@ it("sends the added dates of «Nuevos en la base» to the list (backend d2b)", a
  const parsed = new URL(fetch.mock.calls[0][0]);
  expect([parsed.searchParams.get("added_from"), parsed.searchParams.get("added_to")]).toEqual(["2026-10-10", "2026-11-08"]);
 });
+it("keeps somebody without the detail that cannot be read, and counts whoever cannot be read at all", async () => {
+ const [first] = page.items;
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...page, items: [{ ...first, profile: { ...first.profile, seniority: "principal" } }, { ...first, kind: "referred" }] }))));
+ expect(await listCandidates({ token: "x" })).toEqual({ ok: true, data: { ...page, items: [{ ...first, profile: { ...first.profile, seniority: null }, unreadable: ["profile.seniority"] }], unreadable_items: 1 } });
+});

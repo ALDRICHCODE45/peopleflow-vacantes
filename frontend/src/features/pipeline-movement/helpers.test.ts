@@ -45,3 +45,16 @@ it("keeps what the candidate expects to earn: the answer to a move does not repe
   const after = applyMoveToBoard({ ...board, participations: [{ ...item, expected_salary: said }] }, moved);
   expect(after.participations[0]).toMatchObject({ stage_id: moved.stage_id, expected_salary: said });
 });
+it("preserves unreadable on the moved item and does not lose the column count of somebody unreadable (S6.3)", () => {
+  const withUnreadable = { ...board, stages: board.stages.map(stage => stage.id === id(1) ? { ...stage, count: 2 } : stage), participations: [{ ...item, unreadable: ["profile.seniority"] }], unreadable_items: 1 };
+  const after = applyMoveToBoard(withUnreadable, moved);
+  expect(after.participations[0].unreadable).toEqual(["profile.seniority"]);
+  expect(after.stages.find(stage => stage.id === id(1))!.count).toBe(1);
+  expect(after.stages.find(stage => stage.id === id(2))!.count).toBe(1);
+  expect(after.unreadable_items).toBe(1);
+});
+it("a move says which of its corrections it could not read, and forgets it when the next one can", () => {
+  const first = applyMoveToBoard({ ...board, participations: [{ ...item, unreadable: ["profile.seniority"] }] }, { ...moved, corrected_fields: [], unreadable: ["corrected_fields"] });
+  expect(first.participations[0].unreadable).toEqual(["profile.seniority", "corrected_fields"]);
+  expect(applyMoveToBoard(first, moved).participations[0].unreadable).toEqual(["profile.seniority"]);
+});

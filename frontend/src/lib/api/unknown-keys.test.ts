@@ -45,3 +45,42 @@ it("with many of them takes all out at once", () => {
   const many = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`new_${index}`, index]));
   expect(read({ items: [{ id: "a", place: null, ...many }], total: 1 })).toEqual({ items: [{ id: "a", place: null }], total: 1 });
 });
+
+const card = z.object({
+  id: z.string(), state: z.enum(["active", "discarded"]), profile: z.object({ level: z.enum(["junior", "senior"]).nullable(), skills: z.array(z.string()) }).strict(), unreadable: z.array(z.string()).optional(),
+}).strict();
+const cards = z.object({ total: z.number(), items: z.array(card), unreadable_items: z.number().optional() }).strict();
+const readable = { list: "items", item: { "profile.level": null, "profile.skills": [] } } as const;
+const of = (value: unknown) => decodeAnswer(answer => cards.parse(answer), value, "ignore", "http://api/v2/cards", readable);
+const good = { id: "a", state: "active", profile: { level: "junior", skills: ["Go"] } };
+
+it("shows somebody without the detail that cannot be read, and says which one", () => {
+  expect(of({ total: 2, items: [good, { id: "b", state: "active", profile: { level: "wizard", skills: ["Go", 7] } }] })).toEqual({
+    total: 2, items: [good, { id: "b", state: "active", profile: { level: null, skills: [] }, unreadable: ["profile.level", "profile.skills"] }],
+  });
+  expect(warn).toHaveBeenCalledWith("api_unreadable_value", "/v2/cards", "items.*.profile.level");
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("wizard");
+});
+
+it("never guesses what changes a meaning: whoever cannot be read is counted, not shown as something else", () => {
+  expect(of({ total: 3, items: [good, { ...good, id: "b", state: "frozen" }, { ...good, id: "c", state: undefined }] })).toEqual({ total: 3, items: [good], unreadable_items: 2 });
+});
+
+it("copes with everything at once", () => {
+  expect(of({ total: 3, next: "x", items: [{ ...good, badge: 1 }, { ...good, id: "b", profile: { level: "wizard", skills: [], extra: true } }, null] }))
+    .toEqual({ total: 3, items: [good, { ...good, id: "b", profile: { level: null, skills: [] }, unreadable: ["profile.level"] }], unreadable_items: 1 });
+});
+
+it.each([["what is outside the list", { total: "3", items: [good] }], ["a list that is not one", { total: 3, items: "none" }]])("still refuses %s", (_, answer) => expect(() => of(answer)).toThrow());
+
+it("does the same with one alone, and refuses it when what is wrong matters", () => {
+  const one = (value: unknown) => decodeAnswer(answer => card.parse(answer), value, "ignore", "http://api/v2/card", { shown: readable.item });
+  expect(one({ ...good, profile: { level: 3, skills: [] } })).toEqual({ ...good, profile: { level: null, skills: [] }, unreadable: ["profile.level"] });
+  expect(() => one({ ...good, state: "frozen" })).toThrow();
+});
+
+it("reads one with a list inside: its own fields and its items, each in its place", () => {
+  const person = z.object({ level: z.enum(["junior"]).nullable(), jobs: z.array(card), unreadable: z.array(z.string()).optional(), unreadable_items: z.number().optional() }).strict();
+  expect(decodeAnswer(answer => person.parse(answer), { level: "wizard", jobs: [good, { ...good, state: "frozen" }] }, "ignore", "http://api/v2/person", { shown: { level: null }, list: "jobs" }))
+    .toEqual({ level: null, jobs: [good], unreadable: ["level"], unreadable_items: 1 });
+});

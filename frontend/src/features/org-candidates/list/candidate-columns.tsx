@@ -18,11 +18,11 @@ import type { LanguageCatalog } from "@/features/languages/model";
 import type { OrgCandidate } from "../model";
 import { relativeTime } from "../relative-time";
 import type { OpenCandidate } from "./candidate-results";
-import { candidateDateFormat, candidateKey, educationLines, experienceLines, languageLabels, locationLines, originLabel, processLabels, vacancyBadges } from "./candidate-values";
+import { absent, candidateDateFormat, candidateKey, educationLines, experienceLines, languageLabels, locationLines, originLabel, processLabels, vacancyBadges } from "./candidate-values";
 
 export function CandidateLanguages({ item, languages }: { item: OrgCandidate; languages: LanguageCatalog["items"] }) {
  const labels = languageLabels(item, languages);
- if (!labels.length) return <TwoLineCell primary="Sin dato" missing />;
+ if (!labels.length) return <TwoLineCell primary={absent(item, "profile.languages")} missing />;
  return <div className="flex min-w-0 flex-col items-start gap-1">
   <Badge variant="outline" className="max-w-full"><TruncatedText text={labels[0]} /></Badge>
   {labels.length > 1 && <TooltipProvider><Tooltip><TooltipTrigger render={<span className="text-xs text-muted-foreground" />} tabIndex={0}>+{labels.length - 1} {labels.length === 2 ? "idioma" : "idiomas"}</TooltipTrigger>

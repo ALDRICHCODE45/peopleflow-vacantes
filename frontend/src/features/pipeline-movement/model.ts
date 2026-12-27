@@ -40,6 +40,7 @@ const mutationParticipationSchema = z.object({
   carried_from_participation_id: uuidSchema.nullable().optional(),
   // Said by the server, with the rule and the calendar of the metrics. Optional so that a board without them still opens.
   business_days_in_stage: z.number().int().nonnegative().optional(), stalled: z.boolean().optional(),
+  unreadable: z.array(z.string()).optional(),
 }).strict();
 export const profileSchema = z.object({
   location: locationReadSchema, skills: z.array(z.string()),
@@ -48,6 +49,11 @@ export const profileSchema = z.object({
   education: z.object({ highest_completed: z.enum(EDUCATION_LEVELS).nullable(), in_progress: z.enum(EDUCATION_LEVELS).nullable() }).strict(),
   languages: z.array(candidateLanguageSchema).max(10).refine(items => new Set(items.map(item => item.code)).size === items.length),
 }).strict();
+/** The profile is only shown, so a part of it that cannot be read is said to be unavailable and the person stays (odd/tasks/tolerant-reads.md S6). */
+export const PROFILE_SHOWN = {
+  "profile.location": null, "profile.skills": [], "profile.years_of_experience": null, "profile.seniority": null,
+  "profile.education.highest_completed": null, "profile.education.in_progress": null, "profile.languages": [],
+} as const;
 // Board items (cards, detail, manual 201) add the title frozen at application; the talent base keeps
 // it top-level, so `profileSchema` stays without it. Optional until the backend merges (L29); null for old copies.
 export const boardProfileSchema = profileSchema.extend({ professional_title: z.string().max(120).nullable().optional() }).strict();
@@ -65,6 +71,7 @@ export const boardSchema = z.object({
   exit: z.object({ id: uuidSchema, kind: z.literal("discarded"), name: text, count }).strict(),
   substates: z.array(z.object({ id: uuidSchema, name: text }).strict()),
   delivery: deliverySummarySchema, coverage: coverageSchema, participations: z.array(participationSchema).max(1000),
+  unreadable_items: z.number().int().positive().optional(),
 }).strict().refine(board => board.participations.every(item => item.discard === null
   ? item.stage_id !== board.exit.id
   : item.stage_id === board.exit.id && Date.parse(item.moved_at) === Date.parse(item.discard.discarded_at)

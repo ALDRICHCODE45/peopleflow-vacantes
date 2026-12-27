@@ -1,6 +1,6 @@
 import "server-only";
 import { requestJson, type RequestJsonError } from "@/lib/api/server";
-import { listSchema, errorEnvelopeSchema, type CandidatePage } from "./model";
+import { CANDIDATE_SHOWN, listSchema, errorEnvelopeSchema, type CandidatePage } from "./model";
 import { z } from "zod";
 import { serializeFilters, type CandidateQuery } from "./url-state";
 export type ListCandidatesFailure = { ok: false; error: { kind: RequestJsonError["kind"] | "missing_token" | "invalid_request"; retryable: boolean; status?: number }; envelope?: z.infer<typeof errorEnvelopeSchema> };
@@ -12,7 +12,7 @@ export async function listCandidates(input: CandidateQuery & { token: string }):
   params.set("limit", String(input.limit ?? 20));
   if (input.cursor !== undefined) params.set("cursor", input.cursor);
   const result = await requestJson(new URL(`/v2/me/company/candidates?${params}`, serverEnv.apiBaseUrl).toString(), {
-    unknownKeys: "ignore",
+    unknownKeys: "ignore", readable: { list: "items", item: CANDIDATE_SHOWN },
     headers: { authorization: `Bearer ${input.token.trim()}` }, redirect: "error", expectedStatus: 200,
     timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder: value => listSchema.parse(value), errorDecoder: value => errorEnvelopeSchema.parse(value),

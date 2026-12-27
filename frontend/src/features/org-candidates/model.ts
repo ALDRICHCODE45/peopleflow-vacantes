@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { profileSchema, uuidSchema } from "@/features/pipeline-movement/model";
+import { PROFILE_SHOWN, profileSchema, uuidSchema } from "@/features/pipeline-movement/model";
 import { candidateEditFieldSchema } from "./edit/edit-model";
 
 const text = z.string().min(1);
 const timestamp = z.string().datetime({ offset: true });
 const count = z.number().int().nonnegative().safe();
+export const CANDIDATE_SHOWN = { ...PROFILE_SHOWN, professional_title: null, current_company: null, corrected_fields: [] } as const;
 // The list carries only the lifecycle pair, not the board's expanded lifecycle read.
 export const candidateSchema = z.object({
   kind: z.enum(["manual", "organic"]), id: uuidSchema, full_name: text,
@@ -17,8 +18,9 @@ export const candidateSchema = z.object({
     state: z.enum(["active", "discarded"]), applied_at: timestamp,
   }).strict().nullable(),
   last_activity_at: timestamp,
+  unreadable: z.array(z.string()).optional(),
 }).strict();
-export const listSchema = z.object({ items: z.array(candidateSchema).max(50), total: count, next_cursor: z.string().nullable() }).strict();
+export const listSchema = z.object({ items: z.array(candidateSchema).max(50), total: count, next_cursor: z.string().nullable(), unreadable_items: z.number().int().positive().optional() }).strict();
 export const filterIssueSchema = z.object({ field: text, code: z.enum(["unknown", "invalid", "duplicate", "required", "not_found"]) }).strict();
 export const errorEnvelopeSchema = z.union([
   z.object({ error: text, code: z.literal("invalid_filter"), fields: z.array(filterIssueSchema).min(1) }).strict(),

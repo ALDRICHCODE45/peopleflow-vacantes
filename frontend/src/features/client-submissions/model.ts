@@ -28,7 +28,7 @@ export type Overview = z.infer<typeof overviewSchema>;
 const disclosedSchema = z.object({
   full_name: z.string(), professional_title: z.string().optional(), current_company: z.string().optional(), location: z.string().optional(),
   years_of_experience: z.string().optional(), phone: z.string().optional(), email: z.string().optional(),
-});
+}).strict(); // the client will see all of it: what this page does not know is reported, never left out in silence
 export const previewSchema = z.object({ items: z.array(z.object({ participation_id: id, disclosed: disclosedSchema, has_cv: z.boolean() })) });
 export type Known = z.infer<typeof previewSchema>["items"][number];
 

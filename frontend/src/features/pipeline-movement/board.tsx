@@ -22,6 +22,7 @@ import { useReplacementSummary } from "./use-departure-credits";
 import type { LateActions } from "./departure";
 import { BoardColumns } from "./board-columns";
 import { BoardCoverage, BoardError, BoardSkeleton } from "./board-states";
+import { UnreadableNotice } from "@/components/feedback/unreadable";
 import { CandidateSheet } from "./candidate-sheet";
 import { DispositionDialog } from "./disposition-dialog";
 import { MoveDialog } from "./move-dialog";
@@ -156,6 +157,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
   const columnLine = state.columns.busy ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" />{state.columns.pending === "preview" ? "Revisando el impacto…" : "Guardando y actualizando columnas…"}</p>
     : state.columns.notice ? <ActionStatus id="column-order-status" tone={state.columns.notice.tone} text={state.columns.notice.text} action={state.columns.notice.link && <Link className="inline-flex min-h-10 items-center underline" href={state.columns.notice.link.href}>{state.columns.notice.link.title}</Link>} />
       : state.columns.unavailable ? <p className="text-sm text-muted-foreground">No pudimos cargar el orden de columnas.</p> : null;
+  const total = board ? board.participations.length + (board.unreadable_items ?? 0) : 0;
   return <section aria-label="Tablero de candidatos" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" aria-busy={state.reading}>
     {/* The vacancy frame owns identity, dates and the tabs; the replacement link is one line beside them (inline when the board stands alone). */}
     {board && <InVacancyTabRow><ReplacementLinkBar lifecycle={board.lifecycle} selfId={vacancyId} chain={chain} /></InVacancyTabRow>}
@@ -165,10 +167,11 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
     {!state.failure && state.readNotice && <ActionStatusSlot><ActionStatus id="board-read-status" tone={state.readNotice.tone} text={state.readNotice.text} /></ActionStatusSlot>}
     {state.stale && state.reading && !state.columns.busy && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" />Comprobando el estado del tablero…</p>}
     {board && <>
+      <UnreadableNotice id="board-unreadable" count={board.unreadable_items} list="board" />
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {/* One quiet progress line: the candidate count, coverage and delivery (their accessible text and data are unchanged). */}
         <div role="group" aria-label="Progreso de la vacante" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4">
-          <p className="flex shrink-0 items-center gap-2 max-sm:col-span-full"><UsersRound aria-hidden="true" className="size-4" /><span><strong className="font-medium text-foreground tabular-nums">{board.participations.length}</strong> {plural(board.participations.length, "candidato", "candidatos").split(" ")[1]} en el pipeline</span></p>
+          <p className="flex shrink-0 items-center gap-2 max-sm:col-span-full"><UsersRound aria-hidden="true" className="size-4" /><span><strong className="font-medium text-foreground tabular-nums">{total}</strong> {plural(total, "candidato", "candidatos").split(" ")[1]} en el pipeline</span></p>
           <BoardCoverage coverage={board.coverage} />
           <BoardDelivery delivery={board.delivery} status={state.deliveryStatus} finished={readOnly} />
         </div>

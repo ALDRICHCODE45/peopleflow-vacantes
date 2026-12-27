@@ -23,7 +23,7 @@ export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) 
   const read = useCallback(async () => {
     const mine = ++generation.current;
     let items: InboxItem[] = [];
-    let last = null as Inbox | null;
+    let last = null as Inbox | null, unreadable = 0;
     // As many pages as are on screen, so that a refresh never shortens the list.
     for (let page = 0; page < pages.current; page++) {
       const cursor: string | null = last?.next_cursor ?? null;
@@ -32,10 +32,11 @@ export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) 
       if (!result.ok) return setState(old => old.asked === asked && old.inbox && result.code !== "unauthenticated" ? old : { asked, inbox: null, failure: result });
       items = joined(items, result.data.items);
       last = result.data;
+      unreadable += last.unreadable_items ?? 0;
       if (!last.next_cursor) break;
     }
     if (!last) return;
-    setState({ asked, inbox: { ...last, items }, failure: null });
+    setState({ asked, inbox: { ...last, items, unreadable_items: unreadable || undefined }, failure: null });
     if (!client) tellCount(last.counts.todo);
   }, [asked, view, type, client, search]);
 
@@ -60,7 +61,7 @@ export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) 
     if (mine !== generation.current) return;
     if (!result.ok) return setMoreFailed(true);
     pages.current++;
-    setState(old => old.asked === asked && old.inbox ? { ...old, inbox: { ...result.data, items: joined(old.inbox.items, result.data.items) } } : old);
+    setState(old => old.asked === asked && old.inbox ? { ...old, inbox: { ...result.data, items: joined(old.inbox.items, result.data.items), unreadable_items: (old.inbox.unreadable_items ?? 0) + (result.data.unreadable_items ?? 0) || undefined } } : old);
   }
 
   /** Takes one out at once, without waiting for the next reading. */

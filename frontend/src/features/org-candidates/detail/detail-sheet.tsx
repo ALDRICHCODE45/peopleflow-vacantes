@@ -27,6 +27,7 @@ import { loadOrgCandidateDetailAction } from "./detail-actions";
 import type { DetailResult, OrgCandidateDetail, OrgCandidateIdentity, OrgCandidateParticipation } from "./detail-model";
 import { CvConfirmationDialog, ParticipationCv, type CvConfirmation } from "../cv/participation-cv";
 import { isTalentBaseRestricted, TALENT_BASE_RESTRICTED } from "../restricted";
+import { Unavailable, UnreadableNotice, isUnreadable } from "@/components/feedback/unreadable";
 
 type Props = { candidate: OrgCandidateIdentity | null; onOpenChange: (open: boolean) => void; onCandidateUpdated?: (detail: OrgCandidateDetail) => void };
 type DetailSessionHandle = { requestClose: () => boolean };
@@ -122,14 +123,15 @@ const DetailSession = forwardRef<DetailSessionHandle, { candidate: OrgCandidateI
         : "Información privada de tu organización."}</span></SheetDescription>
       {/* Without an edit the API repeats who added them and when. */}
       {data?.updated_by && data.updated_at && Date.parse(data.updated_at) !== Date.parse(data.created_at) && <p className="text-xs text-muted-foreground">Editado por {data.updated_by.name ?? "Cuenta no disponible"} · <MovementDate value={data.updated_at} /></p>}
-      {data && !editing && <Button ref={editButtonRef} type="button" variant="outline" className="min-h-10 w-full" disabled={busy} onClick={() => setEditing(true)}><Pencil aria-hidden="true" data-icon="inline-start" />Editar datos</Button>}
+      {data && !editing && <Button ref={editButtonRef} type="button" variant="outline" className="min-h-10 w-full" disabled={busy || !!data.unreadable?.length} aria-describedby={data.unreadable?.length ? "org-detail-edit-paused" : undefined} onClick={() => setEditing(true)}><Pencil aria-hidden="true" data-icon="inline-start" />Editar datos</Button>}
+      {!!data?.unreadable?.length && !editing && <p id="org-detail-edit-paused" className="text-xs text-pretty text-muted-foreground">No pudimos leer todos sus datos. Para no perderlos, la edición está en pausa.</p>}
     </SheetHeader>
     {editing && data ? <><div className="flex shrink-0 items-center gap-2 border-b px-6 pb-3 text-xs text-muted-foreground"><Pencil aria-hidden="true" className="size-3.5 shrink-0" /><span>Editando datos</span></div><CandidateEditForm ref={formRef} candidate={data} onCancel={readView} onSaved={saved} onConflict={refreshConflict} /></> : <>
     {data ? <Tabs value={tab} onValueChange={value => setTab(String(value))} className="min-h-0 flex-1 gap-0">
       <div className="shrink-0 border-b px-6 pb-2">
         <TabsList variant="line" aria-label="Secciones de la ficha" className="max-w-full justify-start gap-4">
           <TabsTrigger value="summary" className={accentTab}>Resumen</TabsTrigger>
-          <TabsTrigger value="processes" className={accentTab}>Procesos <Badge variant="secondary" className={accentTabCount}>{data.participations.length}</Badge></TabsTrigger>
+          <TabsTrigger value="processes" className={accentTab}>Procesos <Badge variant="secondary" className={accentTabCount}>{data.participations.length + (data.unreadable_items ?? 0)}</Badge></TabsTrigger>
           {/* The history endpoint is cursor-only: loaded entries are not a total. */}
           <TabsTrigger value="history" className={accentTab}>Historial</TabsTrigger>
         </TabsList>
@@ -187,20 +189,24 @@ function Contact({ detail }: { detail: OrgCandidateDetail }) {
 function Profile({ detail }: { detail: OrgCandidateDetail }) {
   const { profile } = detail;
   const catalog = useLanguageCatalog();
+  const unread = (...fields: string[]) => isUnreadable(detail.unreadable, ...fields);
   const education = [profile.education.highest_completed && educationLabels[profile.education.highest_completed], profile.education.in_progress && `${educationLabels[profile.education.in_progress]} en curso`].filter(Boolean).join(" · ");
   const skills = detail.skills.filter(skill => normalizedProfileLabel(skill));
   const links: { field: "linkedin_url" | "portfolio_url"; label: string }[] = [{ field: "linkedin_url", label: "LinkedIn" }, { field: "portfolio_url", label: "Portafolio" }];
   return <section aria-label="Perfil profesional" className="flex flex-col gap-5"><SectionTitle>Perfil profesional</SectionTitle><FactRows rows={[
-    { label: "Ubicación", icon: MapPin, corrected: corrected(detail, "location"), value: profile.location?.label ?? missing },
-    { label: "Experiencia", icon: BriefcaseBusiness, corrected: corrected(detail, "years_of_experience"), value: profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
-    { label: "Seniority", icon: TrendingUp, corrected: corrected(detail, "seniority"), value: profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
-    { label: "Estudios", icon: GraduationCap, corrected: corrected(detail, "education"), value: education || missing },
-    { label: "Idiomas", icon: Languages, corrected: corrected(detail, "languages"), value: profile.languages.length ? <div className="flex flex-wrap gap-2">{profile.languages.map(language => <Badge key={language.code} variant="outline">{catalog.data?.items.find(item => item.code === language.code)?.name ?? "Idioma no disponible"} {language.level === "native" ? "Nativo" : language.level}</Badge>)}</div> : missing },
-    { label: "Enlaces", icon: Link, value: <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{links.filter(({ field }) => detail[field] && /^https?:\/\//i.test(detail[field]!)).map(({ field, label }) => <div key={field} className="flex flex-wrap items-center gap-1"><a className="inline-flex items-center gap-0.5 underline underline-offset-4" href={detail[field]!} target="_blank" rel="noopener noreferrer">{label}<ArrowUpRight aria-hidden="true" className="size-3" /></a>{corrected(detail, field) && <CorrectedBadge />}</div>)}{!links.some(({ field }) => detail[field] && /^https?:\/\//i.test(detail[field]!)) && missing}</div> },
+    { label: "Ubicación", icon: MapPin, corrected: corrected(detail, "location"), value: unread("profile.location") ? <Unavailable /> : profile.location?.label ?? missing },
+    { label: "Experiencia", icon: BriefcaseBusiness, corrected: corrected(detail, "years_of_experience"), value: unread("profile.years_of_experience") ? <Unavailable /> : profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
+    { label: "Seniority", icon: TrendingUp, corrected: corrected(detail, "seniority"), value: unread("profile.seniority") ? <Unavailable /> : profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
+    { label: "Estudios", icon: GraduationCap, corrected: corrected(detail, "education"), value: unread("profile.education.highest_completed", "profile.education.in_progress") ? <Unavailable /> : education || missing },
+    { label: "Idiomas", icon: Languages, corrected: corrected(detail, "languages"), value: unread("profile.languages") ? <Unavailable /> : profile.languages.length ? <div className="flex flex-wrap gap-2">{profile.languages.map(language => <Badge key={language.code} variant="outline">{catalog.data?.items.find(item => item.code === language.code)?.name ?? "Idioma no disponible"} {language.level === "native" ? "Nativo" : language.level}</Badge>)}</div> : missing },
+    { label: "Enlaces", icon: Link, value: <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{links.filter(({ field }) => detail[field] && /^https?:\/\//i.test(detail[field]!)).map(({ field, label }) => <div key={field} className="flex flex-wrap items-center gap-1"><a className="inline-flex items-center gap-0.5 underline underline-offset-4" href={detail[field]!} target="_blank" rel="noopener noreferrer">{label}<ArrowUpRight aria-hidden="true" className="size-3" /></a>{corrected(detail, field) && <CorrectedBadge />}</div>)}{!links.some(({ field }) => detail[field] && /^https?:\/\//i.test(detail[field]!)) && (unread("linkedin_url", "portfolio_url") ? <Unavailable /> : missing)}</div> },
   ]} />
     <StudyList studies={detail.education ?? []} />
+    {unread("education") && <p className="text-sm text-muted-foreground">Detalle de estudios no disponible.</p>}
     <ProfileSummary>{detail.summary}</ProfileSummary>
-    <div aria-label="Habilidades" className="flex flex-wrap items-center gap-2">{skills.length ? skills.map((skill, index) => <Badge key={index} variant="secondary">{skill}</Badge>) : missing}{corrected(detail, "skills") && <CorrectedBadge />}</div>
+    {unread("summary") && <p className="text-sm text-muted-foreground">Resumen no disponible.</p>}
+    <div aria-label="Habilidades" className="flex flex-wrap items-center gap-2">{skills.length ? skills.map((skill, index) => <Badge key={index} variant="secondary">{skill}</Badge>) : unread("skills") ? <Unavailable /> : missing}{corrected(detail, "skills") && <CorrectedBadge />}</div>
+    {unread("corrected_fields") && <p className="text-xs text-muted-foreground">No pudimos leer qué datos corrigió tu empresa.</p>}
     {detail.corrected_fields.length > 0 && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />El perfil incluye correcciones internas de tu empresa.</p>}
   </section>;
 }
@@ -211,13 +217,14 @@ function ActiveProcesses({ detail, onViewAll }: { detail: OrgCandidateDetail; on
   const items = newestParticipations(detail).filter(item => item.state === "active" && item.vacancy.lifecycle.process === "active");
   return <section aria-label="Procesos activos" className="flex flex-col gap-5">
     <div className="flex items-center justify-between gap-3"><SectionTitle>Procesos activos</SectionTitle>{items.length > 0 && <Button type="button" variant="ghost" className="min-h-10" onClick={onViewAll}>Ver todos<ArrowRight aria-hidden="true" data-icon="inline-end" /></Button>}</div>
-    {items.length ? <ItemGroup>{items.map(item => <Item key={item.id} size="sm" role="listitem"><ItemContent className="min-w-0"><ItemTitle className="line-clamp-none break-words">{item.vacancy.title}</ItemTitle><ItemDescription className="text-xs">{item.source === "manual" ? "Ingreso manual" : "Postulación"} · <MovementDate value={item.applied_at} /></ItemDescription></ItemContent><Badge variant="info" dot>{item.stage.name}</Badge></Item>)}</ItemGroup> : <SectionEmpty icon={BriefcaseBusiness} tone="empty" title="No tiene procesos activos" description={detail.participations.length ? "No hay participaciones activas en procesos en curso. Puedes consultar sus participaciones anteriores en Procesos." : "No hay participaciones de esta persona en las vacantes de tu organización. No puedes vincularla desde esta ficha; puedes volver a revisar su perfil."} primaryAction={{ label: "Ver todos los procesos", onClick: onViewAll }} />}
+    <UnreadableNotice id="detail-active-unreadable" count={detail.unreadable_items} list="processes" />
+    {items.length ? <ItemGroup>{items.map(item => <Item key={item.id} size="sm" role="listitem"><ItemContent className="min-w-0"><ItemTitle className="line-clamp-none break-words">{item.vacancy.title}</ItemTitle><ItemDescription className="text-xs">{item.source === "manual" ? "Ingreso manual" : "Postulación"} · <MovementDate value={item.applied_at} /></ItemDescription></ItemContent><Badge variant="info" dot>{item.stage.name}</Badge></Item>)}</ItemGroup> : !detail.unreadable_items && <SectionEmpty icon={BriefcaseBusiness} tone="empty" title="No tiene procesos activos" description={detail.participations.length ? "No hay participaciones activas en procesos en curso. Puedes consultar sus participaciones anteriores en Procesos." : "No hay participaciones de esta persona en las vacantes de tu organización. No puedes vincularla desde esta ficha; puedes volver a revisar su perfil."} primaryAction={{ label: "Ver todos los procesos", onClick: onViewAll }} />}
   </section>;
 }
 type CvCallbacks = { busy: boolean; onBusyChange: (busy: boolean) => void; onConfirmationChange: (confirmation: CvConfirmation | null) => void; onCvSaved: (detail: OrgCandidateDetail) => void; onCvConflict: () => Promise<void> };
 function Processes({ detail, onViewSummary, ...cvCallbacks }: { detail: OrgCandidateDetail; onViewSummary: () => void } & CvCallbacks) {
   const items = newestParticipations(detail);
-  return <section aria-label="Procesos" className="flex flex-col gap-6"><SectionTitle>Todas sus oportunidades</SectionTitle>{items.length ? <div role="list" className="flex flex-col gap-6">{items.map((item, index) => <div key={item.id} className="contents">{index > 0 && <Separator />}<ParticipationItem item={item} candidate={detail} {...cvCallbacks} /></div>)}</div> : <SectionEmpty icon={BriefcaseBusiness} tone="empty" title="Todavía no tiene procesos" description="No hay participaciones de esta persona en las vacantes de tu organización. No puedes vincularla desde esta ficha; puedes volver a revisar su perfil." primaryAction={{ label: "Ver resumen", onClick: onViewSummary }} />}</section>;
+  return <section aria-label="Procesos" className="flex flex-col gap-6"><SectionTitle>Todas sus oportunidades</SectionTitle><UnreadableNotice id="detail-processes-unreadable" count={detail.unreadable_items} list="processes" />{items.length ? <div role="list" className="flex flex-col gap-6">{items.map((item, index) => <div key={item.id} className="contents">{index > 0 && <Separator />}<ParticipationItem item={item} candidate={detail} {...cvCallbacks} /></div>)}</div> : !detail.unreadable_items && <SectionEmpty icon={BriefcaseBusiness} tone="empty" title="Todavía no tiene procesos" description="No hay participaciones de esta persona en las vacantes de tu organización. No puedes vincularla desde esta ficha; puedes volver a revisar su perfil." primaryAction={{ label: "Ver resumen", onClick: onViewSummary }} />}</section>;
 }
 function ParticipationItem({ item, candidate, busy, onBusyChange, onCvSaved, onCvConflict, onConfirmationChange }: { item: OrgCandidateParticipation; candidate: OrgCandidateDetail } & CvCallbacks) {
   const publication = item.vacancy.lifecycle.publication;

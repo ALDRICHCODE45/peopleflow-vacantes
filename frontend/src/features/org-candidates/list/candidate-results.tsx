@@ -21,6 +21,7 @@ import type { LanguageCatalog } from "@/features/languages/model";
 import type { OrgCandidate } from "../model";
 import { candidateColumns, CandidateTableContext, CandidateCheckbox, SelectAllCheckbox, type CandidateSelection } from "./candidate-columns";
 import { candidateKey, languageLabels, originLabel, vacancyBadges } from "./candidate-values";
+import { isUnreadable } from "@/components/feedback/unreadable";
 import { downloadCandidateCsv } from "./candidate-csv";
 
 export type OpenCandidate = (candidate: Pick<OrgCandidate, "kind" | "id">) => void;
@@ -43,7 +44,7 @@ function CandidateCard({ item, languages, onOpen, selection }: { item: OrgCandid
    <CardTitle className="min-w-0"><h3 className="flex min-w-0 items-center gap-1.5"><Button type="button" variant="link" className="h-auto min-w-0 max-w-full shrink justify-start whitespace-normal p-0 text-left text-sm font-semibold text-foreground hover:text-primary" aria-label={`Abrir ficha de ${item.full_name}`} onClick={() => onOpen?.({ kind: item.kind, id: item.id })}><span className="break-words">{item.full_name}</span></Button>
     {!!item.corrected_fields.length && <TooltipProvider><Tooltip><TooltipTrigger render={<span className="shrink-0 text-muted-foreground" />} tabIndex={0} aria-label="Datos corregidos por tu empresa"><Check aria-hidden="true" className="size-3.5" /></TooltipTrigger><TooltipContent>Datos corregidos por tu empresa</TooltipContent></Tooltip></TooltipProvider>}</h3></CardTitle>
    {title && <CardDescription className="break-words text-xs">{title}</CardDescription>}
-   <CardDescription className="break-words text-xs">{meta || "Perfil sin completar"}</CardDescription>
+   <CardDescription className="break-words text-xs">{meta || (isUnreadable(item.unreadable, "profile.location", "profile.years_of_experience") ? "Perfil no disponible" : "Perfil sin completar")}</CardDescription>
   </CardHeader>
   <CardContent className="mb-3"><div data-testid="card-tags" className="mt-2.5 flex flex-wrap gap-1.5">
    {spoken[0] && <Badge variant="secondary" className="bg-muted dark:border-border">{spoken[0]}</Badge>}

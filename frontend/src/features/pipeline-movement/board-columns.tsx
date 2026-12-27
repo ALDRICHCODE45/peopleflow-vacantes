@@ -98,7 +98,7 @@ export function BoardColumns({ board, pending, locked, notices, onMove, onDetail
                 <EmptyTitle className="text-xs">Sin coincidencias</EmptyTitle>
                 <EmptyDescription className="text-[11px]">Ningún candidato coincide con los filtros en esta etapa.</EmptyDescription>
               </EmptyHeader>
-            </Empty> : <p className="flex h-24 items-center justify-center rounded-lg border border-dashed border-border text-[11px] text-muted-foreground">Sin candidatos en esta etapa</p>}
+            </Empty> : <p className="flex h-24 items-center justify-center rounded-lg border border-dashed border-border px-3 text-center text-[11px] text-muted-foreground">{stage.count > 0 ? "No pudimos leer los datos de quien está en esta etapa" : "Sin candidatos en esta etapa"}</p>}
           </Column>;
         })}
       </div><ScrollBar orientation="horizontal" />

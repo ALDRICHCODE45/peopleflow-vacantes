@@ -23,14 +23,18 @@ export function applyParticipationToBoard(board: Board, move: Move): Board {
   // A write can only update a known item; never invent missing snapshot data.
   if (!previous) return board;
   const item: Participation = { ...updated, profile: previous.profile, screening_answers: previous.screening_answers, expected_salary: previous.expected_salary };
+  const unreadable = [...new Set([...(previous.unreadable ?? []).filter(field => field !== "corrected_fields"), ...(updated.unreadable ?? [])])];
+  if (unreadable.length) item.unreadable = unreadable; else delete item.unreadable;
   const order = new Map([...board.stages, board.exit].map((stage, index) => [stage.id, index]));
   const participations = [...board.participations.filter(previous => previous.id !== item.id), item].sort((a, b) =>
     (order.get(a.stage_id) ?? Infinity) - (order.get(b.stage_id) ?? Infinity)
     || Date.parse(b.moved_at) - Date.parse(a.moved_at) || a.id.localeCompare(b.id));
-  const counts = new Map<string, number>();
-  for (const participation of participations) counts.set(participation.stage_id, (counts.get(participation.stage_id) ?? 0) + 1);
   // Fulfillment is immutable. An older overlapping response cannot undo it.
   // Derived keys (can_start_replacement…) change without bumping the version, so an equal version is current.
   const lifecycle = returned && BigInt(returned.version) >= BigInt(board.lifecycle.version) ? returned : board.lifecycle;
-  return { ...board, lifecycle, participations, coverage, delivery: board.delivery.state === "fulfilled" ? board.delivery : delivery, stages: board.stages.map(stage => ({ ...stage, count: counts.get(stage.id) ?? 0 })), exit: { ...board.exit, count: counts.get(board.exit.id) ?? 0 } };
+  // A column may also hold somebody who could not be read, and is only in the server's count: then only what this move changes.
+  const countOf = ({ id, count }: { id: string; count: number }) => board.unreadable_items
+    ? count + Number(item.stage_id === id) - Number(previous.stage_id === id)
+    : participations.filter(entry => entry.stage_id === id).length;
+  return { ...board, lifecycle, participations, coverage, delivery: board.delivery.state === "fulfilled" ? board.delivery : delivery, stages: board.stages.map(stage => ({ ...stage, count: countOf(stage) })), exit: { ...board.exit, count: countOf(board.exit) } };
 }

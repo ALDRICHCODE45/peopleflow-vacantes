@@ -1,6 +1,6 @@
 import "server-only";
 import { requestJson } from "@/lib/api/server";
-import { orgCandidateDetailSchema, orgCandidateIdentitySchema, type OrgCandidateIdentity } from "../detail/detail-model";
+import { DETAIL_READABLE, orgCandidateDetailSchema, orgCandidateIdentitySchema, type OrgCandidateIdentity } from "../detail/detail-model";
 import { etagSchema } from "@/features/pipeline-movement/model";
 import { candidateEditBodySchema, candidateEditDetailFieldsSchema, editErrorEnvelopeSchema, type CandidateEditBody } from "./edit-model";
 
@@ -13,7 +13,7 @@ export async function patchOrgCandidate(token: string, candidate: OrgCandidateId
  const { serverEnv } = await import("@/lib/env/server");
  const { kind, id } = identity.data;
  return requestJson(new URL(`/v2/me/company/candidates/${kind}/${id}`, serverEnv.apiBaseUrl).toString(), {
-  unknownKeys: "ignore",
+  unknownKeys: "ignore", readable: DETAIL_READABLE,
   method: "PATCH", headers: { authorization: `Bearer ${token.trim()}`, "If-Match": tag.data }, body: patch.data,
   redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
   decoder: value => {

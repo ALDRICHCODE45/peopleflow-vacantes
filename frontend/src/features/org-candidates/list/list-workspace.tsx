@@ -5,6 +5,7 @@ import { LayoutGrid, List, Lock, Search, SearchX, Users } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { SectionEmpty, StateCard } from "@/components/feedback/state-card";
 import { ActionStatus } from "@/components/feedback/action-status";
+import { UnreadableNotice } from "@/components/feedback/unreadable";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -71,7 +72,8 @@ export function OrgCandidatesWorkspace({ onOpenCandidate, updatedCandidate }: { 
   : failure?.reason === "forbidden" ? "Necesitas ser miembro de esta organización para consultar sus candidatos."
   : filterError ? "No pudimos aplicar los filtros. Limpia los filtros para volver a consultar la lista."
   : "No pudimos consultar los candidatos. Puedes volver a intentarlo.";
- const fallback = initial ? <CandidateResultsSkeleton view={resultView} /> : !page?.items.length ? <div className="px-(--card-spacing)">
+ // An empty state would say that nobody is there: the notice says that somebody is and could not be read.
+ const fallback = initial ? <CandidateResultsSkeleton view={resultView} /> : !failure && page && !page.items.length && page.unreadable_items ? <></> : !page?.items.length ? <div className="px-(--card-spacing)">
   {failure ? <StateCard icon={Users} tone={failure.reason === "forbidden" ? "forbidden" : "error"} title={filterError ? "No pudimos aplicar los filtros" : "No pudimos cargar los candidatos"} description={errorDescription} primaryAction={{ label: filterError ? "Limpiar filtros" : "Reintentar", onClick: filterError ? clear : retry }} />
    : page ? filtered ? <SectionEmpty icon={SearchX} tone="empty" title="Sin resultados" description={state.filters.q?.trim() ? `No hay candidatos que coincidan con «${state.filters.q.trim()}». Limpia los filtros para volver a ver tu base de talento.` : "No hay candidatos que coincidan con estos filtros. Limpia los filtros para volver a ver tu base de talento."} primaryAction={{ label: "Limpiar filtros", onClick: clear }} /> : <StateCard icon={Users} tone="empty" title="Todavía no hay candidatos" description="Tu base reúne a los candidatos de tu organización. Para agregar al primero, abre el tablero de una vacante." primaryAction={{ label: "Ir a mis vacantes", href: "/empresa/vacantes" }} /> : null}
  </div> : undefined;
@@ -101,6 +103,7 @@ export function OrgCandidatesWorkspace({ onOpenCandidate, updatedCandidate }: { 
      {languages.status === "error" && <div className="flex flex-wrap items-center gap-2 px-(--card-spacing)"><p className="text-xs text-muted-foreground">No pudimos cargar el catálogo de idiomas.</p><Button type="button" variant="link" className="min-h-10" onClick={languages.retry}>Reintentar idiomas</Button></div>}
      {notice && <div className="px-(--card-spacing)"><ActionStatus id="org-candidates-notice" tone="info" text={notice} /></div>}
      {failure && !!page?.items.length && <div className="px-(--card-spacing)"><StateCard icon={Users} tone="error" title="No pudimos cargar los candidatos" description={errorDescription} primaryAction={{ label: filterError ? "Limpiar filtros" : "Reintentar", onClick: filterError ? clear : retry }} /></div>}
+     {!!page?.unreadable_items && <div className="px-(--card-spacing)"><UnreadableNotice id="org-candidates-unreadable" count={page.unreadable_items} list="talent" /></div>}
      <CandidateResults items={page?.items ?? []} view={resultView} languages={languages.data?.items ?? []} onOpen={onOpenCandidate} selectionKey={JSON.stringify([search, serializeFilters(state.filters).toString()])} fallback={fallback} toolbar={controls => tableToolbar ? createPortal(controls, tableToolbar) : null} />
     </div>
    </CardContent>

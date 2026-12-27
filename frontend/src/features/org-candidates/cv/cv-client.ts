@@ -1,7 +1,7 @@
 import { readAnswer } from "@/lib/api/unknown-keys";
 import "server-only";
 import { boundedJson } from "@/features/candidate-cvs/bounded-body";
-import { orgCandidateDetailSchema, type OrgCandidateIdentity } from "../detail/detail-model";
+import { DETAIL_READABLE, orgCandidateDetailSchema, type OrgCandidateIdentity } from "../detail/detail-model";
 import { cvFailure, validateCvUpload, type CvResult } from "./cv-model";
 
 /** Multipart adapter: same authority, redirect, timeout and cache guards as intake's file client. */
@@ -25,7 +25,7 @@ export async function uploadOrgCandidateCv(token: string, candidate: OrgCandidat
   try { value = await boundedJson(response, response.status === 200 ? 1_048_576 : 8192, abort); }
   catch { return cvFailure(response.ok ? 502 : response.status); }
   if (response.status !== 200) return cvFailure(response.status, value);
-  const parsed = readAnswer(orgCandidateDetailSchema, value, "ignore", "/v2/me/company/candidates/cv");
+  const parsed = readAnswer(orgCandidateDetailSchema, value, "ignore", "/v2/me/company/candidates/cv", DETAIL_READABLE);
   const header = response.headers.get("etag");
   if (!parsed.success || parsed.data.kind !== candidate.kind || parsed.data.id.toLowerCase() !== candidate.id.toLowerCase() || !parsed.data.participations.some(item => item.id.toLowerCase() === participationId.toLowerCase()) || (header && header !== parsed.data.etag)) return cvFailure(502, { code: "unrecognized_response" });
   return { ok: true, data: parsed.data };

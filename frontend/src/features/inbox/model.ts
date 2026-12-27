@@ -33,6 +33,7 @@ export const inboxSchema = z.object({
   types: z.object({ question: count, decide: count, delivery: count, stalled: count }),
   clients: z.array(z.object({ id, kind: z.enum(["client", "internal_area"]), name: z.string(), count })),
   items: z.array(inboxItemSchema), next_cursor: z.string().nullable(),
+  unreadable_items: z.number().int().positive().optional(),
 });
 export type Inbox = z.infer<typeof inboxSchema>;
 export const countSchema = z.object({ todo: count });

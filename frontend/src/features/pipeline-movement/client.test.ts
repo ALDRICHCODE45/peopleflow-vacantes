@@ -40,15 +40,18 @@ it("rejects disagreeing response ETags rather than confirming an uncertain move"
 it.each([
   { ...board, stages: [{ ...board.stages[0], kind: "discarded" }] },
   { ...board, exit: { ...board.exit, kind: "custom" } }, { ...board, coverage: { ...board.coverage, covered: -1 } },
-  ...[{ ...item, source: "recruiter" }, { ...item, etag: 'W/"weak"' }, { ...item, version: "01" }].map(value => ({ ...board, participations: [value] })),
 ])("rejects a malformed board contract %#", async data => {
   respond(data); expect(await getBoard(input)).toMatchObject({ ok: false, error: { kind: "invalid_response", retryable: false } });
+});
+it.each([{ source: "recruiter" }, { etag: 'W/"weak"' }, { version: "01" }, { discard: { reason: "new" } }, { candidate: { ...item.candidate, full_name: "" } }])("never guesses who somebody is or where they stand: they are counted %#", async odd => {
+  respond({ ...board, participations: [{ ...item, ...odd }] });
+  expect(await getBoard(input)).toEqual({ ok: true, data: { ...board, participations: [], unreadable_items: 1 } });
 });
 it.each([
   { ...detail, screening: [{ ...detail.screening[0], type: "unknown" }] },
   { ...detail, screening: [{ ...detail.screening[0], answer: { option_id: id(22), label: "Sí" } }] },
-])("rejects mismatched screening answers %#", async data => {
-  respond(data); expect(await getParticipation({ ...input, participationId: item.id })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+])("never shows an answer that does not match its question, and says so %#", async data => {
+  respond(data); expect(await getParticipation({ ...input, participationId: item.id })).toEqual({ ok: true, data: { ...detail, screening: [], unreadable: ["screening"] } });
 });
 it("opens the board and the sheet without the keys it does not know, and they never reach the page", async () => {
   respond({ ...board, extra: true, participations: [{ ...item, candidate: { ...item.candidate, email: "private" } }] });
@@ -73,4 +76,21 @@ it("guards ids and exact move body before transport", async () => {
   expect(await getHistory({ ...input, participationId: "bad" })).toMatchObject({ ok: false });
   expect(await moveParticipation({ ...input, participationId: item.id, etag: item.etag, body: { to_stage_id: id(2), version: "1" } })).toMatchObject({ ok: false });
   expect(fetch).not.toHaveBeenCalled();
+});
+it("reads a board with an unreadable profile field without losing the person (S6.3)", async () => {
+  respond({ ...board, participations: [{ ...item, profile: { ...item.profile, seniority: "wizard" } }] });
+  const result = await getBoard(input);
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  expect(result.data.participations).toHaveLength(1);
+  expect(result.data.participations[0].profile.seniority).toBeNull();
+  expect(result.data.participations[0].unreadable).toEqual(["profile.seniority"]);
+});
+it("reads a move response with an unreadable corrected_fields value", async () => {
+  respond({ ...moved, corrected_fields: ["full_name", "future_field"] }, 200, { etag: moved.etag });
+  const result = await moveParticipation({ ...input, participationId: item.id, etag: item.etag, body: { to_stage_id: id(2) } });
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  expect(result.data.corrected_fields).toEqual([]);
+  expect(result.data.unreadable).toContain("corrected_fields");
 });
