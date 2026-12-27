@@ -163,6 +163,16 @@ func toSentinels(markup string) string {
 	return b.String()
 }
 
+// unmarked keeps what a person typed from opening or closing a mark of ours: a title like «¡Urgente!!» is only text.
+func unmarked(text string) string {
+	for _, mark := range []string{"**", "!!"} {
+		for strings.Contains(text, mark) {
+			text = strings.ReplaceAll(text, mark, mark[:1])
+		}
+	}
+	return text
+}
+
 var stripSentinels = strings.NewReplacer(sentinelStrong, "", sentinelUrgency, "", sentinelEnd, "")
 
 // richBody escapes the body (rendered with sentinels) and turns the

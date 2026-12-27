@@ -34,6 +34,8 @@ type Message struct {
 	DeliveryID string
 	Type       string
 	Template   string
+	// Calendar is the invitation of an interview; nil in every other email.
+	Calendar *Calendar
 }
 
 // Mailer sends one Message and returns the provider message id. A
