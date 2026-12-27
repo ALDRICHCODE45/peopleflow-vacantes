@@ -425,6 +425,7 @@ func (c *draftFlowCompany) cleanup() {
 		`DELETE FROM client_access_links WHERE contact_id IN (SELECT id FROM client_contacts WHERE company_id = $1)`,
 		`DELETE FROM client_submission_messages WHERE company_id = $1`,
 		`DELETE FROM client_submissions WHERE company_id = $1`,
+		`DELETE FROM inbox_snoozes WHERE company_id = $1`,
 		`DELETE FROM interview_emails WHERE interview_id IN (SELECT id FROM interviews WHERE company_id = $1)`,
 		`DELETE FROM interview_links WHERE guest_id IN (SELECT id FROM interview_guests WHERE interview_id IN (SELECT id FROM interviews WHERE company_id = $1))`,
 		`DELETE FROM interview_guests WHERE interview_id IN (SELECT id FROM interviews WHERE company_id = $1)`,

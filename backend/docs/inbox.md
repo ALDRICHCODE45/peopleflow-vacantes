@@ -12,11 +12,15 @@ or a number of it. There is no table of tasks to keep in step with the facts.
 | Vacancies the person can open, unfinished | `infrastructure/postgres/store.go` `vacancies` |
 | Latest submission of each active candidate, with its last message, contacts and outcome | `sent` |
 | Active candidates that no client has, a week or more in their stage | `idle` |
+| Interviews that may ask for something (`interviews-v1.md` §6) | `meetings` |
 | What was solved in 14 days (only for the view `done`) | `done` |
 | What it asks for, groups, order, postponed, counts, pages | `application/inbox.go`, without a database |
 
 Whose it is (C1) is decided in SQL (`senderSQL`, `followsSQL`), with the rule of the notices. Business days are decided in Go, because the
 holidays live in `businesscalendar`.
+
+`interview_next` («Recordármelo antes») is the only matter that is not a fact: it exists because of its row in `inbox_snoozes`, which therefore
+outlives its date (60 days) and is not deleted when it is brought back.
 
 ## Days in the stage
 

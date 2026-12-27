@@ -442,6 +442,7 @@ type Querier interface {
 	// are not fallen. Ordered by departure, then hire.
 	ListFallenCreditDetails(ctx context.Context, arg ListFallenCreditDetailsParams) ([]ListFallenCreditDetailsRow, error)
 	// What a person postponed in their inbox (recruiter-inbox-v1 C7, C8).
+	// What to do after an interview exists only because somebody asked to be told, so its date is kept once it passes.
 	ListInboxSnoozes(ctx context.Context, arg ListInboxSnoozesParams) ([]ListInboxSnoozesRow, error)
 	// Group sample (§Grouping): per group, the newest distinct participations
 	// (at most sample_limit) of the caller's member-scope rows.

@@ -319,3 +319,108 @@ func TestPage_Search(t *testing.T) {
 		}
 	}
 }
+
+func meeting(starts time.Time, change func(*Meeting)) Meeting {
+	confirmed := func(name, kind string) InterviewGuest {
+		return InterviewGuest{Name: name, Kind: kind, Response: "confirmed", RespondedAt: ptr(ago(5 * day))}
+	}
+	out := Meeting{Person: person("Ana", ago(time.Hour)), Interview: Interview{ID: uuid.New(), StartsAt: starts, Minutes: 45, Mode: "video", Place: ptr("https://meet.example/a"), Guests: []InterviewGuest{confirmed("Ana", "candidate"), confirmed("Laura", "contact")}}, Created: ago(6 * day)}
+	if change != nil {
+		change(&out)
+	}
+	return out
+}
+
+// One interview asks for one thing at a time, and stops when the fact happens (interviews-v1 §6).
+func TestInterviews_WhatTheyAskFor(t *testing.T) {
+	pending := func(m *Meeting) { m.Guests[1].Response, m.Guests[1].RespondedAt = "pending", nil }
+	declined := func(m *Meeting) { m.Guests[0].Response, m.Guests[0].RespondedAt = "declined", ptr(ago(time.Hour)) }
+	noLink := func(m *Meeting) { m.Place = nil }
+	all := func(changes ...func(*Meeting)) func(*Meeting) {
+		return func(m *Meeting) {
+			for _, change := range changes {
+				change(m)
+			}
+		}
+	}
+	said := func(outcome string) func(*Meeting) {
+		return func(m *Meeting) { m.Outcome, m.OutcomeAt = outcome, ptr(ago(time.Minute)) }
+	}
+	for name, test := range map[string]struct {
+		starts time.Time
+		change func(*Meeting)
+		want   string
+	}{
+		"everybody comes":                      {now.Add(time.Hour), nil, ""},
+		"it is going on":                       {ago(10 * time.Minute), nil, ""},
+		"it just ended":                        {ago(45 * time.Minute), nil, "todo: interview_how"},
+		"it ended and they were moved":         {ago(2 * time.Hour), func(m *Meeting) { m.Settled = true }, ""},
+		"it ended and they were discarded":     {ago(2 * time.Hour), func(m *Meeting) { m.Discarded = true }, ""},
+		"it ended without everybody answering": {ago(2 * time.Hour), pending, "todo: interview_how"},
+		"nobody came":                          {ago(2 * time.Hour), said("no_show"), ""},
+		"it took place, and nobody asked more": {ago(2 * time.Hour), said("took_place"), ""},
+		"somebody cannot, days before":         {now.Add(5 * day), declined, "todo: interview_declined"},
+		"somebody cannot goes before the rest": {now.Add(time.Hour), all(declined, noLink), "todo: interview_declined"},
+		"without an answer, in two days":       {now.Add(2 * day), pending, ""},
+		"without an answer, a day before":      {now.Add(day), pending, "todo: interview_unconfirmed"},
+		"without a link, in two days":          {now.Add(2 * day), noLink, ""},
+		"without a link, which goes first":     {now.Add(time.Hour), all(noLink, pending), "todo: interview_no_link"},
+		"in person nobody needs a link":        {now.Add(time.Hour), all(noLink, func(m *Meeting) { m.Mode = "in_person" }), ""},
+		"without an answer, and it started":    {ago(time.Minute), pending, ""},
+		"the candidate left and it goes on":    {now.Add(5 * day), func(m *Meeting) { m.Discarded = true }, "todo: interview_left"},
+		"it is somebody else's":                {now.Add(5 * day), all(declined, func(m *Meeting) { m.Mine = false }), ""},
+	} {
+		w := world(nil)
+		w.Meetings = []Meeting{meeting(test.starts, test.change)}
+		if got := summary(w); got != test.want {
+			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
+	}
+	w := world(nil)
+	w.Meetings = []Meeting{meeting(now.Add(3*time.Hour), all(pending, func(m *Meeting) { m.Created = ago(time.Hour) }))}
+	if item := w.Items()[ViewTodo][0]; !item.At.Equal(ago(time.Hour)) || item.Interview == nil || item.Interview.ID != w.Meetings[0].ID || typeOf(item.Kind) != TypeInterview {
+		t.Errorf("%+v", item)
+	}
+}
+
+// Somebody with an interview pending is not stalled; what follows it can be asked for, and only then it comes.
+func TestInterviews_AndWhatFollows(t *testing.T) {
+	who := person("Ana", ago(20*day))
+	w := world(nil, who)
+	with := func(change func(*Meeting)) *World {
+		w.Meetings = []Meeting{meeting(now.Add(5*day), func(m *Meeting) { m.Person = who; change(m) })}
+		return w
+	}
+	if got := summary(with(func(*Meeting) {})); got != "" {
+		t.Errorf("with an interview to come: %q", got)
+	}
+	took := func(m *Meeting) {
+		m.StartsAt, m.Outcome, m.OutcomeAt = ago(3*time.Hour), "took_place", ptr(ago(time.Hour))
+	}
+	if got := summary(with(took)); got != "todo: stalled" {
+		t.Errorf("nobody asked to be told: %q", got)
+	}
+	w.Idle = nil
+	id := KindInterviewNext + ":" + w.Meetings[0].ID.String()
+	if item, err := w.Find(id); err != nil || !item.At.Equal(ago(time.Hour)) {
+		t.Fatalf("it can be postponed: %+v %v", item, err)
+	}
+	for until, want := range map[time.Time]string{now.Add(day): "snoozed: interview_next", ago(time.Minute): "todo: interview_next"} {
+		w.Snoozes = map[string]Snooze{id: {FactAt: ago(time.Hour), Until: until}}
+		if got := summary(w); got != want {
+			t.Errorf("until %s: %q, want %q", until, got, want)
+		}
+	}
+	w.Meetings[0].Settled = true
+	if got := summary(w); got != "" {
+		t.Errorf("somebody moved them: %q", got)
+	}
+	q, err := NewQuery(Asked{Limit: DefaultLimit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := w.Page(q)
+	if len(page.Clients) != 0 {
+		t.Errorf("%+v", page.Clients)
+	}
+}
