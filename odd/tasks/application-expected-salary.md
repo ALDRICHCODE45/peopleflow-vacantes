@@ -32,6 +32,7 @@ Nothing is published until the user has seen it in the local demo.
 - `process_participations`: `expected_salary_amount INTEGER`, `expected_salary_currency`, `expected_salary_period`, `expected_salary_basis` TEXT; all null or none,
   with CHECKs on range and values. `candidate_profiles.expected_salary_basis TEXT NULL` CHECK in (`gross`,`net`). Migration 00085.
 - Board (`participations[]`) and participation detail: `expected_salary: {amount,currency,period,basis} | null`, outside `profile`. Null for manual candidates.
+  The answer to a move does not carry it, like `profile`: the page keeps the one it had.
 - `GET/PUT /v2/…` profile of the candidate: `expected_salary_basis: "gross"|"net"|null`, same conventions as `expected_salary_period`.
 
 ## Tasks

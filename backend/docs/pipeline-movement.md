@@ -60,7 +60,7 @@ An item is exactly:
 }
 ```
 
-`expected_salary` is always present: what the candidate chose to say when applying, frozen; null when they did not or when the company added them. It is not part of `profile`, so the talent base never has it.
+`expected_salary` is in the board list and the detail: what the candidate chose to say when applying, frozen; null when they did not or when the company added them. The answer to a move, discard, recover or substate change does not carry it, like `profile`. It is not part of `profile`, so the talent base never has it.
 
 `carried_from_participation_id` (replacement follow-ups S1) is always present: the source
 participation id (UUID string) of a row carried into a replacement

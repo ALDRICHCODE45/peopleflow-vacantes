@@ -26,7 +26,6 @@ import { id, key, screening, submitted } from "./test-fixtures";
 const user = () => userEvent.setup();
 const job = { ...vacancyDetail, id };
 const signedInAs = (userId: string) => vi.mocked(loadMeAction).mockResolvedValue({ ok: true, data: { role: "candidate", user: { id: userId, full_name: "Ana Pérez", email: "ana@example.test" } } });
-const RESTORED = "Recuperamos el avance de tu postulación. Revísalo antes de enviar.";
 beforeEach(() => {
   window.sessionStorage.clear();
   vi.stubGlobal("PointerEvent", MouseEvent);
