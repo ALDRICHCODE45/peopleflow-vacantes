@@ -1,13 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
 import { cn } from "cn";
-import { ArrowRight, Check, Clock3, Hourglass, Inbox as InboxIcon, MailWarning, MessageSquare, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Clock3, Hourglass, Inbox as InboxIcon, MailWarning, MessageSquare, type LucideIcon } from "lucide-react";
 import { initials } from "@/features/client-portal/model";
 import { TYPE_LABEL, VIEW_LABEL } from "../copy";
 import { TYPES, VIEWS, type Inbox, type ItemType, type View } from "../model";
 
 export const VIEW_ICON: Readonly<Record<View, LucideIcon>> = { todo: InboxIcon, waiting: Hourglass, snoozed: Clock3, done: Check };
-const TYPE_ICON: Readonly<Record<ItemType, LucideIcon>> = { question: MessageSquare, decide: ArrowRight, delivery: MailWarning, stalled: Clock3 };
+const TYPE_ICON: Readonly<Record<ItemType, LucideIcon>> = { question: MessageSquare, decide: ArrowRight, delivery: MailWarning, stalled: Clock3, interview: CalendarDays };
 const number = new Intl.NumberFormat("es-MX");
 
 function Entry({ icon, label, count, current, onClick }: { icon: ReactNode; label: string; count?: number; current: boolean; onClick: () => void }) {

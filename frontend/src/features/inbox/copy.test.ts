@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { dateOf, detailOf, moments, soon, titleOf } from "./copy";
+import { describe, expect, it, vi } from "vitest";
+import { dateOf, detailOf, moments, rowOf, soon, titleOf } from "./copy";
 import { inboxItemSchema } from "./model";
-import { candidate, inboxItem } from "./testing";
+import { candidate, inboxItem, interviewItem, invited } from "./testing";
 
 const zone = "America/Mexico_City";
 const now = new Date("2027-01-04T18:00:00Z");
@@ -55,4 +55,28 @@ it("takes only ids that fit in the address as they are", () => {
   const id = inboxItemSchema.shape.id;
   for (const good of [`question:${laura.contact_id}`, `stalled:${laura.contact_id}:${roberto.contact_id}`, `to_move:${laura.contact_id}`]) expect(id.safeParse(good).success).toBe(true);
   for (const bad of ["", "question:", "question:../x", "question:1/snooze", `question:${laura.contact_id}?x`]) expect(id.safeParse(bad).success).toBe(false);
+});
+
+it.each([
+  ["interview_how", {}, "¿Cómo fue la entrevista de Paola?", "¿Cómo fue su entrevista?", "Fue hoy a las 10:30, con Laura."],
+  ["interview_declined", { guests: [invited("Paola Garza Ruiz", "candidate", "declined", { note: "Viajo." })] }, "Paola no puede hoy", "No puede hoy a las 10:30", "«Viajo.»"],
+  ["interview_declined", { guests: [invited("Paola Garza Ruiz", "candidate"), invited("Laura Méndez", "contact", "declined")] }, "Laura no puede ir a la entrevista de Paola", "Laura no puede hoy a las 10:30", "Es hoy a las 10:30, con Laura."],
+  ["interview_unconfirmed", { starts_at: "2027-01-08T16:30:00Z", guests: [invited("Paola Garza Ruiz", "candidate", "pending"), invited("Daniela Ríos", "member", "pending", { me: true })] }, "Paola no ha confirmado su entrevista", "No ha confirmado su entrevista", "Es mañana a las 10:30."],
+  ["interview_unconfirmed", { starts_at: "2027-01-08T16:30:00Z", guests: [invited("Paola Garza Ruiz", "candidate", "pending"), invited("Laura Méndez", "contact", "pending")] }, "Faltan 2 por confirmar la entrevista de Paola", "Faltan 2 por confirmar", "Es mañana a las 10:30."],
+  ["interview_no_link", { starts_at: "2027-01-08T16:30:00Z" }, "Falta el enlace de la entrevista de Paola", "Falta el enlace de su entrevista", "Es mañana a las 10:30, con Laura."],
+  ["interview_left", { starts_at: "2027-01-12T16:30:00Z", guests: [invited("Paola Garza Ruiz", "candidate")] }, "Paola ya no sigue, y su entrevista sigue en pie", "Ya no sigue, y su entrevista sigue en pie", "Es el martes 12 a las 10:30, contigo."],
+  ["interview_next", { starts_at: "2027-01-06T16:30:00Z" }, "¿Qué sigue con Paola?", "Decide qué sigue", "Su entrevista fue ayer a las 10:30."],
+] as const)("says what an interview asks for: %s", (kind, over, title, subject, words) => {
+  vi.useFakeTimers({ now: new Date("2027-01-07T19:00:00Z") });
+  try {
+    const item = interviewItem(kind, over as never);
+    expect(titleOf(item)).toBe(title);
+    expect(rowOf(item)).toEqual({ who: "Paola Garza Ruiz", subject, words });
+  } finally { vi.useRealTimers(); }
+});
+
+it("tells in «Hechos» how each interview went", () => {
+  const item = (result: "took_place" | "no_show" | "to_reschedule") => rowOf(interviewItem("interview_how", {}, { done: { at: "2027-01-07T18:00:00Z", by_name: "Daniela Ríos", result } }));
+  expect([item("took_place"), item("no_show"), item("to_reschedule")].map(row => row.subject)).toEqual(["Su entrevista se hizo", "Alguien no llegó a su entrevista", "Su entrevista se cambió de fecha"]);
+  expect(item("took_place").words).toContain("Lo anotó Daniela.");
 });

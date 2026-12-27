@@ -1,7 +1,7 @@
 import "server-only";
 import { call, invalid, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
-import { countSchema, inboxItemSchema, inboxSchema, MAX_SEARCH, TYPES, VIEWS, type Asked, type Inbox } from "./model";
+import { countSchema, inboxItemSchema, inboxSchema, MAX_SEARCH, TYPES, VIEWS, type Asked, type Inbox, type InboxCount } from "./model";
 
 export const getInbox = async (token: string, { view, type, client, search, cursor }: Asked): Promise<Result<Inbox>> => {
   if (!VIEWS.includes(view) || (type && !TYPES.includes(type))) return invalid;
@@ -9,7 +9,7 @@ export const getInbox = async (token: string, { view, type, client, search, curs
   return call(token, `inbox?${query}`, client ? [client] : [], inboxSchema, undefined, { list: "items" });
 };
 
-export const getInboxCount = (token: string): Promise<Result<{ todo: number }>> => call(token, "inbox/count", [], countSchema);
+export const getInboxCount = (token: string): Promise<Result<InboxCount>> => call(token, "inbox/count", [], countSchema);
 
 /** The id is part of the path as it is: its colons need no escaping and the API reads them raw. */
 const path = (item: string) => inboxItemSchema.shape.id.safeParse(item).success ? `inbox/${item}/snooze` : null;

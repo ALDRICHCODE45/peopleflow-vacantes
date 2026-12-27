@@ -9,6 +9,7 @@ import { ActionStatus } from "@/components/feedback/action-status"
 import { notifyActionResult } from "@/components/feedback/notify"
 import { signOutWithAudit } from "@/lib/audit/sign-out"
 import { useInboxCount } from "@/features/inbox/use-inbox-count"
+import { SoonNotice } from "@/features/interviews/ui/soon-notice"
 import { useIdentity } from "@/features/identity/identity-session"
 import { useCompanyMembership } from "@/features/employer-company/use-company-membership"
 import { useCompanyMembershipState } from "@/features/employer-company/company-membership-context"
@@ -275,7 +276,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const identityPending = status === "loading"
   const sessionPending = identityPending || membershipPending
   const showNavigation = (!result?.ok || employer) && !sessionPending && !(isInvitationRoute(pathname) && !stakeholder)
-  const pending = useInboxCount(Boolean(employer && showNavigation && !stakeholder && membership))
+  const { todo: pending, next: nextInterview } = useInboxCount(Boolean(employer && showNavigation && !stakeholder && membership))
   const account = {
     name: user?.full_name ?? "Mi cuenta",
     email: user?.email ?? "",
@@ -308,6 +309,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }
 
   return (
+    <>
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
         <SidebarMenu>
@@ -391,5 +393,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {logoutFailed && <ActionStatus id={logoutStatusId} tone="error" text="No se cerró la sesión. Intenta nuevamente desde el menú." />}
       </SidebarFooter>
     </Sidebar>
+    <SoonNotice next={nextInterview} />
+    </>
   )
 }

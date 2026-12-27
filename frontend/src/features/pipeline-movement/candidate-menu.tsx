@@ -14,7 +14,7 @@ import { SendMenuItem } from "@/features/client-submissions/ui/board-pieces";
 type Props = {
   /** With the board, the menu offers to send this candidate to the client. */
   board?: Board;
-  item: Participation; targets: Board["stages"]; isBackward?: (stageId: string) => boolean; disabled?: boolean; pending?: boolean; /** Only «Mover a…», as a button: in the sheet, or on the card that is waiting for it. */ full?: boolean | "card"; describedBy?: string;
+  item: Participation; targets: Board["stages"]; isBackward?: (stageId: string) => boolean; disabled?: boolean; pending?: boolean; /** Only «Mover a…», as a button: in the sheet, or on the card that is waiting for it. */ full?: boolean | "card"; /** Something else is the main action. */ secondary?: boolean; describedBy?: string;
   substates?: Board["substates"]; /** Only the substate submenu uses it: with none defined it offers «Configurar subestados…». */ configHref?: string; onSubstate?: (id: string, substateId: string | null) => void;
   onMove: (id: string, stage: string) => void; onDetail: (id: string) => void;
   onDisposition: (id: string, kind: "discard" | "recover") => void;
@@ -31,9 +31,9 @@ function ReplacementItems({ leave, start, disabled }: Pick<Props, "leave" | "sta
     </>}
   </>;
 }
-export function CandidateMenu({ board, item, targets, isBackward, disabled, pending, full, describedBy, onMove, onDetail, onDisposition, substates = [], configHref, onSubstate, finished, leave, start }: Props) {
+export function CandidateMenu({ board, item, targets, isBackward, disabled, pending, full, secondary, describedBy, onMove, onDetail, onDisposition, substates = [], configHref, onSubstate, finished, leave, start }: Props) {
   return <DropdownMenu>
-    <DropdownMenuTrigger render={<Button type="button" variant={full ? "default" : "ghost"} size={full ? "default" : "icon"} className={full === "card" ? "h-9 shrink-0 pointer-coarse:h-11" : full ? "h-10" : "size-10"} disabled={disabled} id={full === "card" ? `candidate-card-move-${item.id}` : full ? `candidate-sheet-move-${item.id}` : `candidate-move-${item.id}`} aria-label={full === "card" ? `Mover a ${item.candidate.full_name}` : full ? "Mover a…" : `Acciones de ${item.candidate.full_name}`} aria-describedby={describedBy} />}>
+    <DropdownMenuTrigger render={<Button type="button" variant={full ? secondary ? "outline" : "default" : "ghost"} size={full ? "default" : "icon"} className={full === "card" ? "h-9 shrink-0 pointer-coarse:h-11" : full ? "h-10" : "size-10"} disabled={disabled} id={full === "card" ? `candidate-card-move-${item.id}` : full ? `candidate-sheet-move-${item.id}` : `candidate-move-${item.id}`} aria-label={full === "card" ? `Mover a ${item.candidate.full_name}` : full ? "Mover a…" : `Acciones de ${item.candidate.full_name}`} aria-describedby={describedBy} />}>
       {pending ? <Spinner aria-label="Guardando cambio…" /> : full === "card" ? "Mover" : full ? <><ArrowRight aria-hidden="true" data-icon="inline-start" />Mover a…</> : <Ellipsis aria-hidden="true" />}
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56" onClick={event => event.stopPropagation()}>

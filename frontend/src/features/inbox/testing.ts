@@ -7,6 +7,13 @@ export const inboxItem = (over: Partial<InboxItem> = {}): InboxItem => ({
   id: `question:${uuid(1)}`, kind: "question", late: false, at: "2027-01-04T16:39:00Z", vacancy: { id: uuid(9), title: "Coordinador de Logística" }, client: { id: uuid(8), kind: "client", name: "Cerro Alto" },
   stage: { id: uuid(7), name: "Entrevista con el cliente" }, candidates: [candidate(1, "Ana Sofía Beltrán Ruiz")], candidates_total: 1,
   contacts: [{ contact_id: uuid(5), full_name: "Laura Méndez", opened_at: null, undelivered: false }], contact_name: "Laura Méndez", text: "¿Puede viajar a Saltillo?", reason_code: null,
-  sent_at: "2027-01-04T15:00:00Z", due_at: null, reminders_sent: 0, snoozed_until: null, done: null, ...over,
+  sent_at: "2027-01-04T15:00:00Z", due_at: null, reminders_sent: 0, snoozed_until: null, done: null, interview: null, ...over,
 });
-export const inboxOf = (items: InboxItem[], over: Partial<Inbox> = {}): Inbox => ({ counts: { todo: items.length, waiting: 0, snoozed: 0 }, types: { question: items.length, decide: 0, delivery: 0, stalled: 0 }, clients: [], items, next_cursor: null, ...over });
+type Guest = NonNullable<InboxItem["interview"]>["guests"][number];
+export const invited = (name: string, kind: string, response: Guest["response"] = "confirmed", over: Partial<Guest> = {}): Guest => ({ name, kind, response, responded_at: response === "pending" ? null : "2027-01-04T15:40:00Z", note: null, me: false, ...over });
+/** Thursday 7 January 2027, 10:30 in central Mexico, with Laura. */
+export const interviewItem = (kind: InboxItem["kind"], over: Partial<NonNullable<InboxItem["interview"]>> = {}, rest: Partial<InboxItem> = {}): InboxItem => inboxItem({
+  id: `${kind}:${uuid(4)}`, kind, contacts: [], contact_name: null, text: null, sent_at: null, candidates: [{ ...candidate(1, "Paola Garza Ruiz"), submission_id: null }],
+  interview: { id: uuid(4), starts_at: "2027-01-07T16:30:00Z", duration_minutes: 45, mode: "video", place: "https://meet.example/paola", guests: [invited("Paola Garza Ruiz", "candidate"), invited("Laura Méndez", "contact")], ...over }, ...rest,
+});
+export const inboxOf = (items: InboxItem[], over: Partial<Inbox> = {}): Inbox => ({ counts: { todo: items.length, waiting: 0, snoozed: 0 }, types: { question: items.length, decide: 0, delivery: 0, stalled: 0, interview: 0 }, clients: [], items, next_cursor: null, ...over });
