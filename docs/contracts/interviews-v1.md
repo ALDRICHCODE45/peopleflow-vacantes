@@ -129,16 +129,24 @@ Whoever scheduled and then left the agency signs no more: «Tu reclutador», wit
 
 ## 6. Inbox and notice
 
-New type `interview` («Entrevistas»), four kinds; each closes itself when the fact happens, and `Posponer` works as in the rest:
+New type `interview` («Entrevistas»), id `{kind}:{interview id}`. An interview asks for one thing at a time, the first that applies; each closes itself when the fact happens, and `Posponer` works as in the rest:
 
 | Kind | Appears | Closes |
 | --- | --- | --- |
-| `interview_how` | when it ends, without an outcome | any outcome |
+| `interview_how` | when it ends, without an outcome | any outcome, or somebody moved, discarded or interviewed them again after it |
+| `interview_left` | the candidate is out of the process and it is still to come (E13) | cancelled, or it ends |
 | `interview_declined` | somebody said «No puedo» | changed or cancelled |
-| `interview_unconfirmed` | 24 h before, somebody without an answer | they answer, or it starts |
 | `interview_no_link` | 24 h before, a video call without a link | the link is written, or it starts |
+| `interview_unconfirmed` | 24 h before, somebody without an answer | they answer, or it starts |
+| `interview_next` | only for whoever asked for it («Recordármelo antes», S5.2), on the day they chose | somebody moved, discarded or interviewed them again |
 
-`GET inbox/count` gains `next_interview: {id, vacancy_id, candidate_name, starts_at, mode, place}|null`: the next one that starts within 15 minutes. The app shows the notice at ten.
+- Whose it is: E14. `at` is when it ended, when they declined, 24 h before it (or when it was scheduled, if later), or the day chosen.
+- The item brings `interview: {id, starts_at, duration_minutes, mode, place, guests: [{name, kind, response, responded_at, note, me}]}`; null in every other type. `types` gains `interview`. `q=` also finds who comes.
+- `interview_next` is born by postponing it: `PUT inbox/interview_next:{interview id}/snooze` once the outcome is `took_place`. Bringing it back shows it now.
+- Whoever has an interview to come, or one that nobody has said how it went, is not `stalled`.
+- «Hechos» shows the answered ones for 14 days: kind `interview_how`, `done.result` = the outcome.
+
+`GET inbox/count` gains `next_interview: {id, vacancy_id, candidate_name, starts_at, mode, place}|null`: the next one that starts within 15 minutes, that belongs to them or where they are invited and have not said no, also when they cannot open the vacancy. The app shows the notice at ten.
 The pages ignore a key and count a kind that they do not know (`odd/tasks/tolerant-reads.md`), so the API may go first.
 
 ## 7. Slices

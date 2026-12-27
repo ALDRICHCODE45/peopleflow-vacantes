@@ -20,7 +20,7 @@ const maxBody = 1 << 10
 
 type Store interface {
 	Page(ctx context.Context, company, user uuid.UUID, now time.Time, q app.Query) (app.Page, error)
-	Count(ctx context.Context, company, user uuid.UUID, now time.Time) (int, error)
+	Count(ctx context.Context, company, user uuid.UUID, now time.Time) (int, *app.Next, error)
 	Snooze(ctx context.Context, company, user uuid.UUID, item string, now, until time.Time) error
 	BringBack(ctx context.Context, company, user uuid.UUID, item string) error
 }
@@ -99,11 +99,11 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request, company, user uui
 }
 
 func (h *Handler) count(w http.ResponseWriter, r *http.Request, company, user uuid.UUID) error {
-	todo, err := h.store.Count(r.Context(), company, user, h.now())
+	todo, next, err := h.store.Count(r.Context(), company, user, h.now())
 	if err != nil {
 		return err
 	}
-	httpjson.WriteJSON(w, http.StatusOK, map[string]int{"todo": todo})
+	httpjson.WriteJSON(w, http.StatusOK, map[string]any{"todo": todo, "next_interview": next})
 	return nil
 }
 

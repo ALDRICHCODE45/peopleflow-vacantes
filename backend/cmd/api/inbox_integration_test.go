@@ -40,7 +40,7 @@ type inboxEntry struct {
 	}
 }
 
-type inboxTypes struct{ Question, Decide, Delivery, Stalled int }
+type inboxTypes struct{ Question, Decide, Delivery, Stalled, Interview int }
 
 type inboxAnswer struct {
 	Counts  struct{ Todo, Waiting, Snoozed int }
@@ -64,7 +64,7 @@ func (w *sendWorld) inbox(t *testing.T, who draftFlowActor, query string) (out i
 		t.Fatal(err)
 	}
 	c := w.h.do(t, "GET", "/v2/me/company/inbox/count", "", who.token, nil)
-	if !strings.Contains(query, "client_id") && strings.TrimSpace(string(c.body)) != fmt.Sprintf(`{"todo":%d}`, out.Counts.Todo) {
+	if !strings.Contains(query, "client_id") && !strings.Contains(string(c.body), fmt.Sprintf(`"todo":%d}`, out.Counts.Todo)) {
 		t.Errorf("the menu says %s and the page %d", c.body, out.Counts.Todo)
 	}
 	return out
