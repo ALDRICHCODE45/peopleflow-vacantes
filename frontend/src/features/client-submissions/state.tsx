@@ -62,12 +62,12 @@ function useSubmissionsState(vacancyId: string) {
     if (result.ok) {
       adopt(result.data);
       setMoves(value => value + 1);
-      return notifyActionResult({ key: "client-undo", type: "success", title: `${name} regresó`, description: "La respuesta del cliente se conserva. Solo cambió su etapa." });
+      return notifyActionResult({ key: "client-undo", type: "success", person: submission.candidate_name, title: `${name} regresó`, description: "La respuesta del cliente se conserva. Solo cambió su etapa." });
     }
     void refresh();
     setMoves(value => value + 1);
-    if (result.code === "undo_not_possible") return notifyActionResult({ key: "client-undo", type: "info", title: "Ya no se puede deshacer", description: `Alguien movió a ${name} después. Muévelo desde el tablero.` });
-    notifyActionResult({ key: "client-undo", type: "error", title: "No se deshizo", description: "Actualizamos el tablero. Revisa dónde quedó antes de volver a intentar.", reference: { ...result.reference, at: new Date().toISOString() } });
+    if (result.code === "undo_not_possible") return notifyActionResult({ key: "client-undo", type: "info", person: submission.candidate_name, title: "Ya no se puede deshacer", description: `Alguien movió a ${name} después. Muévelo desde el tablero.` });
+    notifyActionResult({ key: "client-undo", type: "error", person: submission.candidate_name, title: "No se deshizo", description: "Actualizamos el tablero. Revisa dónde quedó antes de volver a intentar.", reference: { ...result.reference, at: new Date().toISOString() } });
   };
   return {
     undo, undoing, moves, overview, failed, latest, refresh, adopt, selecting, selection, composing,

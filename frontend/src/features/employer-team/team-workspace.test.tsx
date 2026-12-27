@@ -129,7 +129,7 @@ it.each([false, true])("uses real offboarding, including a DELETE race=%s", asyn
   await waitFor(() => expect(listTeamMembersAction).toHaveBeenCalledTimes(2));
   expect(offboardMemberAction).toHaveBeenCalledTimes(1);
   expect(vi.mocked(offboardMemberAction).mock.calls[0][0]).toBe(members[1].id);
-  expect(notifyActionResult).toHaveBeenCalledExactlyOnceWith({ key: "team-member-write", type: "success", title: "José Real salió de la empresa. Pasaron 2 vacantes a otras personas." });
+  expect(notifyActionResult).toHaveBeenCalledExactlyOnceWith({ key: "team-member-write", type: "success", person: "José Real", title: "José Real salió de la empresa", description: "Pasaron 2 vacantes a otras personas." });
   // The row leaves when the refreshed list resolves, not when it is requested.
   await waitFor(() => expect(screen.queryByText("José Real")).not.toBeInTheDocument());
 });

@@ -9,7 +9,7 @@ import { saveDraftV2Action } from "../actions";
 
 vi.mock("./load", () => ({loadDraftForEditAction:vi.fn()}));
 vi.mock("../actions", () => ({saveDraftV2Action:vi.fn()}));
-vi.mock("sileo", () => ({sileo:{success:vi.fn(),error:vi.fn(),dismiss:vi.fn()}}));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 const read = filledDraftRead();
 const success = {ok:true,seed:draftEditSeedFromRead(read),identity:{draftId:read.id,etag:'"get-etag"'}} as const;
 function deferred() {

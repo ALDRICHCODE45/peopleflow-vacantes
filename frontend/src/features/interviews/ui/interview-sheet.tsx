@@ -45,7 +45,7 @@ export function Decline({ guest }: { guest: Guest }) {
 
 /** One interview: who comes and what each one said, where it is, and the next thing to do. */
 export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChanged, onSaid }: {
-  interview: Interview; now: Date; onClose: () => void; /** Another hour, on the week. */ onMove: (interview: Interview) => void; /** Anything else, in the form. */ onEdit: (interview: Interview) => void; /** The interview as it ends up, and what to tell. */ onChanged: (next: Interview, text: string, undo?: () => void) => void; onSaid: (text: string) => void;
+  interview: Interview; now: Date; onClose: () => void; /** Another hour, on the week. */ onMove: (interview: Interview) => void; /** Anything else, in the form. */ onEdit: (interview: Interview) => void; /** The interview as it ends up, and what to tell. */ onChanged: (next: Interview, text: string, undo?: () => unknown) => void; onSaid: (text: string) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [cancelling, setCancelling] = useState(false), [asking, setAsking] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -58,7 +58,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
     const result = await run(outcome ?? "undo", () => reach(recordAction(interview.vacancy.id, interview.id, interview.version, outcome)));
     if (!result.ok) return setError(result.code === "interview_changed" ? "Alguien la cambió mientras la veías. Ciérrala y vuelve a abrirla." : failureOf(result, true));
     if (!outcome) return onChanged(result.data, "Puedes decir otra vez cómo fue.");
-    const undo = () => void reach(recordAction(interview.vacancy.id, interview.id, result.data.version, null)).then(back => { if (back.ok) onChanged(back.data, "Deshecho."); else onSaid("No se pudo deshacer. Ábrela y vuelve a intentar."); });
+    const undo = () => reach(recordAction(interview.vacancy.id, interview.id, result.data.version, null)).then(back => { if (back.ok) onChanged(back.data, "Deshecho."); else onSaid("No se pudo deshacer. Ábrela y vuelve a intentar."); });
     onChanged(result.data, outcome === "took_place" ? `Anotado. ${who} sigue en su etapa hasta que tú decidas.` : `Anotado. Si le vas a poner otra fecha, está en «Por agendar».`, undo);
   }
   async function remind() {

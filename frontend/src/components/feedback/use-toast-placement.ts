@@ -32,10 +32,9 @@ export function useToastPlacement(): PlacementStyle {
     let sheet: HTMLElement | undefined;
     let footer: HTMLElement | null = null;
     const measure = () => {
-      const viewport = document.querySelector<HTMLElement>("[data-pf-toaster] [data-sileo-viewport]");
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      // Read the rendered --sileo-width, with the same fallback for an empty host.
-      const toastWidth = viewport?.getBoundingClientRect().width || Math.min(350, window.innerWidth - 3 * rem);
+      const viewport = document.querySelector<HTMLElement>("[data-pf-toaster]");
+      // The width in app-toaster.module.css, with the same fallback before the host is there.
+      const toastWidth = viewport?.getBoundingClientRect().width || Math.min(376, window.innerWidth - 32);
       const offsets = getToastOffsets(
         sheet?.getBoundingClientRect() ?? null,
         footer?.getBoundingClientRect() ?? null,

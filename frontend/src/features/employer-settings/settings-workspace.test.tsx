@@ -29,8 +29,8 @@ vi.mock("@/features/geo/use-geo-catalog", () => ({
   useGeoCatalog: () => ({ countries: { status: "ready", data: { items: [{ id: "MX", name: "México" }] }, retry: vi.fn() }, states: { status: "ready", data: { items: [] }, retry: vi.fn() }, municipalities: { status: "ready", data: { items: [] }, retry: vi.fn() } }),
   useGeoPostalCode: () => ({ status: "idle" }),
 }));
-vi.mock("sileo", () => ({ sileo: { success: vi.fn(() => "t"), error: vi.fn(() => "t"), dismiss: vi.fn() } }));
-import { sileo } from "sileo";
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
+import { told } from "@/components/feedback/testing";
 import { createCompanyAction, loadCompanyStateAction, updateCompanyLocationAction } from "@/features/employer-company/actions";
 import type { CompanyState } from "@/features/employer-company/actions";
 import { loadTalentBaseVisibilityAction } from "@/features/talent-base-visibility/actions";
@@ -252,7 +252,7 @@ describe("location dialog from the strip (owner only)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(updateCompanyLocationAction).toHaveBeenCalledWith({ location: null, updatedAt: company.updated_at });
     expect(within(strip()).getByText("Sin ubicación")).toBeInTheDocument();
-    expect(sileo.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Ubicación actualizada." }));
+    expect(told.success).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Ubicación actualizada" }));
   });
 
   it("cancels without saving and keeps the location", async () => {
@@ -365,7 +365,7 @@ describe("states", () => {
     expect(container.querySelector("[data-slot='card']")).not.toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("No se cargó · ver aviso");
     expect(screen.queryByRole("region", { name: "Organización" })).toBeNull();
-    expect(sileo.error).toHaveBeenCalledTimes(1);
+    expect(told.error).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("region", { name: "Tu empresa" })).toBeInTheDocument();
     expect(loadCompanyStateAction).toHaveBeenCalledTimes(2);
@@ -380,7 +380,7 @@ describe("states", () => {
     expect(login).toHaveAttribute("href", "/empresa/login");
     expect(login).toHaveAttribute("target", "_blank");
     expect(screen.queryByRole("region", { name: "Organización" })).toBeNull();
-    expect(sileo.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Tu sesión expiró" }));
+    expect(told.error).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Tu sesión expiró" }));
   });
 
   it("does not render the talent sheet or any dialog at rest", async () => {

@@ -1,69 +1,76 @@
 "use client";
 
-import { createElement } from "react";
-import { CircleCheck, CircleAlert, TriangleAlert, Info } from "lucide-react";
-import { sileo, type SileoOptions } from "sileo";
+import { Toast } from "@base-ui/react/toast";
+
+export type ToastType = "success" | "error" | "warning" | "info";
 
 export type ActionResultOptions = {
+  /** One notice per action: a new result with the same key changes the notice that is there. */
   key: string;
-  type: "success" | "error" | "warning" | "info";
+  type: ToastType;
   title: string;
   description?: string;
   reference?: { status?: number; code?: string; at?: string };
-  action?: { title: string; onClick: () => void };
+  /**
+   * A shortcut to something that also exists on the screen. It closes the notice; when it returns a promise the button
+   * says that it is working until it ends, or until the same key says how it ended.
+   */
+  action?: { title: string; onClick: () => unknown };
+  /** Whom it is about, when it is about somebody: their initials take the place of the icon. */
+  person?: string;
 };
 
-/** Errors stay twice the 6 s AppToaster default; never `null`, which Sileo never schedules to close (L1, L2). */
+/** What the card needs besides the title and the description. */
+export type ToastData = Pick<ActionResultOptions, "action" | "person"> & { reference?: string };
+type Notice = Parameters<typeof toasts.add>[0] & { id: string };
+
+export const DURATION_MS = 6_000;
+/** Errors stay twice as long; never for ever. */
 export const ERROR_DURATION_MS = 12_000;
-/** A toast emitted this recently survives a route change: it announces the navigation it belongs to. */
+/** A notice given this recently survives a route change: it announces the navigation it belongs to. */
 export const NAVIGATION_GRACE_MS = 2_000;
 
-/**
- * Sileo accepts an `id` at runtime (`merged.id ?? "sileo-default"`) but 0.1.5 does not declare it. Each emission gets
- * a fresh id derived from its key: Sileo removes a dismissed id 600 ms later by id, so reusing the key itself would
- * drop a toast re-emitted right after `dismissActionResult(key)`. Different keys therefore coexist.
- */
-type IdentifiedOptions = SileoOptions & { id: string };
-const toasts = new Map<string, { id: string; at: number }>();
-let sequence = 0;
-const icons = { success: CircleCheck, error: CircleAlert, warning: TriangleAlert, info: Info };
-const timeFormat = new Intl.DateTimeFormat("es-MX", {
-  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-});
+/** Only `AppToaster` renders it, and only this file writes in it. */
+export const toasts = Toast.createToastManager<ToastData>();
+
+const given = new Map<string, number>();
+/** Given before the host was there: the manager keeps nothing for who has not subscribed yet. */
+const early = new Map<string, Notice>();
+let hosted = false;
+
+export function connectToastHost() {
+  hosted = true;
+  early.forEach(notice => toasts.add(notice));
+  early.clear();
+  return () => { hosted = false; };
+}
 
 export function dismissActionResult(key: string) {
-  const previous = toasts.get(key);
-  if (previous !== undefined) sileo.dismiss(previous.id);
-  toasts.delete(key);
+  early.delete(key);
+  if (given.delete(key)) toasts.close(key);
 }
 
 /** Called by AppToaster on a pathname change: a result from an earlier page never lingers on the next one. */
 export function dismissStaleResults(now = Date.now()) {
-  for (const [key, toast] of toasts) if (now - toast.at > NAVIGATION_GRACE_MS) dismissActionResult(key);
+  for (const [key, at] of given) if (now - at > NAVIGATION_GRACE_MS) dismissActionResult(key);
 }
 
-export function notifyActionResult({ key, type, title, description, reference, action }: ActionResultOptions) {
-  dismissActionResult(key);
-  const date = reference?.at ? new Date(reference.at) : null;
-  const time = date && !Number.isNaN(date.getTime()) ? timeFormat.format(date) : undefined;
-  const details = type === "error" ? [
-    reference?.status === undefined ? undefined : `HTTP ${reference.status}`,
-    reference?.code,
-    time,
-  ].filter(Boolean).join(" · ") : "";
-  const content = details ? createElement("div", { className: "flex flex-col gap-2" },
-    description ? createElement("p", null, description) : null,
-    createElement("p", { className: "text-xs text-muted-foreground" }, details),
-  ) : description;
-  const id = `${key}#${++sequence}`;
-  const options: IdentifiedOptions = {
-    id,
-    title,
-    description: content,
-    icon: createElement(icons[type], { "aria-hidden": true }),
-    // Sileo 0.1.5 has no close-button API and draws a single `button`; a caller's shortcut keeps that slot.
-    button: action ?? { title: "Cerrar", onClick: () => { if (toasts.get(key)?.id === id) dismissActionResult(key); else sileo.dismiss(id); } },
-    ...(type === "error" ? { duration: ERROR_DURATION_MS } : {}),
+const timeFormat = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+
+/** An hour alone says nothing to anybody. */
+function referenceLine({ status, code, at }: NonNullable<ActionResultOptions["reference"]>) {
+  if (status === undefined && !code) return undefined;
+  const date = at ? new Date(at) : null;
+  return [status === undefined ? null : `HTTP ${status}`, code, date && !Number.isNaN(date.getTime()) ? timeFormat.format(date) : null].filter(Boolean).join(" · ");
+}
+
+export function notifyActionResult({ key, type, title, description, reference, action, person }: ActionResultOptions) {
+  // Every field goes, even the empty ones: with the same id the manager merges over the notice that is there.
+  const notice: Notice = {
+    id: key, type, title, description,
+    timeout: type === "error" ? ERROR_DURATION_MS : DURATION_MS,
+    data: { action, person, reference: type === "error" && reference ? referenceLine(reference) : undefined },
   };
-  toasts.set(key, { id: sileo[type](options), at: Date.now() });
+  given.set(key, Date.now());
+  if (hosted) toasts.add(notice); else early.set(key, notice);
 }

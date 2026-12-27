@@ -18,6 +18,7 @@ import { contact, emptyDraft, prepare, serverErrors, type Draft, type Errors } f
 import { failureMessage } from "./failure";
 import { cvLimits, type DuplicateMatch, type IntakeFailure, type IntakeResponse } from "./model";
 import { uploadValidation } from "@/features/candidate-cvs/model";
+import { givenName } from "@/features/client-portal/model";
 import { IntakeFields } from "./fields";
 
 type Props = { vacancyId: string; stages: Board["stages"]; onClose: () => void; onSuccess: (value: IntakeResponse) => void; onViewExisting: (id: string) => void; disabled?: boolean };
@@ -111,7 +112,7 @@ export function ManualIntakeSheet({ vacancyId, stages, onClose, onSuccess, onVie
   busy.current = false; setPending(false); setConfirm(false);
   if (result.ok) {
    busy.current = true;
-   notifyActionResult({ key: "manual-intake", type: "success", title: "Candidato agregado", description: "Ya está en el proceso. No recibe ningún aviso." });
+   notifyActionResult({ key: "manual-intake", type: "success", person: existing?.full_name ?? draft.full_name.trim(), title: `${givenName(existing?.full_name ?? draft.full_name)} ya está en el proceso`, description: "No recibe ningún aviso." });
    succeeded.current = result.data.id;
    onSuccess(result.data); setOpen(false); return;
   }

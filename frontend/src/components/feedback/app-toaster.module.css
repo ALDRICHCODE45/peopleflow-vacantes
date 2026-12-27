@@ -1,0 +1,63 @@
+/* The notices of the app. Where they sit is decided in globals.css and use-toast-placement.ts, through three variables. */
+.viewport {
+  position: fixed;
+  /* Above modal backdrops (z-50): a notice given while a dialog is open must stay readable. */
+  z-index: 100;
+  width: min(23.5rem, calc(100vw - 2rem));
+  bottom: var(--pf-toast-bottom, calc(env(safe-area-inset-bottom, 0px) + var(--pf-toast-lift, 1rem)));
+  right: var(--pf-toast-right, calc(env(safe-area-inset-right, 0px) + 1rem));
+  outline: none;
+}
+
+/* All of them are open, one over another: a list of cards that hides its texts could hide an error. */
+.toast {
+  --gap: 0.625rem;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: calc(100 - var(--toast-index));
+  width: 100%;
+  border-radius: calc(var(--radius) * 1.8);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent),
+    0 1px 2px color-mix(in srgb, #1A1626 8%, transparent),
+    0 14px 36px -10px color-mix(in srgb, #1A1626 26%, transparent);
+  transform: translate(var(--toast-swipe-movement-x, 0px), calc(var(--toast-swipe-movement-y, 0px) - var(--toast-offset-y, 0px) - var(--toast-index) * var(--gap)));
+  touch-action: none;
+  cursor: default;
+}
+/* No hole between two cards, so that going from one to the other does not start the time again. */
+.toast::after { content: ""; position: absolute; top: 100%; left: 0; width: 100%; height: var(--gap); }
+.toast:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.toast[data-limited] { opacity: 0; pointer-events: none; }
+
+.card { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.875rem; }
+
+.mark { --tone: var(--status-info); background: color-mix(in oklab, var(--tone) 12%, var(--popover)); color: var(--tone); }
+.mark[data-type="success"] { --tone: var(--status-success); }
+.mark[data-type="warning"] { --tone: var(--status-review); }
+.mark[data-type="error"] { --tone: var(--status-danger); }
+.badge { background: var(--tone); color: var(--popover); box-shadow: 0 0 0 2px var(--popover); }
+
+.toast[data-ending-style] { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease; }
+  .toast[data-swiping] { transition: none; }
+  .toast[data-starting-style] { opacity: 0; transform: translateY(calc(100% + 1.5rem)) scale(0.96); }
+  .toast[data-ending-style] { transform: translateY(calc(0.75rem - var(--toast-offset-y, 0px) - var(--toast-index) * var(--gap))) scale(0.97); transition-duration: 220ms; }
+  .toast[data-ending-style][data-swipe-direction="right"] { transform: translate(calc(100% + 2rem), calc(0px - var(--toast-offset-y, 0px) - var(--toast-index) * var(--gap))); }
+  .toast[data-ending-style][data-swipe-direction="left"] { transform: translate(calc(-100% - 2rem), calc(0px - var(--toast-offset-y, 0px) - var(--toast-index) * var(--gap))); }
+  .toast[data-ending-style][data-swipe-direction="down"] { transform: translateY(calc(100% + 2rem)); }
+
+  /* The icon arrives a moment after its card, and again when the same notice says something else. */
+  .mark { animation: arrive 380ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .check path { stroke-dasharray: 24; animation: draw 320ms 140ms ease-out both; }
+}
+@keyframes arrive { from { opacity: 0; transform: scale(0.6); } }
+@keyframes draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+/* Colours of the system: without shadows nor tints, a card needs its edge. */
+@media (forced-colors: active) { .toast { border: 1px solid; } }

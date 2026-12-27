@@ -37,8 +37,10 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
     return () => { live.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [read]);
 
-  const say = useCallback((title: string, description: string, undo?: () => void) => notifyActionResult({ key: "interview", type: "success", title, description, ...(undo ? { action: { title: "Deshacer", onClick: undo } } : {}) }), []);
-  const refuse = useCallback((title: string, description: string) => notifyActionResult({ key: "interview", type: "error", title, description }), []);
+  const say = useCallback((title: string, description: string | undefined, person: string, undo?: () => unknown) => notifyActionResult({ key: "interview", type: "success", title, description, person, ...(undo ? { action: { title: "Deshacer", onClick: undo } } : {}) }), []);
+  const refuse = useCallback((title: string, description: string, person?: string) => notifyActionResult({ key: "interview", type: "error", title, description, person }), []);
+  /** The words of the interview's panel, where the first sentence is what happened. */
+  const relay = (text: string, person: string, undo?: () => unknown) => { const [title, ...rest] = text.split(/\.\s+/); say(title.replace(/\.$/, ""), rest.join(". ") || undefined, person, undo); };
   const byCandidate = useMemo(() => {
     const out = new Map<string, Interview[]>();
     for (const item of [...items ?? []].sort((a, b) => starts(a).getTime() - starts(b).getTime())) out.set(item.candidate.participation_id, [...out.get(item.candidate.participation_id) ?? [], item]);
@@ -67,12 +69,12 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
   const edit = (interview: Interview, subject = ofInterview(interview)) => prepare(interview.candidate.participation_id, () => subject);
 
   function landed(next: Interview, told: boolean) {
-    const changing = form?.subject.changing, who = givenName(next.candidate.full_name), when = `${nearDay(dayOf(starts(next)))} a las ${clock(minuteOf(starts(next)))}`;
+    const changing = form?.subject.changing, person = next.candidate.full_name, who = givenName(person), when = `${nearDay(dayOf(starts(next)))} a las ${clock(minuteOf(starts(next)))}`;
     setForm(null); put(next);
-    if (changing) return next.sequence !== changing.sequence ? say("Entrevista cambiada", `${who}, ${when}.`) : say("Guardado", `La entrevista de ${who} sigue a la misma hora.`);
-    say("Entrevista agendada", `${who}, ${when}.${told ? " Los correos salen en 1 minuto." : ""}`, () => void reach(takeBackAction(next.vacancy.id, next.id)).then(result => {
-      if (!result.ok) return refuse("Ya no se puede deshacer", "La invitación ya salió. Si no va, cancélala y les avisamos.");
-      setItems(old => (old ?? []).filter(item => item.id !== next.id)); void read(); say("Deshecho", "Nadie recibió nada.");
+    if (changing) return next.sequence !== changing.sequence ? say("Entrevista cambiada", `${who}, ${when}.`, person) : say("Cambios guardados", `La entrevista de ${who} sigue a la misma hora.`, person);
+    say("Entrevista agendada", `${who}, ${when}.${told ? " Los correos salen en 1 minuto." : ""}`, person, () => reach(takeBackAction(next.vacancy.id, next.id)).then(result => {
+      if (!result.ok) return refuse("Ya no se puede deshacer", "La invitación ya salió. Si no va, cancélala y les avisamos.", person);
+      setItems(old => (old ?? []).filter(item => item.id !== next.id)); void read(); say("Deshecho", "Nadie recibió nada.", person);
     }));
   }
 
@@ -83,9 +85,9 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
       dropping.current.delete(id);
       void Promise.all(interviews.map(item => reach(cancelAction(item.vacancy.id, item.id, item.version, null)))).then(results => {
         if (live.current) void read();
-        const names = [...new Set(interviews.flatMap(item => item.guests.filter(guest => guest.told && !guest.me).map(guest => givenName(guest.name))))];
-        if (results.every(result => result.ok)) say("Entrevista cancelada", names.length > 0 ? `Le avisamos a ${listNames(names)}.` : "Quien ya tenía la invitación recibe un aviso.");
-        else refuse("Su entrevista sigue en pie", "No se pudo cancelar. Está en tu bandeja para que lo intentes otra vez.");
+        const person = interviews[0].candidate.full_name, names = [...new Set(interviews.flatMap(item => item.guests.filter(guest => guest.told && !guest.me).map(guest => givenName(guest.name))))];
+        if (results.every(result => result.ok)) say("Entrevista cancelada", names.length > 0 ? `Le avisamos a ${listNames(names)}.` : "Quien ya tenía la invitación recibe un aviso.", person);
+        else refuse("Su entrevista sigue en pie", "No se pudo cancelar. Está en tu bandeja para que lo intentes otra vez.", person);
       });
     }
   }, [participations, read, say, refuse]);
@@ -100,8 +102,8 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
     cancelOnceOut: (id: string, interviews: Interview[]) => { if (interviews.length > 0) dropping.current.set(id, interviews); else dropping.current.delete(id); },
     open: setOpen,
     host: <>
-      {open && now && <InterviewSheet key={`${open.id}:${open.version}`} interview={open} now={now} onClose={() => setOpen(null)} onMove={item => void edit(item)} onEdit={item => void edit(item)} onSaid={text => { say("Listo", text); void read(); }}
-        onChanged={(next, text, undo) => { setOpen(null); put(next); if (next.outcome === "to_reschedule" && undo) return void edit(next, ofRepeat(next)); say("Listo", text, undo); }} />}
+      {open && now && <InterviewSheet key={`${open.id}:${open.version}`} interview={open} now={now} onClose={() => setOpen(null)} onMove={item => void edit(item)} onEdit={item => void edit(item)} onSaid={text => { relay(text, open.candidate.full_name); void read(); }}
+        onChanged={(next, text, undo) => { setOpen(null); put(next); if (next.outcome === "to_reschedule" && undo) return void edit(next, ofRepeat(next)); relay(text, next.candidate.full_name, undo); }} />}
       {form && now && <ScheduleForm key={`${form.subject.participation}:${form.subject.changing?.id ?? "new"}`} {...form} now={now} onClose={() => setForm(null)} onDone={landed} onCurrent={put} />}
     </>,
   };

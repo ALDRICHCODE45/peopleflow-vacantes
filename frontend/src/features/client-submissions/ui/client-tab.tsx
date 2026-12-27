@@ -88,9 +88,9 @@ function Story({ vacancyId, submission, item, board, locked, foot, children }: {
     if (result.ok) {
       setConfirming(false);
       state.adopt(result.data);
-      return notifyActionResult({ key: "client-withdraw", type: "success", title: "Envío retirado", description: `${recipientsText(submission)} ya no puede ver a ${givenName(submission.candidate_name)}. Sigue en la misma etapa.` });
+      return notifyActionResult({ key: "client-withdraw", type: "success", person: submission.candidate_name, title: "Envío retirado", description: `${recipientsText(submission)} ya no puede ver a ${givenName(submission.candidate_name)}. Sigue en la misma etapa.` });
     }
-    if (result.code === "withdraw_not_allowed") { setConfirming(false); void state.refresh(); return notifyActionResult({ key: "client-withdraw", type: "info", title: "Ya no se puede retirar", description: "El cliente respondió y su respuesta ya tuvo efecto." }); }
+    if (result.code === "withdraw_not_allowed") { setConfirming(false); void state.refresh(); return notifyActionResult({ key: "client-withdraw", type: "info", person: submission.candidate_name, title: "Ya no se puede retirar", description: "El cliente respondió y su respuesta ya tuvo efecto." }); }
     setError("No se retiró. Vuelve a intentar.");
   }
 

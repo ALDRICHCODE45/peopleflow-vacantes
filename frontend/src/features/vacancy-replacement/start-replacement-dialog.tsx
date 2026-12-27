@@ -186,7 +186,7 @@ function Flow({ ctx, draftId, title, companyName, stages, unavailableHires = [],
     catch { result = { ok: false, reason: "no_response", message: "No pudimos confirmar si se inició el reemplazo. Vuelve a intentarlo: si ya se creó, no se duplicará.", reference: {}, uncertain: true }; }
     if (!alive.current) { lock.current = false; return; }
     if (result.ok) {
-      notifyActionResult({ key: `replacement-${draftId}`, type: "success", title: "Reemplazo iniciado", description: "Está en privado. Abre su tablero para trabajar a los candidatos." });
+      notifyActionResult({ key: `replacement-${draftId}`, type: "success", title: "Reemplazo iniciado", description: "Está en privado: nadie de fuera lo ve hasta que lo publiques." });
       onStarted(result.data.id); onOpenChange(false);
       lock.current = false; onBusy(false); return;
     }

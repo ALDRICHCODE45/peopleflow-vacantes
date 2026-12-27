@@ -56,20 +56,20 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
 
   const write = (who: string | null, to: string | null = null) => { setDirty(false); setForm(who); if (to) setBack(to); };
   const guard = (next: () => void) => { if (dirty) setLeave(() => next); else next(); };
-  const told = (type: "success" | "info", text: string, description?: string) => notifyActionResult({ key: "client-contact", type, title: text, description });
+  const told = (type: "success" | "info", person: string, text: string, description?: string) => notifyActionResult({ key: "client-contact", type, title: text, description, person });
 
   async function remove() {
     if (!leaving) return;
     setBusy(true);
     const result = await reach(removeContactAction(client.id, leaving.id));
     setBusy(false);
-    if (!result.ok) return notifyActionResult({ key: "client-contact", type: "error", title: `No pudimos quitar a ${givenName(leaving.full_name)}`, description: "Vuelve a intentarlo. Mientras tanto sigue teniendo acceso.", reference: { ...result.reference, at: new Date().toISOString() } });
+    if (!result.ok) return notifyActionResult({ key: "client-contact", type: "error", person: leaving.full_name, title: `No pudimos quitar a ${givenName(leaving.full_name)}`, description: "Vuelve a intentarlo. Mientras tanto sigue teniendo acceso.", reference: { ...result.reference, at: new Date().toISOString() } });
     const left = contacts?.filter(contact => contact.id !== leaving.id) ?? [];
     setLeaving(null);
     setContacts(left);
     onCount(client.id, left.length);
     setBack("add");
-    told("success", `${givenName(leaving.full_name)} ya no tiene acceso`, "Lo que respondió se conserva.");
+    told("success", leaving.full_name, `${givenName(leaving.full_name)} ya no tiene acceso`, "Lo que respondió se conserva.");
   }
 
   const written = contacts?.find(contact => contact.id === form);
@@ -77,13 +77,13 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
     if (written) {
       setContacts(old => old?.map(item => item.id === person.id ? { ...item, ...person, email_bounced: item.email_bounced, reminders_off: item.reminders_off } : item) ?? null);
       write(null, person.id);
-      return told("success", "Cambios guardados");
+      return told("success", person.full_name, "Cambios guardados");
     }
     const all = [...(contacts ?? []), person];
     setContacts(all);
     onCount(client.id, all.length);
     write(null, "add");
-    told("success", `Agregaste a ${givenName(person.full_name)}`, "Ya puedes elegir a esta persona al enviar candidatos.");
+    told("success", person.full_name, `Agregaste a ${givenName(person.full_name)}`, "Ya puedes elegir a esta persona al enviar candidatos.");
   };
 
   return <Sheet open={open} onOpenChange={next => { if (!next) guard(onClose); }} onOpenChangeComplete={next => { if (!next) onClosed(); }}>
@@ -98,7 +98,7 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
         {form !== null && (written || form === NEW)
           ? <ContactPanel key={form} client={client} contact={written} title={written ? "Editar datos" : "Agregar persona"} description="Le llega un correo cada vez que envías candidatos."
               onDirty={setDirty} onCancel={() => guard(() => write(null, written?.id ?? "add"))} onSaved={saved}
-              onGone={() => { write(null, "add"); void load(); told("info", `${givenName(written?.full_name ?? "")} ya no está en la lista`, "Alguien de tu equipo quitó a esta persona."); }} />
+              onGone={() => { write(null, "add"); void load(); told("info", written?.full_name ?? "", `${givenName(written?.full_name ?? "")} ya no está en la lista`, "Alguien de tu equipo quitó a esta persona."); }} />
           : <>
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 py-5">
                 {!contacts ? failed

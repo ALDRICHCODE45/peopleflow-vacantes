@@ -115,7 +115,7 @@ it.each([true, false])("reconciliation (read success %s) preserves the existing 
   vi.mocked(moveParticipationAction).mockResolvedValue({ ok: false, reason: "version_conflict", reference: { status: 412 } });
   if (!refreshed) vi.mocked(loadBoardAction).mockResolvedValueOnce({ ok: false, reason: "no_response", reference: {} });
   await act(async () => { result.current.requestMove("person", "screen"); result.current.confirmMove(); });
-  toast("Actualizamos el tablero", reconciliationCopy("version_conflict", refreshed), "error");
+  toast(refreshed ? "Actualizamos el tablero" : "No pudimos confirmar el cambio", reconciliationCopy("version_conflict", refreshed), "error");
   expect(moveParticipationAction).toHaveBeenCalledTimes(1);
 });
 it("copy follows candidate identity, renamed stages and the discard catalog, never the internal comment", async () => {

@@ -2,7 +2,7 @@ import "./browser-platform.test-support";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { sileo } from "sileo";
+import { told } from "@/components/feedback/testing";
 import { SitePublication } from "./publication";
 import { createAutosave } from "../autosave";
 import { defaultBlockV2 as defaultBlock, defaultSiteDraft } from "../defaults";
@@ -10,7 +10,7 @@ import { publishSiteAction } from "../api/actions";
 import type { SiteState } from "../api/model";
 import { v2Draft } from "./site-state.test-support";
 // Keep the real notifyActionResult helper; observe its public Sileo boundary.
-vi.mock("sileo", () => ({ sileo: { success: vi.fn().mockReturnValue("toast"), error: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 vi.mock("../api/actions", () => ({ publishSiteAction: vi.fn() }));
 vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "editorial" }), Plus_Jakarta_Sans: () => ({ variable: "modern" }) }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -27,7 +27,7 @@ it("emits one standard success toast containing title, description and Ver sitio
   const { unmount } = render(<SitePublication controller={controller} role="owner" company={{ name: "Nexo", logo_url: "https://example.com/logo.png" }} published={null} onState={onState} onConflict={vi.fn()} onNavigate={vi.fn()} />);
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Publicar" })));
   await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Publicar sitio" })));
-  expect(sileo.success).toHaveBeenCalledExactlyOnceWith({ id: expect.stringMatching(/^company-site-publication#/), title: "Sitio publicado", description: "Las personas que visiten tu dirección ya pueden ver esta versión.", button: { title: "Ver sitio", onClick: expect.any(Function) }, icon: expect.anything() });
-  expect(sileo.error).not.toHaveBeenCalled(); expect(sileo.info).not.toHaveBeenCalled(); expect(sileo.warning).not.toHaveBeenCalled(); expect(onState).toHaveBeenCalledOnce();
+  expect(told.success).toHaveBeenCalledExactlyOnceWith({ key: "company-site-publication", type: "success", title: "Sitio publicado", description: "Las personas que visiten tu dirección ya pueden ver esta versión.", action: { title: "Ver sitio", onClick: expect.any(Function) } });
+  expect(told.error).not.toHaveBeenCalled(); expect(told.info).not.toHaveBeenCalled(); expect(told.warning).not.toHaveBeenCalled(); expect(onState).toHaveBeenCalledOnce();
   unmount(); controller.dispose();
 });

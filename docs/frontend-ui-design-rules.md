@@ -111,10 +111,10 @@ en la sección 7.
   `Checkbox`, `ToggleGroup`, `InputGroup`.
 - Separadores → `Separator` (no `<hr>`).
 - Carga → `Skeleton`, `Progress` y `Spinner` oficiales de shadcn (instalados; criterios en sección 11).
-- Notificaciones transitorias → **Sileo**, excepción aprobada a shadcn-first; un único `AppToaster` global.
+- Notificaciones transitorias → un único `AppToaster` global, sobre el `Toast` de Base UI.
 - Estados/etiquetas → `Badge` (no `span` con color propio).
 - Tooltips/info → `Tooltip`/`Popover` (instalados); `HoverCard` (**hoy no instalado**).
-- Resultados de acciones → toast de Sileo con `notifyActionResult` más `ActionStatus` (sección 12); sin `Alert`.
+- Resultados de acciones → toast con `notifyActionResult` más `ActionStatus` (sección 12); sin `Alert`.
 
 ## 6. Ejemplos canónicos
 
@@ -336,8 +336,8 @@ esta regla.
 | Separación de bloques | `Separator` | Instalado |
 | Placeholders de carga | `Skeleton`, `Progress` | Instalado |
 | Acción puntual en curso | `Spinner` oficial de shadcn | Instalado |
-| Notificaciones transitorias | `Sileo` mediante `AppToaster` global | Instalado; excepción aprobada |
-| Resultados de acciones (éxito, error, advertencia, información) | Sileo mediante `notifyActionResult` + `ActionStatus` | Instalado |
+| Notificaciones transitorias | `AppToaster` global, sobre el `Toast` de Base UI | Instalado |
+| Resultados de acciones (éxito, error, advertencia, información) | `notifyActionResult` + `ActionStatus` | Instalado |
 
 Regla operativa: si el primitivo no está instalado, **primero** se consulta en el
 registry (herramientas MCP en solo lectura) y **no se implementa a mano**. Agregarlo
@@ -582,7 +582,7 @@ migración masiva ni conectar prototipos a persistencia inexistente.
 | Primera carga de contenido | Composición propia de la pantalla con el `Skeleton` instalado |
 | Acción puntual pendiente | `Spinner` oficial junto al texto de la acción |
 | Progreso conocido | `Progress` con valor real, nunca porcentaje inventado |
-| Resultado de una acción (éxito, error, advertencia, información) | Toast de Sileo mediante `notifyActionResult` (sección 12) más una línea de estado junto a la acción |
+| Resultado de una acción (éxito, error, advertencia, información) | Toast mediante `notifyActionResult` (sección 12) más una línea de estado junto a la acción |
 | Error de un campo | `FieldError` junto al campo; un toast no lo reemplaza |
 
 ### Skeletons por contexto
@@ -651,43 +651,31 @@ Deshabilitar únicamente la acción realmente pendiente y mantener su ancho esta
 </Button>
 ```
 
-### Sileo como excepción explícita
+### Avisos (toasts)
 
-- Paquete aprobado: `sileo@0.1.5` (MIT; incluye `motion` como dependencia).
-  Documentación: <https://sileo.aaryan.design/docs>.
-- `frontend/src/components/feedback/app-toaster.tsx` monta un único host en el layout
-  raíz, sin convertir el layout en cliente ni mover el bootstrap del tema. No montar
-  otro Toaster en páginas, shells o diálogos.
-- Importar `sileo` desde `sileo` en eventos del cliente. No emitir durante render,
-  montaje, navegación normal ni desde placeholders. No duplicar una misma acción con
-  varios toasts.
-- Mostrar éxito solo después de la confirmación real de la operación. El formulario
-  actual de vacantes y los borradores locales no habilitan mensajes de guardado o
-  publicación en servidor. No simular esas confirmaciones para mostrar el componente.
-- Mensajes breves en español, con título autosuficiente. No exponer datos personales,
-  errores crudos ni detalles internos. Una descripción es información complementaria.
-- Los errores de campo conservan su explicación junto al campo. Los resultados de una
-  acción usan el toast más una línea de estado junto a la acción (sección 12); nunca
-  dependen solo del tiempo de vida del toast.
-- Usar las opciones globales: posición inferior derecha, duración de 6 segundos y
-  superficie `--popover`. No pasar colores, `fill`, posición o estilos por llamada; la
-  duración solo cambia en los errores, que duran 12 segundos (sección 12). Ningún toast
-  es fijo: con `duration: null` Sileo nunca programa el cierre y el toast sobrevivía a la
-  navegación durante minutos (corregido el 2026-11-28).
-  Los tokens y ajustes responsive viven en `globals.css`, bajo `[data-pf-toaster]`.
-- El tema lo resuelven los tokens existentes, incluso con elección manual opuesta al
-  sistema. No crear otro almacén de tema. Sileo inyecta su propio CSS: no duplicar su
-  stylesheet. Las reglas globales tienen especificidad para sobrevivir esa inyección.
-- Respetar movimiento reducido. En ese modo y en pantallas de hasta 400px se usa una
-  superficie estática: el SVG de ancho fijo no debe desbordar ni continuar su morph
-  JavaScript visible. Skeleton y Spinner conservan el significado sin animación continua.
-- Las acciones dentro de un toast (`button`) son un atajo, nunca el único camino: Sileo
-  las dibuja como un enlace dentro del botón del toast, y con teclado no son confiables.
-  Sileo 0.1.5 no tiene un botón de cierre propio y dibuja un solo `button`: si la llamada
-  no trae acción, `notifyActionResult` pone ahí «Cerrar»; si la trae, la acción ocupa ese
-  lugar y el toast se cierra solo, deslizando o al cambiar de ruta.
-  La misma acción tiene que existir en la pantalla. No usar `promise` sin verificar antes
-  teclado, anuncios y estados terminales del flujo.
+- Pieza propia sobre el `Toast` de Base UI, la misma base de los demás componentes: `AppToaster`
+  (`frontend/src/components/feedback/app-toaster.tsx`), montada una sola vez en el layout raíz. No montar otro host en
+  páginas, shells o diálogos, ni importar `toasts` fuera de `components/feedback`: se emite con `notifyActionResult`.
+- No emitir durante render, montaje, navegación normal ni desde placeholders. No duplicar una misma acción con
+  varios avisos.
+- Mostrar éxito solo después de la confirmación real de la operación.
+- Mensajes breves en español, con título autosuficiente. No exponer errores crudos ni detalles internos. Una
+  descripción es información complementaria: si solo repite el título, se quita.
+- Los errores de campo conservan su explicación junto al campo. Los resultados de una acción usan el aviso más una
+  línea de estado junto a la acción (sección 12); nunca dependen solo del tiempo de vida del aviso.
+- **Todo se lee de una vez.** Los avisos se apilan abiertos, el más nuevo abajo, hasta tres: uno detrás de otro
+  escondería un error. Siempre tienen una X (44 px al tacto) y, si hay acción, un botón de verdad.
+- **El mismo aviso cambia en su lugar** cuando su clave dice otra cosa: el error se vuelve «Guardado», «Deshacer» se
+  vuelve «Deshecho». Una acción que devuelve una promesa deja su botón ocupado hasta que termina.
+- **Si habla de una persona, lleva sus iniciales** (`person`, el nombre completo) con el tipo como insignia, igual que
+  en la bandeja.
+- No se pasan colores, posición, duración ni estilos por llamada. El reloj se detiene con el puntero o el foco encima
+  y con la ventana en segundo plano; se cierra con la X, con Escape o deslizándolo.
+- **Nunca tapa las acciones.** Junto a un panel lateral se corre a su lado, y en un teléfono sube sobre su pie
+  (`use-toast-placement.ts`). Una página con barra fija de acciones declara cuánto subirlo con `--pf-toast-lift` en
+  `globals.css`.
+- El movimiento vive en `app-toaster.module.css`, dentro de `prefers-reduced-motion: no-preference`.
+- La acción de un aviso es un atajo, nunca el único camino: la misma acción existe en la pantalla.
 
 ### Verificación aislada
 
@@ -696,7 +684,7 @@ reales, claro/oscuro con tema manual, viewport de 320px, movimiento reducido y a
 Desde `frontend/`, en dos terminales:
 
 ```bash
-corepack pnpm exec vite --config tests/fixtures/ui-feedback/vite.config.ts
+node node_modules/.pnpm/node_modules/vite/bin/vite.js --config tests/fixtures/ui-feedback/vite.config.ts
 PLAYWRIGHT_FEEDBACK_ORIGIN=http://127.0.0.1:3187 corepack pnpm test:e2e tests/e2e/ui-feedback.spec.ts --retries=0
 ```
 
@@ -714,19 +702,15 @@ puede hacer la persona ahora.** Un párrafo rojo suelto, largo o con jerga técn
 
 | Qué | Patrón | Pieza |
 | --- | --- | --- |
-| Resultado de una acción (guardar, crear, cargar) | Toast de Sileo abajo a la derecha (no tapa el botón de tema del encabezado) | `notifyActionResult` (`@/components/feedback/notify`) |
+| Resultado de una acción (guardar, crear, cargar) | Toast abajo a la derecha (no tapa el botón de tema del encabezado) | `notifyActionResult` (`@/components/feedback/notify`) |
 | Estado persistente de esa acción | Una línea breve junto al botón, con ícono | `ActionStatus` en un `ActionBar` (`@/components/feedback/action-status`) |
 | Un campo inválido | Mensaje corto junto al campo, `aria-invalid` en el control | `Field` + `FieldError` |
 | Una página o sección sin datos que mostrar | Estado vacío con acción | `Empty` |
 
 - No se usa `Alert` para resultados de acciones.
-- `notifyActionResult` es la única forma de emitir toasts de resultado. Recibe una clave
-  por acción (por ejemplo `"draft-save"`), cierra el toast anterior de esa clave y deja
-  uno solo visible por acción. Cada emisión pasa a Sileo un `id` propio derivado de la
-  clave (`draft-save#n`): claves distintas conviven en la pila y
-  `dismissActionResult(clave)` solo cierra el toast de esa clave. No se reutiliza la
-  clave como `id`: Sileo borra un `id` cerrado 600 ms después y se llevaría un toast
-  emitido justo después del cierre.
+- `notifyActionResult` es la única forma de emitir toasts de resultado. Recibe una clave por acción (por ejemplo
+  `"draft-save"`) y deja uno solo visible por clave: el siguiente resultado cambia el que está. Claves distintas
+  conviven, y `dismissActionResult(clave)` solo cierra el suyo.
 - Al cambiar la ruta (`pathname`; los cambios de query no cuentan) `AppToaster` cierra
   los toasts emitidos hace más de 2 segundos. Un resultado que anuncia su propia
   navegación («Cuenta de candidato creada · Te llevamos a tu área de candidato») se
@@ -766,18 +750,16 @@ puede hacer la persona ahora.** Un párrafo rojo suelto, largo o con jerga técn
 | `warning` | La acción se completó con una salvedad que la persona debe conocer | 6 s |
 | `info` | Información neutra sobre una acción (por ejemplo, nada que guardar) | 6 s |
 
-- Íconos propios de lucide con `aria-hidden` (`CircleCheck`, `CircleAlert`,
-  `TriangleAlert`, `Info`), nunca los íconos por defecto de Sileo: su texto alternativo
-  está en inglés.
+- Íconos de lucide con `aria-hidden` (`Check`, `TriangleAlert`, `Info`) sobre un círculo de su tono.
 - No se pasan colores ni estilos por llamada: los tonos salen de `--status-*` en
-  `globals.css`.
+  `app-toaster.module.css`.
 
 ### Redacción
 
 - El título nombra qué pasó y a quién; la descripción añade la consecuencia o el
   siguiente paso, nunca repite el título. Máximo dos oraciones cortas y lenguaje
   neutro respecto al género («Ana pasó a Screening», no «Candidato movido»).
-- **Título:** qué pasó, en seis palabras o menos y sin culpar a la persona («Borrador
+- **Título:** qué pasó, en seis palabras o menos, sin punto final y sin culpar a la persona («Borrador
   guardado», «No se pudo guardar el borrador», «El servidor tuvo un problema»).
 - **Descripción:** una o dos oraciones con la consecuencia (qué se guardó o no) y el
   siguiente paso. Nada de códigos, términos internos ni texto del backend sin revisar,
@@ -807,7 +789,7 @@ la descripción dice explícitamente si reintentar es seguro.
 - Los toasts de error incluyen al final de la descripción una línea discreta con la
   referencia, por ejemplo `HTTP 500 · internal_error · 17:58:46`. Sirve para reportar el
   problema y ubicarlo en los logs del backend.
-- Solo lleva el código HTTP, el código de error del backend y la hora local del intento.
+- Solo lleva el código HTTP, el código de error del backend y la hora local del intento; la hora sola no se muestra.
   Nunca tokens, cookies, cuerpos de petición o respuesta, identificadores personales ni
   mensajes crudos de excepciones.
 - Las Server Actions devuelven esa referencia como datos serializables
@@ -816,14 +798,14 @@ la descripción dice explícitamente si reintentar es seguro.
 
 ### Accesibilidad
 
-- Sileo anuncia todos los toasts con `aria-live="polite"`, incluso los errores, y
-  muestra la descripción solo al expandirse. Por eso cada resultado también queda en
-  `ActionStatus`, con `role="status"` y texto completo, y el botón que originó la acción
-  la referencia con `aria-describedby`.
-- El toast es un `<button>` sin cierre con Escape: se cierra solo (6 s, o 12 s los
-  errores), con «Cerrar» (visible al expandirse), deslizando, con un nuevo intento o al
-  cambiar de ruta. Con teclado «Cerrar» no es confiable, por eso ningún toast es fijo.
-  Ninguna acción queda disponible solo en el toast.
+- Los toasts viven en una región con nombre («Avisos») y `aria-live="polite"`, incluso los errores. Cada uno es un
+  grupo y no un diálogo: quien busca el diálogo abierto no lo encuentra a él. Por si alguien no alcanza a leerlo, cada
+  resultado también queda en `ActionStatus`, con `role="status"` y texto completo, y el botón que originó la acción lo
+  referencia con `aria-describedby`.
+- Con teclado: F6 lleva a los toasts, Tab los recorre y Escape cierra el que tiene el foco, que vuelve a donde estaba.
+  Funciona igual con un diálogo o un panel abierto, sin cerrarlo.
+- Un toast se cierra solo (6 s, o 12 s los errores), con su X, con un nuevo intento o al cambiar de ruta. Ninguno es
+  fijo y ninguna acción queda disponible solo en él.
 - El color nunca es el único portador del significado: ícono, título y texto cargan el
   mensaje completo.
 
