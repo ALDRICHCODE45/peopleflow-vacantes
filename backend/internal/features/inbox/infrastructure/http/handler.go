@@ -86,7 +86,7 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request, company, user uui
 		}
 		client = &id
 	}
-	q, err := app.NewQuery(values.Get("view"), values.Get("cursor"), client, limit)
+	q, err := app.NewQuery(app.Asked{View: values.Get("view"), Type: values.Get("type"), Search: values.Get("q"), Cursor: values.Get("cursor"), Client: client, Limit: limit})
 	if err != nil {
 		return err
 	}

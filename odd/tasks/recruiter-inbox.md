@@ -21,6 +21,16 @@ Not here: interviews (delivery 3), notes for the team, tasks handed over to a co
 - S9 — The client's approval, the board and the notices behave as before.
 - S10 — Tried as a person would (`odd/tasks/whole-system-walk.md` S2-S4) before showing it.
 
+- S11 — Second round, direction 01 of `design/recruiter-inbox/` (L10-L12). A work place that takes the whole height under the header of the page, not a card in the middle:
+  - S11a A column always in sight with the views, «Por tipo» («Preguntas del cliente», «Te toca decidir», «Envíos por revisar», «Detenidos») and «Clientes», each with its number. It can be hidden, and
+    stays as this person left it. A type and a client can be combined, and «Quitar filtro» takes both out. Choosing a view leaves the type; choosing a type goes to «Por hacer».
+  - S11b The rows read like mail: who and their client, the date, what happens, the first words, the vacancy; with the initials of the person and the icon of the kind.
+    Groups: «Se están atrasando» first, then «Hoy», «Ayer» and «Antes».
+  - S11c «Buscar persona, cliente o vacante» over the list, in the view that is open.
+  - S11d The conversation as the drawing has it: who writes on the left with their initials, what we wrote in the color of the brand, the reply always at the foot.
+  - S11e On a phone: the views as a row, the types and clients behind the button of filters, one screen at a time.
+  - S11f The address keeps view, type, client, search and item, so that a reload or the back button do not lose the place.
+
 ## Contract
 
 `GET /v2/me/company/inbox?view=todo|waiting|snoozed|done&client_id=&cursor=&limit=` (`requireRecruiter`; limit 1 to 50, 25 by default):
@@ -75,3 +85,6 @@ L6 — User, 2026-12-26, before going to sleep, verbatim: «Me ire a dormir herm
 L7 — The backend of the worker was rewritten by the parent: a recruiter who is not an owner never got what they had sent (`hasAccess` only knew owners), the board swallowed its errors, and there were no integration tests. Kept from it: the shared calendar, the migration and the wiring.
 L8 — The board refuses keys it does not know (the cause of #109), so the order of publishing is: first the board that accepts `stalled`, then the API, then the screen.
 L9 — Published in three steps: #113 (board), #114 (API, native review approved, independent verification of C1-C9 without problems) and #115 (screen). In staging on 2026-12-26. Walked against the real API at 1440, 390 and 320 px.
+L10 — User, 2026-12-26, on the published screen, verbatim: «no esta nada mal realmente, en serio que no, sin embargo, mi postura era algo asi: [an admin inbox with a column of views, types and saved views, each with its count, then the list, then the conversation] (me parece que ya te lo habia comentado no? [...]), Mira, shadcn tiene algo: [block sidebar-09, «Collapsible nested sidebars»: an inbox read like mail] que me parece interesante por lo menos [...] creo que podemos tomar las dos capturas de referencia que te di como un punto de partida.. de nuevo, lo de hoy no me disgusta para nada, pero creo que puede ser mucho mejor».
+L11 — The approved drawing (`design/client-approval/09-bandeja.html`) already had the column of views and clients and the whole height; the parent built tabs inside a card instead, and did not say so. Second round in `design/recruiter-inbox/`: 01 «Vistas, lista y conversación» (recommended), 02 «Como un correo», 03 «La persona al lado», 04 the 01 on a phone. They only use what the API already knows. New for the API if 01 or 02 are chosen: counts by type, and search.
+L12 — User, 2026-12-26, verbatim: «1. la 01 esta bien.» The order of the groups changes with S11b: the late ones go first (C4 had them after), because the drawing chosen has them first.
