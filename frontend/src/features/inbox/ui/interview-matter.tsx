@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
 import { BellRing, CalendarDays, CalendarPlus, Link2, Mail, Phone, Undo2 } from "lucide-react";
@@ -12,10 +12,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { givenName, initials, listNames } from "@/features/client-portal/model";
 import { loadContactsAction } from "@/features/clients/actions";
 import { reach } from "@/features/clients/reach";
-import { changeAction, loadCalendarAction, nudgeAction, recordAction, takeBackAction } from "@/features/interviews/actions";
+import { changeAction, nudgeAction, recordAction, takeBackAction } from "@/features/interviews/actions";
 import { consequence, draftOf, failureOf, ofInterview, ofRepeat, planOf, type Subject } from "@/features/interviews/form";
-import { MAX_PLACE, type Calendar, type Guest, type Interview, type Outcome } from "@/features/interviews/model";
-import { clock, dayOf, instant, minuteOf, nearDay, addDays } from "@/features/interviews/time";
+import { MAX_PLACE, type Guest, type Interview, type Outcome } from "@/features/interviews/model";
+import { clock, dayOf, minuteOf, nearDay } from "@/features/interviews/time";
 import { ANSWER, CancelDialog, Decline, HOW } from "@/features/interviews/ui/interview-sheet";
 import { ScheduleForm } from "@/features/interviews/ui/schedule-form";
 import { OUTCOME_LABEL } from "@/features/interviews/state";
@@ -26,14 +26,13 @@ import { accentAvatar } from "@/lib/accent";
 import { snoozeAction } from "../actions";
 import { dayWords, ends, soon, starts, withWhom } from "../copy";
 import type { InboxItem } from "../model";
+import { useInterview } from "../use-interview";
 import { Reach } from "./reach";
 import { SnoozeMenu } from "./snooze-menu";
 
 /** What was done, for the foot of the panel; `quiet` when something is open over it, and the focus stays there. */
 export type Settle = (said: string | null, how?: { quiet?: boolean; undo?: () => void }) => void;
 
-/** What the API reads at once is 45 days: enough to warn about what overlaps when another hour is chosen. */
-const DAYS = 42;
 const sentence = (text: string) => text.charAt(0).toLocaleUpperCase("es-MX") + text.slice(1);
 const whereabouts = (interview: Interview) => `${nearDay(dayOf(starts(interview)))} a las ${clock(minuteOf(starts(interview)))}`;
 
@@ -46,23 +45,6 @@ function asks(kind: InboxItem["kind"], interview: Interview): boolean {
     case "interview_unconfirmed": return interview.guests.some(guest => guest.response === "pending" && !guest.me);
     default: return true;
   }
-}
-
-/** The interview of a pending item, whole and fresh: the list only brings what it needs to say it. */
-function useInterview(item: InboxItem, at: string) {
-  const [calendar, setCalendar] = useState<Calendar | null>(null), [failed, setFailed] = useState(false);
-  const live = useRef(true);
-  const id = item.interview!.id, read = useCallback(async () => {
-    setFailed(false);
-    const today = dayOf(new Date()), day = dayOf(new Date(at)), from = day < today || day > addDays(today, DAYS - 2) ? day : today;
-    const result = await reach(loadCalendarAction(instant(from, 0).toISOString(), instant(addDays(from, DAYS), 0).toISOString()));
-    if (!live.current) return;
-    if (!result.ok || (result.data.unreadable_items && !result.data.items.some(entry => entry.id === id))) return setFailed(true);
-    setCalendar(result.data);
-  }, [at, id]);
-  useEffect(() => { live.current = true; void read(); return () => { live.current = false; }; }, [read]);
-  const put = (next: Interview) => setCalendar(old => old && { ...old, items: [...old.items.filter(entry => entry.id !== next.id), next] });
-  return { calendar, interview: calendar?.items.find(entry => entry.id === id) ?? null, failed, read, put };
 }
 
 /** What an interview asks of the recruiter, and the way to solve it without leaving the inbox. */
