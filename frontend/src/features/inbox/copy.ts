@@ -1,7 +1,7 @@
 import { when, longDay, clock, calendarDay } from "@/features/client-portal/dates";
 import { givenName, listNames } from "@/features/client-portal/model";
 import { REASON_TEXT } from "@/features/client-submissions/model";
-import type { InboxItem, View } from "./model";
+import type { InboxItem, ItemType, View } from "./model";
 
 export const VIEW_LABEL: Readonly<Record<View, string>> = { todo: "Por hacer", waiting: "Esperando", snoozed: "Pospuestos", done: "Hechos" };
 export const VIEW_HELP: Readonly<Record<Exclude<View, "todo">, string>> = {
@@ -86,8 +86,63 @@ export function soon(iso: string, zone: string, now = new Date()): string {
   return `el ${longDay(iso, zone)}`;
 }
 
+export const TYPE_LABEL: Readonly<Record<ItemType, string>> = { question: "Preguntas del cliente", decide: "Te toca decidir", delivery: "Envíos por revisar", stalled: "Detenidos" };
+
+const full = (item: InboxItem) => item.contacts.length === 1 ? item.contacts[0].full_name : contacts(item);
+/** The row reads like mail: who first, then what happens. Together they say the same as `titleOf`. */
+export function rowOf(item: InboxItem): { who: string; subject: string; words: string } {
+  const name = givenName(item.candidates[0].full_name), plural = many(item) ? "n" : "", words = detailOf(item);
+  if (item.done) {
+    if (item.done.result === "moved" || item.done.result === "discarded") return { who: item.candidates[0].full_name, subject: item.done.result === "moved" ? "Cambió de etapa" : "Quedó fuera", words };
+    return { who: item.contact_name ?? "El cliente", subject: item.done.result === "answered" ? `Ya tiene respuesta sobre ${name}` : `Aprobó a ${name}`, words };
+  }
+  const writer = item.contact_name ?? "El cliente";
+  switch (item.kind) {
+    case "question": return { who: writer, subject: `Pregunta por ${name}`, words };
+    case "to_move": return { who: writer, subject: `Aprobó a ${name}. Te toca a ti`, words: item.text ? `«${item.text}»` : "Decide a qué etapa pasa." };
+    case "declined": return { who: writer, subject: `Prefiere no avanzar con ${name}`, words };
+    case "undelivered": return { who: full(item), subject: `No le${many(item) ? "s" : ""} llegó tu envío`, words };
+    case "overdue": return { who: full(item), subject: `No ha${plural} respondido por ${whom(item)}`, words: `Venció el ${longDay(item.at, Intl.DateTimeFormat().resolvedOptions().timeZone)}.` };
+    case "waiting": {
+      const opened = item.contacts.filter(contact => contact.opened_at);
+      if (!opened.length) return { who: full(item), subject: `No ha${plural} abierto tu envío`, words };
+      return { who: full({ ...item, contacts: opened }), subject: `Ya ${opened.length > 1 ? "vieron" : "vio"} a ${whom(item)}`, words };
+    }
+    case "stalled": return item.candidates_total === 1
+      ? { who: item.candidates[0].full_name, subject: `Lleva ${days(item.candidates[0].business_days_in_stage)} en ${item.stage?.name ?? "su etapa"}`, words }
+      : { who: people(item.candidates_total), subject: `Sin moverse en ${item.stage?.name ?? "su etapa"}`, words };
+  }
+}
+
+const near = (iso: string, zone: string, now: Date): "today" | "yesterday" | "tomorrow" | null => {
+  const day = calendarDay(new Date(iso), zone), at = (shift: number) => calendarDay(new Date(now.getTime() + shift * 24 * 60 * 60 * 1000), zone);
+  return day === at(0) ? "today" : day === at(-1) ? "yesterday" : day === at(1) ? "tomorrow" : null;
+};
+/** «10:39 a.m.», «ayer», «20 dic» */
+function short(iso: string, zone: string, now: Date): string {
+  const day = near(iso, zone, now);
+  if (day === "today") return clock(iso, zone);
+  if (day) return day === "yesterday" ? "ayer" : "mañana";
+  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: zone }).format(new Date(iso)).replace(" de ", " ").replace(".", "");
+}
+/** `dateOf` in the width of a row. */
+export function shortDateOf(item: InboxItem, zone: string, now = new Date()): string {
+  const day = (iso: string) => near(iso, zone, now) === "today" ? "hoy" : short(iso, zone, now);
+  if (item.snoozed_until) return `Vuelve ${day(item.snoozed_until)}`;
+  if (item.done) return upper(short(item.done.at, zone, now));
+  if (item.kind === "overdue") return `Venció ${day(item.at)}`;
+  if (item.kind === "waiting" && item.due_at) return `Hasta ${day(item.due_at)}`;
+  if (item.kind === "stalled") { const most = Math.max(...item.candidates.map(candidate => candidate.business_days_in_stage)); return `${most} ${most === 1 ? "día" : "días"}`; }
+  return upper(short(item.at, zone, now));
+}
+
 /** The headings of a view, in the order the API sends its items. */
-export const groupOf = (item: InboxItem, view: View) => view !== "todo" ? null : item.late ? "Se están atrasando" : "Lo más reciente";
+export function groupOf(item: InboxItem, view: View, zone: string, now = new Date()): string | null {
+  if (view !== "todo") return null;
+  if (item.late) return "Se están atrasando";
+  const day = near(item.at, zone, now);
+  return day === "today" ? "Hoy" : day === "yesterday" ? "Ayer" : "Antes";
+}
 
 export type Moment = { key: string; label: string; at: Date };
 /** Nine in the morning, on the clock of whoever postpones. */

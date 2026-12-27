@@ -8,6 +8,10 @@ const count = z.number().int().nonnegative();
 export const VIEWS = ["todo", "waiting", "snoozed", "done"] as const;
 export type View = (typeof VIEWS)[number];
 
+/** The parts of «Por hacer»: what each kind asks of the recruiter (C10). */
+export const TYPES = ["question", "decide", "delivery", "stalled"] as const;
+export type ItemType = (typeof TYPES)[number];
+
 export const inboxItemSchema = z.object({
   id: z.string().regex(/^[a-z_]+:[0-9a-f-]+(?::[0-9a-f-]+)?$/),
   kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled"]),
@@ -26,10 +30,12 @@ export type InboxItem = z.infer<typeof inboxItemSchema>;
 
 export const inboxSchema = z.object({
   counts: z.object({ todo: count, waiting: count, snoozed: count }),
+  types: z.object({ question: count, decide: count, delivery: count, stalled: count }),
   clients: z.array(z.object({ id, kind: z.enum(["client", "internal_area"]), name: z.string(), count })),
   items: z.array(inboxItemSchema), next_cursor: z.string().nullable(),
 });
 export type Inbox = z.infer<typeof inboxSchema>;
 export const countSchema = z.object({ todo: count });
 
-export type Asked = { view: View; client: string | null; cursor?: string | null };
+export const MAX_SEARCH = 100;
+export type Asked = { view: View; type: ItemType | null; client: string | null; search: string; cursor?: string | null };

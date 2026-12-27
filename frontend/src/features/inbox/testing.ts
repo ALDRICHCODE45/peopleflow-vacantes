@@ -9,4 +9,4 @@ export const inboxItem = (over: Partial<InboxItem> = {}): InboxItem => ({
   contacts: [{ contact_id: uuid(5), full_name: "Laura Méndez", opened_at: null, undelivered: false }], contact_name: "Laura Méndez", text: "¿Puede viajar a Saltillo?", reason_code: null,
   sent_at: "2027-01-04T15:00:00Z", due_at: null, reminders_sent: 0, snoozed_until: null, done: null, ...over,
 });
-export const inboxOf = (items: InboxItem[], over: Partial<Inbox> = {}): Inbox => ({ counts: { todo: items.length, waiting: 0, snoozed: 0 }, clients: [], items, next_cursor: null, ...over });
+export const inboxOf = (items: InboxItem[], over: Partial<Inbox> = {}): Inbox => ({ counts: { todo: items.length, waiting: 0, snoozed: 0 }, types: { question: items.length, decide: 0, delivery: 0, stalled: 0 }, clients: [], items, next_cursor: null, ...over });

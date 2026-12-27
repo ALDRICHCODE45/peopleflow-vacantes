@@ -29,6 +29,7 @@ Not here: interviews (delivery 3), notes for the team, tasks handed over to a co
   - S11c «Buscar persona, cliente o vacante» over the list, in the view that is open.
   - S11d The conversation as the drawing has it: who writes on the left with their initials, what we wrote in the color of the brand, the reply always at the foot.
   - S11e On a phone: the views as a row, the types and clients behind the button of filters, one screen at a time.
+  - S11g On a computer the border between the list and what is open is dragged to give either more room (also with the arrows; a double click brings the usual width back). It stays as this person left it.
   - S11f The address keeps view, type, client, search and item, so that a reload or the back button do not lose the place.
 
 ## Contract
@@ -88,3 +89,4 @@ L9 — Published in three steps: #113 (board), #114 (API, native review approved
 L10 — User, 2026-12-26, on the published screen, verbatim: «no esta nada mal realmente, en serio que no, sin embargo, mi postura era algo asi: [an admin inbox with a column of views, types and saved views, each with its count, then the list, then the conversation] (me parece que ya te lo habia comentado no? [...]), Mira, shadcn tiene algo: [block sidebar-09, «Collapsible nested sidebars»: an inbox read like mail] que me parece interesante por lo menos [...] creo que podemos tomar las dos capturas de referencia que te di como un punto de partida.. de nuevo, lo de hoy no me disgusta para nada, pero creo que puede ser mucho mejor».
 L11 — The approved drawing (`design/client-approval/09-bandeja.html`) already had the column of views and clients and the whole height; the parent built tabs inside a card instead, and did not say so. Second round in `design/recruiter-inbox/`: 01 «Vistas, lista y conversación» (recommended), 02 «Como un correo», 03 «La persona al lado», 04 the 01 on a phone. They only use what the API already knows. New for the API if 01 or 02 are chosen: counts by type, and search.
 L12 — User, 2026-12-26, verbatim: «1. la 01 esta bien.» The order of the groups changes with S11b: the late ones go first (C4 had them after), because the drawing chosen has them first.
+L13 — User, 2026-12-27, on the demo, verbatim: «me encanta, de verdad, la ux/ui es sumamente buena [...] lo unico que me gustaria agregar, es un detalle sumamente pequeno, que en desktop, se pueda redimensionar y es solamente la ventana del "hecho" [the open conversation] por medio de su borde con "hechos" [the list]». S11g.

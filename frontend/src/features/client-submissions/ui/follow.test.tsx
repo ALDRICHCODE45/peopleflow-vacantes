@@ -96,6 +96,16 @@ describe("the story with the client", () => {
     expect(field).toHaveValue("Sí, puede");
   });
 
+  it("with a foot for the reply it is a conversation: who wrote each thing, by their name", async () => {
+    actions.loadMessagesAction.mockResolvedValue({ ok: true, data: [{ id: "m", author_kind: "recruiter", author_name: "Daniela Ríos", body: "Sí puede viajar", created_at: "2027-01-05T16:30:00Z" }] });
+    show([mine({ status: "rejected", decided_by_name: "Laura Méndez", decided_at: "2027-01-05T16:42:00Z", decision_reason_code: "wrong_profile", decision_comment: "Busco a alguien de ventas" })], <ClientTab vacancyId="v" item={item} board={board} locked={false} foot={document.body.appendChild(document.createElement("div"))} />);
+    const ours = (await screen.findByText("Sí puede viajar")).closest("li")!, theirs = screen.getByText("Busco a alguien de ventas").closest("li")!;
+    expect(within(ours).getByText("Daniela Ríos")).toBeInTheDocument();
+    expect(within(theirs).getByText("Laura Méndez")).toBeInTheDocument();
+    expect(screen.getAllByText("Busco a alguien de ventas")).toHaveLength(1);
+    expect(screen.getByText("Laura prefiere no avanzar").closest("li")).not.toBe(theirs);
+  });
+
   it("asks before taking somebody back, and says what changes", async () => {
     const user = userEvent.setup();
     actions.withdrawAction.mockResolvedValue({ ok: true, data: mine({ status: "withdrawn" }) });

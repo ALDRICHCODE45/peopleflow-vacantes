@@ -1,0 +1,11 @@
+{
+  "title": "Bandeja del reclutador, segunda vuelta",
+  "brief": "Una bandeja de trabajo a pantalla completa: vistas y contadores siempre a la vista, filas que se leen como un correo y todo se resuelve ahí mismo",
+  "feature": "odd/tasks/recruiter-inbox.md",
+  "artboards": [
+    { "file": "01-vistas-lista-y-conversacion.html", "title": "01 · Vistas, lista y conversación (recomendada)", "tradeoff": "Junta las dos referencias: columna con contadores y filas de correo. Usa más ancho; la columna se puede ocultar", "width": 1440, "height": 900 },
+    { "file": "02-como-un-correo.html", "title": "02 · Como un correo", "tradeoff": "La más limpia y con más texto de cada mensaje. Los contadores quedan detrás de un menú", "width": 1440, "height": 900 },
+    { "file": "03-la-persona-al-lado.html", "title": "03 · La persona al lado", "tradeoff": "Decides sin abrir la ficha: requisitos, sueldo y CV a la vista. La conversación queda más angosta", "width": 1440, "height": 900 },
+    { "file": "04-en-celular.html", "title": "04 · La 01 en celular", "tradeoff": "Una pantalla a la vez; tipos y clientes se abren desde el botón de filtros", "width": 390, "height": 844 }
+  ]
+}

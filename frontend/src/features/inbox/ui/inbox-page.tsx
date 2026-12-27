@@ -2,25 +2,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "cn";
-import { Check, CircleAlert, Clock3, Hourglass, Inbox as InboxIcon, ListChecks, LogIn, Lock } from "lucide-react";
+import { Check, CircleAlert, ListChecks, ListFilter, Lock, LogIn, PanelLeft, Search, X } from "lucide-react";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { SectionEmpty, StateCard } from "@/components/feedback/state-card";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { reach } from "@/features/clients/reach";
-import { accentTab, accentTabCount } from "@/lib/accent";
 import { bringBackAction, snoozeAction } from "../actions";
-import { EMPTY, soon, VIEW_HELP, VIEW_LABEL } from "../copy";
-import { VIEWS, type InboxItem, type View } from "../model";
+import { EMPTY, soon, TYPE_LABEL, VIEW_HELP, VIEW_LABEL } from "../copy";
+import { MAX_SEARCH, TYPES, VIEWS, type InboxItem, type ItemType, type View } from "../model";
 import { useInbox } from "../use-inbox";
 import { InboxDetail } from "./inbox-detail";
-import { InboxList, rowId, Total } from "./inbox-list";
+import { InboxList, rowId } from "./inbox-list";
+import { ListHandle, useListWidth } from "./list-width";
+import { InboxFilters, InboxViews, VIEW_ICON } from "./inbox-nav";
 
-const EMPTY_ICON = { todo: ListChecks, waiting: Hourglass, snoozed: Clock3, done: InboxIcon } as const;
-const ANY = "any";
+const EMPTY_ICON = { ...VIEW_ICON, todo: ListChecks } as const;
+const HIDDEN = "peopleflow.inbox.views";
+const SEARCH_MS = 300;
 const SAID_MS = 10_000;
 const NONE: InboxItem[] = [];
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -48,8 +48,17 @@ export function InboxPage() {
   const wide = useWide();
   const view = VIEWS.find(entry => entry === params.get("vista")) ?? "todo";
   const selected = params.get("pendiente");
-  const [client, setClient] = useState<string | null>(null);
-  const { inbox, failure, counts, clients, read, more, loadingMore, moreFailed, drop } = useInbox(view, client);
+  const type = TYPES.find(entry => entry === params.get("tipo")) ?? null;
+  const client = params.get("cliente"), search = params.get("buscar") ?? "";
+  const { inbox, failure, counts, types, clients, read, more, loadingMore, moreFailed, drop } = useInbox({ view, type, client, search });
+  const [typed, setTyped] = useState(search);
+  const [filtering, setFiltering] = useState(false);
+  const pane = useRef<HTMLElement>(null);
+  const [listWidth, setListWidth] = useListWidth();
+  // The column of views, as this person left it.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => { try { setHidden(window.localStorage.getItem(HIDDEN) === "hidden"); } catch { /* Storage disabled: shown. */ } }, []);
+  function hide(next: boolean) { setHidden(next); try { window.localStorage.setItem(HIDDEN, next ? "hidden" : "shown"); } catch { /* It lasts until the page goes. */ } }
   const [busy, setBusy] = useState(false);
   // What was open stays open after it leaves the list, until the person goes on.
   const [kept, setKept] = useState<InboxItem | null>(null);
@@ -59,13 +68,22 @@ export function InboxPage() {
   const place = useRef(0);
   const pushed = useRef(false);
 
-  const go = useCallback((next: { view?: View; item?: string | null }, how: "push" | "replace" = "replace") => {
+  type Place = { view?: View; type?: ItemType | null; client?: string | null; search?: string; item?: string | null };
+  const go = useCallback((next: Place, how: "push" | "replace" = "replace") => {
     const query = new URLSearchParams(window.location.search);
     if (next.view) { if (next.view === "todo") query.delete("vista"); else query.set("vista", next.view); }
-    if (next.item !== undefined) { if (next.item) query.set("pendiente", next.item); else query.delete("pendiente"); }
+    for (const [name, value] of [["tipo", next.type], ["cliente", next.client], ["buscar", next.search], ["pendiente", next.item]] as const) if (value !== undefined) { if (value) query.set(name, value); else query.delete(name); }
     const url = query.size ? `${pathname}?${query}` : pathname;
     if (how === "push") window.history.pushState(null, "", url); else window.history.replaceState(null, "", url);
   }, [pathname]);
+
+  /** Another list: nothing of the one before stays open. */
+  const list = useCallback((next: Place) => { setKept(null); setSaid(null); setFiltering(false); go({ ...next, item: null }); }, [go]);
+  useEffect(() => {
+    if (typed.trim() === search) return;
+    const timer = setTimeout(() => { setKept(null); go({ search: typed.trim(), item: null }); }, SEARCH_MS);
+    return () => clearTimeout(timer);
+  }, [typed, search, go]);
 
   const items = inbox?.items ?? NONE;
   const position = items.findIndex(item => item.id === selected);
@@ -129,46 +147,55 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
   const EmptyIcon = EMPTY_ICON[view];
   const waiting = counts?.waiting ?? 0;
   const clientName = clients.find(entry => entry.id === client)?.name;
+  const filters = [type && TYPE_LABEL[type], client && (clientName ?? "Un cliente")].filter(Boolean).join(" · ");
+  const filtered = Boolean(filters || search);
+  const total = view === "done" || filtered ? null : counts?.[view];
+  const nav = { type, client, types, clients, onType: (next: ItemType | null) => list({ type: next, view: "todo" }), onClient: (next: string | null) => list({ client: next }) };
+  const onView = (next: View) => list({ view: next, type: null });
+  const clear = () => { setTyped(""); list({ type: null, client: null, search: "" }); };
 
-  return <>
-    <header className={cn("flex flex-col gap-1", alone && "sr-only")}>
-      <h1 id="inbox-title" tabIndex={-1} className="font-heading text-2xl font-semibold tracking-tight outline-none">Bandeja</h1>
-      <p className="text-sm text-pretty text-muted-foreground">Lo que depende de ti en todas tus vacantes. Se resuelve aquí mismo.</p>
-    </header>
-    {problem ? <StateCard icon={problem.icon} tone={failure.code === "forbidden" ? "forbidden" : "error"} title={problem.title} description={problem.description}
-      primaryAction={failure.code === "unauthenticated" ? { label: "Iniciar sesión", href: "/empresa/login" } : { label: "Reintentar", onClick: () => void read() }} />
-    : <Card className={cn("min-w-0 gap-0 overflow-hidden py-0 lg:h-[calc(100dvh-13.5rem)] lg:min-h-[34rem] relative", alone && "max-lg:-mb-4 max-lg:rounded-b-none min-h-[calc(100dvh-4rem)] overflow-visible")}>
-      <div className={cn("flex flex-wrap items-center justify-between gap-x-4 border-b border-border px-2 pt-2 sm:px-5", alone && "hidden")}>
-        <Tabs value={view} onValueChange={value => { setKept(null); setSaid(null); go({ view: value as View, item: null }); }} className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
-          <TabsList variant="line" aria-label="Vistas de la bandeja" className="h-auto! w-max">{VIEWS.map(entry => <TabsTrigger key={entry} value={entry} className={cn("min-h-11 gap-1.5 px-1.5 max-sm:text-[13px] sm:px-2.5", accentTab)}>
-            {VIEW_LABEL[entry]}{entry !== "done" && !!counts?.[entry] && <span className={cn("rounded-full", accentTabCount, entry !== "todo" && "max-sm:sr-only")}><Total>{counts[entry]}</Total></span>}</TabsTrigger>)}</TabsList>
-        </Tabs>
-        {(clients.length > 1 || client) && <Select items={[{ value: ANY, label: "Todos los clientes" }, ...clients.map(entry => ({ value: entry.id, label: entry.name }))]} value={client ?? ANY} onValueChange={value => { setKept(null); setClient(value === ANY || !value ? null : value); go({ item: null }); }}>
-          <SelectTrigger aria-label="Filtrar por cliente" className="mx-2 mb-3 min-h-10 max-w-full max-sm:w-full sm:mx-0 sm:mb-2"><SelectValue /></SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}><SelectGroup><SelectItem value={ANY}>Todos los clientes</SelectItem>{clients.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.name}{entry.count > 0 && <span className="text-muted-foreground tabular-nums"> · {entry.count}</span>}</SelectItem>)}</SelectGroup></SelectContent></Select>}
+  if (problem) return <div className="p-4 md:p-6"><h1 className="sr-only">Bandeja</h1><StateCard icon={problem.icon} tone={failure.code === "forbidden" ? "forbidden" : "error"} title={problem.title} description={problem.description}
+    primaryAction={failure.code === "unauthenticated" ? { label: "Iniciar sesión", href: "/empresa/login" } : { label: "Reintentar", onClick: () => void read() }} /></div>;
+  return <div className="relative flex min-h-0 min-w-0 flex-1">
+    <h1 className="sr-only">Bandeja</h1>
+    {!hidden && <nav aria-label="Vistas, tipos y clientes" className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pt-3 pb-5 @[66rem]/main:flex">
+      <InboxViews view={view} type={type} counts={counts} onView={onView} /><InboxFilters {...nav} />
+    </nav>}
+    <section ref={pane} aria-label="Pendientes" style={wide ? { flexBasis: listWidth } : undefined} className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-card transition-none lg:min-w-72 lg:grow-0 lg:basis-98", alone && "hidden")}>
+      <header className="flex min-h-14 shrink-0 items-center gap-1 pr-3 pl-5 max-md:pl-4">
+        <Button type="button" variant="ghost" size="icon" className="-ml-2.5 hidden size-9 text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted @[66rem]/main:inline-flex" aria-expanded={!hidden} aria-label={hidden ? "Mostrar vistas y clientes" : "Ocultar vistas y clientes"} onClick={() => hide(!hidden)}><PanelLeft aria-hidden="true" /></Button>
+        <h2 id="inbox-title" tabIndex={-1} className="min-w-0 flex-1 truncate font-heading text-[17px] font-semibold tracking-tight outline-none">{type ? TYPE_LABEL[type] : VIEW_LABEL[view]}{!!total && <span className="ml-2 text-sm font-medium text-muted-foreground tabular-nums">{new Intl.NumberFormat("es-MX").format(total)}</span>}</h2>
+        <Button type="button" variant="ghost" size="icon" className={cn("size-11 text-muted-foreground md:size-9 @[66rem]/main:hidden", filters && "text-primary")} aria-label="Filtrar por tipo o cliente" onClick={() => setFiltering(true)}><ListFilter aria-hidden="true" /></Button>
+      </header>
+      <label className="mx-4 mb-2.5 flex h-11 shrink-0 items-center gap-2 rounded-lg bg-input/50 px-3 focus-within:pf-focus-outline md:h-10"><Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="sr-only">Buscar en la bandeja</span>
+        <input type="text" enterKeyHint="search" autoComplete="off" maxLength={MAX_SEARCH} value={typed} onChange={event => setTyped(event.target.value)} onKeyDown={event => { if (event.nativeEvent.code === "Escape") setTyped(""); }} placeholder="Buscar persona, cliente o vacante" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm" />
+        {typed && <button type="button" aria-label="Borrar la búsqueda" onClick={() => setTyped("")} className="-mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:pf-focus-outline"><X aria-hidden="true" className="size-4" /></button>}
+      </label>
+      <div role="group" aria-label="Vistas de la bandeja" className="flex shrink-0 gap-2 overflow-x-auto px-4 pt-0.5 pb-2.5 [scrollbar-width:none] @[66rem]/main:hidden">{VIEWS.map(entry => <button key={entry} type="button" aria-current={view === entry && !type ? "true" : undefined} onClick={() => onView(entry)}
+        className={cn("min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-sm font-medium ring-1 ring-border outline-none ring-inset focus-visible:pf-focus-outline md:min-h-9", view === entry && !type && "bg-brand-selected font-semibold text-brand-selected-foreground ring-primary/40")}>{VIEW_LABEL[entry]}{entry !== "done" && !!counts?.[entry] && <span className="ml-1.5 tabular-nums opacity-75">{counts[entry]}</span>}</button>)}</div>
+      {filters && <p className="flex shrink-0 items-center gap-2 px-5 pb-2 text-[13px] text-muted-foreground max-md:px-4"><span className="min-w-0 truncate">{type && !client ? "Solo este tipo" : filters}</span><button type="button" onClick={() => list({ type: null, client: null })} className="min-h-8 shrink-0 cursor-pointer rounded-sm font-semibold text-primary outline-none hover:underline focus-visible:pf-focus-outline">Quitar filtro</button></p>}
+      <p role="status" className="sr-only">{inbox ? `${type ? TYPE_LABEL[type] : VIEW_LABEL[view]}: ${filtered || view === "done" ? items.length : counts?.[view] ?? 0}` : "Cargando tu bandeja"}</p>
+      <div className="min-h-0 flex-1 border-t border-border/70 md:overflow-y-auto md:overscroll-contain">
+        {view !== "todo" && !empty && <p className="border-b border-border/70 px-5 py-2.5 text-[13px] text-pretty text-muted-foreground max-md:px-4">{VIEW_HELP[view]}</p>}
+        {reading ? <ListLoading /> : empty ? <div className="px-5 py-12"><SectionEmpty headingLevel={3} icon={filtered ? Search : EmptyIcon} tone="empty" title={search ? "No encontramos eso aquí" : filtered ? "Nada con este filtro" : EMPTY[view].title}
+            description={search ? "Prueba con el nombre de la persona, del cliente o de la vacante, o busca en otra vista." : filtered ? "Prueba con otro tipo o cliente." : EMPTY[view].description}
+            primaryAction={filtered ? { label: search ? "Borrar la búsqueda" : "Quitar filtro", onClick: clear } : undefined}
+            secondaryAction={!filtered && view === "todo" && waiting > 0 ? { label: `Ver lo que espera al cliente (${waiting})`, onClick: () => onView("waiting") } : undefined} /></div>
+          : <InboxList items={items} view={view} selected={item?.id ?? null} onSelect={open} more={!!inbox?.next_cursor} loadingMore={loadingMore} moreFailed={moreFailed} onMore={() => void more()} />}
       </div>
-      <p role="status" className="sr-only">{inbox ? `${VIEW_LABEL[view]}: ${view === "done" ? items.length : counts?.[view] ?? 0}` : "Cargando tu bandeja"}</p>
-      {empty && !item ? <div className="flex flex-1 items-center justify-center px-5 py-10"><SectionEmpty headingLevel={2} icon={EmptyIcon} tone="empty" title={clientName ? `Nada de ${clientName} aquí` : EMPTY[view].title} description={clientName ? "Prueba con todos los clientes o con otra vista." : EMPTY[view].description}
-          primaryAction={clientName ? { label: "Ver todos los clientes", onClick: () => setClient(null) } : undefined}
-          secondaryAction={!clientName && view === "todo" && waiting > 0 ? { label: `Ver lo que espera al cliente (${waiting})`, onClick: () => go({ view: "waiting", item: null }) } : undefined} /></div>
-      : <div className="flex min-h-0 flex-1 lg:grid lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
-        <div className={cn("min-w-0 flex-1 lg:overflow-y-auto lg:border-r lg:border-border", alone && "hidden")}>
-          {view !== "todo" && <p className="px-5 pt-4 pb-1 text-[13px] text-pretty text-muted-foreground">{VIEW_HELP[view]}</p>}
-          {reading ? <ListLoading /> : empty ? <p className="px-5 py-6 text-sm text-muted-foreground">{EMPTY[view].title}.</p>
-            : <InboxList items={items} view={view} selected={item?.id ?? null} onSelect={open} more={!!inbox?.next_cursor} loadingMore={loadingMore} moreFailed={moreFailed} onMore={() => void more()} />}
-        </div>
-        {item && wide !== null && <InboxDetail item={item} busy={busy} next={next} onBack={back} onNext={onNext} onSolved={solved} onSnooze={(target, until) => void snooze(target, until)} onBringBack={target => void bringBack(target)} />}
-        {!item && wide && reading && <div aria-hidden="true" className="flex-1 p-6"><Skeleton className="h-6 w-64" /><Skeleton className="mt-3 h-4 w-48" /></div>}
-      </div>}
-      <div role="status" className="pointer-events-none z-20 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(--spacing(4)+env(safe-area-inset-bottom,0px))] lg:absolute lg:bottom-4 lg:left-4">
-        {said && <div className="pointer-events-auto flex min-h-12 w-fit max-w-full items-center gap-3 rounded-xl bg-foreground py-1 pr-1 pl-4 text-sm text-background shadow-lg max-lg:mx-auto motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
-          <Check aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 py-1.5">{said.text}</span>
-          {said.undo ? <Button type="button" variant="ghost" className="h-10 shrink-0 font-semibold text-background underline underline-offset-4 hover:bg-background/15 hover:text-background" disabled={busy} onClick={() => void bringBack(said.undo!, true)}>Deshacer</Button> : <span className="w-3" />}</div>}
-      </div>
-    </Card>}
-  </>;
+    </section>
+    <ListHandle list={pane} width={listWidth} onChange={setListWidth} />
+    {item && wide !== null ? <InboxDetail item={item} busy={busy} next={next} onBack={back} onNext={onNext} onSolved={solved} onSnooze={(target, until) => void snooze(target, until)} onBringBack={target => void bringBack(target)} />
+      : <div aria-hidden={reading} className="hidden min-w-0 flex-1 flex-col bg-card lg:flex lg:min-w-100">{reading ? <div className="p-6"><Skeleton className="h-6 w-64" /><Skeleton className="mt-3 h-4 w-48" /></div> : <p className="m-auto px-6 text-sm text-muted-foreground">{empty ? "" : "Elige un pendiente para verlo aquí."}</p>}</div>}
+    <div role="status" className="pointer-events-none z-20 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(--spacing(4)+env(safe-area-inset-bottom,0px))] lg:absolute lg:bottom-4 lg:left-4">
+      {said && <div className="pointer-events-auto flex min-h-12 w-fit max-w-full items-center gap-3 rounded-xl bg-foreground py-1 pr-1 pl-4 text-sm text-background shadow-lg max-lg:mx-auto motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+        <Check aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 py-1.5">{said.text}</span>
+        {said.undo ? <Button type="button" variant="ghost" className="h-10 shrink-0 font-semibold text-background underline underline-offset-4 hover:bg-background/15 hover:text-background" disabled={busy} onClick={() => void bringBack(said.undo!, true)}>Deshacer</Button> : <span className="w-3" />}</div>}
+    </div>
+    <Sheet open={filtering} onOpenChange={setFiltering}><SheetContent side="bottom" className="max-h-[86dvh] gap-0 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md"><SheetHeader><SheetTitle>Filtrar la bandeja</SheetTitle></SheetHeader><div className="px-3 [&>h2:first-child]:pt-0"><InboxFilters {...nav} /></div></SheetContent></Sheet>
+  </div>;
 }
 
 function ListLoading() {
-  return <div aria-busy="true" aria-hidden="true">{[0, 1, 2, 3].map(row => <div key={row} className="flex gap-3 px-5 py-3.5"><Skeleton className="size-9 shrink-0 rounded-xl" /><div className="flex flex-1 flex-col gap-2 pt-0.5"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3 w-1/2" /></div></div>)}</div>;
+  return <div aria-busy="true" aria-hidden="true">{[0, 1, 2, 3].map(row => <div key={row} className="flex gap-3.5 border-b border-border/70 px-5 py-3.5"><Skeleton className="size-9 shrink-0 rounded-full" /><div className="flex flex-1 flex-col gap-2 pt-0.5"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3 w-1/2" /></div></div>)}</div>;
 }
