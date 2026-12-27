@@ -10,9 +10,12 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -28,6 +31,11 @@ const (
 	KindDeclined    = "declined"
 	KindToMove      = "to_move"
 	KindStalled     = "stalled"
+
+	TypeQuestion = "question"
+	TypeDecide   = "decide"
+	TypeDelivery = "delivery"
+	TypeStalled  = "stalled"
 
 	ResultAnswered  = "answered"
 	ResultAdvanced  = "advanced"
@@ -109,6 +117,57 @@ type Item struct {
 	RemindersSent   int         `json:"reminders_sent"`
 	SnoozedUntil    *time.Time  `json:"snoozed_until"`
 	Done            *Done       `json:"done"`
+	// names are all its candidates, also those that Candidates leaves out.
+	names []string
+}
+
+// typeOf groups the kinds by what they ask of the recruiter (C10). What waits for somebody else has none.
+func typeOf(kind string) string {
+	switch kind {
+	case KindQuestion:
+		return TypeQuestion
+	case KindToMove, KindDeclined:
+		return TypeDecide
+	case KindUndelivered, KindOverdue:
+		return TypeDelivery
+	case KindStalled:
+		return TypeStalled
+	}
+	return ""
+}
+
+// fold makes «Sofía», «SOFIA» and «sofia» the same.
+func fold(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, norm.NFD.String(text))
+}
+
+// says reports whether the item has every word, wherever it is written (C11).
+func (i Item) says(words []string) bool {
+	if len(words) == 0 {
+		return true
+	}
+	parts := append([]string{i.Vacancy.Title}, i.names...)
+	for _, candidate := range i.Candidates {
+		parts = append(parts, candidate.FullName)
+	}
+	for _, contact := range i.Contacts {
+		parts = append(parts, contact.FullName)
+	}
+	if i.Client != nil {
+		parts = append(parts, i.Client.Name)
+	}
+	for _, text := range []*string{i.ContactName, i.Text} {
+		if text != nil {
+			parts = append(parts, *text)
+		}
+	}
+	all := fold(strings.Join(parts, "\n"))
+	return !slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(all, word) })
 }
 
 // Person is one candidate of a vacancy this recruiter can open.
@@ -247,6 +306,11 @@ func (w *World) Items() map[string][]Item {
 			return cmp.Or(cmp.Compare(b.BusinessDaysInStage, a.BusinessDaysInStage), strings.Compare(a.FullName, b.FullName), strings.Compare(a.ParticipationID.String(), b.ParticipationID.String()))
 		})
 		item.CandidatesTotal = len(item.Candidates)
+		if item.CandidatesTotal > maxCandidates {
+			for _, candidate := range item.Candidates {
+				item.names = append(item.names, candidate.FullName)
+			}
+		}
 		item.Candidates = item.Candidates[:min(len(item.Candidates), maxCandidates)]
 		view := ViewTodo
 		if item.Kind == KindWaiting {
@@ -301,7 +365,7 @@ func (a key) compare(view string, b key) int {
 		order = -order
 	default:
 		if a.Late != b.Late {
-			if b.Late {
+			if a.Late {
 				return -1
 			}
 			return 1
@@ -317,18 +381,32 @@ func (a key) compare(view string, b key) int {
 type Query struct {
 	View   string
 	Client *uuid.UUID
-	Limit  int
-	after  *key
+	// Type is empty for all of them.
+	Type  string
+	Limit int
+	words []string
+	after *key
 }
 
-// NewQuery refuses a view that does not exist and a cursor that this feature did not write.
-func NewQuery(view, cursor string, client *uuid.UUID, limit int) (Query, error) {
-	out := Query{View: cmp.Or(view, ViewTodo), Client: client, Limit: limit}
-	if !slices.Contains([]string{ViewTodo, ViewWaiting, ViewSnoozed, ViewDone}, out.View) || limit < 1 || limit > MaxLimit {
+// MaxSearch is how long a search may be, in characters.
+const MaxSearch = 100
+
+// Asked is a query as it arrives.
+type Asked struct {
+	View, Type, Search, Cursor string
+	Client                     *uuid.UUID
+	Limit                      int
+}
+
+// NewQuery refuses a view or a type that do not exist, and a cursor that this feature did not write.
+func NewQuery(asked Asked) (Query, error) {
+	out := Query{View: cmp.Or(asked.View, ViewTodo), Client: asked.Client, Type: asked.Type, Limit: asked.Limit, words: strings.Fields(fold(asked.Search))}
+	if !slices.Contains([]string{ViewTodo, ViewWaiting, ViewSnoozed, ViewDone}, out.View) || !slices.Contains([]string{"", TypeQuestion, TypeDecide, TypeDelivery, TypeStalled}, out.Type) ||
+		out.Limit < 1 || out.Limit > MaxLimit || utf8.RuneCountInString(asked.Search) > MaxSearch {
 		return Query{}, ErrInvalidRequest
 	}
-	if cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if asked.Cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(asked.Cursor)
 		if err != nil || json.Unmarshal(raw, &out.after) != nil || out.after == nil || out.after.ID == "" {
 			return Query{}, ErrInvalidRequest
 		}
@@ -342,6 +420,27 @@ type Counts struct {
 	Snoozed int `json:"snoozed"`
 }
 
+// Types are the parts of «todo» (C10).
+type Types struct {
+	Question int `json:"question"`
+	Decide   int `json:"decide"`
+	Delivery int `json:"delivery"`
+	Stalled  int `json:"stalled"`
+}
+
+func (t *Types) add(kind string) {
+	switch typeOf(kind) {
+	case TypeQuestion:
+		t.Question++
+	case TypeDecide:
+		t.Decide++
+	case TypeDelivery:
+		t.Delivery++
+	case TypeStalled:
+		t.Stalled++
+	}
+}
+
 type ClientCount struct {
 	Client
 	Count int `json:"count"`
@@ -349,6 +448,7 @@ type ClientCount struct {
 
 type Page struct {
 	Counts     Counts        `json:"counts"`
+	Types      Types         `json:"types"`
 	Clients    []ClientCount `json:"clients"`
 	Items      []Item        `json:"items"`
 	NextCursor *string       `json:"next_cursor"`
@@ -366,7 +466,13 @@ func (w *World) Page(q Query) Page {
 		}
 		return n
 	}
+	typed := func(item Item) bool { return q.Type == "" || typeOf(item.Kind) == q.Type }
 	out := Page{Counts: Counts{Todo: count(ViewTodo), Waiting: count(ViewWaiting), Snoozed: count(ViewSnoozed)}, Clients: []ClientCount{}, Items: []Item{}}
+	for _, item := range views[ViewTodo] {
+		if of(item) {
+			out.Types.add(item.Kind)
+		}
+	}
 	for view, items := range views {
 		for _, item := range items {
 			if item.Client == nil || view == ViewDone && q.View != ViewDone {
@@ -377,7 +483,7 @@ func (w *World) Page(q Query) Page {
 				at = len(out.Clients)
 				out.Clients = append(out.Clients, ClientCount{Client: *item.Client})
 			}
-			if view == q.View {
+			if view == q.View && typed(item) {
 				out.Clients[at].Count++
 			}
 		}
@@ -386,7 +492,7 @@ func (w *World) Page(q Query) Page {
 		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID.String(), b.ID.String()))
 	})
 	for _, item := range views[q.View] {
-		if !of(item) || q.after != nil && keyOf(q.View, item).compare(q.View, *q.after) <= 0 {
+		if !of(item) || !typed(item) || !item.says(q.words) || q.after != nil && keyOf(q.View, item).compare(q.View, *q.after) <= 0 {
 			continue
 		}
 		if len(out.Items) == q.Limit {

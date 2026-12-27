@@ -3,6 +3,7 @@ package application
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -159,7 +160,7 @@ func TestOrder(t *testing.T) {
 	}
 	// Late is two business days, or what is late by itself.
 	todo := []Sent{question("tarde", ago(2*day)), question("ayer", ago(day)), overdue("vencida", 3*day), question("hoy", ago(time.Minute)), overdue("recien", time.Minute)}
-	if got := names(world(todo).Items()[ViewTodo]); got != "hoy ayer vencida tarde recien" {
+	if got := names(world(todo).Items()[ViewTodo]); got != "vencida tarde recien hoy ayer" {
 		t.Error(got)
 	}
 	waiting := func(name string, sentAgo time.Duration, due *time.Time) Sent {
@@ -213,7 +214,7 @@ func TestPage_NoRepeatsNoGapsAndTheCountsOfTheWhole(t *testing.T) {
 	w := world(append(facts, sent(nil), sent(func(s *Sent) { s.Client = nil })))
 	seen, cursor := map[string]bool{}, ""
 	for page := range 5 {
-		q, err := NewQuery("", cursor, nil, 3)
+		q, err := NewQuery(Asked{Cursor: cursor, Limit: 3})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -235,7 +236,7 @@ func TestPage_NoRepeatsNoGapsAndTheCountsOfTheWhole(t *testing.T) {
 		}
 		cursor = *got.NextCursor
 	}
-	q, _ := NewQuery(ViewTodo, "", &other.ID, DefaultLimit)
+	q, _ := NewQuery(Asked{View: ViewTodo, Client: &other.ID, Limit: DefaultLimit})
 	if got := w.Page(q); got.Counts != (Counts{Todo: 1}) || len(got.Items) != 1 || len(got.Clients) != 2 || got.Clients[1].Count != 6 {
 		t.Errorf("%+v", got)
 	}
@@ -243,15 +244,78 @@ func TestPage_NoRepeatsNoGapsAndTheCountsOfTheWhole(t *testing.T) {
 
 func TestNewQuery_Refuses(t *testing.T) {
 	for name, make := range map[string]func() (Query, error){
-		"an unknown view":  func() (Query, error) { return NewQuery("all", "", nil, 5) },
-		"no limit":         func() (Query, error) { return NewQuery("", "", nil, 0) },
-		"too many":         func() (Query, error) { return NewQuery("", "", nil, 51) },
-		"a cursor of junk": func() (Query, error) { return NewQuery("", "%%", nil, 5) },
-		"a null cursor":    func() (Query, error) { return NewQuery("", "bnVsbA", nil, 5) },
-		"an empty cursor":  func() (Query, error) { return NewQuery("", "e30", nil, 5) },
+		"an unknown view":   func() (Query, error) { return NewQuery(Asked{View: "all", Limit: 5}) },
+		"an unknown type":   func() (Query, error) { return NewQuery(Asked{Type: "waiting", Limit: 5}) },
+		"too long a search": func() (Query, error) { return NewQuery(Asked{Search: strings.Repeat("ñ", MaxSearch+1), Limit: 5}) },
+		"no limit":          func() (Query, error) { return NewQuery(Asked{}) },
+		"too many":          func() (Query, error) { return NewQuery(Asked{Limit: 51}) },
+		"a cursor of junk":  func() (Query, error) { return NewQuery(Asked{Cursor: "%%", Limit: 5}) },
+		"a null cursor":     func() (Query, error) { return NewQuery(Asked{Cursor: "bnVsbA", Limit: 5}) },
+		"an empty cursor":   func() (Query, error) { return NewQuery(Asked{Cursor: "e30", Limit: 5}) },
 	} {
 		if _, err := make(); !errors.Is(err, ErrInvalidRequest) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestPage_Types(t *testing.T) {
+	answered := func(outcome string) Sent {
+		return sent(func(s *Sent) { s.Status, s.Outcome, s.Effective = "approved", outcome, ptr(ago(time.Minute)) })
+	}
+	late := sent(func(s *Sent) { s.DueAt = ptr(ago(time.Hour)) })
+	lost := sent(func(s *Sent) { s.Contacts = []Contact{{Undelivered: true}}; s.Client = nil })
+	w := world([]Sent{question("Ana", ago(time.Hour)), answered("manual"), answered("rejected"), late, lost, sent(nil)}, person("Luis", ago(20*day)))
+	for asked, want := range map[string]string{"": "", TypeQuestion: "question", TypeDecide: "declined,to_move", TypeDelivery: "overdue,undelivered", TypeStalled: "stalled"} {
+		q, err := NewQuery(Asked{Type: asked, Limit: DefaultLimit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, kinds := w.Page(q), []string{}
+		for _, item := range page.Items {
+			kinds = append(kinds, item.Kind)
+		}
+		slices.Sort(kinds)
+		if got := strings.Join(kinds, ","); asked != "" && got != want || asked == "" && len(kinds) != 6 {
+			t.Errorf("%q: %s", asked, got)
+		}
+		// What is asked for does not change what there is.
+		if page.Types != (Types{Question: 1, Decide: 2, Delivery: 2, Stalled: 1}) || page.Counts != (Counts{Todo: 6, Waiting: 1}) {
+			t.Errorf("%q: %+v %+v", asked, page.Types, page.Counts)
+		}
+		if mine := map[string]int{"": 5, TypeQuestion: 1, TypeDecide: 2, TypeDelivery: 1, TypeStalled: 1}[asked]; page.Clients[0].Count != mine {
+			t.Errorf("%q: the client has %d, want %d", asked, page.Clients[0].Count, mine)
+		}
+	}
+	// The numbers follow the client.
+	q, _ := NewQuery(Asked{Client: &client.ID, Limit: DefaultLimit})
+	if page := w.Page(q); page.Types.Delivery != 1 || page.Counts.Todo != 5 {
+		t.Errorf("%+v", page)
+	}
+}
+
+func TestPage_Search(t *testing.T) {
+	one := question("Sofía Beltrán Núñez", ago(time.Hour))
+	one.Vacancy.Title, one.Question.Author, one.Question.Body = "Coordinador de Logística", "Laura Méndez", "¿Puede viajar a Saltillo?"
+	one.Contacts = []Contact{{FullName: "Laura Méndez"}}
+	other := question("Iván Robles", ago(2*time.Hour))
+	other.Client, other.Contacts = nil, []Contact{{FullName: "Roberto Salinas"}}
+	crowd := []Person{}
+	for i := range maxCandidates + 1 {
+		crowd = append(crowd, person(fmt.Sprintf("Persona%03d", i), ago(time.Duration(40-i/10)*day)))
+	}
+	w := world([]Sent{one, other}, crowd...)
+	for search, want := range map[string]int{
+		"": 3, "   ": 3, "sofia": 1, "NUNEZ": 1, "beltrán sofía": 1, "cerro": 2, "logistica laura": 1, "saltillo": 1, "roberto": 1, "sofia roberto": 0, "nadie": 0,
+		// Also who does not fit in the list of the item.
+		fmt.Sprintf("persona%03d", maxCandidates): 1,
+	} {
+		q, err := NewQuery(Asked{Search: search, Limit: DefaultLimit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page := w.Page(q); len(page.Items) != want || page.Counts.Todo != 3 {
+			t.Errorf("%q: %d items of %d, want %d", search, len(page.Items), page.Counts.Todo, want)
 		}
 	}
 }

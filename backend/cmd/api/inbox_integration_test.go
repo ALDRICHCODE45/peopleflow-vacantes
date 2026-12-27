@@ -40,8 +40,11 @@ type inboxEntry struct {
 	}
 }
 
+type inboxTypes struct{ Question, Decide, Delivery, Stalled int }
+
 type inboxAnswer struct {
 	Counts  struct{ Todo, Waiting, Snoozed int }
+	Types   inboxTypes
 	Clients []struct {
 		ID    string
 		Count int
@@ -391,7 +394,13 @@ func TestInbox_Pages(t *testing.T) {
 	if page := w.inbox(t, w.actor, "view=waiting&client_id="+uuid.NewString()); len(page.Items) != 0 || page.Counts.Waiting != 0 {
 		t.Errorf("%+v", page)
 	}
-	for _, query := range []string{"view=all", "limit=0", "limit=51", "limit=x", "cursor=%25", "client_id=1"} {
+	if page := w.inbox(t, w.actor, "view=waiting&q=nobody-has-this-name"); len(page.Items) != 0 || page.Counts.Waiting != 5 {
+		t.Errorf("%+v", page)
+	}
+	if page := w.inbox(t, w.actor, "view=waiting&type=question"); len(page.Items) != 0 || page.Types != (inboxTypes{}) {
+		t.Errorf("%+v", page)
+	}
+	for _, query := range []string{"view=all", "limit=0", "limit=51", "limit=x", "cursor=%25", "client_id=1", "type=waiting", "q=" + strings.Repeat("a", 101)} {
 		if r := w.h.do(t, "GET", "/v2/me/company/inbox?"+query, "", w.actor.token, nil); r.status != http.StatusBadRequest {
 			t.Errorf("%s: %d", query, r.status)
 		}
