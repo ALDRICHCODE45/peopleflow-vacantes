@@ -98,7 +98,9 @@ The link works until 24 hours after the interview ends, as many times as needed;
 | `GET /v2/interview/calendar` | The `.ics` of this guest; `409 interview_closed` when there is nothing to attend |
 
 `leaves_process` only for the candidate, and it moves nobody (S8): it is told to the recruiter.
-The page is `(public)/entrevista`: `[token]/route.ts` sets the cookie with a **relative** `Location`, as `evaluacion/[token]/route.ts`; `noindex`, `no-referrer`, `no-store`.
+The page is `(public)/entrevista`. `[token]/route.ts` moves the secret to a cookie and redirects with a **relative** `Location` to `/entrevista?enlace={link id}&respuesta=si|no`; `noindex`, `no-store`.
+There is one `HttpOnly` cookie per link, `pf_entrevista_{link id}`, limited to `/entrevista`: two interviews open in two tabs never answer for each other. The link id is a digest and opens nothing.
+`respuesta` only chooses the first screen, and leaves the address once they answer. The browser asks to `/entrevista/api/{link id}/{now|confirm|decline|calendar}`, relayed with the secret in the header.
 
 ## 4. Emails
 
