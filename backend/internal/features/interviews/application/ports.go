@@ -110,6 +110,7 @@ type Desk interface {
 	Cancel(ctx context.Context, company, actor, vacancy, id uuid.UUID, in Cancel, now time.Time) (Interview, error)
 	Record(ctx context.Context, company, actor, vacancy, id uuid.UUID, in Outcome, now time.Time) (Interview, error)
 	TakeBack(ctx context.Context, company, actor, vacancy, id uuid.UUID, now time.Time) error
+	Nudge(ctx context.Context, company, actor, vacancy, id, guestID uuid.UUID, now time.Time) error
 	Of(ctx context.Context, company, actor, vacancy, participation uuid.UUID, now time.Time) ([]Interview, error)
 	Calendar(ctx context.Context, company, actor uuid.UUID, from, to, now time.Time) (Page, error)
 }

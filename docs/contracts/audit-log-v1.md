@@ -349,6 +349,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `InterviewChanged` | candidate | Cambió una entrevista |
 | `InterviewCancelled` | candidate | Canceló una entrevista |
 | `InterviewOutcomeRecorded` | candidate | Anotó cómo fue una entrevista |
+| `InterviewAnswered` | candidate | Un invitado respondió a una entrevista |
 | `JobDraftCreated` | vacancy | Creó una vacante |
 | `JobDraftSaved` | vacancy | Guardó cambios en una vacante |
 | `JobDraftRequesterCreated` | vacancy | Agregó un solicitante al catálogo |
@@ -415,7 +416,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientReminderUnsubscribed` | clients | Un cliente dejó de recibir recordatorios |
 | `SubmissionAnswersNotified` | clients | Se avisó al reclutador de lo que respondió el cliente |
 
-The annex lists every catalog type (95) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (96) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 

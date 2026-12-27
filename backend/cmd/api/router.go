@@ -26,6 +26,7 @@ import (
 	identityhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/infrastructure/http"
 	inboxhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/inbox/infrastructure/http"
 	industrieshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/industries/infrastructure/http"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/guest"
 	interviewshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/infrastructure/http"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
 	jobshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/http"
@@ -145,6 +146,7 @@ type routerDeps struct {
 	portalHandler         *clientportal.Handler        // portal access (client-approval-v1 §6)
 	inboxHandler          *inboxhttp.Handler           // recruiter inbox (recruiter-inbox-v1)
 	interviewsHandler     *interviewshttp.Handler      // interview scheduling (interviews-v1 §2)
+	interviewGuestHandler *guest.Handler               // the page of whoever is invited (interviews-v1 §3)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -650,6 +652,9 @@ func newRouter(d routerDeps) chi.Router {
 	}
 	// Portal access (client-approval-v1 §6): a client contact, never an account of the platform.
 	d.portalHandler.RegisterRoutes(r)
+	if d.interviewGuestHandler != nil {
+		d.interviewGuestHandler.RegisterRoutes(r)
+	}
 	return r
 }
 

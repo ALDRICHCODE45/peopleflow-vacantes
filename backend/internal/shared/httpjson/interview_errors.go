@@ -9,12 +9,13 @@ const (
 	CodeInterviewClosed      Code = "interview_closed"
 	CodeInterviewNotStarted  Code = "interview_not_started"
 	CodeInterviewAlreadyTold Code = "interview_already_told"
+	CodeAlreadyReminded      Code = "already_reminded"
 	CodeGuestWithoutEmail    Code = "guest_without_email"
 	CodeCandidateDiscarded   Code = "candidate_discarded"
 )
 
 func InterviewErrorCodes() []Code {
-	return []Code{CodeInterviewExists, CodeInterviewChanged, CodeInterviewClosed, CodeInterviewNotStarted, CodeInterviewAlreadyTold, CodeGuestWithoutEmail, CodeCandidateDiscarded}
+	return []Code{CodeInterviewExists, CodeInterviewChanged, CodeInterviewClosed, CodeInterviewNotStarted, CodeInterviewAlreadyTold, CodeAlreadyReminded, CodeGuestWithoutEmail, CodeCandidateDiscarded}
 }
 
 func resolveInterviewError(code Code) (Definition, bool) {
@@ -24,6 +25,7 @@ func resolveInterviewError(code Code) (Definition, bool) {
 		CodeInterviewClosed:      "interview is closed",
 		CodeInterviewNotStarted:  "interview has not started",
 		CodeInterviewAlreadyTold: "somebody was already told",
+		CodeAlreadyReminded:      "already reminded today",
 		CodeGuestWithoutEmail:    "somebody has no email",
 		CodeCandidateDiscarded:   "candidate is out of the process",
 	}[code]

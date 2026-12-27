@@ -71,6 +71,9 @@ func (s *Store) Schedule(ctx context.Context, company, actor, vacancy uuid.UUID,
 		if err := s.record(ctx, tx, audit.EventInterviewScheduled, company, actor, vacancy, in.ID, in.Participation, nil); err != nil {
 			return err
 		}
+		if err := announce(ctx, tx, in.ID, now); err != nil {
+			return err
+		}
 		out, err = one(ctx, tx, company, actor, vacancy, in.ID, now)
 		return err
 	})
@@ -104,7 +107,18 @@ func (s *Store) Change(ctx context.Context, company, actor, vacancy, id uuid.UUI
 		if err := invite(ctx, tx, company, vacancy, id, in.Guests, now); err != nil {
 			return err
 		}
-		return s.record(ctx, tx, audit.EventInterviewChanged, company, actor, vacancy, id, before.Candidate.ParticipationID, nil)
+		if err := s.record(ctx, tx, audit.EventInterviewChanged, company, actor, vacancy, id, before.Candidate.ParticipationID, nil); err != nil {
+			return err
+		}
+		if told.News {
+			if err := outdate(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		if err := dismiss(ctx, tx, id, now); err != nil {
+			return err
+		}
+		return announce(ctx, tx, id, now)
 	})
 }
 
@@ -117,7 +131,10 @@ func (s *Store) Cancel(ctx context.Context, company, actor, vacancy, id uuid.UUI
 		if _, err := tx.Exec(ctx, `UPDATE interviews SET status='cancelled',cancelled_at=$2,cancelled_by=$3,cancel_message=$4,sequence=sequence+1 WHERE id=$1`, id, now, actor, in.Message); err != nil {
 			return fmt.Errorf("cancel interview: %w", err)
 		}
-		return s.record(ctx, tx, audit.EventInterviewCancelled, company, actor, vacancy, id, before.Candidate.ParticipationID, nil)
+		if err := s.record(ctx, tx, audit.EventInterviewCancelled, company, actor, vacancy, id, before.Candidate.ParticipationID, nil); err != nil {
+			return err
+		}
+		return dismiss(ctx, tx, id, now)
 	})
 }
 
@@ -145,6 +162,12 @@ func (s *Store) Record(ctx context.Context, company, actor, vacancy, id uuid.UUI
 // TakeBack forgets an interview that nobody was told about.
 func (s *Store) TakeBack(ctx context.Context, company, actor, vacancy, id uuid.UUID, now time.Time) error {
 	return s.board.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM interviews WHERE id=$1 AND company_id=$2 AND vacancy_id=$3 FOR UPDATE`, id, company, vacancy); err != nil {
+			return fmt.Errorf("lock interview: %w", err)
+		}
+		if err := hold(ctx, tx, id); err != nil {
+			return err
+		}
 		before, err := one(ctx, tx, company, actor, vacancy, id, now)
 		if err != nil {
 			return err
@@ -152,10 +175,19 @@ func (s *Store) TakeBack(ctx context.Context, company, actor, vacancy, id uuid.U
 		if before.Status != app.StatusScheduled || before.Outcome != nil {
 			return app.ErrClosed
 		}
-		for _, guest := range before.Guests {
-			if guest.Told {
-				return app.ErrAlreadyTold
-			}
+		// Whoever was removed counts: they may have heard of it.
+		var told bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM interview_guests g WHERE g.interview_id=$1 AND `+toldSQL+`)`, id).Scan(&told); err != nil {
+			return fmt.Errorf("read who was told: %w", err)
+		}
+		if told {
+			return app.ErrAlreadyTold
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM interview_emails WHERE interview_id=$1`, id); err != nil {
+			return fmt.Errorf("take back emails: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM interview_links l USING interview_guests g WHERE l.guest_id=g.id AND g.interview_id=$1`, id); err != nil {
+			return fmt.Errorf("take back links: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM interview_guests WHERE interview_id=$1`, id); err != nil {
 			return fmt.Errorf("take back guests: %w", err)
@@ -206,6 +238,9 @@ func (s *Store) write(ctx context.Context, company, actor, vacancy, id uuid.UUID
 		// The guests answer without the lock of the vacancy, so the row is held too.
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM interviews WHERE id=$1 AND company_id=$2 AND vacancy_id=$3 FOR UPDATE`, id, company, vacancy); err != nil {
 			return fmt.Errorf("lock interview: %w", err)
+		}
+		if err := hold(ctx, tx, id); err != nil {
+			return err
 		}
 		before, err := one(ctx, tx, company, actor, vacancy, id, now)
 		if err != nil {

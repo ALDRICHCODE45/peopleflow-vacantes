@@ -37,6 +37,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handle
 		r.Delete(base+"/{iid}", h.takeBack)
 		r.Post(base+"/{iid}/cancel", h.cancel)
 		r.Put(base+"/{iid}/outcome", h.outcome)
+		r.Post(base+"/{iid}/nudge", h.nudge)
 	})
 }
 
@@ -165,6 +166,27 @@ func (h *Handler) calendar(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, page)
 }
 
+func (h *Handler) nudge(w http.ResponseWriter, r *http.Request) {
+	in, ok := scopeOf(w, r)
+	if !ok {
+		return
+	}
+	body, ok := httpjson.ReadBody(w, r, maxBytes)
+	if !ok {
+		return
+	}
+	guestID, err := app.DecodeNudge(body, h.strict)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := h.desk.Nudge(r.Context(), in.company, in.actor, in.vacancy, in.interview, guestID, h.now()); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
 func writeError(w http.ResponseWriter, err error) {
 	var invalid *app.Invalid
 	var finished *app.ProcessFinished
@@ -199,7 +221,7 @@ func code(err error) httpjson.Code {
 		{app.ErrCompanyNotActive, httpjson.CodeCompanyNotActive}, {app.ErrNotPublished, httpjson.CodeVacancyNotPublished},
 		{app.ErrExists, httpjson.CodeInterviewExists}, {app.ErrDiscarded, httpjson.CodeCandidateDiscarded},
 		{app.ErrClosed, httpjson.CodeInterviewClosed}, {app.ErrNotStarted, httpjson.CodeInterviewNotStarted},
-		{app.ErrAlreadyTold, httpjson.CodeInterviewAlreadyTold},
+		{app.ErrAlreadyTold, httpjson.CodeInterviewAlreadyTold}, {app.ErrAlreadyReminded, httpjson.CodeAlreadyReminded},
 	} {
 		if errors.Is(err, pair.err) {
 			return pair.code

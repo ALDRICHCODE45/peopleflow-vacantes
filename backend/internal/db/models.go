@@ -510,6 +510,24 @@ type Interview struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type InterviewEmail struct {
+	ID                uuid.UUID          `json:"id"`
+	InterviewID       uuid.UUID          `json:"interview_id"`
+	GuestID           uuid.UUID          `json:"guest_id"`
+	Kind              string             `json:"kind"`
+	Sequence          int32              `json:"sequence"`
+	DedupeKey         string             `json:"dedupe_key"`
+	Status            string             `json:"status"`
+	SkipReason        pgtype.Text        `json:"skip_reason"`
+	DueAt             pgtype.Timestamptz `json:"due_at"`
+	LeaseUntil        pgtype.Timestamptz `json:"lease_until"`
+	Attempts          int32              `json:"attempts"`
+	ProviderMessageID pgtype.Text        `json:"provider_message_id"`
+	SentAt            pgtype.Timestamptz `json:"sent_at"`
+	SaidStartsAt      pgtype.Timestamptz `json:"said_starts_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
 type InterviewGuest struct {
 	ID            uuid.UUID          `json:"id"`
 	InterviewID   uuid.UUID          `json:"interview_id"`
@@ -526,6 +544,13 @@ type InterviewGuest struct {
 	LeavesProcess bool               `json:"leaves_process"`
 	RemovedAt     pgtype.Timestamptz `json:"removed_at"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+type InterviewLink struct {
+	ID          uuid.UUID          `json:"id"`
+	GuestID     uuid.UUID          `json:"guest_id"`
+	TokenSha256 []byte             `json:"token_sha256"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
 type Job struct {
