@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 )
 
 // Wednesday at noon in Mexico City. Monday to Friday are business days.
@@ -363,6 +365,7 @@ func TestInterviews_WhatTheyAskFor(t *testing.T) {
 		"somebody cannot goes before the rest": {now.Add(time.Hour), all(declined, noLink), "todo: interview_declined"},
 		"without an answer, in two days":       {now.Add(2 * day), pending, ""},
 		"without an answer, a day before":      {now.Add(day), pending, "todo: interview_unconfirmed"},
+		"only whoever organizes it":            {now.Add(time.Hour), all(pending, func(m *Meeting) { m.Guests[1].Me = true }), ""},
 		"without a link, in two days":          {now.Add(2 * day), noLink, ""},
 		"without a link, which goes first":     {now.Add(time.Hour), all(noLink, pending), "todo: interview_no_link"},
 		"in person nobody needs a link":        {now.Add(time.Hour), all(noLink, func(m *Meeting) { m.Mode = "in_person" }), ""},
@@ -381,6 +384,10 @@ func TestInterviews_WhatTheyAskFor(t *testing.T) {
 	if item := w.Items()[ViewTodo][0]; !item.At.Equal(ago(time.Hour)) || item.Interview == nil || item.Interview.ID != w.Meetings[0].ID || typeOf(item.Kind) != TypeInterview {
 		t.Errorf("%+v", item)
 	}
+	w.Meetings = []Meeting{meeting(now.Add(time.Hour), pending)}
+	if item := w.Items()[ViewTodo][0]; !item.At.Equal(businessdays.StartOfDay(now)) {
+		t.Errorf("what today's lacks is of today: %s", item.At)
+	}
 }
 
 // Somebody with an interview pending is not stalled; what follows it can be asked for, and only then it comes.
@@ -397,9 +404,14 @@ func TestInterviews_AndWhatFollows(t *testing.T) {
 	took := func(m *Meeting) {
 		m.StartsAt, m.Outcome, m.OutcomeAt = ago(3*time.Hour), "took_place", ptr(ago(time.Hour))
 	}
-	if got := summary(with(took)); got != "todo: stalled" {
-		t.Errorf("nobody asked to be told: %q", got)
+	if got := summary(with(took)); got != "" {
+		t.Errorf("it has just taken place: %q", got)
 	}
+	long := func(m *Meeting) { took(m); m.StartsAt, m.OutcomeAt = ago(16*day), ptr(ago(15*day)) }
+	if got := summary(with(long)); got != "todo: stalled" {
+		t.Errorf("nobody moved them since: %q", got)
+	}
+	with(took)
 	w.Idle = nil
 	id := KindInterviewNext + ":" + w.Meetings[0].ID.String()
 	if item, err := w.Find(id); err != nil || !item.At.Equal(ago(time.Hour)) {

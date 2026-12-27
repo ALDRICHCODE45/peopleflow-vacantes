@@ -41,6 +41,12 @@ func (c Calendar) Stalled(entered, now time.Time, placement bool) (days int, sta
 	return days, !placement && days >= StalledThreshold
 }
 
+// StartOfDay is the midnight, in central Mexico, of the day of an instant.
+func StartOfDay(at time.Time) time.Time {
+	at = at.In(zone)
+	return time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, zone).UTC()
+}
+
 func dateOf(at time.Time) time.Time {
 	year, month, day := at.In(zone).Date()
 	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
