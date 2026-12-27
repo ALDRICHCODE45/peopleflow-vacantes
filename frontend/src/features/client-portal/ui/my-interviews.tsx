@@ -44,6 +44,9 @@ export function InterviewItem({ item, state, onDecline, who }: { item: Mine; sta
 }
 const Said = ({ yes }: { yes: boolean }) => <p role="status" className={`flex min-h-11 items-center gap-1.5 text-[15px] font-semibold ${yes ? "text-status-success" : "text-muted-foreground"}`}>{yes ? <Check aria-hidden="true" className="size-4" strokeWidth={2.6} /> : <X aria-hidden="true" className="size-4" strokeWidth={2.6} />}{yes ? "Confirmaste" : "Avisaste que no puedes"}</p>;
 
+/** «Domingo 27, 12:00»: the month is in the card. */
+const shortDay = (item: Mine) => fullDay(item).replace(/ de [^,]+/, "");
+
 /** «Tus entrevistas», over what they were sent (design/interviews/08). Nothing when there is none. */
 export function MyInterviews({ state, onDecline, open, className }: { state: MineState; onDecline: (item: Mine) => void; /** How their profile opens from here, if it does. */ open: (item: Mine) => { onClick: () => void } | { href: string } | null; className?: string }) {
   const [all, setAll] = useState(false), [unfolded, setUnfolded] = useState<string | null>(null);
@@ -59,10 +62,10 @@ export function MyInterviews({ state, onDecline, open, className }: { state: Min
   };
   return <section aria-label="Tus entrevistas" className={className}>
     <h2 className="text-[19px] leading-snug font-semibold tracking-[-0.01em]">{state.items.length === 1 ? "Tu entrevista" : "Tus entrevistas"}</h2>
-    {cards.length > 0 && <ul className="mt-3 grid gap-2.5">{cards.map(card)}</ul>}
-    {lines.length > 0 && <ul className="mt-2.5 grid gap-2.5">{lines.map(item => unfolded === item.id ? card(item) : <li key={item.id}>
+    {cards.length > 0 && <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5">{cards.map(card)}</ul>}
+    {lines.length > 0 && <ul className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2.5">{lines.map(item => unfolded === item.id ? card(item) : <li key={item.id}>
       <button type="button" aria-expanded={false} onClick={() => setUnfolded(item.id)} className="pf-portal-press flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-4 py-2 text-left ring-1 ring-border outline-none hover:ring-brand-selected-edge focus-visible:pf-focus-outline">
-        <span className="min-w-0 flex-1"><span className="block truncate leading-snug font-semibold">{item.candidate}</span><span className="block text-sm text-muted-foreground">{fullDay(item)}</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate leading-snug font-semibold">{item.candidate}</span><span className="block text-sm text-muted-foreground">{shortDay(item)}</span></span>
         <Mark response={item.answer.response} /><ChevronDown aria-hidden="true" className="size-5 flex-none text-muted-foreground" /></button></li>)}</ul>}
     {state.items.length > cards.length + lines.length && <button type="button" className={`${LINK} mt-1 px-1`} onClick={() => setAll(true)}>Ver las {state.items.length}</button>}
   </section>;
