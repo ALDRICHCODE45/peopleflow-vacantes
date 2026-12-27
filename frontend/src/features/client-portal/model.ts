@@ -18,7 +18,7 @@ export type Me = z.infer<typeof meSchema>;
 
 export const batchSchema = z.object({
   id, vacancy_title: z.string(), recruiter_name: z.string(), message: z.string(), sent_at: instant, due_at: instant.nullable(),
-  total: z.number().int(), answered: z.number().int(), availability_days: z.array(z.string()), client_note: z.string().nullable(),
+  total: z.number().int(), answered: z.number().int(), candidate_names: z.array(z.string()).optional(), availability_days: z.array(z.string()), client_note: z.string().nullable(),
 });
 export type Batch = z.infer<typeof batchSchema>;
 export const batchListSchema = z.object({ items: z.array(batchSchema) });
@@ -90,6 +90,13 @@ export function initials(full: string): string {
 
 export function listNames(names: string[]): string {
   return new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+}
+
+/** Who is in a group: «Ana Sofía Beltrán», «Ana Sofía y Jorge Luis», «Ana Sofía, Jorge Luis y 3 más». Empty while nobody says it. */
+export function groupPeople({ candidate_names: names = [], total }: Pick<Batch, "candidate_names" | "total">): string {
+  if (names.length === 0) return "";
+  if (total === 1) return names[0];
+  return total <= names.length ? listNames(names.map(givenName)) : `${names.slice(0, 2).map(givenName).join(", ")} y ${total - Math.min(2, names.length)} más`;
 }
 
 const PERIODS: Readonly<Record<string, string>> = { monthly: "al mes", annual: "al año" };
