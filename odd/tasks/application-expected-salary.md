@@ -1,0 +1,53 @@
+# Expected salary on the application
+
+The candidate may tell a company what they expect to earn, per application. Optional, prefilled from the profile, frozen with the application.
+Nothing is published until the user has seen it in the local demo.
+
+## Specs
+
+- S1. In the application wizard, step «Datos», the candidate finds «¿Cuánto esperas ganar?», marked «Opcional». It is prefilled from the
+  profile (`expected_salary` + `salary_currency` + `expected_salary_period` + `expected_salary_basis`) and may be changed or removed for
+  this vacancy only. The profile is never written from here. No prefill when the profile amount is empty or 0, or its currency is not MXN or USD.
+- S2. The field has an amount in whole units (1 to 100,000,000), currency (MXN default, USD), period (monthly default, annual) and basis
+  (`net` «Neto (lo que recibes)», `gross` «Bruto (antes de impuestos)»). An empty amount means «not shared» and nothing else is required. With an amount,
+  the basis is required: «Elige si es neto o bruto.». A bad amount says «Escribe una cantidad entre 1 y 100,000,000, sin centavos.».
+- S3. The step says who receives it: «{empresa} la recibirá con tu postulación. Si prefieres no decirla, deja el campo vacío.». When the vacancy
+  publishes its pay, the same place shows it («La vacante ofrece …»). Nothing compares both numbers for the candidate.
+- S4. The summary shows it in its own section «Expectativa salarial» with «Editar» («No la compartes» when empty), and the line about what the company receives
+  names it only when there is one. Progress kept in the tab keeps it as well.
+- S5. It is stored with the application and never changes when the profile changes. A process that carries its candidates into a replacement carries it.
+- S6. The recruiter sees it in the candidate's sheet of the board, «Expectativa salarial», e.g. «$32,000 MXN al mes · Neto». Whoever applied without it: «No la compartió».
+  A candidate added by hand has no such row. The card of the board does not change.
+- S7. Sending to a client: with «Sueldo que espera» on, the monthly amount comes written from the application (annual / 12, rounded to units; the currency of the
+  application), and the recruiter may change or clear it. The switch stays off by default and the written permission is still required.
+- S8. The profile gains «¿Neto o bruto?» for the expected salary (optional). The current salary is never shared with anybody.
+- S9. The texts stay true: the profile says that the expected salary is only seen by the candidate until they decide to include it when applying.
+- S10. It never reaches: the talent base, stakeholders (internal areas), metrics, exports, notifications, emails, or the audit log (amounts are not logged).
+
+## Contract
+
+- `POST /v2/jobs/{id}/applications`: optional key `expected_salary: {"amount": 32000, "currency": "MXN"|"USD", "period": "monthly"|"annual", "basis": "net"|"gross"}`.
+  Exactly those four keys. Absent = not shared. `null`, other keys, decimals or strings: 400 `invalid_request`, like any other malformed body.
+  The fingerprint of a body without the key does not change (requests of older pages still replay).
+- `process_participations`: `expected_salary_amount INTEGER`, `expected_salary_currency`, `expected_salary_period`, `expected_salary_basis` TEXT; all null or none,
+  with CHECKs on range and values. `candidate_profiles.expected_salary_basis TEXT NULL` CHECK in (`gross`,`net`). Migration 00085.
+- Board (`participations[]`) and participation detail: `expected_salary: {amount,currency,period,basis} | null`, outside `profile`. Null for manual candidates.
+- `GET/PUT /v2/…` profile of the candidate: `expected_salary_basis: "gross"|"net"|null`, same conventions as `expected_salary_period`.
+
+## Tasks
+
+- [ ] T1 | S5, S6, S10, contract | backend: migration, apply, board and detail, carry, profile basis, tests, docs | worker
+- [ ] T2 | S1-S4, S6-S9 | frontend: wizard, sheet, send dialog, profile, tests | worker
+- [ ] T3 | S1-S10 | used in the demo, desktop and phone, by the parent; shown to the user | parent
+- [ ] T4 | publish in three steps: pages that accept the new keys, API, pages that send and show it | parent, after the user's yes
+
+## Log
+
+- L1 (user, 2026-12-26, verbatim): «quisiera que me des tu opinión sobre algo, según yo, el candidato en tu perfil, puede poner su expectativa salarial, pero no la
+  puede hacer publica, es decir, no puede hacer que un reclutador la vea cuando se postule, segun yo, cuando el candidato se postula, puede dejar su expectativa
+  salarial no?? Es decir, creo que ese campo se debe llenar desde el perfil del usuario. O hay algo que no estoy considerando??»
+- L2 (user, 2026-12-26, verbatim, to the proposal of deciding it per application with the profile as the starting value, and to «opcional u obligatoria»):
+  «Estoy de acuerdo contigo, opcional.»
+- L3 — Reads of the frontend are strict and the body of the API counts its keys, so neither side may go first with everything: three steps (T4).
+- L4 — For the lawyer, before production: it is financial data; the candidate sends it by an explicit act with the text of S3 in view.
+- L5 — Left out on purpose: filtering or ordering the board by it, a required version per vacancy, showing the client whether it is net or gross.
