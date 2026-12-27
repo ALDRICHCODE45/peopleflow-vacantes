@@ -182,7 +182,15 @@ func (s *Store) Apply(ctx context.Context, sub string, vacancy, key uuid.UUID, r
 	id := uuid.New()
 	stage := s.rules.InitialStage(vacancy)
 	at := time.Now().UTC().Truncate(time.Microsecond)
-	_, err = tx.Exec(ctx, `INSERT INTO process_participations(id,process_id,candidate_id,stage_id,cv_version_id,questions_snapshot,answers_snapshot,source,created_at,profile_snapshot,origin_channel) VALUES($1,$2,$3,$4,$5,$6,$7,'organic',$8,$9,$10)`, id, vacancy, candidate, stage, version, questions, answers, at, profile, req.Channel)
+	var salaryAmount *int
+	var salaryCurrency, salaryPeriod, salaryBasis *string
+	if req.ExpectedSalary != nil {
+		salaryAmount = &req.ExpectedSalary.Amount
+		salaryCurrency = &req.ExpectedSalary.Currency
+		salaryPeriod = &req.ExpectedSalary.Period
+		salaryBasis = &req.ExpectedSalary.Basis
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO process_participations(id,process_id,candidate_id,stage_id,cv_version_id,questions_snapshot,answers_snapshot,source,created_at,profile_snapshot,origin_channel,expected_salary_amount,expected_salary_currency,expected_salary_period,expected_salary_basis) VALUES($1,$2,$3,$4,$5,$6,$7,'organic',$8,$9,$10,$11,$12,$13,$14)`, id, vacancy, candidate, stage, version, questions, answers, at, profile, req.Channel, salaryAmount, salaryCurrency, salaryPeriod, salaryBasis)
 	if err != nil {
 		return app.Result{}, err
 	}

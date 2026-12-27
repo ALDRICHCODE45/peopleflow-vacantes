@@ -60,6 +60,7 @@ func (s *CandidateService) UpsertMyProfile(ctx context.Context, cognitoSub strin
 	// "leave NULL" signal — distinct from a non-nil pointer.
 	input := entities.CandidateProfileInput{
 		ExpectedSalaryPeriod: emptyAsBlank(params.ExpectedSalaryPeriod),
+		ExpectedSalaryBasis:  emptyAsBlank(params.ExpectedSalaryBasis),
 		Skills:               skills,
 	}
 

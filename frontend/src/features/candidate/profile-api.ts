@@ -1,3 +1,4 @@
+import { SALARY_BASES } from "@/lib/expected-salary";
 import { z } from "zod";
 import { locationReadSchema, locationWriteSchema, parseGeographyErrors, type LocationIssue } from "@/features/geo/model";
 import { candidateProfileSchema } from "./model";
@@ -27,6 +28,8 @@ export const profileReadSchema = z.object({
   // The backend historically stored free text. Read it verbatim for correction;
   // profileWriteSchema and the draft parser still require exact E.164 on writes.
   phone: z.string().nullable().optional(),
+  // The API starts to send it before this page asks for it (odd/tasks/application-expected-salary.md, T4).
+  expected_salary_basis: z.enum(SALARY_BASES).nullable().optional(),
   user_id: z.string().uuid(),
   location: locationReadSchema,
   created_at: z.string().datetime({ offset: true }),

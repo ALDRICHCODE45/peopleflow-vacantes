@@ -231,8 +231,8 @@ func (s *Store) insertCarried(ctx context.Context, tx pgx.Tx, actor, newID uuid.
 	out := make([]carriedParticipation, len(plans))
 	for i, plan := range plans {
 		pid := uuid.Must(uuid.NewV7())
-		if _, err := tx.Exec(ctx, `INSERT INTO process_participations(id,process_id,candidate_id,company_candidate_id,cv_version_id,company_candidate_cv_id,corrected_company_cv_id,stage_id,source,added_by,version,created_at,profile_snapshot,questions_snapshot,answers_snapshot,origin_channel,carried_from_participation_id)
- SELECT $1,$2,candidate_id,company_candidate_id,cv_version_id,company_candidate_cv_id,corrected_company_cv_id,$3,source,CASE WHEN source='manual' THEN $4::uuid END,1,$5,profile_snapshot,questions_snapshot,answers_snapshot,origin_channel,id
+		if _, err := tx.Exec(ctx, `INSERT INTO process_participations(id,process_id,candidate_id,company_candidate_id,cv_version_id,company_candidate_cv_id,corrected_company_cv_id,stage_id,source,added_by,version,created_at,profile_snapshot,questions_snapshot,answers_snapshot,origin_channel,carried_from_participation_id,expected_salary_amount,expected_salary_currency,expected_salary_period,expected_salary_basis)
+ SELECT $1,$2,candidate_id,company_candidate_id,cv_version_id,company_candidate_cv_id,corrected_company_cv_id,$3,source,CASE WHEN source='manual' THEN $4::uuid END,1,$5,profile_snapshot,questions_snapshot,answers_snapshot,origin_channel,id,expected_salary_amount,expected_salary_currency,expected_salary_period,expected_salary_basis
  FROM process_participations WHERE id=$6`, pid, newID, plan.stage, actor, now, plan.template.participation); err != nil {
 			return nil, fmt.Errorf("carry participation: %w", err)
 		}

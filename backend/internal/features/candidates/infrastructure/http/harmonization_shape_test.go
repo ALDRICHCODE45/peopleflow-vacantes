@@ -30,7 +30,7 @@ func exactKeys(t *testing.T, object map[string]any, want ...string) {
 func TestHarmonizedProfileExactShape(t *testing.T) {
 	repo := &stubCandidateRepo{}
 	router := newTestRouter(newTestHandler(repo, &stubUserRepo{resolved: &identityentities.User{ID: uuid.New()}}))
-	body := `{"phone":"+525512345678","linkedin_url":"https://example.test/in/test","portfolio_url":"https://example.test","professional_title":"Engineer","current_company":"Company","years_of_experience":"2.0","profile_summary":"Summary","seniority":"semi_senior","education":[{"level":"technical","institution":" School ","field":" Computing ","status":"completed","start_year":null,"end_year":null}],"skills":["Go"],"current_salary_gross":100,"current_salary_net":90,"expected_salary":110,"salary_currency":"MXN","expected_salary_period":"monthly"}`
+	body := `{"phone":"+525512345678","linkedin_url":"https://example.test/in/test","portfolio_url":"https://example.test","professional_title":"Engineer","current_company":"Company","years_of_experience":"2.0","profile_summary":"Summary","seniority":"semi_senior","education":[{"level":"technical","institution":" School ","field":" Computing ","status":"completed","start_year":null,"end_year":null}],"skills":["Go"],"current_salary_gross":100,"current_salary_net":90,"expected_salary":110,"salary_currency":"MXN","expected_salary_period":"monthly","expected_salary_basis":"net"}`
 	rec := doRequest(t, router, authedRequest(t, http.MethodPut, "/me/profile/", body, "sub"))
 	if rec.Code != 200 {
 		t.Fatalf("%d: %s", rec.Code, rec.Body.String())
@@ -39,7 +39,7 @@ func TestHarmonizedProfileExactShape(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &object); err != nil {
 		t.Fatal(err)
 	}
-	exactKeys(t, object, "user_id", "phone", "linkedin_url", "portfolio_url", "professional_title", "current_company", "years_of_experience", "profile_summary", "location", "seniority", "education", "skills", "current_salary_gross", "current_salary_net", "expected_salary", "salary_currency", "expected_salary_period", "created_at", "updated_at")
+	exactKeys(t, object, "user_id", "phone", "linkedin_url", "portfolio_url", "professional_title", "current_company", "years_of_experience", "profile_summary", "location", "seniority", "education", "skills", "current_salary_gross", "current_salary_net", "expected_salary", "salary_currency", "expected_salary_period", "expected_salary_basis", "created_at", "updated_at")
 	study := object["education"].([]any)[0].(map[string]any)
 	exactKeys(t, study, "level", "institution", "field", "status", "start_year", "end_year")
 	if object["years_of_experience"] != "2" || study["institution"] != "School" || study["field"] != "Computing" || study["end_year"] != nil {

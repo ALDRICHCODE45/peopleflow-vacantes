@@ -208,6 +208,7 @@ func TestReplacementStartCarriesManualAndOrganicCandidates(t *testing.T) {
 	pLuis := f.participate(src, luis, s["in_process"], at)
 	f.discard(pLuis, s["discarded"], s["in_process"])
 	pAna := f.participate(src, ana, s["new"], at)
+	f.exec(`UPDATE process_participations SET expected_salary_amount=32000,expected_salary_currency='MXN',expected_salary_period='monthly',expected_salary_basis='net' WHERE id=$1`, pAna)
 	sourceBefore := f.scalar(`SELECT json_agg(p ORDER BY id)::text FROM process_participations p WHERE process_id=$1`, src)
 
 	key := uuid.NewString()
@@ -282,6 +283,27 @@ func TestReplacementStartCarriesManualAndOrganicCandidates(t *testing.T) {
 		if f.count(`SELECT count(*) FROM audit_events WHERE entity_id=$1 AND event_type='VacancyCandidateCarried' AND entity_type='process_participation' AND actor_id=$2 AND company_id=$3`, pids[i], f.owner.userID, f.company.companyID) != 1 {
 			t.Fatalf("audit row %d", i)
 		}
+	}
+	// What Ana asked for when applying travels with her; the board and the sheet show it, and nobody added by hand has one.
+	salary := map[string]any{"amount": float64(32000), "currency": "MXN", "period": "monthly", "basis": "net"}
+	shown := 0
+	for _, raw := range f.board(id)["participations"].([]any) {
+		item := raw.(map[string]any)
+		var want any
+		if item["id"] == pids[2] {
+			want, shown = salary, shown+1
+		}
+		if !reflect.DeepEqual(item["expected_salary"], want) {
+			t.Fatalf("board expected_salary of %v = %v, want %v", item["id"], item["expected_salary"], want)
+		}
+	}
+	sheet := f.h.do(t, "GET", draftFlowV2Path+"/"+id+"/participations/"+pids[2], "", f.owner.token, nil)
+	if shown != 1 || sheet.status != 200 || !reflect.DeepEqual(draftFlowObject(t, sheet.body)["expected_salary"], salary) {
+		t.Fatalf("sheet: %d %s", sheet.status, sheet.body)
+	}
+	talent := f.h.do(t, "GET", "/v2/me/company/candidates/organic/"+ana.id.String(), "", f.owner.token, nil)
+	if talent.status != 200 || strings.Contains(string(talent.body), "expected_salary") {
+		t.Fatalf("the talent base must not carry it: %d %s", talent.status, talent.body)
 	}
 	// Nothing on the source changes: the carry copies, it never moves.
 	if after := f.scalar(`SELECT json_agg(p ORDER BY id)::text FROM process_participations p WHERE process_id=$1`, src); after != sourceBefore {

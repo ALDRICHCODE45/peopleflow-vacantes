@@ -5,9 +5,10 @@ INSERT INTO candidate_profiles (
  current_company, years_of_experience, profile_summary,
  country_code, state_code, municipality_code, skills,
  current_salary_gross, current_salary_net, expected_salary,
- salary_currency, expected_salary_period, created_at, updated_at
+ salary_currency, expected_salary_period, expected_salary_basis,
+ created_at, updated_at
 ) VALUES (
- $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now(),now()
+ $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now(),now()
 )
 ON CONFLICT (user_id) DO UPDATE SET
  phone=EXCLUDED.phone, linkedin_url=EXCLUDED.linkedin_url,
@@ -18,6 +19,7 @@ ON CONFLICT (user_id) DO UPDATE SET
  skills=EXCLUDED.skills,current_salary_gross=EXCLUDED.current_salary_gross,
  current_salary_net=EXCLUDED.current_salary_net,expected_salary=EXCLUDED.expected_salary,
  salary_currency=EXCLUDED.salary_currency,expected_salary_period=EXCLUDED.expected_salary_period,
+ expected_salary_basis=EXCLUDED.expected_salary_basis,
  updated_at=now()
 RETURNING *;
 
