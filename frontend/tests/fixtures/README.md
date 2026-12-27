@@ -34,6 +34,10 @@ Media IDs `b478fb93-71b8-47bf-8eaa-b726d63e03a0` through `…03a4` represent cov
 
 Visitor application identity is handled locally by the product's session boundary; screening and CV reads are candidate-only. No authenticated submission API is simulated here.
 
+## Pages opened from an email
+
+`client-portal.mjs` answers `/v2/portal/*` (Laura, contact of a client, with two candidates and an interview) and `/v2/interview/*` (Renata, invited to one), for `tests/e2e/client-link.spec.ts`. Their links are `PORTAL_LINK` and `INTERVIEW_LINK`. `/__client-portal/move` moves both interviews one day, as a recruiter would; `/__reset` starts again.
+
 ## Authenticated careers editor API
 
 This is an **in-memory review API**, not an authentication service. Like the employer dashboard fixture, private routes require an `authorization` header starting with `Bearer `; any fixture-only value works. No tokens or sessions are minted. The application's real session/company gate still applies when reviewing through Next.

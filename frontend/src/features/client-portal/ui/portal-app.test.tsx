@@ -40,7 +40,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const show = (over: Partial<typeof me> = {}) => render(<PortalApp initial={group(stored)} me={{ ...me, ...over }} start={{ page: "candidate", id: MARIANA }} />);
+const draw = (over: Partial<typeof me> = {}) => render(<PortalApp initial={group(stored)} me={{ ...me, ...over }} start={{ page: "candidate", id: MARIANA }} />);
+/** With the address that the server drew it from. */
+const show = (over: Partial<typeof me> = {}) => { window.history.replaceState(null, "", `/portal/envios/x?c=${MARIANA}`); return draw(over); };
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 
 describe("answering", () => {
@@ -155,4 +157,10 @@ describe("moving around", () => {
     await waitFor(() => expect(window.location.search).toBe(""));
     await waitFor(() => expect(screen.queryByRole("heading", { level: 1, name: "Mariana Torres Vega" })).toBeNull());
   });
+});
+
+it("shows the place of the address when somebody went back before the page was listening", async () => {
+  // Drawn by the server with a candidate open; by the time it listens, the address is the group's.
+  draw();
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: /2 candidatos para/ })).toHaveFocus());
 });
