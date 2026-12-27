@@ -95,12 +95,21 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
       if (result.data.length === 1) setDraft(old => old.contacts.length ? old : { ...old, contacts: [result.data[0].id] });
     });
   };
-  const ids = items.map(item => item.id).join(",");
+  const ids = items.map(item => item.id).join(","), live = useRef(true);
+  const [previewFailed, setPreviewFailed] = useState(false), [readingPreview, setReadingPreview] = useState(false);
+  const loadPreview = () => {
+    setReadingPreview(true);
+    void reach(loadPreviewAction(vacancyId, ids.split(","))).then(result => {
+      if (!live.current) return;
+      setReadingPreview(false); setPreviewFailed(!result.ok);
+      if (result.ok) setKnown(result.data);
+    });
+  };
   useEffect(() => {
-    let live = true;
+    live.current = true;
     loadContacts();
-    void reach(loadPreviewAction(vacancyId, ids.split(","))).then(result => { if (live && result.ok) setKnown(result.data); });
-    return () => { live = false; };
+    loadPreview();
+    return () => { live.current = false; };
     // The dialog is mounted once per send.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -225,6 +234,8 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
     </div>
     <aside className={cn("min-h-0 flex-col bg-muted p-4 lg:flex lg:w-[27rem] lg:flex-none lg:border-l lg:border-border lg:px-6 lg:pt-4 lg:pb-6", previewing ? "flex w-full" : "hidden")}>
       <Button type="button" variant="ghost" className="mb-1 h-11 self-start lg:hidden" onClick={() => setPreviewing(false)}><ArrowLeft aria-hidden="true" data-icon="inline-start" />Volver al envío</Button>
+      {previewFailed && <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-card px-4 py-3 ring-1 ring-border"><p className="min-w-0 flex-1 basis-52 text-sm text-pretty"><b className="font-semibold">Esta vista está incompleta.</b> No pudimos cargar todos sus datos. {reader === "el cliente" ? "El cliente" : reader} sí verá los que elegiste compartir.</p>
+        <Button type="button" variant="outline" className="h-10 max-lg:h-11" disabled={readingPreview} aria-busy={readingPreview} onClick={loadPreview}>{readingPreview && <Spinner aria-hidden="true" data-icon="inline-start" />}Cargar otra vez</Button></div>}
       <ClientPreview group={group} agency={agency} reader={reader} shown={shown} onShow={next => { setShown(next); if (next.page === "candidate") setOpen(next.id); }} className="flex-1" />
     </aside>
   </div>;

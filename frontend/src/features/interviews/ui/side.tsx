@@ -61,7 +61,7 @@ function Days({ day, today, interviews, onDay }: { day: string; today: string; i
     <thead><tr>{["L", "M", "M", "J", "V", "S", "D"].map((name, index) => <th key={index} scope="col" className="h-7 font-medium text-muted-foreground"><abbr title={weekdayName(addDays(first, index))} className="no-underline">{name}</abbr></th>)}</tr></thead>
     <tbody>{weeks.map(row => <tr key={row[0]} className={cn(row[0] === week && "[&>td]:bg-foreground/5 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg")}>{row.map(entry => <td key={entry} className="p-0">
       <button type="button" onClick={() => onDay(entry)} aria-label={`${longDay(entry)}${busy.has(entry) ? ", con entrevistas" : ""}`} aria-current={entry === today ? "date" : undefined}
-        className={cn("relative mx-auto grid size-10 cursor-pointer place-items-center rounded-full outline-none lg:size-8 hover:bg-foreground/8 focus-visible:pf-focus-outline", !entry.startsWith(month) && "text-muted-foreground/70", entry === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90")}>
+        className={cn("relative mx-auto grid size-10 cursor-pointer place-items-center rounded-full outline-none lg:size-8 hover:bg-foreground/8 focus-visible:pf-focus-outline", !entry.startsWith(month) && "text-muted-foreground", entry === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90")}>
         {dayNumber(entry)}{busy.has(entry) && <span aria-hidden="true" className={cn("absolute bottom-0.5 size-1 rounded-full", entry === today ? "bg-primary-foreground" : "bg-primary")} />}</button></td>)}</tr>)}</tbody>
   </table>;
 }
