@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const areIds = (ids: readonly string[]) => ids.every(id => UUID.test(id));
 export const invalid: Failure = { ok: false, code: "invalid_request", reference: {} };
 
-type Write = { method?: "POST" | "PUT"; body?: object; status: number; timeoutMs?: number };
+type Write = { method?: "POST" | "PUT" | "PATCH"; body?: object; status: number; timeoutMs?: number };
 
 /** One request to the company's own routes: a read, or a write when it says which status means done. */
 export async function call<T>(token: string, path: string, ids: string[], schema: z.ZodType<T, z.ZodTypeDef, unknown>, write?: Write, readable?: Readable): Promise<Result<T>> {
@@ -24,11 +24,11 @@ export async function call<T>(token: string, path: string, ids: string[], schema
   const status = "status" in result.error ? result.error.status : undefined;
   const { code, fields, data } = result.envelope ?? {};
   // Without an answer nobody knows whether a write arrived.
-  return { ok: false, code: status === undefined || status >= 500 ? "uncertain" : code ?? "unrecognized", fields, rejected: data?.items, reference: { status, code } };
+  return { ok: false, code: status === undefined || status >= 500 ? "uncertain" : code ?? "unrecognized", fields, rejected: data?.items, data, reference: { status, code } };
 }
 
-/** A write answered by a bodyless 204, which the JSON transport does not read. */
-export async function noContent(token: string, path: string, method: "PUT" | "DELETE", body?: object): Promise<Result<null>> {
+/** A write answered without a body (204, or 202 for what is done later), which the JSON transport does not read. */
+export async function noContent(token: string, path: string, method: "POST" | "PUT" | "DELETE", body?: object, known: readonly string[] = []): Promise<Result<null>> {
   if (!token.trim()) return { ok: false, code: "unauthenticated", reference: {} };
   const { serverEnv } = await import("@/lib/env/server");
   let answer: Response;
@@ -40,8 +40,13 @@ export async function noContent(token: string, path: string, method: "PUT" | "DE
   } catch {
     return { ok: false, code: "uncertain", reference: {} };
   }
+  if (answer.status === 409 && known.length) {
+    // Only the conflicts the caller names, and nothing of their text.
+    const said = envelopeSchema.safeParse(await answer.json().catch(() => null));
+    if (said.success && known.includes(said.data.code)) return { ok: false, code: said.data.code, reference: { status: 409, code: said.data.code } };
+  }
   void answer.body?.cancel().catch(() => {});
-  if (answer.status === 204) return { ok: true, data: null };
+  if (answer.status === 204 || answer.status === 202) return { ok: true, data: null };
   const code = answer.status === 401 ? "unauthenticated" : answer.status === 403 ? "forbidden" : answer.status === 404 ? "not_found" : answer.status >= 500 ? "uncertain" : "unrecognized";
   return { ok: false, code, reference: { status: answer.status } };
 }

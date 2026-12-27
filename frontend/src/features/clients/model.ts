@@ -28,10 +28,13 @@ export type ContactBody = z.infer<typeof contactBodySchema>;
 
 export const envelopeSchema = z.object({
   code: z.string(), fields: z.array(z.object({ field: z.string(), code: z.string() })).optional(),
-  data: z.object({ items: z.array(z.object({ participation_id: id, reason: z.string() })).optional() }).optional(),
+  // Each conflict brings its own: whoever knows its code reads it from `Failure.data`.
+  data: z.object({ items: z.array(z.object({ participation_id: id, reason: z.string() })).optional() }).passthrough().optional(),
 });
 export type Failure = {
   ok: false; code: string; fields?: { field: string; code: string }[]; rejected?: { participation_id: string; reason: string }[];
+  /** What a conflict brings to go on, unread. */
+  data?: unknown;
   /** For the technical line of an error, never for a decision. */
   reference: { status?: number; code?: string };
 };
