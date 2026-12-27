@@ -114,7 +114,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     </>;
   }
 
-  return <section aria-label={titleOf(item)} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
+  return <section aria-label={titleOf(item)} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:min-w-100">
     <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-6">
       <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 lg:hidden" aria-label="Volver a la bandeja" onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
       <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>

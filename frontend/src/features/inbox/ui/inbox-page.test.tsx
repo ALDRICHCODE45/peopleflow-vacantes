@@ -168,3 +168,28 @@ it("opens the list when the address asks for something that is no longer here", 
   expect(opened()).toBeNull();
   expect(window.location.search).toBe("");
 });
+
+it("lets this person choose the width of the list: dragging, with the arrows, and back with a double click", async () => {
+  vi.stubGlobal("PointerEvent", MouseEvent); // jsdom has no position in its own
+  await show();
+  const border = () => screen.getByRole("separator", { name: "Ancho de la lista" }), list = () => screen.getByRole("region", { name: "Pendientes" });
+  expect(border()).toHaveAttribute("aria-valuenow", "392");
+  fireEvent.pointerDown(border(), { button: 0, clientX: 700, pointerId: 1 });
+  fireEvent.pointerMove(border(), { clientX: 780, pointerId: 1 });
+  expect(list().style.flexBasis).toBe("472px");
+  // It is chosen when it is let go, and it has a limit on each side.
+  expect(border()).toHaveAttribute("aria-valuenow", "392");
+  fireEvent.pointerUp(border(), { clientX: 780, pointerId: 1 });
+  expect(border()).toHaveAttribute("aria-valuenow", "472");
+  fireEvent.keyDown(border(), { code: "ArrowRight" });
+  expect(border()).toHaveAttribute("aria-valuenow", "488");
+  fireEvent.keyDown(border(), { code: "End" });
+  fireEvent.keyDown(border(), { code: "ArrowRight" });
+  expect(border()).toHaveAttribute("aria-valuenow", "640");
+  cleanup();
+  await show();
+  expect(border()).toHaveAttribute("aria-valuenow", "640");
+  fireEvent.doubleClick(border());
+  expect(border()).toHaveAttribute("aria-valuenow", "392");
+  expect(list().style.flexBasis).toBe("392px");
+});

@@ -15,6 +15,7 @@ import { MAX_SEARCH, TYPES, VIEWS, type InboxItem, type ItemType, type View } fr
 import { useInbox } from "../use-inbox";
 import { InboxDetail } from "./inbox-detail";
 import { InboxList, rowId } from "./inbox-list";
+import { ListHandle, useListWidth } from "./list-width";
 import { InboxFilters, InboxViews, VIEW_ICON } from "./inbox-nav";
 
 const EMPTY_ICON = { ...VIEW_ICON, todo: ListChecks } as const;
@@ -52,6 +53,8 @@ export function InboxPage() {
   const { inbox, failure, counts, types, clients, read, more, loadingMore, moreFailed, drop } = useInbox({ view, type, client, search });
   const [typed, setTyped] = useState(search);
   const [filtering, setFiltering] = useState(false);
+  const pane = useRef<HTMLElement>(null);
+  const [listWidth, setListWidth] = useListWidth();
   // The column of views, as this person left it.
   const [hidden, setHidden] = useState(false);
   useEffect(() => { try { setHidden(window.localStorage.getItem(HIDDEN) === "hidden"); } catch { /* Storage disabled: shown. */ } }, []);
@@ -158,7 +161,7 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
     {!hidden && <nav aria-label="Vistas, tipos y clientes" className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-border px-2.5 pt-3 pb-5 @[66rem]/main:flex">
       <InboxViews view={view} type={type} counts={counts} onView={onView} /><InboxFilters {...nav} />
     </nav>}
-    <section aria-label="Pendientes" className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:max-w-[24.5rem] lg:border-r lg:border-border", alone && "hidden")}>
+    <section ref={pane} aria-label="Pendientes" style={wide ? { flexBasis: listWidth } : undefined} className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:min-w-72 lg:grow-0 lg:basis-98", alone && "hidden")}>
       <header className="flex min-h-14 shrink-0 items-center gap-1 pr-3 pl-5 max-md:pl-4">
         <Button type="button" variant="ghost" size="icon" className="-ml-2.5 hidden size-9 text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted @[66rem]/main:inline-flex" aria-expanded={!hidden} aria-label={hidden ? "Mostrar vistas y clientes" : "Ocultar vistas y clientes"} onClick={() => hide(!hidden)}><PanelLeft aria-hidden="true" /></Button>
         <h2 id="inbox-title" tabIndex={-1} className="min-w-0 flex-1 truncate font-heading text-[17px] font-semibold tracking-tight outline-none">{type ? TYPE_LABEL[type] : VIEW_LABEL[view]}{!!total && <span className="ml-2 text-sm font-medium text-muted-foreground tabular-nums">{new Intl.NumberFormat("es-MX").format(total)}</span>}</h2>
@@ -181,8 +184,9 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
           : <InboxList items={items} view={view} selected={item?.id ?? null} onSelect={open} more={!!inbox?.next_cursor} loadingMore={loadingMore} moreFailed={moreFailed} onMore={() => void more()} />}
       </div>
     </section>
+    <ListHandle list={pane} width={listWidth} onChange={setListWidth} />
     {item && wide !== null ? <InboxDetail item={item} busy={busy} next={next} onBack={back} onNext={onNext} onSolved={solved} onSnooze={(target, until) => void snooze(target, until)} onBringBack={target => void bringBack(target)} />
-      : <div aria-hidden={reading} className="hidden min-w-0 flex-1 flex-col bg-card lg:flex">{reading ? <div className="p-6"><Skeleton className="h-6 w-64" /><Skeleton className="mt-3 h-4 w-48" /></div> : <p className="m-auto px-6 text-sm text-muted-foreground">{empty ? "" : "Elige un pendiente para verlo aquí."}</p>}</div>}
+      : <div aria-hidden={reading} className="hidden min-w-0 flex-1 flex-col bg-card lg:flex lg:min-w-100">{reading ? <div className="p-6"><Skeleton className="h-6 w-64" /><Skeleton className="mt-3 h-4 w-48" /></div> : <p className="m-auto px-6 text-sm text-muted-foreground">{empty ? "" : "Elige un pendiente para verlo aquí."}</p>}</div>}
     <div role="status" className="pointer-events-none z-20 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(--spacing(4)+env(safe-area-inset-bottom,0px))] lg:absolute lg:bottom-4 lg:left-4">
       {said && <div className="pointer-events-auto flex min-h-12 w-fit max-w-full items-center gap-3 rounded-xl bg-foreground py-1 pr-1 pl-4 text-sm text-background shadow-lg max-lg:mx-auto motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
         <Check aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 py-1.5">{said.text}</span>
