@@ -91,7 +91,7 @@ it("edits one summary section and returns to the summary with Continuar", async 
   await user().click(continueButton());
   await waitFor(() => expect(screen.getByRole("heading", { name: "Revisa y envía" })).toHaveFocus());
   expect(within(stepCard()).getByText("Experiencia Go y SQL")).toBeVisible();
-  await user().click(screen.getByRole("button", { name: "Editar tus datos" }));
+  await user().click(screen.getByRole("button", { name: "Editar la expectativa salarial" }));
   await screen.findByRole("heading", { name: "Tus datos" });
   await user().click(continueButton());
   expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeVisible();
@@ -126,16 +126,30 @@ it("shows only the identity the application sends on Datos, and what you chose s
   expect(progress).toHaveTextContent("0 de 2 respondidas");
 });
 
-it("previews the chosen CV's metadata with a download link", async () => {
+it("says each thing about the chosen CV once: in its row, and with a download before sending", async () => {
   mount(); await toCv();
-  expect(screen.queryByRole("region", { name: "CV elegido" })).toBeNull();
   await user().click(screen.getByRole("radio", { name: cv.name }));
-  const preview = screen.getByRole("region", { name: "CV elegido" });
-  expect(preview).toHaveTextContent(cv.name);
-  expect(preview).toHaveTextContent("PDF · 340 KB");
-  expect(preview).toHaveTextContent("10 de marzo de 2026");
-  expect(preview).toHaveTextContent("En uso");
-  expect(within(preview).getByRole("link", { name: `Descargar ${cv.name}` })).toHaveAttribute("href", `/api/candidate/cvs/${cv.id}/file`);
+  expect(within(stepCard()).getAllByText(cv.name)).toHaveLength(1);
+  await user().click(continueButton());
+  fireEvent.change(await screen.findByLabelText("Cuéntanos tu experiencia"), { target: { value: "Experiencia Go" } });
+  await user().click(screen.getByRole("radio", { name: "Inmediata" }));
+  await user().click(continueButton());
+  const chosen = await screen.findByRole("region", { name: "CV" });
+  expect(chosen).toHaveTextContent("PDF · 340 KB");
+  expect(within(chosen).getByRole("link", { name: `Descargar ${cv.name}` })).toHaveAttribute("href", `/api/candidate/cvs/${cv.id}/file`);
+});
+
+it("reviews one sheet with what the company receives, without repeating it beside", async () => {
+  vi.mocked(loadProfileAction).mockResolvedValue({ ok: true, data: { languages: { languages: [] }, profile: { user_id: id, professional_title: "Ingeniera de datos", years_of_experience: "1", phone: "+528112345678", salary_currency: "MXN", location: { country: { id: "MX", name: "México" }, state: null, municipality: null, postal_code: null, label: "Monterrey, Nuevo León" }, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" } } } as unknown as Awaited<ReturnType<typeof loadProfileAction>>);
+  mount(); await toSummary();
+  expect(stepCard()).toHaveTextContent("Esto es lo que recibirá Acme.");
+  expect(within(stepCard()).getAllByText("Ana Pérez")).toHaveLength(1);
+  expect(stepCard()).toHaveTextContent("Ingeniera de datos");
+  const profile = screen.getByRole("region", { name: "Tu perfil" });
+  expect(profile).toHaveTextContent("1 año de experiencia · Monterrey, Nuevo León");
+  expect(within(profile).getByRole("link", { name: "Ver perfil" })).toHaveAttribute("href", "/candidato/perfil");
+  expect(screen.getByRole("region", { name: "Tus respuestas" })).toHaveTextContent("Experiencia Go");
+  expect(screen.queryByRole("region", { name: "Tu postulación" })).toBeNull();
 });
 
 it("marks every question as required and counts open-answer characters", async () => {

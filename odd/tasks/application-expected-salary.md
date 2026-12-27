@@ -14,8 +14,9 @@ Nothing is published until the user has seen it in the local demo.
   the basis is required: «Elige si es neto o bruto, o borra la cantidad.». A bad amount says «Escribe una cantidad entre 1 y 100,000,000, sin centavos.».
 - S3. The step says who receives it: «{empresa} lo verá en tu postulación. Si prefieres no decirlo, deja el campo vacío.». When the vacancy
   publishes its pay, the same place shows it («La vacante ofrece …»). Nothing compares both numbers for the candidate.
-- S4. The summary shows it in its own section «Expectativa salarial» with «Editar» («No la compartes» when empty), and the line about what the company receives
-  names it only when there is one. Progress kept in the tab keeps it as well.
+- S4. The summary is one sheet, «Esto es lo que recibirá {empresa}.», with each fact once: who they are, their profile, «Expectativa salarial» («No la compartes» when empty),
+  the CV with a download, and the answers; «Editar» goes back to a step and the profile has its own page. The card «Tu postulación» beside it is not shown there, and the step
+  of the CV has no «CV elegido» card. Beside the button: «Al enviar, {empresa} recibirá todo lo que ves aquí para {vacante}.» Progress kept in the tab keeps the amount as well.
 - S5. It is stored with the application and never changes when the profile changes. A process that carries its candidates into a replacement carries it.
 - S6. The recruiter sees it in the candidate's sheet of the board, «Expectativa salarial», e.g. «$32,000 MXN al mes · Neto». Whoever applied without it: «No la compartió».
   A candidate added by hand has no such row. The card of the board does not change.
@@ -58,3 +59,6 @@ Nothing is published until the user has seen it in the local demo.
   a real application with a salary. All fixed and pinned.
 - L7 — Walked on 2026-12-26 in a production build at 1440, 390 and 320 px: prefill, remove and reload, odd amounts, summary, send, sheet, move, send to the client. Full suites green:
   backend unit and integration, 15,054 frontend tests, lint.
+- L8 (user, 2026-12-26, after trying the demo, verbatim): «me gusta mucho en general, son solo algunos detalles los que me gustaria cambiar, como por ejemplo, cuando selecciono un cv en
+  el flujo de postulacion, por alguna razon aparece una card a aun lado, con cv elegido.. pero yo lo considero innecesario, no aporta nada que no vea en el renglon de eleccion (en el
+  select) y yo lo quitaria. esta pantalla: [the step «Revisa y envía»] no me convence del todo tampoco, creo que se puede mejorar.. lo demas, me gusta mucho.» S4 rewritten.

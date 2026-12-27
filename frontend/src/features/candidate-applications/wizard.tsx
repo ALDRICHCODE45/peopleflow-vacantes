@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Banknote, CircleAlert, CircleCheck, FileText, Info, ListChecks, Lock, Mail, Pencil, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Info, Lock, Mail, RefreshCw, Send, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
 import { failureCopy as cvFailureCopy, failureStatus as cvFailureStatus } from "@/features/candidate-cvs/feedback";
 import { loadMeAction } from "@/features/identity/actions";
@@ -32,15 +32,14 @@ import { RecruiterApplyCard } from "./recruiter-apply-card";
 import { failureCopy, uncertain } from "./feedback";
 import type { ApplicationBody, ApplicationChannel, Failure, Result, Screening, Submitted } from "./model";
 import { ApplicationStepper, type StepItem } from "./application-stepper";
+import { ApplicationReview } from "./application-review";
 import { ApplicationFrame, ApplicationProgress, type ApplicationJob, type ProgressRow } from "./vacancy-context";
-import { FileTile } from "@/features/candidate/cvs/library";
-import { formatSize, formatWord, SHORT_DATE } from "@/features/candidate/cvs/format";
 import { vacancyApplicationHref } from "@/features/jobs/application/application-draft";
 import { candidateAuthHref } from "@/features/identity/return-to";
 
 import { useCountryGate } from "./country-gate";
 import { cn } from "@/lib/utils";
-import { EMPTY_SALARY, formatExpectedSalary, readSalary, salaryFromProfile, type SalaryDraft, type SalaryErrors } from "@/lib/expected-salary";
+import { EMPTY_SALARY, readSalary, salaryFromProfile, type SalaryDraft, type SalaryErrors } from "@/lib/expected-salary";
 import { SalaryField } from "./salary-field";
 
 type Job = ApplicationJob;
@@ -338,15 +337,10 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     Datos: ["Tus datos", "Vienen de tu cuenta de candidato. La empresa los verá tal cual."],
     CV: library.items.length ? ["Elige tu CV", "Selecciona el CV que recibirá el equipo."] : ["Sube tu CV", "Lo necesitas para postularte."],
     Preguntas: [`Preguntas de ${job.company.name}`, questions.length === 1 ? "La pregunta es obligatoria." : `Las ${questions.length} son obligatorias.`],
-    Resumen: ["Revisa y envía", "Revisa tus datos, tu CV y tus respuestas antes de enviar."],
+    Resumen: ["Revisa y envía", `Esto es lo que recibirá ${job.company.name}.`],
   };
-  const edit = (target: Step, label: string) => <Button variant="ghost" disabled={busy} aria-label={`Editar ${label}`} className="min-h-11 shrink-0 sm:min-h-10" onClick={() => { setEditing(true); go(target); }}><Pencil aria-hidden="true" data-icon="inline-start" />Editar</Button>;
-  const reviewSection = (id: string, icon: LucideIcon, title: string, action: React.ReactNode, children: React.ReactNode) => { const Icon = icon; return <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2 border-t border-border/70 pt-4 first:border-t-0 first:pt-0">
-    <div className="flex items-center justify-between gap-3"><h3 id={id} className="flex items-center gap-2 font-heading text-[15px] leading-[22px] font-semibold"><Icon aria-hidden="true" className="size-4 text-muted-foreground" />{title}</h3>{action}</div>
-    {children}
-  </section>; };
   const forwardAction = <Button disabled={busy || (step === "Resumen" && !isUncertain && countryGate.blocked)} aria-busy={pending} aria-describedby={copy ? "application-status" : undefined} className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => step === "Resumen" ? void submit() : next()}>{pending ? <><Spinner aria-hidden="true" data-icon="inline-start" />Enviando…</> : step === "Resumen" ? isUncertain ? <><RefreshCw aria-hidden="true" data-icon="inline-start" />Reintentar</> : <><Send aria-hidden="true" data-icon="inline-start" />Enviar postulación</> : <>Continuar<ArrowRight aria-hidden="true" data-icon="inline-end" /></>}</Button>;
-  return <ApplicationFrame ref={root} job={job} stepper={<ApplicationStepper steps={stepItems} />} progress={<ApplicationProgress rows={progressRows} />}>
+  return <ApplicationFrame ref={root} job={job} stepper={<ApplicationStepper steps={stepItems} />} progress={step === "Resumen" ? undefined : <ApplicationProgress rows={progressRows} />}>
     <Card data-pf-application-step aria-labelledby="application-step-title">
       <CardHeader className="border-b">
         <p className="text-xs leading-4 font-semibold text-primary-text">Paso {position + 1} de {steps.length}</p>
@@ -377,22 +371,13 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
           </>}
           {question.type === "open" && errors[question.id] && <FieldError id={`error-${question.id}`}>{errors[question.id]}</FieldError>}
         </Field>)}</FieldGroup>}
-        {step === "Resumen" && <div className="flex flex-col gap-4">
-          {reviewSection("review-datos", UserRound, "Tus datos", edit("Datos", "tus datos"), <p className="break-words"><span className="font-medium">{candidate.full_name}</span> · <span className="text-muted-foreground [overflow-wrap:anywhere]">{candidate.email}</span></p>)}
-          {reviewSection("review-salary", Banknote, "Expectativa salarial", edit("Datos", "la expectativa salarial"), expectedSalary
-            ? <p className="font-medium tabular-nums">{formatExpectedSalary(expectedSalary)}</p>
-            : <p className="text-muted-foreground">No la compartes</p>)}
-          {reviewSection("review-cv", FileText, "CV", edit("CV", "el CV"), cv && <div className="flex min-w-0 items-center gap-3"><FileTile cv={cv} size="detail" /><span className="flex min-w-0 flex-col"><span className="font-medium break-words">{cv.name}</span><span className="text-xs text-muted-foreground tabular-nums">{formatWord(cv)} · {formatSize(cv.size)} · Subido el {SHORT_DATE.format(new Date(cv.uploaded_at))}</span></span></div>)}
-          {questions.length > 0 && reviewSection("review-preguntas", ListChecks, "Preguntas", edit("Preguntas", "las respuestas"), <dl className="flex flex-col gap-3">
-            {questions.map(question => <div key={question.id} className="flex min-w-0 flex-col gap-0.5"><dt className="text-xs text-muted-foreground">{question.prompt}</dt><dd className="whitespace-pre-wrap break-words">{question.type === "open" ? answers[question.id]?.trim() : question.options.find(option => option.id === answers[question.id])?.label}</dd></div>)}
-          </dl>)}
-        </div>}
+        {step === "Resumen" && <ApplicationReview person={candidate} profile={countryGate.profile} salary={expectedSalary} cv={cv} questions={questions} answers={answers} disabled={busy} onEdit={target => { setEditing(true); go(target); }} />}
         {isUncertain && copy && <p className="text-sm text-muted-foreground">{copy.description}</p>}
       </CardContent>
       <CardFooter className="flex-col flex-wrap items-stretch gap-3 border-t sm:flex-row sm:items-start sm:[&>[data-pf-action-bar]]:min-w-0 sm:[&>[data-pf-action-bar]]:w-auto sm:[&>[data-pf-action-bar]]:flex-1 [&_[data-pf-action-bar-actions]]:min-w-0 [&_[data-pf-action-bar-actions]]:shrink [&_[data-pf-action-bar-actions]]:max-sm:w-full [&>[data-pf-action-bar]]:max-sm:flex-col [&>[data-pf-action-bar]]:max-sm:items-stretch [&_[data-pf-action-status-slot]:empty]:max-sm:hidden [&_[data-pf-action-bar-actions]]:max-sm:flex-col">
         {step === "Resumen" && <p role="group" aria-label="Destino de la postulación" className="flex w-full min-w-0 items-start gap-2 text-sm text-muted-foreground sm:basis-full">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0 break-words">Al enviar, <span className="font-medium text-foreground">{job.company.name}</span> recibirá tu postulación a <span className="font-medium text-foreground">{job.title}</span>: tus datos, el CV que elegiste{expectedSalary ? ", tu expectativa salarial" : ""} y tus respuestas. Tu CV se guarda como copia en esta postulación.</span>
+          <span className="min-w-0 break-words">Al enviar, <span className="font-medium text-foreground">{job.company.name}</span> recibirá todo lo que ves aquí para <span className="font-medium text-foreground">{job.title}</span>. Tu CV se guarda como copia en esta postulación.</span>
         </p>}
         {step !== "Datos" && !isUncertain && <Button variant="outline" disabled={busy} className="min-h-11 w-full sm:min-h-10 sm:w-auto" onClick={() => go(steps[position - 1])}><ArrowLeft aria-hidden="true" data-icon="inline-start" />Atrás</Button>}
         {step === "Resumen" || copy ? <ActionBar status={copy ? <ActionStatus id="application-status" tone={failure?.reason === "questionnaire_changed" ? "warning" : "error"} text={copy.title} /> : null}>{forwardAction}</ActionBar> : <div className="flex w-full justify-end sm:ml-auto sm:w-auto">{forwardAction}</div>}

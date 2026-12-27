@@ -63,7 +63,7 @@ it("starts from the profile, says who receives it and travels with the applicati
   expect(screen.getByText(`${job.company.name} lo verá en tu postulación. Si prefieres no decirlo, deja el campo vacío.`)).toBeVisible();
   await toSummary();
   expect(summary()).toHaveTextContent("$32,000 MXN al mes · Neto");
-  expect(screen.getByRole("group", { name: "Destino de la postulación" })).toHaveTextContent("tu expectativa salarial");
+  expect(screen.getByRole("group", { name: "Destino de la postulación" })).toHaveTextContent("recibirá todo lo que ves aquí");
   expect(await sent()).toMatchObject({ expected_salary: { amount: 32000, currency: "MXN", period: "monthly", basis: "net" } });
 });
 
@@ -94,7 +94,6 @@ it("never brings back what the candidate removed, not even after a reload", asyn
   expect(await amount()).toHaveValue("");
   await toSummary();
   expect(summary()).toHaveTextContent("No la compartes");
-  expect(screen.getByRole("group", { name: "Destino de la postulación" })).not.toHaveTextContent("expectativa");
   expect(await sent()).not.toHaveProperty("expected_salary");
 });
 

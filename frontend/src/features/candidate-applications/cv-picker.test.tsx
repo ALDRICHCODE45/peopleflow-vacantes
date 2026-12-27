@@ -22,7 +22,6 @@ it("explains the empty library and opens the existing upload, selecting the resu
   const { container } = render(<Picker />);
   expect(screen.getByRole("heading", { level: 3, name: "Todavía no tienes un CV" })).toBeVisible();
   expect(screen.getByText("Sube tu CV para completar esta postulación. Se agregará a tu biblioteca y quedará seleccionado para esta vacante.")).toBeVisible();
-  expect(screen.queryByText("Elige un CV de tu biblioteca. Es obligatorio.")).toBeNull();
   expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-muted");
   expect(container.querySelector('[data-slot="empty-icon"] svg')).toHaveClass("lucide-file-text");
   const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -46,7 +45,6 @@ it("lists the library as a single-choice ChoiceList (radiogroup), not a toggle g
 });
 it("preserves choosing an existing CV and the existing upload control", async () => {
   render(<Picker initial={library} />);
-  expect(screen.getByText("Elige un CV de tu biblioteca. Es obligatorio.")).toBeVisible();
   await userEvent.setup().click(screen.getByRole("radio", { name: cv.name }));
   expect(screen.getByRole("radio", { name: cv.name })).toHaveAttribute("aria-checked", "true");
   expect(screen.getByLabelText("Subir un CV nuevo")).toBeEnabled();
