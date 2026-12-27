@@ -12,6 +12,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
   - S1.4 — Anybody with an email can be invited: the client's contacts and the recruiter are shortcuts, «Otra persona» takes a name and an email. That person is invited to this interview and nothing else: no access to the client's link.
 - S2 — The candidate gets an email with the invitation, ready for their calendar, and answers «Confirmo» or «No puedo» without a password. It only goes out when the recruiter says so.
 - S3 — The client's contact gets the same invitation by email and also sees the interview in their link, where they approve candidates.
+  - S3.1 — Emails and calendar files to anybody who is not the candidate say only the candidate's first name, as client-approval D8 asks; the full name and the profile are behind the link.
 - S4 — Reminders to the invited: an email the day before, and a short one half an hour before with the link or the address. Ten minutes before: the alarm that travels in the
   calendar invitation, and a notice inside PeopleFlow for the recruiter.
 - S5 — After the interview the inbox asks «¿Cómo fue la entrevista?»: it took place, somebody did not come, or it changed date.
@@ -24,7 +25,13 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 ## Tasks
 
 - [x] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
-- [ ] T2 | S1-S8 | contract and slices, after the user approves the drawings | parent
+- [x] T2 | S1-S8 | contract `docs/contracts/interviews-v1.md` | parent
+- [ ] T3 | S1, S5, S7 | slice 1: the API without emails
+- [ ] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints
+- [ ] T5 | S2 | slice 3: the guest's page
+- [ ] T6 | S1, S6, S7 | slice 4: calendar and form
+- [ ] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before
+- [ ] T8 | S1, S3 | slice 6: where it starts (inbox, card, sheet), the client's link, the discard dialog
 
 ## Log
 
@@ -42,3 +49,5 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - L7 (user, 2026-12-27, verbatim, on «Cuánto dura»): «Bien, y de nuevo aqui: [captura] y si dura mas?? por lo demas, me gusta mucho.» → S1.3. The parent looked for the same mistake in the rest
   of the form and found one more, who can be invited: S1.4. Rule for the build: a list of shortcuts always has a way to write another value.
 - L8 (parent) The drawings are approved («por lo demas, me gusta mucho»). The user did not answer whether the calendar also holds calls and meetings: it starts with interviews only.
+- L9 (parent) The drawing 06 said that the client's invitation carries the full name of the candidate. That contradicts D8 of the first delivery, approved by the user: corrected in S3.1.
+- L10 (parent) The reminders do not use `notifications/schedule` (every 15 minutes, by day) but an outbox with its own hour, like the client's emails: half an hour before is exact.
