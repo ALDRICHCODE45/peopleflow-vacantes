@@ -21,6 +21,8 @@ if (extra) {
   js = swap(js, 'const B = {', `const B = {${bodies}`);
   js = swap(js, "n.st === 'done' && !n.h && !n.p", "n.st === 'done' && !n.h && !n.p && !n.k.startsWith('iv_')");
   js = swap(js, '    to_move: act(', `${feet}    to_move: act(`);
+  js = swap(js, 'const A = {', "const A = {\n  later(b) { drop(b, ['Mañana', 'El viernes', 'El lunes', 'Elegir día'].map(x => `<button role=\"menuitem\" data-a=\"later2\">${x}</button>`).join('')); },\n  later2(b) { const t = b.textContent.toLowerCase(); close(); tip(t === 'elegir día' ? 'Se abre el calendario' : `Te preguntamos por Brenda ${t}`); },");
+  js = swap(js, "['snooze', 'pick', 'pickc', 'sheet']", "['snooze', 'pick', 'pickc', 'sheet', 'later']");
   js = swap(js, "sel: sm() ? null : 'q1'", "sel: sm() ? null : 'i1'");
   js = swap(js, "['inbox', 'Bandeja'], ['case'", "['inbox', 'Bandeja'], ['cal', 'Calendario'], ['case'");
   page('09-en-la-bandeja', 'Bandeja', old('base.css') + old('nav.css') + file('../../recruiter-inbox/_src/inbox.css') + file('inbox-interviews.css'), '<div id="x"></div><div id="tip"></div><p id="live" class="sr" role="status"></p>', js, 'class="fixed-light l1" data-l="1"');
