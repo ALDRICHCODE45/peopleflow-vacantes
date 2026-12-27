@@ -22,19 +22,16 @@ const COMPOSITION_FILES = [
 ] as const;
 
 // ---------------------------------------------------------------------------
-// App root: login or panel, decided on the server (L46/L47).
+// App root: marketing site or panel, decided on the server (L46-L48).
 // ---------------------------------------------------------------------------
 
 test.describe("app root", () => {
-  test("redirects a visitor to the employer login before rendering anything", async ({ request, page }) => {
+  test("sends a visitor to the marketing site before rendering anything", async ({ request }) => {
     const response = await request.get("/", { maxRedirects: 0 });
     expect(response.status()).toBe(307);
-    expect(response.headers().location).toBe("/empresa/login");
+    expect(response.headers().location).toBe("http://127.0.0.1:4321/");
     expect(response.headers()["cache-control"]).toBe("private, no-store");
     expect(await response.text()).toBe("");
-
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/empresa\/login$/);
   });
 });
 
