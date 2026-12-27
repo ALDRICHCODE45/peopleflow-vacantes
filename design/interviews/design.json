@@ -1,0 +1,70 @@
+{
+  "title": "Entrevistas y calendario",
+  "brief": "El reclutador pone la hora en menos de un minuto, todos se enteran solos y ninguna entrevista se queda en el aire",
+  "feature": "odd/tasks/interviews.md",
+  "artboards": [
+    {
+      "file": "01-agendar.html",
+      "title": "01 · Agendar con tu día al lado (recomendada)",
+      "tradeoff": "Todo en una sola pantalla: con quién, cuándo y cómo, y ves dónde cae en tu día. Los días que puede el cliente salen marcados",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-agendar-desde-la-semana.html",
+      "title": "02 · Agendar tocando la semana",
+      "tradeoff": "Primero eliges el hueco en el calendario y luego completas lo demás. Más visual, con un paso más",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-calendario.html",
+      "title": "03 · Tu calendario",
+      "tradeoff": "Cada entrevista dice cómo va: confirmada, falta alguien, no puede o ¿cómo fue? Se mueve arrastrando y siempre pregunta antes de avisar",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-agendar-en-celular.html",
+      "title": "04 · Agendar en celular",
+      "tradeoff": "El mismo formulario con el botón siempre al alcance del pulgar. No muestra tu día al lado: las horas ocupadas salen tachadas",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-calendario-en-celular.html",
+      "title": "05 · El calendario en celular",
+      "tradeoff": "Un día a la vez, con lo que falta por agendar arriba",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "06-correos.html",
+      "title": "06 · Correos y avisos",
+      "tradeoff": "Invitación, un día antes y media hora antes. Diez minutos antes no llega correo: suena el calendario y te avisa PeopleFlow",
+      "width": 1840,
+      "height": 1080
+    },
+    {
+      "file": "07-lo-que-ve-el-candidato.html",
+      "title": "07 · Lo que ve el candidato",
+      "tradeoff": "Sin contraseña. El botón del correo abre una página con las dos respuestas, un toque más a cambio de que nadie confirme por error",
+      "width": 1360,
+      "height": 1060
+    },
+    {
+      "file": "08-lo-que-ve-el-cliente.html",
+      "title": "08 · Lo que ve el cliente",
+      "tradeoff": "En el mismo enlace donde aprueba candidatos",
+      "width": 940,
+      "height": 1060
+    },
+    {
+      "file": "09-en-la-bandeja.html",
+      "title": "09 · En tu bandeja",
+      "tradeoff": "¿Cómo fue?, quién no puede y quién no ha confirmado, resueltos ahí mismo",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

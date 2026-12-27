@@ -1,0 +1,53 @@
+# Interviews and calendar (delivery 3)
+
+A recruiter puts a time to an interview in under a minute, everybody finds out without the recruiter chasing them, and no interview is forgotten afterwards.
+Google Calendar is not part of this delivery: it comes later and is optional.
+
+## Specs
+
+- S1 — The recruiter chooses the day and the time. The days the client said they can (`availability_days` of the send) are suggested; nobody is forced to use them.
+  - S1.1 — Any time is valid, to the minute. The hours shown are shortcuts; on the week the block follows the pointer in steps of 15 minutes, and «Otra hora» or «Escribir la hora» takes any other.
+  - S1.2 — A time that overlaps another interview, or out of office hours, is warned about and allowed. Only the past is refused.
+  - S1.3 — Any duration is valid, from 5 minutes to 12 hours. The ones shown are shortcuts; «Otra duración» takes hours and minutes and says when it ends.
+  - S1.4 — Anybody with an email can be invited: the client's contacts and the recruiter are shortcuts, «Otra persona» takes a name and an email. That person is invited to this interview and nothing else: no access to the client's link.
+- S2 — The candidate gets an email with the invitation, ready for their calendar, and answers «Confirmo» or «No puedo» without a password. It only goes out when the recruiter says so.
+- S3 — The client's contact gets the same invitation by email and also sees the interview in their link, where they approve candidates.
+  - S3.1 — Emails and calendar files to anybody who is not the candidate say only the candidate's first name, as client-approval D8 asks; the full name and the profile are behind the link.
+- S4 — Reminders to the invited: an email the day before, and a short one half an hour before with the link or the address. Ten minutes before: the alarm that travels in the
+  calendar invitation, and a notice inside PeopleFlow for the recruiter.
+- S5 — After the interview the inbox asks «¿Cómo fue la entrevista?»: it took place, somebody did not come, or it changed date.
+  - S5.1 — Answering closes the question and nothing else: the candidate stays in their stage. Scheduling another interview, moving and discarding are offered, never required.
+  - S5.2 — If nothing moves in 7 business days, the rule of «Detenidos» that already exists brings them back; «Recordármelo antes» chooses a nearer day.
+- S6 — A calendar with all the interviews: by week on a computer, by day on a phone.
+- S7 — Moving or cancelling an interview tells other people, so it is always confirmed first, saying who will be told.
+- S8 — The system never moves, discards or advances a candidate because of an interview: a person decides.
+
+## Tasks
+
+- [x] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
+- [x] T2 | S1-S8 | contract `docs/contracts/interviews-v1.md` | parent
+- [ ] T3 | S1, S5, S7 | slice 1: the API without emails
+- [ ] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints
+- [ ] T5 | S2 | slice 3: the guest's page
+- [ ] T6 | S1, S6, S7 | slice 4: calendar and form
+- [ ] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before
+- [ ] T8 | S1, S3 | slice 6: where it starts (inbox, card, sheet), the client's link, the discard dialog
+
+## Log
+
+- L1 (user, 2026-12-27, verbatim, to the proposal in five points: the recruiter chooses the hour; email to the candidate with «Confirmo» and «No puedo» without a password; the client gets it
+  by email and in their link; a reminder the day before; «¿Cómo fue la entrevista?» in the inbox; and a calendar by week and by day):
+  «Me parece perfecto, lo unico que agregaria un recordatorio media hora antes y 10 minutos antes de la entrevista.. o lo vez mucho?»
+- L2 (parent, 2026-12-27) Answered: not too much, but spread out so that nobody gets three emails about the same thing: S4. The user can still ask for the three emails.
+- L3 (parent) The buttons of the email open a page with the two answers instead of answering by themselves: mail filters open the links on their own, and would confirm for the person.
+- L4 (parent, 2026-12-27) T1 drawn in `design/interviews/`: 01 schedule with your day beside it (recommended), 02 schedule by touching the week (alternative), 03 calendar, 04 and 05 on a phone,
+  06 emails and notices, 07 what the candidate sees, 08 what the client sees, 09 the inbox. Waiting for the user.
+- L5 (user, 2026-12-27, verbatim, on the drawings): «Me gusta todo, me gusta mucho, sin embargo.. hay dos preguntas que me surgen aqui.. 1. ?Los horarios son todos fijos?? es decir, si la entrevista (o lo que
+  sea) no sera en alguno de los horarios disponibles del calendario, que tal si es a las 12:15 por ejemplo? 2. Veo que en la bandeja en la pregunta de ?Como fue tu entrevista? despues de clickar en la opcion
+  de: "Se hizo" pregunta: "Que sigue con brenda?" y solo hay dos opciones, descartar y avanzar, pero que pasa si no es ninguna de las dos, que pasa si se va a mantener en ese estado mientras otras cosas pasen..»
+- L6 (parent) Both were gaps of the drawing: S1.1, S1.2, S5.1 and S5.2, drawn again in 01 to 05 and 09. Schedule with 01; the week of 02 stays for moving one that exists.
+- L7 (user, 2026-12-27, verbatim, on «Cuánto dura»): «Bien, y de nuevo aqui: [captura] y si dura mas?? por lo demas, me gusta mucho.» → S1.3. The parent looked for the same mistake in the rest
+  of the form and found one more, who can be invited: S1.4. Rule for the build: a list of shortcuts always has a way to write another value.
+- L8 (parent) The drawings are approved («por lo demas, me gusta mucho»). The user did not answer whether the calendar also holds calls and meetings: it starts with interviews only.
+- L9 (parent) The drawing 06 said that the client's invitation carries the full name of the candidate. That contradicts D8 of the first delivery, approved by the user: corrected in S3.1.
+- L10 (parent) The reminders do not use `notifications/schedule` (every 15 minutes, by day) but an outbox with its own hour, like the client's emails: half an hour before is exact.
