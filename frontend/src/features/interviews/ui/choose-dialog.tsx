@@ -31,7 +31,8 @@ export function ChooseDialog({ waiting, onClose, onWaiting, onPerson }: { waitin
     return () => clearTimeout(timer);
   }, [search, attempt]);
   const known = new Set(waiting.map(entry => entry.candidate.participation_id)), others = people?.filter(person => search || !known.has(person.candidate.participation_id)) ?? [];
-  return <Dialog open onOpenChange={next => { if (!next) onClose(); }}><DialogContent initialFocus={field} className="flex max-h-[min(86dvh,44rem)] flex-col gap-0 p-0 text-base sm:max-w-md">
+  // As tall with one result as with twenty: the field never moves while somebody writes in it.
+  return <Dialog open onOpenChange={next => { if (!next) onClose(); }}><DialogContent initialFocus={field} className="flex h-[min(86dvh,40rem)] flex-col gap-0 p-0 text-base sm:max-w-md">
     <DialogHeader className="px-5 pt-5 pb-3"><DialogTitle>¿A quién entrevistas?</DialogTitle><DialogDescription>Los candidatos activos de tus vacantes.</DialogDescription></DialogHeader>
     <label className="mx-5 flex min-h-12 shrink-0 items-center gap-2.5 rounded-xl bg-input/55 px-3.5 focus-within:pf-focus-outline"><Search aria-hidden="true" className="size-4.5 shrink-0 text-muted-foreground" /><span className="sr-only">Buscar por nombre o vacante</span>
       <input ref={field} type="text" enterKeyHint="search" autoComplete="off" maxLength={MAX_SEARCH} value={typed} onChange={event => setTyped(event.target.value)} placeholder="Nombre o vacante" className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none placeholder:text-muted-foreground" /></label>

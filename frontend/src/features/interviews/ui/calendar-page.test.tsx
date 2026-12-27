@@ -60,6 +60,33 @@ describe("the week", () => {
   });
 });
 
+describe("another date", () => {
+  it("jumps to any month of any year in the place of the month", async () => {
+    await open([interview()]);
+    press("Enero de 2027");
+    const months = screen.getByRole("group", { name: "Meses de 2027" });
+    expect(within(months).getByRole("button", { name: "enero de 2027, este mes" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { code: "ArrowDown" });
+    expect(within(months).getByRole("button", { name: "abril de 2027" })).toHaveFocus();
+    press("Año siguiente");
+    press("agosto de 2028");
+    expect(await screen.findByRole("heading", { name: "31 de julio al 4 de agosto de 2028" })).toBeInTheDocument();
+    expect(window.location.search).toBe("?dia=2028-08-01");
+    expect(screen.getByRole("button", { name: "Agosto de 2028" })).toHaveFocus();
+    press("Mes anterior");
+    expect(window.location.search).toBe("?dia=2028-07-03");
+  });
+
+  it("closes the months with Escape and stops where nobody schedules", async () => {
+    await open([interview()]);
+    press("Enero de 2027"); press("Año siguiente"); press("Año siguiente");
+    expect(screen.getByRole("button", { name: "Año siguiente" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("button", { name: "marzo de 2029" }), { code: "Escape" });
+    expect(screen.queryByRole("group", { name: /Meses de/ })).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+});
+
 describe("one interview", () => {
   const no = interview(1, { guests: [guest("candidate", "Paola Garza Ruiz", "declined", { note: "Viajo a Laredo", can_days: ["2027-01-08"], can_part: "afternoon" }), guest("contact", "Laura Méndez")] });
 
@@ -247,6 +274,19 @@ describe("on a phone", () => {
     expect(await screen.findByRole("region", { name: "Jueves 7 de enero" })).toHaveTextContent("Videollamada, con Laura");
     press(/^viernes 8 de enero/);
     expect(await screen.findByText("No tienes entrevistas este día.")).toBeInTheDocument();
+  });
+
+  it("opens the month from the title, and closes it when a day is chosen", async () => {
+    screenIs("phone");
+    await open([interview()]);
+    press("4 al 10 de enero, ir a otra fecha");
+    const sheet = await screen.findByRole("dialog", { name: "Ir a otra fecha" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Enero de 2027" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "marzo de 2027" }));
+    expect(sheet).toBeInTheDocument();
+    fireEvent.click(await within(sheet).findByRole("button", { name: "miércoles 17 de marzo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("?dia=2027-03-17");
   });
 
   it("changes the hour in the form, because a week does not fit", async () => {

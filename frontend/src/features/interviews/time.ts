@@ -45,6 +45,15 @@ export const weekdayName = (day: string) => say(day, { weekday: "long" });
 export const shortWeekday = (day: string) => say(day, { weekday: "short" }).replace(".", "");
 export const dayNumber = (day: string) => Number(day.slice(8));
 const shortMonth = (day: string) => say(day, { month: "short" }).replace(".", "");
+/** «ene», for a month that shares its row. */
+export const monthLabel = (month: number) => shortMonth(`2026-${String(month).padStart(2, "0")}-01`);
+/** Where the calendar lands on another month: today when it is this one, else its first working day. */
+export function landing(month: string, today: string): string {
+  if (today.startsWith(month)) return today;
+  const first = `${month}-01`, day = weekday(first);
+  return day < 5 ? first : addDays(first, 7 - day);
+}
+export const addMonths = (month: string, months: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + months, 1)).toISOString().slice(0, 7);
 /** «28 dic al 2 ene», where the whole title does not fit. */
 export const shortWeek = (first: string, last: string) => first.slice(0, 7) === last.slice(0, 7) ? `${dayNumber(first)} al ${dayNumber(last)} de ${monthName(last)}` : `${dayNumber(first)} ${shortMonth(first)} al ${dayNumber(last)} ${shortMonth(last)}`;
 export const monthName = (day: string) => say(day, { month: "long" });

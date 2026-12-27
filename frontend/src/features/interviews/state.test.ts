@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clash, hoursOf, place, standing, weekDays, withWhom } from "./state";
 import { guest, interview } from "./testing";
-import { addDays, clock, dayOf, duration, instant, isDay, minuteOf, monday, weekTitle } from "./time";
+import { addDays, addMonths, clock, dayOf, duration, instant, isDay, landing, minuteOf, monday, weekTitle } from "./time";
 
 const now = new Date("2027-01-05T17:00:00Z");
 const at = (n: number, day: string, minute: number, minutes = 60) => interview(n, { starts_at: instant(day, minute).toISOString(), duration_minutes: minutes });
@@ -22,6 +22,12 @@ describe("the clock of central Mexico", () => {
     expect(["2027-02-30", "x", "", null, "2027-01-07"].map(isDay)).toEqual([false, false, false, false, true]);
     expect([clock(545), clock(1445), duration(45), duration(60), duration(90)]).toEqual(["9:05", "0:05", "45 min", "1 hora", "1 h 30 min"]);
   });
+});
+
+it("lands on a month where there is work to see", () => {
+  // Today in its own month; else the first working day: August 2027 starts on a Sunday, May on a Saturday.
+  expect(["2027-01", "2027-02", "2027-08", "2027-05"].map(month => landing(month, "2027-01-05"))).toEqual(["2027-01-05", "2027-02-01", "2027-08-02", "2027-05-03"]);
+  expect([addMonths("2026-12", 1), addMonths("2027-01", -1), addMonths("2027-03", 24)]).toEqual(["2027-01", "2026-12", "2029-03"]);
 });
 
 describe("what an interview says at a glance", () => {

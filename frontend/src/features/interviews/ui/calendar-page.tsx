@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, CircleAlert, Clock, Lock, LogIn, Plus } from "lucide-react";
+import { CalendarClock, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Lock, LogIn, Plus } from "lucide-react";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -9,6 +9,7 @@ import { SaidBar, useSaid } from "@/components/feedback/said-bar";
 import { StateCard } from "@/components/feedback/state-card";
 import { UnreadableNotice } from "@/components/feedback/unreadable";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { givenName, listNames } from "@/features/client-portal/model";
@@ -52,7 +53,7 @@ export function CalendarPage() {
   const { calendar, failure, loading, read, put } = useCalendar(day);
   const [form, setForm] = useState<{ subject: Subject; start?: { day: string; minute: number } } | null>(null);
   const [moving, setMoving] = useState<Interview | null>(null), [asking, setAsking] = useState<{ interview: Interview; day: string; minute: number } | null>(null);
-  const [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string | null>(null), [fresh, setFresh] = useState<string | null>(null), [choosing, setChoosing] = useState(false);
+  const [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string | null>(null), [fresh, setFresh] = useState<string | null>(null), [choosing, setChoosing] = useState(false), [jumping, setJumping] = useState(false);
   const pushed = useRef(false), { said, say: tell, hush } = useSaid();
 
   const go = useCallback((next: { day?: string | null; interview?: string | null }, how: "push" | "replace" = "replace") => {
@@ -122,7 +123,7 @@ export function CalendarPage() {
   const taken = asking && clash(interviews, instant(asking.day, asking.minute), asking.interview.duration_minutes, asking.interview.id);
   const arrows = <><Button type="button" variant="ghost" size="icon" className="size-11 lg:size-10" aria-label="Semana anterior" onClick={() => step(-1)}><ChevronLeft aria-hidden="true" /></Button>
     <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-10" aria-label="Semana siguiente" onClick={() => step(1)}><ChevronRight aria-hidden="true" /></Button></>;
-  const heading = <h2 className="min-w-0 truncate font-heading text-xl font-semibold tracking-tight max-lg:text-lg" aria-live="polite">{wide ? weekTitle(week[0], week.at(-1)!, today) : shortWeek(first, addDays(first, 6))}{loading && <Spinner className="ml-2 inline size-4 text-muted-foreground" aria-label="Leyendo" />}</h2>;
+  const spinner = loading && <Spinner className="ml-2 inline size-4 text-muted-foreground" aria-label="Leyendo" />, near = shortWeek(first, addDays(first, 6));
 
   return <div className="relative flex min-h-0 min-w-0 flex-1">
     <h1 className="sr-only">Calendario</h1>
@@ -133,7 +134,7 @@ export function CalendarPage() {
         <WaitingList waiting={waiting} picked={form?.subject.participation ?? null} onPick={entry => pick(ofWaiting(entry))} /><Legend />
       </aside>
       <section aria-label="Semana" className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
-        <header className="flex min-h-16 shrink-0 items-center gap-1.5 pr-4 pl-6"><div className="min-w-0 flex-1">{heading}</div>
+        <header className="flex min-h-16 shrink-0 items-center gap-1.5 pr-4 pl-6"><h2 className="min-w-0 flex-1 truncate font-heading text-xl font-semibold tracking-tight" aria-live="polite">{weekTitle(week[0], week.at(-1)!, today)}{spinner}</h2>
           {arrows}<Button type="button" variant="outline" className="h-10" disabled={first === monday(today) && day === today} onClick={() => show(today)}>Hoy</Button>
           <Button type="button" className="ml-2 h-10" onClick={() => setChoosing(true)}><CalendarPlus aria-hidden="true" />Agendar entrevista</Button></header>
         {moving && <div role="status" className="mx-4 mb-3 flex min-h-13 items-center gap-2 rounded-2xl bg-brand-selected py-1.5 pr-2 pl-4 text-[15px] text-brand-selected-foreground"><span className="min-w-0 flex-1 text-pretty">Elige la hora nueva para <b className="font-semibold">{givenName(moving.candidate.full_name)}</b>. {can.length > 0 ? `${givenName(no!.name)} puede ${listNames(can)}. ` : ""}Todavía no le avisamos a nadie.</span>
@@ -145,7 +146,7 @@ export function CalendarPage() {
         }} />
       </section>
     </> : <section aria-label="Agenda" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex min-h-14 shrink-0 items-center gap-0.5 pr-2 pl-4"><div className="min-w-0 flex-1">{heading}</div>{arrows}{day !== today && <Button type="button" variant="ghost" className="h-11 px-3" onClick={() => show(today)}>Hoy</Button>}
+      <header className="flex min-h-14 shrink-0 items-center gap-0.5 pr-2 pl-4"><h2 className="min-w-0 flex-1 font-heading text-lg font-semibold tracking-tight"><button type="button" aria-haspopup="dialog" aria-label={`${near}, ir a otra fecha`} onClick={() => setJumping(true)} className="-ml-1.5 inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-lg px-1.5 outline-none focus-visible:pf-focus-outline"><span className="truncate">{near}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{spinner}</button></h2>{arrows}{day !== today && <Button type="button" variant="ghost" className="h-11 px-3" onClick={() => show(today)}>Hoy</Button>}
         <Button type="button" size="icon" className="ml-1 size-11 rounded-full" aria-label="Agendar entrevista" onClick={() => setChoosing(true)}><Plus aria-hidden="true" /></Button></header>
       <DayStrip days={Array.from({ length: 7 }, (_, index) => addDays(first, index))} day={day} today={today} interviews={interviews} onDay={show} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border px-4 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -162,6 +163,9 @@ export function CalendarPage() {
     <ConfirmActionDialog open={asking !== null} onOpenChange={next => { if (!next) setAsking(null); }} icon={CalendarClock} pending={busy} pendingLabel="Moviendo" cancelLabel="Dejarla igual" confirmLabel="Mover y avisar" onConfirm={() => void confirmMove()}
       title={asking ? `¿Mover la entrevista de ${givenName(asking.interview.candidate.full_name)} al ${nearDay(asking.day)}, ${clock(asking.minute)}?` : ""}
       description={asking ? `${taken ? `Se encima con ${taken.candidate.full_name}. ` : ""}Le avisamos a ${listNames(asking.interview.guests.map(guest => guest.me ? "ti" : givenName(guest.name)))} y les pedimos que confirmen otra vez.` : ""}>{wrong && <ActionStatus id="move-error" tone="error" text={wrong} />}</ConfirmActionDialog>
+    {/* On a phone the month opens from the title. Choosing a month is only a step towards a day, which closes it. */}
+    <Sheet open={jumping && !wide} onOpenChange={setJumping}><SheetContent side="bottom" className="gap-0 pb-[max(1rem,env(safe-area-inset-bottom))]"><SheetHeader className="pb-1"><SheetTitle>Ir a otra fecha</SheetTitle></SheetHeader>
+      <div className="px-4"><MiniMonth day={day} today={today} interviews={interviews} onDay={(target, exact) => { show(target); if (exact) setJumping(false); }} /></div></SheetContent></Sheet>
     {choosing && <ChooseDialog waiting={waiting} onClose={() => setChoosing(false)} onWaiting={entry => pick(ofWaiting(entry))} onPerson={person => pick(ofPerson(person))} />}
   </div>;
 }
