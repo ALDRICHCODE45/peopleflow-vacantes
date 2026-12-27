@@ -43,11 +43,11 @@ it("schedules with the days that the client gave, shows it at once and can be un
   expect(screen.getByRole("dialog", { name: "Agendar a Ana Pérez" })).toHaveTextContent("Distribuidora Cerro Alto 2027-01-07 2027-01-08");
   await press("Listo");
   const said = notify.mock.calls.at(-1)![0];
-  expect(said).toMatchObject({ type: "success", title: "Ana, jueves 7 a las 10:30. Los correos salen en 1 minuto.", action: { title: "Deshacer" } });
+  expect(said).toMatchObject({ type: "success", title: "Entrevista agendada", description: "Ana, jueves 7 a las 10:30. Los correos salen en 1 minuto.", action: { title: "Deshacer" } });
   takeBack.mockResolvedValue({ ok: true, data: null });
   await act(async () => { said.action.onClick(); });
   expect(takeBack).toHaveBeenCalled();
-  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Deshecho. Nadie recibió nada." }));
+  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Deshecho", description: "Nadie recibió nada." }));
 });
 
 it("still opens the form for somebody the client did not approve, and says when it cannot", async () => {
@@ -83,7 +83,7 @@ it("cancels the interview only once the candidate is out, and says who knows", a
   await act(async () => { view.rerender(tree({ ...ana(), discard: { previous_stage_id: "new" } as never })); });
   expect(cancel).toHaveBeenCalledTimes(1);
   expect(cancel).toHaveBeenCalledWith(hers().vacancy.id, hers().id, 1, null);
-  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ type: "success", title: "También cancelaste su entrevista. Le avisamos a Paola y Laura." }));
+  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ type: "success", title: "Entrevista cancelada", description: "Le avisamos a Paola y Laura." }));
 });
 
 it("leaves it standing when nobody asked to cancel it, or when it is over", async () => {

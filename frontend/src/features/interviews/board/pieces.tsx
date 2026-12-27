@@ -45,7 +45,7 @@ export function CandidateInterview({ item, disabled }: { item: Participation; di
   const day = dayOf(starts(next));
   return <button type="button" onClick={() => state.open(next)} className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left ring-1 ring-border outline-none ring-inset hover:bg-muted/60 focus-visible:pf-focus-outline">
     <CalendarClock aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold"><span className="sr-only">Entrevista: </span>{capital(longDay(day))}, {clock(minuteOf(starts(next)))}</span><span className="flex min-w-0 text-[13px]"><Standing interview={next} now={state.now} /></span></span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Entrevista: {longDay(day)}, {clock(minuteOf(starts(next)))}</span><span className="flex min-w-0 text-[13px]"><Standing interview={next} now={state.now} /></span></span>
     <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></button>;
 }
 
@@ -56,5 +56,5 @@ export function DiscardInterview({ interviews, checked, disabled, onChange }: { 
   const [first] = interviews, names = [...new Set(interviews.flatMap(item => item.guests.filter(guest => guest.told).map(guest => guest.me ? "ti" : givenName(guest.name))))];
   return <div className="flex items-start gap-3 rounded-xl p-3 ring-1 ring-border"><Checkbox id={id} className="mt-0.5 size-5 border-control-edge" checked={checked} disabled={disabled} onCheckedChange={value => onChange(value === true)} aria-describedby={`${id}-help`} />
     <div className="min-w-0"><label htmlFor={id} className="block cursor-pointer text-sm font-medium">Cancelar también {interviews.length === 1 ? `su entrevista del ${nearDay(dayOf(starts(first)))} a las ${clock(minuteOf(starts(first)))}` : `sus ${interviews.length} entrevistas`}</label>
-      <p id={`${id}-help`} className="mt-0.5 text-sm text-pretty text-muted-foreground">{checked ? names.length > 0 ? `Le avisamos por correo a ${listNames(names)}.` : "Nadie recibe un correo: todavía no salía la invitación." : "Si no, sigue en pie y te lo recordamos en tu bandeja."}</p></div></div>;
+      <p id={`${id}-help`} className="mt-0.5 text-sm text-pretty text-muted-foreground">{checked ? names.length > 0 ? `Le avisamos por correo a ${listNames(names)}.` : "Si alguien ya tenía la invitación, le avisamos por correo." : "Si no, sigue en pie y te lo recordamos en tu bandeja."}</p></div></div>;
 }
