@@ -8,6 +8,8 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - S1 — The recruiter chooses the day and the time. The days the client said they can (`availability_days` of the send) are suggested; nobody is forced to use them.
   - S1.1 — Any time is valid, to the minute. The hours shown are shortcuts; on the week the block follows the pointer in steps of 15 minutes, and «Otra hora» or «Escribir la hora» takes any other.
   - S1.2 — A time that overlaps another interview, or out of office hours, is warned about and allowed. Only the past is refused.
+  - S1.3 — Any duration is valid, from 5 minutes to 12 hours. The ones shown are shortcuts; «Otra duración» takes hours and minutes and says when it ends.
+  - S1.4 — Anybody with an email can be invited: the client's contacts and the recruiter are shortcuts, «Otra persona» takes a name and an email. That person is invited to this interview and nothing else: no access to the client's link.
 - S2 — The candidate gets an email with the invitation, ready for their calendar, and answers «Confirmo» or «No puedo» without a password. It only goes out when the recruiter says so.
 - S3 — The client's contact gets the same invitation by email and also sees the interview in their link, where they approve candidates.
 - S4 — Reminders to the invited: an email the day before, and a short one half an hour before with the link or the address. Ten minutes before: the alarm that travels in the
@@ -21,7 +23,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 
 ## Tasks
 
-- [ ] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
+- [x] T1 | S1-S8 | drawings in `design/interviews/`, shown to the user | parent
 - [ ] T2 | S1-S8 | contract and slices, after the user approves the drawings | parent
 
 ## Log
@@ -37,3 +39,6 @@ Google Calendar is not part of this delivery: it comes later and is optional.
   sea) no sera en alguno de los horarios disponibles del calendario, que tal si es a las 12:15 por ejemplo? 2. Veo que en la bandeja en la pregunta de ?Como fue tu entrevista? despues de clickar en la opcion
   de: "Se hizo" pregunta: "Que sigue con brenda?" y solo hay dos opciones, descartar y avanzar, pero que pasa si no es ninguna de las dos, que pasa si se va a mantener en ese estado mientras otras cosas pasen..»
 - L6 (parent) Both were gaps of the drawing: S1.1, S1.2, S5.1 and S5.2, drawn again in 01 to 05 and 09. Schedule with 01; the week of 02 stays for moving one that exists.
+- L7 (user, 2026-12-27, verbatim, on «Cuánto dura»): «Bien, y de nuevo aqui: [captura] y si dura mas?? por lo demas, me gusta mucho.» → S1.3. The parent looked for the same mistake in the rest
+  of the form and found one more, who can be invited: S1.4. Rule for the build: a list of shortcuts always has a way to write another value.
+- L8 (parent) The drawings are approved («por lo demas, me gusta mucho»). The user did not answer whether the calendar also holds calls and meetings: it starts with interviews only.
