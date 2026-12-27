@@ -97,9 +97,12 @@ export function PortalApp({ initial, me, start, interviews = NONE, others = 0, p
   };
 
   useEffect(() => {
+    const here = () => { const search = new URLSearchParams(window.location.search); return viewOf({ c: search.get("c"), fin: search.get("fin") }, current.current.items); };
+    // On a slow phone somebody may go back before the page listens: then the address already says another place.
+    const now = here(), { view: painted } = current.current;
+    if (JSON.stringify(now) !== JSON.stringify(painted)) queueMicrotask(() => show(now, "back", true));
     const onPop = (event: PopStateEvent) => {
-      const search = new URLSearchParams(window.location.search);
-      const next = viewOf({ c: search.get("c"), fin: search.get("fin") }, current.current.items);
+      const next = here();
       setSheet(null);
       // The browser may already have animated the gesture; doing it twice looks broken.
       show(next, next.page === "group" ? "back" : "forward", (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition);

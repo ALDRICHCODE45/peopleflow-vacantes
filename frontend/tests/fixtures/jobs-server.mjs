@@ -3,6 +3,7 @@ import { publicPayload, publicPage, publicSearchRank, matchesPublic, catalogResp
 import { createEmployerDashboardFixture } from "./employer-dashboard.mjs";
 import { createCompanySitesFixture, nexoCompanyId, nexoJobs } from "./company-sites.mjs";
 import { createEmbeddedAuthAccounts } from "./embedded-auth-accounts.mjs";
+import { createClientPortalFixture } from "./client-portal.mjs";
 import { createVacancyOwnershipFixture } from "./vacancy-ownership.mjs";
 import { CARD_EDGE_CASES_Q, cardEdgeCaseItems } from "./card-edge-cases.mjs";
 const employerDashboardFixture = createEmployerDashboardFixture();
@@ -434,11 +435,13 @@ function pagedCatalog(params) {
   };
 }
 
+const clientPortal = createClientPortalFixture();
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   if (embeddedAuthAccounts.handle(request, response, url)) return;
   if (employerDashboardFixture(request, response, url)) return;
   if (vacancyOwnership.handle(request, response, url)) return;
+  if (clientPortal.handle(request, response, url)) return;
   // A public company without a published careers site, with other catalog jobs.
   if (request.method === "GET" && url.pathname === `/companies/${job.company.id}`) {
     return sendJson(response, 200, { ...job.company, industry_id: "tecnologia", location: null, site_slug: null });
@@ -458,6 +461,7 @@ const server = createServer((request, response) => {
     companySitesFixture.reset();
     embeddedAuthAccounts.reset();
     vacancyOwnership.reset();
+    clientPortal.reset();
     requests.length = 0;
     failureState.kind = null;
     hiddenJobs.clear();
