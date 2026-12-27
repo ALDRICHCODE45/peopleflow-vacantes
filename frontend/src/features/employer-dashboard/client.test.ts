@@ -41,8 +41,13 @@ it.each([undefined, null, "", "   ", 123])("rejects token %s before transport", 
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it.each([null, { ...summary(), extra: true }])("rejects malformed data %#", async body => {
-  vi.stubGlobal("fetch", ok(body));
+it("leaves out a key it does not know", async () => {
+  vi.stubGlobal("fetch", ok({ ...summary(), extra: true }));
+  expect(await getDashboardSection("x", "summary", 30)).toMatchObject({ ok: true, data: summary() });
+});
+
+it("rejects malformed data", async () => {
+  vi.stubGlobal("fetch", ok(null));
   expect(await getDashboardSection("x", "summary", 30)).toMatchObject({ ok: false, error: { kind: "invalid_response", retryable: false } });
 });
 

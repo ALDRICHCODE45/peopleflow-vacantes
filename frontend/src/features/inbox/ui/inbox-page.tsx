@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "cn";
 import { Check, CircleAlert, ListChecks, ListFilter, Lock, LogIn, PanelLeft, Search, X } from "lucide-react";
 import { notifyActionResult } from "@/components/feedback/notify";
+import { UnreadableNotice } from "@/components/feedback/unreadable";
 import { SectionEmpty, StateCard } from "@/components/feedback/state-card";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -143,6 +144,7 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
   const reading = !inbox && !failure;
   const alone = wide === false && item !== null;
   const problem = failure && (FAILURES[failure.code] ?? { title: "No pudimos cargar tu bandeja", description: "Revisa tu conexión y vuelve a intentarlo.", icon: CircleAlert });
+  const missing = inbox?.unreadable_items ?? 0;
   const empty = inbox !== null && items.length === 0;
   const EmptyIcon = EMPTY_ICON[view];
   const waiting = counts?.waiting ?? 0;
@@ -174,10 +176,11 @@ setSaid({ text: `Vuelve ${soon(until.toISOString(), zone())}`, undo: { ...target
       <div role="group" aria-label="Vistas de la bandeja" className="flex shrink-0 gap-2 overflow-x-auto px-4 pt-0.5 pb-2.5 [scrollbar-width:none] @[66rem]/main:hidden">{VIEWS.map(entry => <button key={entry} type="button" aria-current={view === entry && !type ? "true" : undefined} onClick={() => onView(entry)}
         className={cn("min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-sm font-medium ring-1 ring-border outline-none ring-inset focus-visible:pf-focus-outline md:min-h-9", view === entry && !type && "bg-brand-selected font-semibold text-brand-selected-foreground ring-primary/40")}>{VIEW_LABEL[entry]}{entry !== "done" && !!counts?.[entry] && <span className="ml-1.5 tabular-nums opacity-75">{counts[entry]}</span>}</button>)}</div>
       {filters && <p className="flex shrink-0 items-center gap-2 px-5 pb-2 text-[13px] text-muted-foreground max-md:px-4"><span className="min-w-0 truncate">{type && !client ? "Solo este tipo" : filters}</span><button type="button" onClick={() => list({ type: null, client: null })} className="min-h-8 shrink-0 cursor-pointer rounded-sm font-semibold text-primary outline-none hover:underline focus-visible:pf-focus-outline">Quitar filtro</button></p>}
-      <p role="status" className="sr-only">{inbox ? `${type ? TYPE_LABEL[type] : VIEW_LABEL[view]}: ${filtered || view === "done" ? items.length : counts?.[view] ?? 0}` : "Cargando tu bandeja"}</p>
+      <p role="status" className="sr-only">{inbox ? `${type ? TYPE_LABEL[type] : VIEW_LABEL[view]}: ${filtered || view === "done" ? items.length + missing : counts?.[view] ?? 0}` : "Cargando tu bandeja"}</p>
       <div className="min-h-0 flex-1 border-t border-border/70 md:overflow-y-auto md:overscroll-contain">
         {view !== "todo" && !empty && <p className="border-b border-border/70 px-5 py-2.5 text-[13px] text-pretty text-muted-foreground max-md:px-4">{VIEW_HELP[view]}</p>}
-        {reading ? <ListLoading /> : empty ? <div className="px-5 py-12"><SectionEmpty headingLevel={3} icon={filtered ? Search : EmptyIcon} tone="empty" title={search ? "No encontramos eso aquí" : filtered ? "Nada con este filtro" : EMPTY[view].title}
+        {missing > 0 && <div className="px-4 pt-3"><UnreadableNotice id="inbox-unreadable" count={missing} list="inbox" /></div>}
+        {reading ? <ListLoading /> : empty && missing ? null : empty ? <div className="px-5 py-12"><SectionEmpty headingLevel={3} icon={filtered ? Search : EmptyIcon} tone="empty" title={search ? "No encontramos eso aquí" : filtered ? "Nada con este filtro" : EMPTY[view].title}
             description={search ? "Prueba con el nombre de la persona, del cliente o de la vacante, o busca en otra vista." : filtered ? "Prueba con otro tipo o cliente." : EMPTY[view].description}
             primaryAction={filtered ? { label: search ? "Borrar la búsqueda" : "Quitar filtro", onClick: clear } : undefined}
             secondaryAction={!filtered && view === "todo" && waiting > 0 ? { label: `Ver lo que espera al cliente (${waiting})`, onClick: () => onView("waiting") } : undefined} /></div>

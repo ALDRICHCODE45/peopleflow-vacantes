@@ -139,3 +139,24 @@ it("explains the owner's restriction when the detail is restricted mid-session",
   expect(screen.getByText("El owner limitó el acceso a la Base de talento. Sigues viendo a los candidatos de tus vacantes desde su tablero.")).toBeVisible();
   expect(screen.queryByText("No pudimos cargar el detalle")).toBeNull();
 });
+it("says what could not be read, and does not let anybody edit over it", async () => {
+  const data = detailFixture();
+  vi.mocked(loadOrgCandidateDetailAction).mockResolvedValue({ ok: true, data: { ...data, profile: { ...data.profile, seniority: null, languages: [] }, skills: [], education: null, summary: null, linkedin_url: null, portfolio_url: null, corrected_fields: [],
+    unreadable: ["profile.seniority", "profile.languages", "skills", "education", "summary", "linkedin_url", "corrected_fields"] } });
+  open();
+  const profile = await screen.findByRole("region", { name: "Perfil profesional" });
+  expect(within(profile).getAllByText("No disponible")).toHaveLength(4); // seniority, languages, links and skills
+  expect(within(profile).getAllByText("Sin dato")).toHaveLength(1); // the place, which nobody wrote
+  for (const text of ["Detalle de estudios no disponible.", "Resumen no disponible.", "No pudimos leer qué datos corrigió tu empresa."]) expect(within(profile).getByText(text)).toBeVisible();
+  const edit = screen.getByRole("button", { name: "Editar datos" });
+  expect(edit).toBeDisabled(); expect(edit).toHaveAccessibleDescription("No pudimos leer todos sus datos. Para no perderlos, la edición está en pausa.");
+});
+it("counts a process that could not be read instead of saying that there is none", async () => {
+  vi.mocked(loadOrgCandidateDetailAction).mockResolvedValue({ ok: true, data: { ...detailFixture(), participations: [], unreadable_items: 1 } });
+  open();
+  const active = await screen.findByRole("region", { name: "Procesos activos" });
+  expect(active).toHaveTextContent("Falta 1 proceso en esta lista: no pudimos leer sus datos."); expect(active).not.toHaveTextContent("No tiene procesos activos");
+  expect(screen.getByRole("button", { name: "Editar datos" })).toBeEnabled();
+  expect(screen.getByRole("tab", { name: "Procesos 1" })).toBeVisible();
+  expect(await processes()).not.toHaveTextContent("Todavía no tiene procesos");
+});

@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { profileSchema, uuidSchema } from "@/features/pipeline-movement/model";
+import { PROFILE_SHOWN, profileSchema, uuidSchema } from "@/features/pipeline-movement/model";
 import { candidateEditFieldSchema } from "./edit/edit-model";
 
 const text = z.string().min(1);
 const timestamp = z.string().datetime({ offset: true });
 const count = z.number().int().nonnegative().safe();
+export const CANDIDATE_SHOWN = { ...PROFILE_SHOWN, professional_title: null, current_company: null, corrected_fields: [] } as const;
 // The list carries only the lifecycle pair, not the board's expanded lifecycle read.
 export const candidateSchema = z.object({
   kind: z.enum(["manual", "organic"]), id: uuidSchema, full_name: text,

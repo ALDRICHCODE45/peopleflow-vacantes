@@ -241,3 +241,26 @@ it("explains the owner's restriction without a retry when the talent base is res
  expect(screen.queryByText("No pudimos cargar los candidatos")).toBeNull();
  expect(listCandidatesAction).toHaveBeenCalledTimes(1);
 });
+it("adds up who could not be read across the pages, and says nothing when everybody is there", async () => {
+ const missing = () => screen.queryByText(/^Faltan? /);
+ vi.mocked(listCandidatesAction).mockResolvedValueOnce({ ok: true, data: { ...page, next_cursor: "two", unreadable_items: 1 } })
+  .mockResolvedValueOnce({ ok: true, data: { ...page, items: [{ ...candidate, id: "0198f5a2-7c1b-7ddd-9c2e-3f4a5b6c7d99" }], next_cursor: null, unreadable_items: 2 } });
+ const first = render(<OrgCandidatesWorkspace />); await screen.findByText(candidate.full_name);
+ expect(missing()).toHaveTextContent("Falta 1 candidato en esta lista: no pudimos leer sus datos. Sigue en tu base de talento.");
+ fireEvent.click(screen.getByRole("button", { name: /Cargar más|Ver más/ }));
+ await waitFor(() => expect(missing()).toHaveTextContent("Faltan 3 candidatos en esta lista"));
+ first.unmount(); window.history.replaceState(null, "", "/empresa/talento"); render(<OrgCandidatesWorkspace />); await screen.findByText(candidate.full_name);
+ expect(missing()).toBeNull();
+});
+it("does not say that the base is empty when nobody in it could be read", async () => {
+ vi.mocked(listCandidatesAction).mockResolvedValue({ ok: true, data: { items: [], total: 1, next_cursor: null, unreadable_items: 1 } });
+ render(<OrgCandidatesWorkspace />); expect(await screen.findByText(/^Falta 1 candidato en esta lista/)).toBeVisible();
+ expect(screen.queryByText("Todavía no hay candidatos")).toBeNull();
+});
+it.each(["table", "cards"])("says in %s that a detail is not available instead of that nobody wrote it", async view => {
+ const bare = { ...candidate, profile: { ...candidate.profile, location: null, years_of_experience: null, languages: [], education: { highest_completed: null, in_progress: null } }, unreadable: ["profile.location", "profile.years_of_experience", "profile.languages", "profile.education.highest_completed"] };
+ vi.mocked(listCandidatesAction).mockResolvedValue({ ok: true, data: { ...page, items: [bare] } });
+ window.history.replaceState(null, "", `/empresa/talento?view=${view}`); render(<OrgCandidatesWorkspace />); await screen.findByText(candidate.full_name);
+ if (view === "cards") { expect(screen.getByText("Perfil no disponible")).toBeVisible(); expect(screen.queryByText("Perfil sin completar")).toBeNull(); }
+ else { expect(screen.getAllByText("No disponible")).toHaveLength(4); expect(screen.queryByText("Sin dato")).toBeNull(); }
+});

@@ -55,6 +55,13 @@ describe("sending to the client", () => {
     expect(bodies()[0]).toMatchObject({ client_id: client.id, contact_ids: [laura.id], target_stage_id: board.stages[2].id, consent_basis: "candidate_informed", share: { cv: true, salary: false, contact: false } });
   });
 
+  it("says that what they asked for is not available, instead of nothing, when it could not be read", async () => {
+    const user = userEvent.setup();
+    render(<SendDialog vacancyId="v" title="Logística" board={board} overview={{ items: [], client, sending_enabled: true }} items={[{ ...item, expected_salary: null, unreadable: ["expected_salary"] }]} criteria={[]} marks={[]} agency="Altavista" recruiter="Daniela Ríos" onClose={onClose} onSent={onSent} />);
+    await user.click(await screen.findByRole("switch", { name: /Sueldo que espera/ }));
+    expect(await screen.findByLabelText(/Espera ganar al mes/)).toHaveAccessibleDescription("Lo indicó al postularse: no disponible");
+  });
+
   it("repeats the very same send when nobody knows if it arrived", async () => {
     const user = userEvent.setup();
     show();

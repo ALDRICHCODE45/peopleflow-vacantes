@@ -26,7 +26,10 @@ it.each([" ", "😀".repeat(161), "bad\u0000name"])("guards name %j", async name
  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
  expect((await createRequester({ token: "x", kind: "client", name })).ok).toBe(false); expect(env.reads).toBe(0); expect(fetch).not.toHaveBeenCalled();
 });
-it.each([{ items: [ { ...entry, id: entry.id.toUpperCase() } ], next_cursor: null }, { items: [entry], next_cursor: "=" }, { items: [entry], next_cursor: null, extra: true }])("rejects malformed success %j", async body => {
+it("leaves out a key it does not know", async () => {
+ mockResponse({ items: [entry], next_cursor: null, extra: true }); expect(await listRequesters({ token: "x", kind: "client" })).toEqual({ ok: true, data: { items: [entry], next_cursor: null } });
+});
+it.each([{ items: [ { ...entry, id: entry.id.toUpperCase() } ], next_cursor: null }, { items: [entry], next_cursor: "=" }])("rejects malformed success %j", async body => {
  mockResponse(body); expect(await listRequesters({ token: "x", kind: "client" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
 });
 it.each([

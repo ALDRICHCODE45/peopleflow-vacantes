@@ -137,9 +137,9 @@ export function decodeAnswer<T>(decoder: (value: unknown) => T, value: unknown, 
 }
 
 /** The same for the few reads that do not go through `requestJson`: files and forms. */
-export function readAnswer<T>(schema: ZodType<T, ZodTypeDef, unknown>, value: unknown, unknownKeys: UnknownKeys, url: string): { success: true; data: T } | { success: false } {
+export function readAnswer<T>(schema: ZodType<T, ZodTypeDef, unknown>, value: unknown, unknownKeys: UnknownKeys, url: string, readable?: Readable): { success: true; data: T } | { success: false } {
   try {
-    return { success: true, data: decodeAnswer(answer => schema.parse(answer), value, unknownKeys, url) };
+    return { success: true, data: decodeAnswer(answer => schema.parse(answer), value, unknownKeys, url, readable) };
   } catch {
     return { success: false };
   }

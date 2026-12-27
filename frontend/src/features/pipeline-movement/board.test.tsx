@@ -890,3 +890,11 @@ it("with substates configured there is no configuration shortcut", async () => {
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
   expect(within(sheet).queryByRole("link", { name: "Configurar subestados…" })).not.toBeInTheDocument();
 });
+it("counts who could not be read, in the total and where they are, and never says that the stage is empty", async () => {
+  const board = boardFixture(), empty = board.stages.find(stage => !board.participations.some(item => item.stage_id === stage.id))!;
+  vi.mocked(loadBoardAction).mockResolvedValue({ ok: true, data: { ...board, stages: board.stages.map(stage => stage.id === empty.id ? { ...stage, count: 1 } : stage), unreadable_items: 1 } });
+  render(<MovementBoard vacancyId={vacancyId} />);
+  expect(await screen.findByText("Falta 1 candidato en este tablero: no pudimos leer sus datos. Sigue en la vacante, sin cambios.")).toBeVisible();
+  expect(screen.getByRole("group", { name: "Progreso de la vacante" })).toHaveTextContent(`${board.participations.length + 1} candidatos en el pipeline`);
+  expect(screen.getByText("No pudimos leer los datos de quien está en esta etapa")).toBeVisible();
+});

@@ -159,3 +159,22 @@ it("says nothing about the pay of whoever the company added, nor of an older API
   await screen.findByRole("region", { name: "Perfil" });
   expect(screen.queryByRole("region", { name: "Expectativa salarial" })).toBeNull();
 });
+it("what could not be read is «No disponible», never what the person left empty or said", async () => {
+  const detail = detailFixture();
+  detail.profile = { location: null, skills: [], years_of_experience: null, seniority: null, education: { highest_completed: null, in_progress: null }, languages: [] };
+  vi.mocked(loadParticipationAction).mockResolvedValue({ ok: true, data: { ...detail, source: "organic", expected_salary: null, record: null, screening: [], corrected_fields: [],
+    unreadable: ["profile.seniority", "profile.education.in_progress", "expected_salary", "record", "screening", "corrected_fields"] } });
+  render(<SheetHarness />);
+  const profile = await screen.findByRole("region", { name: "Perfil" });
+  const row = (label: string) => Array.from(profile.querySelectorAll("dt")).find(dt => dt.textContent === label)!.nextElementSibling;
+  expect(row("Seniority")).toHaveTextContent(/^No disponible$/); expect(row("Nivel de estudios")).toHaveTextContent(/^No disponible$/);
+  expect(row("Ubicación")).toHaveTextContent(/^Sin dato$/);
+  expect(within(profile).getByText("Empresa actual, estudios, enlaces y resumen: no disponibles.")).toBeVisible();
+  expect(within(profile).getByText("No pudimos leer qué datos corrigió tu empresa.")).toBeVisible();
+  expect(within(profile).queryByText("Copiado del perfil al postularse.")).toBeNull();
+  const salary = screen.getByRole("region", { name: "Expectativa salarial" });
+  expect(salary).toHaveTextContent("No disponible"); expect(salary).not.toHaveTextContent("No la compartió");
+  fireEvent.click(screen.getByRole("tab", { name: /^Respuestas/ }));
+  expect(await screen.findByRole("heading", { name: "No pudimos leer las respuestas" })).toBeVisible();
+  expect(screen.queryByText("Todavía no hay respuestas")).toBeNull();
+});

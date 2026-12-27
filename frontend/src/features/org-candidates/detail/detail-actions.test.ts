@@ -52,3 +52,16 @@ it("keeps the talent_base_restricted code on a 403", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "private", code: "talent_base_restricted" }, { status: 403 })));
   expect(await loadOrgCandidateDetailAction({ kind: "manual", id: id(1) })).toEqual({ ok: false, reason: "forbidden", reference: { status: 403, code: "talent_base_restricted" } });
 });
+it("opens somebody without what cannot be read, also in what they had before the corrections, and counts their other processes", async () => {
+  const data = detailFixture("organic"), [first] = data.participations, odd = { ...data.profile, seniority: "principal" };
+  const sent = { ...data, profile: odd, education: "?", original: { profile: odd }, participations: [first, { ...first, source: "referral" }] };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(sent)));
+  const result = await loadOrgCandidateDetailAction({ kind: "organic", id: id(1) });
+  expect(result).toMatchObject({ ok: true, data: { full_name: data.full_name, profile: { seniority: null }, education: null, original: null, unreadable_items: 1 } });
+  expect(result.ok && result.data.participations).toEqual([first]);
+  expect(result.ok && [...result.data.unreadable!].sort()).toEqual(["education", "original", "profile.seniority"]);
+});
+it("never guesses how to contact somebody", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...detailFixture(), contact: { email: 7, phone: null } })));
+  expect(await loadOrgCandidateDetailAction({ kind: "manual", id: id(1) })).toMatchObject({ ok: false, reason: "unrecognized_response" });
+});

@@ -46,7 +46,7 @@ import { displayPhone } from "@/lib/phone";
 import { formatExpectedSalary, type ExpectedSalary } from "@/lib/expected-salary";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
-import { Missing, isUnreadable } from "@/components/feedback/missing";
+import { Unavailable, isUnreadable } from "@/components/feedback/unreadable";
 
 type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
 export function CandidateSheet(props: Props) {
@@ -231,27 +231,29 @@ export function CandidateDetailSkeleton({ tab, discarded, answerCount = 2, histo
 }
 function CandidateProfile({ profile, manual, correctedFields, record, unreadable }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null; unreadable?: readonly string[] }) {
   const catalog = useLanguageCatalog();
-  const unavailable = (field: string) => isUnreadable(unreadable, `profile.${field}`) || isUnreadable(unreadable, field);
+  const unavailable = (...fields: string[]) => isUnreadable(unreadable, ...fields.map(field => `profile.${field}`));
   const education = [profile.education.highest_completed && educationLabels[profile.education.highest_completed], profile.education.in_progress && `${educationLabels[profile.education.in_progress]} en curso`].filter(Boolean).join(" · ");
+  // One pill per language («Inglés B2»), like skills; a joined string made the levels ambiguous.
   const languages = profile.languages.length ? <div className="flex flex-wrap gap-2">{profile.languages.map(language => <Badge key={language.code} variant="outline">{`${catalog.data?.items.find(item => item.code === language.code)?.name ?? "Idioma no disponible"} ${language.level === "native" ? "Nativo" : language.level}`}</Badge>)}</div> : null;
   const missing = <span className="text-muted-foreground">Sin dato</span>;
   const skills = profile.skills.filter(skill => normalizedProfileLabel(skill));
   const links = record && <ProfileLinks linkedin={record.linkedin_url} portfolio={record.portfolio_url} />;
   const rows: { field: CorrectedField; label: string; icon: typeof Mail; value: ReactNode }[] = [
     ...(record?.current_company ? [{ field: "current_company" as const, label: "Empresa actual", icon: Building2, value: record.current_company }] : []),
-    { field: "location", label: "Ubicación", icon: MapPin, value: unavailable("location") ? <Missing /> : profile.location?.label ?? missing },
-    { field: "skills", label: "Habilidades", icon: Sparkles, value: unavailable("skills") ? <Missing /> : skills.length ? <div className="flex flex-wrap gap-2">{skills.map((skill, index) => <Badge key={index} variant="outline">{skill}</Badge>)}</div> : missing },
-    { field: "years_of_experience", label: "Años de experiencia", icon: BriefcaseBusiness, value: unavailable("years_of_experience") ? <Missing /> : profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
-    { field: "seniority", label: "Seniority", icon: TrendingUp, value: unavailable("seniority") ? <Missing /> : profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
-    { field: "education", label: "Nivel de estudios", icon: GraduationCap, value: unavailable("education.highest_completed") || unavailable("education.in_progress") ? <Missing /> : education || missing },
-    { field: "languages", label: "Idiomas", icon: Languages, value: unavailable("languages") ? <Missing /> : languages || missing },
+    { field: "location", label: "Ubicación", icon: MapPin, value: unavailable("location") ? <Unavailable /> : profile.location?.label ?? missing },
+    { field: "skills", label: "Habilidades", icon: Sparkles, value: unavailable("skills") ? <Unavailable /> : skills.length ? <div className="flex flex-wrap gap-2">{skills.map((skill, index) => <Badge key={index} variant="outline">{skill}</Badge>)}</div> : missing },
+    { field: "years_of_experience", label: "Años de experiencia", icon: BriefcaseBusiness, value: unavailable("years_of_experience") ? <Unavailable /> : profile.years_of_experience === null ? missing : plural(Number(profile.years_of_experience), "año", "años") },
+    { field: "seniority", label: "Seniority", icon: TrendingUp, value: unavailable("seniority") ? <Unavailable /> : profile.seniority === null ? missing : SENIORITY_LABELS[profile.seniority] },
+    { field: "education", label: "Nivel de estudios", icon: GraduationCap, value: unavailable("education.highest_completed", "education.in_progress") ? <Unavailable /> : education || missing },
+    { field: "languages", label: "Idiomas", icon: Languages, value: unavailable("languages") ? <Unavailable /> : languages || missing },
     ...(record && (record.linkedin_url || record.portfolio_url) ? [{ field: "linkedin_url" as const, label: "Enlaces", icon: Link2, value: links }] : []),
   ];
   const correctionsUnreadable = isUnreadable(unreadable, "corrected_fields");
   return <section aria-label="Perfil" className="flex flex-col gap-5"><SectionTitle>Perfil</SectionTitle>
     <dl className="grid grid-cols-2 items-center gap-x-4 gap-y-5">{rows.map(({ field, label, icon: Icon, value }) => <div key={label} className="contents">
-      <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</dt><dd className="min-w-0 break-words text-sm font-medium"><CorrectedValue corrected={!correctionsUnreadable && correctedFields.includes(field)}>{value}</CorrectedValue></dd>
+      <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</dt><dd className="min-w-0 break-words text-sm font-medium"><CorrectedValue corrected={correctedFields.includes(field)}>{value}</CorrectedValue></dd>
     </div>)}</dl>
+    {isUnreadable(unreadable, "record") && <p className="text-sm text-muted-foreground">Empresa actual, estudios, enlaces y resumen: no disponibles.</p>}
     {record && <><StudyList studies={record.education} /><ProfileSummary>{record.summary}</ProfileSummary></>}
     <p className="text-xs text-muted-foreground">{correctionsUnreadable ? "No pudimos leer qué datos corrigió tu empresa." : rows.some(row => correctedFields.includes(row.field)) ? "Incluye correcciones de tu empresa." : manual ? "Registrado al agregar al candidato." : "Copiado del perfil al postularse."}</p>
   </section>;
@@ -275,7 +277,7 @@ function CandidateContact({ contact, correctedFields }: { contact: Participation
 }
 function CandidateExpectedSalary({ salary, unreadable }: { salary: ExpectedSalary | null; unreadable?: readonly string[] }) {
   return <section aria-label="Expectativa salarial" className="flex flex-col gap-5"><SectionTitle>Expectativa salarial</SectionTitle>
-    <p className={cn("text-sm", salary ? "font-medium tabular-nums" : "text-muted-foreground")}>{isUnreadable(unreadable, "expected_salary") ? <Missing /> : salary ? formatExpectedSalary(salary) : "No la compartió"}</p>
+    <p className={cn("text-sm", salary ? "font-medium tabular-nums" : "text-muted-foreground")}>{isUnreadable(unreadable, "expected_salary") ? <Unavailable /> : salary ? formatExpectedSalary(salary) : "No la compartió"}</p>
   </section>;
 }
 function CorrectedValue({ corrected, children }: { corrected: boolean; children: ReactNode }) {

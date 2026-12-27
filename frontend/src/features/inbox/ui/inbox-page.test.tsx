@@ -193,3 +193,20 @@ it("lets this person choose the width of the list: dragging, with the arrows, an
   expect(border()).toHaveAttribute("aria-valuenow", "392");
   expect(list().style.flexBasis).toBe("392px");
 });
+
+it("counts what it could not read, with the rest or alone, and never says that everything is done", async () => {
+  load.mockResolvedValue({ ok: true, data: inboxOf(three, { unreadable_items: 1 }) });
+  await show();
+  const list = screen.getByRole("region", { name: "Pendientes" });
+  expect(list).toHaveTextContent("Falta 1 asunto en esta lista: no pudimos leerlo. Búscalo en el tablero de su vacante.");
+  expect(within(list).getByRole("button", { name: "Laura pregunta por Ana" })).toBeInTheDocument();
+  cleanup();
+  load.mockResolvedValue({ ok: true, data: inboxOf([], { unreadable_items: 2 }) });
+  await show();
+  expect(screen.getByRole("region", { name: "Pendientes" })).toHaveTextContent("Faltan 2 asuntos en esta lista: no pudimos leerlos. Búscalos en el tablero de su vacante.");
+  expect(document.querySelector('[data-slot="empty"]')).toBeNull();
+  cleanup();
+  load.mockResolvedValue({ ok: true, data: inboxOf([]) });
+  await show();
+  expect(document.querySelector('[data-slot="empty"]')).not.toBeNull(); expect(screen.queryByText(/^Faltan? /)).toBeNull();
+});

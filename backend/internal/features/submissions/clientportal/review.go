@@ -40,8 +40,10 @@ type Batch struct {
 	DueAt         *time.Time `json:"due_at"`
 	Total         int        `json:"total"`
 	Answered      int        `json:"answered"`
-	Days          []string   `json:"availability_days"`
-	Note          *string    `json:"client_note"`
+	// Names are the first three that are still there, as they were sent: enough to tell two groups of a day apart.
+	Names []string `json:"candidate_names"`
+	Days  []string `json:"availability_days"`
+	Note  *string  `json:"client_note"`
 }
 
 // Submission is the only shape of a candidate that leaves the portal (contract §6.3). A withdrawn one keeps nothing but
@@ -105,6 +107,7 @@ const receivedSQL = ` FROM client_batches b
 const titleSQL = `COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title','')`
 
 const batchSQL = `SELECT b.id,` + titleSQL + `,u.full_name,b.message,b.sent_at,b.due_at,shown.total,shown.answered,
+ COALESCE(ARRAY(SELECT s.disclosed->>'full_name' FROM client_submissions s WHERE s.batch_id=b.id AND s.status<>'withdrawn' ORDER BY s.position,s.id LIMIT 3),'{}'),
  COALESCE(ARRAY(SELECT to_char(day,'YYYY-MM-DD') FROM unnest(b.availability_days) day ORDER BY day),'{}'),b.client_note` + receivedSQL + `
  CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE s.status<>'withdrawn') AS total,count(*) FILTER (WHERE s.status IN ('approved','rejected')) AS answered
   FROM client_submissions s WHERE s.batch_id=b.id) shown `
@@ -130,7 +133,7 @@ type querier interface {
 
 func scanBatch(row pgx.CollectableRow) (Batch, error) {
 	var b Batch
-	err := row.Scan(&b.ID, &b.VacancyTitle, &b.RecruiterName, &b.Message, &b.SentAt, &b.DueAt, &b.Total, &b.Answered, &b.Days, &b.Note)
+	err := row.Scan(&b.ID, &b.VacancyTitle, &b.RecruiterName, &b.Message, &b.SentAt, &b.DueAt, &b.Total, &b.Answered, &b.Names, &b.Days, &b.Note)
 	b.SentAt = b.SentAt.UTC()
 	utc(b.DueAt)
 	return b, err

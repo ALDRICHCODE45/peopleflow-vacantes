@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Readable } from "@/lib/api/unknown-keys";
+import { CANDIDATE_SHOWN } from "../model";
 import { contactSchema, discardReasonSchema, profileSchema, uuidSchema } from "@/features/pipeline-movement/model";
 import { lifecycleSchema } from "@/features/vacancy-lifecycle/model";
 import { candidateEditDetailFieldsSchema } from "@/features/org-candidates/edit/edit-model";
@@ -27,6 +29,10 @@ export const orgCandidateDetailSchema = orgCandidateIdentitySchema.extend({
   created_by: z.object({ id: uuidSchema, name: z.string().nullable() }).strict().nullable(), created_at: timestamp,
   unreadable: z.array(z.string()).optional(), unreadable_items: z.number().int().positive().optional(),
 }).strict();
+/** `original` only serves the editor, which waits while anything here is unreadable (S6.5). */
+export const DETAIL_READABLE: Readable = {
+  shown: { ...CANDIDATE_SHOWN, skills: [], education: null, summary: null, linkedin_url: null, portfolio_url: null, original: null }, list: "participations",
+};
 export type OrgCandidateDetail = z.infer<typeof orgCandidateDetailSchema>;
 export type OrgCandidateParticipation = z.infer<typeof orgCandidateParticipationSchema>;
 export type DetailFailure = { ok: false; reason: "not_found" | "unauthenticated" | "forbidden" | "server_error" | "no_response" | "unrecognized_response"; reference: { status?: number; code?: string } };

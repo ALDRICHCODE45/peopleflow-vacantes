@@ -26,11 +26,15 @@ it("rejects a blank token before transport", async () => {
  expect(fetch).not.toHaveBeenCalled();
 });
 it.each([
- { items: [{ ...contact, extra: true }] }, { items: [{ ...contact, email: undefined }] }, { items: [{ ...contact, phone: 1 }] },
- { items: [contact, contact] }, { items: [{ ...contact, kind: "manual" }] }, { items: [], extra: true },
+ { items: [{ ...contact, email: undefined }] }, { items: [{ ...contact, phone: 1 }] },
+ { items: [contact, contact] }, { items: [{ ...contact, kind: "manual" }] },
 ])("strictly rejects malformed or unrequested contacts %#", async body => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body))));
  expect(await postCandidateContacts({ token: "token", candidates: [candidate] })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+});
+it("never passes on more about somebody than what was asked", async () => {
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [{ ...contact, home_address: "private" }], extra: true }))));
+ expect(await postCandidateContacts({ token: "token", candidates: [candidate] })).toEqual({ ok: true, data: { items: [contact] } });
 });
 it("allows omitted pool identities without inventing contacts", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"items":[]}')));

@@ -38,18 +38,26 @@ it("rejects disagreeing response ETags rather than confirming an uncertain move"
   expect(await moveParticipation({ ...input, participationId: item.id, etag: item.etag, body: { to_stage_id: id(2) } })).toMatchObject({ ok: false, error: { kind: "invalid_response", retryable: false } });
 });
 it.each([
-  { ...board, extra: true }, { ...board, stages: [{ ...board.stages[0], kind: "discarded" }] },
+  { ...board, stages: [{ ...board.stages[0], kind: "discarded" }] },
   { ...board, exit: { ...board.exit, kind: "custom" } }, { ...board, coverage: { ...board.coverage, covered: -1 } },
-  ...[{ ...item, source: "recruiter" }, { ...item, etag: 'W/"weak"' }, { ...item, version: "01" }, { ...item, candidate: { ...item.candidate, email: "private" } }].map(value => ({ ...board, participations: [value] })),
-])("rejects malformed or widened board contract %#", async data => {
+])("rejects a malformed board contract %#", async data => {
   respond(data); expect(await getBoard(input)).toMatchObject({ ok: false, error: { kind: "invalid_response", retryable: false } });
 });
+it.each([{ source: "recruiter" }, { etag: 'W/"weak"' }, { version: "01" }, { discard: { reason: "new" } }, { candidate: { ...item.candidate, full_name: "" } }])("never guesses who somebody is or where they stand: they are counted %#", async odd => {
+  respond({ ...board, participations: [{ ...item, ...odd }] });
+  expect(await getBoard(input)).toEqual({ ok: true, data: { ...board, participations: [], unreadable_items: 1 } });
+});
 it.each([
-  { ...detail, screening: [{ ...detail.screening[0], score: 1 }] },
   { ...detail, screening: [{ ...detail.screening[0], type: "unknown" }] },
   { ...detail, screening: [{ ...detail.screening[0], answer: { option_id: id(22), label: "Sí" } }] },
-])("rejects scores and mismatched screening answers %#", async data => {
-  respond(data); expect(await getParticipation({ ...input, participationId: item.id })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+])("never shows an answer that does not match its question, and says so %#", async data => {
+  respond(data); expect(await getParticipation({ ...input, participationId: item.id })).toEqual({ ok: true, data: { ...detail, screening: [], unreadable: ["screening"] } });
+});
+it("opens the board and the sheet without the keys it does not know, and they never reach the page", async () => {
+  respond({ ...board, extra: true, participations: [{ ...item, candidate: { ...item.candidate, email: "private" } }] });
+  expect(await getBoard(input)).toEqual({ ok: true, data: { ...board, participations: [item] } });
+  respond({ ...detail, screening: [{ ...detail.screening[0], score: 1 }, ...detail.screening.slice(1)] });
+  expect(await getParticipation({ ...input, participationId: item.id })).toEqual({ ok: true, data: detail });
 });
 it.each([null, { kind: "system", id: id(11), full_name: "System" }, { id: id(11), full_name: "Ana" }])("requires the closed nonnull history actor %#", async actor => {
   respond({ items: [{ ...history.items[0], actor }] }); expect(await getHistory({ ...input, participationId: item.id })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
@@ -77,23 +85,6 @@ it("reads a board with an unreadable profile field without losing the person (S6
   expect(result.data.participations).toHaveLength(1);
   expect(result.data.participations[0].profile.seniority).toBeNull();
   expect(result.data.participations[0].unreadable).toEqual(["profile.seniority"]);
-});
-it("counts an entirely unreadable person instead of dropping them in silence (S6.3)", async () => {
-  respond({ ...board, participations: [item, { ...item, id: id(99), stage_id: "unknown" }] });
-  const result = await getBoard(input);
-  expect(result).toMatchObject({ ok: true });
-  if (!result.ok) return;
-  expect(result.data.participations).toHaveLength(1);
-  expect(result.data.participations[0].id).toBe(item.id);
-  expect(result.data.unreadable_items).toBe(1);
-});
-it("reads a detail with an unreadable screening array (S6.4)", async () => {
-  respond({ ...detail, screening: [{ question_id: id(20), prompt: "X", type: "alien", answer: {} }] });
-  const result = await getParticipation({ ...input, participationId: item.id });
-  expect(result).toMatchObject({ ok: true });
-  if (!result.ok) return;
-  expect(result.data.screening).toEqual([]);
-  expect(result.data.unreadable).toContain("screening");
 });
 it("reads a move response with an unreadable corrected_fields value", async () => {
   respond({ ...moved, corrected_fields: ["full_name", "future_field"] }, 200, { etag: moved.etag });

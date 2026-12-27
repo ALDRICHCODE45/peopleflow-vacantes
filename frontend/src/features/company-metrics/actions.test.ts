@@ -150,7 +150,7 @@ it.each([
   expect(await action({})).toMatchObject({ ok: false, reason: "invalid_filter", fields: [{ field: "to", code: "invalid" }] });
   expect(call(1).url.search).toBe("?from=2026-08-10&to=2026-11-07");
   fetchMock.mockResolvedValueOnce(Response.json({ ...fixture(), unexpected: true }));
-  expect(await action({})).toMatchObject({ ok: false, reason: "unrecognized_response" });
+  expect(await action({})).toEqual({ ok: true, data: fixture() });
 });
 
 it("answers every section unauthenticated without a request when there is no session", async () => {

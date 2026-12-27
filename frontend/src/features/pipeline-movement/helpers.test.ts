@@ -53,3 +53,8 @@ it("preserves unreadable on the moved item and does not lose the column count of
   expect(after.stages.find(stage => stage.id === id(2))!.count).toBe(1);
   expect(after.unreadable_items).toBe(1);
 });
+it("a move says which of its corrections it could not read, and forgets it when the next one can", () => {
+  const first = applyMoveToBoard({ ...board, participations: [{ ...item, unreadable: ["profile.seniority"] }] }, { ...moved, corrected_fields: [], unreadable: ["corrected_fields"] });
+  expect(first.participations[0].unreadable).toEqual(["profile.seniority", "corrected_fields"]);
+  expect(applyMoveToBoard(first, moved).participations[0].unreadable).toEqual(["profile.seniority"]);
+});

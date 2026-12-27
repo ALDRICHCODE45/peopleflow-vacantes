@@ -40,3 +40,8 @@ it("never sends an empty reset list, which the backend rejects on manual records
  expect((await saveOrgCandidateEditAction(candidate, candidate.etag, { set: { skills: ["Go"] }, reset: [] })).ok).toBe(true);
  expect(JSON.parse(fetch.mock.calls[0][1].body)).toStrictEqual({ set: { skills: ["Go"] } });
 });
+it("what was saved is saved, although one of their processes cannot be read", async () => {
+ const candidate = editFixture("manual"); const [first] = candidate.participations;
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...candidate, etag: '"v2"', participations: [{ ...first, source: "referral" }] })));
+ expect(await saveOrgCandidateEditAction(candidate, candidate.etag, body)).toEqual({ ok: true, data: { ...candidate, etag: '"v2"', participations: [], unreadable_items: 1 } });
+});

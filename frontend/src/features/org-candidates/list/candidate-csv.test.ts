@@ -38,3 +38,9 @@ it.each([
   '\uFEFF"Email","Teléfono","Última vacante","Etapa","Estado en la vacante","Publicación","Proceso de la vacante"\r\n' +
   `"","","Backend Go","Entrevista","${stateLabel}","${publicationLabel}","${processLabel}"\r\n`);
 });
+it("writes «No disponible» where a value could not be read, and leaves empty what is empty", () => {
+ const item = { ...candidate, professional_title: null, profile: { location: null, seniority: null, years_of_experience: null, skills: [], education: { highest_completed: null, in_progress: null }, languages: [] },
+  unreadable: ["professional_title", "profile.location", "profile.seniority", "profile.education.in_progress", "profile.languages"] };
+ expect(candidateCsv([item], ["candidate", "location", "experience", "education", "languages"], languages, []).split("\r\n")[1]).toBe(
+  '"Mariana Ortega Silva","No disponible","Manual","","","No disponible","No disponible","No disponible","","No disponible","","No disponible","No disponible"');
+});

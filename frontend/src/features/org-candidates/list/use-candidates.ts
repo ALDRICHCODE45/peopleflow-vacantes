@@ -23,7 +23,8 @@ export function useCandidates() {
   const patchItems = useCallback((page: CandidatePage): CandidatePage => ({ ...page, items: page.items.map(item => {
     const detail = patches.current.get(`${item.kind}:${item.id}`);
     return detail ? { ...item, full_name: detail.full_name, professional_title: detail.professional_title,
-      current_company: detail.current_company, corrected_fields: detail.corrected_fields, profile: { ...detail.profile, skills: detail.skills } } : item;
+      current_company: detail.current_company, corrected_fields: detail.corrected_fields, profile: { ...detail.profile, skills: detail.skills },
+      unreadable: detail.unreadable?.map(field => field === "skills" ? "profile.skills" : field) } : item;
   }) }), []);
   const patchCandidate = useCallback((detail: OrgCandidateDetail) => {
     patches.current.set(`${detail.kind}:${detail.id}`, detail);
@@ -64,8 +65,9 @@ export function useCandidates() {
       const previous = loadedRef.current;
       const append = requestState.cursor && previous?.key === filterKey && previous.page.next_cursor === requestState.cursor;
       const items = append ? [...previous.page.items, ...result.data.items] : result.data.items;
+      const unreadable = (append ? previous.page.unreadable_items ?? 0 : 0) + (result.data.unreadable_items ?? 0);
       const seen = new Set<string>();
-      setLoaded({ key: filterKey, cursor: requestState.cursor, loadedAt: new Date(Date.now()).toISOString(), page: patchItems({ ...result.data, items: items.filter(item => {
+      setLoaded({ key: filterKey, cursor: requestState.cursor, loadedAt: new Date(Date.now()).toISOString(), page: patchItems({ ...result.data, unreadable_items: unreadable || undefined, items: items.filter(item => {
         const identity = `${item.kind}:${item.id}`; if (seen.has(identity)) return false; seen.add(identity); return true;
       }) }) });
     }

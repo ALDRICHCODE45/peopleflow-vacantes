@@ -279,6 +279,15 @@ func TestPortalReview_WithdrawnDuringTheWindow(t *testing.T) {
 	if batch["total"] != float64(1) || batch["answered"] != float64(0) {
 		t.Error(batch)
 	}
+	// The group says who is still there, by the name that was sent.
+	var stays string
+	if err := w.h.pool.QueryRow(t.Context(), `SELECT disclosed->>'full_name' FROM client_submissions WHERE id=$1`, ids[1]).Scan(&stays); err != nil || stays == "" {
+		t.Fatal(stays, err)
+	}
+	w.exec(t, `UPDATE users SET full_name='Another Name' WHERE id=(SELECT p.candidate_id FROM process_participations p JOIN client_submissions s ON s.participation_id=p.id WHERE s.id=$1)`, ids[1])
+	if got := laura.ok(t, "GET", "/batches", "")["items"].([]any)[0].(map[string]any)["candidate_names"]; !reflect.DeepEqual(got, []any{stays}) {
+		t.Errorf("candidate_names = %v, want [%s]", got, stays)
+	}
 }
 
 func TestPortalReview_AskingDoesNotDecide(t *testing.T) {

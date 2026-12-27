@@ -37,8 +37,8 @@ it.each([
  { ...row, status: "published", process: "active", candidates: null },
  ...[
    { ...candidates, total: -1 }, { ...candidates, in_process: 0.5 }, { ...candidates, discarded: "1" },
-   { ...candidates, extra: true }, { ...candidates, by_stage: null },
-   ...[{ id: "bad" }, { kind: "discarded" }, { name: null }, { count: -1 }, { count: 0.5 }, { extra: true }, { count: undefined }].map(patch => ({ ...candidates, by_stage: [{ ...candidates.by_stage[0], ...patch }] })),
+   { ...candidates, by_stage: null },
+   ...[{ id: "bad" }, { kind: "discarded" }, { name: null }, { count: -1 }, { count: 0.5 }, { count: undefined }].map(patch => ({ ...candidates, by_stage: [{ ...candidates.by_stage[0], ...patch }] })),
  ].map(candidates => ({ ...row, status: "published", process: "active", candidates })),
  { ...row, status: undefined }, { ...row, status: "paused" },
  { ...row, process: undefined }, { ...row, process: "active" }, { ...row, status: "published", process: "finished" },
@@ -46,10 +46,9 @@ it.each([
  { ...row, requester: { kind: "client", id, name: null } },
  { ...row, work_mode: undefined }, { ...row, work_schedule: undefined },
  { ...row, work_mode: "elsewhere" }, { ...row, work_schedule: "contract" },
- { ...row, extra: true }, { ...row, id: "bad" },
+ { ...row, id: "bad" },
  { ...row, team: undefined },
  { ...row, team: undefined, principal_recruiter: { id, name: "Ana" } },
- { ...row, principal_recruiter: { id, name: "Ana" } },
  ...[null, {},
    ...Object.keys(row.team).map(key => ({ ...row.team, [key]: undefined })),
    { ...row.team, mode: "principal" },
@@ -57,10 +56,7 @@ it.each([
    { ...row.team, responsible: { id } },
    ...[-1, 1.5, "2"].map(members_count => ({ ...row.team, members_count })),
    { ...row.team, viewer_function: "owner" },
-   { ...row.team, extra: true },
  ].map(team => ({ ...row, team })),
- { ...row, requester: { kind: "client", id, name: "Acme", extra: true } },
- { ...row, team: { ...row.team, responsible: { id, name: "Ana", extra: true } } },
  { ...row, version: "0" }, { ...row, version: "01" }, { ...row, version: 1 },
  { ...row, created_at: "2026-10-15" }, { ...row, updated_at: "not a date" },
  { ...row, id: `${id}\n` }, { ...row, version: "7\n" },
@@ -82,9 +78,14 @@ it.each([{ token: " " }, { token: "x", limit: 0 }, { token: "x", limit: 51 }, { 
  const { listDrafts } = await import("./client"); const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
  expect((await listDrafts(input)).ok).toBe(false); expect(fetch).not.toHaveBeenCalled(); expect(env.reads).toBe(0);
 });
-it("rejects unknown envelope keys", async () => {
- const { listDrafts } = await import("./client"); response({ items: [], next_cursor: null, extra: true });
- expect(await listDrafts({ token: "x" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+it.each([
+ [{ ...row, extra: true, principal_recruiter: { id, name: "Ana" } }, row],
+ [{ ...row, requester: { ...row.requester, extra: true }, team: { ...row.team, extra: true, responsible: { ...row.team.responsible, extra: true } } }, row],
+ [{ ...row, status: "published", process: "active", candidates: { ...candidates, extra: true, by_stage: candidates.by_stage.map(stage => ({ ...stage, extra: true })) }, coverage: { covered: 1, required: 1, extra: 1 } },
+  { ...row, status: "published", process: "active", candidates, coverage: { covered: 1, required: 1 } }],
+])("leaves out the keys it does not know, wherever they are %#", async (sent, read) => {
+ const { listDrafts } = await import("./client"); response({ items: [sent], next_cursor: null, extra: true });
+ expect(await listDrafts({ token: "x" })).toEqual({ ok: true, data: { items: [read], next_cursor: null } });
 });
 it.each([[400,"invalid_request"], [401,"unauthenticated"], [403,"forbidden"], [403,"company_inactive"], [409,"company_not_active"], [500,"internal_error"]] as const)("preserves %s %s without retry", async (status, code) => {
  const { listDrafts } = await import("./client"); const fetch = response({ error: "Unsafe", code }, status);
@@ -106,7 +107,7 @@ it("still accepts the old row without the replacement keys", async () => {
  response({ items: [row], next_cursor: null });
  expect(await listDrafts({ token: "x" })).toMatchObject({ ok: true });
 });
-it.each([{ kind: "clone" }, { sequence: 0 }, { sequence: "1" }, { replacement_of: "bad" }, { root_process_id: null }, { root_process_id: "bad" }, { visibility: "hidden" }, { extra_key: true }])("rejects bad replacement keys %j", async patch => {
+it.each([{ kind: "clone" }, { sequence: 0 }, { sequence: "1" }, { replacement_of: "bad" }, { root_process_id: null }, { root_process_id: "bad" }, { visibility: "hidden" }])("rejects bad replacement keys %j", async patch => {
  const { listDrafts } = await import("./client");
  response({ items: [{ ...row, ...replacementKeys, ...patch }], next_cursor: null });
  expect(await listDrafts({ token: "x" })).toMatchObject({ ok: false });
@@ -139,7 +140,7 @@ it.each([
  expect(result).toMatchObject({ ok: true });
  if (result.ok) expect(result.data.items[0].coverage).toEqual((item as { coverage?: unknown }).coverage);
 });
-it.each([{ covered: -1, required: 1 }, { covered: 1, required: 0 }, { covered: 1 }, { covered: 1, required: 1, extra: 1 }])("rejects a malformed row coverage %j", async coverage => {
+it.each([{ covered: -1, required: 1 }, { covered: 1, required: 0 }, { covered: 1 }])("rejects a malformed row coverage %j", async coverage => {
  const { listDrafts } = await import("./client");
  response({ items: [{ ...row, coverage }], next_cursor: null });
  expect(await listDrafts({ token: "x" })).toMatchObject({ ok: false });

@@ -44,9 +44,9 @@ it("guards a missing token and an out-of-contract limit before any request", asy
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it("rejects response drift instead of rendering it", async () => {
+it("leaves out a key it does not know, and rejects any other drift instead of rendering it", async () => {
   fetchMock.mockResolvedValue(Response.json({ ...auditPage(), extra: true }));
-  expect(await listAuditEvents({ token: "t" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+  expect(await listAuditEvents({ token: "t" })).toEqual({ ok: true, data: auditPage() });
   fetchMock.mockResolvedValue(Response.json({ items: [{ id: "x" }], total: 1, next_cursor: null }));
   expect(await listAuditEvents({ token: "t" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
 });
@@ -64,7 +64,7 @@ it.each([
   ["types", getAuditTypes, "/v2/me/company/audit-events/types", { items: auditTypes }],
   ["actors", getAuditActors, "/v2/me/company/audit-events/actors", { items: auditActors }],
   ["vacancies", getAuditVacancies, "/v2/me/company/audit-events/vacancies", { items: auditVacancies }],
-] as const)("reads the %s catalog over authenticated no-store GET and rejects drift", async (_name, read, path, body) => {
+] as const)("reads the %s catalog over authenticated no-store GET, without the keys it does not know", async (_name, read, path, body) => {
   fetchMock.mockResolvedValue(Response.json(body));
   expect(await read(" t ")).toEqual({ ok: true, data: body });
   const [url, init] = fetchMock.mock.calls[0];
@@ -72,7 +72,7 @@ it.each([
   expect(init).toMatchObject({ cache: "no-store", redirect: "error" });
   expect(headersOf(init).get("authorization")).toBe("Bearer t");
   fetchMock.mockResolvedValue(Response.json({ ...body, extra: 1 }));
-  expect(await read("t")).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+  expect(await read("t")).toEqual({ ok: true, data: body });
   fetchMock.mockClear();
   expect(await read("")).toMatchObject({ ok: false, error: { kind: "missing_token" } });
   expect(fetchMock).not.toHaveBeenCalled();

@@ -13,10 +13,10 @@ it("authenticates an absolute v2 no-store GET and encodes repeated filters", asy
  expect(parsed.searchParams.get("cursor")).toBe("a+/="); expect(parsed.searchParams.get("limit")).toBe("20");
  expect(init).toMatchObject({ cache: "no-store", redirect: "error" }); expect(new Headers(init.headers).get("authorization")).toBe("Bearer token");
 });
-it("guards missing token and rejects response drift", async () => {
+it("guards a missing token and leaves out a key it does not know", async () => {
  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...page, extra: true }))); vi.stubGlobal("fetch", fetch);
  expect(await listCandidates({ token: " " })).toMatchObject({ ok: false }); expect(fetch).not.toHaveBeenCalled();
- expect(await listCandidates({ token: "x" })).toMatchObject({ ok: false, error: { kind: "invalid_response" } });
+ expect(await listCandidates({ token: "x" })).toEqual({ ok: true, data: page });
 });
 it("decodes the L7 fields array", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "unsafe", code: "invalid_filter", fields: [{ field: "vacancy", code: "not_found" }] }), { status: 400 })));
@@ -27,4 +27,9 @@ it("sends the added dates of «Nuevos en la base» to the list (backend d2b)", a
  await listCandidates({ token: "x", filters: { added_from: "2026-10-10", added_to: "2026-11-08" } });
  const parsed = new URL(fetch.mock.calls[0][0]);
  expect([parsed.searchParams.get("added_from"), parsed.searchParams.get("added_to")]).toEqual(["2026-10-10", "2026-11-08"]);
+});
+it("keeps somebody without the detail that cannot be read, and counts whoever cannot be read at all", async () => {
+ const [first] = page.items;
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...page, items: [{ ...first, profile: { ...first.profile, seniority: "principal" } }, { ...first, kind: "referred" }] }))));
+ expect(await listCandidates({ token: "x" })).toEqual({ ok: true, data: { ...page, items: [{ ...first, profile: { ...first.profile, seniority: null }, unreadable: ["profile.seniority"] }], unreadable_items: 1 } });
 });

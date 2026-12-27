@@ -56,7 +56,8 @@ async function readProjection<T>(input: ReadInput, path: string, decoder: (value
   if (failure) return failure;
   const { serverEnv } = await import("@/lib/env/server");
   const result = await requestJson(new URL(`/v2/me/company/job-drafts/${input.draftId}/pipeline/delivery/${path}`, serverEnv.apiBaseUrl).toString(), {
-    unknownKeys: "ignore",
+    // The preview (with a body) is what somebody reads to accept a change: nothing is left out of it in silence.
+    unknownKeys: body ? "refuse" : "ignore",
     method: body ? "POST" : "GET", headers: { authorization: `Bearer ${input.token.trim()}` }, ...(body ? { body } : {}),
     redirect: "error", expectedStatus: 200, timeoutMs: serverEnv.apiTimeoutMs, maxErrorBodyBytes: 8192,
     decoder, errorDecoder: value => publicationErrorEnvelopeSchema.parse(value),

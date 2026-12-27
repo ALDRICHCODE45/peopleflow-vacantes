@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calendarDay, clock, sentence, when } from "./dates";
-import { givenName, initials, nextWaiting, salaryText, startText, workingDays, yearsText } from "./model";
+import { givenName, groupPeople, groupProgress, initials, nextWaiting, salaryText, startText, workingDays, yearsText } from "./model";
 import { submission } from "./testing";
 import { viewOf } from "./view";
 
@@ -15,6 +15,16 @@ describe("names", () => {
     expect(givenName(full)).toBe(given);
     expect(initials(full)).toBe(letters);
   });
+});
+
+describe("who is in a group", () => {
+  const four = ["Ana Sofía Beltrán Ruiz", "Jorge Luis Castañeda Ruiz", "Paola Garza Villarreal"];
+  it.each([
+    [["Ana Sofía Beltrán Ruiz"], 1, "Ana Sofía Beltrán Ruiz"], [four.slice(0, 2), 2, "Ana Sofía y Jorge Luis"], [four, 3, "Ana Sofía, Jorge Luis y Paola"], [four, 12, "Ana Sofía, Jorge Luis y 10 más"], [undefined, 3, ""], [[], 2, ""],
+  ])("%j of %d", (candidate_names, total, text) => expect(groupPeople({ candidate_names, total })).toBe(text));
+  it.each([
+    [four, 3, 0, ""], [four, 3, 1, "Respondiste 1 de 3"], [four, 3, 3, ""], [four, 12, 0, "12 candidatos"], [four, 12, 5, "12 candidatos, respondiste 5"], [undefined, 1, 0, "1 candidato"],
+  ])("%j of %d with %d answered", (candidate_names, total, answered, text) => expect(groupProgress({ candidate_names, total, answered })).toBe(text));
 });
 
 describe("facts as a person says them", () => {

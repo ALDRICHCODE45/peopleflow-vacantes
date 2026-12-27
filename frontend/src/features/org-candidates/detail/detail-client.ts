@@ -1,9 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { requestJson } from "@/lib/api/server";
-import type { Readable } from "@/lib/api/unknown-keys";
-import { orgCandidateDetailSchema, type OrgCandidateIdentity } from "./detail-model";
-const DETAIL_READABLE: Readable = { shown: { "profile.location": null, "profile.skills": [], "profile.years_of_experience": null, "profile.seniority": null, "profile.education.highest_completed": null, "profile.education.in_progress": null, "profile.languages": [], "professional_title": null, "current_company": null, "corrected_fields": [], "skills": [], "education": null, "summary": null, "linkedin_url": null, "portfolio_url": null }, list: "participations" };
+import { DETAIL_READABLE, orgCandidateDetailSchema, type OrgCandidateIdentity } from "./detail-model";
 
 const envelopeSchema = z.object({ error: z.string(), code: z.string() }).strict();
 
