@@ -22,6 +22,8 @@ func TestUncorrectedBoardItemRetainsLegacyBytes(t *testing.T) {
 	legacy = bytes.Replace(legacy, []byte(`,"professional_title":null`), nil, 1)
 	// recruiter-inbox-v1 C9: two additive keys close the item.
 	legacy = bytes.Replace(legacy, []byte(`,"business_days_in_stage":0,"stalled":false`), nil, 1)
+	// expected_salary is null for a row without it, present between carried_from and business_days.
+	legacy = bytes.Replace(legacy, []byte(`,"expected_salary":null`), nil, 1)
 	// S1: carried_from_participation_id is always present (null for a row that was not carried), last before those two.
 	if !bytes.HasSuffix(legacy, []byte(`,"carried_from_participation_id":null}`)) {
 		t.Fatalf("carried_from_participation_id must follow the item as null: %s", legacy)

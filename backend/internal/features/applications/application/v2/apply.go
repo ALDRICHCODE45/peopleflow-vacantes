@@ -49,12 +49,21 @@ type Answer struct {
 	HasText   bool `json:"-"`
 	WrongType bool `json:"-"`
 }
+
+type ExpectedSalary struct {
+	Amount   int    `json:"amount"`
+	Currency string `json:"currency"`
+	Period   string `json:"period"`
+	Basis    string `json:"basis"`
+}
+
 type Request struct {
 	CVID     uuid.UUID `json:"cv_id"`
 	Revision string    `json:"questionnaire_revision"`
 	Answers  []Answer  `json:"answers"`
 	// Channel is normalized by Decode: a missing channel is "portal".
-	Channel string `json:"channel,omitempty"`
+	Channel        string          `json:"channel,omitempty"`
+	ExpectedSalary *ExpectedSalary `json:"expected_salary,omitempty"`
 }
 type Submitted struct {
 	ID        uuid.UUID `json:"id"`
@@ -112,9 +121,13 @@ func Decode(body []byte, decode JSONDecoder) (Request, error) {
 	}
 	root, ok := value.(map[string]any)
 	channel, hasChannel := root["channel"]
+	expSalary, hasExpSalary := root["expected_salary"]
 	keys := 3
 	if hasChannel {
-		keys = 4
+		keys++
+	}
+	if hasExpSalary {
+		keys++
 	}
 	if !ok || len(root) != keys {
 		return Request{}, ErrInvalidRequest
@@ -168,6 +181,13 @@ func Decode(body []byte, decode JSONDecoder) (Request, error) {
 		}
 		req.Answers = append(req.Answers, a)
 	}
+	if hasExpSalary {
+		parsed, err := decodeExpectedSalary(expSalary)
+		if err != nil {
+			return Request{}, err
+		}
+		req.ExpectedSalary = &parsed
+	}
 	req.Channel = ChannelPortal
 	if hasChannel {
 		value, ok := channel.(string)
@@ -178,6 +198,47 @@ func Decode(body []byte, decode JSONDecoder) (Request, error) {
 	}
 	return req, nil
 }
+func decodeExpectedSalary(raw any) (ExpectedSalary, error) {
+	obj, ok := raw.(map[string]any)
+	if !ok || len(obj) != 4 {
+		return ExpectedSalary{}, ErrInvalidRequest
+	}
+	for key := range obj {
+		if key != "amount" && key != "currency" && key != "period" && key != "basis" {
+			return ExpectedSalary{}, ErrInvalidRequest
+		}
+	}
+	// JSONDecoder may produce int64 (draftjson) or float64 (encoding/json).
+	var amount int
+	switch v := obj["amount"].(type) {
+	case int64:
+		amount = int(v)
+	case float64:
+		if v != float64(int(v)) {
+			return ExpectedSalary{}, ErrInvalidRequest
+		}
+		amount = int(v)
+	default:
+		return ExpectedSalary{}, ErrInvalidRequest
+	}
+	if amount < 1 || amount > 100000000 {
+		return ExpectedSalary{}, ErrInvalidRequest
+	}
+	currency, ok := obj["currency"].(string)
+	if !ok || (currency != "MXN" && currency != "USD") {
+		return ExpectedSalary{}, ErrInvalidRequest
+	}
+	period, ok := obj["period"].(string)
+	if !ok || (period != "monthly" && period != "annual") {
+		return ExpectedSalary{}, ErrInvalidRequest
+	}
+	basis, ok := obj["basis"].(string)
+	if !ok || (basis != "net" && basis != "gross") {
+		return ExpectedSalary{}, ErrInvalidRequest
+	}
+	return ExpectedSalary{Amount: amount, Currency: currency, Period: period, Basis: basis}, nil
+}
+
 func ValidateAnswers(form Screening, answers []Answer) error {
 	known := map[string]Question{}
 	for _, q := range form.Questions {

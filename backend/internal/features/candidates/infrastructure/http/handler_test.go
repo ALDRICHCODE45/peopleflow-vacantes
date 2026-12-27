@@ -773,8 +773,8 @@ func TestUpsertProfile_FullReplacementContract(t *testing.T) {
 		if p.SalaryCurrency != "MXN" {
 			t.Errorf("omitted salary_currency must default to MXN, got %q", p.SalaryCurrency)
 		}
-		if p.EducationLevel != nil || p.ExpectedSalaryPeriod != nil {
-			t.Error("omitted education_level/expected_salary_period must stay unset")
+		if p.EducationLevel != nil || p.ExpectedSalaryPeriod != nil || p.ExpectedSalaryBasis != nil {
+			t.Error("omitted education_level/expected_salary_period/expected_salary_basis must stay unset")
 		}
 	})
 

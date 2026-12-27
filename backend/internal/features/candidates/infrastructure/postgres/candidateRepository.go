@@ -208,6 +208,7 @@ func buildUpsertParams(p *entities.CandidateProfile) db.UpsertCandidateProfilePa
 		ExpectedSalary:       intPtrToInt4(p.ExpectedSalary),
 		SalaryCurrency:       p.SalaryCurrency,
 		ExpectedSalaryPeriod: salaryPeriodToPgText(p.ExpectedSalaryPeriod),
+		ExpectedSalaryBasis:  salaryBasisToPgText(p.ExpectedSalaryBasis),
 	}
 }
 
@@ -227,6 +228,15 @@ func toEntity(row db.CandidateProfile) (*entities.CandidateProfile, error) {
 			return nil, err
 		}
 		period = &parsed
+	}
+
+	var basis *valueobjects.SalaryBasis
+	if row.ExpectedSalaryBasis.Valid {
+		parsed, err := valueobjects.ParseSalaryBasis(row.ExpectedSalaryBasis.String)
+		if err != nil {
+			return nil, err
+		}
+		basis = &parsed
 	}
 
 	var location *geo.Value
@@ -250,6 +260,7 @@ func toEntity(row db.CandidateProfile) (*entities.CandidateProfile, error) {
 		ExpectedSalary:       int4ToIntPtr(row.ExpectedSalary),
 		SalaryCurrency:       row.SalaryCurrency,
 		ExpectedSalaryPeriod: period,
+		ExpectedSalaryBasis:  basis,
 		CVS3Key:              pgTextToTextPtr(row.CvS3Key),
 		CreatedAt:            pgTimestamptzToTime(row.CreatedAt),
 		UpdatedAt:            pgTimestamptzToTime(row.UpdatedAt),
@@ -338,6 +349,13 @@ func pgTimestamptzToTime(t pgtype.Timestamptz) time.Time {
 }
 
 func salaryPeriodToPgText(s *valueobjects.SalaryPeriod) pgtype.Text {
+	if s == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: s.String(), Valid: true}
+}
+
+func salaryBasisToPgText(s *valueobjects.SalaryBasis) pgtype.Text {
 	if s == nil {
 		return pgtype.Text{}
 	}

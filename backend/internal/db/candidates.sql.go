@@ -31,7 +31,7 @@ func (q *Queries) DeleteCandidateLanguagesByUserID(ctx context.Context, userID u
 }
 
 const getCandidateProfileByUserID = `-- name: GetCandidateProfileByUserID :one
-SELECT user_id, phone, linkedin_url, portfolio_url, professional_title, current_company, years_of_experience, profile_summary, skills, current_salary_gross, current_salary_net, expected_salary, salary_currency, expected_salary_period, cv_s3_key, created_at, updated_at, search_vector, country_code, state_code, municipality_code, seniority FROM candidate_profiles WHERE user_id=$1
+SELECT user_id, phone, linkedin_url, portfolio_url, professional_title, current_company, years_of_experience, profile_summary, skills, current_salary_gross, current_salary_net, expected_salary, salary_currency, expected_salary_period, cv_s3_key, created_at, updated_at, search_vector, country_code, state_code, municipality_code, seniority, expected_salary_basis FROM candidate_profiles WHERE user_id=$1
 `
 
 func (q *Queries) GetCandidateProfileByUserID(ctx context.Context, userID uuid.UUID) (CandidateProfile, error) {
@@ -60,6 +60,7 @@ func (q *Queries) GetCandidateProfileByUserID(ctx context.Context, userID uuid.U
 		&i.StateCode,
 		&i.MunicipalityCode,
 		&i.Seniority,
+		&i.ExpectedSalaryBasis,
 	)
 	return i, err
 }
@@ -226,9 +227,10 @@ INSERT INTO candidate_profiles (
  current_company, years_of_experience, profile_summary,
  country_code, state_code, municipality_code, skills,
  current_salary_gross, current_salary_net, expected_salary,
- salary_currency, expected_salary_period, created_at, updated_at
+ salary_currency, expected_salary_period, expected_salary_basis,
+ created_at, updated_at
 ) VALUES (
- $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now(),now()
+ $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now(),now()
 )
 ON CONFLICT (user_id) DO UPDATE SET
  phone=EXCLUDED.phone, linkedin_url=EXCLUDED.linkedin_url,
@@ -239,8 +241,9 @@ ON CONFLICT (user_id) DO UPDATE SET
  skills=EXCLUDED.skills,current_salary_gross=EXCLUDED.current_salary_gross,
  current_salary_net=EXCLUDED.current_salary_net,expected_salary=EXCLUDED.expected_salary,
  salary_currency=EXCLUDED.salary_currency,expected_salary_period=EXCLUDED.expected_salary_period,
+ expected_salary_basis=EXCLUDED.expected_salary_basis,
  updated_at=now()
-RETURNING user_id, phone, linkedin_url, portfolio_url, professional_title, current_company, years_of_experience, profile_summary, skills, current_salary_gross, current_salary_net, expected_salary, salary_currency, expected_salary_period, cv_s3_key, created_at, updated_at, search_vector, country_code, state_code, municipality_code, seniority
+RETURNING user_id, phone, linkedin_url, portfolio_url, professional_title, current_company, years_of_experience, profile_summary, skills, current_salary_gross, current_salary_net, expected_salary, salary_currency, expected_salary_period, cv_s3_key, created_at, updated_at, search_vector, country_code, state_code, municipality_code, seniority, expected_salary_basis
 `
 
 type UpsertCandidateProfileParams struct {
@@ -261,6 +264,7 @@ type UpsertCandidateProfileParams struct {
 	ExpectedSalary       pgtype.Int4    `json:"expected_salary"`
 	SalaryCurrency       string         `json:"salary_currency"`
 	ExpectedSalaryPeriod pgtype.Text    `json:"expected_salary_period"`
+	ExpectedSalaryBasis  pgtype.Text    `json:"expected_salary_basis"`
 }
 
 // Reserved cv_s3_key and search_vector remain database-owned.
@@ -283,6 +287,7 @@ func (q *Queries) UpsertCandidateProfile(ctx context.Context, arg UpsertCandidat
 		arg.ExpectedSalary,
 		arg.SalaryCurrency,
 		arg.ExpectedSalaryPeriod,
+		arg.ExpectedSalaryBasis,
 	)
 	var i CandidateProfile
 	err := row.Scan(
@@ -308,6 +313,7 @@ func (q *Queries) UpsertCandidateProfile(ctx context.Context, arg UpsertCandidat
 		&i.StateCode,
 		&i.MunicipalityCode,
 		&i.Seniority,
+		&i.ExpectedSalaryBasis,
 	)
 	return i, err
 }
