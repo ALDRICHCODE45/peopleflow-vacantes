@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -159,12 +158,12 @@ func TestMetricsReplacement_ExportsCarryTheProcessKind(t *testing.T) {
 		for _, row := range rows[1:] {
 			kinds[row[last]] = true
 		}
-		if kind != "candidates" && (!kinds["original"] || !kinds["replacement"]) {
+		if kind != "candidates" && (!kinds["Original"] || !kinds["Reemplazo"]) {
 			t.Errorf("%s: kinds %v", kind, kinds)
 		}
 		only := parseCSV(t, h.do(t, "GET", "/v2/me/company/metrics/"+kind+"/export?"+mxReplRange+"&process_kind=replacement", "", s.owner.token, nil).body)
 		for _, row := range only[1:] {
-			if row[last] != "replacement" {
+			if row[last] != "Reemplazo" {
 				t.Errorf("%s with process_kind=replacement: %q", kind, row)
 			}
 		}
@@ -281,7 +280,7 @@ func TestDashboardReplacement_CountsOnceAndNamesTheProcess(t *testing.T) {
 	for _, kind := range []string{"vacancies", "deliveries", "candidates", "applications"} {
 		query := map[string]string{"candidates": "in_process=true", "applications": "window=90"}[kind]
 		rows := parseCSV(t, s.h.do(t, "GET", "/v2/me/company/dashboard/lists/"+kind+"/export?"+query, "", s.owner.token, nil).body)
-		if last := len(rows[0]) - 1; rows[0][last] != "Tipo de proceso" || !slices.ContainsFunc(rows[1:], func(r []string) bool { return strings.HasSuffix(r[last], "replacement") }) {
+		if last := len(rows[0]) - 1; rows[0][last] != "Tipo de proceso" || !slices.ContainsFunc(rows[1:], func(r []string) bool { return r[last] == "Reemplazo" }) {
 			t.Errorf("%s export: %q", kind, rows)
 		}
 	}
