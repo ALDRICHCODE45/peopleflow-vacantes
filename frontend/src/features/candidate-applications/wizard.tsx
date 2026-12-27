@@ -389,7 +389,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
         </div>}
         {isUncertain && copy && <p className="text-sm text-muted-foreground">{copy.description}</p>}
       </CardContent>
-      <CardFooter className="flex-col flex-wrap items-stretch gap-3 border-t sm:flex-row sm:items-start sm:[&>[data-pf-action-bar]]:min-w-0 sm:[&>[data-pf-action-bar]]:w-auto sm:[&>[data-pf-action-bar]]:flex-1 [&_[data-pf-action-bar-actions]]:min-w-0 [&_[data-pf-action-bar-actions]]:shrink [&_[data-pf-action-bar-actions]]:max-sm:flex-1 [&_[data-pf-action-bar-actions]]:max-sm:flex-col">
+      <CardFooter className="flex-col flex-wrap items-stretch gap-3 border-t sm:flex-row sm:items-start sm:[&>[data-pf-action-bar]]:min-w-0 sm:[&>[data-pf-action-bar]]:w-auto sm:[&>[data-pf-action-bar]]:flex-1 [&_[data-pf-action-bar-actions]]:min-w-0 [&_[data-pf-action-bar-actions]]:shrink [&_[data-pf-action-bar-actions]]:max-sm:w-full [&>[data-pf-action-bar]]:max-sm:flex-col [&>[data-pf-action-bar]]:max-sm:items-stretch [&_[data-pf-action-bar-actions]]:max-sm:flex-col">
         {step === "Resumen" && <p role="group" aria-label="Destino de la postulación" className="flex w-full min-w-0 items-start gap-2 text-sm text-muted-foreground sm:basis-full">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 break-words">Al enviar, <span className="font-medium text-foreground">{job.company.name}</span> recibirá tu postulación a <span className="font-medium text-foreground">{job.title}</span>: tus datos, el CV que elegiste{expectedSalary ? ", tu expectativa salarial" : ""} y tus respuestas. Tu CV se guarda como copia en esta postulación.</span>
