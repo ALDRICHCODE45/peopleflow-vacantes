@@ -41,6 +41,9 @@ const (
 	MaxGuests = 10
 	// MaxOthersPerDay bounds the emails that a company may send with our name to people nobody knows (E4).
 	MaxOthersPerDay = 50
+	// MaxPeople is how many candidates a search shows: whoever does not see theirs writes more of the name.
+	MaxPeople = 20
+	MaxSearch = 100
 	// MaxRange is the longest the calendar reads at once: a month with its edges.
 	MaxRange = 45 * 24 * time.Hour
 	// ApprovalDays is how long an approval waits for a time before it is old news.

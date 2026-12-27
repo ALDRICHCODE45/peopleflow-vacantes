@@ -33,10 +33,12 @@ type Candidate struct {
 }
 
 type Guest struct {
-	ID            uuid.UUID  `json:"id"`
-	Kind          string     `json:"kind"`
-	ContactID     *uuid.UUID `json:"contact_id"`
-	UserID        *uuid.UUID `json:"user_id"`
+	ID        uuid.UUID  `json:"id"`
+	Kind      string     `json:"kind"`
+	ContactID *uuid.UUID `json:"contact_id"`
+	UserID    *uuid.UUID `json:"user_id"`
+	// Me is whoever reads: the page says «contigo» and not their own name.
+	Me            bool       `json:"me"`
 	Name          string     `json:"name"`
 	Email         *string    `json:"email"`
 	Response      string     `json:"response"`
@@ -98,10 +100,19 @@ type Waiting struct {
 	Since      time.Time `json:"since"`
 }
 
+// Person is an active candidate who can be invited: in a vacancy that whoever asks may open.
+type Person struct {
+	Vacancy   Vacancy   `json:"vacancy"`
+	Client    *Client   `json:"client"`
+	Candidate Candidate `json:"candidate"`
+}
+
 type Page struct {
 	Items      []Interview `json:"items"`
 	ToSchedule []Waiting   `json:"to_schedule"`
 	Now        time.Time   `json:"now"`
+	// Me is whoever asks: the form can invite them too.
+	Me uuid.UUID `json:"me"`
 }
 
 type Desk interface {
@@ -113,4 +124,5 @@ type Desk interface {
 	Nudge(ctx context.Context, company, actor, vacancy, id, guestID uuid.UUID, now time.Time) error
 	Of(ctx context.Context, company, actor, vacancy, participation uuid.UUID, now time.Time) ([]Interview, error)
 	Calendar(ctx context.Context, company, actor uuid.UUID, from, to, now time.Time) (Page, error)
+	People(ctx context.Context, company, actor uuid.UUID, search string) ([]Person, error)
 }

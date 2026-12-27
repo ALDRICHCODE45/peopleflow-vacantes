@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/application"
@@ -38,7 +39,7 @@ var (
 	opensSQL = `(vp.process_status<>'finished' AND ` + fmt.Sprintf(openSQL, "$2") + `)`
 	mineSQL  = `CASE WHEN ` + fmt.Sprintf(openSQL, "i.scheduled_by") + ` THEN i.scheduled_by=$2 ELSE ` + followsSQL + ` END`
 
-	guestsSQL = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',g.id,'kind',g.kind,'contact_id',g.contact_id,'user_id',g.user_id,
+	guestsSQL = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',g.id,'kind',g.kind,'contact_id',g.contact_id,'user_id',g.user_id,'me',COALESCE(g.user_id=$2,false),
    'name',CASE g.kind WHEN 'candidate' THEN ` + nameSQL + ` WHEN 'contact' THEN gc.full_name WHEN 'member' THEN gu.full_name ELSE COALESCE(g.name,'') END,
    'email',g.email,'response',g.response,'responded_at',g.responded_at,'note',g.note,'can_days',COALESCE(to_jsonb(g.can_days),'[]'::jsonb),'can_part',g.can_part,
    'leaves_process',g.leaves_process,'told',` + toldSQL + `)
@@ -137,6 +138,42 @@ func waiting(ctx context.Context, tx pgx.Tx, company, me uuid.UUID, now time.Tim
 	}
 	if out == nil {
 		out = []app.Waiting{}
+	}
+	return out, nil
+}
+
+const (
+	accents  = "áéíóúüñ"
+	plain    = "aeiouun"
+	foldText = "translate(lower(normalize(%s,NFC)),'" + accents + "','" + plain + "')"
+)
+
+// people looks for active candidates by name or vacancy, in what this person may open; the last ones to apply first.
+func people(ctx context.Context, tx pgx.Tx, company, me uuid.UUID, search string) ([]app.Person, error) {
+	patterns := []string{}
+	for _, word := range strings.Fields(search) {
+		patterns = append(patterns, "%"+strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(word)+"%")
+	}
+	rows, err := tx.Query(ctx, `SELECT d.id,`+titleSQL+`,rq.id,rq.kind,rq.name,p.id,`+nameSQL+`
+ FROM process_participations p JOIN job_drafts d ON d.id=p.process_id JOIN vacancy_processes vp ON vp.id=d.id`+requesterSQL+personSQL+`
+ WHERE d.company_id=$1 AND vp.process_status<>'finished' AND vp.status<>'closed' AND p.discarded_at IS NULL AND `+fmt.Sprintf(openSQL, "$2")+`
+ AND `+fmt.Sprintf(foldText, nameSQL+`||' '||`+titleSQL)+` LIKE ALL(SELECT `+fmt.Sprintf(foldText, "word")+` FROM unnest($3::text[]) AS word)
+ ORDER BY p.created_at DESC,p.id LIMIT $4`, company, me, patterns, app.MaxPeople)
+	if err != nil {
+		return nil, fmt.Errorf("search candidates to interview: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Person, error) {
+		person := app.Person{Candidate: app.Candidate{Active: true}}
+		var client client
+		err := row.Scan(&person.Vacancy.ID, &person.Vacancy.Title, &client.id, &client.kind, &client.name, &person.Candidate.ParticipationID, &person.Candidate.FullName)
+		person.Client = client.value()
+		return person, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("search candidates to interview: %w", err)
+	}
+	if out == nil {
+		out = []app.Person{}
 	}
 	return out, nil
 }

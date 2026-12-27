@@ -29,7 +29,7 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - [x] T3 | S1, S5, S7 | slice 1: the API without emails | worker (tables, wiring), parent (the rest)
 - [x] T4 | S2, S3, S4 | slice 2: emails, calendar file, links and the guest's endpoints | workers (first drafts), parent (calendar, rewrite of both, guest)
 - [x] T5 | S2 | slice 3: the guest's page | parent
-- [ ] T6 | S1, S6, S7 | slice 4: calendar and form
+- [x] T6 | S1, S6, S7 | slice 4: calendar and form | parent
 - [ ] T7 | S4, S5 | slice 5: inbox and the notice ten minutes before
 - [ ] T8 | S1, S3 | slice 6: where it starts (inbox, card, sheet), the client's link, the discard dialog
 
@@ -63,3 +63,6 @@ Google Calendar is not part of this delivery: it comes later and is optional.
 - L17 (user, 2026-12-27, after using the page in the demo) «Me encanta lo que veo en la demo.»
 - L18 (parent) T5: departures from drawing 07, told to the user: «Otro día» beside the six days; after saying no they read what they said and can still say yes; leaving the process does not cancel the interview, the
   recruiter does (S8). A page left open asks again when they come back to it, so nobody confirms an hour that moved.
+- L19 (parent) T6: departures from drawings 01 to 05, told to the user: taken hours are crossed out and can be chosen (S1.2); the weekend shows only when it has something or is today; an interview that changes also takes
+  or loses guests; on a phone there are arrows for the week. The address of the client and the phone of the candidate are not filled in: the API does not give them here.
+- L20 (parent) «Agendar entrevista» finds any active candidate through its own search: the talent base may be restricted by the owner and does not say in which process somebody is.

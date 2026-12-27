@@ -72,9 +72,10 @@ All under `requireRecruiter`; a stakeholder gets `403`. Errors keep the envelope
 | `PUT …/interviews/{id}/outcome` | `{version, outcome}`; `outcome: null` undoes it → `200`. Only once it has started: `409 interview_not_started` |
 | `POST …/interviews/{id}/nudge` | `{guest_id}` → `202`. One a day per guest, and none while the invitation is about to leave: `409 already_reminded` |
 | `GET …/job-drafts/{vacancy}/interviews?participation_id=` | Those of one candidate, newest first |
-| `GET /v2/me/company/interviews?from=&to=` | At most 45 days → `{items, to_schedule, now}` |
+| `GET /v2/me/company/interviews?from=&to=` | At most 45 days → `{items, to_schedule, now, me}` |
+| `GET /v2/me/company/interviews/candidates?q=` | Who can be invited: `{items: [{vacancy, client, candidate}]}`, at most 20 active candidates of the vacancies they may open, by name or vacancy, without accents; the last to apply first |
 
-`Interview` = `{id, vacancy: {id, title}, client: {…}|null, candidate: {participation_id, full_name, active}, starts_at, duration_minutes, mode, place, message, status, outcome, sequence, version, mine, guests: [{id, kind, contact_id, user_id, name, email, response, responded_at, note, can_days, can_part, leaves_process, told}], scheduled_by_name, can: {change, cancel, outcome}}`.
+`Interview` = `{id, vacancy: {id, title}, client: {…}|null, candidate: {participation_id, full_name, active}, starts_at, duration_minutes, mode, place, message, status, outcome, sequence, version, mine, guests: [{id, kind, contact_id, user_id, me, name, email, response, responded_at, note, can_days, can_part, leaves_process, told}], scheduled_by_name, can: {change, cancel, outcome}}`.
 A discarded candidate is refused with `409 candidate_discarded`; the interview they already had can only be cancelled. Overlaps are computed by the page from what the calendar already has: they are a hint, not a rule.
 
 **`to_schedule`** — `{vacancy, client, candidate, reason, client_days, client_note, since}`. Somebody waits for a time while they are active in an open vacancy, and

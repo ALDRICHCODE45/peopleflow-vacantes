@@ -4,7 +4,9 @@ package http
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	identitysecurity "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/domain/security"
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/application"
@@ -31,6 +33,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handle
 	r.Group(func(r chi.Router) {
 		r.Use(requireRecruiter)
 		r.Get("/v2/me/company/interviews", h.calendar)
+		r.Get("/v2/me/company/interviews/candidates", h.people)
 		r.Post(base, h.schedule)
 		r.Get(base, h.of)
 		r.Patch(base+"/{iid}", h.change)
@@ -164,6 +167,24 @@ func (h *Handler) calendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, page)
+}
+
+func (h *Handler) people(w http.ResponseWriter, r *http.Request) {
+	in, ok := scopeOf(w, r)
+	if !ok {
+		return
+	}
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(search) > app.MaxSearch || !utf8.ValidString(search) || strings.ContainsRune(search, 0) {
+		writeError(w, app.ErrInvalidRequest)
+		return
+	}
+	found, err := h.desk.People(r.Context(), in.company, in.actor, search)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	httpjson.WriteJSON(w, http.StatusOK, map[string]any{"items": found})
 }
 
 func (h *Handler) nudge(w http.ResponseWriter, r *http.Request) {
