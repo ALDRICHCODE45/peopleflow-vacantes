@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { notifyActionResult } from "@/components/feedback/notify";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
@@ -17,11 +16,10 @@ import { loadMeAction } from "@/features/identity/actions";
 import { loadCvsAction } from "@/features/candidate-cvs/actions";
 import { cv, library } from "@/features/candidate-cvs/test-fixtures";
 import { vacancyDetail } from "@/features/jobs/api/public-fixtures";
-import { signOutWithAudit } from "@/lib/audit/sign-out";
 import { loadApplicationsAction, loadScreeningAction, submitApplicationAction } from "./actions";
 import { APPLICATION_PROGRESS_KEY } from "./application-progress";
 import { CandidateApplicationWizard } from "./wizard";
-import { id, key, screening, submitted } from "./test-fixtures";
+import { id, screening, submitted } from "./test-fixtures";
 
 const user = () => userEvent.setup();
 const job = { ...vacancyDetail, id };
