@@ -85,13 +85,17 @@ it("offers to enter only when it is about to start, and disappears when it is ca
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Tu entrevista" })).toBeNull());
 });
 
-it("shows three and the way to the rest", async () => {
-  stored = [1, 2, 3, 4].map(n => mine(n, { candidate: `Persona ${n}` }));
+it("gives a card to what asks for something and a line to the rest", async () => {
+  stored = [1, 2, 3, 4, 5].map(n => mine(n, { candidate: `Persona ${n}`, ...(n === 4 ? {} : answered("confirmed")) }));
   home();
   expect(screen.getByRole("heading", { name: "Tus entrevistas" })).toBeInTheDocument();
-  expect(screen.queryByText("Persona 4")).toBeNull();
-  await press("Ver las 4");
-  expect(screen.getByText("Persona 4")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Confirmo" })).toHaveLength(1);
+  expect(screen.getByRole("link", { name: /Persona 4/ })).toBeInTheDocument();
+  expect(screen.queryByText("Persona 3")).toBeNull();
+  await press(/Persona 1.*Confirmada/);
+  expect(screen.getByText("Ya no puedo")).toBeInTheDocument();
+  await press("Ver las 5");
+  expect(screen.getByText("Persona 5")).toBeInTheDocument();
 });
 
 it("goes over the group, opens their profile and is there too", async () => {

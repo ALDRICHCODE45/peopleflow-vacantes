@@ -14,6 +14,8 @@ export function useMine(initial: Mine[], onExpired: () => void) {
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   /** Those that changed while they were looking. */
   const [moved, setMoved] = useState<ReadonlySet<string>>(new Set());
+  /** What they said in this visit. */
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(false), shown = useRef(items);
   useEffect(() => { shown.current = items; }, [items]);
 
@@ -40,6 +42,7 @@ export function useMine(initial: Mine[], onExpired: () => void) {
     let done = result.ok;
     if (result.ok) {
       buzz(12);
+      setAnswered(old => new Set([...old, item.id]));
       setItems(old => old.map(entry => entry.id === item.id ? result.data : entry));
       setMoved(old => new Set([...old].filter(id => id !== item.id)));
     } else if (result.code === "unauthenticated") onExpired();
@@ -50,7 +53,7 @@ export function useMine(initial: Mine[], onExpired: () => void) {
     return done;
   };
   return {
-    items, busy, errors, moved,
+    items, busy, errors, moved, answered,
     confirm: (item: Mine) => send(item, () => confirmMine(item.id, item.sequence)),
     decline: (item: Mine, said: Omit<Decline, "sequence" | "leaves_process">) => send(item, () => declineMine(item.id, { ...said, sequence: item.sequence, leaves_process: false })),
   };

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { CalendarDays, Check, Clock, MapPin, Phone, Video, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Clock, MapPin, Phone, Video, X } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import type { Part } from "@/features/interview-guest/model";
 import { DeclineForm, EMPTY } from "@/features/interview-guest/ui/decline-form";
@@ -14,20 +14,22 @@ import { useMine, type MineState } from "./use-mine";
 
 const ICONS = { video: Video, in_person: MapPin, phone: Phone } as const;
 const SOON_MS = 60 * 60_000;
-/** More than these would push down what they came for. */
-const FIRST = 3;
+/** What asks for an answer, or is about to start, is a card; the rest is one line each, so that nothing pushes down what they came for. */
+const CARDS = 2, LINES = 2;
+const isSoon = (item: Mine) => { const now = Date.parse(item.now); return now > starts(item).getTime() - SOON_MS && now < ends(item).getTime(); };
+const asks = (item: Mine) => item.can_answer && item.answer.response === "pending" || isSoon(item) && item.answer.response !== "declined";
 const LINK = "inline-flex min-h-11 items-center rounded-md text-[15px] font-semibold text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline";
 
 /** When, how, what they answered and the next thing to do. `bare` inside the profile, where everybody knows who it is. */
 export function InterviewItem({ item, state, onDecline, who }: { item: Mine; state: MineState; onDecline: (item: Mine) => void; /** The candidate, as a way to their profile when there is one. */ who?: ReactNode }) {
-  const place = where(item), Icon = ICONS[item.mode as keyof typeof ICONS] ?? Video, busy = state.busy === item.id, error = state.errors[item.id], now = Date.parse(item.now);
-  const { response } = item.answer, soon = now > starts(item).getTime() - SOON_MS && now < ends(item).getTime();
+  const place = where(item), Icon = ICONS[item.mode as keyof typeof ICONS] ?? Video, busy = state.busy === item.id, error = state.errors[item.id];
+  const { response } = item.answer, soon = isSoon(item);
   return <>
     {state.moved.has(item.id) && <p role="status" className="mb-3 flex items-start gap-2 rounded-xl bg-brand-selected px-3 py-2 text-sm leading-snug font-medium text-brand-selected-foreground"><Clock aria-hidden="true" className="mt-px size-4 flex-none" />Cambió hace un momento. Esta es la nueva.</p>}
     {who}
     <ul className="grid gap-1.5 text-[15px] leading-snug [&>li]:flex [&>li]:items-start [&>li]:gap-2 [&_svg]:mt-px [&_svg]:size-[18px] [&_svg]:flex-none [&_svg]:text-muted-foreground">
-      <li><CalendarDays aria-hidden="true" /><span><span className="font-semibold">{fullDay(item)}</span>, {duration(item.duration_minutes)}</span></li>
-      <li><Icon aria-hidden="true" /><span className="min-w-0">{place.label}{item.mode !== "video" && place.detail && <span className="block break-words whitespace-pre-line text-muted-foreground">{place.detail}</span>}</span></li>
+      <li><CalendarDays aria-hidden="true" /><span className="font-semibold">{fullDay(item)}</span></li>
+      <li><Icon aria-hidden="true" /><span className="min-w-0">{place.label}, {duration(item.duration_minutes)}{item.mode !== "video" && place.detail && <span className="block break-words whitespace-pre-line text-muted-foreground">{place.detail}</span>}</span></li>
     </ul>
     {soon && response !== "declined" && place.action && place.href && <BigButton className="mt-3.5 w-full" nativeButton={false} render={<a href={place.href} target="_blank" rel="noreferrer noopener" />}><Icon aria-hidden="true" />{place.action}</BigButton>}
     {error && <div className="mt-3"><InlineError>{error}</InlineError></div>}
@@ -44,23 +46,30 @@ const Said = ({ yes }: { yes: boolean }) => <p role="status" className={`flex mi
 
 /** «Tus entrevistas», over what they were sent (design/interviews/08). Nothing when there is none. */
 export function MyInterviews({ state, onDecline, open, className }: { state: MineState; onDecline: (item: Mine) => void; /** How their profile opens from here, if it does. */ open: (item: Mine) => { onClick: () => void } | { href: string } | null; className?: string }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), [unfolded, setUnfolded] = useState<string | null>(null);
   if (state.items.length === 0) return null;
-  const shown = all ? state.items : state.items.slice(0, FIRST);
+  // The one they have just answered stays a card: that is where it says so.
+  const first = state.items.filter(item => asks(item) || state.answered.has(item.id)), cards = all ? first : first.slice(0, CARDS), rest = state.items.filter(item => !cards.includes(item)), lines = all ? rest : rest.slice(0, LINES);
+  const face = (item: Mine) => <PersonAvatar name={item.candidate} className="size-10" />;
+  const card = (item: Mine) => {
+    const way = open(item), row = "-mx-1 mb-3 flex w-[calc(100%+0.5rem)] items-center gap-3 rounded-xl px-1 py-0.5", press = `${row} outline-none hover:[&_span]:underline focus-visible:pf-focus-outline underline-offset-4`;
+    const body = <span className="min-w-0 flex-1 text-left"><span className="block text-[17px] leading-snug font-semibold break-words">{item.candidate}</span><span className="block text-sm break-words text-muted-foreground">{item.vacancy}</span></span>;
+    return <li key={item.id} className="pf-portal-rise rounded-2xl bg-card p-4 ring-1 ring-border"><InterviewItem item={item} state={state} onDecline={onDecline}
+      who={!way ? <div className={row}>{face(item)}{body}</div> : "href" in way ? <Link href={way.href} prefetch={false} className={press}>{face(item)}{body}</Link> : <button type="button" onClick={way.onClick} className={press}>{face(item)}{body}</button>} /></li>;
+  };
   return <section aria-label="Tus entrevistas" className={className}>
     <h2 className="text-[19px] leading-snug font-semibold tracking-[-0.01em]">{state.items.length === 1 ? "Tu entrevista" : "Tus entrevistas"}</h2>
-    <ul className="mt-3 grid gap-2.5">{shown.map(item => {
-      const way = open(item), name = <span className="block text-[17px] leading-snug font-semibold break-words">{item.candidate}</span>;
-      const body = <span className="min-w-0 flex-1 text-left">{name}<span className="block text-sm break-words text-muted-foreground">{item.vacancy}</span></span>;
-      const row = "-mx-1 mb-3 flex w-[calc(100%+0.5rem)] items-center gap-3 rounded-xl px-1 py-0.5";
-      const press = `${row} outline-none hover:[&_span]:underline focus-visible:pf-focus-outline underline-offset-4`;
-      const face = <PersonAvatar name={item.candidate} className="size-10" />;
-      return <li key={item.id} className="pf-portal-rise rounded-2xl bg-card p-4 ring-1 ring-border"><InterviewItem item={item} state={state} onDecline={onDecline}
-        who={!way ? <div className={row}>{face}{body}</div> : "href" in way ? <Link href={way.href} prefetch={false} className={press}>{face}{body}</Link> : <button type="button" onClick={way.onClick} className={press}>{face}{body}</button>} /></li>;
-    })}</ul>
-    {state.items.length > shown.length && <button type="button" className={`${LINK} mt-1 px-1`} onClick={() => setAll(true)}>Ver las {state.items.length}</button>}
+    {cards.length > 0 && <ul className="mt-3 grid gap-2.5">{cards.map(card)}</ul>}
+    {lines.length > 0 && <ul className="mt-2.5 grid gap-2.5">{lines.map(item => unfolded === item.id ? card(item) : <li key={item.id}>
+      <button type="button" aria-expanded={false} onClick={() => setUnfolded(item.id)} className="pf-portal-press flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-4 py-2 text-left ring-1 ring-border outline-none hover:ring-brand-selected-edge focus-visible:pf-focus-outline">
+        <span className="min-w-0 flex-1"><span className="block truncate leading-snug font-semibold">{item.candidate}</span><span className="block text-sm text-muted-foreground">{fullDay(item)}</span></span>
+        <Mark response={item.answer.response} /><ChevronDown aria-hidden="true" className="size-5 flex-none text-muted-foreground" /></button></li>)}</ul>}
+    {state.items.length > cards.length + lines.length && <button type="button" className={`${LINK} mt-1 px-1`} onClick={() => setAll(true)}>Ver las {state.items.length}</button>}
   </section>;
 }
+const Mark = ({ response }: { response: Mine["answer"]["response"] }) => response === "pending" ? <span className="text-sm font-semibold text-primary-text">Por confirmar</span>
+  : response === "confirmed" ? <span className="flex items-center gap-1 text-sm font-semibold text-status-success"><Check aria-hidden="true" className="size-3.5" strokeWidth={2.6} />Confirmada</span>
+  : <span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"><X aria-hidden="true" className="size-3.5" strokeWidth={2.6} />No puedes</span>;
 
 /** «No puedo»: when they can, and nothing of it is required. */
 export function DeclineSheet({ item, state, onClose }: { item: Mine | null; state: MineState; onClose: () => void }) {
