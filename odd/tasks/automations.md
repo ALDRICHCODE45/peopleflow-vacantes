@@ -29,7 +29,7 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 - [x] T4 | S2-S4, S6, S9 | API 2: the worker with what happens on applying, finishing a test and an interview; its undo and the history
 - [x] T5 | S2 | API 3: the checklist evaluated on the server
 - [x] T6 | S3, S5 | API 4: what is proposed and who arrived, in the inbox
-- [ ] T6b | S5 | API 5: the in-app notification of who arrived
+- [-] T6b | S5 | dropped (L6): the bell would repeat what the inbox already says
 - [x] T7 | S1-S5, S8 | the map: the bolt, the notice, their panels and the walk
 - [ ] T8 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
 
@@ -40,3 +40,4 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 - L3 (user, 2026-12-28) To both questions: «Si hermano, la vdd es que todo me gusta mucho, la unica duda que tengo: [...] En muchas ocaciones veo que para seleccionar la columna se le tiene que poner el nombre de la columna, si lo entiendo bien, debe ser una columna ya existente en el pipeline no es asi?? [...] el usuario puede facilmente poner una columna que no existe por un error ortografico.. me sigues? pero creo que estoy siendo muy exagerado..»
 - L4 (parent) The name is only what the board shows: a column has a key, and nothing looks it up by name. But the panel shows an empty-looking field called «Nombre» and he read it as a search. So the panel says what the name is for, and a base column that was renamed can go back to its own name. No rule ever asks to write the name of a column.
 - L5 (parent, 2026-12-28) Contract written. Differs from the drawing: a notice goes to the responsible or to the whole team, never to one person by name (A11). To tell the user when the map is shown.
+- L6 (parent, 2026-12-28) No notification in the bell for who arrived (T6b dropped): it is the same matter that the inbox already shows and counts, and he dislikes repeated information. To tell the user when the screens are shown.
