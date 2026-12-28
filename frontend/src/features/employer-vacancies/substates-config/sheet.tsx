@@ -23,7 +23,7 @@ import {
 } from "@/features/jobs/drafts/pipeline/substates-model";
 import { conflictNotice, invalidNotice, recoveryLabels, savedNotice, substatesFailureNotice, type PipelineNotice } from "./feedback";
 import { SubstateRow } from "./row";
-import { CustomSubstateInput } from "./custom-input";
+import { CustomSubstateInput, customProblem } from "./custom-input";
 import { SubstatesReorder } from "./reorder";
 
 type Props = {
@@ -64,7 +64,8 @@ function SubstatesSheetSession({ draftId, inProcessName, catalog, etag, onOpenCh
   const statusLink = useRef<HTMLAnchorElement | null>(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const state = session.editor;
-  const dirty = isDirty(state);
+  const [written, setWritten] = useState({ name: "", attempted: false });
+  const dirty = isDirty(state) || written.name.trim() !== "";
   const errors = validate(state).errors;
   function replace(editor: SubstatesEditorState, nextEtag = current.current.etag) {
     const next = { editor, etag: nextEtag }; current.current = next; setSession(next);
@@ -72,7 +73,7 @@ function SubstatesSheetSession({ draftId, inProcessName, catalog, etag, onOpenCh
   function edit(editor: SubstatesEditorState) { if (!readOnly && !busy.current) replace(editor); }
   function requestClose() {
     if (busy.current) return;
-    if (!readOnly && isDirty(current.current.editor)) setConfirmingDiscard(true);
+    if (!readOnly && dirty) setConfirmingDiscard(true);
     else onOpenChange(false);
   }
   function report(next: PipelineNotice, reference?: { status?: number; code?: string }) {
@@ -104,7 +105,8 @@ function SubstatesSheetSession({ draftId, inProcessName, catalog, etag, onOpenCh
     busy.current = false; setPending(null);
   }
   function requestSave() {
-    if (readOnly || busy.current || !isDirty(current.current.editor)) return;
+    if (readOnly || busy.current || !dirty) return;
+    if (written.name.trim() && !addWritten()) return;
     setAttempted(true);
     const validation = validate(current.current.editor);
     if (!validation.ok) {
@@ -136,6 +138,12 @@ function SubstatesSheetSession({ draftId, inProcessName, catalog, etag, onOpenCh
       } else report(conflictNotice);
     }
     busy.current = false; setPending(null);
+  }
+  function addWritten(): boolean {
+    if (readOnly || busy.current) return false;
+    if (customProblem(current.current.editor, written.name)) { setWritten(old => ({ ...old, attempted: true })); document.getElementById("custom-substate")?.focus(); return false; }
+    addEntry(written.name); setWritten({ name: "", attempted: false });
+    return true;
   }
   function addEntry(name = "") {
     if (readOnly || busy.current) return;
@@ -186,7 +194,7 @@ function SubstatesSheetSession({ draftId, inProcessName, catalog, etag, onOpenCh
             </Item>
           </Fragment>)}</ItemGroup>
         </section>}
-        <CustomSubstateInput state={state} disabled={pending !== null} onAdd={addEntry} />
+        <CustomSubstateInput state={state} {...written} disabled={pending !== null} onName={name => setWritten({ name, attempted: false })} onAdd={() => { addWritten(); }} />
         {/* No empty-list placeholder: the suggestions and composer are the empty-state actions. */}
         {state.entries.length > 0 && <SubstatesReorder state={state} disabled={pending !== null} onDragStateChange={active => { dragging.current = active; }} onMove={(key, target) => edit(moveTo(current.current.editor, key, target))}>
           <ol aria-label="Subestados" className="flex flex-col gap-2">{state.entries.map((entry, index) => <SubstateRow key={entry.key} entry={entry} position={index + 1} state={state} disabled={pending !== null}

@@ -101,6 +101,22 @@ describe("sending to the client", () => {
     expect(note).toHaveValue("Su equipo la sigue");
   });
 
+  it("does not send without somebody who is being written", async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    await user.click(consent());
+    await user.click(screen.getByRole("button", { name: "Agregar a alguien de Cerro Alto" }));
+    const form = screen.getByRole("group", { name: "Nuevo contacto" });
+    await user.type(within(form).getByLabelText("Nombre"), "Roberto");
+    await user.click(send());
+    expect(await screen.findByText("Guarda a la persona que estás escribiendo, o cancela.")).toBeInTheDocument();
+    expect(actions.sendBatchAction).not.toHaveBeenCalled();
+    await user.click(within(form).getByRole("button", { name: "Cancelar" }));
+    await user.click(send());
+    await waitFor(() => expect(bodies()).toHaveLength(1));
+  });
+
   it("adds the first contact without leaving, and chooses them", async () => {
     const user = userEvent.setup();
     actions.loadContactsAction.mockResolvedValue({ ok: true, data: [] });

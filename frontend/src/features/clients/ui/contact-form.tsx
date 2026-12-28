@@ -58,7 +58,7 @@ function useContactForm({ client, contact, onSaved, onGone }: Person) {
       {wrong[part] && <FieldError>{wrong[part]}</FieldError>}</Field>;
 
   return {
-    save, busy, wrong: wrong.all, nameField, untouched: !name && !email,
+    save, busy, wrong: wrong.all, nameField,
     dirty: name !== (contact?.full_name ?? "") || email !== "" || phone !== (contact?.phone ?? "") || decides !== (contact?.can_decide ?? true),
     label: busy ? "Guardando" : contact ? "Guardar" : "Agregar",
     onKeyDown: (event: KeyboardEvent) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) { event.preventDefault(); void save(); } },
@@ -76,14 +76,17 @@ function useContactForm({ client, contact, onSaved, onGone }: Person) {
 const groupLabel = (contact?: Contact) => contact ? `Editar a ${contact.full_name}` : "Nuevo contacto";
 
 /** Inside another dialog: a box with its own buttons. Not a <form>, because there Enter must only add the person. */
-export function ContactForm({ intro, autoFocus, error, onCancel, ...person }: Person & {
+export function ContactForm({ intro, autoFocus, error, onCancel, onDirty, ...person }: Person & {
   /** Says what the person is for, when there is nobody yet. */
   intro?: boolean; autoFocus?: boolean; error?: string; onCancel?: () => void;
+  /** Whether there is somebody written and not saved. Must not change between renders. */
+  onDirty?: (dirty: boolean) => void;
 }) {
   const form = useContactForm(person);
-  const { nameField } = form;
+  const { nameField, dirty } = form;
+  useEffect(() => { onDirty?.(dirty); return () => onDirty?.(false); }, [dirty, onDirty]);
   useEffect(() => { if (autoFocus) nameField.current?.focus(); }, [autoFocus, nameField]);
-  const problem = form.wrong ?? (error && form.untouched ? error : undefined);
+  const problem = form.wrong ?? error;
   return <div role="group" aria-label={groupLabel(person.contact)} className="flex flex-col gap-4 rounded-2xl bg-muted p-4" onKeyDown={form.onKeyDown}>
     {intro && <p className="text-sm text-pretty">¿Quién revisa a los candidatos en {person.client.name}? Lo guardamos para la próxima vez.</p>}
     <div className="grid gap-4 sm:grid-cols-2">{form.fields(false, "bg-card")}</div>

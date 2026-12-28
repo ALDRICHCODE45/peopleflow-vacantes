@@ -204,6 +204,32 @@ describe("putting a time", () => {
     expect(api.scheduleAction.mock.calls[0][1]).toMatchObject({ starts_at: "2027-01-07T19:37:00.000Z", duration_minutes: 65, guests: { user_ids: [ME], others: [{ name: "Óscar Leal", email: "oscar@cerroalto.mx" }] } });
   });
 
+  const write = (name: string, email: string) => { fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: name } }); fireEvent.change(screen.getByLabelText("Correo"), { target: { value: email } }); };
+
+  it("invites whoever is written, also without pressing «Agregar»", async () => {
+    api.scheduleAction.mockResolvedValue(ok(scheduled));
+    await pickAna();
+    press("12:00"); press("Otra persona"); write("Óscar Leal", "Oscar@Cerroalto.mx");
+    expect(screen.getByText(/^Ana Sofía, Laura y Óscar reciben la invitación/)).toBeInTheDocument();
+    press("Agendar y avisarles");
+    await waitFor(() => expect(api.scheduleAction).toHaveBeenCalled());
+    expect(api.scheduleAction.mock.calls[0][1].guests.others).toEqual([{ name: "Óscar Leal", email: "oscar@cerroalto.mx" }]);
+  });
+
+  it("does not send with somebody half written, nor closes over it", async () => {
+    await pickAna();
+    press("12:00"); press("Otra persona"); write("Óscar Leal", "");
+    press("Agendar y avisarles");
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisa el correo");
+    expect(api.scheduleAction).not.toHaveBeenCalled();
+    write("", "oscar@cerroalto.mx"); press("Agendar y avisarles");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escribe su nombre.");
+    expect(api.scheduleAction).not.toHaveBeenCalled();
+    // Nothing written is nobody.
+    write(" ", ""); press("Agendar y avisarles");
+    await waitFor(() => expect(api.scheduleAction.mock.calls[0]?.[1].guests.others).toEqual([]));
+  });
+
   it("tries again with the same id when the answer was lost, and keeps what was written", async () => {
     api.scheduleAction.mockResolvedValueOnce(fail("uncertain")).mockResolvedValueOnce(ok(scheduled));
     await pickAna();
@@ -247,6 +273,29 @@ describe("putting a time", () => {
     expect(found).toBeInTheDocument();
     fireEvent.click(found);
     expect(await screen.findByRole("heading", { name: "Entrevista de Hugo" })).toBeInTheDocument();
+  });
+});
+
+describe("somebody added to an interview that is already there", () => {
+  const write = async () => {
+    await open([interview()]);
+    press(/Paola Garza Ruiz, jueves/); press("Cambiar el lugar, la duración o quién entra");
+    press("Otra persona");
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Óscar Leal" } }); fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "oscar@gmail.com" } });
+  };
+  // The user, 2026-12-27: wrote the address, pressed «Guardar el cambio», and it closed without saving nor saying a word.
+  it("is saved with «Guardar el cambio», and the form says who gets the email", async () => {
+    api.changeAction.mockResolvedValue(ok({ ...interview(), version: 2 }));
+    await write();
+    expect(screen.getByText("Solo quien agregaste recibe la invitación.")).toBeInTheDocument();
+    press("Guardar el cambio");
+    await waitFor(() => expect(api.changeAction).toHaveBeenCalledOnce());
+    expect(api.changeAction.mock.calls[0][2].guests).toMatchObject({ contact_ids: [LAURA.id], others: [{ name: "Óscar Leal", email: "oscar@gmail.com" }] });
+  });
+  it("is not thrown away by closing the form", async () => {
+    await write();
+    press("Cerrar");
+    expect(await screen.findByText("¿Descartar lo que elegiste?")).toBeInTheDocument();
   });
 });
 
