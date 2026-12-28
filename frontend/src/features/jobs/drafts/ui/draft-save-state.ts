@@ -11,19 +11,23 @@ import {
 import type { LocalDraftV2Snapshot } from "./draft-screening-v2-state";
 
 import type { DraftLeaveGuardHandle } from "./draft-leave-guard";
+import { draftPath } from "../reopen/handover";
 
 export type DraftIdentity = { draftId: string; etag: string };
 
+/** What the next editor needs to go on saving. The refs are the same ones: a save on its way still leaves its answer there. */
+export type DraftSaveHandover = { identity: React.RefObject<DraftIdentity | null>; inFlight: React.RefObject<boolean>; revision: React.RefObject<number>; result: DraftSaveResult | null; dirty: boolean };
+
 /** In-memory identity/key only: no autosave, automatic retries or browser credentials. */
-export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React.RefObject<DraftLeaveGuardHandle | null>) {
+export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React.RefObject<DraftLeaveGuardHandle | null>, taken?: DraftSaveHandover) {
   const pendingUrl = React.useRef<string | null>(null);
-  const identity = React.useRef<DraftIdentity | null>(initialIdentity ?? null);
+  const ownIdentity = React.useRef<DraftIdentity | null>(initialIdentity ?? null), identity = taken?.identity ?? ownIdentity;
   const createKey = React.useRef<string | null>(null);
-  const inFlight = React.useRef(false);
-  const revision = React.useRef(0);
+  const ownInFlight = React.useRef(false), inFlight = taken?.inFlight ?? ownInFlight;
+  const ownRevision = React.useRef(0), revision = taken?.revision ?? ownRevision;
   const [pending, setPending] = React.useState(false);
-  const [result, setResult] = React.useState<DraftSaveResult | null>(null);
-  const [dirty, setDirty] = React.useState(false);
+  const [result, setResult] = React.useState<DraftSaveResult | null>(taken?.result ?? null);
+  const [dirty, setDirty] = React.useState(taken?.dirty ?? false);
 
   function edited() {
     revision.current += 1;
@@ -56,7 +60,7 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
       if (response.ok) {
         const created = identity.current === null;
         identity.current = { draftId: response.draftId, etag: response.etag };
-        if (created) pendingUrl.current = `/empresa/vacantes/borradores/${response.draftId}`;
+        if (created) pendingUrl.current = draftPath(response.draftId);
         // Collapse the duplicate editor entry BEFORE replacing /nuevo. Await the
         // guard's own popstate, not a timer guessing when history.go completed.
         const released = await (leaveGuard?.current?.releaseSentinel() ?? Promise.resolve(true));
@@ -88,5 +92,5 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
     }
   }
 
-  return { save, edited, pending, result, dirty, saved: identity.current !== null };
+  return { save, edited, pending, result, dirty, saved: identity.current !== null, handover: { identity, inFlight, revision, result, dirty } };
 }
