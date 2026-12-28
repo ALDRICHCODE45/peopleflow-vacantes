@@ -216,7 +216,8 @@ describe("putting a time", () => {
     expect(api.scheduleAction.mock.calls[0][1].guests.others).toEqual([{ name: "Óscar Leal", email: "oscar@cerroalto.mx" }]);
   });
 
-  it("does not send with somebody half written, nor closes over it", async () => {
+  it("does not send with somebody half written", async () => {
+    api.scheduleAction.mockResolvedValue(ok(scheduled));
     await pickAna();
     press("12:00"); press("Otra persona"); write("Óscar Leal", "");
     press("Agendar y avisarles");
