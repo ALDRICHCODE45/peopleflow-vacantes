@@ -18,6 +18,8 @@ import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { SendHost } from "@/features/client-submissions/ui/send-host";
 import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { InterviewHost, useVacancyInterviews, VacancyInterviewsProvider } from "@/features/interviews/board/state";
+import { RULE_MS } from "@/features/automations/model";
+import { useChecklistRule } from "@/features/automations/use-checklist-rule";
 import { loadContactsAction } from "@/features/clients/actions";
 import type { Contact } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
@@ -67,6 +69,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   const vacancyId = item.vacancy.id;
   const submissions = useSubmissions()!, interviews = useVacancyInterviews();
   const { board } = state;
+  useChecklistRule(vacancyId, state, onAgain);
   const [open, setOpen] = useState<{ id: string; tab?: string } | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const [bar, setBar] = useState<HTMLElement | null>(null), [settled, setSettled] = useState<{ id: string; said: string | null; quiet?: boolean; undo?: () => void } | null>(null);
@@ -79,7 +82,12 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   // An interview and a rule say themselves when they are solved; the rest is read in the board.
   const bySaid = settled?.id === item.id;
   const solved = !item.done && (bySaid || known && !state.stale && people.every(entry => entry.solved));
-  const settle = useCallback<Settle>((said, how) => setSettled({ id: item.id, said, ...how }), [item.id]);
+  const { reload } = state, fresh = useRef({ onAgain, reload });
+  useEffect(() => { fresh.current = { onAgain, reload }; });
+  const settle = useCallback<Settle>((said, how) => {
+    setSettled({ id: item.id, said, ...how });
+    if (how?.follows) setTimeout(() => { fresh.current.onAgain(); void fresh.current.reload(); }, RULE_MS);
+  }, [item.id]);
   const told = useRef<string | null>(null);
   useEffect(() => {
     if (!solved || told.current === item.id) return;

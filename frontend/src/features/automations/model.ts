@@ -25,3 +25,6 @@ export function refusalText(code: string): string {
     default: return "No hubo respuesta. Revisa tu conexión e intenta otra vez.";
   }
 }
+
+/** A rule acts ten seconds after what it waited for, and is looked for every five (automations-v1, A5). */
+export const RULE_MS = 17_000;

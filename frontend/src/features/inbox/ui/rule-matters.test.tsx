@@ -66,6 +66,11 @@ it("moves whoever is proposed, once, and shows first what the rule was waiting f
   expect(solved).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("button", { name: "Sí, pasar" })).toBeNull();
 });
+it("says when it happened, also while it is postponed", async () => {
+  await show(proposedItem("test_finished", { at: AT, stage: here, candidates: [ana], snoozed_until: "2027-01-09T15:00:00Z" }));
+  expect(screen.getByText("El 4 de enero")).toBeInTheDocument();
+  expect(screen.queryByText(/^Vuelve/)).toBeNull();
+});
 it("leaves them where they are, and does not ask again", async () => {
   await show(proposal());
   await userEvent.click(button("Dejar aquí"));

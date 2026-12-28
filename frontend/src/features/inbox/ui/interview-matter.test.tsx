@@ -13,6 +13,8 @@ vi.mock("@/features/interviews/ui/schedule-form", () => ({ ScheduleForm: ({ subj
 vi.mock("@/features/clients/actions", () => ({ loadContactsAction: vi.fn(async () => ({ ok: true, data: [{ id: guest("contact", "Laura Méndez").contact_id, full_name: "Laura Méndez", email: "laura@cliente.mx", phone: "81 1234 5678", can_decide: true, disabled_at: null }] })) }));
 vi.mock("@/features/pipeline-movement/actions", () => ({ loadParticipationAction: vi.fn(async () => ({ ok: true, data: { contact: { email: "paola@correo.mx", phone: null } } })) }));
 vi.mock("../actions", () => ({ snoozeAction: snooze }));
+const { rules } = vi.hoisted(() => ({ rules: vi.fn() }));
+vi.mock("@/features/process-templates/actions", () => ({ loadVacancySettingsAction: rules }));
 // The menu is walked in the browser: in jsdom it takes too long to open.
 vi.mock("./snooze-menu", () => ({ SnoozeMenu: ({ label, onChoose }: { label?: string; onChoose: (until: Date) => void }) => <button onClick={() => onChoose(new Date(Date.now() + 86_400_000))}>{label}</button> }));
 import { InterviewMatter } from "./interview-matter";
@@ -34,7 +36,7 @@ async function show(kind: InboxItem["kind"], from: Interview) {
 }
 const press = (name: string | RegExp) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
 
-beforeEach(() => { vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }); document.body.innerHTML = '<div id="bar"></div>'; });
+beforeEach(() => { rules.mockResolvedValue({ ok: true, data: { automations: [] } }); vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }); document.body.innerHTML = '<div id="bar"></div>'; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it("asks how it went, and answering only offers what comes next", async () => {
@@ -163,4 +165,22 @@ it("says that the vacancy closed, and not that somebody left, when that is why",
   await act(async () => {});
   expect(screen.getByText(/El proceso de esta vacante finalizó\. Al cancelar la entrevista avisamos/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cancelar la entrevista" })).toBeEnabled();
+});
+
+it("says what a rule of the vacancy does next, instead of asking to be reminded", async () => {
+  const from = base(), stage = itemOf("interview_how", from).stage!, rule = { stage_id: stage.id, kind: "advance", when: "interview_done", enabled: true, applies: true, next_name: "En proceso" };
+  for (const [mode, words] of [["propose", /^En unos segundos te proponemos en tu bandeja pasar a \S+ a «En proceso»\.$/], ["auto", /^En unos segundos pasa en automático a «En proceso»\./]] as const) {
+    cleanup(); settled.mockClear();
+    rules.mockResolvedValue({ ok: true, data: { automations: [{ ...rule, mode }] } });
+    record.mockResolvedValue({ ok: true, data: { ...from, outcome: "took_place" } });
+    await show("interview_how", from);
+    await press(/^Se hizo/);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recordármelo antes" })).toBeNull();
+    expect(settled).toHaveBeenCalledWith("Ya quedó anotado", { quiet: false, follows: true });
+  }
+  // One that is off, or about another column, says nothing.
+  cleanup(); rules.mockResolvedValue({ ok: true, data: { automations: [{ ...rule, mode: "auto", enabled: false }, { ...rule, mode: "auto", stage_id: "other" }] } });
+  await show("interview_how", from); await press(/^Se hizo/);
+  expect(screen.getByRole("button", { name: "Recordármelo antes" })).toBeInTheDocument();
 });

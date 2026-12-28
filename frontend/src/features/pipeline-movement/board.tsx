@@ -34,6 +34,7 @@ import { substateConfigHref } from "./substates";
 import { matchesSearch, useBoardSearch } from "./board-search";
 import { useCandidateParam } from "./board-candidate-param";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
+import { useChecklistRule } from "@/features/automations/use-checklist-rule";
 import { ChecklistProvider, useBoardChecklist } from "@/features/vacancy-checklist/board/state";
 import { ChecklistComparison, ChecklistRetry } from "@/features/vacancy-checklist/board/ui";
 import { orderByFit } from "@/features/vacancy-checklist/board/fit";
@@ -62,6 +63,7 @@ function BoardSession(props: Props) {
 }
 function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartReplacement, onBoardChange, onPublish, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
   const checklist = useBoardChecklist()!;
+  useChecklistRule(vacancyId, state);
   const [bestFit, setBestFit] = useState(false);
   const [sortNotice, setSortNotice] = useState("");
   const languages = useLanguageCatalog();

@@ -143,7 +143,7 @@ describe("one interview", () => {
     api.recordAction.mockResolvedValueOnce(ok({ ...past, outcome: "took_place", version: 2 })).mockResolvedValueOnce(ok({ ...past, version: 3 }));
     await open([past]);
     press(/¿Cómo fue\?/); press(/Se hizo/);
-    await screen.findByText("Anotado. Paola sigue en su etapa hasta que tú decidas.");
+    await screen.findByText("Anotado: la entrevista de Paola se hizo.");
     fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
     await waitFor(() => expect(api.recordAction.mock.calls.map(call => call.slice(2))).toEqual([[1, "took_place"], [2, null]]));
   });

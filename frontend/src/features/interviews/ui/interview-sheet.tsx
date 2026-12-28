@@ -59,7 +59,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
     if (!result.ok) return setError(result.code === "interview_changed" ? "Alguien la cambió mientras la veías. Ciérrala y vuelve a abrirla." : failureOf(result, true));
     if (!outcome) return onChanged(result.data, "Puedes decir otra vez cómo fue.");
     const undo = () => reach(recordAction(interview.vacancy.id, interview.id, result.data.version, null)).then(back => { if (back.ok) onChanged(back.data, "Deshecho."); else onSaid("No se pudo deshacer. Ábrela y vuelve a intentar."); });
-    onChanged(result.data, outcome === "took_place" ? `Anotado. ${who} sigue en su etapa hasta que tú decidas.` : `Anotado. Si le vas a poner otra fecha, está en «Por agendar».`, undo);
+    onChanged(result.data, outcome === "took_place" ? `Anotado: la entrevista de ${who} se hizo.` : `Anotado. Si le vas a poner otra fecha, está en «Por agendar».`, undo);
   }
   async function remind() {
     const results = await run("nudge", async () => { const out = []; for (const guest of missing) out.push(await reach(nudgeAction(interview.vacancy.id, interview.id, guest.id))); return out; });
