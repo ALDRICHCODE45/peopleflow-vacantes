@@ -1,0 +1,14 @@
+{
+  "title": "Portal de tu cliente",
+  "brief": "Tu cliente ve sus vacantes, en qué van, lo que acordaron, sus documentos y cuánto ha tardado, sin que nadie escriba un reporte",
+  "feature": "odd/tasks/client-portal.md",
+  "artboards": [
+    { "file": "01-tus-vacantes.html", "title": "01 · Tus vacantes", "tradeoff": "Primero lo único que le toca hacer; después cada vacante como el camino de tu proceso, en sus palabras", "width": 1440, "height": 1000 },
+    { "file": "02-una-vacante.html", "title": "02 · Una vacante", "tradeoff": "Toca cada momento del camino. Los nombres solo salen de quien ya le presentaste", "width": 1440, "height": 1240 },
+    { "file": "03-en-celular.html", "title": "03 · En celular", "tradeoff": "Lo mismo, para contestar desde el teléfono", "width": 390, "height": 844 },
+    { "file": "04-una-vacante-en-oscuro.html", "title": "04 · En oscuro", "tradeoff": "La vacante con el tema oscuro", "width": 1440, "height": 1240 },
+    { "file": "05-lo-que-acordaron.html", "title": "05 · Lo que acordaron (reclutador)", "tradeoff": "Escribes en qué quedaron y tu cliente lo confirma con un toque. Contesta en el celular de la derecha y mira la izquierda", "width": 1440, "height": 1000 },
+    { "file": "06-lo-que-ve-tu-cliente.html", "title": "06 · Lo que ve tu cliente (dueño)", "tradeoff": "Se elige en la plantilla y se ve al momento. Apaga y prende cada parte", "width": 1440, "height": 900 },
+    { "file": "07-los-correos.html", "title": "07 · Los correos", "tradeoff": "El resumen de los lunes es el reporte que nadie tiene que escribir", "width": 1440, "height": 1000 }
+  ]
+}
