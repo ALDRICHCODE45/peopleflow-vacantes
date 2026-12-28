@@ -1,0 +1,116 @@
+package main
+
+import (
+	"context"
+	"errors"
+
+	boardapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
+	boardstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/board"
+	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
+	automationshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/http"
+	automationsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/draftstore"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// newAutomations is the background step that does what the rules of the vacancies say (automations-v1 §4).
+func newAutomations(pool *pgxpool.Pool, board *boardstore.Store) *automationsstore.Effects {
+	return automationsstore.NewEffects(pool, automationsBoard{board}, draftstore.WantedAnswers)
+}
+
+func newAutomationsHandler(board *boardstore.Store) *automationshttp.Handler {
+	return automationshttp.NewHandler(automationsstore.NewStore(automationsBoard{board}))
+}
+
+// happened tells the rules of a vacancy that something happened to somebody.
+func happened(trigger string) func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error {
+	return func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error {
+		return automationsstore.Happened(ctx, tx, participation, trigger)
+	}
+}
+
+// applied adds, to what already happens when somebody applies, that the rules know it.
+type applied struct {
+	next interface {
+		OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error
+	}
+}
+
+func (a applied) OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error {
+	if err := a.next.OnStageEntered(ctx, tx, process, participation, stage, kind); err != nil {
+		return err
+	}
+	return automationsstore.Happened(ctx, tx, participation, automations.AnswersWanted)
+}
+
+// automationsBoard lets the rules use the ordinary board move without either feature importing the other.
+type automationsBoard struct{ store *boardstore.Store }
+
+func (b automationsBoard) Mutate(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, automations.Vacancy) error) error {
+	return automationsBoardError(b.store.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, m *boardstore.Mutation) error {
+		return fn(ctx, &automationsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}})
+	}))
+}
+
+func (b automationsBoard) AsSystem(ctx context.Context, company, vacancy uuid.UUID, fn func(context.Context, automations.Vacancy, bool) error) error {
+	return automationsBoardError(b.store.MutateAsSystem(ctx, company, vacancy, func(ctx context.Context, m *boardstore.Mutation, finished bool) error {
+		return fn(ctx, &automationsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}}, finished)
+	}))
+}
+
+type automationsVacancy struct {
+	mutation *boardstore.Mutation
+	items    map[uuid.UUID]*boardapp.Item
+}
+
+func (v *automationsVacancy) Tx() pgx.Tx { return v.mutation.Tx() }
+
+func (v *automationsVacancy) Stages() []automations.Stage {
+	stages := v.mutation.Pipeline().Stages
+	out := make([]automations.Stage, len(stages))
+	for i, stage := range stages {
+		out[i] = automations.Stage{ID: stage.ID, Placement: stage.Kind == "placement"}
+	}
+	return out
+}
+
+func (v *automationsVacancy) Lock(ctx context.Context, participation uuid.UUID) (*automations.Person, error) {
+	item, err := v.mutation.Lock(ctx, participation)
+	if err != nil {
+		return nil, automationsBoardError(err)
+	}
+	v.items[item.ID] = &item
+	return &automations.Person{ID: item.ID, StageID: item.StageID, Discarded: item.Discard != nil}, nil
+}
+
+func (v *automationsVacancy) Move(ctx context.Context, person *automations.Person, stage string) error {
+	item := v.items[person.ID]
+	if item == nil {
+		return errors.New("candidate was not locked")
+	}
+	if err := v.mutation.Move(ctx, item, stage); err != nil {
+		return err
+	}
+	person.StageID = item.StageID
+	return nil
+}
+
+func automationsBoardError(err error) error {
+	var finished *boardapp.ProcessFinished
+	if errors.As(err, &finished) {
+		return &automations.ProcessFinished{Lifecycle: finished.Lifecycle}
+	}
+	for _, pair := range [][2]error{
+		{boardapp.ErrNotFound, automations.ErrNotFound}, {boardapp.ErrTeamAccessEnded, automations.ErrTeamAccessEnded},
+		{boardapp.ErrUnauthenticated, automations.ErrUnauthenticated}, {boardapp.ErrForbidden, automations.ErrForbidden},
+		{boardapp.ErrCompanyInactive, automations.ErrCompanyInactive}, {boardapp.ErrCompanyNotActive, automations.ErrCompanyNotActive},
+		{boardapp.ErrNotPublished, automations.ErrNotPublished},
+	} {
+		if errors.Is(err, pair[0]) {
+			return pair[1]
+		}
+	}
+	return err
+}

@@ -7,6 +7,7 @@ import (
 	boardapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	boardstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/board"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
+	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
 	interviews "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/application"
 	interviewshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/infrastructure/http"
 	interviewsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/infrastructure/postgres"
@@ -17,7 +18,7 @@ import (
 )
 
 func newInterviewsHandler(pool *pgxpool.Pool, board *boardstore.Store, events auditport.AuditEventRepository) *interviewshttp.Handler {
-	return interviewshttp.NewHandler(interviewsstore.NewStore(pool, interviewsBoard{store: board}, events), draftjson.Decode)
+	return interviewshttp.NewHandler(interviewsstore.NewStore(pool, interviewsBoard{store: board}, events).WhenTookPlace(happened(automations.InterviewDone)), draftjson.Decode)
 }
 
 // interviewsBoard lets interviews use the board's authorization without importing it.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
 	"net/http"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
@@ -26,7 +27,7 @@ func newPsychometricInvitationsHandler(pool *pgxpool.Pool, jobs *draftstore.Stor
 }
 
 func newPsychometricAssessmentHandler(pool *pgxpool.Pool, jobs *draftstore.Store) *profilehttp.AssessmentHandler {
-	return profilehttp.NewAssessmentHandler(profilepostgres.NewAssessmentStore(pool, jobs))
+	return profilehttp.NewAssessmentHandler(profilepostgres.NewAssessmentStore(pool, jobs).WhenFinished(happened(automations.TestFinished)))
 }
 
 // Cross-feature composition stays here, not in either feature package.

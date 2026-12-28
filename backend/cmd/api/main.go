@@ -436,7 +436,7 @@ func run() error {
 	draftStore := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(postgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
 	// Carried replacement candidates trigger the same stage-entry effects (psychometric auto-send) as an intake.
 	draftStore.WithStageEntryHook(newPsychometricStageEntryHook(draftStore))
-	participationHandler := applicationsv2http.NewHandler(applicationsv2postgres.NewStore(pool, auditRepo, participationRules{}, draftStore).WithStageEntryHook(newPsychometricStageEntryHook(draftStore)), draftjson.Decode)
+	participationHandler := applicationsv2http.NewHandler(applicationsv2postgres.NewStore(pool, auditRepo, participationRules{}, draftStore).WithStageEntryHook(applied{newPsychometricStageEntryHook(draftStore)}), draftjson.Decode)
 
 	// Jobs wiring: jobs repo (sqlc data layer over the same pool)
 	// -> service -> handler. Public read slice — no identity user
@@ -461,6 +461,9 @@ func run() error {
 	// waited for, on shutdown before the pool is closed.
 	stopClientAnswers := startNotificationFanOut(ctx, newClientAnswers(pool, boardStore, auditRepo))
 	defer stopClientAnswers()
+	// automations-v1 §4: what a rule waits for takes effect ten seconds later, in the same way.
+	stopAutomations := startNotificationFanOut(ctx, newAutomations(pool, boardStore))
+	defer stopAutomations()
 	stopClientMailer := startNotificationFanOut(ctx, clientMailer)
 	defer stopClientMailer()
 	stopInterviewMailer := startNotificationFanOut(ctx, interviewMailer)
@@ -581,9 +584,10 @@ func run() error {
 		publicJobsHandler:  publicJobsHandler,
 		savedJobsHandler:   jobshttp.NewSavedJobsHandler(savedjobsstore.NewStore(pool)),
 		requesterHandler:   requesterHandler, clientsHandler: clientsHandler, submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, submissionsSwitch.Enabled()),
-		portalHandler:     clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, movementStorage), clientportal.NewLimiter(), draftjson.Decode),
-		inboxHandler:      newInboxHandler(pool),
-		interviewsHandler: newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
+		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, movementStorage), clientportal.NewLimiter(), draftjson.Decode),
+		inboxHandler:       newInboxHandler(pool),
+		automationsHandler: newAutomationsHandler(boardStore),
+		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(draftStore),
 		queries:                queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,

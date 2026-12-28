@@ -14,6 +14,7 @@ import (
 	poolhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/http/pool"
 	applicationsv2http "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/http/v2"
 	audithttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/http"
+	automationshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/http"
 	candidateshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http"
 	cvshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http/cvs"
 	catalogshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/catalogs/infrastructure/http"
@@ -147,6 +148,7 @@ type routerDeps struct {
 	submissionsHandler     *submissionshttp.Handler         // send candidates to client (client-approval-v1 §5.2)
 	portalHandler          *clientportal.Handler            // portal access (client-approval-v1 §6)
 	inboxHandler           *inboxhttp.Handler               // recruiter inbox (recruiter-inbox-v1)
+	automationsHandler     *automationshttp.Handler         // what a rule did or proposed (automations-v1 §4)
 	interviewsHandler      *interviewshttp.Handler          // interview scheduling (interviews-v1 §2)
 	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
 	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
@@ -669,6 +671,13 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(identityhttp.NoStore, d.requireAuth)
 		d.inboxHandler.RegisterRoutes(r, d.requireRecruiter)
 	})
+	// Automations (automations-v1 §4): vacancy team answers what a rule did or proposed.
+	if d.automationsHandler != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(identityhttp.NoStore, d.requireAuth)
+			d.automationsHandler.RegisterRoutes(r, d.requireRecruiter)
+		})
+	}
 	// Interviews (interviews-v1 §2): vacancy team schedules interviews.
 	if d.interviewsHandler != nil {
 		r.Group(func(r chi.Router) {

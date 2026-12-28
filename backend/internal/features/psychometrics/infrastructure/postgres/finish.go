@@ -89,6 +89,11 @@ func (s *AssessmentStore) finishAssessment(ctx context.Context, tx pgx.Tx, a ass
 	if err = s.invitations.jobs.AuditPsychometricInvitation(ctx, tx, actor, v.process, v.participation, v.i.ID, audit.EventPsychometricAssessmentFinished); err != nil {
 		return assessment.Result{}, err
 	}
+	if s.finished != nil {
+		if err = s.finished(ctx, tx, v.participation); err != nil {
+			return assessment.Result{}, err
+		}
+	}
 	response, err := assessmentResult(struct {
 		Status string `json:"status"`
 	}{"finished"}, 200)

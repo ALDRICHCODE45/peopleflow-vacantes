@@ -21,12 +21,20 @@ type Store struct {
 	pool  *pgxpool.Pool
 	board app.Board
 	audit auditport.AuditEventRepository
+	// tookPlace is told, in the same transaction, that somebody was interviewed. Optional.
+	tookPlace func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error
 }
 
 var _ app.Desk = (*Store)(nil)
 
 func NewStore(pool *pgxpool.Pool, board app.Board, events auditport.AuditEventRepository) *Store {
 	return &Store{pool: pool, board: board, audit: events}
+}
+
+// WhenTookPlace lets another feature know that an interview took place.
+func (s *Store) WhenTookPlace(tell func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error) *Store {
+	s.tookPlace = tell
+	return s
 }
 
 // Schedule writes the interview and its guests, or nothing. The same request again gives the same answer.
@@ -154,6 +162,11 @@ func (s *Store) Record(ctx context.Context, company, actor, vacancy, id uuid.UUI
 		outcome := "none"
 		if in.Outcome != nil {
 			outcome = *in.Outcome
+		}
+		if s.tookPlace != nil && outcome == app.OutcomeTookPlace {
+			if err := s.tookPlace(ctx, tx, before.Candidate.ParticipationID); err != nil {
+				return err
+			}
 		}
 		return s.record(ctx, tx, audit.EventInterviewOutcomeRecorded, company, actor, vacancy, id, before.Candidate.ParticipationID, map[string]string{"outcome": outcome})
 	})

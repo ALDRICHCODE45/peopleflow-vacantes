@@ -203,9 +203,17 @@ type Entry struct {
 	Departure        bool      `json:"departure"`
 	Actor            Actor     `json:"actor"`
 	At               time.Time `json:"at"`
-	Reason           *Reason   `json:"-"`
-	Comment          *string   `json:"-"`
-	CandidateMessage *string   `json:"-"`
+	// Automation is the rule that moved them, when it was one (automations-v1 §5).
+	Automation       *Automation `json:"-"`
+	Reason           *Reason     `json:"-"`
+	Comment          *string     `json:"-"`
+	CandidateMessage *string     `json:"-"`
+}
+type Automation struct {
+	RunID   string `json:"run_id"`
+	Trigger string `json:"trigger"`
+	// CanUndo is false once anything else happened to them.
+	CanUndo bool `json:"can_undo"`
 }
 type History struct {
 	Items []Entry `json:"items"`
