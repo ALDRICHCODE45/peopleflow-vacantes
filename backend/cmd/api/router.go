@@ -297,6 +297,7 @@ func newRouter(d routerDeps) chi.Router {
 				r.Get("/v2/me/company/process-templates", d.processTemplateHandler.List)
 				r.Get("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Get)
 				r.Put("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Put)
+				r.Put("/v2/me/company/job-drafts/{id}/automations/{stage_id}/{kind}", d.vacancyTemplateHandler.Adjust)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireOwner)

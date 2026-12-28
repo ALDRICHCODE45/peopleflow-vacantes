@@ -305,6 +305,8 @@ func classifyDraftError(err error) httpjson.Definition {
 		return httpjson.Resolve(httpjson.CodeNotFound)
 	case errors.Is(err, processtemplate.ErrNotAvailable):
 		return httpjson.Resolve(httpjson.CodeProcessTemplateNotAvailable)
+	case errors.Is(err, processtemplate.ErrNoAutomation):
+		return httpjson.Resolve(httpjson.CodeNotFound)
 	case errors.Is(err, processtemplate.ErrPublished):
 		return httpjson.Resolve(httpjson.CodeVacancyAlreadyPublished)
 	case errors.Is(err, drafts.ErrPayloadTooLarge):

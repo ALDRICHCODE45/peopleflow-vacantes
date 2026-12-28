@@ -57,6 +57,9 @@ type Column struct {
 	Checklist    bool    `json:"checklist"`
 	Psychometric bool    `json:"psychometric"`
 	MaxDays      *int    `json:"max_days"`
+	// Absent when it does nothing by itself, so that a template without rules is written as before them.
+	Advance *Advance `json:"advance,omitempty"`
+	Notice  *Notice  `json:"notice,omitempty"`
 }
 
 type Delivery struct {
@@ -133,6 +136,7 @@ func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 	var questions []checklist.Question
 	questions, out.Questions = v.questions(root)
 	out.Checklist = v.checklist(root, questions)
+	v.applicable(out.Columns, out.Questions)
 	if raw, present := root["delivery"]; !present || raw != nil {
 		if object, ok := v.object(root, "delivery", "candidates", "business_days"); ok {
 			out.Delivery = &Delivery{Candidates: v.number(object, "delivery.", "candidates", 1, maxCandidates), BusinessDays: v.number(object, "delivery.", "business_days", 1, maxDays)}
@@ -172,7 +176,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -202,6 +206,7 @@ func (v *validator) columns(root map[string]any) []Column {
 		if c.MaxDays != nil && c.Key == last {
 			v.add(path+"max_days", "not_allowed")
 		}
+		v.automations(object, path, &c)
 		out = append(out, c)
 	}
 	if len(out) == len(items) && (out[0].Key != first || out[len(out)-1].Key != last || slices.ContainsFunc(system, func(key string) bool { return !keys[key] })) {
