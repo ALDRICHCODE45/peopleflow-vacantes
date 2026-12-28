@@ -24,11 +24,13 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 ## Tasks
 
 - [x] T1 | S1-S8 | drawings in `design/automations/`
-- [ ] T2 | S1-S9 | contract `docs/contracts/automations-v1.md`
-- [ ] T3 | S1-S5, S8 | API 1: rules in the definition of a template (`schema_version` 2) and in the copy of a vacancy
-- [ ] T4 | S2-S4, S6, S9 | API 2: what happened, each rule once, the move of the system and its undo
-- [ ] T5 | S1-S5, S8 | the map: the bolt, the notice, their panels and the walk
-- [ ] T6 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
+- [x] T2 | S1-S9 | contract `docs/contracts/automations-v1.md`
+- [ ] T3 | S1-S5, S7, S8 | API 1: rules in the definition of a template, in the copy and in the vacancy
+- [ ] T4 | S2-S4, S6, S9 | API 2: the worker with what happens on applying, finishing a test and an interview; its undo and the history
+- [ ] T5 | S2 | API 3: the checklist evaluated on the server
+- [ ] T6 | S3, S5 | API 4: what is proposed and who arrived, in the inbox and in the notifications
+- [ ] T7 | S1-S5, S8 | the map: the bolt, the notice, their panels and the walk
+- [ ] T8 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
 
 ## Log
 
@@ -36,3 +38,4 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 - L2 (parent, 2026-12-28) Read in the code: there is no table of facts nor of pending work (the inbox is a reading); the only move of the system is the one after a client approves (`board.MutateAsSystem`, `submissions/infrastructure/postgres/effects.go`), and it can already be undone. The psychometric test already sends itself on arriving at a column. Nothing knows on the server whether somebody meets every required criterion: the automatic ones are evaluated by the page, so T4 must bring that to the server or count only what a person marks.
 - L3 (user, 2026-12-28) To both questions: «Si hermano, la vdd es que todo me gusta mucho, la unica duda que tengo: [...] En muchas ocaciones veo que para seleccionar la columna se le tiene que poner el nombre de la columna, si lo entiendo bien, debe ser una columna ya existente en el pipeline no es asi?? [...] el usuario puede facilmente poner una columna que no existe por un error ortografico.. me sigues? pero creo que estoy siendo muy exagerado..»
 - L4 (parent) The name is only what the board shows: a column has a key, and nothing looks it up by name. But the panel shows an empty-looking field called «Nombre» and he read it as a search. So the panel says what the name is for, and a base column that was renamed can go back to its own name. No rule ever asks to write the name of a column.
+- L5 (parent, 2026-12-28) Contract written. Differs from the drawing: a notice goes to the responsible or to the whole team, never to one person by name (A11). To tell the user when the map is shown.
