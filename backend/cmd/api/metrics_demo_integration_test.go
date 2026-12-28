@@ -274,6 +274,8 @@ func demoRows(t *testing.T, h *draftFlowHarness) map[string]int {
 		"vacancy_assignments":   `SELECT count(*) FROM vacancy_assignments WHERE company_id=$1`,
 		"vacancy_reassignments": `SELECT count(*) FROM vacancy_reassignments WHERE company_id=$1`,
 		"placement_credits":     `SELECT count(*) FROM placement_credits WHERE company_id=$1`,
+		"process_templates":     `SELECT count(*) FROM process_templates WHERE company_id=$1`,
+		"process_template_uses": `SELECT count(*) FROM process_template_uses WHERE company_id=$1`,
 		"job_draft_requesters":  `SELECT count(*) FROM job_draft_requesters WHERE company_id=$1`,
 		"company_candidate_cvs": `SELECT count(*) FROM company_candidate_cvs WHERE company_id=$1`,
 		"process_participations": `SELECT count(*) FROM process_participations p WHERE p.process_id IN (SELECT id FROM job_drafts WHERE company_id=$1)
@@ -385,6 +387,11 @@ func TestMetricsDemo_FiguresEqualListsAndRemove(t *testing.T) {
 	audit := demoRows(t, h)["audit_events"]
 	if audit == 0 {
 		t.Fatal("the audited lists wrote no audit rows")
+	}
+	// Somebody opened the templates of the demo, and said which one a client uses.
+	if _, err := h.pool.Exec(ctx, `WITH t AS (INSERT INTO process_templates (id,company_id,name,definition,created_by) VALUES (gen_random_uuid(),$1,'Directo','{}',$2) RETURNING id)
+ INSERT INTO process_template_uses (company_id,client_id,template_id) SELECT $1,$3,id FROM t`, metricsdemo.CompanyID(), a.owner, metricsdemo.ID("requester", "banorte")); err != nil {
+		t.Fatal(err)
 	}
 	removed, err := metricsdemo.Remove(ctx, h.pool, demoDB)
 	if err != nil {

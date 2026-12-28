@@ -274,3 +274,24 @@ func TestReplacement_KeepsHowTheVacancyWasWorked(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 }
+
+// Pressing twice makes one vacancy; the same key asking for another template is another request, and it is said.
+func TestVacancyTemplate_TheSameKey(t *testing.T) {
+	w := newTemplatesWorld(t)
+	direct, approval, key := w.named(t, "Directo").ID, w.named(t, "Con visto bueno del cliente").ID, uuid.NewString()
+	send := func(query string) draftFlowResponse {
+		return w.do(t, "POST", draftFlowV2Path+query, `{"fields":{"title":"Jefe de Almacén"}}`, w.recruiter, map[string]string{"Content-Type": "application/json", "Idempotency-Key": key})
+	}
+	first := send("?process_template=" + approval)
+	id := w.made(t, first)
+	again := send("?process_template=" + approval)
+	if w.made(t, again) != id || again.header.Get("Idempotency-Replayed") != "true" || w.rows(t, id) != "columns:1 steps:1 delivery:1 settings:1" {
+		t.Errorf("%v %s", again.header, w.rows(t, id))
+	}
+	for _, query := range []string{"?process_template=" + direct, ""} {
+		w.want(t, send(query), 409, "idempotency_conflict")
+	}
+	if got := w.of(t, id); got.Template.Name != "Con visto bueno del cliente" {
+		t.Errorf("%+v", got.Template)
+	}
+}

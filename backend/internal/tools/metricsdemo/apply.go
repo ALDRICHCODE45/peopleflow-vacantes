@@ -193,6 +193,9 @@ func purge(ctx context.Context, tx pgx.Tx, company uuid.UUID, fictitious []uuid.
 		// tramos, functions, reassignments, mode, commitment and closing
 		// target changes, and the draft configurations.
 		{"job_drafts", `DELETE FROM job_drafts WHERE company_id=$1`, false},
+		// Made by the app the first time somebody opens the templates.
+		{"process_template_uses", `DELETE FROM process_template_uses WHERE company_id=$1`, false},
+		{"process_templates", `DELETE FROM process_templates WHERE company_id=$1`, false},
 		{"job_draft_requesters", `DELETE FROM job_draft_requesters WHERE company_id=$1`, false},
 		// Rows the seed never writes but the app may create for the company
 		// once someone uses it: legacy jobs (POST /jobs, saved_jobs cascade)

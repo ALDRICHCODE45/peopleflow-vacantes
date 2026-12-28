@@ -56,7 +56,7 @@ All under `/v2/me/company`, with session and an active company.
 | `GET /job-drafts/{id}/process-template` | who opens the vacancy | which one it started from, its settings, and whether it can still be changed |
 | `PUT /job-drafts/{id}/process-template` | who edits the vacancy | `{ template_id }`. Only while it is a draft: afterwards 409 `vacancy_already_published`. It replaces the whole configuration, and every piece gets a new version: whoever had one open does not save over it |
 | `GET /job-drafts/{id}/as-template` | owner | `{ definition }`: how that vacancy is worked, to save it |
-| `POST /job-drafts?process_template={id}` | as today | without it, T5. Not a template of the company, or archived: 409 `process_template_not_available` |
+| `POST /job-drafts?process_template={id}` | as today | without it, T5. Not a template of the company, or archived: 409 `process_template_not_available`. The same `Idempotency-Key` with another template: 409 `idempotency_conflict` |
 
 ```jsonc
 // GET /process-templates

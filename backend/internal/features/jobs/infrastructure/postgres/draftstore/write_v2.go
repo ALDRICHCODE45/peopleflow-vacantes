@@ -1,6 +1,7 @@
 package draftstore
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 
@@ -43,6 +44,11 @@ func (s *Store) CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key 
 		return drafts.Result{}, mapInputError(err)
 	}
 	fingerprint := create.Fingerprint()
+	// What makes two requests the same one: the form, and the template when it was chosen by hand.
+	request := bytes.Clone(fingerprint)
+	if template != nil {
+		request = append(request, template[:]...)
+	}
 	if err := lockIdempotencyKey(ctx, tx, companyID, actorID, createV2Operation, canonicalKey); err != nil {
 		return drafts.Result{}, err
 	}
@@ -54,7 +60,7 @@ func (s *Store) CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key 
 		if err := authorizeAddressedDraftV2(ctx, tx, auth, actorID, companyID, existing.etag); err != nil {
 			return drafts.Result{}, err
 		}
-		match, err := fingerprintsMatch(existing.algorithm, existing.fingerprint, fingerprint)
+		match, err := fingerprintsMatch(existing.algorithm, existing.fingerprint, request)
 		if err != nil {
 			return drafts.Result{}, err
 		}
@@ -106,7 +112,7 @@ func (s *Store) CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key 
    (id, company_id, actor_id, operation, idem_key, fingerprint, fingerprint_algorithm, response_body, response_etag)
    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		uuid.Must(uuid.NewV7()), companyID, actorID, createV2Operation, canonicalKey,
-		fingerprintDigest(fingerprint), FingerprintAlgorithmSHA256, responseBody, etag,
+		fingerprintDigest(request), FingerprintAlgorithmSHA256, responseBody, etag,
 	); err != nil {
 		return drafts.Result{}, fmt.Errorf("insert v2 idempotency record: %w", err)
 	}
