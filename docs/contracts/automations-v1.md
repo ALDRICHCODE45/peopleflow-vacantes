@@ -60,7 +60,7 @@ The client's yes is one more, with `when: client_approved`. For it, off and `pro
 
 ```text
 automation_runs  id, company_id, process_id, participation_id, stage_id, trigger, mode, due_at,
-                 outcome (moved | proposed | skipped), reason, history_id,
+                 outcome (moved | proposed | skipped), reason, history_id, acted_at,
                  answered (accepted | dismissed | undone), answered_by, answered_at, created_at
 ```
 
@@ -73,18 +73,18 @@ automation_runs  id, company_id, process_id, participation_id, stage_id, trigger
 
 | | |
 | --- | --- |
-| `POST /automation-runs/{id}/accept` | moves a proposed one, as the person who presses. It moved meanwhile: 409 `automation_already_solved` |
-| `POST /automation-runs/{id}/dismiss` | «Dejarla aquí»: not asked again (A3) |
-| `POST /automation-runs/{id}/undo` | takes back a moved one, only if nothing happened to that person since: else 409 `automation_cannot_undo`. It does not take back an email, a test already sent, nor a delivery already counted |
+| `POST /job-drafts/{id}/automation-runs/{run_id}/accept` | moves a proposed one, as the person who presses. It moved meanwhile: 409 `automation_already_solved` |
+| `POST /job-drafts/{id}/automation-runs/{run_id}/dismiss` | «Dejarla aquí»: not asked again (A3) |
+| `POST /job-drafts/{id}/automation-runs/{run_id}/undo` | takes back a moved one, only if nothing happened to that person since: else 409 `automation_cannot_undo`. It does not take back an email, a test already sent, nor a delivery already counted |
 
-All three: owner or recruiter who can open the vacancy. The same request twice answers the same.
+All three: owner or recruiter who can open the vacancy, and 204. The same request twice answers the same. One that did nothing is a 404.
 
 ## 5. Where it is seen
 
 - **Inbox**: one more kind, `proposed`, while the person stays in that column. For an interview it takes the place of `interview_next`: one interview asks for one thing at a time.
 - **Inbox**: a notice is also a pending work, `arrived`, with its text, until the person leaves the column or somebody presses «Hecho».
 - **Notifications**: a notice is one in-app notification per vacancy, column and day, with how many arrived. No email. Whoever moved the person is not told.
-- **History**: «Pasó solo a …», with its reason and «Deshacer» while it can be undone.
+- **History**: the entry of the move has `automation: { run_id, trigger, can_undo }`, absent in any other. «Pasó solo a …», with its reason and «Deshacer» while it can be undone.
 - **Metrics**: a move of the system counts as any other. Nothing changes.
 
 ## 6. Order of building

@@ -352,6 +352,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, true),
 		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, files), clientportal.NewLimiter(), draftjson.Decode),
 		inboxHandler:       newInboxHandler(pool),
+		automationsHandler: newAutomationsHandler(boardStore),
 		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestForTests(t, pool, auditRepo),
 		queries:          queries,
 		pool:             pool,

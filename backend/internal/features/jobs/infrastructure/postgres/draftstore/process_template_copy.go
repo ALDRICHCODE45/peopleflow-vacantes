@@ -343,6 +343,28 @@ func (s *Store) writeTemplateCopy(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	return nil
 }
 
+// WantedAnswers are the answers that a vacancy marked as the wanted ones, by question.
+func WantedAnswers(ctx context.Context, tx pgx.Tx, id uuid.UUID) (map[string]string, error) {
+	raw, _, err := readQuestions(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	var questions []struct {
+		ID     string `json:"id"`
+		Wanted string `json:"correct_option_id"`
+	}
+	if err := json.Unmarshal(raw, &questions); err != nil {
+		return nil, fmt.Errorf("decode wanted answers: %w", err)
+	}
+	out := map[string]string{}
+	for _, question := range questions {
+		if question.Wanted != "" {
+			out[question.ID] = question.Wanted
+		}
+	}
+	return out, nil
+}
+
 // readQuestions are those of the form, and their ids. The fields are kept as they were written, not as a document of the
 // database, so they are read here.
 func readQuestions(ctx context.Context, tx pgx.Tx, id uuid.UUID) (json.RawMessage, []string, error) {

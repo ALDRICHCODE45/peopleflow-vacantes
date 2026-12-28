@@ -18,10 +18,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type AssessmentStore struct{ invitations *InvitationsStore }
+type AssessmentStore struct {
+	invitations *InvitationsStore
+	// finished is told, in the same transaction, that somebody finished the test. Optional.
+	finished func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error
+}
 
 func NewAssessmentStore(pool *pgxpool.Pool, jobs InvitationJobContext) *AssessmentStore {
-	return &AssessmentStore{NewInvitationsStore(pool, jobs)}
+	return &AssessmentStore{invitations: NewInvitationsStore(pool, jobs)}
+}
+
+// WhenFinished lets another feature know that a test finished, never its result.
+func (s *AssessmentStore) WhenFinished(tell func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error) *AssessmentStore {
+	s.finished = tell
+	return s
 }
 
 var _ assessment.Store = (*AssessmentStore)(nil)

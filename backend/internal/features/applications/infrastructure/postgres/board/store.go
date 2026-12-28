@@ -484,7 +484,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	if _, _, err = readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2`, id, pid)); err != nil {
 		return app.History{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
+	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
 	if err != nil {
 		return app.History{}, err
 	}
@@ -492,9 +492,17 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	out := app.History{Items: []app.Entry{}}
 	for rows.Next() {
 		var e app.Entry
-		var group, code *string
-		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName); err != nil {
+		var group, code, run, trigger *string
+		var unanswered *bool
+		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered); err != nil {
 			return out, err
+		}
+		// It was the last thing that happened, until this.
+		if n := len(out.Items); n > 0 && out.Items[n-1].Automation != nil {
+			out.Items[n-1].Automation.CanUndo = false
+		}
+		if run != nil {
+			e.Automation = &app.Automation{RunID: *run, Trigger: *trigger, CanUndo: *unanswered}
 		}
 		if group != nil && code != nil {
 			e.Reason = &app.Reason{Group: *group, Key: *code}
