@@ -517,7 +517,7 @@ func (r *reader) arrivals(ctx context.Context) ([]app.Arrival, error) {
 
 // accepted reads the proposals that somebody accepted in the last days.
 func (r *reader) accepted(ctx context.Context) ([]app.Item, error) {
-	rows, err := r.tx.Query(ctx, `SELECT a.id,a.trigger,a.acted_at,a.answered_at,by.full_name,p.id,p.process_id,`+nameSQL+`,a.stage_id
+	rows, err := r.tx.Query(ctx, `SELECT a.id,a.trigger,a.acted_at,a.answered_at,by.full_name,p.id,p.process_id,`+nameSQL+`,a.stage_id,COALESCE(CASE WHEN p.discarded_at IS NULL THEN p.stage_id ELSE p.previous_stage_id END,a.stage_id)
  FROM automation_runs a JOIN process_participations p ON p.id=a.participation_id JOIN job_drafts d ON d.id=p.process_id`+personSQL+` LEFT JOIN users by ON by.id=a.answered_by
  WHERE a.company_id=$1 AND a.process_id=ANY($2) AND a.answered='accepted' AND a.answered_at>=$5 AND `+followsSQL+`
  ORDER BY a.answered_at DESC,a.id LIMIT `+fmt.Sprint(app.MaxDone), r.company, r.ids, r.user, r.owner, r.now.AddDate(0, 0, -app.DoneDays))
@@ -528,13 +528,15 @@ func (r *reader) accepted(ctx context.Context) ([]app.Item, error) {
 		item := app.Item{Kind: app.KindProposed, CandidatesTotal: 1, Contacts: []app.Contact{}, Done: &app.Done{Result: app.ResultMoved}, Proposal: &app.Proposal{}}
 		var person app.Person
 		var vacancy uuid.UUID
-		var stage string
-		if err := row.Scan(&item.Proposal.Run, &item.Proposal.Trigger, &item.At, &item.Done.At, &item.Done.ByName, &person.Participation, &vacancy, &person.Name, &stage); err != nil {
+		var from, now string
+		if err := row.Scan(&item.Proposal.Run, &item.Proposal.Trigger, &item.At, &item.Done.At, &item.Done.ByName, &person.Participation, &vacancy, &person.Name, &from, &now); err != nil {
 			return item, err
 		}
-		r.place(&person, vacancy, stage)
-		item.ID, item.At, item.Done.At = item.Kind+":"+item.Proposal.Run.String(), item.At.UTC(), item.Done.At.UTC()
+		r.place(&person, vacancy, from)
 		item.Proposal.Next = r.after(vacancy, person.Stage)
+		// What was done is told with the column where they are now, as the rest of the view does.
+		r.place(&person, vacancy, now)
+		item.ID, item.At, item.Done.At = item.Kind+":"+item.Proposal.Run.String(), item.At.UTC(), item.Done.At.UTC()
 		item.Vacancy, item.Client, item.Stage = person.Vacancy, person.Client, &person.Stage
 		item.Candidates = []app.Candidate{{ParticipationID: person.Participation, FullName: person.Name}}
 		return item, nil

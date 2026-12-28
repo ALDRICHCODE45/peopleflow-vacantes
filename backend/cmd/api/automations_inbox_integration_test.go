@@ -23,7 +23,8 @@ type automationItem struct {
 		Trigger string
 		Next    struct{ ID, Name string } `json:"next_stage"`
 	}
-	Done *struct{ Result string }
+	Stage *struct{ ID string }
+	Done  *struct{ Result string }
 }
 
 func (w *portalWorld) automationItems(t *testing.T, who draftFlowActor, view, kind string) (out []automationItem) {
@@ -61,7 +62,7 @@ func TestAutomations_AProposalInTheInbox(t *testing.T) {
 	if r := w.answers(t, run, "accept"); r.status != 204 {
 		t.Fatal(r.status, string(r.body))
 	}
-	if done := w.automationItems(t, w.actor, "done", "proposed"); len(done) != 1 || done[0].Done.Result != "moved" || done[0].Proposal.Run != run {
+	if done := w.automationItems(t, w.actor, "done", "proposed"); len(done) != 1 || done[0].Done.Result != "moved" || done[0].Proposal.Run != run || done[0].Proposal.Next.ID != w.stages[1].ID || done[0].Stage.ID != w.stages[1].ID {
 		t.Errorf("%+v", done)
 	}
 	// Whoever is moved by hand is not proposed any more, nor when they come back.
