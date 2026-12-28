@@ -38,7 +38,7 @@ export function TemplatePanel(props: PanelProps) {
       <Button type="button" variant="ghost" aria-label="Cerrar" onClick={onClose} className="size-10 rounded-xl pointer-coarse:size-11"><X aria-hidden="true" className="size-5" /></Button>
     </header>
     {/* Each thing opens from its beginning, and keeps nothing of the one before. */}
-    <div key={`${piece}:${column.key}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><Content {...props} column={column} /></div>
+    <div key={`${piece}:${column.key}`} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"><Content {...props} column={column} /></div>
     {!readOnly && (piece === "column" ? <ColumnFoot {...props} column={column} /> : <PieceFoot {...props} column={column} />)}
   </>;
 }
