@@ -1,7 +1,7 @@
 # Automations (delivery 5)
 
 The bolt of the map can go on any line: when something happens, the person moves on alone or PeopleFlow proposes it.
-Status: PROPOSAL. Nothing is built. Drawings in `design/automations/`; design in `docs/architecture/procesos-portal-y-automatizaciones.md` §3.7.
+Status: APPROVED by the user on 2026-12-28. Nothing is built yet. Drawings in `design/automations/`; design in `docs/architecture/procesos-portal-y-automatizaciones.md` §3.7.
 Decided before (D4, user): the owner creates them in the template; whoever is responsible for a vacancy turns them off or adjusts them there.
 
 ## Specs
@@ -16,10 +16,10 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 - S8 — Taking away what a rule waits for (its checklist, its test) takes the rule away, and it says so. A rule about a column that is no longer there says «no aplica aquí».
 - S9 — It checks again before acting: if somebody already moved the person, it does nothing.
 
-## Questions for the user
+## Questions for the user (answered, L3)
 
-- Q1 — Is the bolt on the line, with those two questions, what he imagines?
-- Q2 — The recommended template: only «Tu cliente dice que sí» on, as today, and the rest off until somebody turns it on? The parent proposes yes.
+- Q1 — Is the bolt on the line, with those two questions, what he imagines? Yes.
+- Q2 — The recommended template: only «Tu cliente dice que sí» on, as today, and the rest off until somebody turns it on? Yes.
 
 ## Tasks
 
@@ -34,3 +34,5 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 
 - L1 (user, 2026-12-27) On leaving the templates ready for the automations: «dejarlo preparado para las automatizaciones me parece buena idea».
 - L2 (parent, 2026-12-28) Read in the code: there is no table of facts nor of pending work (the inbox is a reading); the only move of the system is the one after a client approves (`board.MutateAsSystem`, `submissions/infrastructure/postgres/effects.go`), and it can already be undone. The psychometric test already sends itself on arriving at a column. Nothing knows on the server whether somebody meets every required criterion: the automatic ones are evaluated by the page, so T4 must bring that to the server or count only what a person marks.
+- L3 (user, 2026-12-28) To both questions: «Si hermano, la vdd es que todo me gusta mucho, la unica duda que tengo: [...] En muchas ocaciones veo que para seleccionar la columna se le tiene que poner el nombre de la columna, si lo entiendo bien, debe ser una columna ya existente en el pipeline no es asi?? [...] el usuario puede facilmente poner una columna que no existe por un error ortografico.. me sigues? pero creo que estoy siendo muy exagerado..»
+- L4 (parent) The name is only what the board shows: a column has a key, and nothing looks it up by name. But the panel shows an empty-looking field called «Nombre» and he read it as a search. So the panel says what the name is for, and a base column that was renamed can go back to its own name. No rule ever asks to write the name of a column.
