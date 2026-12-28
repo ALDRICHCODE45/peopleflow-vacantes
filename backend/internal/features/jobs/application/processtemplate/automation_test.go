@@ -22,6 +22,7 @@ func automated(t *testing.T) Definition {
 	t.Helper()
 	d, err := Decode(document(t, func(r map[string]any) {
 		r["questions"] = evaluated()
+		r["checklist"] = []any{map[string]any{"id": criterion, "label": "Referencias", "importance": "required", "kind": "manual", "params": map[string]any{}}}
 		column(r, 0)["advance"] = map[string]any{"when": "answers_wanted", "mode": "propose"}
 		column(r, 1)["checklist"], column(r, 1)["advance"] = true, rule("checklist_done")
 		column(r, 2)["psychometric"], column(r, 2)["advance"] = true, rule("test_finished")
@@ -130,6 +131,12 @@ func TestAutomations_OfAVacancy(t *testing.T) {
 		if no := strings.HasSuffix(line, " (no)"); no != (i == 0 || i == 1 || i == 2 || i == 5) {
 			t.Error(line)
 		}
+	}
+	// A checklist without anything required never finishes.
+	v = worked(automated(t))
+	v.Checklist.Criteria[0].Importance = "desirable"
+	if got := said(v)[1]; !strings.HasSuffix(got, " (no)") {
+		t.Error(got)
 	}
 	if got := said(Vacancy{Pipeline: v.Pipeline, Settings: DefaultSettings()}); len(got) != 0 {
 		t.Errorf("one from before templates: %q", got)

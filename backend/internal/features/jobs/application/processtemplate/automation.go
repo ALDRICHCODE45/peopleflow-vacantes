@@ -145,7 +145,7 @@ func Automations(v Vacancy) []Automation {
 			}
 		}
 		if advance != nil {
-			one := Automation{StageID: stage.ID, StageName: stage.Name, Kind: KindAdvance, When: &advance.When, Mode: &advance.Mode, Enabled: !advance.Off, Applies: applies(columns, i, advance.When, wanted)}
+			one := Automation{StageID: stage.ID, StageName: stage.Name, Kind: KindAdvance, When: &advance.When, Mode: &advance.Mode, Enabled: !advance.Off, Applies: applies(columns, i, advance.When, wanted) && (advance.When != WhenChecklistDone || v.Checklist.AsksSomething())}
 			if i+1 < len(columns) {
 				one.NextName = &columns[i+1].Name
 			}

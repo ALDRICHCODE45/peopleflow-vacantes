@@ -26,6 +26,7 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"fmt"
+	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
 	"io"
 	"log/slog"
 	"net/http"
@@ -282,7 +283,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 
 	talentBase := talentbasepostgres.NewStore(pool, auditRepo)
 	store := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(companiespostgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
-	store.WithStageEntryHook(newPsychometricStageEntryHook(store))
+	store.WithStageEntryHook(newPsychometricStageEntryHook(store)).WhenMarked(happened(automations.ChecklistDone))
 	draftHandler := jobshttp.NewDraftHandler(store)
 	draftV2Handler := jobshttp.NewDraftV2Handler(store, store, store)
 	jobHandler := jobshttp.NewJobHandler(jobsusecases.NewJobService(jobspostgres.NewJobRepository(queries)))

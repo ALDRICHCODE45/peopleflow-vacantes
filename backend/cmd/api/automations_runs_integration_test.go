@@ -305,6 +305,66 @@ func TestAutomations_ManyInstancesMoveOnce(t *testing.T) {
 	}
 }
 
+// The last mark is the one that finishes: from then on, ten seconds.
+func TestAutomations_TheChecklistIsComplete(t *testing.T) {
+	w := newPortalWorld(t)
+	f, pid := automationsOf(t, w.h, w.vacancy), w.seed(t, 0)
+	from, to := w.stages[0].ID, w.stages[1].ID
+	one, two, wish := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	criterion := func(id, importance string) string {
+		return fmt.Sprintf(`{"id":%q,"label":"Criterio %s","importance":%q,"kind":"manual","params":{}}`, id, id[:4], importance)
+	}
+	checklist := func(stage string) {
+		f.exec(t, `INSERT INTO job_draft_checklists (draft_id,version,checklist) VALUES ($1,1,$2) ON CONFLICT (draft_id) DO UPDATE SET version=job_draft_checklists.version+1,checklist=EXCLUDED.checklist`, w.vacancy,
+			`{"criteria":[`+criterion(one, "required")+","+criterion(two, "required")+","+criterion(wish, "desirable")+`],"reminder_stage_ids":["`+stage+`"]}`)
+	}
+	t.Cleanup(func() { f.exec(t, `DELETE FROM participation_checklist_marks WHERE participation_id=$1`, pid) })
+	checklist(from)
+	f.rule(t, from, "checklist_done", "auto", false)
+	mark := func(id, verdict string) {
+		t.Helper()
+		if r := w.recruiter(t, "PUT", "/participations/"+pid+"/checklist-marks/"+id, `{"verdict":"`+verdict+`","note":null}`, nil); r.status != 200 {
+			t.Fatal(r.status, string(r.body))
+		}
+	}
+	mark(one, "met")
+	if n := f.act(t); n != 1 || f.runs(t) != "checklist_done:skipped:not_met" || w.stage(t, pid) != from {
+		t.Fatal(n, f.runs(t))
+	}
+	mark(two, "not_met")
+	if n := f.act(t); n != 0 {
+		t.Fatal("a criterion that is not met finishes nothing", f.runs(t))
+	}
+	mark(two, "met")
+	// Another mark while it waits starts the ten seconds again.
+	f.exec(t, `UPDATE automation_runs SET due_at=now()-interval '1 second' WHERE process_id=$1 AND outcome IS NULL`, w.vacancy)
+	mark(wish, "met")
+	if n, err := f.effects().Tick(t.Context()); n != 0 || err != nil {
+		t.Fatal("it did not wait since the last mark", n, err)
+	}
+	if n := f.act(t); n != 1 || w.stage(t, pid) != to || f.runs(t) != "checklist_done:skipped:not_met checklist_done:moved" {
+		t.Fatal(n, f.runs(t), w.stage(t, pid))
+	}
+
+	// A mark taken back in time leaves them where they are, and so does a column that no longer reviews the checklist.
+	pid = w.seed(t, 0)
+	other := pid
+	t.Cleanup(func() { f.exec(t, `DELETE FROM participation_checklist_marks WHERE participation_id=$1`, other) })
+	mark(one, "met")
+	mark(two, "met")
+	if r := w.recruiter(t, "DELETE", "/participations/"+pid+"/checklist-marks/"+two, "", nil); r.status != 204 {
+		t.Fatal(r.status, string(r.body))
+	}
+	if n := f.act(t); n != 1 || w.stage(t, pid) != from {
+		t.Error(n, f.runs(t))
+	}
+	mark(two, "met")
+	checklist(to)
+	if n := f.act(t); n != 1 || w.stage(t, pid) != from {
+		t.Error(n, f.runs(t))
+	}
+}
+
 func TestAutomations_ATestThatFinishes(t *testing.T) {
 	a := assessmentSetup(t)
 	f := automationsOf(t, a.h, a.id)

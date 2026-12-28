@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -435,7 +436,7 @@ func run() error {
 	slog.Info("document storage", "enabled", documentConfig.Enabled(), "mode", documentConfig.Mode, "bucket", documentConfig.Bucket, "region", documentConfig.Region, "prefix", documentConfig.Prefix)
 	draftStore := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(postgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
 	// Carried replacement candidates trigger the same stage-entry effects (psychometric auto-send) as an intake.
-	draftStore.WithStageEntryHook(newPsychometricStageEntryHook(draftStore))
+	draftStore.WithStageEntryHook(newPsychometricStageEntryHook(draftStore)).WhenMarked(happened(automations.ChecklistDone))
 	participationHandler := applicationsv2http.NewHandler(applicationsv2postgres.NewStore(pool, auditRepo, participationRules{}, draftStore).WithStageEntryHook(applied{newPsychometricStageEntryHook(draftStore)}), draftjson.Decode)
 
 	// Jobs wiring: jobs repo (sqlc data layer over the same pool)
