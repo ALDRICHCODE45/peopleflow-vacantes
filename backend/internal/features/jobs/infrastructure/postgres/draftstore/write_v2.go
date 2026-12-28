@@ -19,7 +19,7 @@ var _ drafts.V2Writer = (*Store)(nil)
 // CreateV2 creates only schema-2 employer drafts. The separate operation
 // namespace prevents v1/v2 key collisions; the transaction co-writes the draft,
 // digest-tagged idempotency response and audit event. Routes remain unwired.
-func (s *Store) CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key string, body []byte) (drafts.Result, error) {
+func (s *Store) CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key string, template *uuid.UUID, body []byte) (drafts.Result, error) {
 	if key == "" {
 		return drafts.Result{}, drafts.ErrIdempotencyKeyRequired
 	}
@@ -84,6 +84,13 @@ func (s *Store) CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key 
 		return drafts.Result{}, fmt.Errorf("insert v2 draft: %w", err)
 	}
 	if err := s.createTeam(ctx, tx, record, actorID); err != nil {
+		return drafts.Result{}, err
+	}
+	origin, definition, err := startingTemplate(ctx, tx, companyID, requesterID, template)
+	if err != nil {
+		return drafts.Result{}, err
+	}
+	if err := s.writeTemplateCopy(ctx, tx, draftID, origin, definition); err != nil {
 		return drafts.Result{}, err
 	}
 	responseBody, err := renderGeoEnvelopeV2(ctx, tx, record, name, actorID)

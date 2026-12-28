@@ -171,7 +171,9 @@ func TestMigration00031RealV1V2CreateAndSaveDocuments(t *testing.T) {
 		name   string
 		create func(context.Context, uuid.UUID, uuid.UUID, string, []byte) (drafts.Result, error)
 		save   func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, bool, []byte) (drafts.Result, error)
-	}{{"v1", s.Create, s.Save}, {"v2", s.CreateV2, s.SaveV2}} {
+	}{{"v1", s.Create, s.Save}, {"v2", func(ctx context.Context, company, actor uuid.UUID, key string, body []byte) (drafts.Result, error) {
+		return s.CreateV2(ctx, company, actor, key, nil, body)
+	}, s.SaveV2}} {
 		created, err := writer.create(ctx, p.companyID, p.ownerID, uuid.NewString(), []byte(`{"fields":{"title":"Actual write\u0000 <>&","description":{"schema_version":1,"document":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Description\u0000"}]}]}}}}`))
 		if err != nil {
 			t.Fatal(writer.name, err)

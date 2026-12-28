@@ -60,6 +60,7 @@ type Store struct {
 	clock               func() time.Time
 	memberMutationGuard func(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, bool) error
 	stageEntry          StageEntryHook
+	psychometricDefault func() ([]byte, error)
 }
 
 // StageEntryHook runs when a participation enters a stage inside the caller's

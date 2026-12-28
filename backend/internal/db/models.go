@@ -627,6 +627,15 @@ type JobDraftPipelineConfig struct {
 	Configuration []byte    `json:"configuration"`
 }
 
+type JobDraftProcessSetting struct {
+	DraftID         uuid.UUID   `json:"draft_id"`
+	Version         int64       `json:"version"`
+	Settings        []byte      `json:"settings"`
+	TemplateID      pgtype.UUID `json:"template_id"`
+	TemplateVersion pgtype.Int8 `json:"template_version"`
+	TemplateName    string      `json:"template_name"`
+}
+
 type JobDraftPsychometricProfile struct {
 	DraftID uuid.UUID `json:"draft_id"`
 	Version int64     `json:"version"`

@@ -25,7 +25,7 @@ func createV2Body(t *testing.T) []byte {
 
 func createV2(t *testing.T, s drafts.V2Writer, p principal, key string, body []byte) drafts.Result {
 	t.Helper()
-	got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, key, body)
+	got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, key, nil, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestCreateV2_ReplayAndNamespace(t *testing.T) {
 	if !replay.Replayed || replay.ETag != first.ETag || !bytes.Equal(replay.Body, first.Body) {
 		t.Fatalf("frozen replay differs: %+v", replay)
 	}
-	got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, key, []byte(`{"fields":{"title":"Other","professional_area":"technology_systems"}}`))
+	got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, key, nil, []byte(`{"fields":{"title":"Other","professional_area":"technology_systems"}}`))
 	if !errors.Is(err, drafts.ErrIdempotencyConflict) || got.ETag != "" || len(got.Body) != 0 || got.Replayed {
 		t.Fatalf("conflict: %+v %v", got, err)
 	}
@@ -109,7 +109,7 @@ func TestCreateV2_ReplayAndNamespace(t *testing.T) {
 		t.Fatal(err)
 	}
 	before = readV2Snapshot(t, pool, p)
-	got, err = s.CreateV2(context.Background(), p.companyID, p.ownerID, key, minimalCreateBody())
+	got, err = s.CreateV2(context.Background(), p.companyID, p.ownerID, key, nil, minimalCreateBody())
 	if err == nil || errors.Is(err, drafts.ErrIdempotencyConflict) || len(got.Body) != 0 || got.ETag != "" || got.Replayed {
 		t.Fatalf("unknown algorithm: %+v %v", got, err)
 	}
@@ -135,7 +135,7 @@ func TestCreateV2_InputAndGates(t *testing.T) {
 			p := newPrincipal(t, pool)
 			s := newStore(t, pool)
 			before := readV2Snapshot(t, pool, p)
-			got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, tc.key, tc.body)
+			got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, tc.key, nil, tc.body)
 			if !errors.Is(err, tc.want) || len(got.Body) != 0 || got.ETag != "" || got.Replayed {
 				t.Fatalf("got %+v %v want %v", got, err, tc.want)
 			}
@@ -148,7 +148,7 @@ func TestCreateV2_InputAndGates(t *testing.T) {
 	s := newStore(t, pool)
 	before := readV2Snapshot(t, pool, p)
 	outsider := newPrincipal(t, pool)
-	got, err := s.CreateV2(context.Background(), p.companyID, outsider.ownerID, uuid.NewString(), []byte(`bad json`))
+	got, err := s.CreateV2(context.Background(), p.companyID, outsider.ownerID, uuid.NewString(), nil, []byte(`bad json`))
 	if !errors.Is(err, drafts.ErrForbidden) || len(got.Body) != 0 || got.ETag != "" || got.Replayed {
 		t.Fatalf("gates must precede decode: %+v %v", got, err)
 	}
@@ -189,7 +189,7 @@ func TestCreateV2_ReplayAuthorizationAndSchema(t *testing.T) {
 			}
 			before := readV2Snapshot(t, pool, p)
 			for _, body := range [][]byte{minimalCreateBody(), []byte(`{"fields":{"title":"Changed","professional_area":"technology_systems"}}`)} {
-				got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, key, body)
+				got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, key, nil, body)
 				if err == nil || len(got.Body) != 0 || got.ETag != "" || got.Replayed {
 					t.Fatalf("replay rejection: %+v %v", got, err)
 				}
@@ -212,7 +212,7 @@ func TestCreateV2_AuditRollback(t *testing.T) {
 	p := newPrincipal(t, pool)
 	s := NewStore(pool, failingAudit{})
 	before := readV2Snapshot(t, pool, p)
-	got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, uuid.NewString(), minimalCreateBody())
+	got, err := s.CreateV2(context.Background(), p.companyID, p.ownerID, uuid.NewString(), nil, minimalCreateBody())
 	if err == nil || !strings.Contains(err.Error(), "forced audit failure") || len(got.Body) != 0 || got.ETag != "" || got.Replayed {
 		t.Fatalf("rollback: %+v %v", got, err)
 	}

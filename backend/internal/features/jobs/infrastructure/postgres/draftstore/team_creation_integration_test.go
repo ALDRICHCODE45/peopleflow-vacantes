@@ -5,6 +5,7 @@ package draftstore
 import (
 	"bytes"
 	"context"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
 	"testing"
 
 	"github.com/google/uuid"
@@ -24,7 +25,9 @@ func TestTeamCreationReplayAndAuditRollback(t *testing.T) {
 			p := newPrincipal(t, pool)
 			createDraft := s.Create
 			if v2 {
-				createDraft = s.CreateV2
+				createDraft = func(ctx context.Context, company, actor uuid.UUID, key string, body []byte) (drafts.Result, error) {
+					return s.CreateV2(ctx, company, actor, key, nil, body)
+				}
 			}
 			body := minimalCreateBody()
 			key := uuid.NewString()

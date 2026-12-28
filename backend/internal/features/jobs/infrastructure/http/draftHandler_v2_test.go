@@ -25,7 +25,7 @@ type recordingDraftV2 struct {
 	contexts []context.Context
 }
 
-func (s *recordingDraftV2) CreateV2(ctx context.Context, company, actor uuid.UUID, key string, body []byte) (drafts.Result, error) {
+func (s *recordingDraftV2) CreateV2(ctx context.Context, company, actor uuid.UUID, key string, _ *uuid.UUID, body []byte) (drafts.Result, error) {
 	s.contexts = append(s.contexts, ctx)
 	return s.state.Create(ctx, company, actor, key, body)
 }
