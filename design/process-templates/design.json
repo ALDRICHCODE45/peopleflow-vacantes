@@ -3,13 +3,82 @@
   "brief": "La agencia dice una vez cómo trabaja, y cada vacante nueva empieza así, por empresa o por cliente",
   "feature": "odd/tasks/process-templates.md",
   "artboards": [
-    { "file": "01-el-proceso-como-un-camino.html", "title": "01 · El proceso como un camino (recomendada)", "tradeoff": "Ves el recorrido completo de un candidato y qué pasa en cada columna. Tocas una y la ajustas ahí mismo. Es distinto a como hoy se configura una vacante", "width": 1440, "height": 900 },
-    { "file": "02-por-apartados.html", "title": "02 · Por apartados", "tradeoff": "Igual a la configuración de una vacante, así que no hay nada que aprender. A cambio, el proceso queda repartido en seis lugares", "width": 1440, "height": 900 },
-    { "file": "03-tus-plantillas.html", "title": "03 · Tus plantillas", "tradeoff": "Cada una se reconoce por su camino. Las dos primeras vienen listas: no hay que configurar nada para empezar", "width": 1440, "height": 900 },
-    { "file": "04-una-vacante-nueva.html", "title": "04 · Una vacante nueva", "tradeoff": "La plantilla se pone sola según el cliente y dice por qué. No agrega un paso", "width": 1440, "height": 900 },
-    { "file": "05-la-de-un-cliente.html", "title": "05 · La de un cliente", "tradeoff": "En la misma ficha donde están sus contactos", "width": 1440, "height": 900 },
-    { "file": "06-guardar-desde-una-vacante.html", "title": "06 · Guardar desde una vacante", "tradeoff": "La forma más corta de hacer una: copiar una vacante que ya funciona", "width": 1440, "height": 900 },
-    { "file": "07-plantilla-en-celular.html", "title": "07 · Una plantilla en celular", "tradeoff": "El camino baja, y lo que ajustas se abre debajo de su columna", "width": 390, "height": 844 },
-    { "file": "08-plantillas-en-celular.html", "title": "08 · Tus plantillas en celular", "tradeoff": "La misma lista, con la acción principal a todo lo ancho", "width": 390, "height": 844 }
+    {
+      "file": "09-el-mapa-de-tu-proceso.html",
+      "title": "09 · El mapa de tu proceso (recomendada)",
+      "tradeoff": "Toda la plantilla en un solo dibujo: arriba lo que hace PeopleFlow, abajo lo que cuidas tú, y tu cliente donde participa. Arrastras piezas, tocas para ajustar y «Ver el recorrido» lo prueba. Es la más vistosa y la que más cuesta construir",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "10-el-mapa-en-oscuro.html",
+      "title": "10 · El mapa en oscuro",
+      "tradeoff": "El mismo, con el tema oscuro",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "11-el-mapa-en-celular.html",
+      "title": "11 · El mapa en celular",
+      "tradeoff": "El camino baja y las piezas quedan junto a su columna. Se ajusta tocando, sin arrastrar",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "01-el-proceso-como-un-camino.html",
+      "title": "01 · El proceso como un camino (primera idea)",
+      "tradeoff": "Ves el recorrido completo de un candidato y qué pasa en cada columna. Tocas una y la ajustas ahí mismo. Es distinto a como hoy se configura una vacante",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-por-apartados.html",
+      "title": "02 · Por apartados",
+      "tradeoff": "Igual a la configuración de una vacante, así que no hay nada que aprender. A cambio, el proceso queda repartido en seis lugares",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-tus-plantillas.html",
+      "title": "03 · Tus plantillas",
+      "tradeoff": "Cada una se reconoce por su camino. Las dos primeras vienen listas: no hay que configurar nada para empezar",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-una-vacante-nueva.html",
+      "title": "04 · Una vacante nueva",
+      "tradeoff": "La plantilla se pone sola según el cliente y dice por qué. No agrega un paso",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-la-de-un-cliente.html",
+      "title": "05 · La de un cliente",
+      "tradeoff": "En la misma ficha donde están sus contactos",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-guardar-desde-una-vacante.html",
+      "title": "06 · Guardar desde una vacante",
+      "tradeoff": "La forma más corta de hacer una: copiar una vacante que ya funciona",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-plantilla-en-celular.html",
+      "title": "07 · Una plantilla en celular",
+      "tradeoff": "El camino baja, y lo que ajustas se abre debajo de su columna",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "08-plantillas-en-celular.html",
+      "title": "08 · Tus plantillas en celular",
+      "tradeoff": "La misma lista, con la acción principal a todo lo ancho",
+      "width": 390,
+      "height": 844
+    }
   ]
 }

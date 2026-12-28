@@ -11,19 +11,23 @@ An agency says once how it works, and every new vacancy starts that way, by comp
   - S1.3 — Delivery: how many candidates and in how many business days. The date of the vacancy is computed when it is created, and can be changed.
   - S1.4 — Sending to the client: what they may see, how many days they have to answer, and whether an approval advances on its own. They are the starting values of the send dialog, never a permission: salary and contact still ask for it every time.
   - S1.5 — Never in a template: the position, the salary, the team, the dates, the client's people, candidates.
+  - S1.6 — How long somebody may stay in each column, in business days: past it they appear in the inbox. Today it is 7 days for every column.
+  - S1.7 — The message every send to the client starts with.
+  - S1.8 — How interviews start: how long they last, how they are held, and what the candidate should know.
 - S2 — A new vacancy starts with one without anybody choosing: the client's, else the company's, else the recommended one. The page says which and why, and it can be changed there.
   - S2.1 — Choosing another client changes it, unless somebody chose the template by hand.
 - S3 — A vacancy receives a copy. Changing a template changes no vacancy that exists, and the page says so before saving.
 - S4 — It is useful without configuring anything: every company has two ready ones, «Directo» (what a vacancy has today) and «Con visto bueno del cliente».
 - S5 — The shortest way to make one is a vacancy that already works well: «Guardar como plantilla».
+- S8 — Ready for the automations of delivery 5: a column is where something happens, and the line between two columns is where a rule lives. The one that exists today («Al aprobar, avanza solo») is already drawn there.
 - S6 — The owner creates, changes and archives them; any recruiter uses them. (Proposed, to be confirmed.)
 - S7 — An archived template disappears from the lists and changes no vacancy. If a client or the company used it, they go back to the next in the order of S2, and it says so before archiving.
 
 ## Questions for the user
 
 - Q1 — Who may change the templates: only the owner (proposed), or also whoever recruits?
-- Q2 — The way of editing: 01 «El proceso como un camino» (recommended) or 02 «Por apartados», as a vacancy is configured today.
-- Q3 — Is anything missing or left over in what a template keeps (S1)?
+- Q2 — The way of editing: 09 «El mapa de tu proceso», drawn from what the user asked for (L4). Waiting for the user to see it.
+- Q3 — Answered (L3): with S1.6 to S1.8, and ready for the automations.
 
 ## Tasks
 
@@ -38,3 +42,6 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 
 - L1 (user, 2026-12-27, verbatim) «Me ire a dormir, no puedo hacer las pruebas ahora, puedes anotarlo como pendiente mio por favor?? mientras quisiera que sigas avanzando, ya sabes como me gusta la ui, ya sabes los patrones que ocupa este proyecto, en que vas a avanzar mientras duermo?» The parent answered with this delivery, only its proposal and drawings.
 - L2 (parent) Found in the code: a vacancy cannot be published without its delivery and its request filled in, so every publication repeats that work; the only copy that exists is the replacement of a vacancy (`replacement_start.go`), which already renews the ids of the columns and can be reused; the decoder of the pipeline refuses unknown keys, so the purpose of a column needs a new `schema_version`.
+- L3 (user, 2026-12-27) «que tanto se puede configurar en cada plantilla nueva o existente?? que tanto nivel de personalizacion existe? eso me interesa porque de ahi surgue la utilidad de las plantillas y posiblemente una de las features mas interesantes y valiosas del sistema..» The parent proposed adding S1.6 to S1.8 and leaving the place for the automations. User: «Si hermano, estoy de acuerdo con lo que dices, dejarlo preparado para las automatizaciones me parece buena idea..» He is not a recruiter and has no answer yet for what changes most between clients.
+- L4 (user, 2026-12-27) «la 01 es la que recomiendes, no me desagrada, pero creo que esta es una de las funcionalidades en donde podemos aprovechar para lucirnos en la ux/ui, tu primera propuesta me recuerda a n8n [...] pero sin el mismo nivel de ui, me sigues?? creo que tiene bastante margen de mejora.. [...] a mi cabeza me llega algo asi: [a node canvas: tiles, dashed lines, a client card outside, pieces hanging above and below] obviamente adaptado a nosotros, con nuestros colores, siguiendo nuestro system design, etc.. que piensas?»
+- L5 (parent) Drew 09 to 11 (`design/process-templates/_src/live.{js,css}`). It takes the look of a node canvas and not its free wiring: the path is one line, so there is nothing to connect wrongly, and with three own columns at most it always fits without panning. No glows, by `design/system.md`.
