@@ -1,7 +1,7 @@
 # Process templates (delivery 4)
 
 An agency says once how it works, and every new vacancy starts that way, by company or by client. Today each vacancy is configured from zero in six places.
-**State: proposal. The user has not approved it; nothing is built.** Drawings: `design/process-templates/`. Architecture: `docs/architecture/procesos-portal-y-automatizaciones.md` §3.6.
+**State: approved by the user on 2026-12-27 (L6). The editor is drawing 09, «El mapa de tu proceso».** Drawings: `design/process-templates/`. Architecture: `docs/architecture/procesos-portal-y-automatizaciones.md` §3.6.
 
 ## Specs
 
@@ -20,19 +20,19 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 - S4 — It is useful without configuring anything: every company has two ready ones, «Directo» (what a vacancy has today) and «Con visto bueno del cliente».
 - S5 — The shortest way to make one is a vacancy that already works well: «Guardar como plantilla».
 - S8 — Ready for the automations of delivery 5: a column is where something happens, and the line between two columns is where a rule lives. The one that exists today («Al aprobar, avanza solo») is already drawn there.
-- S6 — The owner creates, changes and archives them; any recruiter uses them. (Proposed, to be confirmed.)
+- S6 — The owner creates, changes and archives them; any recruiter uses them.
 - S7 — An archived template disappears from the lists and changes no vacancy. If a client or the company used it, they go back to the next in the order of S2, and it says so before archiving.
 
 ## Questions for the user
 
-- Q1 — Who may change the templates: only the owner (proposed), or also whoever recruits?
-- Q2 — The way of editing: 09 «El mapa de tu proceso», drawn from what the user asked for (L4). Waiting for the user to see it.
+- Q1 — Answered (L6): only the owner.
+- Q2 — Answered (L6): 09 «El mapa de tu proceso», with 10 in dark and 11 on a phone.
 - Q3 — Answered (L3): with S1.6 to S1.8, and ready for the automations.
 
 ## Tasks
 
 - [x] T1 | S1-S7 | drawings in `design/process-templates/` | parent
-- [ ] T2 | S1-S7 | the user's answers; contract `docs/contracts/process-templates-v1.md`
+- [ ] T2 | S1-S8 | the user's answers (done, L6); contract `docs/contracts/process-templates-v1.md`
 - [ ] T3 | S1, S3, S4 | API: tables, versions, the two ready ones, resolution and copy when a vacancy is created
 - [ ] T4 | S2 | the new vacancy: which one and changing it
 - [ ] T5 | S1, S7 | «Plantillas» in the settings: list and editor
@@ -45,3 +45,4 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 - L3 (user, 2026-12-27) «que tanto se puede configurar en cada plantilla nueva o existente?? que tanto nivel de personalizacion existe? eso me interesa porque de ahi surgue la utilidad de las plantillas y posiblemente una de las features mas interesantes y valiosas del sistema..» The parent proposed adding S1.6 to S1.8 and leaving the place for the automations. User: «Si hermano, estoy de acuerdo con lo que dices, dejarlo preparado para las automatizaciones me parece buena idea..» He is not a recruiter and has no answer yet for what changes most between clients.
 - L4 (user, 2026-12-27) «la 01 es la que recomiendes, no me desagrada, pero creo que esta es una de las funcionalidades en donde podemos aprovechar para lucirnos en la ux/ui, tu primera propuesta me recuerda a n8n [...] pero sin el mismo nivel de ui, me sigues?? creo que tiene bastante margen de mejora.. [...] a mi cabeza me llega algo asi: [a node canvas: tiles, dashed lines, a client card outside, pieces hanging above and below] obviamente adaptado a nosotros, con nuestros colores, siguiendo nuestro system design, etc.. que piensas?»
 - L5 (parent) Drew 09 to 11 (`design/process-templates/_src/live.{js,css}`). It takes the look of a node canvas and not its free wiring: the path is one line, so there is nothing to connect wrongly, and with three own columns at most it always fits without panning. No glows, by `design/system.md`.
+- L6 (user, 2026-12-27) On whether the map is what he had in mind, and on only the owner changing templates: «1. si, completamente, de hecho es mejor de lo que tenia en la cabeza. 2. estoy de acuerdo.»
