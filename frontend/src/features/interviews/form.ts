@@ -91,6 +91,16 @@ export function consequence(subject: Subject, draft: Draft, contacts: readonly C
   return added > 0 ? "Solo quien agregaste recibe la invitación." : "Nadie recibe un correo por este cambio.";
 }
 
+/** Who is being written, as it would be invited, or what is missing. Nothing written is nobody. */
+export function otherOf(written: Other, taken: readonly string[]): { other: Other } | { field: "name" | "email"; text: string } | null {
+  const name = written.name.trim(), email = written.email.trim().toLowerCase();
+  if (!name && !email) return null;
+  if (!name) return { field: "name", text: "Escribe su nombre." };
+  if (!isEmail(email)) return { field: "email", text: "Revisa el correo: ahí le llega la invitación." };
+  if (taken.some(entry => entry.toLowerCase() === email)) return { field: "email", text: "Ese correo ya está en la lista." };
+  return { other: { name, email } };
+}
+
 export const isEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
 export const between = (minute: number, minutes: number) => `de ${clock(minute)} a ${clock(minute + minutes)}`;
 /** «Jueves 7, de 10:30 a 11:15», with its month when it is far. */

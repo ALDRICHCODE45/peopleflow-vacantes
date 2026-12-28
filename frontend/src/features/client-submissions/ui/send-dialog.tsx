@@ -80,6 +80,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
   const [previewing, setPreviewing] = useState(false);
   const [choosingStage, setChoosingStage] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ text: string; people?: string[] } | null>(null);
   const form = useRef<HTMLDivElement>(null);
@@ -118,7 +119,9 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
   const message = draft.message ?? suggestedMessage(chosen, items, title);
   const reader = chosen.length ? givenName(chosen[0].full_name) : "el cliente";
   const plan = useMemo(() => stagePlan(board, items), [board, items]);
-  const wrong = checked ? problems(draft, contacts ?? [], items, plan, message) : [];
+  // Somebody written and not saved would be left out without a word.
+  const missing = (): Problem[] => writing ? [{ field: "contacts", text: "Guarda a la persona que estás escribiendo, o cancela." }, ...problems(draft, contacts ?? [], items, plan, message).filter(entry => entry.field !== "contacts")] : problems(draft, contacts ?? [], items, plan, message);
+  const wrong = checked ? missing() : [];
   const problem = (field: Problem["field"], participation?: string) => wrong.find(entry => entry.field === field && entry.participation === participation)?.text;
   const target = effectiveTarget(plan, draft.target);
   const group = previewGroup(draft, items, known, message, title, recruiter, criteria, marks);
@@ -126,7 +129,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
 
   async function submit() {
     setChecked(true);
-    const found = problems(draft, contacts ?? [], items, plan, message);
+    const found = missing();
     if (found.length) {
       if (found[0].participation) setOpen(found[0].participation);
       if (found[0].field === "stage" && plan.kind === "same") setChoosingStage(true);
@@ -166,7 +169,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
     <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", previewing && "max-lg:hidden")}>
       <Head heading={heading} title={`Enviar a ${client.name}`} detail={many ? `${items.length} candidatos para ${title}` : `${items[0].candidate.full_name}, para ${title}`} onClose={onClose} />
       <div ref={form} className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto overscroll-contain px-5 pt-2 pb-7 lg:px-7">
-        <div data-field="contacts"><Section title="Quién lo recibe"><ContactsField client={client} contacts={contacts} failed={contactsFailed} chosen={draft.contacts} error={problem("contacts")} onChoose={ids => set({ contacts: ids })} onRetry={loadContacts}
+        <div data-field="contacts"><Section title="Quién lo recibe"><ContactsField onWriting={setWriting} client={client} contacts={contacts} failed={contactsFailed} chosen={draft.contacts} error={problem("contacts")} onChoose={ids => set({ contacts: ids })} onRetry={loadContacts}
           onAdded={contact => { setContacts(old => [...(old ?? []), contact]); set({ contacts: [...draft.contacts, contact.id] }); }} /></Section></div>
 
         <div data-field="message"><Section title="Tu mensaje" id={`${base}-message`}>

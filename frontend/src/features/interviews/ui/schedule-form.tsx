@@ -18,7 +18,7 @@ import { reach } from "@/features/clients/reach";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { accentAvatar } from "@/lib/accent";
 import { changeAction, scheduleAction } from "../actions";
-import { consequence, draftOf, failureOf, HOURS, isEmail, isSame, LENGTHS, offeredDays, planOf, problemOf, whenOf, withoutEmail, type Draft, type Problem, type Subject } from "../form";
+import { consequence, draftOf, failureOf, HOURS, isSame, LENGTHS, offeredDays, otherOf, planOf, problemOf, whenOf, withoutEmail, type Draft, type Other, type Problem, type Subject } from "../form";
 import { interviewSchema, MAX_MESSAGE, MAX_MINUTES, MAX_PLACE, type Interview, type Mode } from "../model";
 import { clash, ends, hoursOf, OFFICE, place, starts } from "../state";
 import { capital, clock, dayNumber, dayOf, duration, instant, longDay, minuteOf, nearDay, shortWeekday } from "../time";
@@ -50,6 +50,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
   const [draft, setDraft] = useState<Draft>(() => start ? { ...original, ...start, freeHour: !HOURS.includes(start.minute) } : original);
   const [contacts, setContacts] = useState<Contact[] | null>(subject.client ? null : []), [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [written, setWritten] = useState<Other | null>(null), [wrongOther, setWrongOther] = useState<string | null>(null);
   const [silent, setSilent] = useState<string[] | null>(null), [leaving, setLeaving] = useState(false), [version, setVersion] = useState(subject.changing?.version ?? 0);
   // The same id every time it is sent: a second try after a lost answer never makes a second interview.
   const [id] = useState(() => crypto.randomUUID());
@@ -73,19 +74,29 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
   }, [clientId, changing, subject.like, original, attempt]);
 
   const people = [...(contacts ?? []), ...((changing ?? subject.like)?.guests.flatMap(guest => guest.contact_id && !contacts?.some(contact => contact.id === guest.contact_id) ? [{ id: guest.contact_id, full_name: guest.name } as Contact] : []) ?? [])];
-  const at = draft.minute === null ? null : instant(draft.day, draft.minute), taken = at && clash(interviews, at, draft.minutes, changing?.id);
-  const warning = !at || at <= now ? null : taken ? `Se encima con ${taken.candidate.full_name}, de ${clock(minuteOf(starts(taken)))} a ${clock(minuteOf(ends(taken)))}. Puedes agendarla igual.`
+  // Whoever is written counts as invited, whether or not «Agregar» was pressed: saving never throws away what is on screen.
+  const taken = [...draft.others.map(other => other.email), ...people.map(contact => contact.email ?? "")], other = written && otherOf(written, taken);
+  const whole: Draft = other && "other" in other ? { ...draft, others: [...draft.others, other.other] } : draft;
+  const at = draft.minute === null ? null : instant(draft.day, draft.minute), busyWith = at && clash(interviews, at, draft.minutes, changing?.id);
+  const warning = !at || at <= now ? null : busyWith ? `Se encima con ${busyWith.candidate.full_name}, de ${clock(minuteOf(starts(busyWith)))} a ${clock(minuteOf(ends(busyWith)))}. Puedes agendarla igual.`
     : draft.minute! < OFFICE.from || draft.minute! + draft.minutes > OFFICE.to ? "Es fuera de horario de oficina. Puedes agendarla igual." : null;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(original), close = () => { if (busy) return; if (dirty) setLeaving(true); else onClose(); };
+  const dirty = other !== null || JSON.stringify(draft) !== JSON.stringify(original), close = () => { if (busy) return; if (dirty) setLeaving(true); else onClose(); };
   const focus = (selector: string) => requestAnimationFrame(() => { const target = root.current?.querySelector<HTMLElement>(selector); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: "center" }); });
 
+  /** Says what is missing of whoever is being written, or adds them. */
+  function add(): boolean {
+    if (other && "text" in other) { setWrongOther(other.text); focus(`[data-other-${other.field}]`); return false; }
+    setWritten(null); setWrongOther(null); set({ others: whole.others });
+    return true;
+  }
   async function send(withoutTelling = false) {
-    const wrong = problemOf(draft, new Date());
+    if (other && !add()) return;
+    const wrong = problemOf(whole, new Date());
     setProblem(wrong); setError(null); setSilent(null);
     if (wrong) return focus(wrong.field === "hour" ? "[data-hour]" : wrong.field === "length" ? "[data-length]" : "[data-guests] button");
-    if (isSame(subject, draft, original)) return onClose();
+    if (isSame(subject, whole, original)) return onClose();
     setBusy(true);
-    const plan = { ...planOf(subject, draft, me), ...(withoutTelling ? { tell_without_email: true } : {}) };
+    const plan = { ...planOf(subject, whole, me), ...(withoutTelling ? { tell_without_email: true } : {}) };
     const result = await reach(changing ? changeAction(subject.vacancy.id, changing.id, { ...plan, version }) : scheduleAction(subject.vacancy.id, { ...plan, id, participation_id: subject.participation }));
     setBusy(false);
     if (result.ok) return onDone(result.data, !withoutTelling || result.data.guests.length > 1);
@@ -112,7 +123,8 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
               {people.map(contact => { const on = draft.contacts.includes(contact.id); return <Chip key={contact.id} on={on} onClick={() => set({ contacts: on ? draft.contacts.filter(entry => entry !== contact.id) : [...draft.contacts, contact.id] })}>{contact.full_name}</Chip>; })}
               <Chip on={draft.me} onClick={() => set({ me: !draft.me })}>Tú</Chip>
               {draft.others.map(other => <button key={other.email} type="button" aria-label={`Quitar a ${other.name}`} title={other.email} onClick={() => { set({ others: draft.others.filter(entry => entry !== other) }); focus("[data-add]"); }} className={cn(CHIP, ON)}>{other.name}<X aria-hidden="true" className="size-4" /></button>)}
-              <AddPerson taken={[...draft.others.map(other => other.email), ...people.map(contact => contact.email ?? "")]} onAdd={other => set({ others: [...draft.others, other] })} /></div>
+              <AddPerson written={written} wrong={wrongOther} onWrite={next => { setWritten(next); setWrongOther(null); }}
+                onAdd={() => { if (!other) { setWrongOther("Escribe su nombre."); focus("[data-other-name]"); } else if (add()) focus("[data-add]"); }} /></div>
               {problem?.field === "guests" && <Wrong>{problem.text}</Wrong>}</Group>
 
             <Group title="Cuándo" note={<span aria-live="polite">{whenOf(draft, now)}</span>}>
@@ -142,7 +154,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
           <Track day={draft.day} minute={draft.minute} minutes={draft.minutes} name={who} interviews={interviews} skip={changing?.id} />
         </div>
         <footer className="flex flex-none flex-col gap-2.5 border-t border-border bg-card px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:gap-5 lg:px-6 lg:py-3.5">
-          <div className="min-w-0 flex-1 text-sm leading-snug text-pretty">{error ? <ActionStatus id={`${ids}-error`} tone="error" text={error} /> : <p className="text-muted-foreground">{consequence(subject, draft, people, me)}</p>}</div>
+          <div className="min-w-0 flex-1 text-sm leading-snug text-pretty">{error ? <ActionStatus id={`${ids}-error`} tone="error" text={error} /> : <p className="text-muted-foreground">{consequence(subject, whole, people, me)}</p>}</div>
           <Button type="button" className="h-12 rounded-2xl px-5 text-base font-semibold lg:h-11.5 lg:text-[15px]" disabled={busy} aria-busy={busy} onClick={() => void send()}>{busy && <Spinner aria-hidden="true" />}{busy ? "Guardando" : changing ? "Guardar el cambio" : "Agendar y avisarles"}</Button></footer>
       </div>
       <ConfirmActionDialog open={silent !== null} onOpenChange={next => { if (!next) setSilent(null); }} icon={Mail} title={`${listNames((silent ?? []).map(givenName)) || "Alguien"} no tiene correo`} description="No le llega la invitación ni los recordatorios. Puedes agendarla igual y avisarle tú, o agregar su correo en su ficha." cancelLabel="Volver" confirmLabel="Agendar y avisarle yo" onConfirm={() => void send(true)} />
@@ -152,24 +164,15 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
 }
 
 /** Anybody with an email (S1.4): invited to this interview and to nothing else. */
-function AddPerson({ taken, onAdd }: { taken: string[]; onAdd: (other: { name: string; email: string }) => void }) {
-  const [open, setOpen] = useState(false), [name, setName] = useState(""), [email, setEmail] = useState(""), [wrong, setWrong] = useState<string | null>(null), first = useRef<HTMLInputElement>(null), second = useRef<HTMLInputElement>(null), button = useRef<HTMLButtonElement>(null), id = useId();
+function AddPerson({ written, wrong, onWrite, onAdd }: { /** Null while it is closed. */ written: Other | null; wrong: string | null; onWrite: (written: Other | null) => void; onAdd: () => void }) {
+  const first = useRef<HTMLInputElement>(null), id = useId(), open = written !== null;
   useEffect(() => { if (open) first.current?.focus(); }, [open]);
-  function add() {
-    const address = email.trim().toLowerCase();
-    if (!name.trim()) { setWrong("Escribe su nombre."); return first.current?.focus(); }
-    if (!isEmail(address)) { setWrong("Revisa el correo: ahí le llega la invitación."); return second.current?.focus(); }
-    if (taken.some(entry => entry.toLowerCase() === address)) { setWrong("Ese correo ya está en la lista."); return second.current?.focus(); }
-    onAdd({ name: name.trim(), email: address });
-    setName(""); setEmail(""); setWrong(null); setOpen(false);
-    requestAnimationFrame(() => button.current?.focus());
-  }
-  const enter = (event: React.KeyboardEvent) => { if (event.nativeEvent.code === "Enter" || event.nativeEvent.code === "NumpadEnter") { event.preventDefault(); add(); } };
-  return <><button ref={button} data-add="" type="button" aria-expanded={open} onClick={() => { setOpen(!open); setWrong(null); }} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[15px] font-semibold text-primary-text outline-none hover:bg-muted/60 focus-visible:pf-focus-outline lg:min-h-10.5"><Plus aria-hidden="true" className="size-4" />Otra persona</button>
-    {open && <div className="w-full"><div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto]">
-      <label className={BOX}><User aria-hidden="true" /><span className="sr-only">Nombre</span><input ref={first} className={FIELD} autoComplete="off" maxLength={120} placeholder="Nombre" value={name} onChange={event => setName(event.target.value)} onKeyDown={enter} aria-describedby={wrong ? id : undefined} /></label>
-      <label className={BOX}><Mail aria-hidden="true" /><span className="sr-only">Correo</span><input ref={second} type="email" className={FIELD} autoComplete="off" maxLength={254} placeholder="Correo" value={email} onChange={event => setEmail(event.target.value)} onKeyDown={enter} aria-describedby={wrong ? id : undefined} /></label>
-      <Button type="button" variant="outline" className="min-h-12 rounded-xl" onClick={add}>Agregar</Button></div>{wrong && <Wrong id={id}>{wrong}</Wrong>}</div>}</>;
+  const enter = (event: React.KeyboardEvent) => { if (event.nativeEvent.code === "Enter" || event.nativeEvent.code === "NumpadEnter") { event.preventDefault(); onAdd(); } };
+  return <><button data-add="" type="button" aria-expanded={open} onClick={() => { if (written?.name.trim() || written?.email.trim()) first.current?.focus(); else onWrite(open ? null : { name: "", email: "" }); }} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[15px] font-semibold text-primary-text outline-none hover:bg-muted/60 focus-visible:pf-focus-outline lg:min-h-10.5"><Plus aria-hidden="true" className="size-4" />Otra persona</button>
+    {written && <div className="w-full"><div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto]">
+      <label className={BOX}><User aria-hidden="true" /><span className="sr-only">Nombre</span><input ref={first} data-other-name="" className={FIELD} autoComplete="off" maxLength={120} placeholder="Nombre" value={written.name} onChange={event => onWrite({ ...written, name: event.target.value })} onKeyDown={enter} aria-describedby={wrong ? id : undefined} /></label>
+      <label className={BOX}><Mail aria-hidden="true" /><span className="sr-only">Correo</span><input data-other-email="" type="email" className={FIELD} autoComplete="off" maxLength={254} placeholder="Correo" value={written.email} onChange={event => onWrite({ ...written, email: event.target.value })} onKeyDown={enter} aria-describedby={wrong ? id : undefined} /></label>
+      <Button type="button" variant="outline" className="min-h-12 rounded-xl" onClick={onAdd}>Agregar</Button></div>{wrong && <Wrong id={id}>{wrong}</Wrong>}</div>}</>;
 }
 
 /** Hours and minutes written apart; the fields keep what is typed, also while it is empty. */

@@ -126,6 +126,20 @@ it("adds a custom substate on Enter and clears the composer", () => {
   expect(custom()).toHaveValue("");
   expect(saveDraftSubstatesAction).not.toHaveBeenCalled();
 });
+it("saves the name that is written, also without pressing Enter, and does not close over it", async () => {
+  mount(); fireEvent.change(custom(), { target: { value: "Entrevista" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Seguir editando" }));
+  expect(save()).toBeEnabled(); fireEvent.click(save());
+  await waitFor(() => expect(saveDraftSubstatesAction).toHaveBeenCalledOnce());
+  expect(vi.mocked(saveDraftSubstatesAction).mock.calls[0][0]).toMatchObject({ body: { substates: [{ name: "Entrevista" }] } });
+});
+it("does not save over a written name that is not valid", () => {
+  mount(); add("Entrevista"); fireEvent.change(custom(), { target: { value: "Entrevista" } }); fireEvent.click(save());
+  expect(custom()).toHaveAttribute("aria-invalid", "true"); expect(custom()).toHaveFocus();
+  expect(saveDraftSubstatesAction).not.toHaveBeenCalled();
+});
 it("uses the catalog's 80-character helper, ignores composing Enter and accepts the boundary after correcting an error", () => {
   mount({ ...substatesFixture(), limits: { maxSubstates: 50, nameMaxLength: 80 } });
   expect(custom()).toHaveAccessibleDescription("Hasta 80 caracteres. Presiona Enter para agregar.");
