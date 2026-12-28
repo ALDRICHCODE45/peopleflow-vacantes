@@ -11,7 +11,8 @@ import { locationErrorMessages, type Catalog, type GeoReference, type LocationVa
 
 export type LocationFieldProps = {
   value: LocationValue;
-  onChange: (value: LocationValue) => void;
+  /** `byDefault` when nobody chose it: the field put the country by itself. */
+  onChange: (value: LocationValue, byDefault?: boolean) => void;
   depth: "country" | "state" | "municipality";
   postalCode: boolean;
   required?: readonly (keyof LocationValue)[];
@@ -80,7 +81,7 @@ export function LocationField({ value, onChange, depth, postalCode, required = [
   useEffect(() => {
     if (defaultCountry && !defaulted.current && !value.country && !disabled && catalog.countries.data?.items.some(item => item.id === "MX")) {
       defaulted.current = true;
-      onChange({ country: "MX", state: null, municipality: null, postal_code: null });
+      onChange({ country: "MX", state: null, municipality: null, postal_code: null }, true);
     }
   }, [value.country, disabled, defaultCountry, catalog.countries.data, onChange]);
   useEffect(() => {

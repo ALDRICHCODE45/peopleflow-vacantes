@@ -11,7 +11,7 @@ import { LocalDraftForm } from "./local-draft-form";
 vi.setConfig({ testTimeout: 30_000 });
 vi.mock("../pipeline/publication-actions", () => ({ loadDraftPublicationAction: vi.fn(), publishDraftAction: vi.fn() }));
 vi.mock("../actions", () => ({ saveDraftV2Action: vi.fn() }));
-vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoCatalog: () => ({ countries: { status: "success", data: { items: [] }, retry: vi.fn() }, states: { status: "idle", retry: vi.fn() }, municipalities: { status: "idle", retry: vi.fn() } }), useGeoPostalCode: () => ({ status: "idle", retry: vi.fn() }) }));
+vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoCatalog: () => ({ countries: { status: "success", data: { items: [{ id: "MX", name: "México" }] }, retry: vi.fn() }, states: { status: "idle", retry: vi.fn() }, municipalities: { status: "idle", retry: vi.fn() } }), useGeoPostalCode: () => ({ status: "idle", retry: vi.fn() }) }));
 vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 
 /** The pieces have their own tests: here only what the form does with what they say. */
@@ -41,7 +41,8 @@ it("is created with the template that is shown, and with its questions", async (
   render(<LocalDraftForm />);
   pick(almacen);
   // Nothing was written by anybody: leaving asks nothing.
-  expect(screen.queryByText(/^Cambios sin guardar/)).toBeNull();
+  expect(document.querySelector("#draft-location input[role=combobox]")).toHaveValue("México");
+  expect(screen.getByText("Borrador sin guardar")).toBeInTheDocument();
   pick(oficina);
   pick(almacen);
   fireEvent.click(save());

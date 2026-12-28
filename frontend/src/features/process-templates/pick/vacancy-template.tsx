@@ -38,12 +38,14 @@ export function NewVacancyTemplate({ client, gone, onTemplate }: { client: Reque
 export function DraftTemplate({ vacancy, client, onChanged }: { vacancy: string; client: Requester; /** The one before is as it is today, that may not be how it was copied. */ onChanged: (template: Template, before: Template | null) => void }) {
   const { data } = useTemplates(), [now, setNow] = useState<VacancyTemplate | null>(null), [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false), [asked, setAsked] = useState<Template | null>(null), [busy, setBusy] = useState(false);
+  const here = useRef(false);
   const load = useCallback(async () => {
     setFailed(false);
     const result = await reach(loadVacancySettingsAction(vacancy));
+    if (!here.current) return;
     if (result.ok) setNow(result.data); else setFailed(true);
   }, [vacancy]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { here.current = true; void load(); return () => { here.current = false; }; }, [load]);
 
   if (failed) return <TemplateCard title="No pudimos leer con qué plantilla empezó" detail="Lo demás de la vacante sigue igual." template={null} label="Reintentar" onChange={() => void load()} />;
   if (!now) return <TemplateCardLoading />;

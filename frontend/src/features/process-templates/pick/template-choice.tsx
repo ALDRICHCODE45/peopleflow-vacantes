@@ -34,7 +34,7 @@ export function TemplateChooser({ open, title, description, templates, current, 
   const row = (chosen: boolean) => cn("flex w-full flex-col gap-3 rounded-2xl p-3.5 text-left ring-1 ring-border outline-none ring-inset hover:bg-muted/50 focus-visible:pf-focus-outline", chosen && "bg-brand-selected ring-2 ring-brand-selected-edge hover:bg-brand-selected");
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
     <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className="pr-10">{description}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle className="pr-10">{title}</DialogTitle><DialogDescription className="pr-10">{description}</DialogDescription></DialogHeader>
       <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-1 py-1">
         {none && <li><button type="button" aria-pressed={current === null} onClick={() => onChoose(null)} className={row(current === null)}><span><span className="flex items-center gap-2 text-[15px] font-semibold">{none.title}{current === null && <Check aria-hidden="true" className="size-4 text-primary-text" />}</span><span className="block text-sm text-muted-foreground">{none.detail}</span></span></button></li>}
         {templates.map(template => { const chosen = template.id === current, tag = client && isOf(template, client.id) ? `La de ${client.name}` : template.company_default ? "La de tu empresa" : null;

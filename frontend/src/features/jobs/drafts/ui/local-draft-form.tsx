@@ -739,7 +739,11 @@ export function LocalDraftForm({
                     remoteScope: [],
                   }}
                   remoteError={Object.entries(errors).find(([key]) => key.startsWith("remote_scope"))?.[1]}
-                  onChange={patch => applyState(previous => ({ ...previous, ...patch }), ["location", "remote_scope"])}
+                  onChange={(patch, byDefault) => {
+                    // México by itself is nobody's change: leaving a vacancy without touching it asks nothing. While it is being saved it is one, because it did not go.
+                    if (byDefault && !draftSave.pending) setState(previous => ({ ...previous, ...patch }));
+                    else applyState(previous => ({ ...previous, ...patch }), ["location", "remote_scope"]);
+                  }}
                 />
               </FieldGroup>
             </DraftStepSection>
