@@ -23,7 +23,8 @@ type automationItem struct {
 		Trigger string
 		Next    struct{ ID, Name string } `json:"next_stage"`
 	}
-	Done *struct{ Result string }
+	Stage *struct{ ID string }
+	Done  *struct{ Result string }
 }
 
 func (w *portalWorld) automationItems(t *testing.T, who draftFlowActor, view, kind string) (out []automationItem) {
@@ -61,7 +62,7 @@ func TestAutomations_AProposalInTheInbox(t *testing.T) {
 	if r := w.answers(t, run, "accept"); r.status != 204 {
 		t.Fatal(r.status, string(r.body))
 	}
-	if done := w.automationItems(t, w.actor, "done", "proposed"); len(done) != 1 || done[0].Done.Result != "moved" || done[0].Proposal.Run != run {
+	if done := w.automationItems(t, w.actor, "done", "proposed"); len(done) != 1 || done[0].Done.Result != "moved" || done[0].Proposal.Run != run || done[0].Proposal.Next.ID != w.stages[1].ID || done[0].Stage.ID != w.stages[1].ID {
 		t.Errorf("%+v", done)
 	}
 	// Whoever is moved by hand is not proposed any more, nor when they come back.
@@ -134,6 +135,15 @@ func TestAutomations_WhoeverArrivesTellsSomebody(t *testing.T) {
 	w.moveTo(t, first, away)
 	if got := w.automationItems(t, w.actor, "todo", "arrived"); len(got) != 0 {
 		t.Errorf("it is off: %+v", got)
+	}
+	// A notice that somebody broke tells nobody, and does not get in the way of the move.
+	for _, broken := range []string{`{"to":"team"}`, `{"to":"somebody","text":"x"}`, `{"to":"team","text":""}`} {
+		f.exec(t, `UPDATE job_draft_process_settings SET settings=jsonb_set(settings,ARRAY['columns',$2,'notice'],$3::jsonb) WHERE draft_id=$1`, f.vacancy, away, broken)
+		w.moveTo(t, first, here)
+		w.moveTo(t, first, away)
+	}
+	if got := w.automationItems(t, w.actor, "todo", "arrived"); len(got) != 0 {
+		t.Errorf("%+v", got)
 	}
 	for body, status := range map[string]int{`{}`: 400, `{"participation_ids":[]}`: 400, `{"participation_ids":["x"]}`: 400, `{"participation_ids":["` + first + `"],"a":1}`: 400, `{"participation_ids":["` + uuid.NewString() + `"]}`: 204} {
 		if r := finish(w.actor, body); r.status != status {

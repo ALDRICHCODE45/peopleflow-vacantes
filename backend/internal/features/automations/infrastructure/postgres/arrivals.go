@@ -10,7 +10,7 @@ import (
 )
 
 // Arrived writes that somebody came into a column that tells somebody, inside the transaction that moved them. Whatever they
-// had pending in the column they left is over.
+// had pending in the column they left is over. A notice that cannot be read tells nobody: it never keeps anybody from moving.
 func Arrived(ctx context.Context, tx pgx.Tx, participation, stage uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `UPDATE automation_arrivals SET done_at=clock_timestamp() WHERE participation_id=$1 AND done_at IS NULL`, participation); err != nil {
 		return fmt.Errorf("finish what the last column asked: %w", err)
@@ -19,7 +19,8 @@ func Arrived(ctx context.Context, tx pgx.Tx, participation, stage uuid.UUID) err
  SELECT $1,v.company_id,p.process_id,p.id,$3::uuid,n.notice->>'to',n.notice->>'text',clock_timestamp()
  FROM process_participations p JOIN vacancy_processes v ON v.id=p.process_id JOIN job_draft_process_settings s ON s.draft_id=p.process_id
  CROSS JOIN LATERAL (SELECT s.settings #> ARRAY['columns',$3::text,'notice'] AS notice) n
- WHERE p.id=$2 AND jsonb_typeof(n.notice)='object' AND n.notice->>'off' IS DISTINCT FROM 'true'`, uuid.New(), participation, stage); err != nil {
+ WHERE p.id=$2 AND jsonb_typeof(n.notice)='object' AND n.notice->>'off' IS DISTINCT FROM 'true'
+ AND n.notice->>'to' IN ('responsible','team') AND char_length(n.notice->>'text') BETWEEN 1 AND 120`, uuid.New(), participation, stage); err != nil {
 		return fmt.Errorf("record arrival: %w", err)
 	}
 	return nil
