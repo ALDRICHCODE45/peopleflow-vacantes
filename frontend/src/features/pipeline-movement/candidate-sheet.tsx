@@ -49,7 +49,7 @@ import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { Unavailable, isUnreadable } from "@/components/feedback/unreadable";
 
-type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; onReload?: () => void; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
+type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; /** Reads the board again: without it nothing automatic is taken back here. */ onReload?: () => unknown; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
 export function CandidateSheet(props: Props) {
   return <Sheet open onOpenChange={open => { if (!open) props.onClose(); }}><CandidateSession key={props.item.id} {...props} /></Sheet>;
 }
@@ -188,7 +188,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
             {tab === "answers" && <section className="flex flex-col gap-6"><SectionTitle>Preguntas de filtro</SectionTitle>
               {loaded.detail.screening.length ? <dl className="flex flex-col gap-6">{loaded.detail.screening.map(answer => <div key={answer.question_id} className="flex flex-col gap-2 border-b pb-5"><dt className="break-words text-[13px] text-muted-foreground">{answer.prompt}</dt><dd className="whitespace-pre-wrap break-words text-sm leading-6">{answer.type === "open" ? answer.answer.text : answer.answer.label}</dd></div>)}</dl> : isUnreadable(loaded.detail.unreadable, "screening") ? <SectionEmpty icon={MessageSquareText} tone="empty" title="No pudimos leer las respuestas" description="Las respuestas de filtro no están disponibles. Puedes consultar el perfil y el CV en Resumen." primaryAction={{ label: "Ver resumen", onClick: () => setTab("summary") }} /> : <SectionEmpty icon={MessageSquareText} tone="empty" title="Todavía no hay respuestas" description="Esta postulación no incluye respuestas de filtro. Puedes consultar el perfil y el CV en Resumen." primaryAction={{ label: "Ver resumen", onClick: () => setTab("summary") }} />}
             </section>}
-            {tab === "history" && <CandidateHistory events={events} stageName={stageName} candidateName={item.candidate.full_name} vacancyId={vacancyId} manual={manual} canUndo={!!onMove && !locked && board.lifecycle.process !== "finished"} onReload={onReload} onReread={() => setAttempt(v => v + 1)} onSetTab={setTab} />}
+            {tab === "history" && <CandidateHistory events={events} stageName={stageName} candidateName={item.candidate.full_name} vacancyId={vacancyId} manual={manual} canUndo={!!onMove && !!onReload && !locked && board.lifecycle.process !== "finished"} onReload={onReload} onSetTab={setTab} />}
           </>}
         </TabsContent>
       </ScrollArea>

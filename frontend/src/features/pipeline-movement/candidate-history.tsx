@@ -28,12 +28,11 @@ type Props = {
   vacancyId: string;
   manual: boolean;
   canUndo: boolean;
-  onReload?: () => void;
-  onReread: () => void;
+  onReload?: () => unknown;
   onSetTab: (tab: string) => void;
 };
 
-export function CandidateHistory({ events, stageName, candidateName, vacancyId, manual, canUndo, onReload, onReread, onSetTab }: Props) {
+export function CandidateHistory({ events, stageName, candidateName, vacancyId, manual, canUndo, onReload, onSetTab }: Props) {
   const [undoing, setUndoing] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -42,29 +41,12 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
     setUndoing(entry.automation.run_id);
     const result = await reach(undoRunAction(vacancyId, entry.automation.run_id));
     if (result.ok) {
-      onReload?.();
-      onReread();
-      notifyActionResult({
-        key: "undo-automation",
-        type: "success",
-        title: `${givenName(candidateName)} volvió a «${stageName(entry.from_stage_id!)}»`,
-        description: "No vuelve a pasar solo por lo mismo.",
-      });
-      headingRef.current?.focus();
-    } else {
-      const code = result.code;
-      notifyActionResult({
-        key: "undo-automation",
-        type: "error",
-        title: "No se pudo deshacer",
-        description: refusalText(code),
-        reference: { ...result.reference, at: new Date().toISOString() },
-      });
-      if (code === "automation_cannot_undo" || code === "not_found") {
-        onReload?.();
-        onReread();
-      }
-    }
+      // The history goes away while it is read again: its tab stays.
+      headingRef.current?.closest('[role="dialog"]')?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+      notifyActionResult({ key: "undo-automation", type: "success", title: `${givenName(candidateName)} volvió a «${stageName(entry.from_stage_id!)}»`, description: "No vuelve a pasar en automático por lo mismo." });
+    } else notifyActionResult({ key: "undo-automation", type: "error", title: "No se pudo deshacer", description: refusalText(result.code), reference: { ...result.reference, at: new Date().toISOString() } });
+    // The board brings the person as they are now, and with that the sheet reads their history again.
+    if (result.ok || result.code === "automation_cannot_undo" || result.code === "not_found") await onReload?.();
     setUndoing(null);
   }
 
@@ -110,7 +92,7 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
                   : entry.kind === "discard" ? "Descarte"
                   : entry.kind === "recovery" ? "Recuperación"
                   : entry.kind === "substate" ? `Subestado: ${entry.from_substate_name ?? "Sin subestado"} → ${entry.to_substate_name ?? "Sin subestado"}`
-                  : isSystemAutomation ? `Pasó solo a «${stageName(entry.to_stage_id)}»`
+                  : isSystemAutomation ? `Pasó en automático a «${stageName(entry.to_stage_id)}»`
                   : `${entry.from_stage_id ? stageName(entry.from_stage_id) : "Etapa no disponible"} → ${stageName(entry.to_stage_id)}`}
               </p>
               {(entry.kind === "discard" || entry.kind === "recovery") && <p className="text-xs text-muted-foreground">{stageName(entry.from_stage_id)} → {stageName(entry.to_stage_id)}</p>}

@@ -92,9 +92,9 @@ async function openHistory(history: History) {
 }
 
 describe("automation entry rendering", () => {
-  it("system + automation: Zap icon, «Pasó solo a …», reason, no avatar, no name", async () => {
+  it("system + automation: Zap icon, «Pasó en automático a …», reason, no avatar, no name", async () => {
     await openHistory({ items: [automationEntry()] });
-    expect(await screen.findByText(/Pasó solo a «Revisión»/)).toBeVisible();
+    expect(await screen.findByText(/Pasó en automático a «Revisión»/)).toBeVisible();
     expect(screen.getByText(/Cumple todo lo obligatorio de la checklist/)).toBeVisible();
     expect(screen.queryByText("Sistema")).not.toBeInTheDocument();
     expect(screen.queryByText("Automático: el cliente lo aprobó")).not.toBeInTheDocument();
@@ -145,31 +145,31 @@ describe("«Deshacer» button", () => {
 
   it("does not appear when can_undo is false", async () => {
     await openHistory({ items: [automationEntry({ can_undo: false })] });
-    await screen.findByText(/Pasó solo a/);
+    await screen.findByText(/Pasó en automático a/);
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
   it("does not appear when the sheet is read-only (no onMove)", async () => {
     vi.mocked(loadHistoryAction).mockResolvedValue({ ok: true, data: { items: [automationEntry({ can_undo: true })] } });
-    render(<SheetHarness />);
+    render(<SheetHarness onReload={vi.fn()} />);
     fireEvent.click(await screen.findByRole("tab", { name: "Historial" }));
-    await screen.findByText(/Pasó solo a/);
+    await screen.findByText(/Pasó en automático a/);
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
   it("does not appear when locked", async () => {
     vi.mocked(loadHistoryAction).mockResolvedValue({ ok: true, data: { items: [automationEntry({ can_undo: true })] } });
-    render(<SheetHarness onMove={vi.fn()} locked />);
+    render(<SheetHarness onMove={vi.fn()} onReload={vi.fn()} locked />);
     fireEvent.click(await screen.findByRole("tab", { name: "Historial" }));
-    await screen.findByText(/Pasó solo a/);
+    await screen.findByText(/Pasó en automático a/);
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
   it("does not appear when vacancy is finished", async () => {
     vi.mocked(loadHistoryAction).mockResolvedValue({ ok: true, data: { items: [automationEntry({ can_undo: true })] } });
-    render(<SheetHarness onMove={vi.fn()} finished />);
+    render(<SheetHarness onMove={vi.fn()} onReload={vi.fn()} finished />);
     fireEvent.click(await screen.findByRole("tab", { name: "Historial" }));
-    await screen.findByText(/Pasó solo a/);
+    await screen.findByText(/Pasó en automático a/);
     expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
   });
 
@@ -204,10 +204,11 @@ describe("undo flow", () => {
     await act(async () => { fireEvent.click(btn); });
     await waitFor(() => expect(undoRunAction).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onReload).toHaveBeenCalled());
+    expect(screen.getByRole("tab", { name: "Historial" })).toHaveFocus();
     const { told } = await import("@/components/feedback/testing");
     await waitFor(() => expect(told.success).toHaveBeenCalledWith(expect.objectContaining({
       title: expect.stringContaining("volvió a"),
-      description: "No vuelve a pasar solo por lo mismo.",
+      description: "No vuelve a pasar en automático por lo mismo.",
     })));
   });
 

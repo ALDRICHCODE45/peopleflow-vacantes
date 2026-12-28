@@ -85,7 +85,7 @@ All three: owner or recruiter who can open the vacancy, and 204. The same reques
 - **Inbox**, `arrived:<vacancy_id>:<stage_id>`: who came into a column with a notice, all of them in one matter, with its `text`. In «Por decidir». It ends when they leave the column or with `POST /job-drafts/{id}/arrivals/done` `{ participation_ids }` (1 to 200; 204, and twice is once), which ends it for everybody it told. Postponed, the next one to come brings it back. Whoever has been there too long is only in `stalled`.
 - An arrival is written when it happens (`automation_arrivals`), with the text that the column had then: turning a notice on tells nothing about whoever was already there.
 - **Notifications**: none, on purpose. The bell would say the same matter that is already in the inbox, with its count in the menu.
-- **History**: the entry of the move has `automation: { run_id, trigger, can_undo }`, absent in any other. «Pasó solo a …», with its reason and «Deshacer» while it can be undone.
+- **History**: the entry of the move has `automation: { run_id, trigger, can_undo }`, absent in any other. «Pasó en automático a …», with its reason and «Deshacer» while it can be undone.
 - **Metrics**: a move of the system counts as any other. Nothing changes.
 
 ## 6. Order of building

@@ -31,7 +31,7 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 - [x] T6 | S3, S5 | API 4: what is proposed and who arrived, in the inbox
 - [-] T6b | S5 | dropped (L6): the bell would repeat what the inbox already says
 - [x] T7 | S1-S5, S8 | the map: the bolt, the notice, their panels and the walk
-- [ ] T8 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
+- [x] T8 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
 
 ## Log
 
