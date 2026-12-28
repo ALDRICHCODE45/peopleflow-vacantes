@@ -18,6 +18,7 @@ import { reach } from "@/features/clients/reach";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { accentAvatar } from "@/lib/accent";
 import { changeAction, scheduleAction } from "../actions";
+import { loadVacancySettingsAction } from "@/features/process-templates/actions";
 import { consequence, draftOf, failureOf, HOURS, isSame, LENGTHS, offeredDays, otherOf, planOf, problemOf, whenOf, withoutEmail, type Draft, type Other, type Problem, type Subject } from "../form";
 import { interviewSchema, MAX_MESSAGE, MAX_MINUTES, MAX_PLACE, type Interview, type Mode } from "../model";
 import { clash, ends, hoursOf, OFFICE, place, starts } from "../state";
@@ -48,6 +49,9 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
 }) {
   const [original] = useState(() => draftOf(subject, now));
   const [draft, setDraft] = useState<Draft>(() => start ? { ...original, ...start, freeHour: !HOURS.includes(start.minute) } : original);
+  /** What the vacancy says never replaces what somebody has already chosen here. */
+  const touched = useRef(new Set<string>());
+  const [settingsFailed, setSettingsFailed] = useState(false);
   const [contacts, setContacts] = useState<Contact[] | null>(subject.client ? null : []), [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [written, setWritten] = useState<Other | null>(null), [wrongOther, setWrongOther] = useState<string | null>(null);
@@ -55,9 +59,36 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
   // The same id every time it is sent: a second try after a lost answer never makes a second interview.
   const [id] = useState(() => crypto.randomUUID());
   const root = useRef<HTMLDivElement>(null), title = useRef<HTMLHeadingElement>(null), keyboard = useKeyboardInset(true), ids = useId();
-  const { changing, client } = subject, who = givenName(subject.name), set = (next: Partial<Draft>) => { setDraft(old => ({ ...old, ...next })); setProblem(null); setError(null); };
+  const { changing, client } = subject, who = givenName(subject.name);
+  const set = (next: Partial<Draft>) => {
+    if ("minutes" in next || "freeLength" in next) touched.current.add("minutes");
+    if ("mode" in next) touched.current.add("mode");
+    if ("message" in next) touched.current.add("message");
+    setDraft(old => ({ ...old, ...next })); setProblem(null); setError(null);
+  };
 
-  const [attempt, setAttempt] = useState(0), clientId = client?.id;
+  const [attempt, setAttempt] = useState(0), clientId = client?.id, [settingsAttempt, setSettingsAttempt] = useState(0);
+  useEffect(() => {
+    if (changing || subject.like) return;
+    let here = true;
+    setSettingsFailed(false);
+    void reach(loadVacancySettingsAction(subject.vacancy.id)).then(result => {
+      if (!here) return;
+      if (!result.ok) return setSettingsFailed(true);
+      const s = result.data.settings.interview;
+      setDraft(old => {
+        const next = { ...old };
+        if (!touched.current.has("minutes")) { next.minutes = s.minutes; next.freeLength = !LENGTHS.includes(s.minutes); }
+        if (!touched.current.has("mode")) next.mode = s.mode;
+        if (!touched.current.has("message")) next.message = s.message ?? "";
+        return next;
+      });
+      if (!touched.current.has("minutes")) { original.minutes = s.minutes; original.freeLength = !LENGTHS.includes(s.minutes); }
+      if (!touched.current.has("mode")) original.mode = s.mode;
+      if (!touched.current.has("message")) original.message = s.message ?? "";
+    });
+    return () => { here = false; };
+  }, [changing, subject.like, subject.vacancy.id, original, settingsAttempt]);
   useEffect(() => {
     if (!clientId) return;
     let here = true;
@@ -150,6 +181,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
 
             <label htmlFor={`${ids}-message`} className="mb-2.5 block text-[15px] font-semibold">Algo que deban saber <span className="text-sm font-medium text-muted-foreground">Opcional</span></label>
             <Textarea id={`${ids}-message`} maxLength={MAX_MESSAGE} value={draft.message} onChange={event => set({ message: event.target.value })} placeholder="Pregunta por Laura en recepción y lleva una identificación" className="min-h-20 rounded-xl bg-input/55 px-3.5 py-3 text-base lg:text-[15px]" />
+            {settingsFailed && <p className="mt-3 text-sm text-muted-foreground">No pudimos leer cómo empiezan las entrevistas de esta vacante. Puedes seguir y elegirlo aquí. <button type="button" className="inline-flex min-h-10 items-center rounded-md font-semibold text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline" onClick={() => setSettingsAttempt(n => n + 1)}>Reintentar</button></p>}
           </div>
           <Track day={draft.day} minute={draft.minute} minutes={draft.minutes} name={who} interviews={interviews} skip={changing?.id} />
         </div>

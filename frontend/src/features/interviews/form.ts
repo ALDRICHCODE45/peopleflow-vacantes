@@ -1,5 +1,6 @@
 import { givenName, listNames, workingDays } from "@/features/client-portal/model";
 import type { Contact, Failure } from "@/features/clients/model";
+import type { InterviewSettings } from "@/features/process-templates/model";
 import { MAX_GUESTS, MAX_MINUTES, MIN_MINUTES, type Interview, type Mode, type Person, type Plan, type Waiting } from "./model";
 import { starts } from "./state";
 import { capital, clock, dayOf, instant, minuteOf, nearDay, longDay, daysBetween } from "./time";
@@ -25,10 +26,15 @@ export interface Draft {
 export const HOURS = Array.from({ length: 18 }, (_, index) => 9 * 60 + index * 30);
 export const LENGTHS = [30, 45, 60, 90, 120];
 
-export function draftOf(subject: Subject, now: Date): Draft {
+export function draftOf(subject: Subject, now: Date, settings?: InterviewSettings): Draft {
   const { changing } = subject, today = dayOf(now), places: Draft["places"] = { video: "", in_person: "", phone: "" };
   const before = changing ?? subject.like;
-  if (!before) return { day: subject.days.find(day => day >= today) ?? workingDays(today, 1)[0], minute: null, minutes: 45, freeHour: false, freeLength: false, mode: "video", places, message: "", contacts: [], me: false, others: [] };
+  if (!before) {
+    const minutes = settings?.minutes ?? 45;
+    const mode: Mode = settings?.mode ?? "video";
+    const message = settings?.message ?? "";
+    return { day: subject.days.find(day => day >= today) ?? workingDays(today, 1)[0], minute: null, minutes, freeHour: false, freeLength: !LENGTHS.includes(minutes), mode, places, message, contacts: [], me: false, others: [] };
+  }
   const mode: Mode = before.mode === "in_person" || before.mode === "phone" ? before.mode : "video", at = starts(before), minute = minuteOf(at), gone = at <= now;
   places[mode] = before.place ?? "";
   return {

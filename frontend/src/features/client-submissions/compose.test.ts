@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boardFixture } from "@/features/pipeline-movement/board-fixture";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
+import type { ClientSettings } from "@/features/process-templates/model";
 import { cannotSend, cents, dueDate, effectiveTarget, latestByCandidate, newDraft, outcomeText, previewGroup, problems, recipientsText, sendBody, stagePlan, suggestedMessage, type Draft } from "./compose";
 import type { Contact, Known, Overview } from "./model";
 import { submission } from "./testing";
@@ -15,7 +16,8 @@ const overview: Overview = { items: [], client: { id: "77777777-7777-4777-8777-7
 const criteria = [{ id: CRITERION, label: "Manejo de un WMS", importance: "required", kind: "manual", params: {} }] as unknown as Criterion[];
 const marks = [{ participation_id: A, criterion_id: CRITERION, verdict: "met", note: "Pide más de lo que paga el cliente", marked_by: { id: B, full_name: "Daniela" }, marked_at: "2027-01-04T15:00:00Z" }] as unknown as Mark[];
 const placement = board.stages.findIndex(stage => stage.kind === "placement");
-const ready = (over: Partial<Draft> = {}): Draft => ({ ...newDraft(BATCH), contacts: [laura.id], consent: true, ...over });
+const directo: ClientSettings = { cv: true, requirements: true, days: 7, auto_advance: true, message: null };
+const ready = (over: Partial<Draft> = {}): Draft => ({ ...newDraft(BATCH, directo), contacts: [laura.id], consent: true, ...over });
 
 describe("where a send leaves the candidates", () => {
   it("proposes the next stage, lets them stay or go back, and says why it cannot skip", () => {
@@ -151,7 +153,7 @@ describe("the pay each one asked for when applying", () => {
   const items = [{ ...at(1, A), expected_salary: salary }, { ...at(1, B), expected_salary: { amount: 36000, currency: "USD", period: "annual", basis: "gross" } as const }];
   const plan = stagePlan(board, items);
   const pays = (draft: Draft, people: Participation[] = items) => sendBody(draft, overview, people, plan, "Hola", [], [])!.candidates.map(person => person.expected_salary);
-  const share = { ...newDraft(BATCH).share, salary: true };
+  const share = { ...newDraft(BATCH, directo).share, salary: true };
   it("is not sent until the recruiter turns it on", () => expect(pays(ready())).toEqual([null, null]));
   it("comes by month, each person in their own currency, and the client's page shows the same", () => {
     const sent = [{ amount: 3_200_000, currency: "MXN", period: "monthly" }, { amount: 300_000, currency: "USD", period: "monthly" }];
@@ -163,4 +165,30 @@ describe("the pay each one asked for when applying", () => {
     expect(problems(ready({ share, salaries: { [A]: "", [B]: "" } }), [laura], items, plan, "Hola").map(problem => problem.field)).toContain("salary");
   });
   it("leaves the box empty for whoever did not say it", () => expect(pays(ready({ share }), [items[0], { ...at(1, B), expected_salary: null }])).toEqual([{ amount: 3_200_000, currency: "MXN", period: "monthly" }, null]));
+});
+
+describe("starting from vacancy settings", () => {
+  const thursday = new Date("2027-01-07T12:00:00Z");
+
+  it("maps 7 days to «week» and 2 to «soon»", () => {
+    expect(newDraft(BATCH, directo, thursday)).toMatchObject({ due: "week", customDate: null, autoAdvance: true, message: null, share: { checklist: true, cv: true, notes: false, salary: false, contact: false } });
+    expect(newDraft(BATCH, { ...directo, days: 2 }, thursday)).toMatchObject({ due: "soon", customDate: null });
+  });
+
+  it("maps other days to «custom» with the date moved off the weekend", () => {
+    expect(newDraft(BATCH, { ...directo, days: 3 }, thursday)).toMatchObject({ due: "custom", customDate: "2027-01-11" });
+    expect(newDraft(BATCH, { ...directo, days: 6 }, thursday)).toMatchObject({ due: "custom", customDate: "2027-01-13" });
+    expect(newDraft(BATCH, { ...directo, days: 9 }, thursday)).toMatchObject({ due: "custom", customDate: "2027-01-18" });
+  });
+
+  it("never turns on salary, contact or notes", () => {
+    const full: ClientSettings = { cv: false, requirements: false, days: 10, auto_advance: false, message: "Hola" };
+    expect(newDraft(BATCH, full, thursday).share).toMatchObject({ salary: false, contact: false, notes: false });
+  });
+
+  it("uses cv, requirements, auto_advance and message from the settings", () => {
+    const draft = newDraft(BATCH, { cv: false, requirements: false, days: 7, auto_advance: false, message: "Revísalos" }, thursday);
+    expect(draft).toMatchObject({ share: { cv: false, checklist: false }, autoAdvance: false, message: "Revísalos" });
+  });
+
 });

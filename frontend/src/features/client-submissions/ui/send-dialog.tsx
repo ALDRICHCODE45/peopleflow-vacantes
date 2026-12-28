@@ -28,6 +28,8 @@ import { PersonAvatar } from "@/features/client-portal/ui/parts";
 import type { Board, Participation } from "@/features/pipeline-movement/model";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
 import { loadContactsAction } from "@/features/clients/actions";
+import type { ClientSettings } from "@/features/process-templates/model";
+import { loadVacancySettingsAction } from "@/features/process-templates/actions";
 import { loadPreviewAction, sendBatchAction } from "../actions";
 import { formatExpectedSalary } from "@/lib/expected-salary";
 import { dueDate, effectiveTarget, newDraft, nextAfter, previewGroup, problems, REJECTED_TEXT, salaryCurrency, salaryText, sendBody, stagePlan, suggestedMessage, today, type Draft, type Problem } from "../compose";
@@ -44,10 +46,37 @@ type Props = {
 export function SendDialog(props: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const sending = useRef(false);
+  // What the client may see is private: nothing is written nor sent before knowing what this vacancy says.
+  const [clientSettings, setClientSettings] = useState<ClientSettings | null>(null);
+  const [settingsFailed, setSettingsFailed] = useState(false);
+  const live = useRef(true);
+  const loadSettings = () => {
+    setSettingsFailed(false);
+    void reach(loadVacancySettingsAction(props.vacancyId)).then(result => {
+      if (!live.current) return;
+      if (result.ok) setClientSettings(result.data.settings.client);
+      else setSettingsFailed(true);
+    });
+  };
+  useEffect(() => {
+    live.current = true;
+    if (props.overview.client) loadSettings();
+    return () => { live.current = false; };
+    // The dialog is mounted once per send.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const content = () => {
+    if (!props.overview.client) return <NoClient {...props} heading={heading} />;
+    if (settingsFailed) return <><Head heading={heading} title="Enviar al cliente" detail={props.title} onClose={props.onClose} />
+      <div className="p-5 lg:p-7"><StateCard icon={Building2} tone="error" title="No pudimos preparar el envío" description="Nos falta saber qué ve tu cliente en esta vacante. No se ha mandado nada."><Button className="h-10 self-start" onClick={loadSettings}>Reintentar</Button></StateCard></div></>;
+    if (!clientSettings) return <><Head heading={heading} title="Enviar al cliente" detail={props.title} onClose={props.onClose} />
+      <div className="flex flex-1 items-center justify-center"><Spinner className="size-6" aria-label="Preparando el envío" /></div></>;
+    return <Composer {...props} client={props.overview.client} heading={heading} sending={sending} clientSettings={clientSettings} />;
+  };
   return <Dialog open onOpenChange={open => { if (!open && !sending.current) props.onClose(); }}>
     <DialogContent showCloseButton={false} initialFocus={heading}
       className="flex h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 text-[15px] sm:max-w-none lg:h-[min(52.5rem,calc(100dvh-3rem))] lg:w-[calc(100vw-3rem)] lg:max-w-[67.5rem] lg:rounded-3xl">
-      {props.overview.client ? <Composer {...props} client={props.overview.client} heading={heading} sending={sending} /> : <NoClient {...props} heading={heading} />}
+      {content()}
     </DialogContent>
   </Dialog>;
 }
@@ -69,9 +98,9 @@ function Section({ title, hint, children, id }: { title: string; hint?: string; 
   return <section aria-labelledby={id} className="flex flex-col gap-2.5"><div><h3 id={id} className="text-[15px] font-semibold">{title}</h3>{hint && <p className="text-sm text-pretty text-muted-foreground">{hint}</p>}</div>{children}</section>;
 }
 
-function Composer({ vacancyId, title, board, overview, client, items, criteria, marks, agency, recruiter, onClose, onSent, heading, sending }: Props & { client: NonNullable<Overview["client"]>; heading: React.RefObject<HTMLHeadingElement | null>; sending: React.RefObject<boolean> }) {
+function Composer({ vacancyId, title, board, overview, client, items, criteria, marks, agency, recruiter, onClose, onSent, heading, sending, clientSettings }: Props & { client: NonNullable<Overview["client"]>; heading: React.RefObject<HTMLHeadingElement | null>; sending: React.RefObject<boolean>; clientSettings: ClientSettings }) {
   const base = useId();
-  const [draft, setDraft] = useState<Draft>(() => newDraft(crypto.randomUUID()));
+  const [draft, setDraft] = useState<Draft>(() => newDraft(crypto.randomUUID(), clientSettings));
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [contactsFailed, setContactsFailed] = useState(false);
   const [known, setKnown] = useState<Known[]>([]);
@@ -275,7 +304,9 @@ function DueChips({ labelledBy, draft, set }: { labelledBy: string; draft: Draft
         // Pressed already, the group has nothing to say: this one still opens its calendar.
         onClick={due === "custom" && draft.due === "custom" ? () => setChoosing(true) : undefined}
         className="h-10 rounded-xl px-3.5 aria-pressed:border-brand-selected-edge aria-pressed:bg-brand-selected aria-pressed:text-brand-selected-foreground">
-        {draft.due === due ? <Check aria-hidden="true" /> : due === "custom" && <CalendarDays aria-hidden="true" />}{due === "custom" && draft.due !== "custom" ? "Elegir fecha" : dueLabel(due, draft.customDate)}</ToggleGroupItem>)}
+        {draft.due === due ? <Check aria-hidden="true" /> : due === "custom" && <CalendarDays aria-hidden="true" />}{due === "custom" && draft.due !== "custom" ? "Elegir fecha" : dueLabel(due, draft.customDate)}
+        {/* With a day chosen, by hand or by the template, it still says that it can be another. */}
+        {due === "custom" && draft.due === "custom" && <><CalendarDays aria-hidden="true" /><span className="sr-only">, elegir otra fecha</span></>}</ToggleGroupItem>)}
     </ToggleGroup>
     <Popover open={choosing} onOpenChange={setChoosing}><PopoverContent anchor={chip} align="start" finalFocus={chip} aria-label="Elegir fecha" className="w-auto p-2">
       <Calendar mode="single" className="[--cell-size:--spacing(10)]" captionLayout="dropdown" startMonth={daysAhead(1)} endMonth={daysAhead(FARTHEST)} locale={es} autoFocus selected={draft.due === "custom" ? chosen : undefined} defaultMonth={chosen ?? daysAhead(1)} disabled={[{ before: daysAhead(1) }, { after: daysAhead(FARTHEST) }]}

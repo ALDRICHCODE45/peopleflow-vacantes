@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contact } from "@/features/clients/model";
+import type { InterviewSettings } from "@/features/process-templates/model";
 import { consequence, draftOf, failureOf, isSame, newsOf, offeredDays, ofInterview, ofRepeat, ofWaiting, planOf, problemOf, whenOf, withoutEmail } from "./form";
 import { guest, interview, waiting } from "./testing";
 
@@ -56,6 +57,32 @@ describe("an interview that changes", () => {
   });
   it("keeps the day it had among the offered ones", () => expect(offeredDays(subject, { ...draft, day: "2027-01-05" }, now, "2027-01-07")).toContain("2027-01-07"));
   it("offers the days of whoever could not", () => expect(ofInterview(interview(1, { guests: [guest("candidate", "Paola", "declined", { can_days: ["2027-01-11", "2027-01-08"] })] })).days).toEqual(["2027-01-08", "2027-01-11"]));
+});
+
+describe("starting from vacancy settings", () => {
+  const settings: InterviewSettings = { minutes: 60, mode: "in_person", message: "Pregunta por Laura" };
+
+  it("uses the settings for a new interview", () => {
+    const draft = draftOf(ofWaiting(waiting()), now, settings);
+    expect(draft).toMatchObject({ minutes: 60, mode: "in_person", message: "Pregunta por Laura", freeLength: false });
+  });
+
+  it("sets freeLength when minutes is not a standard length", () => {
+    const draft = draftOf(ofWaiting(waiting()), now, { minutes: 75, mode: "video", message: null });
+    expect(draft).toMatchObject({ minutes: 75, freeLength: true });
+  });
+
+  it("ignores settings when changing an existing interview", () => {
+    const current = interview(1, { duration_minutes: 30, mode: "phone", message: "Llama al 123" });
+    const draft = draftOf(ofInterview(current), now, settings);
+    expect(draft).toMatchObject({ minutes: 30, mode: "phone", message: "Llama al 123" });
+  });
+
+  it("ignores settings when repeating a past interview", () => {
+    const past = interview(1, { starts_at: "2027-01-04T16:00:00Z", duration_minutes: 60, mode: "in_person", message: "Trae ID" });
+    const draft = draftOf(ofRepeat(past), now, settings);
+    expect(draft).toMatchObject({ minutes: 60, mode: "in_person", message: "Trae ID" });
+  });
 });
 
 it("says what went wrong and what to do", () => {
