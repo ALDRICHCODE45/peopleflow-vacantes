@@ -155,6 +155,6 @@ function AddField({ label, max, onAdd }: { label: string; max: number; onAdd: (t
   </div>;
 }
 
-export const Foot = ({ children }: { children: ReactNode }) => <footer className="flex shrink-0 items-center gap-2 border-t border-border px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">{children}</footer>;
+export const Foot = ({ children }: { children: ReactNode }) => <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">{children}</footer>;
 export const TakeAway = ({ children, onClick }: { children: ReactNode; onClick: () => void }) =>
   <Button type="button" variant="ghost" className="ml-auto h-10 rounded-xl px-3.5 text-status-danger hover:text-status-danger pointer-coarse:h-11" onClick={onClick}>{children}</Button>;
