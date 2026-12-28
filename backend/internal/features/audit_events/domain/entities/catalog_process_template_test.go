@@ -10,10 +10,11 @@ func TestCatalogRegistersProcessTemplateTypes(t *testing.T) {
 		category Category
 		keys     []string
 	}{
-		EventProcessTemplateCreated:  {CategoryCompany, []string{"template_id", "version"}},
-		EventProcessTemplateChanged:  {CategoryCompany, []string{"template_id", "version"}},
-		EventProcessTemplateArchived: {CategoryCompany, []string{"template_id"}},
-		EventProcessTemplateAssigned: {CategoryCompany, []string{"client_id", "template_id"}},
+		EventProcessTemplateCreated:    {CategoryCompany, []string{"template_id", "version"}},
+		EventProcessTemplateChanged:    {CategoryCompany, []string{"template_id", "version"}},
+		EventProcessTemplateArchived:   {CategoryCompany, []string{"template_id"}},
+		EventProcessTemplateAssigned:   {CategoryCompany, []string{"client_id", "template_id"}},
+		EventVacancyAutomationAdjusted: {CategoryVacancy, []string{"stage_id", "kind", "enabled"}},
 	} {
 		spec, ok := LookupEvent(eventType)
 		if !ok {

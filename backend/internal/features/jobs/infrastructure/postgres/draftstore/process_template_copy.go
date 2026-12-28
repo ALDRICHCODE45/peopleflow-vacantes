@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"time"
 
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
@@ -30,6 +32,9 @@ type VacancyTemplate struct {
 	Template  *TemplateOrigin          `json:"template"`
 	Settings  processtemplate.Settings `json:"settings"`
 	CanChange bool                     `json:"can_change"`
+	// Version is that of its settings, to adjust them. 0 in a vacancy from before templates.
+	Version     int64                        `json:"version"`
+	Automations []processtemplate.Automation `json:"automations"`
 }
 
 // WithPsychometricDefault supplies the profile of a vacancy that nobody configured: its document belongs to another feature.
@@ -42,7 +47,52 @@ func (s *Store) VacancyTemplate(ctx context.Context, company, actor, id uuid.UUI
 	var out VacancyTemplate
 	err := s.withinDraft(ctx, company, actor, id, false, func(tx pgx.Tx) error {
 		var err error
-		out, err = readVacancyTemplate(ctx, tx, id)
+		out, err = describeVacancyTemplate(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
+// AdjustAutomation turns on or off what a vacancy does by itself, or changes its mode (automations-v1 §3). It counts for
+// what happens from then on.
+func (s *Store) AdjustAutomation(ctx context.Context, company, actor, id, stage uuid.UUID, kind string, version int64, enabled bool, mode string) (VacancyTemplate, error) {
+	var out VacancyTemplate
+	err := s.withinDraft(ctx, company, actor, id, true, func(tx pgx.Tx) error {
+		if err := requireActiveProcess(ctx, tx, id); err != nil {
+			return err
+		}
+		before, err := describeVacancyTemplate(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		// Not by its settings: the column may be gone and still be there.
+		if !slices.ContainsFunc(before.Automations, func(a processtemplate.Automation) bool { return a.StageID == stage.String() && a.Kind == kind }) {
+			return processtemplate.ErrNoAutomation
+		}
+		if before.Version != version {
+			out = before
+			return processtemplate.ErrSettingsChanged
+		}
+		next, err := before.Settings.Adjust(stage.String(), kind, enabled, mode)
+		if err != nil {
+			return err
+		}
+		if reflect.DeepEqual(next, before.Settings) {
+			out = before
+			return nil
+		}
+		settings, err := json.Marshal(next)
+		if err != nil {
+			return fmt.Errorf("encode vacancy settings: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE job_draft_process_settings SET version=version+1,settings=$2 WHERE draft_id=$1`, id, settings); err != nil {
+			return fmt.Errorf("adjust vacancy automation: %w", err)
+		}
+		if err := s.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.Must(uuid.NewV7()), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventVacancyAutomationAdjusted, EntityType: audit.EntityJobDraft, EntityID: id,
+			CompanyID: &company, VacancyID: &id, StructuredMetadata: map[string]any{"stage_id": stage.String(), "kind": kind, "enabled": enabled}}); err != nil {
+			return fmt.Errorf("audit vacancy automation: %w", err)
+		}
+		out, err = describeVacancyTemplate(ctx, tx, id)
 		return err
 	})
 	return out, err
@@ -71,37 +121,34 @@ func (s *Store) ChangeVacancyTemplate(ctx context.Context, company, actor, id, t
 			CompanyID: &company, VacancyID: &id, StructuredMetadata: map[string]any{"template_id": template.String()}}); err != nil {
 			return fmt.Errorf("audit vacancy template: %w", err)
 		}
-		out, err = readVacancyTemplate(ctx, tx, id)
+		out, err = describeVacancyTemplate(ctx, tx, id)
 		return err
 	})
 	return out, err
+}
+
+// describeVacancyTemplate adds what the vacancy does by itself, that depends on the rest of its configuration.
+func describeVacancyTemplate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VacancyTemplate, error) {
+	out, err := readVacancyTemplate(ctx, tx, id)
+	if err != nil {
+		return out, err
+	}
+	v, _, err := readWorkedVacancy(ctx, tx, id)
+	if err != nil {
+		return out, err
+	}
+	v.Settings = out.Settings
+	out.Automations = processtemplate.Automations(v)
+	return out, nil
 }
 
 // AsTemplate is how a vacancy is worked, as the definition of a template.
 func (s *Store) AsTemplate(ctx context.Context, company, actor, id uuid.UUID) (processtemplate.Definition, error) {
 	var out processtemplate.Definition
 	err := s.withinDraft(ctx, company, actor, id, false, func(tx pgx.Tx) error {
-		v := processtemplate.Vacancy{}
-		var err error
-		if v.Pipeline, _, err = readPipeline(ctx, tx, id); err != nil {
+		v, created, err := readWorkedVacancy(ctx, tx, id)
+		if err != nil {
 			return err
-		}
-		if v.Substates, _, err = readSubstates(ctx, tx, id); err != nil {
-			return err
-		}
-		if v.Checklist, _, err = readChecklist(ctx, tx, id); err != nil {
-			return err
-		}
-		if v.Questions, _, err = readQuestions(ctx, tx, id); err != nil {
-			return err
-		}
-		var created time.Time
-		var autoSend []byte
-		if err := tx.QueryRow(ctx, `SELECT created_at,COALESCE((SELECT profile->'auto_send_stage_ids' FROM job_draft_psychometric_profiles WHERE draft_id=$1),'[]') FROM job_drafts WHERE id=$1`, id).Scan(&created, &autoSend); err != nil {
-			return fmt.Errorf("read psychometric columns: %w", err)
-		}
-		if err := json.Unmarshal(autoSend, &v.AutoSend); err != nil {
-			return fmt.Errorf("decode psychometric columns: %w", err)
 		}
 		delivery, _, err := readDelivery(ctx, tx, id)
 		if err != nil {
@@ -136,6 +183,33 @@ func (s *Store) AsTemplate(ctx context.Context, company, actor, id uuid.UUID) (p
 	return out, err
 }
 
+// readWorkedVacancy is what a vacancy has configured of its columns, without its settings nor its delivery.
+func readWorkedVacancy(ctx context.Context, tx pgx.Tx, id uuid.UUID) (processtemplate.Vacancy, time.Time, error) {
+	var v processtemplate.Vacancy
+	var created time.Time
+	var err error
+	if v.Pipeline, _, err = readPipeline(ctx, tx, id); err != nil {
+		return v, created, err
+	}
+	if v.Substates, _, err = readSubstates(ctx, tx, id); err != nil {
+		return v, created, err
+	}
+	if v.Checklist, _, err = readChecklist(ctx, tx, id); err != nil {
+		return v, created, err
+	}
+	if v.Questions, _, err = readQuestions(ctx, tx, id); err != nil {
+		return v, created, err
+	}
+	var autoSend []byte
+	if err := tx.QueryRow(ctx, `SELECT created_at,COALESCE((SELECT profile->'auto_send_stage_ids' FROM job_draft_psychometric_profiles WHERE draft_id=$1),'[]') FROM job_drafts WHERE id=$1`, id).Scan(&created, &autoSend); err != nil {
+		return v, created, fmt.Errorf("read psychometric columns: %w", err)
+	}
+	if err := json.Unmarshal(autoSend, &v.AutoSend); err != nil {
+		return v, created, fmt.Errorf("decode psychometric columns: %w", err)
+	}
+	return v, created, nil
+}
+
 func (s *Store) withinDraft(ctx context.Context, company, actor, id uuid.UUID, lock bool, fn func(pgx.Tx) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -165,7 +239,7 @@ func readVacancyTemplate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VacancyT
 	}
 	var raw []byte
 	origin := TemplateOrigin{}
-	err := tx.QueryRow(ctx, `SELECT settings,template_id,template_version,template_name FROM job_draft_process_settings WHERE draft_id=$1`, id).Scan(&raw, &origin.ID, &origin.Version, &origin.Name)
+	err := tx.QueryRow(ctx, `SELECT settings,version,template_id,template_version,template_name FROM job_draft_process_settings WHERE draft_id=$1`, id).Scan(&raw, &out.Version, &origin.ID, &origin.Version, &origin.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}

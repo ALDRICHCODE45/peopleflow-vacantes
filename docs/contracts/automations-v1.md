@@ -50,9 +50,11 @@ The copy keeps both keys in `settings.columns[stage id]`, plus `off: true` when 
   "kind": "advance", "when": "checklist_done", "mode": "auto", "enabled": true, "applies": true }
 ```
 
-`applies: false` when what it waits for is no longer there, or the next column is Placement. The client's yes is one more, with `when: client_approved`.
+The answer also has `version`, of the settings. A notice has `to` and `text` instead of `when` and `mode`. `applies: false` when what it waits for is no longer there, or the next column is Placement.
 
-`PUT /job-drafts/{id}/automations/{stage_id}/{advance|notice}` — `{ version, enabled, mode? }`. Whoever may configure the vacancy, also when it is published; not when it is closed. 409 `process_settings_changed` with the current ones. It counts for what happens from then on.
+The client's yes is one more, with `when: client_approved`. For it, off and `propose` are the same (A9): it comes back as `propose`, always enabled.
+
+`PUT /job-drafts/{id}/automations/{stage_id}/{advance|notice}` — `{ version, enabled, mode? }`, and it answers as the `GET`. Whoever may configure the vacancy, also when it is published; not when it is finished. Another version: 409 `process_settings_changed` with the current ones in `data.current`. One that the vacancy does not have: 404. It counts for what happens from then on, and leaves `VacancyAutomationAdjusted` in the audit.
 
 ## 4. What it did
 

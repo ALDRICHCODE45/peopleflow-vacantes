@@ -29,8 +29,10 @@ type Settings struct {
 }
 
 type ColumnSettings struct {
-	Purpose *string `json:"purpose"`
-	MaxDays *int    `json:"max_days"`
+	Purpose *string  `json:"purpose"`
+	MaxDays *int     `json:"max_days"`
+	Advance *Advance `json:"advance,omitempty"`
+	Notice  *Notice  `json:"notice,omitempty"`
 }
 
 // DefaultSettings are those of a vacancy that never had a template.
@@ -90,8 +92,8 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 		if c.Psychometric {
 			out.AutoSend = append(out.AutoSend, id)
 		}
-		if c.Purpose != nil || c.MaxDays != nil {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice}
 		}
 	}
 	for _, name := range d.Substates {
@@ -133,7 +135,33 @@ type Vacancy struct {
 // From is the way back: how a vacancy is worked, without anything of its position (T9).
 func From(v Vacancy) Definition {
 	out := Definition{SchemaVersion: 1, DeliveredIn: "in_process", Substates: []string{}, Checklist: v.Checklist.Criteria, Questions: v.Questions, Client: v.Settings.Client, Interview: v.Settings.Interview}
-	mine := 0
+	out.Columns = columnsOf(v)
+	wanted := hasWanted(v.Questions)
+	for i, stage := range v.Pipeline.Stages {
+		if v.Cutoff != nil && *v.Cutoff == stage.ID && stage.Kind != first {
+			out.DeliveredIn = out.Columns[i].Key
+		}
+		// What is off here, or waits for what this vacancy no longer has, is not how it is worked.
+		settings := v.Settings.Columns[stage.ID]
+		if a := settings.Advance; a != nil && !a.Off && applies(out.Columns, i, a.When, wanted) {
+			out.Columns[i].Advance = a
+		}
+		if n := settings.Notice; n != nil && !n.Off && stage.Kind != first {
+			out.Columns[i].Notice = n
+		}
+	}
+	for _, substate := range v.Substates.Substates {
+		out.Substates = append(out.Substates, substate.Name)
+	}
+	if v.Candidates != nil {
+		out.Delivery = &Delivery{Candidates: *v.Candidates, BusinessDays: min(max(v.BusinessDays, 1), maxDays)}
+	}
+	return out
+}
+
+// columnsOf are the columns of a vacancy as those of a template, without what they do by themselves.
+func columnsOf(v Vacancy) []Column {
+	out, mine := make([]Column, 0, len(v.Pipeline.Stages)), 0
 	for _, stage := range v.Pipeline.Stages {
 		settings := v.Settings.Columns[stage.ID]
 		c := Column{Key: stage.Kind, Name: stage.Name, MaxDays: settings.MaxDays, Psychometric: stage.Kind != last && slices.Contains(v.AutoSend, stage.ID),
@@ -146,16 +174,7 @@ func From(v Vacancy) Definition {
 				c.Purpose = &other
 			}
 		}
-		if v.Cutoff != nil && *v.Cutoff == stage.ID && stage.Kind != first {
-			out.DeliveredIn = c.Key
-		}
-		out.Columns = append(out.Columns, c)
-	}
-	for _, substate := range v.Substates.Substates {
-		out.Substates = append(out.Substates, substate.Name)
-	}
-	if v.Candidates != nil {
-		out.Delivery = &Delivery{Candidates: *v.Candidates, BusinessDays: min(max(v.BusinessDays, 1), maxDays)}
+		out = append(out, c)
 	}
 	return out
 }
