@@ -117,17 +117,20 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
       return <div className="flex flex-col items-start gap-3"><ActionStatus id="inbox-board-failed" tone="error" text={`${title}. ${description}`} /><Button type="button" variant="outline" className="min-h-10" disabled={state.reading} onClick={() => void state.retry()}>{state.reading && <Spinner aria-hidden="true" data-icon="inline-start" />}Reintentar</Button></div>;
     }
     if (!board) return <DetailLoading />;
+    const arrival = item.kind === "arrived" && <ArrivalMatter key={item.id} item={item} bar={bar} solved={solved} locked={locked} onSettled={settle} onChanged={() => void state.reload()}
+      move={single?.person && <CandidateMenu item={single.person} targets={allowedMoveTargets(board, single.person)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full secondary disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />} />;
     return <>
       {/* The answer is in somebody else's hands: reaching them comes before looking at the candidates again. */}
       {ASKS_CLIENT.includes(item.kind) && item.client && !item.done && <Reviewers key={`who-${item.id}`} item={item} />}
+      {/* What has to be done goes over a list that may be long. */}
+      {!single && arrival}
       {item.interview ? null : single
         ? <PersonLine name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />
         : <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "stalled" ? "Decide por cada quien" : item.kind === "arrived" ? "Quiénes llegaron" : `${item.candidates_total} candidatos en este envío`}</h3><ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl ring-1 ring-border">{people.map(({ candidate, person, solved: done }) =>
           <PersonRow key={candidate.participation_id} name={candidate.full_name} person={person} board={board} done={done} note={noteOf(item, candidate, person, board, done)} disabled={lockedFor(candidate.participation_id)} pending={state.pending.has(candidate.participation_id)}
             menu={(item.kind === "stalled" || item.kind === "arrived") && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" || item.kind === "arrived" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
+      {single && arrival}
       {item.kind === "proposed" && item.proposal && <ProposalMatter key={item.id} item={item} proposal={item.proposal} bar={bar} solved={solved} locked={single ? lockedFor(single.candidate.participation_id) : locked} onSettled={settle} onChanged={() => void state.reload()} onProof={tab => setOpen({ id: item.candidates[0].participation_id, tab })} />}
-      {item.kind === "arrived" && <ArrivalMatter key={item.id} item={item} bar={bar} solved={solved} locked={locked} onSettled={settle} onChanged={() => void state.reload()}
-        move={single?.person && <CandidateMenu item={single.person} targets={allowedMoveTargets(board, single.person)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full secondary disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />} />}
       {item.kind === "arrived" && single?.person && !item.done && <Talk key={`talk-${item.id}`} vacancyId={vacancyId} person={single.person} />}
       {single?.person && !item.done && !finished && (item.kind === "to_move" || item.kind === "stalled") && <CandidateInterview item={single.person} disabled={lockedFor(single.candidate.participation_id)} />}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
