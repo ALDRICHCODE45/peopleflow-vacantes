@@ -1,0 +1,239 @@
+import "@testing-library/jest-dom/vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { told } from "@/components/feedback/testing";
+import type { Definition, Template } from "../definition";
+import { TemplatePanel } from "../panels/template-panel";
+import { approval, direct, template } from "../testing";
+import { measure, xOf } from "./geometry";
+import { TemplateEditor } from "./template-editor";
+import { SizeOverrideContext } from "./use-container-size";
+
+vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
+vi.mock("@/features/vacancy-checklist/editor/criterion-dialog", () => ({ CriterionFields: () => null }));
+
+const SIZE = { width: 1140, height: 760 };
+beforeEach(() => {
+  told.info.mockClear();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ ...SIZE, left: 0, top: 0, right: 1140, bottom: 760, x: 0, y: 0, toJSON: () => null });
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function show({ definition = approval, readOnly = false, size = SIZE, saves = true, ...more }: { definition?: Definition; readOnly?: boolean; size?: typeof SIZE; saves?: boolean } & Partial<Template> = {}) {
+  const onSave = vi.fn(async () => saves);
+  render(<SizeOverrideContext.Provider value={size}><TemplateEditor template={template(1, { name: "Volumen", definition, ...more })} readOnly={readOnly} renderPanel={props => <TemplatePanel {...props} />} onSave={onSave} backHref="/empresa/plantillas" /></SizeOverrideContext.Provider>);
+  return onSave;
+}
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const panel = () => screen.getByRole("complementary", { name: "Lo que estás cambiando" });
+const path = () => [...document.querySelectorAll("[data-open^='column:']")].map(one => one.getAttribute("aria-label"));
+const tipped = () => told.info.mock.lastCall![0];
+const pointer = (type: string, x: number, y: number, target: EventTarget = window) => act(() => { target.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true })); });
+
+describe("the path", () => {
+  it("adds a column in its place, and its name is what comes next", async () => {
+    show({ definition: direct });
+    await userEvent.click(button("Agregar una columna antes de En proceso"));
+    expect(path()).toEqual(["Nuevos", "Screening", "Screening OK", "Columna nueva", "En proceso", "Placement"]);
+    expect(within(panel()).getByRole("textbox", { name: "Nombre" })).toHaveFocus();
+  });
+
+  it("puts a piece by choosing it and then its place, and explains where it cannot go", async () => {
+    show({ definition: direct });
+    const user = userEvent.setup();
+    await user.click(button("Paso"));
+    expect(screen.getByRole("status")).toHaveTextContent("Toca la columna donde va «Paso»");
+    await user.click(button("Screening"));
+    expect(tipped().title).toBe("Los pasos solo van en «En proceso»");
+    await user.click(button("En proceso"));
+    expect(within(panel()).getByRole("heading", { name: "Pasos de «En proceso»" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await user.click(button("Checklist"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText(/Toca la columna/)).toBeNull();
+    await user.click(button("Entrevista"));
+    await user.click(button("Agregar una columna antes de Placement"));
+    expect(path().at(-2)).toBe("Entrevista");
+  });
+
+  it("has three columns of its own at most", async () => {
+    show();
+    expect(screen.queryByRole("button", { name: /^Agregar una columna/ })).toBeNull();
+    await userEvent.click(button("Columna"));
+    expect(tipped().title).toBe("Ya tienes tus 3 columnas. Quita una para agregar otra");
+  });
+
+  it("takes a column away, says where the delivery counts now, and brings it back", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(button("Visto bueno del cliente"));
+    await user.click(button("Quitar columna"));
+    expect(path()).not.toContain("Visto bueno del cliente");
+    const notice = tipped();
+    expect([notice.title, notice.description]).toEqual(["Quitaste «Visto bueno del cliente»", "Ahora cuenta como entregado «Entrevista con el cliente»."]);
+    expect(button("Entregado en Entrevista con el cliente")).toBeInTheDocument();
+    act(() => { notice.action?.onClick(); });
+    expect(path()[4]).toBe("Visto bueno del cliente");
+    expect(button("Entregado en Visto bueno del cliente")).toBeInTheDocument();
+    expect(button("Guardar")).toBeDisabled();
+  });
+});
+
+describe("dragging", () => {
+  const g = measure(SIZE.width, SIZE.height, 5);
+  it("drops a piece on a column, and the click that ends it opens nothing else", () => {
+    show({ definition: direct });
+    const piece = button("Checklist"), x = xOf(g, 1);
+    pointer("pointerdown", 500, 720, piece);
+    pointer("pointermove", 503, 720);
+    expect(button("Screening")).toHaveAttribute("data-on", "false");
+    pointer("pointermove", x, g.base);
+    expect(button("Screening")).toHaveAttribute("data-on", "true");
+    pointer("pointerup", x, g.base);
+    fireEvent.click(button("Nuevos"));
+    expect(button("Checklist en Screening")).toBeInTheDocument();
+    expect(within(panel()).getByRole("heading", { name: "Checklist" })).toBeInTheDocument();
+  });
+
+  it("drops a column between two, and lets go outside", () => {
+    show({ definition: direct });
+    pointer("pointerdown", 500, 720, button("Visto bueno"));
+    pointer("pointermove", (xOf(g, 2) + xOf(g, 3)) / 2, g.base);
+    pointer("pointerup", (xOf(g, 2) + xOf(g, 3)) / 2, g.base);
+    expect(path()[3]).toBe("Visto bueno");
+    cleanup();
+    show({ definition: direct });
+    pointer("pointerdown", 500, 720, button("Visto bueno"));
+    pointer("pointermove", 300, 750);
+    pointer("pointerup", 300, 750);
+    expect(path()).toHaveLength(5);
+  });
+
+  it("moves a column while it goes, and Escape leaves it where it was", () => {
+    show({ definition: direct });
+    pointer("pointerdown", xOf(g, 1), g.base, button("Screening"));
+    pointer("pointermove", xOf(g, 3), g.base);
+    expect(path()).toEqual(["Nuevos", "Screening OK", "En proceso", "Screening", "Placement"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    pointer("pointerup", xOf(g, 3), g.base);
+    expect(path()[1]).toBe("Screening");
+    pointer("pointerdown", xOf(g, 0), g.base, button("Nuevos"));
+    pointer("pointermove", xOf(g, 3), g.base);
+    expect(path()[0]).toBe("Nuevos");
+  });
+});
+
+describe("saving", () => {
+  it("takes to what is not finished, says it, and saves what is clean", async () => {
+    const onSave = show({ definition: { ...direct, substates: ["Oferta"] } }), user = userEvent.setup(), name = screen.getByRole("textbox", { name: "Nombre de la plantilla" });
+    expect(button("Guardar")).toBeDisabled();
+    await user.clear(name);
+    await user.click(button("Guardar"));
+    expect(name).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Ponle nombre a la plantilla.");
+    await user.type(name, "  Rápida ");
+    await user.click(button("Screening"));
+    await user.clear(screen.getByRole("textbox", { name: "Nombre" }));
+    await user.keyboard("{Escape}");
+    await user.click(button("Guardar"));
+    expect(within(panel()).getByRole("alert")).toHaveTextContent("Ponle nombre a la columna.");
+    expect(button("Sin nombre, falta algo")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+    await user.type(screen.getByRole("textbox", { name: "Nombre" }), " Filtro ");
+    await user.click(button("Guardar"));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("Rápida", expect.objectContaining({ substates: ["Oferta"], columns: expect.arrayContaining([expect.objectContaining({ key: "screening", name: "Filtro" })]) }));
+    await waitFor(() => expect(button("Guardar")).toBeDisabled());
+    expect(name).toHaveValue("Rápida");
+  });
+
+  it("keeps everything when it could not be saved, and goes back when it is discarded", async () => {
+    show({ saves: false });
+    const user = userEvent.setup(), name = screen.getByRole("textbox", { name: "Nombre de la plantilla" });
+    await user.type(name, " 2");
+    await user.click(button("Guardar"));
+    await waitFor(() => expect(button("Guardar")).toBeEnabled());
+    expect(name).toHaveValue("Volumen 2");
+    await user.click(button("Descartar"));
+    expect(name).toHaveValue("Volumen");
+  });
+});
+
+describe("the panel", () => {
+  it("opens and closes with the keyboard, and gives the focus back", async () => {
+    show();
+    const user = userEvent.setup();
+    button("3 pasos en En proceso").focus();
+    await user.keyboard("{Enter}");
+    expect(within(panel()).getByRole("heading", { level: 2 })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(button("3 pasos en En proceso")).toHaveFocus();
+  });
+
+  it("opens what the client receives and the rule between two columns, also without a column for them", async () => {
+    show();
+    await userEvent.click(button("Al aprobar, avanza solo a Entrevista con el cliente. Cambiar"));
+    expect(within(panel()).getByRole("heading", { name: "Lo que pasa con tu cliente" })).toBeInTheDocument();
+    cleanup();
+    show({ definition: direct });
+    await userEvent.click(within(screen.getByRole("group", { name: "En todas tus vacantes" })).getByRole("button", { name: /^Entrevistas/ }));
+    expect(within(panel()).getByRole("heading", { name: "Cómo son las entrevistas" })).toBeInTheDocument();
+  });
+});
+
+describe("the walk", () => {
+  it("goes on alone, waits when it is told, and ends where it began", () => {
+    vi.useFakeTimers();
+    show({ definition: direct });
+    fireEvent.click(button("Ver el recorrido"));
+    const walk = screen.getByRole("region", { name: "El recorrido" }), said = () => within(walk).getByRole("status");
+    expect(said()).toHaveTextContent("Renata se postula");
+    act(() => { vi.advanceTimersByTime(3500); });
+    expect(said()).toHaveTextContent("Revisas su perfil");
+    fireEvent.click(button("Pausar"));
+    act(() => { vi.advanceTimersByTime(9000); });
+    expect(said()).toHaveTextContent("Revisas su perfil");
+    for (let step = 0; step < 3; step++) fireEvent.click(button("Paso siguiente"));
+    expect(said()).toHaveTextContent("¡Contratada!");
+    expect(button("Paso siguiente")).toBeDisabled();
+    fireEvent.click(button("Verlo otra vez"));
+    expect(said()).toHaveTextContent("Renata se postula");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "El recorrido" })).toBeNull();
+  });
+
+  it("does not move alone for whoever asked for less motion", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    show();
+    fireEvent.click(button("Ver el recorrido"));
+    expect(button("Seguir")).toBeInTheDocument();
+  });
+});
+
+it("lets a recruiter look at everything, and change nothing", async () => {
+  show({ readOnly: true });
+  expect(screen.getByText("Solo el dueño de la agencia cambia las plantillas")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Guardar|Descartar|Agregar/ })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Piezas" })).toBeNull();
+  await userEvent.click(button("Screening"));
+  expect(within(panel()).queryByRole("textbox")).toBeNull();
+});
+
+it("goes down on a phone, with everything to tap and saving under the thumb", async () => {
+  show({ definition: direct, size: { width: 390, height: 700 } });
+  expect(screen.getByRole("list", { name: "El camino de un candidato" }).children).toHaveLength(5);
+  const user = userEvent.setup();
+  await user.click(button("Agregar columna"));
+  const sheet = await screen.findByRole("dialog");
+  expect(within(sheet).getByRole("textbox", { name: "Nombre" })).toHaveValue("Columna nueva");
+  await user.click(within(sheet).getByRole("button", { name: "Cerrar" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(button("Guardar")).toBeEnabled();
+});
+
+it("says who uses it", () => {
+  show({ company_default: true, clients: [1, 2, 3].map(id => ({ id: `aaaaaaaa-0000-4000-8000-00000000000${id}`, name: `Cliente ${id}` })) });
+  expect(screen.getByText("La usan toda la agencia, Cliente 1, Cliente 2 y 1 más")).toBeInTheDocument();
+});

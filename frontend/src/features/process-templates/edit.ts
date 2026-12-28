@@ -1,0 +1,129 @@
+import { normalizeStageName, stageNameKey } from "@/features/jobs/drafts/pipeline/editor-model";
+import { OWN_KEYS, type Column, type ColumnKey, type Definition, type Purpose } from "./definition";
+
+/** The rules for changing a template on the screen. Every function answers another definition; the API repeats them all. */
+export { MAX_NAME, problemsOf, tidy, type Problem } from "./problems";
+export const MAX_DAYS = 60, MAX_CANDIDATES = 999, MAX_SUBSTATES = 50, MAX_CRITERIA = 50, MAX_QUESTIONS = 100;
+export const MAX_CLIENT_MESSAGE = 2000, MAX_INTERVIEW_MESSAGE = 1000, MAX_TEMPLATE_NAME = 60;
+const DEFAULT_MAX_DAYS = 3;
+
+export const PURPOSE_NAMES: Record<Purpose, string> = { internal_validation: "Validación interna", client_approval: "Visto bueno del cliente", client_interview: "Entrevista con el cliente", other: "Otra cosa" };
+/** The name a column is given with its purpose. One written by hand is never replaced. */
+const GIVEN_NAMES: Record<Purpose, string> = { ...PURPOSE_NAMES, client_approval: "Visto bueno", client_interview: "Entrevista", other: "Columna nueva" };
+const GIVEN = new RegExp(`^(${[...new Set([...Object.values(GIVEN_NAMES), ...Object.values(PURPOSE_NAMES)])].join("|")})( \\d)?$`);
+
+export const isOwn = (column: Column) => column.purpose !== null;
+export const withClient = (column: Column) => column.purpose === "client_approval" || column.purpose === "client_interview";
+const isEdge = (key: ColumnKey) => key === "new" || key === "placement";
+export const indexOf = (definition: Definition, key: ColumnKey) => definition.columns.findIndex(column => column.key === key);
+export const columnOf = (definition: Definition, key: ColumnKey) => definition.columns.find(column => column.key === key);
+export const ownLeft = (definition: Definition) => OWN_KEYS.length - definition.columns.filter(isOwn).length;
+
+const change = (definition: Definition, key: ColumnKey, next: Partial<Column>): Definition =>
+  ({ ...definition, columns: definition.columns.map(column => column.key === key ? { ...column, ...next } : column) });
+const nameKey = (name: string) => stageNameKey(normalizeStageName(name));
+
+/** «Entrevista», «Entrevista 2»: two columns never share a name. */
+function freeName(definition: Definition, name: string, except?: ColumnKey): string {
+  const taken = new Set(definition.columns.filter(column => column.key !== except).map(column => nameKey(column.name)));
+  for (let number = 1; ; number++) {
+    const candidate = number === 1 ? name : `${name} ${number}`;
+    if (!taken.has(nameKey(candidate))) return candidate;
+  }
+}
+
+/** A new column in that place: never first, never last. Null when the three are used. */
+export function insertColumn(definition: Definition, index: number, purpose: Purpose): { definition: Definition; key: ColumnKey } | null {
+  const key = OWN_KEYS.find(own => !columnOf(definition, own));
+  if (!key) return null;
+  const at = Math.max(1, Math.min(definition.columns.length - 1, index));
+  const column: Column = { key, name: freeName(definition, GIVEN_NAMES[purpose]), purpose, checklist: false, psychometric: false, max_days: null };
+  return { definition: { ...definition, columns: definition.columns.toSpliced(at, 0, column) }, key };
+}
+
+/** The same definition when it cannot move there. */
+export function moveColumn(definition: Definition, key: ColumnKey, to: number): Definition {
+  const from = indexOf(definition, key), at = Math.max(1, Math.min(definition.columns.length - 2, to));
+  if (from < 0 || isEdge(key) || from === at) return definition;
+  return { ...definition, columns: definition.columns.toSpliced(from, 1).toSpliced(at, 0, definition.columns[from]) };
+}
+export const canMove = (definition: Definition, key: ColumnKey, by: 1 | -1) => moveColumn(definition, key, indexOf(definition, key) + by) !== definition;
+
+/** Something always counts as delivered: it passes to the column that follows, or to the one before Placement. */
+export function removeColumn(definition: Definition, key: ColumnKey): { definition: Definition; delivered: string | null } {
+  const at = indexOf(definition, key), column = definition.columns[at];
+  if (!column || !isOwn(column)) return { definition, delivered: null };
+  const columns = definition.columns.toSpliced(at, 1);
+  if (definition.delivered_in !== key) return { definition: { ...definition, columns }, delivered: null };
+  // Never «Nuevos»: with Placement next and nothing in between, it is Placement.
+  const next = columns[at].key === "placement" && at > 1 ? columns[at - 1] : columns[at];
+  return { definition: { ...definition, columns, delivered_in: next.key }, delivered: next.name };
+}
+
+/** Brings back a column that was taken away, with what has changed since: only its place and what it had. */
+export function restoreColumn(definition: Definition, was: Definition, key: ColumnKey): Definition {
+  const column = columnOf(was, key);
+  if (!column || columnOf(definition, key)) return definition;
+  const at = Math.max(1, Math.min(definition.columns.length - 1, indexOf(was, key)));
+  return { ...definition, columns: definition.columns.toSpliced(at, 0, column), delivered_in: was.delivered_in === key ? key : definition.delivered_in };
+}
+
+export const renameColumn = (definition: Definition, key: ColumnKey, name: string) => change(definition, key, { name });
+
+export function setPurpose(definition: Definition, key: ColumnKey, purpose: Purpose): Definition {
+  const column = columnOf(definition, key);
+  if (!column || !isOwn(column)) return definition;
+  return change(definition, key, { purpose, ...(GIVEN.test(column.name) ? { name: freeName(definition, GIVEN_NAMES[purpose], key) } : {}) });
+}
+
+/** What hangs from a column. */
+export type Piece = "questions" | "psychometric" | "interview" | "checklist" | "max_days" | "substates" | "delivered";
+/** What is dragged to the path: a new column between two, or something for one of them. */
+export type Tool = "column" | "client_approval" | "client_interview" | "checklist" | "psychometric" | "max_days" | "substates" | "delivered";
+export const goesBetween = (tool: Tool): tool is "column" | "client_approval" | "client_interview" => tool === "column" || tool === "client_approval" || tool === "client_interview";
+
+export function fits(definition: Definition, tool: Tool, column: Column): boolean {
+  switch (tool) {
+    case "checklist": return !isEdge(column.key) && !column.checklist;
+    case "psychometric": return column.key !== "placement" && !column.psychometric;
+    case "max_days": return column.key !== "placement" && column.max_days === null;
+    case "substates": return column.key === "in_process";
+    case "delivered": return column.key !== "new" && definition.delivered_in !== column.key;
+    default: return false;
+  }
+}
+
+/** Puts something in a column. Steps have no switch: their panel opens and they are written there. */
+export function give(definition: Definition, tool: Tool, key: ColumnKey): Definition {
+  const column = columnOf(definition, key);
+  if (!column || !fits(definition, tool, column)) return definition;
+  if (tool === "delivered") return { ...definition, delivered_in: key };
+  if (tool === "max_days") return change(definition, key, { max_days: DEFAULT_MAX_DAYS });
+  return tool === "checklist" || tool === "psychometric" ? change(definition, key, { [tool]: true }) : definition;
+}
+export const takeAway = (definition: Definition, piece: "checklist" | "psychometric" | "max_days", key: ColumnKey) =>
+  change(definition, key, piece === "max_days" ? { max_days: null } : { [piece]: false });
+export const setMaxDays = (definition: Definition, key: ColumnKey, days: number) => change(definition, key, { max_days: days });
+
+/** Above the path, what PeopleFlow does; below it, what the recruiter looks after. */
+export function hanging(definition: Definition, column: Column): { above: Piece[]; below: Piece[] } {
+  const only = (pieces: (Piece | false)[]) => pieces.filter((piece): piece is Piece => piece !== false);
+  return {
+    above: only([column.key === "new" && definition.questions.length > 0 && "questions", column.psychometric && "psychometric", column.purpose === "client_interview" && "interview"]),
+    below: only([column.checklist && "checklist", column.max_days !== null && "max_days", column.key === "in_process" && definition.substates.length > 0 && "substates", definition.delivered_in === column.key && "delivered"]),
+  };
+}
+
+/** What a send and an interview start with matters in every vacancy, also when no column is about them. */
+export const loose = (definition: Definition) => ({
+  client: !definition.columns.some(column => column.purpose === "client_approval"),
+  interview: !definition.columns.some(column => column.purpose === "client_interview"),
+});
+
+/** Two definitions that say the same, whatever the order of their keys. */
+export function isSame(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const left = a as Record<string, unknown>, right = b as Record<string, unknown>, keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every(key => key in right && isSame(left[key], right[key]));
+}

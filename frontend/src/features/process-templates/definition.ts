@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { screeningQuestionsV2Schema } from "@/features/jobs/drafts/screening-v2/model";
+import { criteriaSchema } from "@/features/vacancy-checklist/model";
+import { clientSettingsSchema, interviewSettingsSchema } from "./model";
+
+/** What a template holds: how a vacancy is worked, and nothing of its position (process-templates-v1 §2). */
+export const OWN_KEYS = ["own_1", "own_2", "own_3"] as const;
+export const PURPOSES = ["internal_validation", "client_approval", "client_interview", "other"] as const;
+export type Purpose = (typeof PURPOSES)[number];
+const keySchema = z.enum(["new", "screening", "screening_ok", "in_process", "placement", ...OWN_KEYS]);
+export type ColumnKey = z.infer<typeof keySchema>;
+
+const columnSchema = z.object({
+  key: keySchema, name: z.string(), purpose: z.enum(PURPOSES).nullable(),
+  checklist: z.boolean(), psychometric: z.boolean(), max_days: z.number().int().nullable(),
+});
+export type Column = z.infer<typeof columnSchema>;
+
+export const definitionSchema = z.object({
+  schema_version: z.literal(1),
+  columns: z.array(columnSchema).min(5).max(8),
+  delivered_in: keySchema,
+  substates: z.array(z.string()),
+  checklist: criteriaSchema,
+  questions: screeningQuestionsV2Schema,
+  delivery: z.object({ candidates: z.number().int(), business_days: z.number().int() }).nullable(),
+  client: clientSettingsSchema,
+  interview: interviewSettingsSchema,
+});
+export type Definition = z.infer<typeof definitionSchema>;
+
+export const templateSchema = z.object({
+  id: z.string().uuid(), name: z.string(), version: z.number().int(), definition: definitionSchema, updated_at: z.string(),
+  company_default: z.boolean(), clients: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
+});
+export type Template = z.infer<typeof templateSchema>;
+
+export const templateListSchema = z.object({ items: z.array(templateSchema), recommended_id: z.string().uuid().nullable(), can_edit: z.boolean() });
+export type TemplateList = z.infer<typeof templateListSchema>;
