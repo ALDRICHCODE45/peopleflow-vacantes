@@ -135,6 +135,15 @@ func TestAutomations_WhoeverArrivesTellsSomebody(t *testing.T) {
 	if got := w.automationItems(t, w.actor, "todo", "arrived"); len(got) != 0 {
 		t.Errorf("it is off: %+v", got)
 	}
+	// A notice that somebody broke tells nobody, and does not get in the way of the move.
+	for _, broken := range []string{`{"to":"team"}`, `{"to":"somebody","text":"x"}`, `{"to":"team","text":""}`} {
+		f.exec(t, `UPDATE job_draft_process_settings SET settings=jsonb_set(settings,ARRAY['columns',$2,'notice'],$3::jsonb) WHERE draft_id=$1`, f.vacancy, away, broken)
+		w.moveTo(t, first, here)
+		w.moveTo(t, first, away)
+	}
+	if got := w.automationItems(t, w.actor, "todo", "arrived"); len(got) != 0 {
+		t.Errorf("%+v", got)
+	}
 	for body, status := range map[string]int{`{}`: 400, `{"participation_ids":[]}`: 400, `{"participation_ids":["x"]}`: 400, `{"participation_ids":["` + first + `"],"a":1}`: 400, `{"participation_ids":["` + uuid.NewString() + `"]}`: 204} {
 		if r := finish(w.actor, body); r.status != status {
 			t.Errorf("%s: %d", body, r.status)
