@@ -66,6 +66,7 @@ describe("saveDraftV2Action", () => {
     [{kind:"status",status:403,retryable:false}, "company_inactive", "company_inactive"],
     [{kind:"status",status:409,retryable:false}, "company_not_active", "company_not_active"],
     [{kind:"status",status:409,retryable:false}, "idempotency_conflict", "idempotency_conflict"],
+    [{kind:"status",status:409,retryable:false}, "process_template_not_available", "template_gone"],
     ...(["network", "timeout", "invalid_response"] as const).map((kind) => [{kind,retryable:false}, undefined, kind === "invalid_response" ? "unrecognized_response" : "no_response"] as [DraftV2Failure["error"],undefined,string]),
   ];
   it.each(failures)("maps failure %j / %s to %s without leaking envelope or retrying", async (error, code, reason) => {

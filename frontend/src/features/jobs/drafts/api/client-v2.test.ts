@@ -240,6 +240,15 @@ describe("createDraftV2", () => {
     expect(input.body).toStrictEqual(before);
   });
 
+  it("names the template it starts with, and sends nothing when that is not an id", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response(201, writeEnvelopeV2(), { ETag: ETAG, "Idempotency-Replayed": "false" }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createDraftV2({ token: TOKEN, idempotencyKey: IDEMPOTENCY_KEY, body: { fields: {} }, template: OTHER_ID })).toMatchObject({ ok: true });
+    expect(lastCall(fetchMock)[0]).toBe(`${COLLECTION}?process_template=${OTHER_ID}`);
+    expect(await createDraftV2({ token: TOKEN, idempotencyKey: IDEMPOTENCY_KEY, body: { fields: {} }, template: "x&y=1" })).toMatchObject({ ok: false, error: { kind: "invalid_request" } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves the raw replay flag `true` without converting it to a boolean", async () => {
     vi.stubGlobal(
       "fetch",
