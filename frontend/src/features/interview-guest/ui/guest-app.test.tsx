@@ -25,7 +25,8 @@ it("asks one thing and confirms with one tap", async () => {
   expect([calls.mock.calls[0][0], calls.mock.calls[0][1].method, body()]).toEqual(["/entrevista/api/L1/confirm", "POST", { sequence: 1 }]);
   expect(screen.getByText("Daniela ya sabe que vas. Te lo recordamos un día antes y media hora antes.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Agregar a mi calendario" })).toHaveAttribute("href", "/entrevista/api/L1/calendar");
-  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  // The focus moves right after the title is painted.
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   // A reload shows the answer instead of asking again.
   expect(window.location.search).toBe("?enlace=L1");
 });
