@@ -303,13 +303,13 @@ it("keeps edits made during an in-flight save dirty and sends them only on the n
   vi.mocked(saveDraftV2Action).mockReturnValueOnce(new Promise(r => {resolve=r;}));
   const replace = vi.spyOn(window.history, "replaceState");
   render(<LocalDraftForm />); review(); fireEvent.click(save());
-  // A new draft's México default is its initial normalization: only its sentinel is marked.
-  expect(replace).toHaveBeenCalledTimes(1);
+  // Nobody touched it: México by default leaves no sentinel.
+  expect(replace).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("tab", { name: "Información básica" }));
   fireEvent.change(screen.getByRole("textbox",{name:"Título"}),{target:{value:"Edición posterior"}});
   await act(async () => resolve(success));
   await waitFor(() => expect(save()).not.toBeDisabled());
-  // Initial marker, confirmed-create URL, then a new marker for in-flight edits.
+  // The marker of the edit, the confirmed-create URL, then a new marker for in-flight edits.
   expect(replace).toHaveBeenCalledTimes(3);
   expect(screen.getByRole("textbox", {name:"Título"})).toHaveValue("Edición posterior");
   review();

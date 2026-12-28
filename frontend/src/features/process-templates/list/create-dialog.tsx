@@ -49,7 +49,7 @@ function Create({ templates, recommendedId, onOpenChange, onCreated, busy }: Pro
   }
 
   return <form className="contents" onSubmit={event => { event.preventDefault(); void create(); }}>
-    <DialogHeader><DialogTitle className="pr-10">Nueva plantilla</DialogTitle><DialogDescription className="pr-10">Empieza de una que ya tienes y cámbiala. La otra se queda como está.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle className="pr-10 leading-snug">Nueva plantilla</DialogTitle><DialogDescription className="pr-10">Empieza de una que ya tienes y cámbiala. La otra se queda como está.</DialogDescription></DialogHeader>
     <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1 py-1">
       <Field data-invalid={wrong ? true : undefined}>
         <FieldLabel htmlFor={`${field}-name`}>Nombre</FieldLabel>

@@ -98,3 +98,16 @@ job_draft_process_settings (draft_id pk, version, settings jsonb, template_id nu
 - `origin` is unique per company: it is how a ready one is made once.
 - Audit: `process_template.created`, `.changed`, `.archived`, `.assigned`, with ids and versions, never names.
 - Deleting a company deletes them with it.
+
+## In the pages
+
+| Where | What |
+| --- | --- |
+| «Plantillas» | the list and the map of each one. The owner changes, a recruiter reads |
+| New vacancy, step 1, «Solicitante» | which one and why, following T5. «Cambiar» chooses by hand, and that stays when the client changes. Its questions enter and leave with it; one that somebody touched stays |
+| Draft already saved | the one it has. Changing it asks first, because it replaces the configuration. Its questions are saved with «Guardar borrador» |
+| A client's sheet | «Cómo trabajan con este cliente»: its own, or the company's |
+| Configuration of a vacancy | which one it started with, and for the owner «Guardar como plantilla» |
+
+- The page sends the template it showed. Archived meanwhile, the save answers 409, nothing written is lost, and the card goes back to the order of T5.
+- Without the templates (no answer), a vacancy can still be created: the API chooses, and the page says that its questions will be missing.

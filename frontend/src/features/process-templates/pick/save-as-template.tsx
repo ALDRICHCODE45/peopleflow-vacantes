@@ -75,7 +75,7 @@ function Form({ vacancy, title, client, busy, onClose }: Props & { busy: React.R
   }
 
   return <form className="contents" onSubmit={event => { event.preventDefault(); void save(); }}>
-    <DialogHeader><DialogTitle className="pr-10">Guardar como plantilla</DialogTitle><DialogDescription className="pr-10">Tus próximas vacantes podrán empezar como esta.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle className="pr-10 leading-snug">Guardar como plantilla</DialogTitle><DialogDescription className="pr-10">Tus próximas vacantes podrán empezar como esta.</DialogDescription></DialogHeader>
     <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1 py-1">
       <Field data-invalid={wrong ? true : undefined}><FieldLabel htmlFor={`${field}-name`}>Nombre</FieldLabel>
         <Input id={`${field}-name`} ref={input} autoFocus onFocus={event => event.target.select()} value={name} maxLength={MAX_TEMPLATE_NAME} disabled={sending} aria-invalid={!!wrong} aria-describedby={wrong ? `${field}-wrong` : undefined} onChange={event => { setName(event.target.value); setWrong(null); }} className="h-11 text-base sm:text-sm" />
