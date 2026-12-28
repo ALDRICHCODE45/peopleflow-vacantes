@@ -1,0 +1,36 @@
+# Automations (delivery 5)
+
+The bolt of the map can go on any line: when something happens, the person moves on alone or PeopleFlow proposes it.
+Status: PROPOSAL. Nothing is built. Drawings in `design/automations/`; design in `docs/architecture/procesos-portal-y-automatizaciones.md` §3.7.
+Decided before (D4, user): the owner creates them in the template; whoever is responsible for a vacancy turns them off or adjusts them there.
+
+## Specs
+
+- S1 — «Avanza solo» lives on the line between two columns: one rule per line. It answers two questions, «Cuándo» and «Qué hace». No formulas, no code.
+- S2 — When, by what the column has: «Contesta lo que buscas» (Nuevos, questions with a wanted answer), «Palomeas todo lo obligatorio» (checklist), «Termina la prueba» (never by its result), «Tu cliente dice que sí» (exists today, 10 minutes later), «La entrevista se hizo» (said in the inbox).
+- S3 — What: «Pasa solo» or «Te lo propone» (it appears in the inbox with a button).
+- S4 — Whoever does not meet it stays where they are. No rule discards or hires anybody, and none reaches Placement: the line says «Contratar lo confirmas tú».
+- S5 — «Aviso» hangs from a column: whom it tells when somebody arrives, and what they have to do. Several people at once are one notice.
+- S6 — Everything it did is in the history of the person, with its reason and «Deshacer». Somebody taken back by hand does not move alone again by the same rule.
+- S7 — In a vacancy, whoever is responsible turns each one off, or changes «Pasa solo» for «Te lo propone», only there.
+- S8 — Taking away what a rule waits for (its checklist, its test) takes the rule away, and it says so. A rule about a column that is no longer there says «no aplica aquí».
+- S9 — It checks again before acting: if somebody already moved the person, it does nothing.
+
+## Questions for the user
+
+- Q1 — Is the bolt on the line, with those two questions, what he imagines?
+- Q2 — The recommended template: only «Tu cliente dice que sí» on, as today, and the rest off until somebody turns it on? The parent proposes yes.
+
+## Tasks
+
+- [x] T1 | S1-S8 | drawings in `design/automations/`
+- [ ] T2 | S1-S9 | contract `docs/contracts/automations-v1.md`
+- [ ] T3 | S1-S5, S8 | API 1: rules in the definition of a template (`schema_version` 2) and in the copy of a vacancy
+- [ ] T4 | S2-S4, S6, S9 | API 2: what happened, each rule once, the move of the system and its undo
+- [ ] T5 | S1-S5, S8 | the map: the bolt, the notice, their panels and the walk
+- [ ] T6 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
+
+## Log
+
+- L1 (user, 2026-12-27) On leaving the templates ready for the automations: «dejarlo preparado para las automatizaciones me parece buena idea».
+- L2 (parent, 2026-12-28) Read in the code: there is no table of facts nor of pending work (the inbox is a reading); the only move of the system is the one after a client approves (`board.MutateAsSystem`, `submissions/infrastructure/postgres/effects.go`), and it can already be undone. The psychometric test already sends itself on arriving at a column. Nothing knows on the server whether somebody meets every required criterion: the automatic ones are evaluated by the page, so T4 must bring that to the server or count only what a person marks.

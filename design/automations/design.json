@@ -1,0 +1,13 @@
+{
+  "title": "Automatizaciones",
+  "brief": "El rayo del mapa se puede poner en cualquier línea: cuando pasa algo, la persona avanza sola o PeopleFlow te lo propone",
+  "feature": "odd/tasks/automations.md",
+  "artboards": [
+    { "file": "01-el-rayo-en-el-mapa.html", "title": "01 · El rayo en el mapa", "tradeoff": "El mismo mapa. Un rayo lleno avanza solo; uno vacío te lo propone. Arrastra «Avanza solo» a una línea, o «Aviso» a una columna, y prueba «Ver el recorrido»", "width": 1440, "height": 900 },
+    { "file": "02-una-regla.html", "title": "02 · Una regla", "tradeoff": "Solo dos preguntas: cuándo y qué hace. No hay fórmulas ni nada que programar, así que tampoco hay reglas raras", "width": 1440, "height": 900 },
+    { "file": "03-en-oscuro.html", "title": "03 · En oscuro", "tradeoff": "Lo mismo, con el tema oscuro", "width": 1440, "height": 900 },
+    { "file": "04-en-celular.html", "title": "04 · En celular", "tradeoff": "La regla se lee completa junto a su columna y se ajusta tocando", "width": 390, "height": 844 },
+    { "file": "05-en-una-vacante.html", "title": "05 · En una vacante", "tradeoff": "La responsable apaga o suaviza una regla solo ahí, sin tocar la plantilla", "width": 1440, "height": 900 },
+    { "file": "06-lo-que-hizo-solo.html", "title": "06 · Lo que propone y lo que hizo", "tradeoff": "Lo que te propone llega a tu bandeja; lo que hizo solo queda en el historial, con su motivo y «Deshacer»", "width": 1440, "height": 900 }
+  ]
+}
