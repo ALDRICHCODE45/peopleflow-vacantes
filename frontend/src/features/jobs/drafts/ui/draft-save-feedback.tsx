@@ -13,6 +13,7 @@ const messages: Record<Exclude<DraftSaveReason, "publication_incomplete">, { tit
   company_not_active: { title: "Falta configurar tu empresa", description: "Tu empresa debe estar activa para guardar. Revisa su configuración; tus cambios siguen aquí." },
   not_found: { title: "Falta configurar tu empresa", description: "No encontramos tu empresa o este borrador. Revisa la configuración sin cerrar este formulario." },
   idempotency_conflict: { title: "Esto cambió en otro lugar", description: "El contenido cambió desde el primer intento. Vuelve al contenido original para reintentar sin duplicar; no recargues porque perderías lo capturado." },
+  template_gone: { title: "Esa plantilla ya no está", description: "Alguien la archivó. Revisa con cuál empieza ahora, en Solicitante, y vuelve a guardar. Tus cambios siguen aquí." },
   version_conflict: { title: "Esto cambió en otro lugar", description: "No sobrescribimos los cambios de otro guardado. Conserva tu contenido aquí: este editor todavía no permite reabrir el borrador." },
   precondition_required: { title: "No se pudo comprobar la versión", description: "Tus cambios siguen aquí y no se guardaron de nuevo. Conserva el contenido antes de salir." },
   invalid_request: { title: "Revisa los datos del borrador", description: "El contenido no se guardó. Revisa los campos e inténtalo de nuevo." },

@@ -1,0 +1,44 @@
+import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Column, Definition } from "../definition";
+import { columnOf, isOwn } from "../edit";
+import { columnIcon, PIECE_ICONS } from "../icons";
+import type { PanelProps, Selection } from "../selection";
+import { ColumnBody, ColumnFoot } from "./column-panel";
+import { ChecklistBody, ClientBody, DeliveredBody, InterviewBody, MaxDaysBody, PieceFoot, PsychometricBody, SubstatesBody } from "./piece-panels";
+import { QuestionsBody } from "./questions-panel";
+
+const BODIES = { column: ColumnBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, delivered: DeliveredBody, client: ClientBody, interview: InterviewBody };
+
+function titleOf(definition: Definition, column: Column, piece: Selection["piece"]): [title: string, detail: string] {
+  switch (piece) {
+    case "column": return [column.name.trim() || "Sin nombre", column.key === "new" ? "Siempre va primero" : column.key === "placement" ? "Siempre va al final" : isOwn(column) ? "Columna tuya" : "Se renombra y se mueve"];
+    case "questions": return ["Preguntas al postularse", "Las contesta cada candidato"];
+    case "checklist": return ["Checklist", "La misma en todas las columnas que la revisan"];
+    case "psychometric": return ["Prueba psicométrica", column.key === "new" ? "Se manda al postularse" : `Se manda al llegar a «${column.name}»`];
+    case "max_days": return ["Tiempo máximo", `En «${column.name}»`];
+    case "substates": return [`Pasos de «${column.name}»`, "Para no perder el detalle al final"];
+    case "delivered": return ["Tu entrega", `Cuenta al llegar a «${columnOf(definition, definition.delivered_in)?.name}»`];
+    case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
+    case "interview": return ["Cómo son las entrevistas", "Con lo que se abre cada una"];
+  }
+}
+
+export function TemplatePanel(props: PanelProps) {
+  const { definition, selection, readOnly, onClose } = props, { piece, fresh } = selection;
+  const heading = useRef<HTMLHeadingElement>(null), column = columnOf(definition, selection.column);
+  useEffect(() => { if (!fresh) heading.current?.focus({ preventScroll: true }); }, [piece, selection.column, fresh]);
+  if (!column) return null;
+  const [title, detail] = titleOf(definition, column, piece), Icon = piece === "column" ? columnIcon(column) : PIECE_ICONS[piece], Content = BODIES[piece];
+  return <>
+    <header className="flex shrink-0 items-center gap-3 border-b border-border py-3.5 pr-2.5 pl-4.5">
+      <span aria-hidden="true" className="grid size-10.5 shrink-0 place-items-center rounded-2xl bg-brand-selected text-brand-selected-foreground"><Icon className="size-5" /></span>
+      <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold wrap-anywhere outline-none">{title}</h2><p className="text-sm leading-snug text-muted-foreground">{detail}</p></div>
+      <Button type="button" variant="ghost" aria-label="Cerrar" onClick={onClose} className="size-10 rounded-xl pointer-coarse:size-11"><X aria-hidden="true" className="size-5" /></Button>
+    </header>
+    {/* Each thing opens from its beginning, and keeps nothing of the one before. */}
+    <div key={`${piece}:${column.key}`} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"><Content {...props} column={column} /></div>
+    {!readOnly && (piece === "column" ? <ColumnFoot {...props} column={column} /> : <PieceFoot {...props} column={column} />)}
+  </>;
+}

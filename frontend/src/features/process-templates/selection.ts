@@ -1,0 +1,20 @@
+import type { ColumnKey, Definition } from "./definition";
+import type { Piece, Problem } from "./edit";
+
+/** What is open in the panel: a column, something that hangs from it, or what the client receives. */
+export type Selection = { piece: Piece | "column" | "client"; column: ColumnKey; /** A column just made: its name is what comes next. */ fresh?: boolean };
+
+/** The panel draws its header, its body and its foot; whoever shows it decides where: at the side, or in a sheet on a phone. */
+export type PanelProps = {
+  definition: Definition;
+  selection: Selection;
+  problems: Problem[];
+  /** A recruiter looks at how the agency works, and changes nothing. */
+  readOnly: boolean;
+  onChange: (definition: Definition) => void;
+  /** Opens something else from here, as the questions from «Nuevos». */
+  onSelect: (selection: Selection) => void;
+  /** Takes the column away and closes; whoever shows the panel says what happened. */
+  onRemoveColumn: (key: ColumnKey) => void;
+  onClose: () => void;
+};

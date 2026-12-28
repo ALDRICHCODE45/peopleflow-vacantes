@@ -102,7 +102,7 @@ it("defaults an on-site new draft to México but never rewrites a saved vacancy'
   const state = { ...initialDraftFormState(createDraftModel()), work_mode: "onsite" as const };
   const fresh = vi.fn();
   const { unmount } = render(<DraftGeographyField state={state} onChange={fresh} defaultCountry="MX" />);
-  expect(fresh).toHaveBeenCalledWith(expect.objectContaining({ location: expect.objectContaining({ country: "MX" }) }));
+  expect(fresh).toHaveBeenCalledWith(expect.objectContaining({ location: expect.objectContaining({ country: "MX" }) }), true);
   unmount();
   const saved = vi.fn();
   render(<DraftGeographyField state={state} onChange={saved} defaultCountry={null} />);

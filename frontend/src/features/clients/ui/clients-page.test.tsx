@@ -12,6 +12,7 @@ const actions = vi.hoisted(() => ({
   addClientAction: vi.fn(),
 }));
 vi.mock("../actions", () => actions);
+vi.mock("@/features/process-templates/pick/client-template", () => ({ ClientTemplate: ({ client }: { client: { name: string } }) => <p>Plantilla de {client.name}</p> }));
 vi.mock("@/components/ui/dropdown-menu", async () => (await import("@/components/data-table/test-menu")).menuDouble);
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: notify }));

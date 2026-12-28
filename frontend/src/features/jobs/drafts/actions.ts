@@ -6,13 +6,13 @@ import { getActionAccessToken } from "@/lib/auth/action-session";
 import { createDraftV2, saveDraftV2, type DraftV2Failure } from "./api/client-v2";
 import { publicationIncompleteFailure, type PublicationIncompleteFailure } from "./pipeline/failure";
 
-type ExistingDraftSaveReason = "unauthenticated" | "forbidden" | "company_inactive" | "not_found" | "company_not_active" | "idempotency_conflict" | "version_conflict" | "precondition_required" | "invalid_request" | "payload_too_large" | "server_error" | "no_response" | "unrecognized_response";
+type ExistingDraftSaveReason = "unauthenticated" | "forbidden" | "company_inactive" | "not_found" | "company_not_active" | "idempotency_conflict" | "template_gone" | "version_conflict" | "precondition_required" | "invalid_request" | "payload_too_large" | "server_error" | "no_response" | "unrecognized_response";
 export type DraftSaveReason = ExistingDraftSaveReason | "publication_incomplete";
 export type DraftSaveResult =
   | { ok: true; draftId: string; etag: string; version: string; savedAt: string; replayed?: boolean }
   | { ok: false; reason: ExistingDraftSaveReason; geography?: GeographyErrors; fields?: DraftValidationIssue[]; reference: { status?: number; code?: string } }
   | PublicationIncompleteFailure;
-export type SaveDraftV2ActionInput = { draftId?: string; etag?: string; idempotencyKey?: string; body: unknown };
+export type SaveDraftV2ActionInput = { draftId?: string; etag?: string; idempotencyKey?: string; body: unknown; /** Only to create. */ template?: string };
 
 function failureReason({ error, envelope }: DraftV2Failure): ExistingDraftSaveReason {
   if (error.kind === "missing_token") return "unauthenticated";
@@ -27,6 +27,7 @@ function failureReason({ error, envelope }: DraftV2Failure): ExistingDraftSaveRe
     case 409:
       if (envelope?.code === "company_not_active") return "company_not_active";
       if (envelope?.code === "idempotency_conflict") return "idempotency_conflict";
+      if (envelope?.code === "process_template_not_available") return "template_gone";
       return "unrecognized_response";
     case 412: return "version_conflict";
     case 428: return "precondition_required";
@@ -42,7 +43,7 @@ export async function saveDraftV2Action(input: SaveDraftV2ActionInput): Promise<
     const token = await getActionAccessToken();
     if (!token?.trim()) return { ok: false, reason: "unauthenticated", reference: {} };
     const result = input.draftId === undefined
-      ? await createDraftV2({ token, idempotencyKey: input.idempotencyKey ?? "", body: input.body })
+      ? await createDraftV2({ token, idempotencyKey: input.idempotencyKey ?? "", body: input.body, ...(input.template ? { template: input.template } : {}) })
       : await saveDraftV2({ token, id: input.draftId, ifMatch: input.etag ?? "", body: input.body });
     if (!result.ok) {
       const incomplete = publicationIncompleteFailure(result);

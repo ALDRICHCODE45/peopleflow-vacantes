@@ -1,0 +1,49 @@
+import type { Column, Definition } from "./definition";
+
+/** «Ver el recorrido»: what happens to somebody from beginning to end, told with what the template says today. */
+export type Step = { column: number; title: string; detail: string; /** The client answers: their card is what is lit. */ client?: true };
+
+const WHO = "Renata";
+export const days = (count: number, business = false) => `${count} ${count === 1 ? "día" : "días"}${business ? (count === 1 ? " hábil" : " hábiles") : ""}`;
+export const many = (count: number, one: string, more: string) => `${count} ${count === 1 ? one : more}`;
+export const MODE_NAMES: Record<Definition["interview"]["mode"], string> = { video: "Videollamada", in_person: "En persona", phone: "Por teléfono" };
+export function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return [hours > 0 && many(hours, "hora", "horas"), rest > 0 && many(rest, "minuto", "minutos")].filter(Boolean).join(" ");
+}
+
+/** What the client sees in a send, in words. */
+export function clientSees({ client }: Definition): string {
+  const parts = [client.cv && "su CV", client.requirements && "qué requisitos cumple"].filter(Boolean);
+  return parts.length ? parts.join(" y ") : "su resumen";
+}
+
+const sentences = (parts: (string | false | null)[]) => parts.filter(Boolean).join(". ");
+
+export function walk(definition: Definition): Step[] {
+  return definition.columns.flatMap((column, index): Step[] => {
+    const at = { column: index }, rest = sentences([
+      column.psychometric && "PeopleFlow le manda la prueba psicométrica",
+      column.checklist && (definition.checklist.length > 0 ? `Revisas ${many(definition.checklist.length, "requisito", "requisitos")}` : "Revisas los requisitos de la vacante"),
+      column.max_days !== null && `Si pasa ${days(column.max_days, true)} aquí, aparece en tu bandeja`,
+    ]);
+    const steps = stepsOf(definition, column, index, at, rest);
+    if (definition.delivered_in !== column.key) return steps;
+    const goal = definition.delivery ? `: 1 de ${definition.delivery.candidates}` : "";
+    return steps.map((step, place) => place === 0 ? { ...step, detail: sentences([step.detail, `Ya cuenta como entregada${goal}`]) } : step);
+  });
+}
+
+function stepsOf(definition: Definition, column: Column, index: number, at: { column: number }, rest: string): Step[] {
+  const { client, interview, questions, substates, columns } = definition;
+  if (column.key === "new") return [{ ...at, title: `${WHO} se postula`, detail: sentences([questions.length > 0 && `Contesta ${many(questions.length, "pregunta", "preguntas")}`, rest]) || "Entra a tu tablero" }];
+  if (column.key === "placement") return [{ ...at, title: "¡Contratada!", detail: "La plaza queda cubierta" }];
+  if (column.purpose === "client_approval") return [
+    { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, rest]) },
+    { ...at, client: true, title: "Tu cliente dice que le interesa", detail: client.auto_advance ? `${WHO} avanza sola a «${columns[index + 1].name}». Lo puedes deshacer` : "Te avisa, y tú decides cuándo avanza" },
+  ];
+  if (column.purpose === "client_interview") return [{ ...at, title: "Agendas su entrevista", detail: sentences([`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}. PeopleFlow invita a todos y les recuerda`, rest]) }];
+  if (column.key === "in_process") return [{ ...at, title: "Cierras los detalles", detail: sentences([substates.length > 0 && substates.join(", "), rest]) || "La mueves cuando quieras" }];
+  const title = column.key === "screening" ? "Revisas su perfil" : column.key === "screening_ok" ? "Pasa tu primer filtro" : `Llega a «${column.name}»`;
+  return [{ ...at, title, detail: rest || "La mueves cuando quieras" }];
+}

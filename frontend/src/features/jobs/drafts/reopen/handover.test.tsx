@@ -13,6 +13,7 @@ vi.mock("../pipeline/publication-actions", () => ({ loadDraftPublicationAction: 
 vi.mock("../actions", () => ({ saveDraftV2Action: vi.fn() }));
 vi.mock("./load", () => ({ loadDraftForEditAction: vi.fn() }));
 vi.mock("@/features/geo/use-geo-catalog", () => ({ useGeoCatalog: () => ({ countries: { status: "success", data: { items: [{ id: "MX", name: "México" }, { id: "CO", name: "Colombia" }] }, retry: vi.fn() }, states: { status: "success", data: { items: [{ id: "09", name: "Ciudad de México" }] } }, municipalities: { status: "success", data: { items: [] } } }), useGeoPostalCode: () => ({ status: "idle" }) }));
+vi.mock("@/features/process-templates/pick/vacancy-template", () => ({ NewVacancyTemplate: () => null, DraftTemplate: () => null }));
 vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
 
 const ID = "123e4567-e89b-42d3-a456-426614174001";
@@ -78,7 +79,9 @@ it("goes on from a save that was on its way", async () => {
   write("Jefe de Almacén");
   fireEvent.click(save());
   act(() => go("draft"));
+  expect(screen.getByRole("button", { name: "Guardando…" })).toBeDisabled();
   await act(async () => { answer(saved(2)); });
+  expect(screen.getByText(/^Guardado · versión 2/)).toBeInTheDocument();
   vi.mocked(saveDraftV2Action).mockResolvedValueOnce(saved(3));
   write("Jefe de Almacén y Logística");
   fireEvent.click(save());

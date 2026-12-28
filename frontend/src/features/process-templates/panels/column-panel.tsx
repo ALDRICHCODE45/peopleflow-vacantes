@@ -1,0 +1,83 @@
+import { useEffect, useId, useRef } from "react";
+import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { PURPOSES, type Column } from "../definition";
+import { canMove, columnOf, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
+import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
+import type { PanelProps } from "../selection";
+import { days, duration, many, MODE_NAMES } from "../walk";
+import { Body, Chip, Fact, FIELD, Foot, Go, Group, Note, Stepper, TakeAway, Toggle, Wrong } from "./parts";
+
+export type ColumnPanelProps = PanelProps & { column: Column };
+
+export function ColumnBody(props: ColumnPanelProps) {
+  const { definition, column, readOnly, onChange, onSelect } = props;
+  const at = column.key, last = at === "placement", first = at === "new", delivered = definition.delivered_in === at;
+  const give_ = (piece: "checklist" | "psychometric" | "max_days") => (on: boolean) => onChange(on ? give(definition, piece, at) : takeAway(definition, piece, at));
+  const open = (piece: "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
+  const { questions, checklist, substates, delivery, client, interview } = definition;
+  const goal = delivery ? `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}` : "Se dice en cada vacante";
+
+  const links = <>
+    {first && <Go icon={PIECE_ICONS.questions} label="Preguntas al postularse" value={questions.length ? many(questions.length, "pregunta", "preguntas") : "Ninguna"} onClick={open("questions")} />}
+    {column.purpose === "client_approval" && <Go icon={PIECE_ICONS.client} label="Lo que recibe tu cliente" value={`${days(client.days)} para responder`} onClick={open("client")} />}
+    {column.purpose === "client_interview" && <Go icon={PIECE_ICONS.interview} label="Cómo son las entrevistas" value={`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}`} onClick={open("interview")} />}
+    {at === "in_process" && <Go icon={PIECE_ICONS.substates} label="Pasos" value={substates.length ? substates.join(", ") : "Ninguno"} onClick={open("substates")} />}
+  </>;
+  const review = <Go icon={PIECE_ICONS.checklist} label="Ver la checklist" value={checklist.length ? many(checklist.length, "requisito", "requisitos") : "Todavía sin requisitos"} onClick={open("checklist")} />;
+  const count = <Go icon={Flag} label="Tu entrega" value={goal} onClick={open("delivered")} />;
+
+  if (readOnly) return <Body>
+    {column.purpose && <Fact label="Para qué es">{PURPOSE_NAMES[column.purpose]}</Fact>}
+    {last && <Note>Quien llega aquí cubre una plaza.</Note>}
+    {column.psychometric && <Fact label="Lo hace PeopleFlow">Manda la prueba psicométrica {first ? "al postularse" : "cuando alguien llega aquí"}.</Fact>}
+    {column.max_days !== null && <Fact label="Tiempo máximo">Después de {days(column.max_days, true)} aparece en la bandeja.</Fact>}
+    {(!last || delivered) && <div className="flex flex-col gap-2.5">{links}{column.checklist && review}{delivered && count}</div>}
+  </Body>;
+
+  return <Body>
+    <Name {...props} />
+    {isOwn(column) && <Group title="Para qué es"><div className="flex flex-wrap gap-2">
+      {PURPOSES.map(purpose => <Chip key={purpose} icon={PURPOSE_ICONS[purpose]} on={column.purpose === purpose} onClick={() => onChange(setPurpose(definition, at, purpose))}>{PURPOSE_NAMES[purpose]}</Chip>)}
+    </div></Group>}
+    {!last && <div className="flex flex-col gap-2.5 empty:hidden">{links}</div>}
+    {last ? <Note>Quien llega aquí cubre una plaza.</Note> : <>
+      <Group title="Lo hace PeopleFlow">
+        <Toggle label="Mandar la prueba psicométrica" detail={first ? "Al postularse" : "Cuando alguien llega aquí"} checked={column.psychometric} onChange={give_("psychometric")} />
+      </Group>
+      <Group title="Lo cuidas tú">
+        {!first && <Toggle label="Revisar la checklist" detail="Avisa si falta algo obligatorio" checked={column.checklist} onChange={give_("checklist")}>{review}</Toggle>}
+        <Toggle label="Tiempo máximo" detail={column.max_days === null ? "Avisarte si alguien se queda aquí. Sin esto, a los 7 días hábiles" : `Después de ${days(column.max_days, true)} aparece en tu bandeja`} checked={column.max_days !== null} onChange={give_("max_days")}>
+          <Stepper label="Tiempo máximo" value={column.max_days ?? 1} min={1} max={MAX_DAYS} unit={["día hábil", "días hábiles"]} onChange={value => onChange(setMaxDays(definition, at, value))} />
+        </Toggle>
+      </Group>
+    </>}
+    {delivered ? <Group title="Cuenta como entregado"><Note>Los que llegan aquí suman a tu entrega. Para que cuente en otra columna, actívalo en esa.</Note>{count}</Group>
+      : fits(definition, "delivered", column) && <Toggle label="Cuenta como entregado" detail={`Hoy cuenta en «${columnOf(definition, definition.delivered_in)?.name}»`} checked={false} onChange={() => onChange(give(definition, "delivered", at))} />}
+  </Body>;
+}
+
+function Name({ definition, column, problems, selection, onChange }: ColumnPanelProps) {
+  const id = useId(), field = useRef<HTMLInputElement>(null), wrong = problems.find(problem => problem.column === column.key && !problem.piece)?.text, left = MAX_NAME - [...column.name].length;
+  useEffect(() => { if (selection.fresh) { field.current?.focus({ preventScroll: true }); field.current?.select(); } }, [selection.fresh, column.key]);
+  return <div className="flex flex-col gap-2">
+    <label htmlFor={id} className="text-[15px] font-semibold">Nombre</label>
+    <Input ref={field} id={id} value={column.name} maxLength={MAX_NAME} aria-invalid={!!wrong} aria-describedby={wrong ? `${id}-wrong` : undefined} onChange={event => onChange(renameColumn(definition, column.key, event.target.value))} className={cn(FIELD, "h-11")} />
+    {wrong && <Wrong id={`${id}-wrong`}>{wrong}</Wrong>}
+    {left <= 10 && <p role="status" className="text-sm text-muted-foreground">{left === 1 ? "Queda 1 letra" : `Quedan ${left} letras`}</p>}
+  </div>;
+}
+
+export function ColumnFoot({ definition, column, onChange, onRemoveColumn }: ColumnPanelProps) {
+  const back = canMove(definition, column.key, -1), on = canMove(definition, column.key, 1);
+  if (!back && !on && !isOwn(column)) return null;
+  const move = (by: 1 | -1) => onChange(moveColumn(definition, column.key, indexOf(definition, column.key) + by));
+  const button = "h-10 rounded-xl px-3 pointer-coarse:h-11";
+  return <Foot>
+    <Button type="button" variant="outline" aria-label={`Mover «${column.name}» un lugar antes`} disabled={!back} className={button} onClick={() => move(-1)}><ChevronLeft aria-hidden="true" />Antes</Button>
+    <Button type="button" variant="outline" aria-label={`Mover «${column.name}» un lugar después`} disabled={!on} className={button} onClick={() => move(1)}>Después<ChevronRight aria-hidden="true" /></Button>
+    {isOwn(column) && <TakeAway onClick={() => onRemoveColumn(column.key)}>Quitar columna</TakeAway>}
+  </Foot>;
+}

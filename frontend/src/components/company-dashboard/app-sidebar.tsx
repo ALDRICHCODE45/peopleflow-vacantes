@@ -38,6 +38,7 @@ import {
   IconCirclePlusFilled,
   IconInbox,
   IconLayoutDashboard,
+  IconRoute,
   IconSettings,
   IconShieldCheck,
   IconUsers,
@@ -97,6 +98,11 @@ const data = {
       title: "Clientes",
       url: "/empresa/clientes",
       icon: <IconBuilding />,
+    },
+    {
+      title: "Plantillas",
+      url: "/empresa/plantillas",
+      icon: <IconRoute />,
     },
     {
       title: "Sitio de empleo",

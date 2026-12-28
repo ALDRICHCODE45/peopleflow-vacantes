@@ -24,7 +24,8 @@ export function DraftGeographyField({ state, onChange, errors, remoteError, defa
   state: DraftFormState;
   /** México only for a never-saved draft; a saved vacancy's empty location is never rewritten on load. */
   defaultCountry?: "MX" | null;
-  onChange: (patch: Partial<DraftFormState>) => void;
+  /** `byDefault`: nobody chose it. */
+  onChange: (patch: Partial<DraftFormState>, byDefault?: boolean) => void;
   errors?: GeographyErrors;
   remoteError?: string;
 }) {
@@ -69,7 +70,7 @@ export function DraftGeographyField({ state, onChange, errors, remoteError, defa
     <section id="draft-location" tabIndex={-1} aria-label="Ubicación" className="flex flex-col gap-3">
       {/* key: Chromium did not lay out this grid after switching to Remoto (fields at 0px), while
           a fresh mount renders fine. Remount on the mode change; the value is controlled. */}
-      <LocationField defaultCountry={defaultCountry} key={remote ? "remote" : "onsite"} value={state.location} onChange={location => onChange({ location, locationLabel: null })} depth="municipality" postalCode label={remote ? "Ubicación (opcional)" : "Ubicación"} hideLegend={!remote} layout="grid" requiredIndicator={<PublicationRequired />} description={remote ? "Para vacantes remotas la ubicación es opcional." : undefined}
+      <LocationField defaultCountry={defaultCountry} key={remote ? "remote" : "onsite"} value={state.location} onChange={(location, byDefault) => onChange({ location, locationLabel: null }, byDefault)} depth="municipality" postalCode label={remote ? "Ubicación (opcional)" : "Ubicación"} hideLegend={!remote} layout="grid" requiredIndicator={<PublicationRequired />} description={remote ? "Para vacantes remotas la ubicación es opcional." : undefined}
         required={required.location} errors={errors?.location} />
       {remote && state.location.country && <Button type="button" variant="ghost" className="min-h-10 self-start" onClick={() => onChange({ location: { country: null, state: null, municipality: null, postal_code: null }, locationLabel: null })}>Quitar ubicación</Button>}
     </section>

@@ -36,8 +36,8 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 - [x] T3 | S1-S4, S6, S7 | API 1: the definition and its rules, storage, the two ready ones, list, create, change, archive and who uses each one
 - [x] T4 | S1, S2, S3, S5 | API 2: the copy when a vacancy is created or while it is a draft, the replacement, and a vacancy as a template
 - [x] T5 | S1.6-S1.8 | time per column in the board, the inbox and the metrics; starting values of the send and of the interview
-- [ ] T6 | S1, S7, S8 | the list and the map in the settings
-- [ ] T7 | S2, S5 | the new vacancy, the client's one, and saving one from a vacancy
+- [x] T6 | S1, S7, S8 | the list and the map in the settings
+- [x] T7 | S2, S5 | the new vacancy, the client's one, and saving one from a vacancy
 
 ## Log
 
@@ -48,3 +48,4 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 - L5 (parent) Drew 09 to 11 (`design/process-templates/_src/live.{js,css}`). It takes the look of a node canvas and not its free wiring: the path is one line, so there is nothing to connect wrongly, and with three own columns at most it always fits without panning. No glows, by `design/system.md`.
 - L6 (user, 2026-12-27) On whether the map is what he had in mind, and on only the owner changing templates: «1. si, completamente, de hecho es mejor de lo que tenia en la cabeza. 2. estoy de acuerdo.»
 - L7 (parent) Read in the code before the contract: no configuration is written when a vacancy is created, and the pipeline decoder is strict. So «Directo» writes nothing, and what is new goes to a table of its own instead of a new version of the stored pipeline.
+- L8 (parent, 2026-12-28) T7 built. Three things came out by using it. What was typed after the first save of a new vacancy was lost, and had been before the templates (#156): the editor that leaves hands itself, with its template, to the page of the draft. A new vacancy said «Cambios sin guardar» without anybody touching it, because México by default counted as written. And the template of a saved draft is changed at once while its questions wait for «Guardar borrador», so the notice says it and leaving asks.

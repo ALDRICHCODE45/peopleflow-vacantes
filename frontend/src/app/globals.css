@@ -559,6 +559,7 @@ html[data-pf-theme-vt="active"]::view-transition-new(root) {
 /* How far from the bottom the notices sit (`components/feedback/app-toaster.module.css`): over the bar of actions of the
    page, never on it. `use-toast-placement.ts` moves them beside an open side panel, or over its foot. */
 body:has([data-pf-draft-save-bar]) { --pf-toast-lift: 6.5rem; }
+body:has([data-pf-template]) { --pf-toast-lift: 5.75rem; }
 
 /* The vacancy's fixed apply bar (vacancy-phone S4), below `lg` only: notices sit above it, higher while it shows the pay,
    and the page keeps its height free at the end, so it never covers the footer's last links. */
