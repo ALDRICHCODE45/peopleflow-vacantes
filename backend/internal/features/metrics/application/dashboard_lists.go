@@ -332,7 +332,7 @@ func (s *Service) buildDashCandidates(ctx context.Context, l dashListing) (dashb
 				entry := t.entryAt(stage, end)
 				days := s.calendar.BetweenInstants(entry, ref)
 				add(CandidateRow{ParticipationID: t.ID, Candidate: t.Candidate, Vacancy: v.ref(), Stage: StageRef{kind, name},
-					BusinessDaysInStage: days, Stalled: kind != "placement" && days >= StalledThreshold, EnteredStageAt: entry.UTC()})
+					BusinessDaysInStage: days, Stalled: v.Pipeline.stalled(stage, kind, days), EnteredStageAt: entry.UTC()})
 			}
 		}
 	} else {

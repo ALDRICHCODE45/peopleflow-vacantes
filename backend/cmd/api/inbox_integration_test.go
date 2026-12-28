@@ -252,6 +252,53 @@ func TestInbox_StalledIsTheSameInTheBoard(t *testing.T) {
 	w.wantKinds(t, "the process ended", "")
 }
 
+// A column says how long somebody may stay, and every page counts with it (process-templates-v1 §5).
+func TestInbox_TheLimitOfTheColumn(t *testing.T) {
+	h, company, actor := sendHarness(t)
+	w := &portalWorld{sendWorld: newSendWorld(t, h, actor), company: company}
+	recent, older := w.seed(t, 0), w.seed(t, 0)
+	w.stay(t, recent, 5)
+	w.stay(t, older, 60)
+	at := time.Now()
+	period := "from=" + at.AddDate(0, -1, 0).Format(time.DateOnly) + "&to=" + at.AddDate(0, 0, -1).Format(time.DateOnly)
+	t.Cleanup(func() { h.metrics.WithClock(time.Now) })
+	for _, test := range []struct {
+		limit any
+		want  int
+	}{{nil, 1}, {1, 2}, {60, 0}} {
+		w.exec(t, `UPDATE job_draft_process_settings SET settings=jsonb_set(settings,'{columns}',jsonb_build_object($2::text,jsonb_build_object('purpose',null,'max_days',$3::int))) WHERE draft_id=$1`, w.vacancy, w.stages[0].ID, test.limit)
+		// The metrics keep what they read for a while.
+		at = at.Add(time.Hour)
+		h.metrics.WithClock(func() time.Time { return at })
+		got := map[string]int{}
+		for _, item := range w.inbox(t, w.actor, "").Items {
+			got["inbox"] += item.Total
+		}
+		for _, raw := range draftFlowObject(t, w.recruiter(t, "GET", "/board", "", nil).body)["participations"].([]any) {
+			if raw.(map[string]any)["stalled"].(bool) {
+				got["board"]++
+			}
+		}
+		read := func(path string) map[string]any {
+			r := h.do(t, "GET", "/v2/me/company/"+path, "", w.actor.token, nil)
+			if r.status != 200 {
+				t.Fatalf("%s: %d %s", path, r.status, r.body)
+			}
+			return draftFlowObject(t, r.body)
+		}
+		for _, raw := range read("metrics/pipeline?" + period)["stages"].([]any) {
+			got["metrics"] += int(raw.(map[string]any)["stalled"].(float64))
+		}
+		got["metrics list"] = int(read("metrics/candidates?stalled=true&" + period)["total"].(float64))
+		got["dashboard list"] = int(read("dashboard/lists/candidates?stalled=true")["total"].(float64))
+		for _, page := range []string{"inbox", "board", "metrics", "metrics list", "dashboard list"} {
+			if got[page] != test.want {
+				t.Errorf("limit %v: the %s says %d, want %d", test.limit, page, got[page], test.want)
+			}
+		}
+	}
+}
+
 func (w *portalWorld) member(t *testing.T, role string, functions ...string) draftFlowActor {
 	t.Helper()
 	id, sub := w.company.addUser(t, role)

@@ -7,7 +7,8 @@ import (
 	_ "time/tzdata" // the zone must load on machines without a zone database
 )
 
-// StalledThreshold is DV1 (company-dashboard-v2 §3.2): business days in the stage, every stage except placement.
+// StalledThreshold is DV1 (company-dashboard-v2 §3.2): business days in the stage, every stage except placement,
+// when the column does not say its own (Limits).
 const StalledThreshold = 7
 
 var zone = func() *time.Location {
@@ -36,9 +37,9 @@ func (c Calendar) Between(from, to time.Time) int {
 func (c Calendar) BetweenInstants(from, to time.Time) int { return c.Between(dateOf(from), dateOf(to)) }
 
 // Stalled says how long somebody has been in a stage, and whether that is too long.
-func (c Calendar) Stalled(entered, now time.Time, placement bool) (days int, stalled bool) {
+func (c Calendar) Stalled(entered, now time.Time, placement bool, limit int) (days int, stalled bool) {
 	days = c.BetweenInstants(entered, now)
-	return days, !placement && days >= StalledThreshold
+	return days, !placement && days >= limit
 }
 
 // StartOfDay is the midnight, in central Mexico, of the day of an instant.

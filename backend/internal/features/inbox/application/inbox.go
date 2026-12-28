@@ -93,6 +93,8 @@ type Stage struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Placement bool   `json:"-"`
+	// Limit is how many business days somebody may stay there.
+	Limit int `json:"-"`
 }
 
 type Candidate struct {
@@ -430,7 +432,7 @@ func (w *World) Items() map[string][]Item {
 		m := &w.Meetings[i]
 		// Whoever has an interview to come, or one nobody has said how it went, is not stalled; and once somebody says it,
 		// they have as many days to decide as anybody who has just arrived (interviews-v1 S5.2).
-		if !m.Settled && (m.Outcome == "" || w.Calendar.BetweenInstants(*m.OutcomeAt, w.Now) < businessdays.StalledThreshold) {
+		if !m.Settled && (m.Outcome == "" || w.Calendar.BetweenInstants(*m.OutcomeAt, w.Now) < m.Person.Stage.Limit) {
 			busy[m.Participation] = true
 		}
 		kind, at := m.kindOf(w.Now)
@@ -441,7 +443,7 @@ func (w *World) Items() map[string][]Item {
 		matters[kind+":"+m.ID.String()].Interview = &m.Interview
 	}
 	for _, person := range w.Idle {
-		if _, stalled := w.Calendar.Stalled(person.EnteredStage, w.Now, person.Stage.Placement); stalled && person.Mine && !busy[person.Participation] {
+		if _, stalled := w.Calendar.Stalled(person.EnteredStage, w.Now, person.Stage.Placement, person.Stage.Limit); stalled && person.Mine && !busy[person.Participation] {
 			add(KindStalled+":"+person.Vacancy.ID.String()+":"+person.Stage.ID, KindStalled, person.EnteredStage, person, nil)
 		}
 	}

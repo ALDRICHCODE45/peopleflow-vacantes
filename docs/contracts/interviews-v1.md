@@ -144,7 +144,7 @@ New type `interview` («Entrevistas»), id `{kind}:{interview id}`. An interview
 - The item brings `interview: {id, starts_at, duration_minutes, mode, place, guests: [{name, kind, response, responded_at, note, me}]}`; null in every other type. `types` gains `interview`. `q=` also finds who comes.
 - A finished process shows nothing else of its interviews. They can still be cancelled and answered for (`outcome`), never changed: `candidate.active` is false in them.
 - `interview_next` is born by postponing it: `PUT inbox/interview_next:{interview id}/snooze` once the outcome is `took_place`. Bringing it back shows it now.
-- Whoever has an interview to come, or one that nobody has said how it went, is not `stalled`; nor are they until 7 business days after somebody said it (S5.2). The badge of the board keeps counting the days in the stage.
+- Whoever has an interview to come, or one that nobody has said how it went, is not `stalled`; nor are they until 7 business days, or the limit of their column (process-templates-v1 §5), after somebody said it (S5.2). The badge of the board keeps counting the days in the stage.
 - «Hechos» shows the answered ones for 14 days: kind `interview_how`, `done.result` = the outcome.
 
 `GET inbox/count` gains `next_interview: {id, vacancy_id, candidate_name, starts_at, mode, place}|null`: the next one that starts within 15 minutes, that belongs to them or where they are invited and have not said no, also when they cannot open the vacancy. The app shows the notice at ten.
