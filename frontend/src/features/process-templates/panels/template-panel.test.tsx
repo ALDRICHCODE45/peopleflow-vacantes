@@ -35,12 +35,24 @@ const field = (name: string) => screen.getByRole("textbox", { name });
 
 describe("a column", () => {
   it("is renamed, and a new one waits for its name", async () => {
-    const now = show(approval, { piece: "column", column: "own_1", fresh: true }), name = field("Nombre") as HTMLInputElement;
+    const now = show(approval, { piece: "column", column: "own_1", fresh: true }), name = field("Nombre en tu tablero") as HTMLInputElement;
     expect(name).toHaveFocus();
     expect([name.selectionStart, name.selectionEnd]).toEqual([0, name.value.length]);
     await user().keyboard("Panel técnico");
     expect(now.definition.columns[3].name).toBe("Panel técnico");
     expect(screen.getByRole("heading", { level: 2, name: "Panel técnico" })).toBeInTheDocument();
+  });
+
+  it("can have any name, and one of the system goes back to its own", async () => {
+    const now = show(direct, { piece: "column", column: "screening_ok" }), act = user(), name = field("Nombre en tu tablero");
+    expect(name).toHaveAccessibleDescription("Es solo cómo la verás. Ponle el que quieras: nada más depende de él.");
+    expect(screen.queryByRole("button", { name: /^Volver a/ })).toBeNull();
+    await act.clear(name); await act.type(name, "Scrining ok");
+    expect(now.definition.columns[2]).toMatchObject({ key: "screening_ok", name: "Scrining ok" });
+    await act.click(button("Volver a «Screening OK»"));
+    expect(now.definition.columns[2].name).toBe("Screening OK");
+    expect(name).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /^Volver a/ })).toBeNull();
   });
 
   it("says what each one can have", async () => {

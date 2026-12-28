@@ -38,7 +38,7 @@ describe("the path", () => {
     show({ definition: direct });
     await userEvent.click(button("Agregar una columna antes de En proceso"));
     expect(path()).toEqual(["Nuevos", "Screening", "Screening OK", "Columna nueva", "En proceso", "Placement"]);
-    expect(within(panel()).getByRole("textbox", { name: "Nombre" })).toHaveFocus();
+    expect(within(panel()).getByRole("textbox", { name: "Nombre en tu tablero" })).toHaveFocus();
   });
 
   it("puts a piece by choosing it and then its place, and explains where it cannot go", async () => {
@@ -136,13 +136,13 @@ describe("saving", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Ponle nombre a la plantilla.");
     await user.type(name, "  Rápida ");
     await user.click(button("Screening"));
-    await user.clear(screen.getByRole("textbox", { name: "Nombre" }));
+    await user.clear(screen.getByRole("textbox", { name: "Nombre en tu tablero" }));
     await user.keyboard("{Escape}");
     await user.click(button("Guardar"));
     expect(within(panel()).getByRole("alert")).toHaveTextContent("Ponle nombre a la columna.");
     expect(button("Sin nombre, falta algo")).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
-    await user.type(screen.getByRole("textbox", { name: "Nombre" }), " Filtro ");
+    await user.type(screen.getByRole("textbox", { name: "Nombre en tu tablero" }), " Filtro ");
     await user.click(button("Guardar"));
     expect(onSave).toHaveBeenCalledExactlyOnceWith("Rápida", expect.objectContaining({ substates: ["Oferta"], columns: expect.arrayContaining([expect.objectContaining({ key: "screening", name: "Filtro" })]) }));
     await waitFor(() => expect(button("Guardar")).toBeDisabled());
@@ -227,7 +227,7 @@ it("goes down on a phone, with everything to tap and saving under the thumb", as
   const user = userEvent.setup();
   await user.click(button("Agregar columna"));
   const sheet = await screen.findByRole("dialog");
-  expect(within(sheet).getByRole("textbox", { name: "Nombre" })).toHaveValue("Columna nueva");
+  expect(within(sheet).getByRole("textbox", { name: "Nombre en tu tablero" })).toHaveValue("Columna nueva");
   await user.click(within(sheet).getByRole("button", { name: "Cerrar" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(button("Guardar")).toBeEnabled();

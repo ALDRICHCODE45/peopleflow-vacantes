@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
 import { PURPOSES, type Column } from "../definition";
 import { canMove, columnOf, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
@@ -60,12 +61,13 @@ export function ColumnBody(props: ColumnPanelProps) {
 }
 
 function Name({ definition, column, problems, selection, onChange }: ColumnPanelProps) {
-  const id = useId(), field = useRef<HTMLInputElement>(null), wrong = problems.find(problem => problem.column === column.key && !problem.piece)?.text, left = MAX_NAME - [...column.name].length;
+  const id = useId(), field = useRef<HTMLInputElement>(null), wrong = problems.find(problem => problem.column === column.key && !problem.piece)?.text, left = MAX_NAME - [...column.name].length, usual = isOwn(column) ? null : STAGE_KIND_LABELS[column.key as ProgressionKind];
   useEffect(() => { if (selection.fresh) { field.current?.focus({ preventScroll: true }); field.current?.select(); } }, [selection.fresh, column.key]);
   return <div className="flex flex-col gap-2">
-    <label htmlFor={id} className="text-[15px] font-semibold">Nombre</label>
-    <Input ref={field} id={id} value={column.name} maxLength={MAX_NAME} aria-invalid={!!wrong} aria-describedby={wrong ? `${id}-wrong` : undefined} onChange={event => onChange(renameColumn(definition, column.key, event.target.value))} className={cn(FIELD, "h-11")} />
-    {wrong && <Wrong id={`${id}-wrong`}>{wrong}</Wrong>}
+    <label htmlFor={id} className="text-[15px] font-semibold">Nombre en tu tablero</label>
+    <Input ref={field} id={id} value={column.name} maxLength={MAX_NAME} aria-invalid={!!wrong} aria-describedby={wrong ? `${id}-wrong` : `${id}-help`} onChange={event => onChange(renameColumn(definition, column.key, event.target.value))} className={cn(FIELD, "h-11")} />
+    {wrong ? <Wrong id={`${id}-wrong`}>{wrong}</Wrong> : <p id={`${id}-help`} className="text-sm text-pretty text-muted-foreground">Es solo cómo la verás. Ponle el que quieras: nada más depende de él.</p>}
+    {usual && column.name.trim() !== usual && <Button type="button" variant="link" className="h-9 self-start px-0 pointer-coarse:h-11" onClick={() => { onChange(renameColumn(definition, column.key, usual)); field.current?.focus({ preventScroll: true }); }}>Volver a «{usual}»</Button>}
     {left <= 10 && <p role="status" className="text-sm text-muted-foreground">{left === 1 ? "Queda 1 letra" : `Quedan ${left} letras`}</p>}
   </div>;
 }
