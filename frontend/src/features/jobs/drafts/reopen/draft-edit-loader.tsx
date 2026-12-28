@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDraftForm } from "../ui/local-draft-form";
 import { DraftEditErrorState } from "./error-state";
+import { takeOver, type DraftHandover } from "./handover";
 import { loadDraftForEditAction, type DraftEditResult } from "./load";
 
 /** Skeleton exception: mirror the first section's three topic Cards. */
@@ -49,6 +50,9 @@ function DraftEditorSkeleton() {
 
 /** The read is an action, not an RSC fetch: refreshed cookies can be persisted. */
 export function DraftEditLoader({draftId}:{draftId:string}) {
+  const [taken, setTaken] = useState<{ draftId: string; editor: DraftHandover } | null>(null);
+  // Before anything is painted: whoever is writing does not see the page change.
+  useLayoutEffect(() => { const editor = takeOver(draftId); if (editor) setTaken({ draftId, editor }); }, [draftId]);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{draftId:string;attempt:number;result:DraftEditResult} | null>(null);
 
@@ -70,6 +74,7 @@ export function DraftEditLoader({draftId}:{draftId:string}) {
   }, [draftId, attempt]);
 
   const result = loaded?.draftId === draftId && loaded.attempt === attempt ? loaded.result : null;
+  if (taken?.draftId === draftId) return <LocalDraftForm key={draftId} taken={taken.editor} />;
   if (!result) return <DraftEditorSkeleton />;
   if (!result.ok) return <DraftEditErrorState reason={result.reason} onRetry={() => setAttempt(previous => previous + 1)} />;
   return <LocalDraftForm key={draftId} initialModel={result.seed.model} initialScreeningQuestionsV2={result.seed.screeningQuestionsV2} initialIdentity={result.identity} initialLifecycle={result.seed.lifecycle} />;

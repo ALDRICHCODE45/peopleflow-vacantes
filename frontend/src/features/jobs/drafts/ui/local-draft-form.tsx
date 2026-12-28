@@ -92,6 +92,7 @@ import {
 import { LOCAL_ONLY_NOTICE, QUESTIONNAIRE_DIALOG_DESCRIPTION, QUESTIONNAIRE_DIALOG_OPEN, QUESTIONNAIRE_DIALOG_TITLE, SCREENING_V2_PREVIEW_INVALID, VALIDATION_SUCCESS } from "./draft-messages";
 import { DraftReviewSection } from "./draft-review-section";
 import { DraftQuestionnairePreview } from "./draft-questionnaire-preview";
+import { handOver, writeAgain, writingAt, type DraftHandover } from "../reopen/handover";
 import { DraftRequesterField } from "./draft-requester-field";
 import { DraftScreeningV2Field } from "./draft-screening-v2-field";
 import {
@@ -142,6 +143,8 @@ export type LocalDraftFormProps = {
   initialScreeningQuestionsV2?: ScreeningQuestionV2[];
   /** Identity from the detail GET, never the list's version. */
   initialIdentity?: DraftIdentity;
+  /** The editor that was here until the page of the draft took its place: it goes on where it was. */
+  taken?: DraftHandover;
 };
 
 /** Approved step order and visible titles. */
@@ -389,6 +392,7 @@ export function LocalDraftForm({
   initialScreeningQuestionsV2,
   initialIdentity,
   initialLifecycle,
+  taken,
 }: LocalDraftFormProps) {
   /**
    * Explicit ambiguity guard, evaluated before any state exists. A v1 model
@@ -408,7 +412,7 @@ export function LocalDraftForm({
 
   const baseModelRef = React.useRef<DraftModel | null>(null);
   if (baseModelRef.current === null) {
-    baseModelRef.current = initialModel ?? createDraftModel();
+    baseModelRef.current = initialModel ?? taken?.base ?? createDraftModel();
   }
   const baseModel = baseModelRef.current;
 
@@ -421,14 +425,14 @@ export function LocalDraftForm({
   const isV2 = initialScreeningQuestionsV2 !== undefined || initialModel === undefined;
 
   const [state, setState] = React.useState<DraftFormState>(() =>
-    initialDraftFormState(baseModel),
+    taken?.state ?? initialDraftFormState(baseModel),
   );
   const [v2Questions, setV2Questions] = React.useState<DraftScreeningV2State>(() =>
-    toDraftScreeningV2State(initialScreeningQuestionsV2 ?? []),
+    taken?.questions ?? toDraftScreeningV2State(initialScreeningQuestionsV2 ?? []),
   );
   const leaveGuard = React.useRef<DraftLeaveGuardHandle>(null);
-  const draftSave = useDraftSave(initialIdentity, leaveGuard);
-  const [savedDraftId, setSavedDraftId] = React.useState(initialIdentity?.draftId);
+  const draftSave = useDraftSave(initialIdentity, leaveGuard, taken?.save);
+  const [savedDraftId, setSavedDraftId] = React.useState(initialIdentity?.draftId ?? taken?.save.identity.current?.draftId);
   const [published, setPublished] = React.useState<boolean | null>(initialLifecycle ? initialLifecycle.publication !== null : initialIdentity ? null : false);
   const publication = initialLifecycle?.publication ?? (published === null ? undefined : published ? "published" : null);
   // The editor of a vacancy already published is not a draft: the page chrome and the actions follow it.
@@ -460,7 +464,19 @@ export function LocalDraftForm({
   const [validated, setValidated] = React.useState<
     DraftModel | LocalDraftV2Snapshot | null
   >(null);
-  const [step, setStep] = React.useState(0);
+  const [step, setStep] = React.useState(taken?.step ?? 0);
+  const leaving = React.useRef<DraftHandover | null>(null);
+  React.useLayoutEffect(() => { leaving.current = { base: baseModel, state, questions: v2Questions, step, save: draftSave.handover, focus: null }; });
+  React.useLayoutEffect(() => {
+    if (taken?.focus) writeAgain(taken.focus);
+    return () => {
+      const editor = leaving.current, draftId = editor?.save.identity.current?.draftId;
+      // Only a draft made here changes its page by itself.
+      if (editor && draftId && !initialIdentity && !taken) handOver(draftId, { ...editor, focus: writingAt() });
+    };
+    // Once per editor: when it comes, and when it leaves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [focusRevision, setFocusRevision] = React.useState(0);
   // Explicit validation requests, not persisted state: each increment asks the
   // screening editor to open its first invalid question, and drives the
