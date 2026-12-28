@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TRIGGERS } from "@/features/automations/model";
 
 /** Shapes of `docs/contracts/recruiter-inbox-v1.md`: what depends on this recruiter, in all their vacancies. */
 const id = z.string().uuid();
@@ -14,7 +15,7 @@ export type ItemType = (typeof TYPES)[number];
 
 export const inboxItemSchema = z.object({
   id: z.string().regex(/^[a-z_]+:[0-9a-f-]+(?::[0-9a-f-]+)?$/),
-  kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled", "interview_how", "interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left", "interview_next"]),
+  kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled", "proposed", "arrived", "interview_how", "interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left", "interview_next"]),
   late: z.boolean(), at: instant,
   vacancy: z.object({ id, title: z.string() }),
   client: z.object({ id, kind: z.enum(["client", "internal_area"]), name: z.string() }).nullable(),
@@ -32,6 +33,8 @@ export const inboxItemSchema = z.object({
     /** The process of its vacancy ended, and it was left standing. */
     process_finished: z.boolean().default(false),
   }).nullable().default(null),
+  /** What a rule of the vacancy proposes (automations-v1 §5). */
+  proposal: z.object({ run_id: id, trigger: z.enum(TRIGGERS), next_stage: z.object({ id, name: z.string() }) }).nullable().default(null),
 });
 export type InboxItem = z.infer<typeof inboxItemSchema>;
 
