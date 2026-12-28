@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const areIds = (ids: readonly string[]) => ids.every(id => UUID.test(id));
 export const invalid: Failure = { ok: false, code: "invalid_request", reference: {} };
 
-type Write = { method?: "POST" | "PUT" | "PATCH"; body?: object; status: number; timeoutMs?: number };
+type Write = { method?: "POST" | "PUT" | "PATCH"; body?: object; status: number | readonly number[]; timeoutMs?: number };
 
 /** One request to the company's own routes: a read, or a write when it says which status means done. */
 export async function call<T>(token: string, path: string, ids: string[], schema: z.ZodType<T, z.ZodTypeDef, unknown>, write?: Write, readable?: Readable): Promise<Result<T>> {

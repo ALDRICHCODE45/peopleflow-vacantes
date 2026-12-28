@@ -30,14 +30,14 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The editor of a template: the path of a candidate, what happens in each place, and a panel for what is touched. */
 export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHref }: {
   template: Template; readOnly: boolean; renderPanel: (props: PanelProps) => ReactNode; backHref: string;
-  /** True when it was saved. Whoever saves says how it went. */
-  onSave: (name: string, definition: Definition) => Promise<boolean>;
+  /** True when it was saved, or what is wrong with its name. Whoever saves says how it went. */
+  onSave: (name: string, definition: Definition) => Promise<boolean | { name: string }>;
 }) {
   const [saved, setSaved] = useState({ name: template.name, definition: template.definition });
   const [name, setName] = useState(saved.name), [definition, setDefinition] = useState(saved.definition);
   const [selection, setSelection] = useState<Selection | null>(null), [placing, setPlacing] = useState<Tool | null>(null);
   const [tour, setTour] = useState<{ steps: Step[]; index: number; playing: boolean } | null>(null);
-  const [saving, setSaving] = useState(false), [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false), [tried, setTried] = useState(false), [taken, setTaken] = useState<string | null>(null);
   const canvas = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), title = useRef<HTMLInputElement>(null), back = useRef<string | null>(null);
   const size = useContainerSize(canvas), narrow = size.width > 0 && size.width <= NARROW;
   const dirty = !readOnly && (name !== saved.name || !isSame(definition, saved.definition)), problems = tried ? problemsOf(name, definition) : [];
@@ -96,7 +96,7 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
 
   const start = () => { setSelection(null); setPlacing(null); closed.current = true; setTour({ steps: walk(definition), index: 0, playing: !calm() }); };
   const end = () => { setTour(null); requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-walk]")?.focus()); };
-  const discard = () => { setName(saved.name); setDefinition(saved.definition); setTried(false); setPlacing(null); shut(); tip("La plantilla volvió a como estaba"); };
+  const discard = () => { setTaken(null); setName(saved.name); setDefinition(saved.definition); setTried(false); setPlacing(null); shut(); tip("La plantilla volvió a como estaba"); };
 
   async function save() {
     const clean = tidy(definition), [first] = problemsOf(name, clean);
@@ -106,25 +106,28 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
       return;
     }
     setSaving(true);
-    const done = await onSave(name.trim(), clean).catch(() => false);
+    const done = await onSave(name.trim(), clean).catch((): false => false);
     setSaving(false);
-    if (!done) return;
+    if (done !== true) {
+      if (done) { setTaken(done.name); shut(); requestAnimationFrame(() => title.current?.focus()); }
+      return;
+    }
     setSaved({ name: name.trim(), definition: clean }); setName(name.trim()); setDefinition(clean); setTried(false);
   }
 
-  const nameWrong = problems.find(problem => problem.column === null)?.text, step = tour ? tour.steps[tour.index] : null;
+  const nameWrong = problems.find(problem => problem.column === null)?.text ?? taken, step = tour ? tour.steps[tour.index] : null;
   const shared = { definition, step, readOnly, wrong: new Set(problems.flatMap(problem => problem.column ?? [])), onOpen: touch, onGap: (index: number) => add(index, placing ?? "column") };
   const saveButton = (big: string) => !readOnly && <Button type="button" disabled={!dirty || saving} aria-busy={saving} className={big} onClick={save}>{saving && <Spinner aria-hidden="true" />}{saving ? "Guardando…" : "Guardar"}</Button>;
   const panel = selection && renderPanel({ definition, selection, problems, readOnly, onChange: change, onSelect: open, onRemoveColumn: remove, onClose: shut });
   const Carried = drag && "tool" in drag ? TOOL_ICONS[drag.tool] : null;
 
-  return <div ref={root} className={cn(css.map, "flex min-h-0 min-w-0 flex-1 flex-col max-md:min-h-[calc(100dvh-var(--header-height))]")} onClickCapture={event => { if (skipped()) { event.preventDefault(); event.stopPropagation(); } }}>
+  return <div ref={root} data-pf-template="" className={cn(css.map, "flex min-h-0 min-w-0 flex-1 flex-col max-md:min-h-[calc(100dvh-var(--header-height))]")} onClickCapture={event => { if (skipped()) { event.preventDefault(); event.stopPropagation(); } }}>
     <DraftLeaveGuard dirty={dirty && !saving} prompt={LEAVE} />
     <header className="z-5 flex min-h-17 flex-none items-center gap-2 border-b border-border bg-card px-2 lg:px-3.5">
       <Button variant="ghost" aria-label="Volver a tus plantillas" nativeButton={false} render={<Link href={backHref} />} className="size-10 rounded-xl pointer-coarse:size-11"><ArrowLeft aria-hidden="true" className="size-5" /></Button>
       <div className="min-w-0 flex-1">
         {readOnly ? <h1 className="truncate px-2 text-lg font-semibold">{name}</h1> : <><h1 className="sr-only">Plantilla: {name}</h1>
-          <input ref={title} aria-label="Nombre de la plantilla" value={name} maxLength={MAX_TEMPLATE_NAME} disabled={saving} aria-invalid={!!nameWrong} aria-describedby={nameWrong ? "template-name-wrong" : undefined} onChange={event => setName(event.target.value)}
+          <input ref={title} aria-label="Nombre de la plantilla" value={name} maxLength={MAX_TEMPLATE_NAME} disabled={saving} aria-invalid={!!nameWrong} aria-describedby={nameWrong ? "template-name-wrong" : undefined} onChange={event => { setName(event.target.value); setTaken(null); }}
             className="h-8 w-full max-w-[34ch] truncate rounded-lg bg-transparent px-2 text-[17px] font-semibold outline-none hover:bg-muted focus-visible:pf-focus-outline aria-invalid:ring-2 aria-invalid:ring-status-danger lg:text-lg" /></>}
         {nameWrong ? <p id="template-name-wrong" role="alert" className="truncate px-2 text-[13px] font-medium text-status-danger">{nameWrong}</p> : <p className="truncate px-2 text-[13px] text-muted-foreground">{readOnly ? "Solo el dueño de la agencia cambia las plantillas" : usersOf(template)}</p>}
       </div>

@@ -1,7 +1,8 @@
 "use server";
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import type { Result } from "@/features/clients/model";
-import { getVacancyTemplate } from "./client";
+import { archiveTemplate, assignTemplateUse, changeTemplate, createTemplate, getTemplates, getVacancyTemplate } from "./client";
+import type { Template, TemplateList } from "./definition";
 import type { VacancyTemplate } from "./model";
 
 async function signedIn<T>(call: (token: string) => Promise<Result<T>>): Promise<Result<T>> {
@@ -13,4 +14,9 @@ async function signedIn<T>(call: (token: string) => Promise<Result<T>>): Promise
   }
 }
 
+export async function loadTemplatesAction(): Promise<Result<TemplateList>> { return signedIn(getTemplates); }
+export async function createTemplateAction(id: string, name: string, definition: object): Promise<Result<Template>> { return signedIn(token => createTemplate(token, id, name, definition)); }
+export async function changeTemplateAction(id: string, version: number, name: string, definition: object): Promise<Result<Template>> { return signedIn(token => changeTemplate(token, id, version, name, definition)); }
+export async function archiveTemplateAction(id: string): Promise<Result<null>> { return signedIn(token => archiveTemplate(token, id)); }
+export async function assignTemplateUseAction(clientId: string | null, templateId: string | null): Promise<Result<null>> { return signedIn(token => assignTemplateUse(token, clientId, templateId)); }
 export async function loadVacancySettingsAction(vacancy: string): Promise<Result<VacancyTemplate>> { return signedIn(token => getVacancyTemplate(token, vacancy)); }
