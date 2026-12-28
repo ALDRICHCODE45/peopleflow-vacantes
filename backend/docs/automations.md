@@ -10,8 +10,11 @@ What a vacancy does by itself when something happens to a person. The rules are 
 | Writing that something happened | `automations/infrastructure/postgres/store.go`, `Happened` |
 | Doing it | `automations/infrastructure/postgres/effects.go`, one per instance, every 5 s |
 | Accepting, leaving, undoing | `automations/infrastructure/postgres/store.go` |
-| Who tells `Happened` | `cmd/api/automations.go`: applying (`applied`), a test that finishes (`WhenFinished`), an interview that took place (`WhenTookPlace`) |
-| Table | migration 00091, `automation_runs` |
+| Whether somebody meets the whole checklist | `jobs/application/checklist/evaluate.go`, twin of `frontend/src/features/vacancy-checklist/evaluate.ts`: both run `docs/contracts/checklist-evaluation-cases.json` |
+| Who tells `Happened` | `cmd/api/automations.go`: applying (`entered`), a criterion marked as met (`WhenMarked`), a test that finishes (`WhenFinished`), an interview that took place (`WhenTookPlace`) |
+| Who came into a column that tells somebody | `automations/infrastructure/postgres/arrivals.go`, `Arrived`, on every entry into a column (`entered` in `cmd/api/automations.go`) |
+| In the inbox | `inbox/infrastructure/postgres/store.go`, `proposed`, `arrivals` and `accepted` |
+| Tables | migrations 00091, `automation_runs`, and 00092, `automation_arrivals` |
 
 - **`Happened` runs in the transaction of somebody else.** It is one conditional insert: without a rule that waits for it, it writes nothing, and it never makes that transaction fail for a repeated fact.
 - **A move sets off nothing.** Neither does arriving: that is why there is no counter of depth, nor any way to make a loop. Do not call `Happened` from a move.

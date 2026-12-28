@@ -82,6 +82,8 @@ func (m *Mutation) Tx() pgx.Tx { return m.tx }
 
 func (m *Mutation) Pipeline() app.Pipeline { return m.pipeline }
 
+func (m *Mutation) Process() uuid.UUID { return m.process }
+
 // Lock reads one participation of the process, with company corrections applied, and holds it until the end.
 func (m *Mutation) Lock(ctx context.Context, participation uuid.UUID) (app.Item, error) {
 	item, _, err := readItem(m.tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2 FOR UPDATE OF p`, m.process, participation))

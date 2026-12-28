@@ -134,6 +134,12 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 	if out.Meetings, err = r.meetings(ctx); err != nil {
 		return nil, err
 	}
+	if out.Proposed, err = r.proposed(ctx); err != nil {
+		return nil, err
+	}
+	if out.Arrivals, err = r.arrivals(ctx); err != nil {
+		return nil, err
+	}
 	if done {
 		if out.Done, err = r.done(ctx); err != nil {
 			return nil, err
@@ -142,7 +148,11 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 		if err != nil {
 			return nil, err
 		}
-		out.Done = append(out.Done, met...)
+		accepted, err := r.accepted(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out.Done = append(append(out.Done, met...), accepted...)
 	}
 	snoozes, err := db.New(tx).ListInboxSnoozes(ctx, db.ListInboxSnoozesParams{CompanyID: company, UserID: user, Until: timestamp(now)})
 	if err != nil {
@@ -440,6 +450,99 @@ func (r *reader) met(ctx context.Context) ([]app.Item, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read answered interviews: %w", err)
+	}
+	return out, nil
+}
+
+// proposed reads what the rules propose, while nothing else has happened to that person and there is still somewhere to go.
+func (r *reader) proposed(ctx context.Context) ([]app.Proposed, error) {
+	rows, err := r.tx.Query(ctx, `SELECT a.id,a.trigger,a.acted_at,p.id,p.process_id,`+nameSQL+`,p.stage_id,`+enteredSQL+`,`+followsSQL+`
+ FROM automation_runs a JOIN process_participations p ON p.id=a.participation_id AND p.discarded_at IS NULL AND p.stage_id=a.stage_id JOIN job_drafts d ON d.id=p.process_id`+personSQL+`
+ WHERE a.company_id=$1 AND a.process_id=ANY($2) AND a.outcome='proposed' AND a.answered IS NULL
+ AND a.history_id=(SELECT h.id FROM participation_stage_history h WHERE h.participation_id=p.id ORDER BY h.created_at DESC,h.id DESC LIMIT 1)`, r.company, r.ids, r.user, r.owner)
+	if err != nil {
+		return nil, fmt.Errorf("read proposals: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Proposed, error) {
+		var p app.Proposed
+		var vacancy uuid.UUID
+		var stage string
+		if err := row.Scan(&p.Run, &p.Trigger, &p.At, &p.Participation, &vacancy, &p.Name, &stage, &p.EnteredStage, &p.Mine); err != nil {
+			return p, err
+		}
+		r.place(&p.Person, vacancy, stage)
+		p.At, p.Next = p.At.UTC(), r.after(vacancy, p.Stage)
+		return p, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read proposals: %w", err)
+	}
+	return slices.DeleteFunc(out, func(p app.Proposed) bool { return p.Next.ID == "" }), nil
+}
+
+// after is the column that follows, empty when nobody but a person may take somebody there.
+func (r *reader) after(vacancy uuid.UUID, stage app.Stage) app.Stage {
+	if stage.Next == "" {
+		return app.Stage{}
+	}
+	next := r.byID[vacancy].stages[stage.Next]
+	next.ID = stage.Next
+	return next
+}
+
+// arrivals reads who came into a column that tells whoever asks: its whole team, or who is responsible for it.
+func (r *reader) arrivals(ctx context.Context) ([]app.Arrival, error) {
+	rows, err := r.tx.Query(ctx, `SELECT a.text,a.created_at,p.id,p.process_id,`+nameSQL+`,p.stage_id,`+enteredSQL+`,`+followsSQL+`
+ FROM automation_arrivals a JOIN process_participations p ON p.id=a.participation_id AND p.discarded_at IS NULL AND p.stage_id=a.stage_id JOIN job_drafts d ON d.id=p.process_id`+personSQL+`
+ WHERE a.company_id=$1 AND a.process_id=ANY($2) AND a.done_at IS NULL AND (a.recipient='team' OR `+followsSQL+`)`, r.company, r.ids, r.user, r.owner)
+	if err != nil {
+		return nil, fmt.Errorf("read arrivals: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Arrival, error) {
+		var a app.Arrival
+		var vacancy uuid.UUID
+		var stage string
+		if err := row.Scan(&a.Text, &a.At, &a.Participation, &vacancy, &a.Name, &stage, &a.EnteredStage, &a.Mine); err != nil {
+			return a, err
+		}
+		r.place(&a.Person, vacancy, stage)
+		a.At = a.At.UTC()
+		return a, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read arrivals: %w", err)
+	}
+	return out, nil
+}
+
+// accepted reads the proposals that somebody accepted in the last days.
+func (r *reader) accepted(ctx context.Context) ([]app.Item, error) {
+	rows, err := r.tx.Query(ctx, `SELECT a.id,a.trigger,a.acted_at,a.answered_at,by.full_name,p.id,p.process_id,`+nameSQL+`,a.stage_id,COALESCE(CASE WHEN p.discarded_at IS NULL THEN p.stage_id ELSE p.previous_stage_id END,a.stage_id)
+ FROM automation_runs a JOIN process_participations p ON p.id=a.participation_id JOIN job_drafts d ON d.id=p.process_id`+personSQL+` LEFT JOIN users by ON by.id=a.answered_by
+ WHERE a.company_id=$1 AND a.process_id=ANY($2) AND a.answered='accepted' AND a.answered_at>=$5 AND `+followsSQL+`
+ ORDER BY a.answered_at DESC,a.id LIMIT `+fmt.Sprint(app.MaxDone), r.company, r.ids, r.user, r.owner, r.now.AddDate(0, 0, -app.DoneDays))
+	if err != nil {
+		return nil, fmt.Errorf("read accepted proposals: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Item, error) {
+		item := app.Item{Kind: app.KindProposed, CandidatesTotal: 1, Contacts: []app.Contact{}, Done: &app.Done{Result: app.ResultMoved}, Proposal: &app.Proposal{}}
+		var person app.Person
+		var vacancy uuid.UUID
+		var from, now string
+		if err := row.Scan(&item.Proposal.Run, &item.Proposal.Trigger, &item.At, &item.Done.At, &item.Done.ByName, &person.Participation, &vacancy, &person.Name, &from, &now); err != nil {
+			return item, err
+		}
+		r.place(&person, vacancy, from)
+		item.Proposal.Next = r.after(vacancy, person.Stage)
+		// What was done is told with the column where they are now, as the rest of the view does.
+		r.place(&person, vacancy, now)
+		item.ID, item.At, item.Done.At = item.Kind+":"+item.Proposal.Run.String(), item.At.UTC(), item.Done.At.UTC()
+		item.Vacancy, item.Client, item.Stage = person.Vacancy, person.Client, &person.Stage
+		item.Candidates = []app.Candidate{{ParticipationID: person.Participation, FullName: person.Name}}
+		return item, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read accepted proposals: %w", err)
 	}
 	return out, nil
 }

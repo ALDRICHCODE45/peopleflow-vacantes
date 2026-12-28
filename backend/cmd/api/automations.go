@@ -9,6 +9,7 @@ import (
 	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
 	automationshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/http"
 	automationsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/checklist"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/draftstore"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,16 +32,22 @@ func happened(trigger string) func(ctx context.Context, tx pgx.Tx, participation
 	}
 }
 
-// applied adds, to what already happens when somebody applies, that the rules know it.
-type applied struct {
+// entered adds, to what already happens when somebody comes into a column, what the vacancy does by itself.
+type entered struct {
 	next interface {
 		OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error
 	}
 }
 
-func (a applied) OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error {
-	if err := a.next.OnStageEntered(ctx, tx, process, participation, stage, kind); err != nil {
+func (e entered) OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error {
+	if err := e.next.OnStageEntered(ctx, tx, process, participation, stage, kind); err != nil {
 		return err
+	}
+	if err := automationsstore.Arrived(ctx, tx, participation, stage); err != nil {
+		return err
+	}
+	if kind != "apply" {
+		return nil
 	}
 	return automationsstore.Happened(ctx, tx, participation, automations.AnswersWanted)
 }
@@ -95,6 +102,33 @@ func (v *automationsVacancy) Move(ctx context.Context, person *automations.Perso
 	}
 	person.StageID = item.StageID
 	return nil
+}
+
+func (v *automationsVacancy) ChecklistDone(ctx context.Context, person *automations.Person) (bool, error) {
+	item := v.items[person.ID]
+	if item == nil {
+		return false, errors.New("candidate was not locked")
+	}
+	return draftstore.ChecklistDone(ctx, v.mutation.Tx(), v.mutation.Process(), item.ID, item.StageID, reviewed(item))
+}
+
+// reviewed is what the checklist looks at of somebody, as the board shows it.
+func reviewed(item *boardapp.Item) checklist.Person {
+	profile := item.Profile
+	out := checklist.Person{Years: profile.YearsOfExperience, Seniority: profile.Seniority, Studied: profile.Education.HighestCompleted, Studying: profile.Education.InProgress, Skills: profile.Skills}
+	if at := profile.Location; at != nil {
+		out.Country = at.Country.ID
+		if at.State != nil {
+			out.State = at.State.ID
+		}
+	}
+	for _, language := range profile.Languages {
+		out.Languages = append(out.Languages, checklist.Language{Code: language.Code, Level: language.Level})
+	}
+	for _, answer := range item.ScreeningAnswers {
+		out.Answers = append(out.Answers, checklist.Answer{Question: answer.QuestionID, Option: answer.OptionID})
+	}
+	return out
 }
 
 func automationsBoardError(err error) error {

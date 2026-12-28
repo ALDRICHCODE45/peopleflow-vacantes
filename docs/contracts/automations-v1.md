@@ -10,7 +10,7 @@ When something happens to a person in a column, they move on alone or PeopleFlow
 | A2 | It answers to **something that happens while the person is in that column**. Arriving with it already done does nothing, and neither does moving: a rule cannot set off another one, so there are no loops. |
 | A3 | **A rule moves a person out of a column once.** Taken back by hand, or left there on purpose, they do not move alone again by it. |
 | A4 | What happened is written in the transaction where it happens, only if there is a rule waiting for it. A worker acts later, and **looks again before acting**. |
-| A5 | It acts **10 seconds later**, so that a mark made by mistake can be taken back. After a client's yes, the 10 minutes of always. |
+| A5 | It acts **10 seconds after the last time it happened**, so that a mark made by mistake can be taken back. After a client's yes, the 10 minutes of always. |
 | A6 | No rule discards, hires or reaches Placement. If the next column is Placement, the rule «no aplica aquí». |
 | A7 | The result of a psychometric test is never looked at: only that it finished. |
 | A8 | The move is the ordinary one, made by the system (`board.MutateAsSystem`): same history, same delivery, same psychometric test on arriving. |
@@ -69,7 +69,7 @@ automation_runs  id, company_id, process_id, participation_id, stage_id, trigger
 - `skipped` says why: `already_moved`, `discarded`, `not_met`, `turned_off`, `not_applicable`, `vacancy_closed`. Nobody sees it as an error.
 - It keeps ids and closed values only. No names, answers or results.
 
-`checklist_done` needs the server to know what the page knows today: each criterion with its mark, else its automatic evaluation (`frontend/src/features/vacancy-checklist/evaluate.ts`). The server gets the same evaluator, and **both run the same file of cases** in their tests.
+`checklist_done` needs the server to know what the page knows today: each criterion with its mark, else its automatic evaluation (`frontend/src/features/vacancy-checklist/evaluate.ts`). The server has the same evaluator (`checklist.Evaluate`), and **both run the same file of cases** in their tests, `checklist-evaluation-cases.json`. A checklist without anything required never finishes: its rule says `applies: false`. Only a mark sets it off, never a change of the profile: a person of the agency is always the last to look.
 
 | | |
 | --- | --- |
@@ -81,9 +81,10 @@ All three: owner or recruiter who can open the vacancy, and 204. The same reques
 
 ## 5. Where it is seen
 
-- **Inbox**: one more kind, `proposed`, while the person stays in that column. For an interview it takes the place of `interview_next`: one interview asks for one thing at a time.
-- **Inbox**: a notice is also a pending work, `arrived`, with its text, until the person leaves the column or somebody presses «Hecho».
-- **Notifications**: a notice is one in-app notification per vacancy, column and day, with how many arrived. No email. Whoever moved the person is not told.
+- **Inbox**, `proposed:<run_id>`: while nothing else has happened to the person. `proposal: { run_id, trigger, next_stage: { id, name } }`. In «Por decidir». For an interview it takes the place of `interview_next`: one interview asks for one thing at a time. Once accepted it is in `done`, with `moved`.
+- **Inbox**, `arrived:<vacancy_id>:<stage_id>`: who came into a column with a notice, all of them in one matter, with its `text`. In «Por decidir». It ends when they leave the column or with `POST /job-drafts/{id}/arrivals/done` `{ participation_ids }` (1 to 200; 204, and twice is once), which ends it for everybody it told. Postponed, the next one to come brings it back. Whoever has been there too long is only in `stalled`.
+- An arrival is written when it happens (`automation_arrivals`), with the text that the column had then: turning a notice on tells nothing about whoever was already there.
+- **Notifications** (not built yet): a notice is one in-app notification per vacancy, column and day, with how many arrived. No email. Whoever moved the person is not told.
 - **History**: the entry of the move has `automation: { run_id, trigger, can_undo }`, absent in any other. «Pasó solo a …», with its reason and «Deshacer» while it can be undone.
 - **Metrics**: a move of the system counts as any other. Nothing changes.
 
@@ -92,7 +93,7 @@ All three: owner or recruiter who can open the vacancy, and 204. The same reques
 1. Rules in the template, the copy and the vacancy (§2, §3). Nothing acts yet, and no page writes them.
 2. The worker with `answers_wanted`, `test_finished` and `interview_done`, its undo and the history (§4).
 3. The evaluator of the checklist on the server, and `checklist_done`.
-4. `proposed` and `arrived` in the inbox, and the notification (§5).
+4. `proposed` and `arrived` in the inbox; then the notification (§5).
 5. The map; then the configuration of a vacancy, the inbox and the history.
 
 The map is last of what matters: until it is there nobody can write a rule, so each part can be published alone.

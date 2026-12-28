@@ -27,8 +27,9 @@ Decided before (D4, user): the owner creates them in the template; whoever is re
 - [x] T2 | S1-S9 | contract `docs/contracts/automations-v1.md`
 - [x] T3 | S1-S5, S7, S8 | API 1: rules in the definition of a template, in the copy and in the vacancy
 - [x] T4 | S2-S4, S6, S9 | API 2: the worker with what happens on applying, finishing a test and an interview; its undo and the history
-- [ ] T5 | S2 | API 3: the checklist evaluated on the server
-- [ ] T6 | S3, S5 | API 4: what is proposed and who arrived, in the inbox and in the notifications
+- [x] T5 | S2 | API 3: the checklist evaluated on the server
+- [x] T6 | S3, S5 | API 4: what is proposed and who arrived, in the inbox
+- [ ] T6b | S5 | API 5: the in-app notification of who arrived
 - [ ] T7 | S1-S5, S8 | the map: the bolt, the notice, their panels and the walk
 - [ ] T8 | S3, S6, S7 | the inbox, the history and the configuration of a vacancy
 

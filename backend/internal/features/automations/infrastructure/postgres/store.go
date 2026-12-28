@@ -13,13 +13,13 @@ import (
 )
 
 // Happened writes that something happened to somebody, inside the transaction where it did, and only if a rule of the column
-// where they are waits for it (A4). It acts 10 seconds later (A5).
+// where they are waits for it (A4). It acts 10 seconds after the last time (A5).
 func Happened(ctx context.Context, tx pgx.Tx, participation uuid.UUID, trigger string) error {
 	if _, err := tx.Exec(ctx, `INSERT INTO automation_runs (id,company_id,process_id,participation_id,stage_id,trigger,due_at)
  SELECT $1,v.company_id,p.process_id,p.id,p.stage_id,$3,clock_timestamp()+interval '10 seconds'
  FROM process_participations p JOIN vacancy_processes v ON v.id=p.process_id JOIN job_draft_process_settings s ON s.draft_id=p.process_id
  WHERE p.id=$2 AND s.settings #>> ARRAY['columns',p.stage_id::text,'advance','when']=$3 AND s.settings #>> ARRAY['columns',p.stage_id::text,'advance','off'] IS DISTINCT FROM 'true'
- ON CONFLICT DO NOTHING`, uuid.New(), participation, trigger); err != nil {
+ ON CONFLICT (participation_id,stage_id,trigger) WHERE outcome IS DISTINCT FROM 'skipped' DO UPDATE SET due_at=EXCLUDED.due_at WHERE automation_runs.outcome IS NULL`, uuid.New(), participation, trigger); err != nil {
 		return fmt.Errorf("record what happened: %w", err)
 	}
 	return nil

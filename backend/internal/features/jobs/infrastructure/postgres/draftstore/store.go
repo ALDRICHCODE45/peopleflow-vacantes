@@ -60,6 +60,8 @@ type Store struct {
 	clock               func() time.Time
 	memberMutationGuard func(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, bool) error
 	stageEntry          StageEntryHook
+	// marked is told, in the same transaction, that somebody was marked as meeting a criterion. Optional.
+	marked              func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error
 	psychometricDefault func() ([]byte, error)
 }
 
@@ -69,6 +71,12 @@ type Store struct {
 // sibling feature. Nil keeps the no-op behavior.
 type StageEntryHook interface {
 	OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error
+}
+
+// WhenMarked lets another feature know that a person of the agency marked a criterion as met.
+func (s *Store) WhenMarked(tell func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error) *Store {
+	s.marked = tell
+	return s
 }
 
 // WithStageEntryHook composes the stage-entry hook used by carried candidates.

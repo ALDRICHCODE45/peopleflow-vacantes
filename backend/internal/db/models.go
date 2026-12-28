@@ -39,6 +39,19 @@ type AuditEvent struct {
 	IpSource   pgtype.Text        `json:"ip_source"`
 }
 
+type AutomationArrival struct {
+	ID              uuid.UUID          `json:"id"`
+	CompanyID       uuid.UUID          `json:"company_id"`
+	ProcessID       uuid.UUID          `json:"process_id"`
+	ParticipationID uuid.UUID          `json:"participation_id"`
+	StageID         uuid.UUID          `json:"stage_id"`
+	Recipient       string             `json:"recipient"`
+	Text            string             `json:"text"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	DoneAt          pgtype.Timestamptz `json:"done_at"`
+	DoneBy          pgtype.UUID        `json:"done_by"`
+}
+
 type AutomationRun struct {
 	ID              uuid.UUID          `json:"id"`
 	CompanyID       uuid.UUID          `json:"company_id"`

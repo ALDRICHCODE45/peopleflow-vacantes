@@ -1,7 +1,7 @@
 // Package checklist owns the internal vacancy checklist grammar and the
 // recruiter mark input without IO. Contract: docs/contracts/vacancy-checklist-v1.md.
-// The backend stores and validates criteria and marks; evaluating criteria
-// against candidates belongs to the frontend in v1.
+// The page evaluates the criteria to show them; Evaluate says the same here, for what a
+// vacancy does by itself (automations-v1).
 package checklist
 
 import (

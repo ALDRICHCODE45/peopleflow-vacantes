@@ -153,7 +153,7 @@ func (e *Effects) act(ctx context.Context, v app.Vacancy, vacancy, participation
 	if reason != "" {
 		return app.Skipped, reason, nil
 	}
-	met, err := e.met(ctx, v.Tx(), vacancy, participation, trigger)
+	met, err := e.met(ctx, v, vacancy, person, trigger)
 	if err != nil {
 		return "", "", err
 	}
@@ -170,12 +170,15 @@ func (e *Effects) act(ctx context.Context, v app.Vacancy, vacancy, participation
 }
 
 // met is whether what the rule waits for is still so.
-func (e *Effects) met(ctx context.Context, tx pgx.Tx, vacancy, participation uuid.UUID, trigger string) (bool, error) {
+func (e *Effects) met(ctx context.Context, v app.Vacancy, vacancy uuid.UUID, person *app.Person, trigger string) (bool, error) {
+	tx, participation := v.Tx(), person.ID
 	var met bool
 	var err error
 	switch trigger {
 	case app.AnswersWanted:
 		return e.answered(ctx, tx, vacancy, participation)
+	case app.ChecklistDone:
+		return v.ChecklistDone(ctx, person)
 	case app.TestFinished:
 		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM psychometric_invitations WHERE participation_id=$1 AND finished_at IS NOT NULL)`, participation).Scan(&met)
 	case app.InterviewDone:

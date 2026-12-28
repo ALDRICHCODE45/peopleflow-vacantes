@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/checklist"
@@ -107,6 +108,11 @@ func (s *Store) PutChecklistMark(ctx context.Context, companyID, actorID, id, pi
 	if err := s.auditChecklistMark(ctx, tx, companyID, actorID, id, pid, cid, previous, found, &input); err != nil {
 		return checklist.Mark{}, err
 	}
+	if s.marked != nil && input.Verdict == checklist.VerdictMet {
+		if err := s.marked(ctx, tx, pid); err != nil {
+			return checklist.Mark{}, err
+		}
+	}
 	result, _, err := readChecklistMark(ctx, tx, pid, cid)
 	if err != nil {
 		return checklist.Mark{}, err
@@ -182,4 +188,22 @@ func (s *Store) auditChecklistMark(ctx context.Context, tx pgx.Tx, companyID, ac
 		return fmt.Errorf("co-write checklist mark audit: %w", err)
 	}
 	return nil
+}
+
+// ChecklistDone is whether somebody meets everything required, while the column where they are reviews the checklist.
+func ChecklistDone(ctx context.Context, tx pgx.Tx, vacancy, participation uuid.UUID, stage string, person checklist.Person) (bool, error) {
+	c, _, err := readChecklist(ctx, tx, vacancy)
+	if err != nil || !slices.Contains(c.ReminderStageIDs, stage) {
+		return false, err
+	}
+	rows, err := tx.Query(ctx, `SELECT criterion_id::text,verdict FROM participation_checklist_marks WHERE participation_id=$1`, participation)
+	if err != nil {
+		return false, fmt.Errorf("read marks: %w", err)
+	}
+	marks := map[string]string{}
+	var criterion, verdict string
+	if _, err := pgx.ForEachRow(rows, []any{&criterion, &verdict}, func() error { marks[criterion] = verdict; return nil }); err != nil {
+		return false, fmt.Errorf("read marks: %w", err)
+	}
+	return c.Done(person, marks)
 }

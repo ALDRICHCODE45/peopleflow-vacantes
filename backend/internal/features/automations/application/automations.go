@@ -74,6 +74,8 @@ type Vacancy interface {
 	Stages() []Stage
 	Lock(ctx context.Context, participation uuid.UUID) (*Person, error)
 	Move(ctx context.Context, person *Person, stage string) error
+	// ChecklistDone is whether somebody locked meets everything required, in a column that reviews the checklist.
+	ChecklistDone(ctx context.Context, person *Person) (bool, error)
 }
 
 type Board interface {

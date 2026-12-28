@@ -59,6 +59,7 @@ func (w *templatesWorld) automated(t *testing.T, name string) string {
 	one := columns[1].(map[string]any)
 	one["checklist"], one["advance"] = true, map[string]any{"when": "checklist_done", "mode": "auto"}
 	columns[2].(map[string]any)["notice"] = map[string]any{"to": "responsible", "text": "Revisa su perfil"}
+	d["checklist"] = []any{map[string]any{"id": uuid.NewString(), "label": "Referencias", "importance": "required", "kind": "manual", "params": map[string]any{}}}
 	raw, err := json.Marshal(d)
 	if err != nil {
 		t.Fatal(err)
