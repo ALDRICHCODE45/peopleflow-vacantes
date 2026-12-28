@@ -83,7 +83,7 @@ A replacement copies the settings of its source with the map of columns it alrea
 
 ## 5. What the settings of a vacancy do
 
-- **Time per column**: `businessdays` counts as always; the limit is the one of the column, or 7. It moves the board («Lleva N días sin moverse»), the inbox («Detenidos»), and the metrics and the dashboard that count stalled candidates. `stalled_threshold_business_days` stays as the general limit.
+- **Time per column**: `businessdays` counts as always; the limit is the one of the column, or 7. Reaching it is already too long, as with the 7. It moves the board («Lleva N días sin moverse»), the inbox («Detenidos»), and the metrics and the dashboard that count stalled candidates. `stalled_threshold_business_days` stays as the general limit.
 - **Client**: starting values of the send dialog. **Interview**: starting values of the form. Neither is a permission nor a limit.
 - **Purpose**: for the automations of delivery 5. It draws the client's zone in the map and decides nothing today.
 

@@ -127,7 +127,7 @@ The lists live under `dashboard/lists/…` because `dashboard/vacancies` is the 
 - `overdue`: delivery configured, not fulfilled, `commitment_date` < today; most business days first, ties by title.
 - `due_this_week` (DD6): delivery configured, not fulfilled, `commitment_date` between today and **Sunday of the
   current Monday–Sunday week** in Mexico City time; soonest first. On Sunday it covers only Sunday.
-- `stalled`: metrics DV1 (≥ 7 business days in the current stage, never placement), most days first.
+- `stalled`: metrics DV1 (≥ 7 business days in the current stage, or the limit of its column (process-templates-v1 §5); never placement), most days first.
 - `top` holds up to 5 rows; `responsible` is the open responsible function (person or null).
 - Opens: `dashboard/lists/deliveries?state=overdue` / `state=due_this_week`; `dashboard/lists/candidates?stalled=true`.
 

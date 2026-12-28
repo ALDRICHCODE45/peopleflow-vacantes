@@ -27,7 +27,7 @@ func ptr[T any](value T) *T { return &value }
 var client = &Client{ID: uuid.New(), Kind: "client", Name: "Cerro Alto"}
 
 func person(name string, entered time.Time) Person {
-	return Person{Participation: uuid.New(), Name: name, Vacancy: Vacancy{ID: uuid.MustParse("99999999-9999-4999-8999-999999999999")}, Client: client, Stage: Stage{ID: "review", Name: "Revisión"}, EnteredStage: entered, Mine: true}
+	return Person{Participation: uuid.New(), Name: name, Vacancy: Vacancy{ID: uuid.MustParse("99999999-9999-4999-8999-999999999999")}, Client: client, Stage: Stage{ID: "review", Name: "Revisión", Limit: 7}, EnteredStage: entered, Mine: true}
 }
 
 // sent is a submission nobody has opened, sent an hour ago.
@@ -98,6 +98,11 @@ func TestStalled(t *testing.T) {
 	if got := summary(world(nil, six, hired, theirs)); got != "" {
 		t.Errorf("nobody is stalled: %q", got)
 	}
+	six.Stage.Limit = 6
+	if got := summary(world(nil, six)); got != "todo: stalled" {
+		t.Errorf("past the limit of its own column: %q", got)
+	}
+	six.Stage.Limit = 7
 	items := world(nil, six, seven, person("Doce", ago(16*day))).Items()[ViewTodo]
 	if len(items) != 1 || items[0].CandidatesTotal != 2 || items[0].Candidates[0].FullName != "Doce" || items[0].Candidates[1].BusinessDaysInStage != 7 || !items[0].Late || !items[0].At.Equal(ago(16*day)) {
 		t.Fatalf("%+v", items)
@@ -412,6 +417,10 @@ func TestInterviews_AndWhatFollows(t *testing.T) {
 	long := func(m *Meeting) { took(m); m.StartsAt, m.OutcomeAt = ago(16*day), ptr(ago(15*day)) }
 	if got := summary(with(long)); got != "todo: stalled" {
 		t.Errorf("nobody moved them since: %q", got)
+	}
+	soon := func(m *Meeting) { took(m); m.StartsAt, m.OutcomeAt = ago(16*day), ptr(ago(4*day)) }
+	if got := summary(with(soon)); got != "" {
+		t.Errorf("they still have days to decide: %q", got)
 	}
 	with(took)
 	w.Idle = nil

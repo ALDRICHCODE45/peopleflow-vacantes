@@ -358,7 +358,7 @@ Every route except the v1 per-vacancy detail reads computes from a shared snapsh
   custom stage folds into `custom`); in the exit stage it is not counted; in any other
   stage (retired or unknown) it is `retired`. Days in stage are business days from the
   entry to `as_of` (the fulfillment calendar, `(entry, as_of]`); the median is null at 0
-  candidates. Stalled = days ≥ 7 (`StalledThreshold`, DV1), never in `placement`. Top
+  candidates. Stalled = days ≥ 7 (`StalledThreshold`, DV1) or the limit of the column (`businessdays.Limits`), never in `placement`. Top
   vacancies: up to 5 open vacancies by active participations outside `new`, `placement`
   and the exit stage (retired included; DD2 «en proceso», shared with the company
   dashboard), ties by title (case-insensitive) then id; a vacancy with 0 is not listed. `responsible` is the open responsible function, null without one.

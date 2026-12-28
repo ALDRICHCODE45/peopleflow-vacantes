@@ -6,8 +6,10 @@ import { guest, interview, waiting } from "../testing";
 
 const api = vi.hoisted(() => ({ loadCalendarAction: vi.fn(), findPeopleAction: vi.fn(), scheduleAction: vi.fn(), changeAction: vi.fn(), cancelAction: vi.fn(), recordAction: vi.fn(), takeBackAction: vi.fn(), nudgeAction: vi.fn() }));
 const contacts = vi.hoisted(() => vi.fn());
+const settingsAction = vi.hoisted(() => ({ loadVacancySettingsAction: vi.fn() }));
 vi.mock("../actions", () => api);
 vi.mock("@/features/clients/actions", () => ({ loadContactsAction: contacts }));
+vi.mock("@/features/process-templates/actions", () => settingsAction);
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
   const listeners = new Set<() => void>();
@@ -27,6 +29,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-01-05T17:00:00Z"), toFake: ["Date"] });
   Object.values(api).forEach(action => action.mockReset());
   contacts.mockReset().mockResolvedValue(ok([LAURA]));
+  settingsAction.loadVacancySettingsAction.mockResolvedValue(ok({ template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 45, mode: "video", message: null } }, can_change: true }));
   api.findPeopleAction.mockResolvedValue(ok({ items: [] }));
   window.history.replaceState(null, "", "/empresa/calendario");
   screenIs("computer");
@@ -257,6 +260,50 @@ describe("putting a time", () => {
     expect(await screen.findByText("¿Descartar lo que elegiste?")).toBeInTheDocument();
     press("Seguir editando");
     expect(screen.getByRole("button", { name: "12:00" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("fills untouched fields when vacancy settings arrive", async () => {
+    settingsAction.loadVacancySettingsAction.mockResolvedValue(ok({ template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 90, mode: "in_person", message: "Pregunta por Laura" } }, can_change: true }));
+    await pickAna();
+    expect(await screen.findByRole("button", { name: "1 h 30 min" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "En persona" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("textbox", { name: /Algo que deban saber/ })).toHaveValue("Pregunta por Laura");
+  });
+
+  it("keeps a touched field when settings arrive", async () => {
+    let resolve!: (v: unknown) => void;
+    settingsAction.loadVacancySettingsAction.mockReturnValue(new Promise(r => { resolve = r; }));
+    await pickAna();
+    press("1 hora");
+    resolve(ok({ template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 90, mode: "in_person", message: "Algo" } }, can_change: true }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "En persona" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByRole("button", { name: "1 hora" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("does not show unsaved-changes after settings arrive", async () => {
+    settingsAction.loadVacancySettingsAction.mockResolvedValue(ok({ template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 90, mode: "in_person", message: "Algo" } }, can_change: true }));
+    await pickAna();
+    await waitFor(() => expect(screen.getByRole("button", { name: "1 h 30 min" })).toHaveAttribute("aria-pressed", "true"));
+    press("Cerrar");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("does not ask for settings when changing an interview", async () => {
+    settingsAction.loadVacancySettingsAction.mockClear();
+    await open([interview()]);
+    press(/Paola Garza Ruiz, jueves/);
+    press("Cambiar el lugar, la duración o quién entra");
+    expect(settingsAction.loadVacancySettingsAction).not.toHaveBeenCalled();
+  });
+
+  it("shows a quiet failure line and retries settings", async () => {
+    settingsAction.loadVacancySettingsAction.mockResolvedValueOnce({ ok: false, code: "uncertain", reference: {} });
+    await pickAna();
+    expect(await screen.findByText(/No pudimos leer cómo empiezan las entrevistas/)).toBeInTheDocument();
+    settingsAction.loadVacancySettingsAction.mockResolvedValueOnce(ok({ template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 90, mode: "video", message: null } }, can_change: true }));
+    press("Reintentar");
+    await waitFor(() => expect(screen.getByRole("button", { name: "1 h 30 min" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.queryByText(/No pudimos cargar/)).toBeNull();
   });
 
   it("finds anybody active, and only the last search counts", async () => {

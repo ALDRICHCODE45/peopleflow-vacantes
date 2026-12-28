@@ -190,7 +190,7 @@ with `recruiter_id`, the vacancies where that user has an open tramo.
 - **Days in stage:** business days from the current-stage entry to `as_of`. The entry is the latest
   `participation_stage_history` row of kind `intake | move | recovery` into the participation's current `stage_id`;
   `substate` and `not_applicable` rows never reset it.
-- **Stalled:** days in stage ≥ the threshold (DV1: 7 business days, same for every stage), never in `placement`.
+- **Stalled:** days in stage ≥ the threshold (DV1: 7 business days, or the limit that its column says since process-templates-v1 §5), never in `placement`.
 - **Top vacancies:** the 5 open vacancies with most participations «en proceso» (DD2 of
   `company-dashboard-v2.md`: active, not discarded, in any stage except `new` and `placement`); ties by title.
 - Opens: stage → `candidates?stage_kind=K` (`&stalled=true` for stalled); top vacancy `in_process` →

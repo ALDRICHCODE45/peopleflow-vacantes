@@ -30,8 +30,8 @@ function help(threshold: number | undefined) {
   const items: [string, string][] = [
     ["Foto de hoy", "Foto de hoy; no depende del periodo. Cuenta a los candidatos activos de las vacantes abiertas (publicadas, sin cerrar), por el tipo de su etapa actual. Las columnas propias de cada vacante se suman juntas; los descartados no cuentan."],
     ["Mediana en etapa", "Mediana de días hábiles desde que la persona entró a su etapa actual."],
-    ["Detenidos", threshold === undefined ? "Personas que llevan el umbral de días hábiles o más en la misma etapa. Placement no cuenta."
-      : `Detenido = ${plural(threshold, "día hábil", "días hábiles")} o más en la etapa. Placement no cuenta.`],
+    ["Detenidos", threshold === undefined ? "Personas que llevan más tiempo del debido en la misma etapa. Placement no cuenta."
+      : `Detenido = ${plural(threshold, "día hábil", "días hábiles")} o más en la etapa, o el tiempo máximo que diga su columna. Placement no cuenta.`],
     ["Vacantes con más candidatos", "Las vacantes abiertas con más candidatos en proceso: activos fuera de Nuevos y Placement."],
   ];
   return <dl className="flex flex-col gap-3">

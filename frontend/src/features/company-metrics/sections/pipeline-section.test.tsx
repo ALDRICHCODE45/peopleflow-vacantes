@@ -43,7 +43,7 @@ describe("Pipeline por etapa (artboard 07)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cómo se calcula: Pipeline por etapa" }));
     const help = screen.getByRole("dialog");
     expect(help).toHaveTextContent("Foto de hoy; no depende del periodo");
-    expect(help).toHaveTextContent("Detenido = 7 días hábiles o más en la etapa");
+    expect(help).toHaveTextContent("Detenido = 7 días hábiles o más en la etapa, o el tiempo máximo que diga su columna");
     expect(help).toHaveTextContent("fuera de Nuevos y Placement");
   });
 

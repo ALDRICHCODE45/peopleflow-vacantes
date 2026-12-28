@@ -257,16 +257,22 @@ func (s *Store) setStay(ctx context.Context, tx pgx.Tx, p app.Pipeline, items ..
 			ids = append(ids, item.ID)
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT p.id,COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at) FROM process_participations p WHERE p.id=ANY($1)`, ids)
+	rows, err := tx.Query(ctx, `SELECT p.id,COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at),
+ (SELECT s.settings->'columns' FROM job_draft_process_settings s WHERE s.draft_id=p.process_id) FROM process_participations p WHERE p.id=ANY($1)`, ids)
 	if err != nil {
 		return err
 	}
 	var id uuid.UUID
 	var entered time.Time
+	var columns []byte
 	now := time.Now()
-	_, err = pgx.ForEachRow(rows, []any{&id, &entered}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &entered, &columns}, func() error {
+		limits, err := businessdays.ReadLimits(columns)
+		if err != nil {
+			return err
+		}
 		item := active[id]
-		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(entered, now, item.StageID == placement(p))
+		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(entered, now, item.StageID == placement(p), limits.Of(item.StageID))
 		return nil
 	})
 	return err

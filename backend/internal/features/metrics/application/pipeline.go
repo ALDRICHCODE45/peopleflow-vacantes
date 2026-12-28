@@ -45,6 +45,8 @@ type Pipeline struct {
 	Exit     uuid.UUID
 	ExitName string
 	Retired  []PipelineStage
+	// Limits are those of its columns (process-templates-v1 §5).
+	Limits businessdays.Limits
 }
 
 // PipelineData is the pipeline snapshot: every open vacancy (published, not
@@ -95,6 +97,11 @@ func StageEntry(events []StageEvent) (entry time.Time, ok bool) {
 		}
 	}
 	return entry, ok
+}
+
+// stalled says whether somebody has been too long in a stage: past the limit of the stage, or the general one.
+func (p Pipeline) stalled(stage uuid.UUID, kind string, days int) bool {
+	return kind != "placement" && days >= p.Limits.Of(stage.String())
 }
 
 // stageOf resolves a stage id in the vacancy's configuration: its kind and
@@ -184,7 +191,7 @@ func (s *Service) pipelineView(ctx context.Context, company uuid.UUID, q Query) 
 				continue
 			}
 			days := s.calendar.BetweenInstants(p.EnteredAt, snap.AsOf)
-			r := staged{vac: v, p: p, kind: kind, name: name, days: days, stalled: kind != "placement" && days >= StalledThreshold}
+			r := staged{vac: v, p: p, kind: kind, name: name, days: days, stalled: v.Pipeline.stalled(p.StageID, kind, days)}
 			out.every = append(out.every, r)
 			if v.selectedBy(q.ProcessKind) {
 				out.rows = append(out.rows, r)

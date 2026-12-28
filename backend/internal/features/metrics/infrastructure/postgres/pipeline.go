@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/metrics/application"
@@ -55,7 +56,7 @@ func (s *Store) LoadPipeline(ctx context.Context, company uuid.UUID) (*app.Pipel
 
 func (s *Store) loadOpenVacancies(ctx context.Context, q querier, company uuid.UUID) (map[uuid.UUID]*app.OpenVacancy, []uuid.UUID, error) {
 	rows, err := q.Query(ctx, `SELECT d.id, COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),
- d.requester_kind, d.requester_id, rq.name, pc.configuration,
+ d.requester_kind, d.requester_id, rq.name, pc.configuration, (SELECT s.settings->'columns' FROM job_draft_process_settings s WHERE s.draft_id=d.id),
  (SELECT a.user_id FROM vacancy_assignment_functions fn JOIN vacancy_assignments a ON a.id=fn.assignment_id
   WHERE fn.draft_id=d.id AND fn.ended_at IS NULL AND fn.function='responsible'),
  vr.process_id IS NOT NULL, COALESCE(vr.root_process_id, d.id), vr.sequence
@@ -75,10 +76,10 @@ func (s *Store) loadOpenVacancies(ctx context.Context, q querier, company uuid.U
 		v := &app.OpenVacancy{Participations: []app.Participation{}}
 		var kind, rqName *string
 		var rqID *uuid.UUID
-		var config []byte
+		var config, columns []byte
 		var replacement bool
 		var sequence *int32
-		if err := rows.Scan(&v.ID, &v.Title, &kind, &rqID, &rqName, &config, &v.Responsible, &replacement, &v.RootID, &sequence); err != nil {
+		if err := rows.Scan(&v.ID, &v.Title, &kind, &rqID, &rqName, &config, &columns, &v.Responsible, &replacement, &v.RootID, &sequence); err != nil {
 			return nil, nil, err
 		}
 		v.Kind, v.Sequence = app.KindOriginal, intPtr(sequence)
@@ -88,7 +89,7 @@ func (s *Store) loadOpenVacancies(ctx context.Context, q querier, company uuid.U
 		if kind != nil {
 			v.Requester = &app.Requester{Kind: *kind, ID: rqID, Name: rqName}
 		}
-		if v.Pipeline, err = s.pipeline(v.ID, config); err != nil {
+		if v.Pipeline, err = s.pipelineWithLimits(v.ID, config, columns); err != nil {
 			return nil, nil, fmt.Errorf("metrics pipeline of %s: %w", v.ID, err)
 		}
 		out[v.ID] = v
@@ -149,4 +150,12 @@ func loadParticipations(ctx context.Context, q querier, company uuid.UUID, ids [
 		byID[draft].Participations = append(byID[draft].Participations, p)
 	}
 	return rows.Err()
+}
+
+func (s *Store) pipelineWithLimits(draft uuid.UUID, config, columns []byte) (app.Pipeline, error) {
+	pipeline, err := s.pipeline(draft, config)
+	if err == nil {
+		pipeline.Limits, err = businessdays.ReadLimits(columns)
+	}
+	return pipeline, err
 }

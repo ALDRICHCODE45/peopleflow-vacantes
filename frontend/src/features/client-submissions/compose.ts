@@ -5,6 +5,7 @@ import { formatUnits, monthlyAmount, type SalaryCurrency } from "@/lib/expected-
 import { allowedMoveTargets } from "@/features/pipeline-movement/helpers";
 import { evaluateCriterion } from "@/features/vacancy-checklist/evaluate";
 import type { Criterion, Mark } from "@/features/vacancy-checklist/model";
+import type { ClientSettings } from "@/features/process-templates/model";
 import type { Contact, Known, Overview, SendBody, Submission } from "./model";
 
 /** What the recruiter decides in the dialog. Everything else is read from the board or from the server. */
@@ -27,9 +28,24 @@ export type Draft = {
   consent: boolean;
 };
 
-export const newDraft = (batchId: string): Draft => ({
-  batchId, contacts: [], message: null, notes: {}, starts: {}, salaries: {}, share: { checklist: true, notes: false, cv: true, salary: false, contact: false }, due: "week", customDate: null, autoAdvance: true, target: null, consent: false,
-});
+/** A weekend is not a day to ask for an answer. */
+function skipWeekend(day: Date): void {
+  while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() + 1);
+}
+
+/** A send starts as its vacancy says. The notes, the salary and the contact are a decision of each send, never a starting value. */
+export function newDraft(batchId: string, client: ClientSettings, now = new Date()): Draft {
+  const day = new Date(now);
+  day.setDate(day.getDate() + client.days);
+  skipWeekend(day);
+  const due = client.days === 7 ? "week" : client.days === 2 ? "soon" : "custom";
+  return {
+    batchId, contacts: [], message: client.message, notes: {}, starts: {}, salaries: {},
+    share: { checklist: client.requirements, notes: false, cv: client.cv, salary: false, contact: false },
+    due, customDate: due === "custom" ? [day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0")].join("-") : null,
+    autoAdvance: client.auto_advance, target: null, consent: false,
+  };
+}
 
 export function suggestedMessage(contacts: Contact[], items: Participation[], title: string): string {
   const who = contacts.length > 0 && contacts.length <= 3 ? `${listNames(contacts.map(contact => givenName(contact.full_name)))}, ` : "";
@@ -49,8 +65,7 @@ export function dueDate(due: Draft["due"], now = new Date(), customDate: string 
   }
   const day = new Date(now);
   day.setDate(day.getDate() + (due === "soon" ? 2 : 7));
-  // A weekend is not a day to ask for an answer.
-  while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() + 1);
+  skipWeekend(day);
   day.setHours(23, 59, 0, 0);
   return day;
 }

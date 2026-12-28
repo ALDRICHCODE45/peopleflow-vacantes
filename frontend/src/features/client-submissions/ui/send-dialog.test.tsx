@@ -7,6 +7,7 @@ import { boardFixture } from "@/features/pipeline-movement/board-fixture";
 import type { Contact, SendBody } from "../model";
 
 const actions = vi.hoisted(() => ({ loadContactsAction: vi.fn(), loadPreviewAction: vi.fn(), createContactAction: vi.fn(), editContactAction: vi.fn(), sendBatchAction: vi.fn() }));
+const settingsAction = vi.hoisted(() => ({ loadVacancySettingsAction: vi.fn() }));
 // Base UI's popup loops on focus in jsdom (see `date-picker-field.test.tsx`): opening, closing and focus are seen in a browser.
 vi.mock("@/components/ui/popover", () => ({
   Popover: ({ open, children }: { open: boolean; children: React.ReactNode }) => open ? <>{children}</> : null,
@@ -14,6 +15,7 @@ vi.mock("@/components/ui/popover", () => ({
 }));
 vi.mock("../actions", () => actions);
 vi.mock("@/features/clients/actions", () => actions);
+vi.mock("@/features/process-templates/actions", () => settingsAction);
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: notify }));
 
@@ -33,6 +35,7 @@ beforeEach(() => {
   actions.loadContactsAction.mockResolvedValue({ ok: true, data: [laura] });
   actions.loadPreviewAction.mockResolvedValue({ ok: true, data: [] });
   actions.sendBatchAction.mockResolvedValue({ ok: true, data: { batch_id: "b", submissions: [] } });
+  settingsAction.loadVacancySettingsAction.mockResolvedValue({ ok: true, data: { template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 45, mode: "video", message: null } }, can_change: true } });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -227,5 +230,40 @@ describe("sending to the client", () => {
     await waitFor(() => expect(onSent).toHaveBeenCalled());
     expect(new Date(bodies()[0].due_at as string).toDateString()).toBe(day(1).toDateString());
     expect(bodies()[0]).not.toHaveProperty("auto_advance");
+  });
+
+  it("waits for the vacancy settings before showing the form", async () => {
+    let resolve!: (v: unknown) => void;
+    settingsAction.loadVacancySettingsAction.mockReturnValue(new Promise(r => { resolve = r; }));
+    show();
+    expect(screen.queryByRole("textbox", { name: "Tu mensaje" })).toBeNull();
+    resolve({ ok: true, data: { template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 45, mode: "video", message: null } }, can_change: true } });
+    expect(await screen.findByRole("textbox", { name: "Tu mensaje" })).toBeInTheDocument();
+  });
+
+  it("says that the day of the template can be another", async () => {
+    settingsAction.loadVacancySettingsAction.mockResolvedValue({ ok: true, data: { template: null, can_change: false, settings: { schema_version: 1, columns: {}, interview: { minutes: 45, mode: "video", message: null }, client: { cv: true, requirements: true, days: 3, auto_advance: true, message: null } } } });
+    show();
+    await userEvent.setup().click(await screen.findByRole("button", { name: /, elegir otra fecha$/, pressed: true }));
+    expect(await screen.findByRole("dialog", { name: "Elegir fecha" })).toBeInTheDocument();
+  });
+
+  it("shows an error with Reintentar when settings fail, and retries", async () => {
+    const user = userEvent.setup();
+    settingsAction.loadVacancySettingsAction.mockResolvedValueOnce({ ok: false, code: "uncertain", reference: {} });
+    show();
+    expect(await screen.findByText(/No pudimos preparar el envío/)).toBeInTheDocument();
+    const retry = screen.getByRole("button", { name: "Reintentar" });
+    settingsAction.loadVacancySettingsAction.mockResolvedValueOnce({ ok: true, data: { template: null, settings: { schema_version: 1, columns: {}, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 45, mode: "video", message: null } }, can_change: true } });
+    await user.click(retry);
+    expect(await screen.findByRole("textbox", { name: "Tu mensaje" })).toBeInTheDocument();
+  });
+
+  it("uses the settings for the initial draft", async () => {
+    settingsAction.loadVacancySettingsAction.mockResolvedValue({ ok: true, data: { template: null, settings: { schema_version: 1, columns: {}, client: { cv: false, requirements: false, days: 3, auto_advance: false, message: "Hola cliente" }, interview: { minutes: 45, mode: "video", message: null } }, can_change: true } });
+    show();
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    expect(screen.getByRole("switch", { name: /CV/ })).not.toBeChecked();
+    expect(screen.getByRole("textbox", { name: "Tu mensaje" })).toHaveValue("Hola cliente");
   });
 });

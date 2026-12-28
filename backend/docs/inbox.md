@@ -24,7 +24,7 @@ outlives its date (60 days) and is not deleted when it is brought back.
 
 ## Days in the stage
 
-`internal/shared/businessdays` has the count and the threshold (7, DV1). Metrics, the board (`stalled`, `business_days_in_stage`) and the inbox
+`internal/shared/businessdays` has the count, the threshold (7, DV1) and the limits that the columns of a vacancy say (`Limits`, read from `job_draft_process_settings`). Metrics, the board (`stalled`, `business_days_in_stage`) and the inbox
 use it, and all three count from the entry into the current stage. A change of substate does not start the count again, although it changes
 `moved_at`.
 

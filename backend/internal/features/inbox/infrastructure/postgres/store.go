@@ -110,6 +110,7 @@ type vacancy struct {
 	finished *time.Time
 	client   *app.Client
 	stages   map[string]app.Stage
+	limits   businessdays.Limits
 }
 
 // world reads everything in one snapshot, so that nobody is in two places at once.
@@ -196,7 +197,7 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 	if err != nil {
 		return fmt.Errorf("read inbox role: %w", err)
 	}
-	rows, err := r.tx.Query(ctx, `SELECT d.id,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),rq.id,rq.kind,rq.name,pc.configuration,CASE WHEN vp.process_status='finished' THEN COALESCE(vp.process_finished_at,vp.closed_at,vp.published_at) END
+	rows, err := r.tx.Query(ctx, `SELECT d.id,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),rq.id,rq.kind,rq.name,pc.configuration,(SELECT s.settings->'columns' FROM job_draft_process_settings s WHERE s.draft_id=d.id),CASE WHEN vp.process_status='finished' THEN COALESCE(vp.process_finished_at,vp.closed_at,vp.published_at) END
  FROM job_drafts d JOIN vacancy_processes vp ON vp.id=d.id
  LEFT JOIN job_draft_requesters rq ON rq.id=d.requester_id AND rq.company_id=d.company_id
  LEFT JOIN job_draft_pipeline_configs pc ON pc.draft_id=d.id
@@ -210,8 +211,8 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 		v := &vacancy{}
 		var client *uuid.UUID
 		var kind, name *string
-		var config []byte
-		if err := rows.Scan(&v.ID, &v.Title, &client, &kind, &name, &config, &v.finished); err != nil {
+		var config, columns []byte
+		if err := rows.Scan(&v.ID, &v.Title, &client, &kind, &name, &config, &columns, &v.finished); err != nil {
 			return fmt.Errorf("read inbox vacancies: %w", err)
 		}
 		if client != nil {
@@ -219,6 +220,9 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 		}
 		if v.stages, err = stagesFrom(v.ID, config); err != nil {
 			return fmt.Errorf("read stages of vacancy %s: %w", v.ID, err)
+		}
+		if v.limits, err = businessdays.ReadLimits(columns); err != nil {
+			return fmt.Errorf("read limits of vacancy %s: %w", v.ID, err)
 		}
 		r.byID[v.ID] = v
 		if v.finished == nil {
@@ -232,7 +236,7 @@ func (r *reader) place(p *app.Person, id uuid.UUID, stage string) {
 	v := r.byID[id]
 	p.Vacancy, p.Client = v.Vacancy, v.client
 	p.Stage = v.stages[stage]
-	p.Stage.ID = stage
+	p.Stage.ID, p.Stage.Limit = stage, v.limits.Of(stage)
 	p.EnteredStage = p.EnteredStage.UTC()
 }
 
@@ -282,13 +286,20 @@ func (r *reader) sent(ctx context.Context) ([]app.Sent, error) {
 }
 
 // idle reads the active candidates of the open vacancies this person follows, except who a client has or has just
-// answered. Seven business days never fit in a week.
+// answered. N business days are at least N dates, that take more than N-1 whole days: whoever arrived after that is not
+// read, counting with the shortest limit of these vacancies.
 func (r *reader) idle(ctx context.Context) ([]app.Person, error) {
+	shortest := businessdays.StalledThreshold
+	for _, id := range r.ids {
+		for _, days := range r.byID[id].limits {
+			shortest = min(shortest, days)
+		}
+	}
 	rows, err := r.tx.Query(ctx, `SELECT * FROM (SELECT p.id,p.process_id,`+nameSQL+`,p.stage_id,`+enteredSQL+` AS entered FROM process_participations p
  JOIN job_drafts d ON d.id=p.process_id JOIN vacancy_processes vp ON vp.id=d.id`+personSQL+`
  WHERE p.process_id=ANY($2) AND p.discarded_at IS NULL AND p.created_at<$5 AND vp.status<>'closed' AND `+followsSQL+`
  AND NOT EXISTS (SELECT 1 FROM client_submissions cs WHERE cs.participation_id=p.id AND cs.status<>'withdrawn' AND cs.outcome IS NULL)) idle WHERE entered<$5`,
-		r.company, r.ids, r.user, r.owner, r.now.AddDate(0, 0, -7))
+		r.company, r.ids, r.user, r.owner, r.now.AddDate(0, 0, 1-shortest))
 	if err != nil {
 		return nil, fmt.Errorf("read inbox candidates: %w", err)
 	}

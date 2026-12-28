@@ -88,7 +88,8 @@ func (s *Store) LoadHistory(ctx context.Context, company uuid.UUID, since time.T
 // loadHistoryState reads the publication state now and the pipeline
 // configuration (defaults without a stored one).
 func (s *Store) loadHistoryState(ctx context.Context, q querier, company uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*app.HistoryVacancy) error {
-	rows, err := q.Query(ctx, `SELECT vp.id, vp.status, vp.process_status='finished', pc.configuration
+	rows, err := q.Query(ctx, `SELECT vp.id, vp.status, vp.process_status='finished', pc.configuration,
+ (SELECT s.settings->'columns' FROM job_draft_process_settings s WHERE s.draft_id=vp.id)
  FROM vacancy_processes vp LEFT JOIN job_draft_pipeline_configs pc ON pc.draft_id=vp.id
  WHERE vp.id=ANY($1) AND vp.company_id=$2`, ids, company)
 	if err != nil {
@@ -99,13 +100,13 @@ func (s *Store) loadHistoryState(ctx context.Context, q querier, company uuid.UU
 		var id uuid.UUID
 		var status string
 		var finished bool
-		var config []byte
-		if err := rows.Scan(&id, &status, &finished, &config); err != nil {
+		var config, columns []byte
+		if err := rows.Scan(&id, &status, &finished, &config, &columns); err != nil {
 			return err
 		}
 		v := byID[id]
 		v.Status, v.Finished = status, finished
-		if v.Pipeline, err = s.pipeline(id, config); err != nil {
+		if v.Pipeline, err = s.pipelineWithLimits(id, config, columns); err != nil {
 			return fmt.Errorf("metrics pipeline of %s: %w", id, err)
 		}
 	}
