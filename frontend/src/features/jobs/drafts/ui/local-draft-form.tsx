@@ -434,7 +434,7 @@ export function LocalDraftForm({
     taken?.questions ?? toDraftScreeningV2State(initialScreeningQuestionsV2 ?? []),
   );
   /** The template it starts with, and its questions as they entered: they leave with it unless somebody touched them. */
-  const startsWith = React.useRef<{ id?: string; questions: DraftScreeningV2State }>({ questions: [] });
+  const startsWith = React.useRef<DraftHandover["starts"]>(taken?.starts ?? { questions: [] });
   const [templateGone, setTemplateGone] = React.useState(0);
   const leaveGuard = React.useRef<DraftLeaveGuardHandle>(null);
   const draftSave = useDraftSave(initialIdentity, leaveGuard, taken?.save);
@@ -472,7 +472,7 @@ export function LocalDraftForm({
   >(null);
   const [step, setStep] = React.useState(taken?.step ?? 0);
   const leaving = React.useRef<DraftHandover | null>(null);
-  React.useLayoutEffect(() => { leaving.current = { base: baseModel, state, questions: v2Questions, step, save: draftSave.handover, focus: null }; });
+  React.useLayoutEffect(() => { leaving.current = { base: baseModel, state, questions: v2Questions, step, save: draftSave.handover, starts: startsWith.current, focus: null }; });
   React.useLayoutEffect(() => {
     if (taken?.focus) writeAgain(taken.focus);
     return () => {

@@ -16,7 +16,8 @@ import { draftPath } from "../reopen/handover";
 export type DraftIdentity = { draftId: string; etag: string };
 
 /** What the next editor needs to go on saving. The refs are the same ones: a save on its way still leaves its answer there. */
-export type DraftSaveHandover = { identity: React.RefObject<DraftIdentity | null>; inFlight: React.RefObject<boolean>; revision: React.RefObject<number>; result: DraftSaveResult | null; dirty: boolean };
+export type DraftSaveHandover = { identity: React.RefObject<DraftIdentity | null>; inFlight: React.RefObject<boolean>; revision: React.RefObject<number>; result: DraftSaveResult | null; dirty: boolean; /** Whom a save tells how it goes: the editor that is on the screen. */ tell: React.RefObject<Tell | null> };
+type Tell = { pending: (value: boolean) => void; result: (value: DraftSaveResult | null) => void; dirty: (value: boolean) => void };
 
 /** In-memory identity/key only: no autosave, automatic retries or browser credentials. */
 export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React.RefObject<DraftLeaveGuardHandle | null>, taken?: DraftSaveHandover) {
@@ -25,9 +26,12 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
   const createKey = React.useRef<string | null>(null);
   const ownInFlight = React.useRef(false), inFlight = taken?.inFlight ?? ownInFlight;
   const ownRevision = React.useRef(0), revision = taken?.revision ?? ownRevision;
-  const [pending, setPending] = React.useState(false);
+  const [pending, setPending] = React.useState(taken?.inFlight.current ?? false);
   const [result, setResult] = React.useState<DraftSaveResult | null>(taken?.result ?? null);
   const [dirty, setDirty] = React.useState(taken?.dirty ?? false);
+
+  const ownTell = React.useRef<Tell | null>(null), tell = taken?.tell ?? ownTell;
+  React.useLayoutEffect(() => { tell.current = { pending: setPending, result: setResult, dirty: setDirty }; }, [tell]);
 
   function edited() {
     revision.current += 1;
@@ -37,8 +41,8 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
   async function save(snapshot: LocalDraftV2Snapshot, template?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
-    setPending(true);
-    setResult(null);
+    tell.current?.pending(true);
+    tell.current?.result(null);
     const attemptedAt = new Date().toISOString();
     dismissActionResult("draft-save");
     const savingRevision = revision.current;
@@ -76,21 +80,21 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
         // on the saved URL. dirty may already be true, so rearm explicitly.
         const stillDirty = revision.current !== savingRevision;
         if (stillDirty) leaveGuard?.current?.protect();
-        setDirty(stillDirty);
+        tell.current?.dirty(stillDirty);
       }
-      setResult(response);
+      tell.current?.result(response);
       notifyDraftSaveResult(response, updated, attemptedAt);
       return revision.current === savingRevision ? response : undefined;
     } catch {
       // A rejected Server Action may have completed its write before disconnecting.
       const failure = { ok: false, reason: "no_response", reference: {} } as const;
-      setResult(failure);
+      tell.current?.result(failure);
       notifyDraftSaveResult(failure, identity.current !== null, attemptedAt);
     } finally {
       inFlight.current = false;
-      setPending(false);
+      tell.current?.pending(false);
     }
   }
 
-  return { save, edited, pending, result, dirty, saved: identity.current !== null, handover: { identity, inFlight, revision, result, dirty } };
+  return { save, edited, pending, result, dirty, saved: identity.current !== null, handover: { identity, inFlight, revision, result, dirty, tell } };
 }

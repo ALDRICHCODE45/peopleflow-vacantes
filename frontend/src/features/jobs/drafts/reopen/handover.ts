@@ -10,6 +10,8 @@ import type { DraftScreeningV2State } from "../ui/draft-screening-v2-state";
  */
 export type DraftHandover = {
   base: DraftModel; state: DraftFormState; questions: DraftScreeningV2State; step: number; save: DraftSaveHandover;
+  /** The template it started with, and its questions as they entered. */
+  starts: { id?: string; questions: DraftScreeningV2State };
   focus: { id: string; start: number | null; end: number | null } | null;
 };
 
