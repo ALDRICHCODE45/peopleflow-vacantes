@@ -32,10 +32,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the list", () => {
   it("shows each one with its path, who uses it and what stands out", async () => {
-    await show([directo, { ...visto, clients: [client(1, "Cerro Alto"), client(2, "Norte"), client(3, "Acme")] }, third]);
-    expect(within(card("Con visto bueno")).getAllByRole("listitem").map(step => step.textContent)).toEqual(["Nuevos", "Screening", "Screening OK", "Validación interna", "Visto bueno del cliente", "Entrevista con el cliente", "En proceso", "Placement"]);
-    expect(card("Con visto bueno")).toHaveTextContent("La usan Cerro Alto, Norte y 1 más");
-    expect(card("Con visto bueno")).toHaveTextContent("Tu cliente tiene 3 días para responder · 3 candidatos en 5 días hábiles");
+    await show([third, { ...visto, clients: [client(1, "Cerro Alto"), client(2, "Norte"), client(3, "Acme"), client(4, "Otro")] }, directo]);
+    expect(within(within(card("Con visto bueno")).getByRole("list", { name: "Su camino" })).getAllByRole("listitem").map(step => step.textContent)).toEqual(["Nuevos", "Screening", "Screening OK", "Validación interna", "Visto bueno del cliente", "Entrevista con el cliente", "En proceso", "Placement"]);
+    expect(card("Con visto bueno")).toHaveTextContent("La usan Cerro Alto Norte Acme y 1 más");
+    expect(within(within(card("Con visto bueno")).getByRole("list", { name: "Lo que incluye" })).getAllByRole("listitem").map(fact => fact.textContent)).toEqual(["Tu cliente tiene 3 días para responder", "3 candidatos en 5 días hábiles"]);
+    expect(card("Directo")).toHaveTextContent("Solo las columnas de siempre");
+    // The one of the whole agency is first.
+    expect(screen.getAllByRole("heading", { level: 2 }).map(name => name.textContent)).toEqual(["Directo", "Con visto bueno", "Volumen"]);
     expect(card("Directo")).toHaveTextContent("La usa toda la agencia");
     expect(card("Volumen")).toHaveTextContent("Todavía no la usa nadie");
     expect(screen.getByRole("link", { name: "Volumen" })).toHaveAttribute("href", `/empresa/plantillas/${third.id}`);
@@ -112,7 +115,7 @@ describe("what is done with one", () => {
     actions.assignTemplateUseAction.mockResolvedValue({ ok: true, data: null });
     await choose(user, "Con visto bueno", "Usarla en toda la agencia");
     expect(actions.assignTemplateUseAction).toHaveBeenLastCalledWith(null, visto.id);
-    await waitFor(() => expect(card("Con visto bueno")).toHaveTextContent("La usan toda la agencia y Cerro Alto"));
+    await waitFor(() => expect(card("Con visto bueno")).toHaveTextContent("La usan toda la agencia Cerro Alto"));
     expect(card("Directo")).toHaveTextContent("Todavía no la usa nadie");
     await choose(user, "Con visto bueno", "Dejar de usarla en toda la agencia");
     expect(actions.assignTemplateUseAction).toHaveBeenLastCalledWith(null, null);

@@ -83,7 +83,7 @@ function Form({ vacancy, title, client, busy, onClose }: Props & { busy: React.R
       <section className="flex flex-col gap-3"><h3 className="text-sm font-medium">Qué se guarda</h3>
         {failed ? <p role="alert" className="text-sm">No pudimos leer cómo está configurada. <Button type="button" variant="outline" className="ml-1 h-10" onClick={() => setAttempt(value => value + 1)}>Reintentar</Button></p>
           : !definition ? <div aria-busy="true"><span role="status" className="sr-only">Leyendo cómo está configurada</span><Skeleton aria-hidden="true" className="h-7 w-full" /></div>
-          : <><TemplateMiniPath small columns={definition.columns} /><p className="text-sm text-pretty text-muted-foreground">{whatText(definition)}</p></>}
+          : <><TemplateMiniPath columns={definition.columns} /><p className="text-sm text-pretty text-muted-foreground">{whatText(definition)}</p></>}
         <p className="text-sm text-pretty text-muted-foreground">No se guardan el puesto, el sueldo, el equipo ni los candidatos.</p></section>
       {client && <div className="flex min-h-12 items-center gap-3"><label htmlFor={`${field}-use`} className="min-w-0 flex-1 cursor-pointer"><span id={`${field}-use-label`} className="block text-[15px] font-medium">Usarla con {client.name}</span><span className="block text-sm text-muted-foreground">Sus vacantes nuevas empiezan así</span></label>
         <Switch id={`${field}-use`} aria-labelledby={`${field}-use-label`} checked={use} disabled={sending} onCheckedChange={setUse} /></div>}

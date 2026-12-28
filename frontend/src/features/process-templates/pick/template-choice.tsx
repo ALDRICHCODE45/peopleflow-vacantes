@@ -19,7 +19,7 @@ export function TemplateCard({ title, detail, template, children, onChange, labe
   return <section aria-labelledby={id} className={BOX}>
     <div className="flex items-start gap-3"><div className="min-w-0 flex-1" aria-live="polite"><h4 id={id} className="text-[15px] leading-snug font-semibold wrap-anywhere">{title}</h4><p className="text-sm text-pretty text-muted-foreground">{detail}</p></div>
       {onChange && <Button type="button" variant="outline" className="h-10 shrink-0 rounded-xl px-3.5" onClick={onChange}>{label}</Button>}</div>
-    {template && <><TemplateMiniPath small columns={template.definition.columns} /><p className="text-sm text-pretty text-muted-foreground">{whatText(template.definition)}</p></>}
+    {template && <><TemplateMiniPath columns={template.definition.columns} /><p className="text-sm text-pretty text-muted-foreground">{whatText(template.definition)}</p></>}
     {children}
   </section>;
 }
@@ -40,7 +40,7 @@ export function TemplateChooser({ open, title, description, templates, current, 
         {templates.map(template => { const chosen = template.id === current, tag = client && isOf(template, client.id) ? `La de ${client.name}` : template.company_default ? "La de tu empresa" : null;
           return <li key={template.id}><button type="button" aria-pressed={chosen} aria-label={`${template.name}${tag ? `. ${tag}` : ""}`} onClick={() => onChoose(template)} className={row(chosen)}>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold"><span className="wrap-anywhere">{template.name}</span>{chosen && <Check aria-hidden="true" className="size-4 text-primary-text" />}{tag && <span className="rounded-full bg-brand-selected px-2.5 py-0.5 text-xs text-brand-selected-foreground">{tag}</span>}</span>
-            <TemplateMiniPath small columns={template.definition.columns} />
+            <TemplateMiniPath columns={template.definition.columns} />
             <span className="text-sm text-pretty text-muted-foreground">{whatText(template.definition)}</span>
           </button></li>; })}
       </ul>

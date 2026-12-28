@@ -1,5 +1,6 @@
 import type { Failure } from "@/features/clients/model";
 import type { Definition, Template } from "../definition";
+import { PIECE_ICONS } from "../icons";
 import { days, many } from "../walk";
 
 const FAILURES: Readonly<Record<string, string>> = {
@@ -13,15 +14,23 @@ const FAILURES: Readonly<Record<string, string>> = {
 };
 export const failureText = (failure: Failure): string => FAILURES[failure.code] ?? "Algo salió mal. Vuelve a intentarlo.";
 
-/** What stands out of a template, besides its path. */
-export function whatText({ checklist, questions, columns, delivery, client }: Definition): string {
-  const said = [
-    checklist.length > 0 && many(checklist.length, "requisito en la checklist", "requisitos en la checklist"), questions.length > 0 && many(questions.length, "pregunta al postularse", "preguntas al postularse"),
-    columns.some(column => column.psychometric) && "Prueba psicométrica", columns.some(column => column.purpose === "client_approval") && `Tu cliente tiene ${days(client.days)} para responder`,
-    delivery && `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}`,
-  ].filter(Boolean);
-  return said.length ? said.join(" · ") : "Solo las columnas de siempre. Lo demás se decide en cada vacante";
+export type Fact = { piece: keyof typeof PIECE_ICONS; text: string };
+const NOTHING = "Solo las columnas de siempre. Lo demás se decide en cada vacante";
+
+/** What stands out of a template, besides its path, each thing with the drawing it has in the map. */
+export function factsOf({ checklist, questions, columns, delivery, client }: Definition): Fact[] {
+  const said: [Fact["piece"], string | false | null][] = [
+    ["checklist", checklist.length > 0 && many(checklist.length, "requisito en la checklist", "requisitos en la checklist")],
+    ["questions", questions.length > 0 && many(questions.length, "pregunta al postularse", "preguntas al postularse")],
+    ["psychometric", columns.some(column => column.psychometric) && "Prueba psicométrica"],
+    ["client", columns.some(column => column.purpose === "client_approval") && `Tu cliente tiene ${days(client.days)} para responder`],
+    ["delivered", delivery && `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}`],
+  ];
+  return said.flatMap(([piece, text]) => text ? [{ piece, text }] : []);
 }
+
+/** The same in one line, or what it means to have nothing. */
+export const whatText = (definition: Definition): string => factsOf(definition).map(fact => fact.text).join(" · ") || NOTHING;
 
 /** Who stays without it, and with which one they go on (process-templates-v1 T5). */
 export function archiveText(template: Template, templates: Template[], recommendedId: string | null): string {

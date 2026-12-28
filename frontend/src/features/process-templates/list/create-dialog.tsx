@@ -59,7 +59,7 @@ function Create({ templates, recommendedId, onOpenChange, onCreated, busy }: Pro
       <fieldset disabled={sending} className="flex flex-col gap-2.5"><legend className="mb-2.5 text-sm font-medium">Empezar de</legend>
         {templates.map(template => <label key={template.id} className="flex cursor-pointer flex-col gap-3 rounded-2xl p-3.5 ring-1 ring-border ring-inset hover:bg-muted/50 has-checked:bg-brand-selected has-checked:ring-2 has-checked:ring-brand-selected-edge has-focus-visible:pf-focus-outline">
           <span className="flex items-center gap-2.5 text-[15px] font-semibold"><input type="radio" name={`${field}-from`} checked={template.id === base?.id} onChange={() => setFrom(template.id)} aria-label={template.name} className="size-4.5 shrink-0 accent-primary outline-none" /><span className="min-w-0 wrap-anywhere">{template.name}</span></span>
-          <TemplateMiniPath small columns={template.definition.columns} />
+          <TemplateMiniPath columns={template.definition.columns} />
         </label>)}
       </fieldset>
     </div>
