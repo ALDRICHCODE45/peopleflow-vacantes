@@ -1,0 +1,22 @@
+# Automations
+
+What a vacancy does by itself when something happens to a person. The rules are in `docs/contracts/automations-v1.md`; this is where they live and what somebody would undo by mistake.
+
+| | |
+| --- | --- |
+| A rule in a template and in a vacancy, and when it applies | `internal/features/jobs/application/processtemplate/automation.go` (no IO) |
+| Turning one off in a vacancy | `draftstore/process_template_copy.go`, `AdjustAutomation` |
+| What it decides | `internal/features/automations/application` (no IO) |
+| Writing that something happened | `automations/infrastructure/postgres/store.go`, `Happened` |
+| Doing it | `automations/infrastructure/postgres/effects.go`, one per instance, every 5 s |
+| Accepting, leaving, undoing | `automations/infrastructure/postgres/store.go` |
+| Who tells `Happened` | `cmd/api/automations.go`: applying (`applied`), a test that finishes (`WhenFinished`), an interview that took place (`WhenTookPlace`) |
+| Table | migration 00091, `automation_runs` |
+
+- **`Happened` runs in the transaction of somebody else.** It is one conditional insert: without a rule that waits for it, it writes nothing, and it never makes that transaction fail for a repeated fact.
+- **A move sets off nothing.** Neither does arriving: that is why there is no counter of depth, nor any way to make a loop. Do not call `Happened` from a move.
+- **`automation_runs_once` is A3.** A run that moved or proposed stays there for ever, also undone or dismissed: it is what keeps the same rule from moving the person again. Only a `skipped` one lets it try again.
+- **`history_id` is how it knows that nothing else happened**: for a move, its own row; for a proposal, the last one there was. Any other event of the person makes undoing or accepting impossible.
+- **The client's yes is not here.** It is `client_batches.auto_advance`, in `submissions/infrastructure/postgres/effects.go`.
+- **The result of a test is never read**, only that it finished.
+- **The archguard refuses a file with «worker» in its name**: it is `effects.go`, as the one of the submissions.

@@ -39,6 +39,24 @@ type AuditEvent struct {
 	IpSource   pgtype.Text        `json:"ip_source"`
 }
 
+type AutomationRun struct {
+	ID              uuid.UUID          `json:"id"`
+	CompanyID       uuid.UUID          `json:"company_id"`
+	ProcessID       uuid.UUID          `json:"process_id"`
+	ParticipationID uuid.UUID          `json:"participation_id"`
+	StageID         uuid.UUID          `json:"stage_id"`
+	Trigger         string             `json:"trigger"`
+	DueAt           pgtype.Timestamptz `json:"due_at"`
+	Outcome         pgtype.Text        `json:"outcome"`
+	Reason          pgtype.Text        `json:"reason"`
+	HistoryID       pgtype.UUID        `json:"history_id"`
+	ActedAt         pgtype.Timestamptz `json:"acted_at"`
+	Answered        pgtype.Text        `json:"answered"`
+	AnsweredBy      pgtype.UUID        `json:"answered_by"`
+	AnsweredAt      pgtype.Timestamptz `json:"answered_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
 type CandidateCvLibrary struct {
 	ID          uuid.UUID          `json:"id"`
 	CandidateID uuid.UUID          `json:"candidate_id"`
