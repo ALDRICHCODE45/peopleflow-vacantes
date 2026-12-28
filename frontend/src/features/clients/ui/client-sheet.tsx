@@ -19,6 +19,7 @@ import { loadContactsAction, removeContactAction } from "../actions";
 import { KIND, type Client, type Contact } from "../model";
 import { reach } from "../reach";
 import { ContactPanel } from "./contact-form";
+import { ClientTemplate } from "@/features/process-templates/pick/client-template";
 
 /** Where the keyboard goes when the sheet closes: the row may have lost the button that opened it. */
 export const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-client="${CSS.escape(id)}"]`);
@@ -107,6 +108,7 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
                   : contacts.length === 0
                     ? <SectionEmpty className="my-auto" icon={UserRoundPlus} tone="info" title="¿Quién revisa a los candidatos?" description="Agrega a la persona que decide. Le llega un correo con los candidatos y responde desde ahí, sin crear una cuenta." />
                     : <ul aria-label={`Personas de ${client.name}`} className="divide-y divide-border">{contacts.map(contact => <li key={contact.id} className="py-4 first:pt-0 last:pb-0"><Person contact={contact} onEdit={() => write(contact.id)} onRemove={() => setLeaving(contact)} /></li>)}</ul>}
+                <section aria-labelledby="client-template" className="mt-7 flex flex-col gap-3 border-t border-border pt-6"><h3 id="client-template" className="text-[15px] font-semibold">Cómo trabajan con {client.kind === "client" ? "este cliente" : "esta área"}</h3><ClientTemplate client={client} /></section>
               </div>
               {contacts && <SheetActions><Button type="button" data-return="add" className="h-10" onClick={() => write(NEW)}><Plus aria-hidden="true" data-icon="inline-start" />Agregar persona</Button></SheetActions>}
             </>}

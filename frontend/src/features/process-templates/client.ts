@@ -1,7 +1,8 @@
 import "server-only";
+import { z } from "zod";
 import { call, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
-import { templateListSchema, templateSchema, type Template, type TemplateList } from "./definition";
+import { definitionSchema, templateListSchema, templateSchema, type Definition, type Template, type TemplateList } from "./definition";
 import { vacancyTemplateSchema, type VacancyTemplate } from "./model";
 
 export const getTemplates = (token: string): Promise<Result<TemplateList>> =>
@@ -22,3 +23,10 @@ export const assignTemplateUse = (token: string, clientId: string | null, templa
 
 export const getVacancyTemplate = (token: string, vacancy: string): Promise<Result<VacancyTemplate>> =>
   call(token, `job-drafts/${vacancy}/process-template`, [vacancy], vacancyTemplateSchema);
+
+/** Only while it is a draft. The answer is what the vacancy has from now on. */
+export const changeVacancyTemplate = (token: string, vacancy: string, template: string): Promise<Result<VacancyTemplate>> =>
+  call(token, `job-drafts/${vacancy}/process-template`, [vacancy, template], vacancyTemplateSchema, { method: "PUT", body: { template_id: template }, status: 200 });
+
+export const getAsTemplate = (token: string, vacancy: string): Promise<Result<{ definition: Definition }>> =>
+  call(token, `job-drafts/${vacancy}/as-template`, [vacancy], z.object({ definition: definitionSchema }));

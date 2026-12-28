@@ -84,7 +84,8 @@ export type DraftV2ClientError =
   | { kind: "network"; retryable: boolean }
   | { kind: "timeout"; retryable: boolean };
 
-export type CreateDraftV2Input = { token: string; idempotencyKey: string; body: unknown };
+/** `template` is the one the page showed: with it, what was seen is what the vacancy gets (process-templates-v1 T5). */
+export type CreateDraftV2Input = { token: string; idempotencyKey: string; body: unknown; template?: string };
 export type GetDraftV2Input = { token: string; id: string };
 export type SaveDraftV2Input = { token: string; id: string; ifMatch: string; body: unknown };
 
@@ -191,7 +192,7 @@ function decodeSaveErrorEnvelope(value: unknown): DraftV2ErrorEnvelope {
 /** Creates one private v2 draft. `POST /v2/me/company/job-drafts`. */
 export async function createDraftV2(input: CreateDraftV2Input): Promise<CreateDraftV2Result> {
   if (isBlank(input.token)) return failure({ kind: "missing_token", retryable: false });
-  if (!isValidJobId(input.idempotencyKey)) return failure({ kind: "invalid_request", retryable: false });
+  if (!isValidJobId(input.idempotencyKey) || (input.template !== undefined && !isValidJobId(input.template))) return failure({ kind: "invalid_request", retryable: false });
 
   let body: DraftV2PostBody;
   try {
@@ -204,7 +205,7 @@ export async function createDraftV2(input: CreateDraftV2Input): Promise<CreateDr
   const { serverEnv } = await import("../../../../lib/env/server");
 
   const result = await requestJson<DraftWriteEnvelopeV2, DraftV2ErrorEnvelope>(
-    new URL(DRAFTS_V2_PATH, serverEnv.apiBaseUrl).toString(),
+    new URL(input.template ? `${DRAFTS_V2_PATH}?process_template=${input.template}` : DRAFTS_V2_PATH, serverEnv.apiBaseUrl).toString(),
     {
       unknownKeys: "refuse",
       decoder: (value: unknown) => draftWriteEnvelopeV2Schema.parse(value),

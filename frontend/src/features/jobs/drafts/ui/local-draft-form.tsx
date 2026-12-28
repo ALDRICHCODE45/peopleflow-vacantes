@@ -93,6 +93,9 @@ import { LOCAL_ONLY_NOTICE, QUESTIONNAIRE_DIALOG_DESCRIPTION, QUESTIONNAIRE_DIAL
 import { DraftReviewSection } from "./draft-review-section";
 import { DraftQuestionnairePreview } from "./draft-questionnaire-preview";
 import { DraftRequesterField } from "./draft-requester-field";
+import { DraftTemplate, NewVacancyTemplate } from "@/features/process-templates/pick/vacancy-template";
+import { withQuestions } from "@/features/process-templates/pick/which";
+import type { Template } from "@/features/process-templates/definition";
 import { DraftScreeningV2Field } from "./draft-screening-v2-field";
 import {
   projectCandidateScreeningV2,
@@ -426,6 +429,9 @@ export function LocalDraftForm({
   const [v2Questions, setV2Questions] = React.useState<DraftScreeningV2State>(() =>
     toDraftScreeningV2State(initialScreeningQuestionsV2 ?? []),
   );
+  /** The template it starts with, and its questions as they entered: they leave with it unless somebody touched them. */
+  const startsWith = React.useRef<{ id?: string; questions: DraftScreeningV2State }>({ questions: [] });
+  const [templateGone, setTemplateGone] = React.useState(0);
   const leaveGuard = React.useRef<DraftLeaveGuardHandle>(null);
   const draftSave = useDraftSave(initialIdentity, leaveGuard);
   const [savedDraftId, setSavedDraftId] = React.useState(initialIdentity?.draftId);
@@ -472,7 +478,7 @@ export function LocalDraftForm({
   const focusTarget = React.useRef<string | null>(null);
   React.useEffect(() => {
     function openField(hash: string) {
-      if (hash !== "#draft-location" && hash !== "#draft-remote-scope") return;
+      if (hash !== "#draft-location" && hash !== "#draft-remote-scope" && hash !== "#draft-template") return;
       focusTarget.current = hash;
       setStep(0);
       setFocusRevision(revision => revision + 1);
@@ -549,6 +555,13 @@ export function LocalDraftForm({
     setErrors((previous) => clearErrors(previous, errorPrefixes));
   }
 
+  /** The page writes the questions of the template: the API copies the rest (process-templates-v1 T8). */
+  function startWith(template: Template | null) {
+    const questions = toDraftScreeningV2State(template?.definition.questions ?? []), before = startsWith.current.questions;
+    startsWith.current = { id: template?.id, questions };
+    setV2Questions(written => withQuestions(written, before, questions));
+  }
+
   /** One v2 edit: update the raw buffer, drop success and screening errors. */
   function applyV2Questions(
     update: (previous: DraftScreeningV2State) => DraftScreeningV2State,
@@ -580,7 +593,13 @@ export function LocalDraftForm({
         return;
       }
       setErrors({});
-      void draftSave.save(result.model).then(response => {
+      void draftSave.save(result.model, startsWith.current.id).then(response => {
+        if (response && !response.ok && response.reason === "template_gone") {
+          setTemplateGone(times => times + 1);
+          focusTarget.current = "#draft-template";
+          setStep(0);
+          setFocusRevision(revision => revision + 1);
+        }
         if (response && !response.ok && "fields" in response && response.fields) {
           const mapped = draftValidationErrors(response.fields);
           setErrors(mapped);
@@ -609,6 +628,7 @@ export function LocalDraftForm({
     setValidated(result.model);
   }
 
+  const client = state.requester.id === null ? null : { id: state.requester.id, name: state.requester.name ?? "este cliente" };
   const stepInvalid = Array.from({ length: STEP_COUNT }, (_, index) => Object.keys(errors).some(key => errorStep(key) === index));
   // A vacancy that is live offers the next steps; a public page exists only for a published, public one (never a private replacement or a paused one).
   const publicPage = savedDraftId !== undefined && hasPublicPage({ status: publication === "published" ? "published" : publication === undefined || publication === null ? "draft" : publication, visibility: justPublished ? "public" : initialLifecycle?.visibility });
@@ -717,6 +737,16 @@ export function LocalDraftForm({
                     applyState((previous) => changeRequesterKind(previous, kind), ["requester"])
                   }
                 />
+                {isV2 && <div id="draft-template" tabIndex={-1} className="mt-5 scroll-mt-6 rounded-2xl outline-none focus-visible:pf-focus-outline">
+                  {savedDraftId === undefined ? <NewVacancyTemplate client={client} gone={templateGone} onTemplate={startWith} />
+                    : published === false && <DraftTemplate vacancy={savedDraftId} client={client} onChanged={(template, before) => {
+                      // A draft that was opened again does not know which questions came with its template.
+                      if (startsWith.current.questions.length === 0) startsWith.current.questions = toDraftScreeningV2State(before?.definition.questions ?? []);
+                      const had = startsWith.current.questions.length > 0;
+                      startWith(template);
+                      if (had || template.definition.questions.length > 0) draftSave.edited();
+                    }} />}
+                </div>}
             </DraftStepSection>
           </div>
         </TabsContent>

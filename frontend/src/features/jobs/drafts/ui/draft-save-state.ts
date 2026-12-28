@@ -30,7 +30,7 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
     setDirty(true);
   }
 
-  async function save(snapshot: LocalDraftV2Snapshot) {
+  async function save(snapshot: LocalDraftV2Snapshot, template?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
@@ -50,7 +50,7 @@ export function useDraftSave(initialIdentity?: DraftIdentity, leaveGuard?: React
       const response = await saveDraftV2Action(
         identity.current
           ? { ...identity.current, body }
-          : { idempotencyKey: createKey.current!, body },
+          : { idempotencyKey: createKey.current!, body, ...(template ? { template } : {}) },
       );
       const updated = identity.current !== null;
       if (response.ok) {

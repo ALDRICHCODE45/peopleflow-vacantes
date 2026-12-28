@@ -21,6 +21,8 @@ import { ChecklistSkeleton } from "@/features/vacancy-checklist/editor/loading";
 import { TeamSkeleton } from "@/features/vacancy-team/loading";
 import { TeamAccessEnded } from "@/features/vacancy-team/access-ended";
 import { VacancyFrame } from "../vacancy-frame";
+import { VacancyOrigin } from "@/features/process-templates/pick/save-as-template";
+import type { DraftModel } from "@/features/jobs/drafts/model";
 
 export const VACANCY_CONFIG_MODULES = [
   { slug: "columnas", title: "Columnas del pipeline", description: "Nombres, orden y columnas propias.", icon: Columns3 },
@@ -29,6 +31,8 @@ export const VACANCY_CONFIG_MODULES = [
   { slug: "checklist", title: "Checklist", description: "Criterios internos y recordatorios al mover.", icon: ListChecks },
   { slug: "psicometria", title: "Psicometría", description: "Perfil del puesto y evaluaciones.", icon: Brain },
 ] as const;
+
+const requesterOf = ({ fields, requesterName }: DraftModel) => fields.requester?.id ? { id: fields.requester.id, name: requesterName ?? "este cliente" } : null;
 
 /** Owns the Configuración tab of the vacancy frame (S9) and gates sub-modules on an authorized draft read. */
 export function VacancyConfigShell({ draftId, children, teamEnabled = false }: { draftId: string; children: ReactNode; teamEnabled?: boolean }) {
@@ -68,6 +72,7 @@ export function VacancyConfigShell({ draftId, children, teamEnabled = false }: {
           <section aria-labelledby="vacancy-config-heading" className="flex flex-col gap-1.5">
             <h2 id="vacancy-config-heading" className="font-heading text-[20px] font-semibold text-foreground">Configuración de la vacante</h2>
             <p className="max-w-prose text-[13.5px] text-muted-foreground">Ajusta cómo funciona esta vacante. Los cambios de cada apartado se guardan por separado.</p>
+            {result?.ok && <VacancyOrigin vacancy={draftId} title={result.seed.model.fields.title || "Sin título"} client={requesterOf(result.seed.model)} />}
           </section>
           {result === null ? (
             <section aria-label="Configuración de la vacante" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
