@@ -582,7 +582,8 @@ func run() error {
 		portalHandler:     clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, movementStorage), clientportal.NewLimiter(), draftjson.Decode),
 		inboxHandler:      newInboxHandler(pool),
 		interviewsHandler: newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
-		queries: queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
+		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
+		queries:                queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.
 		httpMetrics: runtimemetrics.Default,
@@ -698,6 +699,10 @@ func mapDocumentAccessError(err error) error {
 		return documentsapp.ErrCompanyNotActive
 	}
 	return err
+}
+
+func newProcessTemplateHandler(pool *pgxpool.Pool, events auditrepositories.AuditEventRepository) *jobshttp.ProcessTemplateHandler {
+	return jobshttp.NewProcessTemplateHandler(draftstore.NewProcessTemplateStore(pool, events))
 }
 
 // newDocumentHandler composes the documents routes over the pool, the draft authorization and the (possibly nil) storage.

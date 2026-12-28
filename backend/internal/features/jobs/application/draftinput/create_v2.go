@@ -425,6 +425,11 @@ func canonicalDocumentV2(fields map[string]any) map[string]any {
 // single_choice_informative adds options and single_choice_evaluated adds
 // options and correct_option_id. The projection is derived from the validated
 // typed value, so it can never emit a key of another variant.
+// ScreeningQuestionsWire is how the questions of a vacancy are written; a process template keeps them the same way.
+func ScreeningQuestionsWire(questions []draftfields.ScreeningQuestionV2) any {
+	return screeningV2Values(questions)
+}
+
 func screeningV2Values(questions []draftfields.ScreeningQuestionV2) any {
 	values := make([]any, 0, len(questions))
 	for _, question := range questions {

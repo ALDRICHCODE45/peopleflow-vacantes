@@ -870,6 +870,25 @@ type ProcessParticipation struct {
 	ExpectedSalaryBasis        pgtype.Text        `json:"expected_salary_basis"`
 }
 
+type ProcessTemplate struct {
+	ID         uuid.UUID          `json:"id"`
+	CompanyID  uuid.UUID          `json:"company_id"`
+	Name       string             `json:"name"`
+	Definition []byte             `json:"definition"`
+	Origin     pgtype.Text        `json:"origin"`
+	Version    int64              `json:"version"`
+	CreatedBy  uuid.UUID          `json:"created_by"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt pgtype.Timestamptz `json:"archived_at"`
+}
+
+type ProcessTemplateUse struct {
+	CompanyID  uuid.UUID   `json:"company_id"`
+	ClientID   pgtype.UUID `json:"client_id"`
+	TemplateID uuid.UUID   `json:"template_id"`
+}
+
 type ProfileLanguageName struct {
 	Code pgtype.Text `json:"code"`
 	Name pgtype.Text `json:"name"`

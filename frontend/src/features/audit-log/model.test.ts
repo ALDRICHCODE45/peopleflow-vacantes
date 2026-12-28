@@ -84,8 +84,8 @@ describe("labels (contract Annex)", () => {
     expect(KNOWN_EVENT_TYPES).toContainEqual({ event_type: "EmployerAccountCreated", category: "members" });
     const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
     expect(order[order.indexOf("StakeholderInvitationAccepted") + 1]).toBe("EmployerAccountCreated");
-    expect(KNOWN_EVENT_TYPES).toHaveLength(96);
-    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(96);
+    expect(KNOWN_EVENT_TYPES).toHaveLength(100);
+    expect(new Set(KNOWN_EVENT_TYPES.map(type => type.event_type)).size).toBe(100);
     expect(KNOWN_EVENT_TYPES.filter(type => eventLabel(type.event_type) === UNKNOWN_EVENT_LABEL)).toEqual([]);
   });
 
@@ -124,6 +124,21 @@ describe("labels (contract Annex)", () => {
     expect(eventLabel("DocumentReplaced")).toBe("Reemplazó un documento por una nueva versión");
     expect(eventLabel("DocumentDeleted")).toBe("Eliminó un documento o un vínculo a documento");
     expect(eventLabel("DocumentLinked")).toBe("Vinculó un documento del proceso original");
+  });
+
+  it("labels the four process template events (process-templates-v1 §6) in the company category after TalentBaseVisibilityChanged", () => {
+    const events = KNOWN_EVENT_TYPES.filter(type => type.category === "company").map(type => type.event_type);
+    expect(events).toContain("ProcessTemplateCreated");
+    expect(events).toContain("ProcessTemplateChanged");
+    expect(events).toContain("ProcessTemplateArchived");
+    expect(events).toContain("ProcessTemplateAssigned");
+    expect(eventLabel("ProcessTemplateCreated")).toBe("Plantilla creada");
+    expect(eventLabel("ProcessTemplateChanged")).toBe("Plantilla cambiada");
+    expect(eventLabel("ProcessTemplateArchived")).toBe("Plantilla archivada");
+    expect(eventLabel("ProcessTemplateAssigned")).toBe("Plantilla asignada");
+    const order = KNOWN_EVENT_TYPES.map(type => type.event_type);
+    expect(order[order.indexOf("TalentBaseVisibilityChanged") + 1]).toBe("ProcessTemplateCreated");
+    expect(order[order.indexOf("ProcessTemplateAssigned") + 1]).toBe("CompanyMemberAdded");
   });
 
   it("labels the replacement events (replacement-processes-v1 «Audit events») in their contract categories", () => {

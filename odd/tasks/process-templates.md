@@ -33,7 +33,7 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 
 - [x] T1 | S1-S7 | drawings in `design/process-templates/` | parent
 - [x] T2 | S1-S8 | contract `docs/contracts/process-templates-v1.md` | parent
-- [ ] T3 | S1-S4, S6, S7 | API 1: the definition and its rules, storage, the two ready ones, list, create, change, archive and who uses each one
+- [x] T3 | S1-S4, S6, S7 | API 1: the definition and its rules, storage, the two ready ones, list, create, change, archive and who uses each one
 - [ ] T4 | S1, S2, S3, S5 | API 2: the copy when a vacancy is created or while it is a draft, the replacement, and a vacancy as a template
 - [ ] T5 | S1.6-S1.8 | time per column in the board, the inbox and the metrics; starting values of the send and of the interview
 - [ ] T6 | S1, S7, S8 | the list and the map in the settings

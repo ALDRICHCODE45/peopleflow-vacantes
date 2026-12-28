@@ -168,6 +168,12 @@ const (
 	EventInterviewOutcomeRecorded = "InterviewOutcomeRecorded"
 	EventInterviewAnswered        = "InterviewAnswered"
 
+	// Process templates (process-templates-v1 §6).
+	EventProcessTemplateCreated  = "ProcessTemplateCreated"
+	EventProcessTemplateChanged  = "ProcessTemplateChanged"
+	EventProcessTemplateArchived = "ProcessTemplateArchived"
+	EventProcessTemplateAssigned = "ProcessTemplateAssigned"
+
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
 )
@@ -287,6 +293,12 @@ var catalog = []EventSpec{
 	spec(EventCompanySitePublished, CategoryCompany, "version"),
 	spec(EventCompanySiteUnpublished, CategoryCompany, "version"),
 	spec(EventTalentBaseVisibilityChanged, CategoryCompany, "company_id", "version", "previous_mode", "new_mode", "added_user_ids", "removed_user_ids"),
+
+	// process templates
+	spec(EventProcessTemplateCreated, CategoryCompany, "template_id", "version"),
+	spec(EventProcessTemplateChanged, CategoryCompany, "template_id", "version"),
+	spec(EventProcessTemplateArchived, CategoryCompany, "template_id"),
+	spec(EventProcessTemplateAssigned, CategoryCompany, "template_id", "client_id"),
 
 	// members
 	spec(EventCompanyMemberAdded, CategoryMembers, "member_user_id", "role"),

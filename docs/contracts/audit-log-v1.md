@@ -392,6 +392,10 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `CompanySitePublished` | company | Publicó el sitio de la empresa |
 | `CompanySiteUnpublished` | company | Despublicó el sitio de la empresa |
 | `TalentBaseVisibilityChanged` | company | Cambió quién ve la Base de talento |
+| `ProcessTemplateCreated` | company | Plantilla creada |
+| `ProcessTemplateChanged` | company | Plantilla cambiada |
+| `ProcessTemplateArchived` | company | Plantilla archivada |
+| `ProcessTemplateAssigned` | company | Plantilla asignada |
 | `CompanyMemberAdded` | members | Agregó a un miembro |
 | `CompanyMemberRoleChanged` | members | Cambió el rol de un miembro |
 | `CompanyMemberOffboarded` | members | Dio de baja a un miembro |
@@ -416,7 +420,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientReminderUnsubscribed` | clients | Un cliente dejó de recibir recordatorios |
 | `SubmissionAnswersNotified` | clients | Se avisó al reclutador de lo que respondió el cliente |
 
-The annex lists every catalog type (96) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (100) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 
