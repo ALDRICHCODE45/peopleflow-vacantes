@@ -1,8 +1,9 @@
 import { Fragment, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Building2, CalendarDays, Globe, Plus, UserRound, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { beforeHiring, ruleOf, WHENS, type Rule } from "../automations";
 import type { Column, ColumnKey, Definition } from "../definition";
-import { fits, goesBetween, hanging, loose, ownLeft, withClient, type Piece, type Tool } from "../edit";
+import { fits, goesBetween, goesOnLine, hanging, loose, ownLeft, withClient, type Piece, type Tool } from "../edit";
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { Selection } from "../selection";
 import { days, duration, MODE_NAMES, type Step } from "../walk";
@@ -31,10 +32,13 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
   const seen = camera_(g, definition, selection), now = step?.column ?? -1, zone = zones(g, columns), free = loose(definition);
 
   const stateOf = (column: Column, index: number) => {
-    const placingHere = tool !== null && !goesBetween(tool);
+    const placingHere = tool !== null && !goesOnLine(tool);
     return { lit: index === now, gone: now > index, aim: placingHere && (placing ? fits(definition, tool, column) : drag !== null && "over" in drag && drag.over === column.key), dim: placingHere && !fits(definition, tool, column) };
   };
-  const bolt = (index: number) => columns[index - 1]?.purpose === "client_approval" && definition.client.auto_advance && !(tool && goesBetween(tool));
+  /** While a column looks for its place, the line is only a place. */
+  const ruleAt = (index: number) => tool && goesBetween(tool) ? null : ruleOf(definition, columns[index - 1]);
+  const lineOn = (index: number) => step ? now === index : selection?.piece === "advance" && selection.column === columns[index - 1].key;
+  const aimedAt = (index: number) => placing ? goesBetween(placing) || placing === "advance" && fits(definition, placing, columns[index - 1]) : drag !== null && "gap" in drag && drag.gap === index && (drag.tool !== "advance" || fits(definition, drag.tool, columns[index - 1]));
 
   return <div className={cn(css.canvas, "absolute inset-0 overflow-hidden select-none", drag && css.still)} role="group" aria-label="El camino de un candidato">
     <div className={css.world} style={seen && { transform: `translate(${seen.x}px, ${seen.y}px) scale(${seen.scale})` }}>
@@ -75,8 +79,8 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
         const { above, below } = hanging(definition, column), { lit, gone, aim, dim } = stateOf(column, index), cx = x(index), cy = y(index), Icon = columnIcon(column), chosen = selection?.column === column.key;
         const here = zone.find(one => one.approval === index), mine = selection === null && step === null && !placing && !readOnly && index > 0 && index < columns.length - 1;
         return <Fragment key={column.key}>
-          {index > 0 && <Between g={g} at={[(x(index - 1) + cx) / 2, (y(index - 1) + cy) / 2]} column={column} alone={bolt(index)} aimed={placing ? goesBetween(placing) : drag !== null && "gap" in drag && drag.gap === index} hidden={readOnly || step !== null || ownLeft(definition) === 0}
-            onAdd={() => onGap(index)} onRule={() => onOpen({ piece: "client", column: columns[index - 1].key })} />}
+          {index > 0 && <Between g={g} at={[(x(index - 1) + cx) / 2, (y(index - 1) + cy) / 2]} from={columns[index - 1]} column={column} rule={ruleAt(index)} hiring={beforeHiring(definition, columns[index - 1].key)} tool={tool} on={lineOn(index)} aimed={aimedAt(index)} hidden={readOnly || step !== null || tool !== "advance" && ownLeft(definition) === 0}
+            onAdd={() => onGap(index)} onRule={() => onOpen({ piece: "advance", column: columns[index - 1].key })} />}
           <button type="button" data-open={`column:${column.key}`} data-on={aim || lit || chosen && selection.piece === "column"} aria-label={wrong.has(column.key) ? `${column.name || "Sin nombre"}, falta algo` : column.name || "Sin nombre"}
             onClick={() => onOpen({ piece: "column", column: column.key })} onPointerDown={mine ? event => onGrab(event, column.key) : undefined}
             className={cn(css.at, css.lifted, ROUND, "z-3 grid cursor-pointer touch-none place-items-center bg-card", g.small ? "size-17 rounded-[20px]" : "size-21 rounded-3xl", withClient(column) ? "bg-primary text-primary-foreground" : column.key === "placement" ? "text-status-success" : gone && "text-primary-text",
@@ -106,13 +110,27 @@ const camera_ = (g: Geometry, definition: Definition, selection: Selection | nul
 const Row = ({ icon, y, children }: { icon: ReactNode; y: number; children: ReactNode }) =>
   <span className={cn(css.at, "z-2 flex w-29 items-center gap-2 text-[13px] leading-tight font-semibold whitespace-nowrap text-muted-foreground")} style={at(76, y)}>{icon}<span>{children}</span></span>;
 
-/** Between two columns: a place for another one, or the rule that already lives there. */
-function Between({ at: [x, y], column, alone, aimed, hidden, onAdd, onRule }: { g: Geometry; at: [number, number]; column: Column; alone: boolean; aimed: boolean; hidden: boolean; onAdd: () => void; onRule: () => void }) {
-  if (!alone && hidden) return null;
-  const shape = cn(css.at, css.lifted, ROUND, "z-4 grid size-7 cursor-pointer place-items-center rounded-full after:absolute after:-inset-2");
-  return alone
-    ? <button type="button" onClick={onRule} aria-label={`Al aprobar, avanza solo a ${column.name}. Cambiar`} title="Al aprobar, avanza solo" className={cn(shape, css.auto, "bg-primary text-primary-foreground")} style={at(x, y)}><Zap aria-hidden="true" strokeWidth={1} className="size-3.75 fill-current" /></button>
-    : <button type="button" data-on={aimed} onClick={onAdd} aria-label={`Agregar una columna antes de ${column.name}`} title="Agregar columna" className={cn(shape, css.gap, "bg-card text-primary-text")} style={at(x, y)}><Plus aria-hidden="true" strokeWidth={2.4} className="size-3.75" /></button>;
+/** Between two columns: what takes people from one to the other, or a place for something. A full bolt acts, an empty one asks. */
+function Between({ g, at: [x, y], from, column, rule, hiring, tool, on, aimed, hidden, onAdd, onRule }: { g: Geometry; at: [number, number]; from: Column; column: Column; rule: Rule | null; hiring: boolean; tool: Tool | null; on: boolean; aimed: boolean; hidden: boolean; onAdd: () => void; onRule: () => void }) {
+  // With the columns close to each other the words do not fit between them, and go over them.
+  const tight = g.pitch - g.tile < 64;
+  const shape = cn(css.at, css.lifted, ROUND, "z-4 grid cursor-pointer place-items-center rounded-full after:absolute after:-inset-2"), over = (text: string, tone: string) => <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 h-0", tone)} style={tight ? at(x, y - g.tile / 2 - 5, { width: g.pitch - 14 }) : at(x, y - 22, { width: g.pitch - g.tile })}><span className="absolute inset-x-0 bottom-0 text-center text-[11.5px] leading-tight font-semibold text-balance">{text}</span></span>;
+  if (rule) {
+    const { title, short } = WHENS[rule.when], alone = rule.mode === "auto", said = `${title}: ${alone ? "pasa solo" : "te lo propone"}`;
+    return <>
+      <button type="button" data-open={`advance:${from.key}`} data-on={on} onClick={onRule} aria-label={`De ${from.name} a ${column.name}. ${said}`} title={said} className={cn(shape, css.auto, "size-8", alone ? "bg-primary text-primary-foreground" : "bg-card text-primary-text")} style={at(x, y)}>
+        {!alone && <span aria-hidden="true" className="absolute inset-0 rounded-full ring-2 ring-primary ring-inset" />}
+        <Zap aria-hidden="true" strokeWidth={alone ? 1 : 2.2} className={cn("size-4", alone && "fill-current")} /></button>
+      {over(short, "text-primary-text")}
+    </>;
+  }
+  const line = tool === "advance", Place = line ? Zap : Plus;
+  return <>
+    {hiring && !(tool && goesOnLine(tool)) && <>
+      <span aria-hidden="true" className={cn(css.at, css.raised, "z-3 grid size-7 place-items-center rounded-full bg-card text-muted-foreground")} style={at(x, y)}><UserRound className="size-3.75" /></span>
+      {over("Tú confirmas", "text-muted-foreground")}</>}
+    {!hidden && <button type="button" data-on={aimed} onClick={onAdd} aria-label={line ? `Que avance solo de ${from.name} a ${column.name}` : `Agregar una columna antes de ${column.name}`} title={line ? "Avanza solo" : "Agregar columna"} className={cn(shape, css.gap, "size-7 bg-card text-primary-text")} style={at(x, y)}><Place aria-hidden="true" strokeWidth={2.4} className="size-3.75" /></button>}
+  </>;
 }
 
 function ClientCard({ g, definition, width, at: [x, y], column, on, answering, onOpen }: { g: Geometry; definition: Definition; width: number; at: [number, number]; column: ColumnKey; on: boolean; answering: boolean; onOpen: MapProps["onOpen"] }) {

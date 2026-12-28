@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { beforeHiring, drop, ruleOf, setNotice, setRule, sleeps, tidyRules, whensOf } from "./automations";
+import type { ColumnKey, Definition } from "./definition";
+import { columnOf, fits, give, moveColumn, problemsOf, takeAway, tidy } from "./edit";
+import { whatText } from "./list/texts";
+import { approval, direct } from "./testing";
+import { walk } from "./walk";
+
+const of = (definition: Definition, key: ColumnKey) => columnOf(definition, key)!;
+const whens = (definition: Definition, key: ColumnKey) => whensOf(definition, of(definition, key));
+const evaluated: Definition["questions"] = [{ id: "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", type: "single_choice_evaluated", prompt: "¿Rolas turnos?", correct_option_id: "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c42", options: [{ id: "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c42", label: "Sí" }, { id: "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c43", label: "No" }] }];
+const reviewed = give(direct, "checklist", "screening");
+
+describe("when somebody leaves a column alone", () => {
+  it("is offered by what the column has", () => {
+    expect(whens(direct, "screening")).toEqual([]);
+    expect(whens(give(reviewed, "psychometric", "screening"), "screening")).toEqual(["checklist_done", "test_finished"]);
+    expect(whens(direct, "new")).toEqual([]);
+    expect(whens({ ...direct, questions: evaluated }, "new")).toEqual(["answers_wanted"]);
+    expect([whens(approval, "own_2"), whens(approval, "own_3")]).toEqual([["client_approved"], ["interview_done"]]);
+  });
+
+  it("never hires anybody", () => {
+    const last = give(direct, "checklist", "in_process");
+    expect([whens(last, "in_process"), whens(last, "placement"), beforeHiring(last, "in_process")]).toEqual([[], [], true]);
+    expect(setRule(last, "in_process")).toBe(last);
+    // Nor when the client says yes: a column just before Placement asks.
+    const client = moveColumn({ ...approval, columns: approval.columns.filter(column => column.key !== "own_3") }, "own_2", 5);
+    expect(ruleOf(client, of(client, "own_2"))).toBeNull();
+  });
+
+  it("proposes until somebody says that it goes alone, and each thing changes without the other", () => {
+    const both = give(reviewed, "psychometric", "screening"), one = setRule(both, "screening");
+    expect(ruleOf(one, of(one, "screening"))).toEqual({ when: "checklist_done", mode: "propose" });
+    const two = setRule(setRule(one, "screening", { mode: "auto" }), "screening", { when: "test_finished" });
+    expect(of(two, "screening").advance).toEqual({ when: "test_finished", mode: "auto" });
+    expect("advance" in of(drop(two, "advance", "screening"), "screening")).toBe(false);
+  });
+
+  it("says the client's yes once, for every send", () => {
+    const next = setRule(approval, "own_2", { mode: "propose" });
+    expect([next.client.auto_advance, of(next, "own_2").advance, ruleOf(next, of(next, "own_2"))?.mode]).toEqual([false, undefined, "propose"]);
+    expect(setRule(next, "own_2", { mode: "auto" }).client.auto_advance).toBe(true);
+  });
+
+  it("sleeps while what it waits for is not there, wakes with it, and is not saved asleep", () => {
+    const on = setRule(reviewed, "screening", { mode: "auto" }), off = takeAway(on, "checklist", "screening");
+    expect([sleeps(on, of(on, "screening")), sleeps(off, of(off, "screening")), ruleOf(off, of(off, "screening"))]).toEqual([false, true, null]);
+    expect("advance" in of(tidy(off), "screening")).toBe(false);
+    const again = give(off, "checklist", "screening");
+    expect(ruleOf(again, of(again, "screening"))).toEqual({ when: "checklist_done", mode: "auto" });
+    expect(tidy(again)).toEqual(again);
+  });
+
+  it("leaves a template without rules as it always was", () => {
+    for (const ready of [direct, approval]) expect(JSON.stringify(tidyRules(ready))).toBe(JSON.stringify(ready));
+  });
+});
+
+describe("whom a column tells", () => {
+  it("goes in any column but the first, once", () => {
+    expect(fits(direct, "notice", of(direct, "new"))).toBe(false);
+    const on = give(direct, "notice", "screening");
+    expect(of(on, "screening").notice).toEqual({ to: "responsible", text: "Revisa su perfil" });
+    expect(fits(on, "notice", of(on, "screening"))).toBe(false);
+  });
+
+  it("has to say what to do", () => {
+    const empty = setNotice(direct, "screening", { to: "team", text: "  " });
+    expect(problemsOf("a", empty)).toEqual([{ column: "screening", piece: "notice", text: "Escribe qué le toca hacer." }]);
+    expect(of(tidy(setNotice(empty, "screening", { text: " Llama hoy " })), "screening").notice).toEqual({ to: "team", text: "Llama hoy" });
+  });
+});
+
+it("is told in the walk and in the list", () => {
+  const all = setNotice(setRule(reviewed, "screening", { mode: "auto" }), "screening_ok", { to: "team" }), said = walk(all).map(step => step.detail);
+  expect(said[1]).toBe("Revisas los requisitos de la vacante. Al completar lo obligatorio, avanza sola a «Screening OK»");
+  expect(said[2]).toBe("La mueves cuando quieras. Todo el equipo recibe un aviso");
+  expect(walk(setRule(all, "screening", { mode: "propose" }))[1].detail).toContain("te propone en tu bandeja pasarla a «Screening OK»");
+  expect(walk(setRule(approval, "own_2", { mode: "propose" })).find(step => step.client)?.detail).toBe("Te propone en tu bandeja pasarla a «Entrevista con el cliente»");
+  expect(whatText(all)).toBe("1 columna avanza sola");
+});

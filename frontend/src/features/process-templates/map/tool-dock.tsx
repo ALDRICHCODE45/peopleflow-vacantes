@@ -8,7 +8,7 @@ import type { Step } from "../walk";
 import css from "./map.module.css";
 import { FULL, TOOLS } from "./words";
 
-export const TOOL_ICONS: Record<Tool, LucideIcon> = { column: Columns3, client_approval: PURPOSE_ICONS.client_approval, client_interview: PURPOSE_ICONS.client_interview, checklist: PIECE_ICONS.checklist, psychometric: PIECE_ICONS.psychometric, max_days: Clock, substates: PIECE_ICONS.substates, delivered: PIECE_ICONS.delivered };
+export const TOOL_ICONS: Record<Tool, LucideIcon> = { column: Columns3, client_approval: PURPOSE_ICONS.client_approval, client_interview: PURPOSE_ICONS.client_interview, checklist: PIECE_ICONS.checklist, psychometric: PIECE_ICONS.psychometric, max_days: Clock, substates: PIECE_ICONS.substates, delivered: PIECE_ICONS.delivered, advance: PIECE_ICONS.advance, notice: PIECE_ICONS.notice };
 const HOLD = "absolute inset-x-3 bottom-4 z-6 mx-auto w-fit max-w-full rounded-[22px] bg-card";
 /** On a phone it is the foot of the page, where the thumb is. */
 const FOOT = "sticky bottom-0 z-6 flex w-full gap-2.5 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]";
@@ -22,7 +22,7 @@ export function ToolDock({ narrow, readOnly, full, placing, onGrab, onChoose, on
   const walk = <Button type="button" data-walk variant={narrow || !readOnly ? "outline" : "default"} className={narrow ? BIG : "h-13 rounded-2xl px-4.5"} onClick={onWalk}><Play aria-hidden="true" className="fill-current" />Ver el recorrido</Button>;
   if (narrow) return <div className={FOOT}>{walk}{save}</div>;
   if (placing) return <div className={cn(HOLD, css.raised, "flex items-center gap-3 py-2 pr-2 pl-4.5")}>
-    <p role="status" className="text-sm">{goesBetween(placing) ? "Toca el lugar del camino donde va" : `Toca la columna donde va «${TOOLS.find(one => one.tool === placing)?.text}»`}</p>
+    <p role="status" className="text-sm">{placing === "advance" ? "Toca la línea que avanza sola" : goesBetween(placing) ? "Toca el lugar del camino donde va" : `Toca la columna donde va «${TOOLS.find(one => one.tool === placing)?.text}»`}</p>
     <Button type="button" variant="outline" autoFocus className="h-11 rounded-2xl px-4" onClick={onCancel}>Cancelar</Button></div>;
   return <div className={cn(HOLD, css.raised, "flex items-center gap-3 p-2")}>
     {!readOnly && <><span className="hidden pl-2.5 text-[13.5px] whitespace-nowrap text-muted-foreground min-[1500px]:block">Arrastra una pieza al camino</span>

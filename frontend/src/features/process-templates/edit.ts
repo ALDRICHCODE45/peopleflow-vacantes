@@ -1,4 +1,5 @@
 import { normalizeStageName, stageNameKey } from "@/features/jobs/drafts/pipeline/editor-model";
+import { ruleOf, setNotice, setRule, whensOf } from "./automations";
 import { OWN_KEYS, type Column, type ColumnKey, type Definition, type Purpose } from "./definition";
 
 /** The rules for changing a template on the screen. Every function answers another definition; the API repeats them all. */
@@ -77,10 +78,12 @@ export function setPurpose(definition: Definition, key: ColumnKey, purpose: Purp
 }
 
 /** What hangs from a column. */
-export type Piece = "questions" | "psychometric" | "interview" | "checklist" | "max_days" | "substates" | "delivered";
+export type Piece = "questions" | "psychometric" | "interview" | "notice" | "checklist" | "max_days" | "substates" | "delivered";
 /** What is dragged to the path: a new column between two, or something for one of them. */
-export type Tool = "column" | "client_approval" | "client_interview" | "checklist" | "psychometric" | "max_days" | "substates" | "delivered";
+export type Tool = "column" | "client_approval" | "client_interview" | "checklist" | "psychometric" | "max_days" | "substates" | "delivered" | "advance" | "notice";
 export const goesBetween = (tool: Tool): tool is "column" | "client_approval" | "client_interview" => tool === "column" || tool === "client_approval" || tool === "client_interview";
+/** It goes to the line that leaves a column. */
+export const goesOnLine = (tool: Tool) => goesBetween(tool) || tool === "advance";
 
 export function fits(definition: Definition, tool: Tool, column: Column): boolean {
   switch (tool) {
@@ -89,6 +92,8 @@ export function fits(definition: Definition, tool: Tool, column: Column): boolea
     case "max_days": return column.key !== "placement" && column.max_days === null;
     case "substates": return column.key === "in_process";
     case "delivered": return column.key !== "new" && definition.delivered_in !== column.key;
+    case "notice": return column.key !== "new" && !column.notice;
+    case "advance": return whensOf(definition, column).length > 0;
     default: return false;
   }
 }
@@ -98,6 +103,8 @@ export function give(definition: Definition, tool: Tool, key: ColumnKey): Defini
   const column = columnOf(definition, key);
   if (!column || !fits(definition, tool, column)) return definition;
   if (tool === "delivered") return { ...definition, delivered_in: key };
+  if (tool === "notice") return setNotice(definition, key);
+  if (tool === "advance") return ruleOf(definition, column) ? definition : setRule(definition, key);
   if (tool === "max_days") return change(definition, key, { max_days: DEFAULT_MAX_DAYS });
   return tool === "checklist" || tool === "psychometric" ? change(definition, key, { [tool]: true }) : definition;
 }
@@ -109,7 +116,7 @@ export const setMaxDays = (definition: Definition, key: ColumnKey, days: number)
 export function hanging(definition: Definition, column: Column): { above: Piece[]; below: Piece[] } {
   const only = (pieces: (Piece | false)[]) => pieces.filter((piece): piece is Piece => piece !== false);
   return {
-    above: only([column.key === "new" && definition.questions.length > 0 && "questions", column.psychometric && "psychometric", column.purpose === "client_interview" && "interview"]),
+    above: only([column.key === "new" && definition.questions.length > 0 && "questions", column.psychometric && "psychometric", column.purpose === "client_interview" && "interview", column.notice !== undefined && column.key !== "new" && "notice"]),
     below: only([column.checklist && "checklist", column.max_days !== null && "max_days", column.key === "in_process" && definition.substates.length > 0 && "substates", definition.delivered_in === column.key && "delivered"]),
   };
 }

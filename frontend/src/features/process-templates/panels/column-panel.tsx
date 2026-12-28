@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
+import { beforeHiring, drop, MODES, nextOf, RECIPIENTS, ruleOf, setNotice, setRule, WHENS, whensOf } from "../automations";
 import { PURPOSES, type Column } from "../definition";
 import { canMove, columnOf, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
@@ -17,7 +18,7 @@ export function ColumnBody(props: ColumnPanelProps) {
   const { definition, column, readOnly, onChange, onSelect } = props;
   const at = column.key, last = at === "placement", first = at === "new", delivered = definition.delivered_in === at;
   const give_ = (piece: "checklist" | "psychometric" | "max_days") => (on: boolean) => onChange(on ? give(definition, piece, at) : takeAway(definition, piece, at));
-  const open = (piece: "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
+  const open = (piece: "notice" | "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
   const { questions, checklist, substates, delivery, client, interview } = definition;
   const goal = delivery ? `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}` : "Se dice en cada vacante";
 
@@ -30,11 +31,14 @@ export function ColumnBody(props: ColumnPanelProps) {
   const review = <Go icon={PIECE_ICONS.checklist} label="Ver la checklist" value={checklist.length ? many(checklist.length, "requisito", "requisitos") : "Todavía sin requisitos"} onClick={open("checklist")} />;
   const count = <Go icon={Flag} label="Tu entrega" value={goal} onClick={open("delivered")} />;
 
+  const rule = ruleOf(definition, column);
   if (readOnly) return <Body>
     {column.purpose && <Fact label="Para qué es">{PURPOSE_NAMES[column.purpose]}</Fact>}
     {last && <Note>Quien llega aquí cubre una plaza.</Note>}
     {column.psychometric && <Fact label="Lo hace PeopleFlow">Manda la prueba psicométrica {first ? "al postularse" : "cuando alguien llega aquí"}.</Fact>}
     {column.max_days !== null && <Fact label="Tiempo máximo">Después de {days(column.max_days, true)} aparece en la bandeja.</Fact>}
+    {rule && <Fact label="Avanza solo">{WHENS[rule.when].title}: {rule.mode === "auto" ? "pasa solo" : "lo propone en la bandeja"}</Fact>}
+    {column.notice && !first && <Fact label="Avisa">{RECIPIENTS[column.notice.to]}: {column.notice.text}</Fact>}
     {(!last || delivered) && <div className="flex flex-col gap-2.5">{links}{column.checklist && review}{delivered && count}</div>}
   </Body>;
 
@@ -47,6 +51,9 @@ export function ColumnBody(props: ColumnPanelProps) {
     {last ? <Note>Quien llega aquí cubre una plaza.</Note> : <>
       <Group title="Lo hace PeopleFlow">
         <Toggle label="Mandar la prueba psicométrica" detail={first ? "Al postularse" : "Cuando alguien llega aquí"} checked={column.psychometric} onChange={give_("psychometric")} />
+        {!first && <Toggle label="Avisar" detail="Cuando alguien llega aquí" checked={column.notice !== undefined} onChange={on => onChange(on ? setNotice(definition, at) : drop(definition, "notice", at))}>
+          {column.notice && <Go icon={PIECE_ICONS.notice} label={RECIPIENTS[column.notice.to]} value={column.notice.text || "Escribe qué le toca hacer"} onClick={open("notice")} />}</Toggle>}
+        <Leaves {...props} />
       </Group>
       <Group title="Lo cuidas tú">
         {!first && <Toggle label="Revisar la checklist" detail="Avisa si falta algo obligatorio" checked={column.checklist} onChange={give_("checklist")}>{review}</Toggle>}
@@ -58,6 +65,16 @@ export function ColumnBody(props: ColumnPanelProps) {
     {delivered ? <Group title="Cuenta como entregado"><Note>Los que llegan aquí suman a tu entrega. Para que cuente en otra columna, actívalo en esa.</Note>{count}</Group>
       : fits(definition, "delivered", column) && <Toggle label="Cuenta como entregado" detail={`Hoy cuenta en «${columnOf(definition, definition.delivered_in)?.name}»`} checked={false} onChange={() => onChange(give(definition, "delivered", at))} />}
   </Body>;
+}
+
+/** How people leave this column: alone, when it can know something by itself, or by somebody's hand. */
+function Leaves({ definition, column, onChange, onSelect }: ColumnPanelProps) {
+  const rule = ruleOf(definition, column), can = whensOf(definition, column).length > 0;
+  const go = rule && <Go icon={PIECE_ICONS.advance} label={WHENS[rule.when].title} value={`${MODES[rule.mode].title} a «${nextOf(definition, column.key)?.name}»`} onClick={() => onSelect({ piece: "advance", column: column.key })} />;
+  if (column.purpose === "client_approval" && rule) return go;
+  if (can) return <Toggle label="Avanza solo" detail={rule ? "Quien no cumple se queda aquí" : "Hoy lo mueves tú"} checked={rule !== null} onChange={on => onChange(on ? setRule(definition, column.key) : drop(definition, "advance", column.key))}>{go}</Toggle>;
+  if (beforeHiring(definition, column.key)) return <Note>Contratar siempre lo confirmas tú.</Note>;
+  return <Note>{column.key === "new" ? "Para que avance solo, marca la respuesta que buscas en alguna pregunta." : "Para que avance solo, agrégale la checklist o la prueba."}</Note>;
 }
 
 function Name({ definition, column, problems, selection, onChange }: ColumnPanelProps) {

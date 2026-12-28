@@ -1,4 +1,5 @@
 import type { Column, Definition, Template } from "../definition";
+import { beforeHiring } from "../automations";
 import type { Piece, Tool } from "../edit";
 import { days, many } from "../walk";
 
@@ -12,16 +13,22 @@ export function pieceText(definition: Definition, column: Column, piece: Piece, 
     case "max_days": return `${short ? "" : "Máx. "}${days(column.max_days ?? 0)}`;
     case "substates": return many(definition.substates.length, "paso", "pasos");
     case "delivered": return "Entregado";
+    case "notice": return "Avisa";
   }
 }
 
 export const TOOLS: { tool: Tool; text: string }[] = [
   { tool: "column", text: "Columna" }, { tool: "client_approval", text: "Visto bueno" }, { tool: "client_interview", text: "Entrevista" }, { tool: "checklist", text: "Checklist" },
-  { tool: "psychometric", text: "Prueba" }, { tool: "max_days", text: "Tiempo máximo" }, { tool: "substates", text: "Paso" }, { tool: "delivered", text: "Entregado" },
+  { tool: "psychometric", text: "Prueba" }, { tool: "max_days", text: "Tiempo máximo" }, { tool: "substates", text: "Paso" }, { tool: "delivered", text: "Entregado" }, { tool: "advance", text: "Avanza solo" }, { tool: "notice", text: "Aviso" },
 ];
 
 export const FULL = "Ya tienes tus 3 columnas. Quita una para agregar otra";
-export const refused = (tool: Tool, column: Column) => tool === "substates" ? "Los pasos solo van en «En proceso»" : `«${column.name}» ya lo tiene, o ahí no aplica`;
+export const HIRING = "Contratar siempre lo confirmas tú: nadie llega solo hasta aquí";
+export function refused(tool: Tool, column: Column, definition: Definition): string {
+  if (tool === "substates") return "Los pasos solo van en «En proceso»";
+  if (tool === "advance") return column.key === "placement" || beforeHiring(definition, column.key) ? HIRING : column.key === "new" ? "Para que avance solo desde «Nuevos», marca la respuesta que buscas en alguna pregunta" : `En «${column.name}» todavía no hay qué esperar. Agrégale una checklist o una prueba`;
+  return `«${column.name}» ya lo tiene, o ahí no aplica`;
+}
 export const messageOf = ({ client }: Definition) => client.message ?? "Cada envío sugiere un mensaje con los nombres de las personas.";
 
 export function usersOf({ company_default, clients }: Pick<Template, "company_default" | "clients">): string {

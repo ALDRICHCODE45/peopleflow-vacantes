@@ -10,9 +10,18 @@ export type Purpose = (typeof PURPOSES)[number];
 const keySchema = z.enum(["new", "screening", "screening_ok", "in_process", "placement", ...OWN_KEYS]);
 export type ColumnKey = z.infer<typeof keySchema>;
 
+export const WHENS = ["answers_wanted", "checklist_done", "test_finished", "interview_done"] as const;
+export type When = (typeof WHENS)[number];
+/** When somebody leaves a column by themselves, and whom it tells when somebody arrives (automations-v1 §2). */
+const advanceSchema = z.object({ when: z.enum(WHENS), mode: z.enum(["auto", "propose"]) });
+export type Advance = z.infer<typeof advanceSchema>;
+const noticeSchema = z.object({ to: z.enum(["responsible", "team"]), text: z.string() });
+export type Notice = z.infer<typeof noticeSchema>;
+
 const columnSchema = z.object({
   key: keySchema, name: z.string(), purpose: z.enum(PURPOSES).nullable(),
   checklist: z.boolean(), psychometric: z.boolean(), max_days: z.number().int().nullable(),
+  advance: advanceSchema.optional(), notice: noticeSchema.optional(),
 });
 export type Column = z.infer<typeof columnSchema>;
 
