@@ -76,7 +76,7 @@ describe.each([
     // The dropdown trigger owns data-slot on the composed account button.
     const account = within(footer).getByRole("button");
     const rows = [...document.querySelectorAll("[data-slot='sidebar-menu-button']"), account];
-    expect(rows).toHaveLength(_name === "employer" ? 12 : 9); // brand, action (employer) or Vacantes (candidate), nine (employer) or six destinations, account
+    expect(rows).toHaveLength(_name === "employer" ? 13 : 9); // brand, action (employer) or Vacantes (candidate), ten (employer) or six destinations, account
     for (const row of rows) {
       expect(row).toHaveClass(
         "group-data-[collapsible=icon]:size-10!",
