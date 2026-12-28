@@ -1,0 +1,447 @@
+// Package processtemplate owns what a process template keeps: its strict decoder, its limits and the two ready ones. No IO.
+// Contract: docs/contracts/process-templates-v1.md §2.
+package processtemplate
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/checklist"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftfields"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftinput"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
+	"golang.org/x/text/unicode/norm"
+)
+
+const (
+	MaxTemplates = 50
+	MaxBodyBytes = 1 << 18
+
+	nameMax             = 60
+	minColumns          = 5
+	maxColumns          = minColumns + pipelineconfig.MaxCustomStages
+	maxDays             = 60
+	maxSubstates        = 50
+	maxCandidates       = 999
+	maxClientMessage    = 2000
+	minMinutes          = 5
+	maxMinutes          = 720
+	maxInterviewMessage = 1000
+)
+
+type Field = httpjson.ValidationField
+
+// Invalid is everything wrong with what somebody wrote, each problem with its path.
+type Invalid struct{ Fields []Field }
+
+func (*Invalid) Error() string { return "process template: validation failed" }
+
+// Column is named by a key and never by the id of a vacancy's column: each vacancy has its own ids (T1).
+type Column struct {
+	Key          string  `json:"key"`
+	Name         string  `json:"name"`
+	Purpose      *string `json:"purpose"`
+	Checklist    bool    `json:"checklist"`
+	Psychometric bool    `json:"psychometric"`
+	MaxDays      *int    `json:"max_days"`
+}
+
+type Delivery struct {
+	Candidates   int `json:"candidates"`
+	BusinessDays int `json:"business_days"`
+}
+
+type Client struct {
+	CV           bool    `json:"cv"`
+	Requirements bool    `json:"requirements"`
+	Days         int     `json:"days"`
+	AutoAdvance  bool    `json:"auto_advance"`
+	Message      *string `json:"message"`
+}
+
+type Interview struct {
+	Minutes int     `json:"minutes"`
+	Mode    string  `json:"mode"`
+	Message *string `json:"message"`
+}
+
+type Definition struct {
+	SchemaVersion int                   `json:"schema_version"`
+	Columns       []Column              `json:"columns"`
+	DeliveredIn   string                `json:"delivered_in"`
+	Substates     []string              `json:"substates"`
+	Checklist     []checklist.Criterion `json:"checklist"`
+	Questions     json.RawMessage       `json:"questions"`
+	Delivery      *Delivery             `json:"delivery"`
+	Client        Client                `json:"client"`
+	Interview     Interview             `json:"interview"`
+}
+
+const (
+	first = "new"
+	last  = "placement"
+)
+
+var (
+	system   = []string{first, "screening", "screening_ok", "in_process", last}
+	owned    = []string{"own_1", "own_2", "own_3"}
+	purposes = []string{"internal_validation", "client_approval", "client_interview", "other"}
+	modes    = []string{"video", "in_person", "phone"}
+)
+
+type validator struct {
+	fields []Field
+	geo    checklist.Geo
+	// err is a failure of the catalog of places, never of what was written.
+	err error
+}
+
+func (v *validator) add(field, code string) {
+	v.fields = append(v.fields, Field{Field: field, Code: code})
+}
+
+// Decode reads a definition that somebody wrote. Its problems come back as *Invalid; any other error is a failure of geo.
+func Decode(body []byte, geo checklist.Geo) (Definition, error) {
+	raw, err := draftjson.Decode(body)
+	root, ok := raw.(map[string]any)
+	if err != nil || !ok {
+		return Definition{}, &Invalid{Fields: []Field{{Field: "definition", Code: "invalid"}}}
+	}
+	v := &validator{geo: geo}
+	v.only(root, "", "schema_version", "columns", "delivered_in", "substates", "checklist", "questions", "delivery", "client", "interview")
+	out := Definition{SchemaVersion: v.number(root, "", "schema_version", 1, 1)}
+	out.Columns = v.columns(root)
+	out.DeliveredIn = v.oneOf(root, "", "delivered_in", nil)
+	if out.DeliveredIn != "" && (out.DeliveredIn == first || !slices.ContainsFunc(out.Columns, func(c Column) bool { return c.Key == out.DeliveredIn })) {
+		v.add("delivered_in", "invalid")
+	}
+	out.Substates = v.substates(root)
+	var questions []checklist.Question
+	questions, out.Questions = v.questions(root)
+	out.Checklist = v.checklist(root, questions)
+	if raw, present := root["delivery"]; !present || raw != nil {
+		if object, ok := v.object(root, "delivery", "candidates", "business_days"); ok {
+			out.Delivery = &Delivery{Candidates: v.number(object, "delivery.", "candidates", 1, maxCandidates), BusinessDays: v.number(object, "delivery.", "business_days", 1, maxDays)}
+		}
+	}
+	if object, ok := v.object(root, "client", "cv", "requirements", "days", "auto_advance", "message"); ok {
+		out.Client = Client{CV: v.flag(object, "client.", "cv"), Requirements: v.flag(object, "client.", "requirements"), Days: v.number(object, "client.", "days", 1, maxDays),
+			AutoAdvance: v.flag(object, "client.", "auto_advance"), Message: v.message(object, "client.", maxClientMessage)}
+	}
+	if object, ok := v.object(root, "interview", "minutes", "mode", "message"); ok {
+		out.Interview = Interview{Minutes: v.number(object, "interview.", "minutes", minMinutes, maxMinutes), Mode: v.oneOf(object, "interview.", "mode", modes), Message: v.message(object, "interview.", maxInterviewMessage)}
+	}
+	if v.err != nil {
+		return Definition{}, v.err
+	}
+	if len(v.fields) > 0 {
+		return Definition{}, &Invalid{Fields: v.fields}
+	}
+	return out, nil
+}
+
+func (v *validator) columns(root map[string]any) []Column {
+	items, ok := v.list(root, "columns")
+	if !ok {
+		return nil
+	}
+	if len(items) < minColumns || len(items) > maxColumns {
+		v.add("columns", "invalid")
+		return nil
+	}
+	out, keys, names := make([]Column, 0, len(items)), map[string]bool{}, map[string]bool{}
+	for i, item := range items {
+		path := fmt.Sprintf("columns[%d].", i)
+		object, ok := item.(map[string]any)
+		if !ok {
+			v.add(strings.TrimSuffix(path, "."), "invalid")
+			continue
+		}
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days")
+		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.text(object, path, "name", pipelineconfig.NameMaxLength),
+			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
+		if c.Key != "" && keys[c.Key] {
+			v.add(path+"key", "duplicate")
+		}
+		if name := strings.ToLower(c.Name); c.Name != "" && names[name] {
+			v.add(path+"name", "duplicate")
+		}
+		keys[c.Key], names[strings.ToLower(c.Name)] = true, true
+		if slices.Contains(owned, c.Key) {
+			if purpose := v.oneOf(object, path, "purpose", purposes); purpose != "" {
+				c.Purpose = &purpose
+			}
+		} else if object["purpose"] != nil {
+			v.add(path+"purpose", "not_allowed")
+		}
+		if days, present := object["max_days"]; !present || days != nil {
+			limit := v.number(object, path, "max_days", 1, maxDays)
+			c.MaxDays = &limit
+		}
+		if c.Checklist && (c.Key == first || c.Key == last) {
+			v.add(path+"checklist", "not_allowed")
+		}
+		if c.Psychometric && c.Key == last {
+			v.add(path+"psychometric", "not_allowed")
+		}
+		if c.MaxDays != nil && c.Key == last {
+			v.add(path+"max_days", "not_allowed")
+		}
+		out = append(out, c)
+	}
+	if len(out) == len(items) && (out[0].Key != first || out[len(out)-1].Key != last || slices.ContainsFunc(system, func(key string) bool { return !keys[key] })) {
+		v.add("columns", "invalid")
+	}
+	return out
+}
+
+func (v *validator) substates(root map[string]any) []string {
+	items, ok := v.list(root, "substates")
+	if !ok {
+		return nil
+	}
+	if len(items) > maxSubstates {
+		v.add("substates", "too_long")
+		return nil
+	}
+	out, seen := make([]string, 0, len(items)), map[string]bool{}
+	for i, item := range items {
+		path := fmt.Sprintf("substates[%d]", i)
+		name := v.text(map[string]any{path: item}, "", path, pipelineconfig.NameMaxLength)
+		if name != "" && seen[strings.ToLower(name)] {
+			v.add(path, "duplicate")
+		}
+		seen[strings.ToLower(name)] = true
+		out = append(out, name)
+	}
+	return out
+}
+
+// questions are those of the form of a vacancy, with its rules and its shape.
+func (v *validator) questions(root map[string]any) ([]checklist.Question, json.RawMessage) {
+	if _, ok := v.list(root, "questions"); !ok {
+		return nil, nil
+	}
+	valid, err := draftfields.ValidateScreeningQuestionsV2(root["questions"])
+	if err != nil {
+		v.add("questions", "invalid")
+		return nil, nil
+	}
+	written, err := json.Marshal(draftinput.ScreeningQuestionsWire(valid))
+	if err != nil {
+		v.err = fmt.Errorf("encode template questions: %w", err)
+		return nil, nil
+	}
+	var out []checklist.Question
+	for _, q := range valid {
+		if len(q.Options) == 0 {
+			continue
+		}
+		options := make([]string, len(q.Options))
+		for i, option := range q.Options {
+			options[i] = option.ID
+		}
+		out = append(out, checklist.Question{ID: q.ID, Options: options})
+	}
+	return out, written
+}
+
+func (v *validator) checklist(root map[string]any, questions []checklist.Question) []checklist.Criterion {
+	items, ok := v.list(root, "checklist")
+	if !ok {
+		return nil
+	}
+	body, err := json.Marshal(map[string]any{"criteria": items, "reminder_stage_ids": []any{}})
+	if err != nil {
+		v.add("checklist", "invalid")
+		return nil
+	}
+	out, err := checklist.Replace(body, checklist.Rules{Questions: questions, Geo: v.geo})
+	var invalid *checklist.Invalid
+	switch {
+	case errors.As(err, &invalid):
+		for _, f := range invalid.Fields {
+			v.add(strings.Replace(f.Field, "criteria", "checklist", 1), f.Code)
+		}
+	case errors.Is(err, drafts.ErrInvalidRequest), errors.Is(err, drafts.ErrPayloadTooLarge):
+		v.add("checklist", "invalid")
+	case err != nil:
+		v.err = err
+	}
+	return out.Criteria
+}
+
+func (v *validator) only(object map[string]any, path string, allowed ...string) {
+	for _, name := range slices.Sorted(maps.Keys(object)) {
+		if !slices.Contains(allowed, name) {
+			v.add(path+name, "not_allowed")
+		}
+	}
+}
+
+func (v *validator) object(root map[string]any, name string, allowed ...string) (map[string]any, bool) {
+	raw, present := root[name]
+	object, ok := raw.(map[string]any)
+	if !present {
+		v.add(name, "required")
+	} else if !ok {
+		v.add(name, "invalid")
+	} else {
+		v.only(object, name+".", allowed...)
+	}
+	return object, ok
+}
+
+func (v *validator) list(root map[string]any, name string) ([]any, bool) {
+	raw, present := root[name]
+	items, ok := raw.([]any)
+	if !present {
+		v.add(name, "required")
+	} else if !ok {
+		v.add(name, "invalid")
+	}
+	return items, ok
+}
+
+// number answers something within its limits even when what came is not, so that nothing after it has to ask.
+func (v *validator) number(object map[string]any, path, name string, low, high int) int {
+	raw, present := object[name]
+	if !present {
+		v.add(path+name, "required")
+		return low
+	}
+	n, ok := integer(raw)
+	if !ok || n < int64(low) || n > int64(high) {
+		v.add(path+name, "invalid")
+		return low
+	}
+	return int(n)
+}
+
+func integer(raw any) (int64, bool) {
+	switch n := raw.(type) {
+	case int64:
+		return n, true
+	case json.Number:
+		value, err := n.Int64()
+		return value, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func (v *validator) flag(object map[string]any, path, name string) bool {
+	raw, present := object[name]
+	value, ok := raw.(bool)
+	if !present {
+		v.add(path+name, "required")
+	} else if !ok {
+		v.add(path+name, "invalid")
+	}
+	return value
+}
+
+// oneOf without a list takes any text.
+func (v *validator) oneOf(object map[string]any, path, name string, allowed []string) string {
+	raw, present := object[name]
+	value, ok := raw.(string)
+	if !present {
+		v.add(path+name, "required")
+		return ""
+	}
+	if !ok || value == "" || allowed != nil && !slices.Contains(allowed, value) {
+		v.add(path+name, "invalid")
+		return ""
+	}
+	return value
+}
+
+func (v *validator) text(object map[string]any, path, name string, limit int) string {
+	raw, present := object[name]
+	value, ok := raw.(string)
+	value = strings.TrimSpace(norm.NFC.String(value))
+	switch {
+	case !present, ok && value == "":
+		v.add(path+name, "required")
+	case !ok, !utf8.ValidString(value), strings.ContainsFunc(value, unicode.IsControl):
+		v.add(path+name, "invalid")
+	case utf8.RuneCountInString(value) > limit:
+		v.add(path+name, "too_long")
+	default:
+		return value
+	}
+	return ""
+}
+
+// message may be null, and may have several lines. An empty one is none.
+func (v *validator) message(object map[string]any, path string, limit int) *string {
+	raw, present := object["message"]
+	if !present {
+		v.add(path+"message", "required")
+		return nil
+	}
+	if raw == nil {
+		return nil
+	}
+	value, ok := raw.(string)
+	value = strings.TrimSpace(norm.NFC.String(strings.ReplaceAll(value, "\r\n", "\n")))
+	switch {
+	case !ok, !utf8.ValidString(value), strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }):
+		v.add(path+"message", "invalid")
+		return nil
+	case utf8.RuneCountInString(value) > limit:
+		v.add(path+"message", "too_long")
+		return nil
+	case value == "":
+		return nil
+	}
+	return &value
+}
+
+// Name is the name of a template, clean, or what is wrong with it.
+func Name(raw string) (string, error) {
+	v := &validator{}
+	name := v.text(map[string]any{"name": raw}, "", "name", nameMax)
+	if len(v.fields) > 0 {
+		return "", &Invalid{Fields: v.fields}
+	}
+	return name, nil
+}
+
+// Same compares two stored definitions: the database reorders the keys of a document.
+func Same(a, b []byte) bool {
+	var left, right any
+	return json.Unmarshal(a, &left) == nil && json.Unmarshal(b, &right) == nil && reflect.DeepEqual(left, right)
+}
+
+// ReadyTemplate is one that every company has without configuring anything (T6).
+type ReadyTemplate struct {
+	Origin, Name string
+	Definition   Definition
+}
+
+// Ready are «Directo», which is what a vacancy has today, and the one of an agency whose client decides.
+func Ready() []ReadyTemplate {
+	columns := func(own ...Column) []Column {
+		out := []Column{{Key: first, Name: "Nuevos"}, {Key: "screening", Name: "Screening"}, {Key: "screening_ok", Name: "Screening OK"}}
+		return append(append(out, own...), Column{Key: "in_process", Name: "En proceso"}, Column{Key: last, Name: "Placement"})
+	}
+	ownColumn := func(key, name, purpose string) Column { return Column{Key: key, Name: name, Purpose: &purpose} }
+	direct := Definition{SchemaVersion: 1, Columns: columns(), DeliveredIn: "in_process", Substates: []string{}, Checklist: []checklist.Criterion{}, Questions: json.RawMessage("[]"),
+		Client: Client{CV: true, Requirements: true, Days: 7, AutoAdvance: true}, Interview: Interview{Minutes: 45, Mode: "video"}}
+	approval := direct
+	approval.Columns = columns(ownColumn("own_1", "Validación interna", "internal_validation"), ownColumn("own_2", "Visto bueno del cliente", "client_approval"), ownColumn("own_3", "Entrevista con el cliente", "client_interview"))
+	approval.DeliveredIn, approval.Substates = "own_2", []string{"Oferta", "Fecha de ingreso", "Primer día"}
+	approval.Delivery, approval.Client.Days = &Delivery{Candidates: 3, BusinessDays: 5}, 3
+	return []ReadyTemplate{{"direct", "Directo", direct}, {"client_approval", "Con visto bueno del cliente", approval}}
+}

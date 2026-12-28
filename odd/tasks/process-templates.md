@@ -32,11 +32,12 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 ## Tasks
 
 - [x] T1 | S1-S7 | drawings in `design/process-templates/` | parent
-- [ ] T2 | S1-S8 | the user's answers (done, L6); contract `docs/contracts/process-templates-v1.md`
-- [ ] T3 | S1, S3, S4 | API: tables, versions, the two ready ones, resolution and copy when a vacancy is created
-- [ ] T4 | S2 | the new vacancy: which one and changing it
-- [ ] T5 | S1, S7 | «Plantillas» in the settings: list and editor
-- [ ] T6 | S2, S5 | the client's template, and saving one from a vacancy
+- [x] T2 | S1-S8 | contract `docs/contracts/process-templates-v1.md` | parent
+- [x] T3 | S1-S4, S6, S7 | API 1: the definition and its rules, storage, the two ready ones, list, create, change, archive and who uses each one
+- [ ] T4 | S1, S2, S3, S5 | API 2: the copy when a vacancy is created or while it is a draft, the replacement, and a vacancy as a template
+- [ ] T5 | S1.6-S1.8 | time per column in the board, the inbox and the metrics; starting values of the send and of the interview
+- [ ] T6 | S1, S7, S8 | the list and the map in the settings
+- [ ] T7 | S2, S5 | the new vacancy, the client's one, and saving one from a vacancy
 
 ## Log
 
@@ -46,3 +47,4 @@ An agency says once how it works, and every new vacancy starts that way, by comp
 - L4 (user, 2026-12-27) «la 01 es la que recomiendes, no me desagrada, pero creo que esta es una de las funcionalidades en donde podemos aprovechar para lucirnos en la ux/ui, tu primera propuesta me recuerda a n8n [...] pero sin el mismo nivel de ui, me sigues?? creo que tiene bastante margen de mejora.. [...] a mi cabeza me llega algo asi: [a node canvas: tiles, dashed lines, a client card outside, pieces hanging above and below] obviamente adaptado a nosotros, con nuestros colores, siguiendo nuestro system design, etc.. que piensas?»
 - L5 (parent) Drew 09 to 11 (`design/process-templates/_src/live.{js,css}`). It takes the look of a node canvas and not its free wiring: the path is one line, so there is nothing to connect wrongly, and with three own columns at most it always fits without panning. No glows, by `design/system.md`.
 - L6 (user, 2026-12-27) On whether the map is what he had in mind, and on only the owner changing templates: «1. si, completamente, de hecho es mejor de lo que tenia en la cabeza. 2. estoy de acuerdo.»
+- L7 (parent) Read in the code before the contract: no configuration is written when a vacancy is created, and the pipeline decoder is strict. So «Directo» writes nothing, and what is new goes to a table of its own instead of a new version of the stored pipeline.

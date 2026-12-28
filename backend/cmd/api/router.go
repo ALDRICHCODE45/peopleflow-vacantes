@@ -138,17 +138,18 @@ type routerDeps struct {
 	publicAssessmentLimit func(http.Handler) http.Handler
 	// requestMeta stores the audit request metadata (client IP, browser, IP
 	// source) in the context of every request (audit-log-v1 §4).
-	requestMeta           func(http.Handler) http.Handler
-	checklistHandler      *jobshttp.ChecklistHandler
-	checklistMarksHandler *jobshttp.ChecklistMarksHandler
-	sessionHandler        *identityhttp.SessionHandler // BFF sign-in/sign-out reports (audit-log-v1 §3)
-	auditHandler          *audithttp.Handler           // owner-only audit screen API (audit-log-v1 §8)
-	clientsHandler        *clientshttp.Handler         // clients and contacts (client-approval-v1 §5.1)
-	submissionsHandler    *submissionshttp.Handler     // send candidates to client (client-approval-v1 §5.2)
-	portalHandler         *clientportal.Handler        // portal access (client-approval-v1 §6)
-	inboxHandler          *inboxhttp.Handler           // recruiter inbox (recruiter-inbox-v1)
-	interviewsHandler     *interviewshttp.Handler      // interview scheduling (interviews-v1 §2)
-	interviewGuestHandler *guest.Handler               // the page of whoever is invited (interviews-v1 §3)
+	requestMeta            func(http.Handler) http.Handler
+	checklistHandler       *jobshttp.ChecklistHandler
+	checklistMarksHandler  *jobshttp.ChecklistMarksHandler
+	sessionHandler         *identityhttp.SessionHandler     // BFF sign-in/sign-out reports (audit-log-v1 §3)
+	auditHandler           *audithttp.Handler               // owner-only audit screen API (audit-log-v1 §8)
+	clientsHandler         *clientshttp.Handler             // clients and contacts (client-approval-v1 §5.1)
+	submissionsHandler     *submissionshttp.Handler         // send candidates to client (client-approval-v1 §5.2)
+	portalHandler          *clientportal.Handler            // portal access (client-approval-v1 §6)
+	inboxHandler           *inboxhttp.Handler               // recruiter inbox (recruiter-inbox-v1)
+	interviewsHandler      *interviewshttp.Handler          // interview scheduling (interviews-v1 §2)
+	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
+	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -286,6 +287,24 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(identityhttp.NoStore, d.requireAuth, d.requireOwner)
 		r.Put("/v2/me/company/talent-base-visibility", d.talentBaseHandler.Put)
 	})
+	// Process templates (process-templates-v1 §3): recruiter reads, owner writes.
+	if d.processTemplateHandler != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(identityhttp.NoStore, d.requireAuth)
+			r.Group(func(r chi.Router) {
+				r.Use(d.requireRecruiter)
+				r.Get("/v2/me/company/process-templates", d.processTemplateHandler.List)
+			})
+			r.Group(func(r chi.Router) {
+				r.Use(d.requireOwner)
+				r.Post("/v2/me/company/process-templates", d.processTemplateHandler.Create)
+				r.Put("/v2/me/company/process-templates/{id}", d.processTemplateHandler.Change)
+				r.Post("/v2/me/company/process-templates/{id}/archive", d.processTemplateHandler.Archive)
+				r.Put("/v2/me/company/process-template-uses", d.processTemplateHandler.Assign)
+			})
+		})
+	}
+
 	// Company logo (odd/tasks/company-logo-upload.md S5-S6): owner only, NoStore
 	// before the gates so their rejections are uncacheable too.
 	r.Group(func(r chi.Router) {
