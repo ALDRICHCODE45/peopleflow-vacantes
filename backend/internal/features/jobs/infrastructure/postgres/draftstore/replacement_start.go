@@ -431,6 +431,10 @@ func (s *Store) cloneReplacementConfiguration(ctx context.Context, tx pgx.Tx, so
 		}
 	}
 
+	if err = cloneProcessSettings(ctx, tx, source, newID, mapping); err != nil {
+		return nil, err
+	}
+
 	delivery, _, err := readDelivery(ctx, tx, source)
 	if err != nil {
 		return nil, err

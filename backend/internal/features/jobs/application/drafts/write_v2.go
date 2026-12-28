@@ -11,5 +11,5 @@ import (
 // re-authorizes the addressed draft and returns its frozen response unchanged.
 // Every error returns a zero Result. No HTTP route is wired to this capability.
 type V2Writer interface {
-	CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key string, body []byte) (Result, error)
+	CreateV2(ctx context.Context, companyID, actorID uuid.UUID, key string, template *uuid.UUID, body []byte) (Result, error)
 }

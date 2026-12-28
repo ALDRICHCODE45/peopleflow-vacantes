@@ -165,7 +165,7 @@ func TestDecode_SaysWhatIsWrongAndWhere(t *testing.T) {
 			t.Errorf("%s: want %q, got %v", name, tc.want, said)
 		}
 	}
-	for _, raw := range []string{"", "null", "[]", `{"columns":`, `{"columns":[],"columns":[]}`} {
+	for _, raw := range []string{"", "null", "[]", `{"columns":`, `{"columns":[],"columns":[]}`, strings.Replace(string(document(t, nil)), "Screening OK", `Screening \u0000`, 1)} {
 		var invalid *Invalid
 		if _, err := Decode([]byte(raw), places{}); !errors.As(err, &invalid) {
 			t.Errorf("%q: %v", raw, err)

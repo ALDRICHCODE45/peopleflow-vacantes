@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -74,6 +75,7 @@ import (
 	notifcapture "github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/capture"
 	notificationssender "github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/sender"
 	notificationsunsubscribe "github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/unsubscribe"
+	psychometricprofile "github.com/aldrichcode45/peopleflow-vacantes/internal/features/psychometrics/application/profile"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/clientportal"
 	runtimeconfig "github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/config"
 	runtimemetrics "github.com/aldrichcode45/peopleflow-vacantes/internal/runtime/metrics"
@@ -431,7 +433,7 @@ func run() error {
 		defer stopNotificationSender()
 	}
 	slog.Info("document storage", "enabled", documentConfig.Enabled(), "mode", documentConfig.Mode, "bucket", documentConfig.Bucket, "region", documentConfig.Region, "prefix", documentConfig.Prefix)
-	draftStore := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(postgres.LockMemberMutation)
+	draftStore := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(postgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
 	// Carried replacement candidates trigger the same stage-entry effects (psychometric auto-send) as an intake.
 	draftStore.WithStageEntryHook(newPsychometricStageEntryHook(draftStore))
 	participationHandler := applicationsv2http.NewHandler(applicationsv2postgres.NewStore(pool, auditRepo, participationRules{}, draftStore).WithStageEntryHook(newPsychometricStageEntryHook(draftStore)), draftjson.Decode)
@@ -583,6 +585,7 @@ func run() error {
 		inboxHandler:      newInboxHandler(pool),
 		interviewsHandler: newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
+		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(draftStore),
 		queries:                queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.
@@ -700,6 +703,9 @@ func mapDocumentAccessError(err error) error {
 	}
 	return err
 }
+
+// emptyPsychometricProfile is the one of a vacancy that nobody configured: a template only adds which columns send the test.
+func emptyPsychometricProfile() ([]byte, error) { return json.Marshal(psychometricprofile.Empty()) }
 
 func newProcessTemplateHandler(pool *pgxpool.Pool, events auditrepositories.AuditEventRepository) *jobshttp.ProcessTemplateHandler {
 	return jobshttp.NewProcessTemplateHandler(draftstore.NewProcessTemplateStore(pool, events))

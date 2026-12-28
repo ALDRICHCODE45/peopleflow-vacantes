@@ -3,6 +3,7 @@
 package processtemplate
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,7 +20,9 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/domain/valueobjects"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
+	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -114,7 +117,8 @@ func (v *validator) add(field, code string) {
 func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 	raw, err := draftjson.Decode(body)
 	root, ok := raw.(map[string]any)
-	if err != nil || !ok {
+	// The database keeps documents without this character, that a form accepts.
+	if err != nil || !ok || bytes.Contains(body, []byte(`\u0000`)) {
 		return Definition{}, &Invalid{Fields: []Field{{Field: "definition", Code: "invalid"}}}
 	}
 	v := &validator{geo: geo}
@@ -159,7 +163,8 @@ func (v *validator) columns(root map[string]any) []Column {
 		v.add("columns", "invalid")
 		return nil
 	}
-	out, keys, names := make([]Column, 0, len(items)), map[string]bool{}, map[string]bool{}
+	// The way out of every board already has a name.
+	out, keys, names := make([]Column, 0, len(items)), map[string]bool{}, map[string]bool{nameKey(pipelineconfig.Defaults(uuid.Nil).Exit.Name): true}
 	for i, item := range items {
 		path := fmt.Sprintf("columns[%d].", i)
 		object, ok := item.(map[string]any)
@@ -168,15 +173,15 @@ func (v *validator) columns(root map[string]any) []Column {
 			continue
 		}
 		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days")
-		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.text(object, path, "name", pipelineconfig.NameMaxLength),
+		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
 			v.add(path+"key", "duplicate")
 		}
-		if name := strings.ToLower(c.Name); c.Name != "" && names[name] {
+		if c.Name != "" && names[nameKey(c.Name)] {
 			v.add(path+"name", "duplicate")
 		}
-		keys[c.Key], names[strings.ToLower(c.Name)] = true, true
+		keys[c.Key], names[nameKey(c.Name)] = true, true
 		if slices.Contains(owned, c.Key) {
 			if purpose := v.oneOf(object, path, "purpose", purposes); purpose != "" {
 				c.Purpose = &purpose
@@ -217,11 +222,11 @@ func (v *validator) substates(root map[string]any) []string {
 	out, seen := make([]string, 0, len(items)), map[string]bool{}
 	for i, item := range items {
 		path := fmt.Sprintf("substates[%d]", i)
-		name := v.text(map[string]any{path: item}, "", path, pipelineconfig.NameMaxLength)
-		if name != "" && seen[strings.ToLower(name)] {
+		name := v.boardName(map[string]any{path: item}, "", path)
+		if name != "" && seen[nameKey(name)] {
 			v.add(path, "duplicate")
 		}
-		seen[strings.ToLower(name)] = true
+		seen[nameKey(name)] = true
 		out = append(out, name)
 	}
 	return out
@@ -381,6 +386,30 @@ func (v *validator) text(object map[string]any, path, name string, limit int) st
 		return value
 	}
 	return ""
+}
+
+// boardName is the name of a column or a substate, with the rule of the board: one that it would refuse, or write another
+// way, would keep a vacancy from being created.
+func (v *validator) boardName(object map[string]any, path, name string) string {
+	raw, present := object[name]
+	text, ok := raw.(string)
+	value, err := valueobjects.NewRequesterName(text)
+	switch {
+	case !present, errors.Is(err, valueobjects.ErrRequesterNameEmpty) && ok:
+		v.add(path+name, "required")
+	case errors.Is(err, valueobjects.ErrRequesterNameTooLong), utf8.RuneCountInString(value.Value()) > pipelineconfig.NameMaxLength:
+		v.add(path+name, "too_long")
+	case !ok, err != nil:
+		v.add(path+name, "invalid")
+	default:
+		return value.Value()
+	}
+	return ""
+}
+
+func nameKey(name string) string {
+	value, _ := valueobjects.NewRequesterName(name)
+	return value.Key()
 }
 
 // message may be null, and may have several lines. An empty one is none.

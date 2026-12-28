@@ -54,9 +54,9 @@ All under `/v2/me/company`, with session and an active company.
 | `POST /process-templates/{id}/archive` | owner | whoever used it goes back to the next of T5 |
 | `PUT /process-template-uses` | owner | `{ client_id, template_id }`. `client_id` null is the company; `template_id` null takes it away |
 | `GET /job-drafts/{id}/process-template` | who opens the vacancy | which one it started from, its settings, and whether it can still be changed |
-| `PUT /job-drafts/{id}/process-template` | who edits the vacancy | `{ template_id }`. Only while it is a draft: afterwards 409 `vacancy_already_published`. It replaces the whole configuration |
-| `GET /job-drafts/{id}/as-template` | owner | the definition of a vacancy, to save it, and what was left out |
-| `POST /job-drafts?process_template={id}` | as today | without it, T5. Not a template of the company, or archived: 409 `process_template_not_available` |
+| `PUT /job-drafts/{id}/process-template` | who edits the vacancy | `{ template_id }`. Only while it is a draft: afterwards 409 `vacancy_already_published`. It replaces the whole configuration, and every piece gets a new version: whoever had one open does not save over it |
+| `GET /job-drafts/{id}/as-template` | owner | `{ definition }`: how that vacancy is worked, to save it |
+| `POST /job-drafts?process_template={id}` | as today | without it, T5. Not a template of the company, or archived: 409 `process_template_not_available`. The same `Idempotency-Key` with another template: 409 `idempotency_conflict` |
 
 ```jsonc
 // GET /process-templates
@@ -73,9 +73,9 @@ All under `/v2/me/company`, with session and an active company.
 | Piece | Where | How |
 | --- | --- | --- |
 | Columns | `job_draft_pipeline_configs` | the five of the system take the ids of the vacancy; an own one, `uuid5(vacancy, "template:" + key)`. Not written when it is what a vacancy has by default |
-| Substates | `job_draft_substate_catalogs` | new ids; not written when there are none |
-| Checklist | `job_draft_checklists` | criteria with new ids, and the columns that remind of it; not written when there is nothing |
-| Psychometrics | `job_draft_psychometric_profiles` | only the columns that send it. What is evaluated is chosen in each vacancy, and nothing is sent until then |
+| Substates | `job_draft_substate_catalogs` | with ids of the vacancy; not written when there are none |
+| Checklist | `job_draft_checklists` | the criteria, and the columns that remind of it; not written when there is nothing |
+| Psychometrics | `job_draft_psychometric_profiles` | only the columns that send it. What is evaluated is chosen in each vacancy, and nothing is sent until then. Changing the template keeps what was already chosen |
 | Delivery | `job_draft_delivery_configs` | the column, how many, and the date: so many business days after today. Not written when `delivery` is null |
 | The rest | `job_draft_process_settings` | purpose and time by column id, client, interview, and the template and version it came from. Always written |
 

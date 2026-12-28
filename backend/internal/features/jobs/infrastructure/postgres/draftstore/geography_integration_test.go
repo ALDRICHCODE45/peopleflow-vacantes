@@ -5,6 +5,7 @@ package draftstore
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"reflect"
 	"testing"
@@ -171,7 +172,9 @@ func TestMigration00031RealV1V2CreateAndSaveDocuments(t *testing.T) {
 		name   string
 		create func(context.Context, uuid.UUID, uuid.UUID, string, []byte) (drafts.Result, error)
 		save   func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, bool, []byte) (drafts.Result, error)
-	}{{"v1", s.Create, s.Save}, {"v2", s.CreateV2, s.SaveV2}} {
+	}{{"v1", s.Create, s.Save}, {"v2", func(ctx context.Context, company, actor uuid.UUID, key string, body []byte) (drafts.Result, error) {
+		return s.CreateV2(ctx, company, actor, key, nil, body)
+	}, s.SaveV2}} {
 		created, err := writer.create(ctx, p.companyID, p.ownerID, uuid.NewString(), []byte(`{"fields":{"title":"Actual write\u0000 <>&","description":{"schema_version":1,"document":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Description\u0000"}]}]}}}}`))
 		if err != nil {
 			t.Fatal(writer.name, err)
@@ -184,7 +187,7 @@ func TestMigration00031RealV1V2CreateAndSaveDocuments(t *testing.T) {
 	}
 	// Current writers need the current schema (including vacancy teams). Only
 	// downgrade after their real create/save transactions have committed.
-	if err := goose.DownToContext(ctx, sqlDB, ".", 30); err != nil {
+	if err := downTo(ctx, pool, sqlDB, 30); err != nil {
 		t.Fatal(err)
 	}
 	for i := range rows {
@@ -216,7 +219,7 @@ func TestMigration00031RealV1V2CreateAndSaveDocuments(t *testing.T) {
 		}
 	}
 	assertStored(true, 1)
-	if err := goose.DownToContext(ctx, sqlDB, ".", 30); err != nil {
+	if err := downTo(ctx, pool, sqlDB, 30); err != nil {
 		t.Fatal(err)
 	}
 	assertStored(false, 2)
@@ -261,7 +264,7 @@ func TestMigration00041GeographyCreateDefaultsRollback(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if err := goose.DownToContext(ctx, sqlDB, ".", 40); err != nil {
+	if err := downTo(ctx, pool, sqlDB, 40); err != nil {
 		t.Fatal(err)
 	}
 	var version int64
@@ -297,7 +300,7 @@ func assertMigration00031DraftLifecycle(t *testing.T, retainedNUL bool) {
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	defer sqlDB.Close()
 	goose.SetBaseFS(migrations.MigrationsFS)
-	if err := goose.DownToContext(ctx, sqlDB, ".", 30); err != nil {
+	if err := downTo(ctx, pool, sqlDB, 30); err != nil {
 		t.Fatal(err)
 	}
 	// Always restore the latest schema before the existing fixture cleanup runs.
@@ -427,7 +430,7 @@ func assertMigration00031DraftLifecycle(t *testing.T, retainedNUL bool) {
 	if _, err := pool.Exec(ctx, `UPDATE job_drafts SET fields=$2,version=20 WHERE id=$1`, id, mustCanonical(t, doc)); err != nil {
 		t.Fatal(err)
 	}
-	if err := goose.DownToContext(ctx, sqlDB, ".", 30); err != nil {
+	if err := downTo(ctx, pool, sqlDB, 30); err != nil {
 		t.Fatal(err)
 	}
 	fields["location"] = nil
@@ -450,4 +453,13 @@ func assertMigration00031DraftLifecycle(t *testing.T, retainedNUL bool) {
 	if after := idempotencySnapshot(); after != frozenBefore {
 		t.Fatal("down changed frozen pre-G2 idempotency row")
 	}
+}
+
+// downTo goes back to an old schema. Every new vacancy writes its settings (00090), a table that refuses to be dropped
+// with rows and that did not exist in the schemas these tests look at.
+func downTo(ctx context.Context, pool *pgxpool.Pool, sqlDB *sql.DB, version int64) error {
+	if _, err := pool.Exec(ctx, `DO $$ BEGIN IF to_regclass('job_draft_process_settings') IS NOT NULL THEN DELETE FROM job_draft_process_settings; END IF; END $$`); err != nil {
+		return err
+	}
+	return goose.DownToContext(ctx, sqlDB, ".", version)
 }

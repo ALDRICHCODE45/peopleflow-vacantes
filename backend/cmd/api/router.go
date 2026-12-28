@@ -150,6 +150,7 @@ type routerDeps struct {
 	interviewsHandler      *interviewshttp.Handler          // interview scheduling (interviews-v1 §2)
 	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
 	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
+	vacancyTemplateHandler *jobshttp.VacancyTemplateHandler // what a vacancy has of a template (§4)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -294,6 +295,8 @@ func newRouter(d routerDeps) chi.Router {
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireRecruiter)
 				r.Get("/v2/me/company/process-templates", d.processTemplateHandler.List)
+				r.Get("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Get)
+				r.Put("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Put)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireOwner)
@@ -301,6 +304,7 @@ func newRouter(d routerDeps) chi.Router {
 				r.Put("/v2/me/company/process-templates/{id}", d.processTemplateHandler.Change)
 				r.Post("/v2/me/company/process-templates/{id}/archive", d.processTemplateHandler.Archive)
 				r.Put("/v2/me/company/process-template-uses", d.processTemplateHandler.Assign)
+				r.Get("/v2/me/company/job-drafts/{id}/as-template", d.vacancyTemplateHandler.AsTemplate)
 			})
 		})
 	}

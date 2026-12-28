@@ -281,7 +281,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 	companyRepo := companiespostgres.NewCompanyRepository(pool, auditRepo)
 
 	talentBase := talentbasepostgres.NewStore(pool, auditRepo)
-	store := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(companiespostgres.LockMemberMutation)
+	store := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(companiespostgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
 	store.WithStageEntryHook(newPsychometricStageEntryHook(store))
 	draftHandler := jobshttp.NewDraftHandler(store)
 	draftV2Handler := jobshttp.NewDraftV2Handler(store, store, store)
@@ -305,6 +305,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		metricsHandler:         newMetricsHandler(metrics),
 		notificationsHandler:   newNotificationsHandler(pool),
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
+		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(store),
 		requireAuth:            requireAuth,
 		requireCandidate:       identityhttp.RequireCandidateRole(identityUserRepo),
 		requireRecruiter:       requireRecruiter,

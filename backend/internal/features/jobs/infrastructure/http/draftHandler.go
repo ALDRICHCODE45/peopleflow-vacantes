@@ -41,6 +41,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/lifecycle"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/processtemplate"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/vacancygeo"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/vacancyteam"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
@@ -302,6 +303,10 @@ func classifyDraftError(err error) httpjson.Definition {
 		return httpjson.Resolve(httpjson.CodeTeamAccessEnded)
 	case errors.Is(err, drafts.ErrNotFound):
 		return httpjson.Resolve(httpjson.CodeNotFound)
+	case errors.Is(err, processtemplate.ErrNotAvailable):
+		return httpjson.Resolve(httpjson.CodeProcessTemplateNotAvailable)
+	case errors.Is(err, processtemplate.ErrPublished):
+		return httpjson.Resolve(httpjson.CodeVacancyAlreadyPublished)
 	case errors.Is(err, drafts.ErrPayloadTooLarge):
 		return httpjson.Resolve(httpjson.CodePayloadTooLarge)
 	case errors.Is(err, drafts.ErrInvalidRequest):

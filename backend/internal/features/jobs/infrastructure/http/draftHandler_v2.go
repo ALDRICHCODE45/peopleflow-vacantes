@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
+	"github.com/google/uuid"
 )
 
 // DraftV2Handler is employer-only schema-2 transport. It does not register
@@ -37,11 +39,21 @@ func (h *DraftV2Handler) createDraft(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Which template it starts from (process-templates-v1 §3). Without it, the client's or the company's.
+	var template *uuid.UUID
+	if raw := r.URL.Query().Get("process_template"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeProcessTemplateNotAvailable))
+			return
+		}
+		template = &id
+	}
 	body, ok := readDraftBody(w, r)
 	if !ok {
 		return
 	}
-	result, err := h.writer.CreateV2(r.Context(), cc.CompanyID, cc.UserID, key, body)
+	result, err := h.writer.CreateV2(r.Context(), cc.CompanyID, cc.UserID, key, template, body)
 	if err != nil {
 		writeDraftError(w, err)
 		return
