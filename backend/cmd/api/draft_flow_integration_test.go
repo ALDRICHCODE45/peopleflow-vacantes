@@ -283,7 +283,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 
 	talentBase := talentbasepostgres.NewStore(pool, auditRepo)
 	store := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(companiespostgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
-	store.WithStageEntryHook(newPsychometricStageEntryHook(store)).WhenMarked(happened(automations.ChecklistDone))
+	store.WithStageEntryHook(entered{newPsychometricStageEntryHook(store)}).WhenMarked(happened(automations.ChecklistDone))
 	draftHandler := jobshttp.NewDraftHandler(store)
 	draftV2Handler := jobshttp.NewDraftV2Handler(store, store, store)
 	jobHandler := jobshttp.NewJobHandler(jobsusecases.NewJobService(jobspostgres.NewJobRepository(queries)))
@@ -300,7 +300,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 	}
 	auditHandler := newAuditHandler(pool, auditpostgres.NewAuditEventRepository())
 	metrics := newMetricsService(pool, auditRepo)
-	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(store))
+	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(entered{newPsychometricStageEntryHook(store)})
 	boardStore.WithCalendar(businesscalendar.IsBusinessDay)
 	router := newRouter(routerDeps{
 		metricsHandler:         newMetricsHandler(metrics),

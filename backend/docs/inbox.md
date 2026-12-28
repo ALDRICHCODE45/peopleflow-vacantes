@@ -13,6 +13,7 @@ or a number of it. There is no table of tasks to keep in step with the facts.
 | Latest submission of each active candidate, with its last message, contacts and outcome | `sent` |
 | Active candidates that no client has, a week or more in their stage | `idle` |
 | Interviews that may ask for something (`interviews-v1.md` §6) | `meetings` |
+| What a rule proposes, and who came into a column that tells somebody (`automations-v1.md` §5) | `proposed`, `arrivals` |
 | What was solved in 14 days (only for the view `done`) | `done` |
 | What it asks for, groups, order, postponed, counts, pages | `application/inbox.go`, without a database |
 

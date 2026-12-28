@@ -440,7 +440,7 @@ func TestAutomations_SomebodyAppliesAndAnswersWhatIsWanted(t *testing.T) {
 				}
 			})
 			jobs := draftstore.NewStore(v.h.pool, auditpostgres.NewAuditEventRepository())
-			store := intakepg.NewStore(v.h.pool, auditpostgres.NewAuditEventRepository(), participationRules{}, jobs).WithStageEntryHook(applied{newPsychometricStageEntryHook(jobs)})
+			store := intakepg.NewStore(v.h.pool, auditpostgres.NewAuditEventRepository(), participationRules{}, jobs).WithStageEntryHook(entered{newPsychometricStageEntryHook(jobs)})
 			if _, err := store.Apply(t.Context(), sub, uuid.MustParse(v.id), uuid.New(), intake.Request{CVID: cv, Revision: form.Revision, Answers: []intake.Answer{{QuestionID: question, OptionID: tc.option, HasOption: true}}}); err != nil {
 				t.Fatal(err)
 			}

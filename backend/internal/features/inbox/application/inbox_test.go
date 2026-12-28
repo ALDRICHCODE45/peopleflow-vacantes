@@ -447,3 +447,78 @@ func TestInterviews_AndWhatFollows(t *testing.T) {
 		t.Errorf("%+v", page.Clients)
 	}
 }
+
+func TestProposed_AsksOnceAndInsteadOfWhatTheInterviewWouldAsk(t *testing.T) {
+	proposed := func(change func(*Proposed)) Proposed {
+		out := Proposed{Person: person("Ana", ago(30*day)), Proposal: Proposal{Run: uuid.New(), Trigger: "test_finished", Next: Stage{ID: "next", Name: "Validación"}}, At: ago(time.Hour)}
+		if change != nil {
+			change(&out)
+		}
+		return out
+	}
+	one := proposed(nil)
+	w := world(nil, one.Person)
+	w.Proposed = []Proposed{one}
+	if got := summary(w); got != "todo: proposed" {
+		t.Errorf("whoever is proposed is not stalled too: %q", got)
+	}
+	item := w.Items()[ViewTodo][0]
+	if item.ID != "proposed:"+one.Run.String() || item.Proposal == nil || item.Proposal.Next.Name != "Validación" || item.Late || item.CandidatesTotal != 1 {
+		t.Errorf("%+v", item)
+	}
+	if page := w.Page(Query{View: ViewTodo, Limit: 5}); page.Types.Decide != 1 {
+		t.Errorf("%+v", page.Types)
+	}
+	w.Proposed[0].Mine = false
+	w.Idle = nil
+	if got := summary(w); got != "" {
+		t.Errorf("of somebody else: %q", got)
+	}
+	m := meeting(ago(3*time.Hour), func(m *Meeting) { m.Outcome, m.OutcomeAt = "took_place", ptr(ago(time.Hour)) })
+	about := proposed(func(p *Proposed) { p.Person = m.Person })
+	w = world(nil)
+	w.Meetings, w.Snoozes = []Meeting{m}, map[string]Snooze{"interview_next:" + m.ID.String(): {FactAt: *m.OutcomeAt, Until: ago(time.Minute)}}
+	if got := summary(w); got != "todo: interview_next" {
+		t.Fatal(got)
+	}
+	w.Proposed = []Proposed{about}
+	if got := summary(w); got != "todo: proposed" {
+		t.Errorf("one interview asks for one thing: %q", got)
+	}
+}
+
+func TestArrivals_AreOneMatterPerColumn(t *testing.T) {
+	arrival := func(name string, at time.Duration) Arrival {
+		return Arrival{Person: person(name, ago(at)), Text: "Revisa su perfil", At: ago(at)}
+	}
+	last, first := arrival("Bruno", time.Hour), arrival("Ana", 3*time.Hour)
+	last.Text = "Llama hoy"
+	w := world(nil)
+	w.Arrivals = []Arrival{last, first}
+	items := w.Items()[ViewTodo]
+	if len(items) != 1 || items[0].Kind != KindArrived || items[0].CandidatesTotal != 2 || !items[0].At.Equal(last.At) || *items[0].Text != "Llama hoy" || !strings.HasPrefix(items[0].ID, "arrived:99999999") {
+		t.Fatalf("%+v", items)
+	}
+	// Postponed, the next one to come brings it back.
+	w.Snoozes[items[0].ID] = Snooze{FactAt: items[0].At, Until: now.Add(day)}
+	if got := summary(w); got != "snoozed: arrived" {
+		t.Error(got)
+	}
+	w.Arrivals = append(w.Arrivals, arrival("Carla", time.Minute))
+	if got := summary(w); got != "todo: arrived" {
+		t.Error(got)
+	}
+	// Once somebody has been there too long, being stalled says it. The rest of the team only knows of the arrival.
+	long := arrival("Dora", 30*day)
+	w = world(nil, long.Person)
+	w.Arrivals = []Arrival{long}
+	if got := summary(w); got != "todo: stalled" {
+		t.Error(got)
+	}
+	long.Mine = false
+	w = world(nil)
+	w.Arrivals = []Arrival{long}
+	if got := summary(w); got != "todo: arrived" {
+		t.Error(got)
+	}
+}

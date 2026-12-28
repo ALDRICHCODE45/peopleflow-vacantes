@@ -32,16 +32,22 @@ func happened(trigger string) func(ctx context.Context, tx pgx.Tx, participation
 	}
 }
 
-// applied adds, to what already happens when somebody applies, that the rules know it.
-type applied struct {
+// entered adds, to what already happens when somebody comes into a column, what the vacancy does by itself.
+type entered struct {
 	next interface {
 		OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error
 	}
 }
 
-func (a applied) OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error {
-	if err := a.next.OnStageEntered(ctx, tx, process, participation, stage, kind); err != nil {
+func (e entered) OnStageEntered(ctx context.Context, tx pgx.Tx, process, participation, stage uuid.UUID, kind string) error {
+	if err := e.next.OnStageEntered(ctx, tx, process, participation, stage, kind); err != nil {
 		return err
+	}
+	if err := automationsstore.Arrived(ctx, tx, participation, stage); err != nil {
+		return err
+	}
+	if kind != "apply" {
+		return nil
 	}
 	return automationsstore.Happened(ctx, tx, participation, automations.AnswersWanted)
 }

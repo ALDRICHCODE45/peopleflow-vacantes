@@ -2,7 +2,9 @@
 package http
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -17,7 +19,14 @@ type Desk interface {
 	Accept(ctx context.Context, company, actor, vacancy, id uuid.UUID) error
 	Dismiss(ctx context.Context, company, actor, vacancy, id uuid.UUID) error
 	Undo(ctx context.Context, company, actor, vacancy, id uuid.UUID) error
+	// Finish says that what a column asked about these people is done.
+	Finish(ctx context.Context, company, actor, vacancy uuid.UUID, participations []uuid.UUID) error
 }
+
+const (
+	maxPeople = 200
+	maxBytes  = 1 << 14
+)
 
 type Handler struct{ desk Desk }
 
@@ -30,6 +39,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handle
 		r.Post(base+"/accept", answer(h.desk.Accept))
 		r.Post(base+"/dismiss", answer(h.desk.Dismiss))
 		r.Post(base+"/undo", answer(h.desk.Undo))
+		r.Post("/v2/me/company/job-drafts/{id}/arrivals/done", h.finish)
 	})
 }
 
@@ -53,6 +63,41 @@ func answer(do func(ctx context.Context, company, actor, vacancy, id uuid.UUID) 
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+func (h *Handler) finish(w http.ResponseWriter, r *http.Request) {
+	who, ok := identitysecurity.CompanyContextFromContext(r.Context())
+	if !ok {
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
+		return
+	}
+	vacancy, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeNotFound))
+		return
+	}
+	body, ok := httpjson.ReadBody(w, r, maxBytes)
+	if !ok {
+		return
+	}
+	var in struct {
+		People []uuid.UUID `json:"participation_ids"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&in); err != nil || decoder.More() {
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInvalidRequest))
+		return
+	}
+	if len(in.People) == 0 || len(in.People) > maxPeople {
+		httpjson.WriteValidationError(w, []httpjson.ValidationField{{Field: "participation_ids", Code: "invalid"}})
+		return
+	}
+	if err := h.desk.Finish(r.Context(), who.CompanyID, who.UserID, vacancy, in.People); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func writeError(w http.ResponseWriter, err error) {

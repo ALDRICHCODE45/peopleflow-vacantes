@@ -436,8 +436,8 @@ func run() error {
 	slog.Info("document storage", "enabled", documentConfig.Enabled(), "mode", documentConfig.Mode, "bucket", documentConfig.Bucket, "region", documentConfig.Region, "prefix", documentConfig.Prefix)
 	draftStore := draftstore.NewStore(pool, auditRepo).WithMemberMutationGuard(postgres.LockMemberMutation).WithPsychometricDefault(emptyPsychometricProfile)
 	// Carried replacement candidates trigger the same stage-entry effects (psychometric auto-send) as an intake.
-	draftStore.WithStageEntryHook(newPsychometricStageEntryHook(draftStore)).WhenMarked(happened(automations.ChecklistDone))
-	participationHandler := applicationsv2http.NewHandler(applicationsv2postgres.NewStore(pool, auditRepo, participationRules{}, draftStore).WithStageEntryHook(applied{newPsychometricStageEntryHook(draftStore)}), draftjson.Decode)
+	draftStore.WithStageEntryHook(entered{newPsychometricStageEntryHook(draftStore)}).WhenMarked(happened(automations.ChecklistDone))
+	participationHandler := applicationsv2http.NewHandler(applicationsv2postgres.NewStore(pool, auditRepo, participationRules{}, draftStore).WithStageEntryHook(entered{newPsychometricStageEntryHook(draftStore)}), draftjson.Decode)
 
 	// Jobs wiring: jobs repo (sqlc data layer over the same pool)
 	// -> service -> handler. Public read slice — no identity user
@@ -456,7 +456,7 @@ func run() error {
 	// event and (for create) the idempotency record commit atomically. The
 	// store owns the owner-or-active-tramo rule and every precondition; the HTTP
 	// adapter is a thin transport over drafts.Store.
-	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{draftStore}, movementStorage, draftjson.Decode).WithStageEntryHook(newPsychometricStageEntryHook(draftStore))
+	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{draftStore}, movementStorage, draftjson.Decode).WithStageEntryHook(entered{newPsychometricStageEntryHook(draftStore)})
 	boardStore.WithCalendar(businesscalendar.IsBusinessDay)
 	// client-approval-v1 §2: what a client answered takes effect ten minutes later, every 5 s in every instance. Stopped, and
 	// waited for, on shutdown before the pool is closed.

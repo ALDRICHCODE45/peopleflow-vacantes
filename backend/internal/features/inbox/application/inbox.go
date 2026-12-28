@@ -40,6 +40,10 @@ const (
 	KindInterviewLeft        = "interview_left"
 	KindInterviewNext        = "interview_next"
 
+	// What a rule proposes, and who came into a column that tells somebody (automations-v1 §5).
+	KindProposed = "proposed"
+	KindArrived  = "arrived"
+
 	TypeQuestion = "question"
 	TypeDecide   = "decide"
 	TypeDelivery = "delivery"
@@ -95,6 +99,8 @@ type Stage struct {
 	Placement bool   `json:"-"`
 	// Limit is how many business days somebody may stay there.
 	Limit int `json:"-"`
+	// Next is the column that follows, when a rule may take somebody there.
+	Next string `json:"-"`
 }
 
 type Candidate struct {
@@ -139,8 +145,31 @@ type Item struct {
 	Done            *Done       `json:"done"`
 	// Interview is the one an item of that type is about.
 	Interview *Interview `json:"interview"`
+	// Proposal is what a rule proposes, in an item of that kind.
+	Proposal *Proposal `json:"proposal"`
 	// names are all its candidates, also those that Candidates leaves out.
 	names []string
+}
+
+// Proposal is moving somebody to the column that follows, because of what happened.
+type Proposal struct {
+	Run     uuid.UUID `json:"run_id"`
+	Trigger string    `json:"trigger"`
+	Next    Stage     `json:"next_stage"`
+}
+
+// Proposed is somebody that a rule proposes to move, while nothing else has happened to them.
+type Proposed struct {
+	Person
+	Proposal
+	At time.Time
+}
+
+// Arrival is somebody who came into a column that tells whoever asks, and nobody has said that it is done.
+type Arrival struct {
+	Person
+	Text string
+	At   time.Time
 }
 
 // typeOf groups the kinds by what they ask of the recruiter (C10). What waits for somebody else has none.
@@ -250,7 +279,7 @@ func typeOf(kind string) string {
 	switch kind {
 	case KindQuestion:
 		return TypeQuestion
-	case KindToMove, KindDeclined:
+	case KindToMove, KindDeclined, KindProposed, KindArrived:
 		return TypeDecide
 	case KindUndelivered, KindOverdue:
 		return TypeDelivery
@@ -352,6 +381,8 @@ type World struct {
 	Idle []Person
 	// Meetings are the interviews that may ask for something.
 	Meetings []Meeting
+	Proposed []Proposed
+	Arrivals []Arrival
 	Done     []Item
 	Snoozes  map[string]Snooze
 }
@@ -428,6 +459,16 @@ func (w *World) Items() map[string][]Item {
 			}
 		}
 	}
+	proposed := map[uuid.UUID]bool{}
+	for i := range w.Proposed {
+		p := &w.Proposed[i]
+		busy[p.Participation], proposed[p.Participation] = true, true
+		if p.Mine {
+			id := KindProposed + ":" + p.Run.String()
+			add(id, KindProposed, p.At, p.Person, nil)
+			matters[id].Proposal = &p.Proposal
+		}
+	}
 	for i := range w.Meetings {
 		m := &w.Meetings[i]
 		// Whoever has an interview to come, or one nobody has said how it went, is not stalled; and once somebody says it,
@@ -436,14 +477,31 @@ func (w *World) Items() map[string][]Item {
 			busy[m.Participation] = true
 		}
 		kind, at := m.kindOf(w.Now)
-		if kind == "" || !m.Mine {
+		// One interview asks for one thing at a time: what the rule proposes already says it.
+		if kind == "" || !m.Mine || kind == KindInterviewNext && proposed[m.Participation] {
 			continue
 		}
 		add(kind+":"+m.ID.String(), kind, at, m.Person, nil)
 		matters[kind+":"+m.ID.String()].Interview = &m.Interview
 	}
+	stalled := func(person Person) bool {
+		_, long := w.Calendar.Stalled(person.EnteredStage, w.Now, person.Stage.Placement, person.Stage.Limit)
+		return long && person.Mine && !busy[person.Participation]
+	}
+	slices.SortStableFunc(w.Arrivals, func(a, b Arrival) int { return a.At.Compare(b.At) })
+	for i := range w.Arrivals {
+		a := &w.Arrivals[i]
+		// Whoever has been there too long is already asked for.
+		if stalled(a.Person) {
+			continue
+		}
+		// Those who came for the same are one matter, as old as the last one: the next to come brings it back.
+		id := KindArrived + ":" + a.Vacancy.ID.String() + ":" + a.Stage.ID
+		add(id, KindArrived, a.At, a.Person, nil)
+		matters[id].At, matters[id].Text = a.At, &a.Text
+	}
 	for _, person := range w.Idle {
-		if _, stalled := w.Calendar.Stalled(person.EnteredStage, w.Now, person.Stage.Placement, person.Stage.Limit); stalled && person.Mine && !busy[person.Participation] {
+		if stalled(person) {
 			add(KindStalled+":"+person.Vacancy.ID.String()+":"+person.Stage.ID, KindStalled, person.EnteredStage, person, nil)
 		}
 	}
