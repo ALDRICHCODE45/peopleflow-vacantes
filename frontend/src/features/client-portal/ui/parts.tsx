@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
+import Link from "next/link";
 import { cn } from "cn";
 import { Check, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -14,11 +15,12 @@ export function PortalPage({ children, className }: { children: ReactNode; class
   return <main className={cn("pf-portal flex h-dvh flex-col overflow-hidden bg-background text-base", className)}>{children}</main>;
 }
 
-/** Whose portal this is. The agency has no logo in the portal yet, so its initial stands in. */
-export function AgencyBar({ agency, action }: { agency: string; action?: ReactNode }) {
-  return <header className="flex min-h-14 flex-none items-center gap-2.5 pr-2 pl-5">
+/** Whose portal this is, and the way home from anywhere but home. The agency has no logo in the portal yet, so its initial stands in. */
+export function AgencyBar({ agency, action, home, className }: { agency: string; action?: ReactNode; home?: boolean; className?: string }) {
+  return <header className={cn("flex min-h-14 flex-none items-center gap-2.5 pr-2 pl-5", className)}>
     <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-lg bg-foreground text-sm font-semibold text-background">{initials(agency).slice(0, 1)}</span>
     <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{agency}</span>
+    {home && <Link href="/portal/vacantes" prefetch={false} className="inline-flex min-h-11 flex-none items-center rounded-xl px-2.5 text-[15px] font-semibold text-primary-text outline-none hover:underline focus-visible:pf-focus-outline underline-offset-4">Tus vacantes</Link>}
     {action}
   </header>;
 }

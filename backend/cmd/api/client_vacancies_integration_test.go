@@ -150,6 +150,9 @@ func TestPortalVacancies_FromBeforeShowNothingNew(t *testing.T) {
 	if waiting["people"] != 2.0 || waiting["agreements"] != 0.0 || batch["people"] != 2.0 || batch["id"] != w.batch || batch["vacancy_title"] != "Backend Go" {
 		t.Errorf("waiting %v", waiting)
 	}
+	if sent := laura.ok(t, "GET", "/batches", "")["items"].([]any)[0].(map[string]any); sent["vacancy_id"] != w.vacancy {
+		t.Errorf("a send says which vacancy it is of: %v", sent)
+	}
 	vacancy := exactKeys(t, home["vacancies"].([]any)[0], "id", "title", "openings", "hired", "since", "target_date", "contact", "path")
 	if vacancy["path"] != nil || vacancy["hired"] != nil || vacancy["openings"] != 2.0 || vacancy["title"] != "Backend Go" || vacancy["target_date"] != nil {
 		t.Errorf("vacancy %v", vacancy)

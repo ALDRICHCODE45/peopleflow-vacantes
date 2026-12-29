@@ -17,7 +17,7 @@ export const meSchema = z.object({ contact_name: z.string(), agency_name: z.stri
 export type Me = z.infer<typeof meSchema>;
 
 export const batchSchema = z.object({
-  id, vacancy_title: z.string(), recruiter_name: z.string(), message: z.string(), sent_at: instant, due_at: instant.nullable(),
+  id, vacancy_id: id.optional(), vacancy_title: z.string(), recruiter_name: z.string(), message: z.string(), sent_at: instant, due_at: instant.nullable(),
   total: z.number().int(), answered: z.number().int(), candidate_names: z.array(z.string()).optional(), availability_days: z.array(z.string()), client_note: z.string().nullable(),
 });
 export type Batch = z.infer<typeof batchSchema>;

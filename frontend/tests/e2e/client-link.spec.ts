@@ -43,6 +43,36 @@ test("a client enters from the email, answers for a candidate and confirms an in
   await expect(page.getByText("Respondiste 1 de 2")).toBeVisible();
 });
 
+test("a client sees how their vacancy goes, and it changes with what they answer", async ({ page }) => {
+  // Contrast is measured on what stays, not on something halfway in.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/portal/${PORTAL_LINK}`);
+  await page.getByRole("button", { name: "Ver a los candidatos" }).click();
+  await page.getByRole("link", { name: "Tus vacantes" }).click();
+  await expect(page).toHaveURL(/\/portal\/vacantes$/);
+  await expect(page.getByRole("heading", { name: "Te esperan 2 personas" })).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await accessible(page);
+
+  await page.getByRole("region", { name: "Tu vacante" }).getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Coordinador de Logística" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 personas esperan tu respuesta" })).toBeVisible();
+  await page.getByRole("button", { name: /Buscando/ }).click();
+  await expect(page.getByRole("heading", { name: "24 personas que encontramos" })).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await accessible(page);
+
+  await page.getByRole("button", { name: /Contigo/ }).click();
+  await page.getByRole("link", { name: /Mariana Torres Vega/ }).click();
+  await page.getByRole("button", { name: "Me interesa" }).click();
+  await expect(page.getByText("Puedes cambiarla hasta las")).toBeVisible();
+  // Somebody already inside who opens the portal again comes to their vacancies, not to an email that was used.
+  await page.goto("/portal");
+  await expect(page).toHaveURL(/\/portal\/vacantes$/);
+  await expect(page.getByRole("heading", { name: "Te espera 1 persona" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Tu vacante" }).getByRole("list", { name: "Cómo va" }).getByRole("listitem")).toHaveText(["24Buscando", "2Revisando", "1Contigo", "1Entrevista", "0Contratado"]);
+});
+
 test("an interview that moved is not confirmed: the client sees the new hour", async ({ page, request }) => {
   await page.goto(`/portal/${PORTAL_LINK}`);
   await page.getByRole("button", { name: "Ver a los candidatos" }).click();
@@ -67,8 +97,10 @@ test("a used link and one that never existed say what to do, and show nobody", a
     await expect(page.getByRole("button", { name: "Ver a los candidatos" })).toHaveCount(0);
     await expect(page.getByText("Mariana")).toHaveCount(0);
   }
-  await page.goto("/portal/envios");
-  await expect(page).toHaveURL(/\/portal$/);
+  for (const path of ["/portal/envios", "/portal/vacantes", "/portal/vacantes/66666666-6666-4666-8666-666666666666"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/portal$/);
+  }
 });
 
 test("somebody invited answers from the email, and opening it answers nothing", async ({ page }) => {

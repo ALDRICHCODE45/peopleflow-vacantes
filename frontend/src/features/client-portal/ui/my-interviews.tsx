@@ -60,10 +60,10 @@ export function MyInterviews({ state, onDecline, open, className }: { state: Min
     return <li key={item.id} className="pf-portal-rise rounded-2xl bg-card p-4 ring-1 ring-border"><InterviewItem item={item} state={state} onDecline={onDecline}
       who={!way ? <div className={row}>{face(item)}{body}</div> : "href" in way ? <Link href={way.href} prefetch={false} className={press}>{face(item)}{body}</Link> : <button type="button" onClick={way.onClick} className={press}>{face(item)}{body}</button>} /></li>;
   };
-  return <section aria-label="Tus entrevistas" className={className}>
+  return <section aria-label="Tus entrevistas" className={`@container ${className ?? ""}`}>
     <h2 className="text-[19px] leading-snug font-semibold tracking-[-0.01em]">{state.items.length === 1 ? "Tu entrevista" : "Tus entrevistas"}</h2>
-    {cards.length > 0 && <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5">{cards.map(card)}</ul>}
-    {lines.length > 0 && <ul className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2.5">{lines.map(item => unfolded === item.id ? card(item) : <li key={item.id}>
+    {cards.length > 0 && <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2.5 @3xl:grid-cols-2 @3xl:gap-3">{cards.map(card)}</ul>}
+    {lines.length > 0 && <ul className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2.5 @3xl:grid-cols-2 @3xl:gap-3">{lines.map(item => unfolded === item.id ? card(item) : <li key={item.id}>
       <button type="button" aria-expanded={false} onClick={() => setUnfolded(item.id)} className="pf-portal-press flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-4 py-2 text-left ring-1 ring-border outline-none hover:ring-brand-selected-edge focus-visible:pf-focus-outline">
         <span className="min-w-0 flex-1"><span className="block truncate leading-snug font-semibold">{item.candidate}</span><span className="block text-sm text-muted-foreground">{shortDay(item)}</span></span>
         <Mark response={item.answer.response} /><ChevronDown aria-hidden="true" className="size-5 flex-none text-muted-foreground" /></button></li>)}</ul>}

@@ -33,6 +33,7 @@ type Storage interface {
 // Batch is one group of candidates as the contact received it.
 type Batch struct {
 	ID            uuid.UUID  `json:"id"`
+	VacancyID     uuid.UUID  `json:"vacancy_id"`
 	VacancyTitle  string     `json:"vacancy_title"`
 	RecruiterName string     `json:"recruiter_name"`
 	Message       string     `json:"message"`
@@ -106,7 +107,7 @@ const receivedSQL = ` FROM client_batches b
 
 const titleSQL = `COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title','')`
 
-const batchSQL = `SELECT b.id,` + titleSQL + `,u.full_name,b.message,b.sent_at,b.due_at,shown.total,shown.answered,
+const batchSQL = `SELECT b.id,b.vacancy_id,` + titleSQL + `,u.full_name,b.message,b.sent_at,b.due_at,shown.total,shown.answered,
  COALESCE(ARRAY(SELECT s.disclosed->>'full_name' FROM client_submissions s WHERE s.batch_id=b.id AND s.status<>'withdrawn' ORDER BY s.position,s.id LIMIT 3),'{}'),
  COALESCE(ARRAY(SELECT to_char(day,'YYYY-MM-DD') FROM unnest(b.availability_days) day ORDER BY day),'{}'),b.client_note` + receivedSQL + `
  CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE s.status<>'withdrawn') AS total,count(*) FILTER (WHERE s.status IN ('approved','rejected')) AS answered
@@ -133,7 +134,7 @@ type querier interface {
 
 func scanBatch(row pgx.CollectableRow) (Batch, error) {
 	var b Batch
-	err := row.Scan(&b.ID, &b.VacancyTitle, &b.RecruiterName, &b.Message, &b.SentAt, &b.DueAt, &b.Total, &b.Answered, &b.Names, &b.Days, &b.Note)
+	err := row.Scan(&b.ID, &b.VacancyID, &b.VacancyTitle, &b.RecruiterName, &b.Message, &b.SentAt, &b.DueAt, &b.Total, &b.Answered, &b.Names, &b.Days, &b.Note)
 	b.SentAt = b.SentAt.UTC()
 	utc(b.DueAt)
 	return b, err
