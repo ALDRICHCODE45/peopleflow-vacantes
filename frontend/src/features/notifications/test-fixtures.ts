@@ -218,6 +218,7 @@ const MEMBER_KINDS: [string, "mandatory" | "operational"][] = [
   ["psychometric_completed", "operational"], ["psychometric_pending", "operational"],
   ["client_answered", "operational"], ["client_question", "operational"],
   ["candidate_moved", "operational"], ["team_answered", "operational"],
+  ["approval_asked", "operational"], ["approval_question", "operational"], ["approval_late", "operational"],
 ];
 const CANDIDATE_TYPES = ["candidate_status_changed", "candidate_message_received", "candidate_test_pending"];
 

@@ -596,6 +596,23 @@ func (q *Queries) GetNotificationUnsubscribeTarget(ctx context.Context, arg GetN
 	return i, err
 }
 
+const getWaitingApproval = `-- name: GetWaitingApproval :one
+SELECT id FROM team_approvals
+WHERE participation_id = $1::uuid AND stage_id = $2::uuid AND status = 'waiting'
+`
+
+type GetWaitingApprovalParams struct {
+	ParticipationID uuid.UUID `json:"participation_id"`
+	StageID         uuid.UUID `json:"stage_id"`
+}
+
+func (q *Queries) GetWaitingApproval(ctx context.Context, arg GetWaitingApprovalParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getWaitingApproval, arg.ParticipationID, arg.StageID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertImmediateNotificationEmailDelivery = `-- name: InsertImmediateNotificationEmailDelivery :exec
 INSERT INTO notification_email_deliveries (id, recipient_user_id, recipient_kind, company_id, type, group_key, job_id, send_after)
 VALUES (
@@ -748,7 +765,7 @@ func (q *Queries) InsertNotificationEvent(ctx context.Context, arg InsertNotific
 }
 
 const insertScheduledNotification = `-- name: InsertScheduledNotification :execrows
-INSERT INTO notifications (id, recipient_user_id, recipient_kind, recipient_reason, company_id, type, group_key, job_id, commitment_date, payload, in_app)
+INSERT INTO notifications (id, recipient_user_id, recipient_kind, recipient_reason, company_id, type, group_key, job_id, participation_id, commitment_date, payload, in_app)
 VALUES (
     $1::uuid,
     $2::uuid,
@@ -758,11 +775,12 @@ VALUES (
     $5::text,
     $6::text,
     $7::uuid,
-    $8::date,
-    $9::jsonb,
-    $10::boolean
+    $8::uuid,
+    $9::date,
+    $10::jsonb,
+    $11::boolean
 )
-ON CONFLICT (recipient_user_id, type, job_id, commitment_date) WHERE commitment_date IS NOT NULL DO NOTHING
+ON CONFLICT (recipient_user_id, type, job_id, commitment_date, (COALESCE(payload->>'approval_id',''))) WHERE commitment_date IS NOT NULL DO NOTHING
 `
 
 type InsertScheduledNotificationParams struct {
@@ -773,13 +791,14 @@ type InsertScheduledNotificationParams struct {
 	Type            string      `json:"type"`
 	GroupKey        string      `json:"group_key"`
 	JobID           uuid.UUID   `json:"job_id"`
+	ParticipationID pgtype.UUID `json:"participation_id"`
 	CommitmentDate  pgtype.Date `json:"commitment_date"`
 	Payload         []byte      `json:"payload"`
 	InApp           bool        `json:"in_app"`
 }
 
 // Scheduled notification (D21): each (recipient, type, job, date) fires at
-// most once; a renegotiated date is a new key. No actor, no source event.
+// most once, and each approval on its own; a renegotiated date is a new key. No actor, no source event.
 // in_app as in InsertNotification (v2 D6, D7); affected rows feed v2 D8.
 func (q *Queries) InsertScheduledNotification(ctx context.Context, arg InsertScheduledNotificationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertScheduledNotification,
@@ -790,6 +809,7 @@ func (q *Queries) InsertScheduledNotification(ctx context.Context, arg InsertSch
 		arg.Type,
 		arg.GroupKey,
 		arg.JobID,
+		arg.ParticipationID,
 		arg.CommitmentDate,
 		arg.Payload,
 		arg.InApp,
@@ -932,6 +952,50 @@ func (q *Queries) ListCandidateNotificationJobs(ctx context.Context, arg ListCan
 	return items, nil
 }
 
+const listLateApprovals = `-- name: ListLateApprovals :many
+SELECT t.id, t.process_id AS job_id, t.company_id, t.participation_id, (t.due_at AT TIME ZONE 'America/Mexico_City')::date AS due_date
+FROM team_approvals t
+JOIN vacancy_processes vp ON vp.id = t.process_id AND vp.process_status = 'active' AND vp.status IN ('published','paused')
+WHERE t.status = 'waiting' AND t.due_at <= now()
+  AND 'approver' IS DISTINCT FROM (SELECT m.side FROM team_approval_messages m WHERE m.approval_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+ORDER BY t.due_at, t.id
+`
+
+type ListLateApprovalsRow struct {
+	ID              uuid.UUID   `json:"id"`
+	JobID           uuid.UUID   `json:"job_id"`
+	CompanyID       uuid.UUID   `json:"company_id"`
+	ParticipationID uuid.UUID   `json:"participation_id"`
+	DueDate         pgtype.Date `json:"due_date"`
+}
+
+// Scheduler: what waits for a yes or a no after its date, unless it is whoever answers who waits for a reply (E13).
+func (q *Queries) ListLateApprovals(ctx context.Context) ([]ListLateApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, listLateApprovals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLateApprovalsRow
+	for rows.Next() {
+		var i ListLateApprovalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.CompanyID,
+			&i.ParticipationID,
+			&i.DueDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMemberNotificationSamples = `-- name: ListMemberNotificationSamples :many
 SELECT s.group_key, s.participation_id::uuid AS participation_id
 FROM (
@@ -982,6 +1046,48 @@ func (q *Queries) ListMemberNotificationSamples(ctx context.Context, arg ListMem
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotificationApproverRecipients = `-- name: ListNotificationApproverRecipients :many
+WITH chosen AS (
+    SELECT va.user_id FROM vacancy_approvers va
+    JOIN company_members m ON m.user_id = va.user_id AND m.company_id = $1::uuid AND m.role IN ('owner','recruiter')
+    WHERE va.draft_id = $3::uuid
+)
+SELECT m.user_id FROM company_members m
+JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+JOIN companies c ON c.id = m.company_id AND c.deleted_at IS NULL
+WHERE m.company_id = $1::uuid
+  AND (m.user_id IN (SELECT user_id FROM chosen)
+    OR m.role = 'owner' AND ($2::boolean OR NOT EXISTS (SELECT 1 FROM chosen)))
+`
+
+type ListNotificationApproverRecipientsParams struct {
+	CompanyID  uuid.UUID `json:"company_id"`
+	WithOwners bool      `json:"with_owners"`
+	JobID      uuid.UUID `json:"job_id"`
+}
+
+// Relation approver (column-questions-v1 §2.5): the one chosen in the vacancy while they are an owner or a recruiter of the
+// company, or the owners when there is none; with_owners adds the owners also when somebody is chosen (what is late is theirs too).
+func (q *Queries) ListNotificationApproverRecipients(ctx context.Context, arg ListNotificationApproverRecipientsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listNotificationApproverRecipients, arg.CompanyID, arg.WithOwners, arg.JobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1082,17 +1188,21 @@ func (q *Queries) ListNotificationAttention(ctx context.Context, arg ListNotific
 
 const listNotificationCandidateNames = `-- name: ListNotificationCandidateNames :many
 SELECT p.id, p.process_id,
+       (EXISTS (SELECT 1 FROM vacancy_approvers a JOIN company_members m ON m.user_id = a.user_id AND m.company_id = vp.company_id AND m.role IN ('owner','recruiter')
+                WHERE a.draft_id = p.process_id AND a.user_id = $1::uuid)
+        AND EXISTS (SELECT 1 FROM team_approvals t WHERE t.participation_id = p.id))::boolean AS is_asked,
        COALESCE(CASE WHEN o.corrections ? 'full_name' THEN o.corrections ->> 'full_name'
                      ELSE COALESCE(cc.full_name, u.full_name) END, '')::text AS name
 FROM process_participations p
-JOIN vacancy_processes vp ON vp.id = p.process_id AND vp.company_id = $1::uuid
+JOIN vacancy_processes vp ON vp.id = p.process_id AND vp.company_id = $2::uuid
 LEFT JOIN users u ON u.id = p.candidate_id AND u.deleted_at IS NULL
 LEFT JOIN company_candidates cc ON cc.id = p.company_candidate_id AND cc.company_id = vp.company_id
 LEFT JOIN company_candidate_corrections o ON p.company_candidate_id IS NULL AND o.user_id = p.candidate_id AND o.company_id = vp.company_id
-WHERE p.id = ANY ($2::uuid[])
+WHERE p.id = ANY ($3::uuid[])
 `
 
 type ListNotificationCandidateNamesParams struct {
+	UserID           uuid.UUID   `json:"user_id"`
 	CompanyID        uuid.UUID   `json:"company_id"`
 	ParticipationIds []uuid.UUID `json:"participation_ids"`
 }
@@ -1100,15 +1210,17 @@ type ListNotificationCandidateNamesParams struct {
 type ListNotificationCandidateNamesRow struct {
 	ID        uuid.UUID `json:"id"`
 	ProcessID uuid.UUID `json:"process_id"`
+	IsAsked   bool      `json:"is_asked"`
 	Name      string    `json:"name"`
 }
 
 // Read-time candidate names (D19): the name the company currently sees for
 // each participation of one of its processes (company correction, else the
 // manual candidate or account name; ” when unknown). The caller gates it by
-// vacancy access.
+// vacancy access, or by is_asked: whoever answers for them, who does not open
+// the vacancy, reads only who was sent to them (column-questions-v1 E4).
 func (q *Queries) ListNotificationCandidateNames(ctx context.Context, arg ListNotificationCandidateNamesParams) ([]ListNotificationCandidateNamesRow, error) {
-	rows, err := q.db.Query(ctx, listNotificationCandidateNames, arg.CompanyID, arg.ParticipationIds)
+	rows, err := q.db.Query(ctx, listNotificationCandidateNames, arg.UserID, arg.CompanyID, arg.ParticipationIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1116,7 +1228,12 @@ func (q *Queries) ListNotificationCandidateNames(ctx context.Context, arg ListNo
 	var items []ListNotificationCandidateNamesRow
 	for rows.Next() {
 		var i ListNotificationCandidateNamesRow
-		if err := rows.Scan(&i.ID, &i.ProcessID, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProcessID,
+			&i.IsAsked,
+			&i.Name,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2117,6 +2234,27 @@ func (q *Queries) RecordNotificationEventFailure(ctx context.Context, arg Record
 	var i RecordNotificationEventFailureRow
 	err := row.Scan(&i.Attempts, &i.Failed)
 	return i, err
+}
+
+const resolveApprovalNotifications = `-- name: ResolveApprovalNotifications :execrows
+UPDATE notifications n SET resolved_at = now()
+WHERE n.resolved_at IS NULL AND n.type IN ('approval_asked','approval_question','approval_late')
+  AND NOT EXISTS (
+    SELECT 1 FROM team_approvals t
+    WHERE t.id = (n.payload->>'approval_id')::uuid AND t.status = 'waiting'
+      AND CASE n.type
+            WHEN 'approval_question' THEN 'approver' = (SELECT m.side FROM team_approval_messages m WHERE m.approval_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+            WHEN 'approval_late' THEN t.due_at <= now()
+            ELSE true END)
+`
+
+// What nobody has to do any more: it was answered or closed, the question has its reply, or there are days again.
+func (q *Queries) ResolveApprovalNotifications(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, resolveApprovalNotifications)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const resolveStaleScheduledNotifications = `-- name: ResolveStaleScheduledNotifications :execrows

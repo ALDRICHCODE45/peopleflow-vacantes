@@ -18,6 +18,8 @@ const (
 	LinkAssessment        LinkKind = "assessment"
 	// LinkClient is a participation opened on what happened with the client.
 	LinkClient LinkKind = "client"
+	// LinkInbox is the company inbox, optionally with a pending item.
+	LinkInbox LinkKind = "inbox"
 )
 
 // Link is the descriptor of the delivery's group, derived by the caller with
@@ -28,6 +30,7 @@ type Link struct {
 	JobID           uuid.UUID
 	ParticipationID uuid.UUID
 	InvitationID    uuid.UUID
+	ItemID          string
 }
 
 // Fixed paths of the Q3 path map (§Path map), appended to APP_BASE_URL.
@@ -82,6 +85,11 @@ func linkPath(l Link) (string, error) {
 			return "", errLinkIDs
 		}
 		return "/candidato/evaluaciones/" + l.InvitationID.String(), nil
+	case LinkInbox:
+		if l.ItemID != "" {
+			return "/empresa/bandeja?pendiente=" + l.ItemID, nil
+		}
+		return "/empresa/bandeja", nil
 	}
 	return "", errors.New("email: unknown link kind")
 }

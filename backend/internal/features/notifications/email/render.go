@@ -211,6 +211,16 @@ func (r *Renderer) Render(v View) (Message, error) {
 			return Message{}, err
 		}
 	}
+	if v.Type == domain.TypeApprovalAsked {
+		f = approvalAskedForm(v.Count, v.Change)
+	}
+	if v.Type == domain.TypeApprovalQuestion || v.Type == domain.TypeApprovalLate {
+		if v.Count == 1 {
+			f = formOne
+		} else {
+			f = formMany
+		}
+	}
 	cc, ok := compiledSpecs[specKey{v.Type, f}]
 	if !ok {
 		return Message{}, errors.New("email: no template for the type and form")
@@ -339,6 +349,9 @@ var linkRules = map[domain.Type]linkRule{
 	domain.TypeClientQuestion:            {kinds: []LinkKind{LinkClient, LinkVacancyCandidates}},
 	domain.TypeCandidateMoved:            {kinds: []LinkKind{LinkParticipation, LinkVacancyCandidates}},
 	domain.TypeTeamAnswered:              {kinds: []LinkKind{LinkParticipation, LinkVacancyCandidates}},
+	domain.TypeApprovalAsked:             {kinds: []LinkKind{LinkInbox}},
+	domain.TypeApprovalQuestion:          {kinds: []LinkKind{LinkInbox}},
+	domain.TypeApprovalLate:              {kinds: []LinkKind{LinkInbox}},
 }
 
 // resolveLink returns the template form and the app_url path. Grouped types
@@ -450,6 +463,16 @@ func clean(s string) string {
 }
 
 func people(n int) string { return strconv.Itoa(n) + plural(n, " candidato", " candidatos") }
+
+func approvalAskedForm(count int, change string) form {
+	if count == 1 && change == "replied" {
+		return formReplied
+	}
+	if count == 1 {
+		return formOne
+	}
+	return formMany
+}
 
 func answeredForm(approved, rejected int) (form, error) {
 	switch {

@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, Bell, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, ClockAlert, Hourglass, MessageSquare, Route, ThumbsDown, ThumbsUp, Undo2, UserCheck, UserPlus, UserRoundX, Users, X,
+  ArrowRight, Bell, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, ClockAlert, Hourglass, MessageCircleQuestion, MessageSquare, Route, ThumbsDown, ThumbsUp, Undo2, UserCheck, UserPlus, UserRoundX, UserStar, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -22,6 +22,7 @@ const ICONS: Record<NotificationIcon, LucideIcon> = {
   status: Route, message: MessageSquare, test: ClipboardCheck,
   "client-yes": Check, "client-no": X, "client-question": MessageSquare,
   move: ArrowRight, discard: UserRoundX, recover: Undo2, "approval-yes": ThumbsUp, "approval-no": ThumbsDown,
+  "approval-ask": UserStar, "approval-question": MessageCircleQuestion, "approval-late": ClockAlert,
   generic: Bell,
 };
 /** Icon tile tones of design 07 (`tone-pr|rv|dg|in|ok|mu`): token text on an 11 % wash of itself. */

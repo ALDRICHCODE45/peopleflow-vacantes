@@ -417,7 +417,10 @@ describe("what the recruiters of a vacancy are told", () => {
     expect(said("candidate_moved", { change: "recovered" })).toEqual(["Olga Owner recuperó a Ana López", "Volvió a Screening en Analista de nómina"]);
     // A column that is gone is not named, and somebody who left the company is not «PeopleFlow».
     expect(said("candidate_moved", { change: "moved" }, { stage_name: undefined, latest: { ...system.latest, actor: { user_id: olgaId, name: null } } })).toEqual(["Alguien movió a Ana López", "Analista de nómina"]);
-    expect(said("candidate_moved", { change: "moved" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["3 cambios en Analista de nómina", "Ana López, Candidato y 1 más"]);
+    expect(said("candidate_moved", { change: "moved" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["3 cambios en Analista de nómina", "Ana López y Candidato"]);
+    // The same person three times is one person; and beyond the names that come nobody is counted.
+    expect(said("candidate_moved", { change: "moved" }, { count: 3 })).toEqual(["3 cambios en Analista de nómina", "Ana López"]);
+    expect(said("candidate_moved", { change: "moved" }, { count: 9, sample: ["Ana", "Luis", "Eva"].map(name => ({ participation_id: name, name })) })).toEqual(["9 cambios en Analista de nómina", "Ana, Luis, Eva y más"]);
   });
 
   it.each([
@@ -427,4 +430,19 @@ describe("what the recruiters of a vacancy are told", () => {
     [{ decision: "approved", outcome: "moved" }, "Olga Owner dio el visto bueno a Ana López", "Pasó a Screening en Analista de nómina"],
     [{ decision: "approved", outcome: "proposed" }, "Olga Owner dio el visto bueno a Ana López", "Te toca moverlo de columna en Analista de nómina"],
   ])("what whoever is in charge said: %o", (payload, title, subtitle) => { expect(said("team_answered", payload)).toEqual([title, subtitle]); });
+
+  it("approval_asked: who asks and for whom", () => {
+    expect(said("approval_asked", { change: "asked" })).toEqual(["Olga Owner te pide el visto bueno de Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "asked" }, { latest: { ...system.latest, actor: null, payload: { change: "asked" } } })).toEqual(["Te piden el visto bueno de Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "replied" })).toEqual(["Olga Owner respondió tu pregunta sobre Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "asked" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["Te piden el visto bueno en Analista de nómina", "Ana López y Candidato"]);
+  });
+
+  it("approval_question: who asks", () => {
+    expect(said("approval_question", {})).toEqual(["Olga Owner pregunta por Ana López", "Analista de nómina"]);
+  });
+
+  it("approval_late: whose time is up", () => {
+    expect(said("approval_late", {})).toEqual(["Se pasó el tiempo del visto bueno de Ana López", "Analista de nómina"]);
+  });
 });

@@ -59,6 +59,13 @@ var designMatrix = map[string]designRow{
 	"T24":           {"success", "#006B30", "#E6F0EA", "✓", "Candidatos", ""},
 	"T25":           {"success", "#006B30", "#E6F0EA", "✓", "Candidatos", ""},
 	"T26":           {"info", "#0055A9", "#E6EEF6", "→", "Candidatos", ""},
+	"T27":           {"primary", "#7008E7", "#F1E6FD", "?", "Candidatos", ""},
+	"T28":           {"primary", "#7008E7", "#F1E6FD", "3", "Candidatos", ""},
+	"T29":           {"success", "#006B30", "#E6F0EA", "✓", "Candidatos", ""},
+	"T30":           {"primary", "#7008E7", "#F1E6FD", "?", "Candidatos", ""},
+	"T31":           {"primary", "#7008E7", "#F1E6FD", "2", "Candidatos", ""},
+	"T32":           {"review", "#844C00", "#F3EDE6", "!", "Candidatos", ""},
+	"T33":           {"review", "#844C00", "#F3EDE6", "3", "Candidatos", ""},
 }
 
 // Every template renders the 03 anatomy with its tone, glyph, eyebrow,
@@ -159,6 +166,13 @@ func TestRenderBodyEmphasis(t *testing.T) {
 		"T24":           "Dio el visto bueno a " + s("1 candidato") + " de " + job + ".",
 		"T25":           "Dio el visto bueno a " + s("2 candidatos") + " de " + job + ", y " + s("1 candidato no avanza") + ".",
 		"T26":           "Dice que " + s("2 candidatos no avanzan") + " en " + job + ".",
+		"T27":           "Es de un candidato de " + job + ". Por privacidad no decimos quién: míralo en PeopleFlow.",
+		"T28":           "Son de " + job + ". Por privacidad no decimos quiénes: míralos en PeopleFlow.",
+		"T29":           "Es sobre un candidato de " + job + ". Lee la respuesta y decide en PeopleFlow.",
+		"T30":           "Es sobre un candidato de " + job + ". Por privacidad no la incluimos aquí: léela y contéstala en PeopleFlow.",
+		"T31":           "Son sobre candidatos de " + job + ". Por privacidad no las incluimos aquí: léelas y contéstalas en PeopleFlow.",
+		"T32":           "Un candidato de " + job + " sigue esperando un sí o un no.",
+		"T33":           "Los candidatos de " + job + " siguen esperando un sí o un no.",
 	}
 	for _, g := range goldens() {
 		m, err := newTestRenderer(t, &fakeSigner{}).Render(g.view)

@@ -53,6 +53,9 @@ var prefMemberTable = []prefRow{
 	// The recruiters of a vacancy always know (column-questions-v1 §2.6).
 	{"candidate_moved", "operational", true, true},
 	{"team_answered", "operational", true, true},
+	{"approval_asked", "operational", true, true},
+	{"approval_question", "operational", true, true},
+	{"approval_late", "operational", true, true},
 }
 
 var prefCandidateTable = []prefRow{

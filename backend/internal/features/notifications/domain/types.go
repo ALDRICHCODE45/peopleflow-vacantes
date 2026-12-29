@@ -28,6 +28,9 @@ const (
 	TypeClientQuestion            Type = "client_question"
 	TypeCandidateMoved            Type = "candidate_moved"
 	TypeTeamAnswered              Type = "team_answered"
+	TypeApprovalAsked             Type = "approval_asked"
+	TypeApprovalQuestion          Type = "approval_question"
+	TypeApprovalLate              Type = "approval_late"
 )
 
 // Kind classifies a type for the inbox and for stage-2 preferences (D12).
@@ -66,6 +69,7 @@ const (
 	RelationPreviousAssignee Relation = "previous_assignee"
 	RelationCandidate        Relation = "candidate"
 	RelationSender           Relation = "sender"
+	RelationApprover         Relation = "approver"
 )
 
 // GroupRule is the group_key prefix of a type (D11): grouped types use
@@ -77,6 +81,7 @@ const (
 	GroupPsychometrics        GroupRule = "psychometrics"
 	GroupPsychometricsPending GroupRule = "psychometrics_pending"
 	GroupMoves                GroupRule = "moves"
+	GroupApprovals            GroupRule = "approvals"
 	GroupSingle               GroupRule = "n"
 )
 
@@ -112,6 +117,9 @@ var types = []Spec{
 	{TypeClientQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
 	{TypeCandidateMoved, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupMoves, false},
 	{TypeTeamAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupSingle, false},
+	{TypeApprovalAsked, KindOperational, UrgencyNormal, RecipientMember, RelationApprover, GroupApprovals, false},
+	{TypeApprovalQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupSingle, false},
+	{TypeApprovalLate, KindOperational, UrgencyNormal, RecipientMember, RelationApprover, GroupSingle, true},
 }
 
 var typeIndex = func() map[Type]Spec {

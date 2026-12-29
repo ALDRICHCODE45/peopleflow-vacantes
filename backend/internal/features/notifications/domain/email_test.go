@@ -9,7 +9,7 @@ import (
 // notifications-v2 D10: exactly the three grouped types coalesce; every other
 // type (all mandatory ones included) is sent immediately.
 func TestCoalescedIsExactlyTheThreeGroupedTypes(t *testing.T) {
-	want := map[Type]bool{TypeApplicationReceived: true, TypePsychometricCompleted: true, TypePsychometricPending: true, TypeCandidateMoved: true, TypeTeamAnswered: true}
+	want := map[Type]bool{TypeApplicationReceived: true, TypePsychometricCompleted: true, TypePsychometricPending: true, TypeCandidateMoved: true, TypeTeamAnswered: true, TypeApprovalAsked: true, TypeApprovalQuestion: true, TypeApprovalLate: true}
 	for _, s := range Types() {
 		if got := Coalesced(s.Type); got != want[s.Type] {
 			t.Errorf("%s: coalesced=%v want %v", s.Type, got, want[s.Type])

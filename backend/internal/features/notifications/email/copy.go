@@ -41,6 +41,8 @@ const (
 	formYes
 	formMixed
 	formNo
+	// Approval asked: they replied instead of asked.
+	formReplied
 )
 
 type templateSpec struct {
@@ -109,6 +111,21 @@ var templateSpecs = []templateSpec{
 		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado ya respondió", "Dio el visto bueno a {{.approved}} de {{.job_title}}, y {{.refused}}.", "Ver en el pipeline"},
 	{"team_answered.no", domain.TypeTeamAnswered, formNo, []string{varAnswered, varRefused},
 		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado ya respondió", "Dice que {{.refused}} en {{.job_title}}.", "Ver en el pipeline"},
+	// §2.5: approval_asked, approval_question, approval_late.
+	{"approval_asked.one", domain.TypeApprovalAsked, formOne, nil,
+		"Te piden el visto bueno en {{.job_title}}", "Te piden el visto bueno", "Es de un candidato de {{.job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver y contestar"},
+	{"approval_asked.many", domain.TypeApprovalAsked, formMany, []string{varCount},
+		"{{.count}} candidatos esperan tu visto bueno en {{.job_title}}", "{{.count}} candidatos esperan tu visto bueno", "Son de {{.job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow.", "Ver y contestar"},
+	{"approval_asked.replied", domain.TypeApprovalAsked, formReplied, nil,
+		"Ya te respondieron en {{.job_title}}", "Ya te respondieron", "Es sobre un candidato de {{.job_title}}. Lee la respuesta y decide en PeopleFlow.", "Leer y contestar"},
+	{"approval_question.one", domain.TypeApprovalQuestion, formOne, nil,
+		"Te preguntan por un candidato de {{.job_title}}", "Tienes una pregunta", "Es sobre un candidato de {{.job_title}}. Por privacidad no la incluimos aquí: léela y contéstala en PeopleFlow.", "Responder"},
+	{"approval_question.many", domain.TypeApprovalQuestion, formMany, []string{varCount},
+		"{{.count}} preguntas sobre candidatos de {{.job_title}}", "Tienes {{.count}} preguntas", "Son sobre candidatos de {{.job_title}}. Por privacidad no las incluimos aquí: léelas y contéstalas en PeopleFlow.", "Responder"},
+	{"approval_late.one", domain.TypeApprovalLate, formOne, nil,
+		"Se pasó el tiempo de un visto bueno en {{.job_title}}", "Se pasó el tiempo de un visto bueno", "Un candidato de {{.job_title}} sigue esperando un sí o un no.", "Ver y contestar"},
+	{"approval_late.many", domain.TypeApprovalLate, formMany, []string{varCount},
+		"{{.count}} vistos buenos pasados de tiempo en {{.job_title}}", "{{.count}} vistos buenos se pasaron de tiempo", "Los candidatos de {{.job_title}} siguen esperando un sí o un no.", "Ver y contestar"},
 }
 
 // Footers F1 / F2 (§Footers, verbatim).

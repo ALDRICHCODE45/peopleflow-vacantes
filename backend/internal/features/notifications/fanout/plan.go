@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	_ "time/tzdata" // America/Mexico_City must resolve in minimal containers
 
@@ -70,6 +71,11 @@ type Directory interface {
 	// MoveCause says whose answer made the system move somebody (column-questions-v1 §2.6): whoever is in charge, or the
 	// client, with who had sent them. Neither: a rule.
 	MoveCause(ctx context.Context, participation, to uuid.UUID, at time.Time) (MoveCause, error)
+	// Approver returns the chosen one of the vacancy while they are an active owner or recruiter, or every active owner
+	// when nobody is chosen (§2.5).
+	Approver(ctx context.Context, company, job uuid.UUID) ([]uuid.UUID, error)
+	// WaitingApproval is what waits for a yes or a no about somebody in a column; nil, nothing.
+	WaitingApproval(ctx context.Context, participation, stage uuid.UUID) (*uuid.UUID, error)
 }
 
 // MoveCause is why the system moved somebody.
@@ -148,7 +154,7 @@ func (p Planner) Plan(ctx context.Context, dir Directory, e Event) ([]Notificati
 				return nil, fmt.Errorf("resolve %s/%s: %w", rule.Type, rule.Relation, err)
 			}
 			for _, u := range users {
-				if seen[u] || (e.ActorUserID != nil && *e.ActorUserID == u) || (y.exclude != nil && *y.exclude == u) {
+				if seen[u] || (e.ActorUserID != nil && *e.ActorUserID == u) || slices.Contains(y.exclude, u) {
 					continue
 				}
 				seen[u] = true
@@ -162,7 +168,7 @@ func (p Planner) Plan(ctx context.Context, dir Directory, e Event) ([]Notificati
 type yield struct {
 	typ     domain.Type
 	payload map[string]any
-	exclude *uuid.UUID // additional user to skip beyond the actor
+	exclude []uuid.UUID // skipped beyond the actor
 }
 
 // yields maps the event to its notification types and their payloads
@@ -209,10 +215,8 @@ func (p Planner) yields(ctx context.Context, dir Directory, e Event) ([]yield, e
 		if err != nil {
 			return nil, err
 		}
-		return []yield{
-			{typ: domain.TypeCandidateStatusChanged, payload: map[string]any{"status": p.Status.Status(e.JobID, to, false)}},
-			{typ: domain.TypeCandidateMoved, payload: map[string]any{"change": "recovered", "to_stage_id": to.String()}},
-		}, nil
+		return p.asks(ctx, dir, e, to, []yield{{typ: domain.TypeCandidateStatusChanged, payload: map[string]any{"status": p.Status.Status(e.JobID, to, false)}}},
+			&yield{typ: domain.TypeCandidateMoved, payload: map[string]any{"change": "recovered", "to_stage_id": to.String()}})
 	case audit.EventParticipationMoved:
 		return p.yieldsMoved(ctx, dir, e)
 	case audit.EventSubmissionAnswersNotified:
@@ -221,6 +225,15 @@ func (p Planner) yields(ctx context.Context, dir Directory, e Event) ([]yield, e
 		return []yield{{typ: domain.TypeClientQuestion, payload: pick("contact_id")}}, nil
 	case audit.EventTeamApprovalTookEffect:
 		return []yield{{typ: domain.TypeTeamAnswered, payload: pick("decision", "outcome", "reason_code", "to_stage_id")}}, nil
+	case audit.EventTeamApprovalAsked:
+		return []yield{{typ: domain.TypeApprovalAsked, payload: map[string]any{"change": "asked", "approval_id": pick("approval_id")["approval_id"]}}}, nil
+	case audit.EventTeamApprovalQuestionSent:
+		side, _ := str("side")
+		id := pick("approval_id")
+		if side == "recruiter" {
+			return []yield{{typ: domain.TypeApprovalAsked, payload: map[string]any{"change": "replied", "approval_id": id["approval_id"]}}}, nil
+		}
+		return []yield{{typ: domain.TypeApprovalQuestion, payload: map[string]any{"approval_id": id["approval_id"]}}}, nil
 	}
 	return nil, nil
 }
@@ -250,16 +263,45 @@ func (p Planner) yieldsMoved(ctx context.Context, dir Directory, e Event) ([]yie
 			return nil, fmt.Errorf("read who moved them: %w", err)
 		}
 		if cause.Team {
-			return out, nil
+			return p.asks(ctx, dir, e, to, out, nil)
 		}
 		if cause.SentBy != nil {
 			// The same person that client_answered tells: who sent them, or the responsible when that one is gone.
-			if moved.exclude, err = dir.Sender(ctx, e.CompanyID, e.JobID, *cause.SentBy); err != nil {
+			sender, err := dir.Sender(ctx, e.CompanyID, e.JobID, *cause.SentBy)
+			if err != nil {
 				return nil, err
+			}
+			if sender != nil {
+				moved.exclude = []uuid.UUID{*sender}
 			}
 		}
 	}
-	return append(out, moved), nil
+	return p.asks(ctx, dir, e, to, out, &moved)
+}
+
+// asks adds that somebody has to say yes or no to whoever has just come to a column that asks for it. They are told that, and
+// not also that somebody moved: it is the same fact.
+func (p Planner) asks(ctx context.Context, dir Directory, e Event, to uuid.UUID, out []yield, moved *yield) ([]yield, error) {
+	if e.ParticipationID != nil {
+		approval, err := dir.WaitingApproval(ctx, *e.ParticipationID, to)
+		if err != nil {
+			return nil, fmt.Errorf("read what is asked about them: %w", err)
+		}
+		if approval != nil {
+			out = append(out, yield{typ: domain.TypeApprovalAsked, payload: map[string]any{"change": "asked", "approval_id": approval.String()}})
+			if moved != nil {
+				who, err := dir.Approver(ctx, e.CompanyID, e.JobID)
+				if err != nil {
+					return nil, fmt.Errorf("read who answers: %w", err)
+				}
+				moved.exclude = append(moved.exclude, who...)
+			}
+		}
+	}
+	if moved != nil {
+		out = append(out, *moved)
+	}
+	return out, nil
 }
 
 func (p Planner) stage(e Event, key string) (uuid.UUID, error) {
@@ -313,6 +355,8 @@ func (p Planner) resolve(ctx context.Context, dir Directory, rule Rule, e Event)
 			return nil, err
 		}
 		return []uuid.UUID{*c}, nil
+	case domain.RelationApprover:
+		return dir.Approver(ctx, e.CompanyID, e.JobID)
 	}
 	return nil, fmt.Errorf("%w: %s", ErrRelationNotEnabled, rule.Relation)
 }

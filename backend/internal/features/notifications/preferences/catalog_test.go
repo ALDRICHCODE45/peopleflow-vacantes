@@ -13,8 +13,8 @@ import (
 func TestBuildCatalogPerTree(t *testing.T) {
 	member := Build(domain.RecipientMember, nil, true)
 	candidate := Build(domain.RecipientCandidate, nil, false)
-	if len(member.Items) != 15 || len(candidate.Items) != 3 {
-		t.Fatalf("items member=%d candidate=%d, want 15/3", len(member.Items), len(candidate.Items))
+	if len(member.Items) != 18 || len(candidate.Items) != 3 {
+		t.Fatalf("items member=%d candidate=%d, want 18/3", len(member.Items), len(candidate.Items))
 	}
 	var wantMember, wantCandidate []domain.Type
 	for _, s := range domain.Types() {
@@ -45,7 +45,8 @@ func TestBuildCatalogPerTree(t *testing.T) {
 		for _, ch := range domain.Channels() {
 			s, ok := it.Channels[ch]
 			wantDefault := ch == domain.ChannelInApp || locked || it.Type == domain.TypeClientAnswered || it.Type == domain.TypeClientQuestion ||
-				it.Type == domain.TypeCandidateMoved || it.Type == domain.TypeTeamAnswered
+				it.Type == domain.TypeCandidateMoved || it.Type == domain.TypeTeamAnswered ||
+				it.Type == domain.TypeApprovalAsked || it.Type == domain.TypeApprovalQuestion || it.Type == domain.TypeApprovalLate
 			if !ok || s.MandatoryLocked != locked || s.Default != wantDefault || s.Enabled != wantDefault {
 				t.Fatalf("member %s %s = %+v (present %v)", it.Type, ch, s, ok)
 			}

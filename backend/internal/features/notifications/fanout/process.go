@@ -67,7 +67,10 @@ func (p *Processor) Tick(ctx context.Context) (int, error) {
 	for len(tried) < p.batch {
 		event, claimed, err := p.processNext(ctx, tried)
 		if !claimed {
-			return len(tried), err
+			if err != nil {
+				return len(tried), err
+			}
+			break
 		}
 		tried = append(tried, event.ID)
 		if err != nil {
@@ -76,6 +79,10 @@ func (p *Processor) Tick(ctx context.Context) (int, error) {
 			}
 			p.recordFailure(ctx, event, err)
 		}
+	}
+	// Here and not in the scheduler: what was answered in between is not told by email minutes later (column-questions-v1 §2.5).
+	if _, err := db.New(p.pool).ResolveApprovalNotifications(ctx); err != nil {
+		return len(tried), stepErr(stepResolve, err)
 	}
 	return len(tried), nil
 }
@@ -278,6 +285,18 @@ func (d directory) Sender(ctx context.Context, company, job, subject uuid.UUID) 
 		return nil, err
 	}
 	return &id, nil
+}
+
+func (d directory) Approver(ctx context.Context, company, job uuid.UUID) ([]uuid.UUID, error) {
+	return d.q.ListNotificationApproverRecipients(ctx, db.ListNotificationApproverRecipientsParams{CompanyID: company, JobID: job})
+}
+
+func (d directory) WaitingApproval(ctx context.Context, participation, stage uuid.UUID) (*uuid.UUID, error) {
+	id, err := d.q.GetWaitingApproval(ctx, db.GetWaitingApprovalParams{ParticipationID: participation, StageID: stage})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &id, err
 }
 
 func (d directory) MoveCause(ctx context.Context, participation, to uuid.UUID, at time.Time) (MoveCause, error) {

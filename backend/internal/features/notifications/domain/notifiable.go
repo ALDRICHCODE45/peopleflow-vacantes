@@ -8,7 +8,10 @@ import (
 
 // SourceEntityID reads the audit event's entity_id; any other source names an
 // audit metadata key.
-const SourceEntityID = "entity_id"
+const (
+	SourceEntityID  = "entity_id"
+	SourceVacancyID = "vacancy_id_field"
+)
 
 // Field copies one id/enum into the notification_events payload.
 type Field struct {
@@ -66,8 +69,8 @@ var notifiable = map[string]CaptureRule{
 		Payload: []Field{{"invitation_id", SourceEntityID}}},
 	// D7: only a visible status change notifies; decided at fan-out.
 	// §2.6: team gets candidate_moved (also when the visible status does not change).
-	audit.EventParticipationMoved:     {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMoved}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
-	audit.EventParticipationRecovered: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMoved}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
+	audit.EventParticipationMoved:     {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMoved, TypeApprovalAsked}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
+	audit.EventParticipationRecovered: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMoved, TypeApprovalAsked}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
 	// D8: has_message selects candidate_message_received, otherwise candidate_status_changed.
 	audit.EventParticipationDiscarded: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMessageReceived, TypeCandidateMoved}, Job: "vacancy_id", Participation: SourceEntityID,
 		Payload: stageMove, HasMessage: true},
@@ -80,6 +83,12 @@ var notifiable = map[string]CaptureRule{
 	// §2.6: team_answered when the approval takes effect.
 	audit.EventTeamApprovalTookEffect: {Types: []Type{TypeTeamAnswered}, Job: "vacancy_id", Participation: SourceEntityID,
 		Payload: []Field{{"decision", "decision"}, {"outcome", "outcome"}, {"reason_code", "reason_code"}, {"to_stage_id", "to_stage_id"}}},
+	// §2.5: asked by hand; entering a column that asks is told by the move itself.
+	audit.EventTeamApprovalAsked: {Types: []Type{TypeApprovalAsked}, Job: SourceVacancyID, Participation: SourceEntityID,
+		Payload: []Field{{"approval_id", "approval_id"}}},
+	// §2.5: approval_asked (replied) or approval_question, by side.
+	audit.EventTeamApprovalQuestionSent: {Types: []Type{TypeApprovalAsked, TypeApprovalQuestion}, Job: SourceVacancyID, Participation: SourceEntityID,
+		Payload: []Field{{"approval_id", "approval_id"}, {"side", "side"}}},
 }
 
 // Rule returns a copy of the capture rule of an audit type; ok is false for

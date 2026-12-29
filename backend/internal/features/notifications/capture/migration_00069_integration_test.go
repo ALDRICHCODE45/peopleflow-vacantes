@@ -231,7 +231,7 @@ func TestMigration00069NotificationsEmail(t *testing.T) {
 
 	// 00082 and 00096 keep their types while there are rows with them (their own tests); here they only stand in the way.
 	for _, table := range []string{"notifications", "notification_email_deliveries", "notification_preferences"} {
-		if _, err := pool.Exec(ctx, `DELETE FROM `+table+` WHERE type IN ('client_answered','client_question','candidate_moved','team_answered')`); err != nil {
+		if _, err := pool.Exec(ctx, `DELETE FROM `+table+` WHERE type IN ('client_answered','client_question','candidate_moved','team_answered','approval_asked','approval_question','approval_late')`); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -26,6 +26,9 @@ func TestTypeTableMatchesContract(t *testing.T) {
 		{TypeClientQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
 		{TypeCandidateMoved, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupMoves, false},
 		{TypeTeamAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupSingle, false},
+		{TypeApprovalAsked, KindOperational, UrgencyNormal, RecipientMember, RelationApprover, GroupApprovals, false},
+		{TypeApprovalQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupSingle, false},
+		{TypeApprovalLate, KindOperational, UrgencyNormal, RecipientMember, RelationApprover, GroupSingle, true},
 	}
 	got := Types()
 	if len(got) != len(want) {
@@ -56,8 +59,8 @@ func TestTypeTableClosedVocabulary(t *testing.T) {
 		if s.Kind == KindInformative {
 			t.Errorf("%s: no informative type in stage 1", s.Type)
 		}
-		if s.Scheduled != (s.Urgency != UrgencyNormal) {
-			t.Errorf("%s: scheduled types are exactly the deadline types", s.Type)
+		if s.Urgency != UrgencyNormal && !s.Scheduled {
+			t.Errorf("%s: deadline types must be scheduled", s.Type)
 		}
 		if (s.RecipientKind == RecipientCandidate) != (s.Relation == RelationCandidate) {
 			t.Errorf("%s: candidate recipient kind iff candidate relation", s.Type)

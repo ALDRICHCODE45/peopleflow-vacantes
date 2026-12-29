@@ -94,6 +94,14 @@ func (s *Sender) prepare(ctx context.Context, c claimed) (email.View, string, er
 		if v.Approved, v.Rejected, err = decisions(rows); err != nil {
 			return email.View{}, "", stepErr(stepView, err)
 		}
+	case domain.TypeApprovalAsked, domain.TypeApprovalQuestion, domain.TypeApprovalLate:
+		// People and not notices: somebody may be asked about, and replied, in the same ten minutes.
+		v.Change = text("change")
+		seen := map[pgtype.UUID]bool{}
+		for _, row := range rows {
+			seen[row.ParticipationID] = true
+		}
+		v.Count = len(seen)
 	}
 	if latest.CommitmentDate.Valid {
 		v.CommitmentDate = latest.CommitmentDate.Time
@@ -160,7 +168,7 @@ func emailLink(l *inbox.Link) (*email.Link, error) {
 	if l == nil {
 		return nil, nil
 	}
-	out := &email.Link{Kind: email.LinkKind(l.Kind)}
+	out := &email.Link{Kind: email.LinkKind(l.Kind), ItemID: l.ItemID}
 	for _, f := range []struct {
 		raw string
 		dst *uuid.UUID

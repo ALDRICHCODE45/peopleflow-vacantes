@@ -306,7 +306,7 @@ func TestTeamNotices_Emails(t *testing.T) {
 		t.Errorf("emails: %s", left)
 	}
 	// Whoever answered, and whoever is not of the vacancy, get nothing.
-	if got := w.one(t, `SELECT count(DISTINCT recipient_user_id)::text FROM notification_email_deliveries WHERE recipient_kind='member' AND job_id=$1`, w.vacancy); got != "2" {
+	if got := w.one(t, `SELECT count(DISTINCT recipient_user_id)::text FROM notification_email_deliveries WHERE type IN ('candidate_moved','team_answered') AND job_id=$1`, w.vacancy); got != "2" {
 		t.Errorf("%s people got an email", got)
 	}
 }

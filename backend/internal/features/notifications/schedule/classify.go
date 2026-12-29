@@ -19,6 +19,7 @@ const (
 	stepInsert      step = "insert"
 	stepEmail       step = "email"
 	stepResolve     step = "resolve"
+	stepApproval    step = "approval"
 	stepCommit      step = "commit"
 	stepUnknown     step = "unknown"
 )

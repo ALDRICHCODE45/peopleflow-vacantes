@@ -82,6 +82,9 @@ var (
 	assessmentURL    = testBase + "/candidato/evaluaciones/66666666-6666-4666-8666-666666666666"
 	memberPrefsURL   = testBase + "/empresa/configuracion/notificaciones"
 	candidatePrefs   = testBase + "/candidato/configuracion/notificaciones"
+	inboxURL         = testBase + "/empresa/bandeja"
+	inboxItemURL     = testBase + "/empresa/bandeja?pendiente=approval:77777777-7777-4777-8777-777777777777"
+	inboxQuestionURL = testBase + "/empresa/bandeja?pendiente=approval_question:77777777-7777-4777-8777-777777777777"
 )
 
 const (
@@ -150,6 +153,34 @@ func goldens() []golden {
 	t21 := memberView(domain.TypeClientQuestion)
 	t21.Link, t21.Contact = t20.Link, "Laura"
 	clientURL := participationURL + "&ver=cliente"
+	testApprovalID := "77777777-7777-4777-8777-777777777777"
+	inboxLink := func(itemID string) *Link { return &Link{Kind: LinkInbox, ItemID: itemID} }
+	asked := func(change string, count int) View {
+		v := memberView(domain.TypeApprovalAsked)
+		v.Change, v.Count = change, count
+		if count == 1 {
+			v.Link = inboxLink("approval:" + testApprovalID)
+		} else {
+			v.Link = inboxLink("")
+		}
+		return v
+	}
+	question := func(count int) View {
+		v := memberView(domain.TypeApprovalQuestion)
+		v.Count = count
+		v.Link = inboxLink("approval_question:" + testApprovalID)
+		return v
+	}
+	late := func(count int) View {
+		v := memberView(domain.TypeApprovalLate)
+		v.Count = count
+		if count == 1 {
+			v.Link = inboxLink("approval:" + testApprovalID)
+		} else {
+			v.Link = inboxLink("")
+		}
+		return v
+	}
 	moved := func(change string, count int) View {
 		v := memberView(domain.TypeCandidateMoved)
 		v.Link, v.Change, v.Count = participation, change, count
@@ -196,6 +227,13 @@ func goldens() []golden {
 		{"T24", said(1, 0), "team_answered.yes", "El encargado respondió por 1 candidato de Analista de Datos", "El encargado dio el visto bueno", "Dio el visto bueno a 1 candidato de Analista de Datos.", "Ver en el pipeline", participationURL, memberPrefsURL, false},
 		{"T25", said(2, 1), "team_answered.mixed", "El encargado respondió por 3 candidatos de Analista de Datos", "El encargado ya respondió", "Dio el visto bueno a 2 candidatos de Analista de Datos, y 1 candidato no avanza.", "Ver en el pipeline", pipelineURL, memberPrefsURL, false},
 		{"T26", said(0, 2), "team_answered.no", "El encargado respondió por 2 candidatos de Analista de Datos", "El encargado ya respondió", "Dice que 2 candidatos no avanzan en Analista de Datos.", "Ver en el pipeline", pipelineURL, memberPrefsURL, false},
+		{"T27", asked("asked", 1), "approval_asked.one", "Te piden el visto bueno en Analista de Datos", "Te piden el visto bueno", "Es de un candidato de Analista de Datos. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver y contestar", inboxItemURL, memberPrefsURL, false},
+		{"T28", asked("asked", 3), "approval_asked.many", "3 candidatos esperan tu visto bueno en Analista de Datos", "3 candidatos esperan tu visto bueno", "Son de Analista de Datos. Por privacidad no decimos quiénes: míralos en PeopleFlow.", "Ver y contestar", inboxURL, memberPrefsURL, false},
+		{"T29", asked("replied", 1), "approval_asked.replied", "Ya te respondieron en Analista de Datos", "Ya te respondieron", "Es sobre un candidato de Analista de Datos. Lee la respuesta y decide en PeopleFlow.", "Leer y contestar", inboxItemURL, memberPrefsURL, false},
+		{"T30", question(1), "approval_question.one", "Te preguntan por un candidato de Analista de Datos", "Tienes una pregunta", "Es sobre un candidato de Analista de Datos. Por privacidad no la incluimos aquí: léela y contéstala en PeopleFlow.", "Responder", inboxQuestionURL, memberPrefsURL, false},
+		{"T31", question(2), "approval_question.many", "2 preguntas sobre candidatos de Analista de Datos", "Tienes 2 preguntas", "Son sobre candidatos de Analista de Datos. Por privacidad no las incluimos aquí: léelas y contéstalas en PeopleFlow.", "Responder", inboxQuestionURL, memberPrefsURL, false},
+		{"T32", late(1), "approval_late.one", "Se pasó el tiempo de un visto bueno en Analista de Datos", "Se pasó el tiempo de un visto bueno", "Un candidato de Analista de Datos sigue esperando un sí o un no.", "Ver y contestar", inboxItemURL, memberPrefsURL, false},
+		{"T33", late(3), "approval_late.many", "3 vistos buenos pasados de tiempo en Analista de Datos", "3 vistos buenos se pasaron de tiempo", "Los candidatos de Analista de Datos siguen esperando un sí o un no.", "Ver y contestar", inboxURL, memberPrefsURL, false},
 	}
 }
 
@@ -218,8 +256,8 @@ func expectedText(g golden) string {
 
 func TestRenderGoldenPerTemplate(t *testing.T) {
 	gs := goldens()
-	if len(gs) != 28 {
-		t.Fatalf("%d goldens, want 28", len(gs))
+	if len(gs) != 35 {
+		t.Fatalf("%d goldens, want 35", len(gs))
 	}
 	for _, g := range gs {
 		t.Run(g.name, func(t *testing.T) {
@@ -605,6 +643,9 @@ func TestTemplateTableCoversTheMap(t *testing.T) {
 		"candidate_status_changed", "candidate_message_received", "candidate_test_pending",
 		"client_answered.yes", "client_answered.mixed", "client_answered.no", "client_question",
 		"candidate_moved.one", "candidate_moved.many", "team_answered.yes", "team_answered.mixed", "team_answered.no",
+		"approval_asked.one", "approval_asked.many", "approval_asked.replied",
+		"approval_question.one", "approval_question.many",
+		"approval_late.one", "approval_late.many",
 	}
 	got := TemplateIDs()
 	if strings.Join(got, ",") != strings.Join(want, ",") {

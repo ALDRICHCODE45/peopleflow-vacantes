@@ -358,17 +358,18 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, stages StageNames
 		}
 	}
 	type candidate struct {
-		job  uuid.UUID
-		name string
+		job   uuid.UUID
+		name  string
+		asked bool
 	}
 	candidates := map[uuid.UUID]candidate{}
 	if len(participationIDs) > 0 {
-		rows, err := qs.ListNotificationCandidateNames(ctx, db.ListNotificationCandidateNamesParams{CompanyID: scope.CompanyID, ParticipationIds: participationIDs})
+		rows, err := qs.ListNotificationCandidateNames(ctx, db.ListNotificationCandidateNamesParams{UserID: scope.UserID, CompanyID: scope.CompanyID, ParticipationIds: participationIDs})
 		if err != nil {
 			return fmt.Errorf("list notification candidate names: %w", err)
 		}
 		for _, r := range rows {
-			candidates[r.ID] = candidate{job: r.ProcessID, name: r.Name}
+			candidates[r.ID] = candidate{job: r.ProcessID, name: r.Name, asked: r.IsAsked}
 		}
 	}
 	type user struct {
@@ -420,7 +421,7 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, stages StageNames
 		item.Job.Title = job.title
 		for _, pid := range samples[item.GroupKey] {
 			c, ok := candidates[pid]
-			item.Sample = append(item.Sample, Subject{ParticipationID: pid.String(), Name: name(c.name, ok && job.canOpen && c.job == g.jobID)})
+			item.Sample = append(item.Sample, Subject{ParticipationID: pid.String(), Name: name(c.name, ok && (job.canOpen || c.asked) && c.job == g.jobID)})
 		}
 		if g.actor != nil {
 			item.Latest.Actor = person(*g.actor, job.canOpen)

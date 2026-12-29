@@ -59,7 +59,8 @@ func DefaultPreference(t Type, c Channel) (ChannelDefault, bool) {
 	if !ok {
 		return ChannelDefault{}, false
 	}
-	if c == ChannelEmail && spec.Kind != KindMandatory && (spec.RecipientKind == RecipientCandidate || spec.Relation == RelationSender || t == TypeCandidateMoved || t == TypeTeamAnswered) {
+	if c == ChannelEmail && spec.Kind != KindMandatory && (spec.RecipientKind == RecipientCandidate || spec.Relation == RelationSender ||
+		t == TypeCandidateMoved || t == TypeTeamAnswered || t == TypeApprovalAsked || t == TypeApprovalQuestion || t == TypeApprovalLate) {
 		d.Enabled = true
 	}
 	return d, true

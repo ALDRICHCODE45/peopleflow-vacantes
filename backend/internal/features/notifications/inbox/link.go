@@ -14,6 +14,7 @@ type Link struct {
 	JobID           string `json:"job_id,omitempty"`
 	ParticipationID string `json:"participation_id,omitempty"`
 	InvitationID    string `json:"invitation_id,omitempty"`
+	ItemID          string `json:"item_id,omitempty"`
 }
 
 // LinkFor derives the link of a group from its type. Grouped types point to
@@ -55,6 +56,18 @@ func LinkFor(t domain.Type, job uuid.UUID, count int, participation *uuid.UUID, 
 			return &Link{Kind: "vacancy_candidates", JobID: j}
 		}
 		return &Link{Kind: "client", JobID: j, ParticipationID: participation.String()}
+	case domain.TypeApprovalAsked, domain.TypeApprovalLate:
+		approvalID, _ := payload["approval_id"].(string)
+		if count == 1 && approvalID != "" {
+			return &Link{Kind: "inbox", ItemID: "approval:" + approvalID}
+		}
+		return &Link{Kind: "inbox"}
+	case domain.TypeApprovalQuestion:
+		approvalID, _ := payload["approval_id"].(string)
+		if count == 1 && approvalID != "" {
+			return &Link{Kind: "inbox", ItemID: "approval_question:" + approvalID}
+		}
+		return &Link{Kind: "inbox"}
 	}
 	return nil
 }
