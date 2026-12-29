@@ -73,26 +73,30 @@ export function dueDate(due: Draft["due"], now = new Date(), customDate: string 
 export type StageChoice = { id: string; name: string; detail: string; blocked: boolean };
 export type StagePlan =
   | { kind: "same"; current: string; next: string | null; choices: StageChoice[] }
-  /** They come from different stages, so there is one thing to say: each one goes to its own next. */
-  | { kind: "mixed"; blocked: string[] };
+  /** They come from different stages, so there is one thing to say: each one goes to its own next. `stays` is where some already wait for the client. */
+  | { kind: "mixed"; blocked: string[]; stays: string | null };
 
-/** One step forward, staying, or going back; the pipeline never skips a stage, and nobody is hired by sending them. */
-export function stagePlan(board: Board, items: Participation[]): StagePlan {
+/**
+ * One step forward, staying, or going back; the pipeline never skips a stage, and nobody is hired by sending them. Whoever is
+ * already in a column where the client is waited for stays there: moving them would skip the answer that the column is for.
+ */
+export function stagePlan(board: Board, items: Participation[], awaits: ReadonlySet<string> = new Set()): StagePlan {
   const next = (item: Participation) => {
+    if (awaits.has(item.stage_id)) return board.stages.find(entry => entry.id === item.stage_id);
     const stage = board.stages[board.stages.findIndex(entry => entry.id === item.stage_id) + 1];
     return stage && stage.kind !== "placement" ? stage : undefined;
   };
   const stages = new Set(items.map(item => item.stage_id));
-  if (stages.size !== 1) return { kind: "mixed", blocked: items.filter(item => !next(item)).map(item => item.candidate.full_name) };
+  if (stages.size !== 1) return { kind: "mixed", blocked: items.filter(item => !next(item)).map(item => item.candidate.full_name), stays: board.stages.find(stage => awaits.has(stage.id) && stages.has(stage.id))?.name ?? null };
   const [current] = stages;
-  const here = board.stages.findIndex(stage => stage.id === current);
+  const here = board.stages.findIndex(stage => stage.id === current), waiting = awaits.has(current);
   const allowed = new Set(allowedMoveTargets(board, items[0]).map(stage => stage.id));
   const choices = board.stages.filter(stage => stage.kind !== "placement").map(stage => {
     const index = board.stages.indexOf(stage);
     const blocked = index !== here && !allowed.has(stage.id);
     return {
       id: stage.id, name: stage.name, blocked,
-      detail: blocked ? `Antes tienen que pasar por «${board.stages[here + 1]?.name ?? ""}»` : index === here ? "No se mueven" : index === here + 1 ? "La que sigue. Recomendada" : "Los regresa",
+      detail: blocked ? `Antes tienen que pasar por «${board.stages[here + 1]?.name ?? ""}»` : index === here ? waiting ? "Aquí esperan su respuesta. Recomendada" : "No se mueven" : index === here + 1 ? waiting ? "La que sigue" : "La que sigue. Recomendada" : "Los regresa",
     };
   });
   return { kind: "same", current, next: next(items[0])?.id ?? null, choices };

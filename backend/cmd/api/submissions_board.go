@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	boardapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	boardstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/board"
@@ -33,7 +34,11 @@ type submissionsBoard struct{ store *boardstore.Store }
 
 func (b submissionsBoard) Mutate(ctx context.Context, company, actor, vacancy uuid.UUID, fn func(context.Context, submissions.Vacancy) error) error {
 	return submissionsBoardError(b.store.Mutate(ctx, company, actor, vacancy, func(ctx context.Context, m *boardstore.Mutation) error {
-		return fn(ctx, &submissionsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}})
+		awaits, err := readClientColumns(ctx, m.Tx(), m.Process())
+		if err != nil {
+			return err
+		}
+		return fn(ctx, &submissionsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}, awaits: awaits})
 	}))
 }
 
@@ -91,10 +96,24 @@ func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages
 	return out, nil
 }
 
+// readClientColumns are the columns of the vacancy where people wait for the client's answer.
+func readClientColumns(ctx context.Context, tx pgx.Tx, process uuid.UUID) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT c.stage FROM job_draft_process_settings s, jsonb_each(COALESCE(s.settings->'columns','{}')) c(stage,says) WHERE s.draft_id=$1 AND c.says->>'purpose'='client_approval'`, process)
+	if err != nil {
+		return nil, fmt.Errorf("read client columns: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("read client columns: %w", err)
+	}
+	return out, nil
+}
+
 type submissionsVacancy struct {
 	mutation *boardstore.Mutation
 	items    map[uuid.UUID]*boardapp.Item
 	returns  map[string]string
+	awaits   []string
 }
 
 func (v *submissionsVacancy) Tx() pgx.Tx { return v.mutation.Tx() }
@@ -103,7 +122,7 @@ func (v *submissionsVacancy) Stages() []submissions.Stage {
 	stages := v.mutation.Pipeline().Stages
 	out := make([]submissions.Stage, len(stages))
 	for i, stage := range stages {
-		out[i] = submissions.Stage{ID: stage.ID, Placement: stage.Kind == "placement", ReturnTo: v.returns[stage.ID]}
+		out[i] = submissions.Stage{ID: stage.ID, Placement: stage.Kind == "placement", ReturnTo: v.returns[stage.ID], AwaitsClient: slices.Contains(v.awaits, stage.ID)}
 	}
 	return out
 }

@@ -38,7 +38,7 @@ engine, no work items, no events infrastructure.
 | D2 | S1, §3.3 | Portal access via single-use link → cookie session. GET renders the entry page without consuming the link; POST on "Enter" consumes it. Expired links offer renewal to the registered email, responding identically whether the contact exists or not. |
 | D3 | S2a | A decision is stored immediately. `effective_at = decided_at + 10 min`. The system move and recruiter notification fire at `effective_at`. Only the deciding contact can change the answer; changing resets `effective_at`. After `effective_at` the answer is final. Withdraw is allowed before `effective_at`. |
 | D4 | S2b | A client can send a question (`submission_messages`) without deciding, leaving the submission open. |
-| D5 | S2c, S3 | Sending is **all-or-nothing**: every candidate’s move is validated; if any fails, nothing is written. Without an explicit `target_stage_id`, each advances to their own next stage. |
+| D5 | S2c, S3 | Sending is **all-or-nothing**: every candidate’s move is validated; if any fails, nothing is written. Without an explicit `target_stage_id`, each advances to their own next stage; whoever is already in a column with purpose `client_approval` stays there, because it is where they wait for the answer. |
 | D6 | S4 | First contact to decide wins. Others see who answered. A second decision on the same submission is refused with 409. |
 | D7 | S2a, S5 | A recruiter notice fires when a batch has effective decisions not yet notified and no other decision is still inside its window. Later answers produce later notices. At most two client reminders per recipient. |
 | D8 | S5 | Client emails never contain candidate names. Names are visible only inside the portal. |
@@ -287,7 +287,8 @@ When the recruiter sends candidates, each candidate moves to a stage at send tim
 
 ### Request shape
 
-The send body includes an optional `target_stage_id`. When omitted, each candidate advances to
+The send body includes an optional `target_stage_id`. When omitted, each candidate already in a
+`client_approval` column stays there, and the others advance to
 the stage after its own current stage. When present, the explicit target must be valid for **all**
 candidates. Staying in the current stage is expressed by passing the current stage id explicitly.
 

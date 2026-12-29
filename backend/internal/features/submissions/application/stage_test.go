@@ -3,7 +3,7 @@ package application
 import "testing"
 
 func TestTarget(t *testing.T) {
-	stages := []Stage{{ID: "new"}, {ID: "review"}, {ID: "client"}, {ID: "interview"}, {ID: "hired", Placement: true}}
+	stages := []Stage{{ID: "new"}, {ID: "review"}, {ID: "client", AwaitsClient: true}, {ID: "interview"}, {ID: "hired", Placement: true}}
 	at := func(id string) *string { return &id }
 	for _, tc := range []struct {
 		name, from   string
@@ -11,6 +11,8 @@ func TestTarget(t *testing.T) {
 		want, reason string
 	}{
 		{"next by default", "review", nil, "client", ""},
+		{"already where they wait for the client", "client", nil, "client", ""},
+		{"out of there only if it is asked", "client", at("interview"), "interview", ""},
 		{"next is placement", "interview", nil, "", ReasonPlacement},
 		{"stay", "review", at("review"), "review", ""},
 		{"go back", "client", at("new"), "new", ""},
