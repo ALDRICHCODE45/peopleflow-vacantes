@@ -114,8 +114,11 @@ func TestPublicJobsFlowUnionOrderingPagingFiltersAndPrivacy(t *testing.T) {
 	base := draftFlowV2Path + "/" + id
 	// Persist an answer key and a hidden salary to prove the real public boundary excludes both.
 	publicFlowPatch(t, h, id, owner, map[string]any{"title": marker, "location": publicFlowLocation(t, h, location), "screening_questions": []any{map[string]any{
-		"id": uuid.NewString(), "type": "single_choice_evaluated", "prompt": "Private screening prompt", "options": []any{map[string]any{"id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "label": "Yes"}, map[string]any{"id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "label": "No"}}, "correct_option_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+		"id": uuid.NewString(), "type": "single_choice_evaluated", "prompt": "Private screening prompt", "options": []any{map[string]any{"id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "label": "Yes"}, map[string]any{"id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "label": "No"}}, "correct_option_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "other_correct_option_ids": []any{"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"},
 	}}, "compensation": map[string]any{"mode": "fixed", "amount": "987654321.00", "min": nil, "max": nil, "currency": "MXN", "pay_period": "monthly", "basis": "gross", "public_visible": false}})
+	if saved := h.do(t, "GET", base, "", owner.token, nil); !strings.Contains(string(saved.body), `"other_correct_option_ids":["2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"]`) {
+		t.Fatalf("the agency does not get back what it marked: %s", saved.body)
+	}
 	publicFlowGet(t, h, "/v2/jobs/"+id, 404)
 	at := publicFlowPublish(t, h, id, owner)
 	min := 123
@@ -203,7 +206,7 @@ func TestPublicJobsFlowUnionOrderingPagingFiltersAndPrivacy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{"requester", "headcount", "requestDate", "request_date", "delivery", "pipeline", "questions_snapshot", "answers_snapshot", "correct_option_id", "987654321", "Private screening"} {
+	for _, private := range []string{"requester", "headcount", "requestDate", "request_date", "delivery", "pipeline", "questions_snapshot", "answers_snapshot", "correct_option", "987654321", "Private screening"} {
 		if strings.Contains(string(raw), private) {
 			t.Fatalf("leaked %s", private)
 		}

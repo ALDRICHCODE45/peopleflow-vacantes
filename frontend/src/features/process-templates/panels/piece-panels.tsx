@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ScanSearch } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-dialog";
 import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
@@ -11,7 +10,7 @@ import { PIECE_ICONS } from "../icons";
 import { USUAL_PORTAL } from "../model";
 import { clientSees, days, duration, many, MODE_NAMES, portalWords } from "../walk";
 import type { ColumnPanelProps } from "./column-panel";
-import { Body, Chip, Fact, Foot, Go, Group, Line, ListEditor, Message, Note, Stepper, TakeAway, Toggle } from "./parts";
+import { Body, Chip, Either, Fact, Foot, Go, Group, Line, ListEditor, Message, Note, Stepper, TakeAway, Toggle } from "./parts";
 
 const IMPORTANCE = { required: "Obligatorio", desirable: "Deseable" } as const;
 const MAX_LABEL = 200;
@@ -19,7 +18,6 @@ const MAX_LABEL = 200;
 export function ChecklistBody({ definition, problems, readOnly, onChange }: ColumnPanelProps) {
   const { checklist } = definition;
   const [open, setOpen] = useState<string | null>(null);
-  const problem = (criterion: Criterion) => problems.find(one => one.piece === "checklist" && one.id === criterion.id)?.text;
   if (readOnly) return <Body>{checklist.length === 0 ? <Note>Todavía no hay requisitos en la checklist.</Note> : checklist.map(criterion => <Fact key={criterion.id} label={IMPORTANCE[criterion.importance]}>{criterion.label}</Fact>)}</Body>;
   const another = () => {
     const id = crypto.randomUUID();
@@ -28,17 +26,14 @@ export function ChecklistBody({ definition, problems, readOnly, onChange }: Colu
   };
   return <Body>
     <ListEditor<Criterion> items={checklist} idOf={criterion => criterion.id} nameOf={criterion => criterion.label} limit={MAX_CRITERIA} empty="Todavía no hay requisitos. Escribe el primero."
-      onChange={next => onChange({ ...definition, checklist: next })} wrongOf={problem}
+      onChange={next => onChange({ ...definition, checklist: next })} wrongOf={criterion => problems.find(one => one.piece === "checklist" && one.id === criterion.id)?.text}
       add={{ label: "Otro requisito", max: MAX_LABEL, make: label => ({ id: crypto.randomUUID(), kind: "manual", label, importance: "required", params: {} }) }}
-      row={(criterion, _, change) => criterion.kind === "manual" && open !== criterion.id
-        ? <Line label="Requisito" value={criterion.label} max={MAX_LABEL} onChange={label => change({ ...criterion, label })} />
-        : open === criterion.id ? <div className="flex flex-col gap-4 px-2 pb-1">
-          <CriterionFields draft={criterion} questions={definition.questions} onChange={change} />
-          <Button type="button" variant="outline" className="h-10 self-start rounded-xl px-4" onClick={() => setOpen(null)}>Listo</Button>
-        </div> : <button type="button" onClick={() => setOpen(criterion.id)} className="min-h-10 w-full rounded-lg px-2 text-left text-[15px] leading-snug font-medium wrap-anywhere outline-none hover:bg-muted focus-visible:pf-focus-outline">{criterion.label || "Requisito nuevo"}<span className="block text-sm font-normal text-primary-text">Cambiar</span></button>}
-      meta={(criterion, _, change) => <button type="button" aria-label={`${IMPORTANCE[criterion.importance]}. Cambiar`} aria-pressed={criterion.importance === "required"} onClick={() => change({ ...criterion, importance: criterion.importance === "required" ? "desirable" : "required" })}
-        className="min-h-10 rounded-lg px-2.5 text-[13px] font-semibold text-muted-foreground ring-1 ring-border outline-none ring-inset hover:bg-muted focus-visible:pf-focus-outline aria-pressed:bg-brand-selected aria-pressed:text-brand-selected-foreground aria-pressed:ring-transparent">{IMPORTANCE[criterion.importance]}</button>}>
-      {checklist.length < MAX_CRITERIA && open === null && <Go icon={ScanSearch} label="Uno que se revisa solo" value="Habilidad, idioma, estudios, ubicación…" onClick={another} />}
+      fold={{ noun: "Requisito", open, onOpen: setOpen, titleOf: criterion => criterion.label.trim() || "Sin terminar", detailOf: criterion => `${IMPORTANCE[criterion.importance]}. ${criterion.kind === "manual" ? "Lo revisas tú" : "Se revisa solo"}` }}
+      row={(criterion, _, change) => <>
+        {criterion.kind === "manual" ? <Line boxed label="Requisito" value={criterion.label} max={MAX_LABEL} onChange={label => change({ ...criterion, label })} /> : <CriterionFields draft={criterion} questions={definition.questions} onChange={change} />}
+        <Either label="Qué tan importante es" options={[["required", IMPORTANCE.required], ["desirable", IMPORTANCE.desirable]]} value={criterion.importance} onChange={importance => change({ ...criterion, importance })} />
+      </>}>
+      {checklist.length < MAX_CRITERIA && <Go icon={ScanSearch} label="Uno que se revisa solo" value="Habilidad, idioma, estudios, ubicación…" onClick={another} />}
     </ListEditor>
     <Note>Lo que revisas siempre. Lo de cada puesto se agrega en su vacante.</Note>
   </Body>;

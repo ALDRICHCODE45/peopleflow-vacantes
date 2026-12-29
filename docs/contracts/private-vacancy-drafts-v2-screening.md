@@ -72,6 +72,10 @@ Each question object is strict. Only the listed keys are allowed; **every** list
 
 - `correct_option_id` is **required, non-null**, and must be **exactly one member** of `options[].id`.
   It is **never** allowed on `open` or `single_choice_informative` (absent, not `null`).
+- **Several good answers (2026-12-28).** `single_choice_evaluated` may also bring `other_correct_option_ids`: 1 to 7 ids, each
+  one an option of the question, none repeated nor equal to `correct_option_id`. The candidate still chooses one option, and any
+  of the good ones counts. With only one good answer the key is absent, never `null` nor empty, so a question from before is the
+  same document. It never leaves the agency, as `correct_option_id`.
 - Each option item requires **both** `id` and `label`; no other option key is allowed.
 
 ### 2.3 Options `[accepted]`

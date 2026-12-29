@@ -130,6 +130,32 @@ describe("draftV2PostBodySchema composition", () => {
     expect(evaluated).toHaveProperty("correct_option_id", uuid(200));
   });
 
+  it("accepts and preserves other_correct_option_ids", () => {
+    const options = [option(200, "func"), option(201, "function"), option(202, "fn")];
+    const body = draftV2PostBodySchema.parse(
+      postBody([
+        {
+          id: uuid(1),
+          type: "single_choice_evaluated",
+          prompt: "Elige",
+          options,
+          correct_option_id: uuid(200),
+          other_correct_option_ids: [uuid(201)],
+        },
+      ]),
+    );
+    const q = body.fields.screening_questions[0];
+    expect(q).toHaveProperty("correct_option_id", uuid(200));
+    expect(q).toHaveProperty("other_correct_option_ids", [uuid(201)]);
+  });
+
+  it("omits other_correct_option_ids when only one correct answer", () => {
+    const body = draftV2PostBodySchema.parse(postBody([evaluatedQuestion()]));
+    const q = body.fields.screening_questions[0];
+    expect(q).toHaveProperty("correct_option_id", uuid(200));
+    expect(q).not.toHaveProperty("other_correct_option_ids");
+  });
+
   it("preserves the exact UUID byte spelling of submitted ids", () => {
     const upper = "00000000-0000-4000-8000-00000000000A";
     const upperOption = "00000000-0000-4000-8000-00000000000B";

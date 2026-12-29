@@ -46,12 +46,13 @@ import (
 
 // Screening v2 question and option key names.
 const (
-	screeningV2KeyID              = "id"
-	screeningV2KeyType            = "type"
-	screeningV2KeyPrompt          = "prompt"
-	screeningV2KeyOptions         = "options"
-	screeningV2KeyCorrectOptionID = "correct_option_id"
-	screeningV2KeyLabel           = "label"
+	screeningV2KeyID                    = "id"
+	screeningV2KeyType                  = "type"
+	screeningV2KeyPrompt                = "prompt"
+	screeningV2KeyOptions               = "options"
+	screeningV2KeyCorrectOptionID       = "correct_option_id"
+	screeningV2KeyOtherCorrectOptionIDs = "other_correct_option_ids"
+	screeningV2KeyLabel                 = "label"
 )
 
 // Screening v2 type literals. Types are compared verbatim and never trimmed,
@@ -112,6 +113,9 @@ var (
 		screeningV2KeyOptions,
 		screeningV2KeyCorrectOptionID,
 	}
+	screeningV2SingleChoiceEvaluatedOptionalKeys = []string{
+		screeningV2KeyOtherCorrectOptionIDs,
+	}
 )
 
 // screeningV2OptionKeyOrder lists the two required option keys.
@@ -128,13 +132,14 @@ type ScreeningOptionV2 struct {
 // ScreeningQuestionV2 is one validated screening question of a private vacancy
 // draft. Options is nil for an open question and otherwise carries the
 // submitted options in order; CorrectOptionID is empty when the variant has no
-// correct answer.
+// correct answer. OtherCorrectOptionIDs is nil when there is at most one.
 type ScreeningQuestionV2 struct {
-	ID              string
-	Type            string
-	Prompt          string
-	Options         []ScreeningOptionV2
-	CorrectOptionID string
+	ID                    string
+	Type                  string
+	Prompt                string
+	Options               []ScreeningOptionV2
+	CorrectOptionID       string
+	OtherCorrectOptionIDs []string
 }
 
 // ValidateScreeningQuestionsV2 validates the v2 typed screening questions of a
@@ -236,8 +241,9 @@ func screeningV2Question(item any, index int) (ScreeningQuestionV2, error) {
 		return ScreeningQuestionV2{}, fmt.Errorf("%w: screening_questions[%d].%s", ErrCollectionInvalidLiteral, index, screeningV2KeyType)
 	}
 
+	optional := screeningV2OptionalKeys(typeName)
 	for key := range object {
-		if !slices.Contains(allowed, key) {
+		if !slices.Contains(allowed, key) && !slices.Contains(optional, key) {
 			return ScreeningQuestionV2{}, fmt.Errorf("%w: screening_questions[%d].%q", ErrScreeningV2UnknownKey, index, key)
 		}
 	}
@@ -270,11 +276,18 @@ func screeningV2Question(item any, index int) (ScreeningQuestionV2, error) {
 			return ScreeningQuestionV2{}, err
 		}
 		question.CorrectOptionID = correct
+		if raw, present := object[screeningV2KeyOtherCorrectOptionIDs]; present {
+			others, err := screeningV2OtherCorrectOptionIDs(raw, question.Options, correct, screeningV2QuestionPath(index, screeningV2KeyOtherCorrectOptionIDs))
+			if err != nil {
+				return ScreeningQuestionV2{}, err
+			}
+			question.OtherCorrectOptionIDs = others
+		}
 	}
 	return question, nil
 }
 
-// screeningV2AllowedKeys returns the allowed key set of a known variant, or nil
+// screeningV2AllowedKeys returns the required key set of a known variant, or nil
 // for an unknown type literal. A nil result is never allocated and is always
 // treated as an invalid type.
 func screeningV2AllowedKeys(typeName string) []string {
@@ -288,6 +301,15 @@ func screeningV2AllowedKeys(typeName string) []string {
 	default:
 		return nil
 	}
+}
+
+// screeningV2OptionalKeys returns the keys that may be present but are not
+// required for a known variant. Only single_choice_evaluated has optional keys.
+func screeningV2OptionalKeys(typeName string) []string {
+	if typeName == screeningV2TypeSingleChoiceEvaluated {
+		return screeningV2SingleChoiceEvaluatedOptionalKeys
+	}
+	return nil
 }
 
 // screeningV2Options validates the options array of a single-choice question.
@@ -414,6 +436,55 @@ func screeningV2TrimmedText(raw any, path string, maxCodepoints int) (string, er
 // screeningV2QuestionPath builds the error path of one question field.
 func screeningV2QuestionPath(index int, key string) string {
 	return fmt.Sprintf("screening_questions[%d].%s", index, key)
+}
+
+// screeningV2OtherCorrectOptionIDs validates the optional other_correct_option_ids
+// array. When present, it must be a non-nil array of 1 to (OPTION_MAX-1) UUIDv4
+// strings, each an exact member of the question's options, none repeated and
+// none equal to correctOptionID.
+func screeningV2OtherCorrectOptionIDs(raw any, options []ScreeningOptionV2, correctOptionID string, path string) ([]string, error) {
+	if raw == nil {
+		return nil, fmt.Errorf("%w: %s", ErrCollectionWrongType, path)
+	}
+	items, ok := raw.([]any)
+	if !ok || items == nil {
+		return nil, fmt.Errorf("%w: %s", ErrCollectionWrongType, path)
+	}
+	if len(items) == 0 {
+		return nil, fmt.Errorf("%w: %s must not be empty", ErrCollectionInvalidLiteral, path)
+	}
+	if len(items) > screeningV2MaxOptionItems-1 {
+		return nil, fmt.Errorf("%w: %s exceeds %d items", ErrCollectionTooMany, path, screeningV2MaxOptionItems-1)
+	}
+	out := make([]string, 0, len(items))
+	seen := map[string]struct{}{strings.ToLower(correctOptionID): {}}
+	for i, item := range items {
+		itemPath := fmt.Sprintf("%s[%d]", path, i)
+		id, ok := item.(string)
+		if !ok {
+			return nil, fmt.Errorf("%w: %s", ErrCollectionWrongType, itemPath)
+		}
+		if !screeningV2IsUUIDv4(id) {
+			return nil, fmt.Errorf("%w: %s", ErrCollectionInvalidLiteral, itemPath)
+		}
+		found := false
+		for _, option := range options {
+			if option.ID == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("%w: %s", ErrCollectionInvalidLiteral, itemPath)
+		}
+		idKey := strings.ToLower(id)
+		if _, dup := seen[idKey]; dup {
+			return nil, fmt.Errorf("%w: %s", ErrCollectionDuplicate, itemPath)
+		}
+		seen[idKey] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
 }
 
 // screeningV2IsUUIDv4 reports whether value is exactly 36 ASCII characters in

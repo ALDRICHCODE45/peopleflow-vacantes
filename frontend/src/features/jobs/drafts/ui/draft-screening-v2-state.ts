@@ -2,6 +2,7 @@ import type { z } from "zod";
 
 import type { DraftModel } from "../model";
 import {
+  rightAnswers,
   screeningQuestionsV2Schema,
   toCandidateScreeningQuestions,
   type CandidateScreeningQuestion,
@@ -65,7 +66,7 @@ export type DraftScreeningV2Question = {
   /** Buffered even for `open`; only composed for single-choice types. */
   options: DraftScreeningV2Option[];
   /** Buffered even when the type is not evaluated; only composed for it. */
-  correctOptionId: string;
+  correctOptionIds: string[];
 };
 
 /** The complete ordered raw screening buffer of one draft. */
@@ -83,7 +84,7 @@ export function createScreeningQuestionV2(): DraftScreeningV2Question {
     type: "open",
     prompt: "",
     options: [],
-    correctOptionId: "",
+    correctOptionIds: [],
   };
 }
 
@@ -102,8 +103,7 @@ export function toDraftScreeningV2State(
       question.type === "open"
         ? []
         : question.options.map((option) => ({ id: option.id, label: option.label })),
-    correctOptionId:
-      question.type === "single_choice_evaluated" ? question.correct_option_id : "",
+    correctOptionIds: rightAnswers(question),
   }));
 }
 
@@ -130,13 +130,21 @@ export function composeScreeningQuestionV2(
       options,
     };
   }
-  return {
+  const optionIds = options.map((o) => o.id);
+  const validIds = question.correctOptionIds.filter((id) => optionIds.includes(id));
+  const ordered = optionIds.filter((id) => validIds.includes(id));
+  const [first, ...others] = ordered;
+  const out: Record<string, unknown> = {
     id: question.id,
     type: "single_choice_evaluated",
     prompt: question.prompt,
     options,
-    correct_option_id: question.correctOptionId,
+    correct_option_id: first ?? "",
   };
+  if (others.length > 0) {
+    out.other_correct_option_ids = others;
+  }
+  return out;
 }
 
 /** Compose the complete ordered raw buffer, active keys only. */
@@ -207,8 +215,7 @@ export function removeScreeningOptionV2(
     return {
       ...question,
       options: question.options.filter((option) => option.id !== optionId),
-      correctOptionId:
-        question.correctOptionId === optionId ? "" : question.correctOptionId,
+      correctOptionIds: question.correctOptionIds.filter((id) => id !== optionId),
     };
   });
 }
@@ -233,21 +240,26 @@ export function updateScreeningOptionV2(
 }
 
 /**
- * Set the single correct-answer reference. The value must be an actual option
- * id of that question (exact string, no regeneration and no case change); the
- * empty string clears it.
+ * Toggle one option as a correct answer. If it is already marked, unmark it;
+ * otherwise mark it. The value must be an actual option id of that question.
  */
-export function setScreeningCorrectOptionV2(
+export function toggleScreeningCorrectOptionV2(
   state: DraftScreeningV2State,
   questionId: string,
   optionId: string,
 ): DraftScreeningV2State {
   return state.map((question) => {
     if (question.id !== questionId) return question;
-    if (optionId !== "" && !question.options.some((option) => option.id === optionId)) {
+    if (!question.options.some((option) => option.id === optionId)) {
       return question;
     }
-    return { ...question, correctOptionId: optionId };
+    const already = question.correctOptionIds.includes(optionId);
+    return {
+      ...question,
+      correctOptionIds: already
+        ? question.correctOptionIds.filter((id) => id !== optionId)
+        : [...question.correctOptionIds, optionId],
+    };
   });
 }
 
@@ -264,7 +276,7 @@ function screeningV2Message(key: string, issue: z.ZodIssue): string {
       ? SCREENING_V2_OPTIONS_MAX_ERROR
       : SCREENING_V2_OPTIONS_MIN_ERROR;
   }
-  if (key.endsWith(".correct_option_id")) return SCREENING_V2_CORRECT_ERROR;
+  if (key.endsWith(".correct_option_id") || key.endsWith(".other_correct_option_ids")) return SCREENING_V2_CORRECT_ERROR;
   if (key.endsWith(".type")) return SCREENING_V2_TYPE_ERROR;
   if (key.endsWith(".prompt")) {
     return issue.message.includes("codepoint") ? SCREENING_TOO_LONG_ERROR : SCREENING_EMPTY_ERROR;

@@ -23,7 +23,7 @@ func TestNext(t *testing.T) {
 }
 
 func TestAnsweredAsWanted(t *testing.T) {
-	wanted := map[string]string{"Q1": "yes", "q2": "b"}
+	wanted := map[string][]string{"Q1": {"yes"}, "q2": {"b"}}
 	for name, tc := range map[string]struct {
 		asked   []string
 		answers []Answer
@@ -41,5 +41,23 @@ func TestAnsweredAsWanted(t *testing.T) {
 	}
 	if AnsweredAsWanted(nil, []string{"q1"}, []Answer{{"q1", "yes"}}) {
 		t.Error("nothing is wanted")
+	}
+}
+
+func TestAnsweredAsWanted_MultipleCorrect(t *testing.T) {
+	wanted := map[string][]string{"Q1": {"a", "b"}, "q2": {"x"}}
+	for name, tc := range map[string]struct {
+		asked   []string
+		answers []Answer
+		want    bool
+	}{
+		"first good option":    {[]string{"q1", "q2"}, []Answer{{"q1", "A"}, {"q2", "X"}}, true},
+		"second good option":   {[]string{"q1", "q2"}, []Answer{{"q1", "B"}, {"q2", "x"}}, true},
+		"wrong option":         {[]string{"q1", "q2"}, []Answer{{"q1", "c"}, {"q2", "x"}}, false},
+		"one good answer each": {[]string{"q1"}, []Answer{{"q1", "b"}}, true},
+	} {
+		if got := AnsweredAsWanted(wanted, tc.asked, tc.answers); got != tc.want {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }

@@ -69,6 +69,24 @@ vi.mock("@/components/ui/select", async () => {
   };
 });
 
+vi.mock("@/components/ui/checkbox", async () => {
+  const ReactModule = await import("react");
+  function Checkbox(props: {
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
+    className?: string;
+    "aria-label"?: string;
+  }) {
+    return ReactModule.createElement("input", {
+      type: "checkbox",
+      checked: props.checked ?? false,
+      "aria-label": props["aria-label"],
+      onChange: () => props.onCheckedChange?.(!props.checked),
+    });
+  }
+  return { Checkbox };
+});
+
 import type { DraftFormErrors } from "./draft-form-state";
 import { DraftScreeningV2Field } from "./draft-screening-v2-field";
 import {
@@ -96,7 +114,7 @@ function question(
       { id: OID1, label: "Remoto" },
       { id: OID2, label: "Híbrido" },
     ],
-    correctOptionId: "",
+    correctOptionIds: [],
     ...overrides,
   };
 }
@@ -162,7 +180,7 @@ describe("DraftScreeningV2Field accordion", () => {
     expect(trigger(1).tagName).toBe("BUTTON");
     expect(trigger(1)).toHaveTextContent("Pregunta 1");
     expect(trigger(1)).toHaveTextContent("¿Qué modalidad prefieres?");
-    expect(trigger(1)).toHaveTextContent("Opción única (informativa)");
+    expect(trigger(1)).toHaveTextContent("Con opciones (solo para saber)");
     expect(trigger(1)).toHaveTextContent("2 opciones");
     // The internal option ids never leak into the visible summary.
     expect(trigger(1)).not.toHaveTextContent(OID1);
@@ -238,7 +256,7 @@ describe("DraftScreeningV2Field accordion", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Tipo de pregunta 1" }), {
       target: { value: "single_choice_evaluated" },
     });
-    expect(trigger(1)).toHaveTextContent("Opción única (con respuesta correcta)");
+    expect(trigger(1)).toHaveTextContent("Con opciones (marcas las que buscas)");
     expect(trigger(1)).toHaveTextContent("0 opciones");
   });
 
@@ -355,7 +373,7 @@ describe("DraftScreeningV2Field content", () => {
     const next = onState.mock.calls.at(-1)?.[0] as DraftScreeningV2State;
     expect(next).toHaveLength(1);
     expect(next[0].options).toEqual([]);
-    expect(next[0].correctOptionId).toBe("");
+    expect(next[0].correctOptionIds).toEqual([]);
   });
 
   it("edits the prompt and the type without regenerating the question id", () => {
@@ -417,33 +435,68 @@ describe("DraftScreeningV2Field content", () => {
     ).toBeDisabled();
   });
 
-  it("picks exactly one correct answer and clears a removed reference", () => {
+  it("marks and unmarks correct answers with checkboxes", () => {
     const onState = vi.fn();
     render(
       <Harness
-        initial={[question({ type: "single_choice_evaluated", correctOptionId: "" })]}
+        initial={[question({ type: "single_choice_evaluated", correctOptionIds: [] })]}
         onState={onState}
       />,
     );
     fireEvent.click(trigger(1));
 
-    const picker = screen.getByRole("combobox", {
-      name: "Respuesta correcta de la pregunta 1",
-    });
-    expect(picker).toHaveValue("");
+    const cb1 = screen.getByRole("checkbox", { name: /Es una respuesta correcta: Remoto/ });
+    const cb2 = screen.getByRole("checkbox", { name: /Es una respuesta correcta: Híbrido/ });
+    expect(cb1).not.toBeChecked();
+    expect(cb2).not.toBeChecked();
 
-    fireEvent.change(picker, { target: { value: OID1 } });
+    fireEvent.click(cb1);
     let next = onState.mock.calls.at(-1)?.[0] as DraftScreeningV2State;
-    expect(next[0].correctOptionId).toBe(OID1);
+    expect(next[0].correctOptionIds).toEqual([OID1]);
+
+    fireEvent.click(cb2);
+    next = onState.mock.calls.at(-1)?.[0] as DraftScreeningV2State;
+    expect(next[0].correctOptionIds).toEqual([OID1, OID2]);
+
+    fireEvent.click(cb1);
+    next = onState.mock.calls.at(-1)?.[0] as DraftScreeningV2State;
+    expect(next[0].correctOptionIds).toEqual([OID2]);
+  });
+
+  it("clears a removed marked option", () => {
+    const onState = vi.fn();
+    render(
+      <Harness
+        initial={[question({ type: "single_choice_evaluated", correctOptionIds: [OID1] })]}
+        onState={onState}
+      />,
+    );
+    fireEvent.click(trigger(1));
 
     fireEvent.click(screen.getByRole("button", { name: "Quitar opción 1.1" }));
-    next = onState.mock.calls.at(-1)?.[0] as DraftScreeningV2State;
-    expect(next[0].correctOptionId).toBe("");
+    const next = onState.mock.calls.at(-1)?.[0] as DraftScreeningV2State;
+    expect(next[0].correctOptionIds).toEqual([]);
     expect(next[0].options.map((option) => option.id)).toEqual([OID2]);
   });
 
+  it("shows helper text above options for evaluated type", () => {
+    render(
+      <Harness initial={[question({ type: "single_choice_evaluated" })]} />,
+    );
+    fireEvent.click(trigger(1));
+    expect(screen.getByText("Marca las respuestas que buscas. Pueden ser varias.")).toBeVisible();
+  });
+
+  it("hides checkboxes for informative type", () => {
+    render(
+      <Harness initial={[question({ type: "single_choice_informative" })]} />,
+    );
+    fireEvent.click(trigger(1));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
   it("hides options for an open question and restores them on a type switch", () => {
-    render(<Harness initial={[question({ type: "open", correctOptionId: "" })]} />);
+    render(<Harness initial={[question({ type: "open", correctOptionIds: [] })]} />);
     fireEvent.click(trigger(1));
 
     expect(screen.queryByRole("textbox", { name: "Opción 1.1" })).toBeNull();
@@ -491,7 +544,7 @@ describe("DraftScreeningV2Field content", () => {
 
     render(
       <Harness
-        initial={[question({ type: "single_choice_evaluated", correctOptionId: OID1 })]}
+        initial={[question({ type: "single_choice_evaluated", correctOptionIds: [OID1] })]}
       />,
     );
     fireEvent.click(trigger(1));
@@ -504,7 +557,6 @@ describe("DraftScreeningV2Field content", () => {
       screen.getByRole("button", { name: "Quitar opción 1.1" }),
       screen.getByRole("button", { name: "Quitar pregunta 1" }),
       screen.getByRole("combobox", { name: "Tipo de pregunta 1" }),
-      screen.getByRole("combobox", { name: "Respuesta correcta de la pregunta 1" }),
     ];
     for (const control of controls) {
       const name = control.getAttribute("aria-label") ?? control.getAttribute("name");

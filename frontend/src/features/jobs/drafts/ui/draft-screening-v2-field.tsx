@@ -10,6 +10,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import {
   Field,
@@ -37,7 +38,7 @@ import {
   addScreeningQuestionV2,
   removeScreeningOptionV2,
   removeScreeningQuestionV2,
-  setScreeningCorrectOptionV2,
+  toggleScreeningCorrectOptionV2,
   updateScreeningOptionV2,
   updateScreeningQuestionV2,
   type DraftScreeningV2Question,
@@ -78,8 +79,8 @@ export type DraftScreeningV2FieldProps = {
 
 const QUESTION_TYPE_OPTIONS: { value: ScreeningV2QuestionType; label: string }[] = [
   { value: "open", label: "Abierta (respuesta libre)" },
-  { value: "single_choice_informative", label: "Opción única (informativa)" },
-  { value: "single_choice_evaluated", label: "Opción única (con respuesta correcta)" },
+  { value: "single_choice_informative", label: "Con opciones (solo para saber)" },
+  { value: "single_choice_evaluated", label: "Con opciones (marcas las que buscas)" },
 ];
 
 const EMPTY_PROMPT_LABEL = "Sin enunciado";
@@ -145,7 +146,10 @@ function ScreeningV2QuestionPanel({
   const promptError = errors[`${prefix}.prompt`] ?? questionError;
   const typeError = errors[`${prefix}.type`] ?? questionError;
   const optionsGroupError = errors[`${prefix}.options`] ?? questionError;
-  const correctError = errors[`${prefix}.correct_option_id`] ?? questionError;
+  const correctError =
+    errors[`${prefix}.correct_option_id`] ??
+    errors[`${prefix}.other_correct_option_ids`] ??
+    questionError;
 
   const promptId = `draft-screening-${n}-prompt`;
   const promptErrorId = `${promptId}-error`;
@@ -153,17 +157,7 @@ function ScreeningV2QuestionPanel({
   const typeLabelId = `${typeId}-label`;
   const typeErrorId = `${typeId}-error`;
   const optionsGroupErrorId = `draft-screening-${n}-options-error`;
-  const correctId = `draft-screening-${n}-correct`;
-  const correctLabelId = `${correctId}-label`;
-  const correctErrorId = `${correctId}-error`;
-
-  const correctItems = question.options.map((option, optionIndex) => ({
-    value: option.id,
-    label:
-      option.label.trim() === ""
-        ? `Opción ${n}.${optionIndex + 1} (sin texto)`
-        : option.label,
-  }));
+  const correctErrorId = `draft-screening-${n}-correct-error`;
 
   return (
     <AccordionContent>
@@ -266,6 +260,12 @@ function ScreeningV2QuestionPanel({
                 </Button>
               </div>
 
+              {question.type === "single_choice_evaluated" ? (
+                <p className="text-sm text-muted-foreground">
+                  Marca las respuestas que buscas. Pueden ser varias.
+                </p>
+              ) : null}
+
               {question.options.map((option, optionIndex) => {
                 const optionId = `draft-screening-${n}-option-${optionIndex + 1}`;
                 const optionErrorId = `${optionId}-error`;
@@ -273,8 +273,25 @@ function ScreeningV2QuestionPanel({
                   errors[`${prefix}.options.${optionIndex}.label`] ??
                   errors[`${prefix}.options.${optionIndex}.id`] ??
                   questionError;
+                const isMarked = question.correctOptionIds.includes(option.id);
                 return (
                   <div key={option.id} className="flex items-end gap-2">
+                    {question.type === "single_choice_evaluated" ? (
+                      <label className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl pointer-coarse:size-11">
+                        <Checkbox
+                          className="size-5 ring-1 ring-border ring-inset data-checked:ring-0"
+                          checked={isMarked}
+                          aria-label={`Es una respuesta correcta: ${option.label.trim() || `Opción ${n}.${optionIndex + 1}`}`}
+                          aria-invalid={correctError !== undefined}
+                          aria-describedby={correctError === undefined ? undefined : correctErrorId}
+                          onCheckedChange={() =>
+                            onChange(
+                              toggleScreeningCorrectOptionV2(questions, question.id, option.id),
+                            )
+                          }
+                        />
+                      </label>
+                    ) : null}
                     <Field data-invalid={optionError !== undefined}>
                       <FieldLabel htmlFor={optionId}>
                         Opción {optionIndex + 1}
@@ -327,43 +344,8 @@ function ScreeningV2QuestionPanel({
                 {question.options.length} de {SCREENING_OPTIONS_MAX} opciones
               </FieldDescription>
 
-              {question.type === "single_choice_evaluated" ? (
-                <Field data-invalid={correctError !== undefined}>
-                  <FieldTitle id={correctLabelId}>
-                    Respuesta correcta<span className="sr-only"> de la pregunta {n}</span>
-                  </FieldTitle>
-                  <Select
-                    value={question.correctOptionId === "" ? null : question.correctOptionId}
-                    items={correctItems}
-                    onValueChange={(next) =>
-                      onChange(
-                        setScreeningCorrectOptionV2(questions, question.id, next ?? ""),
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      id={correctId}
-                      aria-labelledby={correctLabelId}
-                      aria-invalid={correctError !== undefined}
-                      aria-describedby={
-                        correctError === undefined ? undefined : correctErrorId
-                      }
-                      className="h-10 w-full text-foreground"
-                    >
-                      <SelectValue placeholder="Elige la opción correcta" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {correctItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FieldError id={correctErrorId}>{correctError}</FieldError>
-                </Field>
+              {question.type === "single_choice_evaluated" && correctError ? (
+                <FieldError id={correctErrorId}>{correctError}</FieldError>
               ) : null}
             </div>
           ) : null}
@@ -457,7 +439,7 @@ export function DraftScreeningV2Field({
               >
                 <AccordionTrigger
                   data-pf-screening-v2-trigger=""
-                  className="min-h-10 items-center gap-3"
+                  className="min-h-10 min-w-0 items-center gap-3"
                   aria-label={`Pregunta ${n}: ${promptLabel} · ${typeLabel} · ${countLabel}`}
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-1 text-left">

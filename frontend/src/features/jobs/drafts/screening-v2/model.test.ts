@@ -2,8 +2,10 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { ZodError } from "zod";
 
 import {
+  rightAnswers,
   screeningQuestionsV2Schema,
   toCandidateScreeningQuestions,
+  withRightAnswers,
   type CandidateScreeningQuestion,
   type ScreeningQuestionV2,
 } from "./model";
@@ -412,5 +414,29 @@ describe("toCandidateScreeningQuestions", () => {
       toCandidateScreeningQuestions([evaluated(1, [option(200, "a"), option(201, "b")], uuid(999))]),
     ).toThrow(ZodError);
     expect(() => toCandidateScreeningQuestions(null)).toThrow(ZodError);
+  });
+});
+
+describe("several good answers", () => {
+  const options = ["a", "b", "c"].map((label, index) => ({ id: `0000000${index}-0000-4000-8000-000000000000`, label })), [a, b, c] = options.map((option) => option.id);
+  const question = { id: "99999999-0000-4000-8000-000000000000", type: "single_choice_evaluated" as const, prompt: "¿?", options, correct_option_id: a };
+
+  it("keeps a question with only one as it was", () => {
+    expect(screeningQuestionsV2Schema.parse([question])).toEqual([question]);
+    expect(withRightAnswers(question, [a])).toEqual(question);
+    expect(withRightAnswers(question, [a])).not.toHaveProperty("other_correct_option_ids");
+  });
+  it("reads and writes the rest apart, in the order of the options", () => {
+    const several = withRightAnswers(question, [c, a]);
+    expect(several).toEqual({ ...question, other_correct_option_ids: [c] });
+    expect(rightAnswers(screeningQuestionsV2Schema.parse([several])[0])).toEqual([a, c]);
+    expect(withRightAnswers(question, [])).toEqual({ id: question.id, type: "single_choice_informative", prompt: "¿?", options });
+    expect(rightAnswers(withRightAnswers(question, ["otra"]))).toEqual([]);
+  });
+  it.each([[[]], [[a]], [[b, b]], [["88888888-0000-4000-8000-000000000000"]]])("refuses %j", (others) => {
+    expect(screeningQuestionsV2Schema.safeParse([{ ...question, other_correct_option_ids: others }]).success).toBe(false);
+  });
+  it("never tells the candidate", () => {
+    expect(JSON.stringify(toCandidateScreeningQuestions([withRightAnswers(question, [a, b])]))).not.toContain("correct");
   });
 });

@@ -1,0 +1,14 @@
+{
+  "title": "Procesos para cualquier agencia",
+  "brief": "Cada columna contesta cuatro preguntas: qué pasa aquí, qué hace falta para salir, a dónde va si sale bien o mal, y qué pasa si nadie hace nada. Así cada agencia arma su proceso, y ninguno queda escrito en el código",
+  "feature": "odd/tasks/configurable-processes.md",
+  "artboards": [
+    { "file": "01-las-cuatro-preguntas.html", "title": "01 · Las cuatro preguntas", "tradeoff": "Toca una columna, cambia sus respuestas y mira cómo cambia el camino", "width": 1440, "height": 1000 },
+    { "file": "02-si-el-cliente-dice-que-no.html", "title": "02 · Si el cliente dice que no", "tradeoff": "Elige a dónde regresa y si lleva la etiqueta. Está en la pregunta 3", "width": 1440, "height": 1000 },
+    { "file": "03-el-visto-bueno-de-tu-equipo.html", "title": "03 · El visto bueno de tu equipo", "tradeoff": "Lo que recibe el encargado: las notas del reclutador y dos botones. Contesta por él", "width": 1440, "height": 900 },
+    { "file": "04-un-candado.html", "title": "04 · Un candado", "tradeoff": "Qué pasa al mover a alguien a quien le falta algo: resolverlo ahí mismo, pedírselo o pasarlo con un motivo", "width": 1440, "height": 900 },
+    { "file": "05-antes-de-empezar.html", "title": "05 · Antes de empezar", "tradeoff": "El único candado de la vacante. Es opcional, y después nadie la mueve a mano", "width": 1440, "height": 900 },
+    { "file": "06-trust-people.html", "title": "06 · Trust People con estas piezas", "tradeoff": "La prueba de que cabe un proceso distinto, sin escribirlo en el código", "width": 1440, "height": 1240 },
+    { "file": "07-en-oscuro.html", "title": "07 · En oscuro", "tradeoff": "La columna del encargado, con el tema oscuro", "width": 1440, "height": 1000 }
+  ]
+}
