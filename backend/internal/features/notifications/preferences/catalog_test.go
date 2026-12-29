@@ -44,7 +44,8 @@ func TestBuildCatalogPerTree(t *testing.T) {
 		locked := it.Kind == domain.KindMandatory
 		for _, ch := range domain.Channels() {
 			s, ok := it.Channels[ch]
-			wantDefault := ch == domain.ChannelInApp || locked || it.Type == domain.TypeClientAnswered || it.Type == domain.TypeClientQuestion
+			wantDefault := ch == domain.ChannelInApp || locked || it.Type == domain.TypeClientAnswered || it.Type == domain.TypeClientQuestion ||
+				it.Type == domain.TypeCandidateMoved || it.Type == domain.TypeTeamAnswered
 			if !ok || s.MandatoryLocked != locked || s.Default != wantDefault || s.Enabled != wantDefault {
 				t.Fatalf("member %s %s = %+v (present %v)", it.Type, ch, s, ok)
 			}

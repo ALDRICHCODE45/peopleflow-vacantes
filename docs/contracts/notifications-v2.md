@@ -620,6 +620,11 @@ HTML-escaped in the HTML part. The HTML part follows §Design (S11); the copy is
 | T19 | `client_answered` | `client_answered.no` | `contact`, `answered`, `not_interested`, `job_title` | F1 | as T18 |
 | T20 | `client_answered` | `client_answered.yes` | `contact`, `answered`, `interested`, `job_title` | F1 | as T18 |
 | T21 | `client_question` | `client_question`, single | `contact`, `job_title` | F1 | as T18 |
+| T22 | `candidate_moved` | `candidate_moved.one` | `happened` (by `change`), `job_title` | F1 | `participation`, as T1 |
+| T23 | `candidate_moved` | `candidate_moved.many` | `count`, `job_title` | F1 | `vacancy_candidates`, as T2 |
+| T24 | `team_answered` | `team_answered.yes`: a yes to everybody | `answered`, `approved`, `job_title` | F1 | T22 for one, T23 for several |
+| T25 | `team_answered` | `team_answered.mixed` | `answered`, `approved`, `refused`, `job_title` | F1 | as T23 |
+| T26 | `team_answered` | `team_answered.no` | `answered`, `refused`, `job_title` | F1 | as T24 |
 | F1 | `footer.optional` | non-mandatory footer | `preferences_url`, `unsubscribe_url` | — | — |
 | F2 | `footer.mandatory` | mandatory footer | `preferences_url` | — | — |
 
@@ -668,6 +673,11 @@ All paths are appended to `APP_BASE_URL`; one code table with a test.
 | T19 | as T18 | as T18 | {{not_interested}} para {{job_title}}. | Abrir el pipeline |
 | T20 | as T18 | as T18 | {{interested}} para {{job_title}}. | Abrir el pipeline |
 | T21 | {{contact}} tiene una pregunta sobre {{job_title}} | {{contact}} te hizo una pregunta | Es sobre un candidato de {{job_title}}. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow. | Responder |
+| T22 | {{happened}} en {{job_title}} | {{happened}} | Fue en {{job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow. | Ver candidato |
+| T23 | {{count}} cambios en {{job_title}} | {{count}} cambios entre tus candidatos | Son de {{job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow. | Abrir el pipeline |
+| T24 | El encargado respondió por {{answered}} de {{job_title}} | El encargado dio el visto bueno | Dio el visto bueno a {{approved}} de {{job_title}}. | Ver en el pipeline |
+| T25 | as T24 | El encargado ya respondió | Dio el visto bueno a {{approved}} de {{job_title}}, y {{refused}}. | Ver en el pipeline |
+| T26 | as T24 | as T25 | Dice que {{refused}} en {{job_title}}. | Ver en el pipeline |
 
 `contact` is the first name of the client's person, read when the email is written; it is the only name an email may carry (D14).
 `answered` is «1 candidato» or «N candidatos»; `interested` «Le interesa 1 candidato» or «Le interesan N candidatos», and

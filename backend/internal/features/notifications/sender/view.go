@@ -87,6 +87,14 @@ func (s *Sender) prepare(ctx context.Context, c claimed) (email.View, string, er
 		Reason:     text("reason"),
 		Status:     text("status"),
 	}
+	switch c.typ {
+	case domain.TypeCandidateMoved:
+		v.Change = text("change")
+	case domain.TypeTeamAnswered:
+		if v.Approved, v.Rejected, err = decisions(rows); err != nil {
+			return email.View{}, "", stepErr(stepView, err)
+		}
+	}
 	if latest.CommitmentDate.Valid {
 		v.CommitmentDate = latest.CommitmentDate.Time
 	}
@@ -167,6 +175,24 @@ func emailLink(l *inbox.Link) (*email.Link, error) {
 		*f.dst = id
 	}
 	return out, nil
+}
+
+// decisions counts what whoever is in charge said in the answers that one email tells.
+func decisions(rows []db.ListNotificationEmailDeliveryRowsRow) (approved, rejected int, err error) {
+	for _, row := range rows {
+		var payload struct {
+			Decision string `json:"decision"`
+		}
+		if err := json.Unmarshal(row.Payload, &payload); err != nil {
+			return 0, 0, err
+		}
+		if payload.Decision == "approved" {
+			approved++
+		} else {
+			rejected++
+		}
+	}
+	return approved, rejected, nil
 }
 
 // number reads a count, which payloads carry as text like every other value.

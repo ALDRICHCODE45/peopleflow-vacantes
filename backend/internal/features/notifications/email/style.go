@@ -53,6 +53,7 @@ const (
 	eyebrowAssignment   = "Asignación"
 	eyebrowTeam         = "Equipo"
 	eyebrowClient       = "Cliente"
+	eyebrowCandidates   = "Candidatos"
 	urgencyOverdue      = "Vencida"
 	urgencyDueSoon      = "Vence pronto"
 	labelMandatory      = "Obligatorio"
@@ -121,6 +122,11 @@ var templateStyles = map[string]templateStyle{
 	"client_answered.mixed":        {toneSuccess, "✓", eyebrowClient, "", "**{{.interested}}** para **{{.job_title}}** y {{.rejected}} no."},
 	"client_answered.no":           {toneInfo, "→", eyebrowClient, "", "**{{.not_interested}}** para **{{.job_title}}**."},
 	"client_question":              {tonePrimary, "?", eyebrowClient, "", "Es sobre un candidato de **{{.job_title}}**. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow."},
+	"candidate_moved.one":          {toneInfo, "→", eyebrowCandidates, "", "Fue en **{{.job_title}}**. Por privacidad no decimos quién: míralo en PeopleFlow."},
+	"candidate_moved.many":         {toneInfo, glyphCount, eyebrowCandidates, "", "Son de **{{.job_title}}**. Por privacidad no decimos quiénes: míralos en PeopleFlow."},
+	"team_answered.yes":            {toneSuccess, "✓", eyebrowCandidates, "", "Dio el visto bueno a **{{.approved}}** de **{{.job_title}}**."},
+	"team_answered.mixed":          {toneSuccess, "✓", eyebrowCandidates, "", "Dio el visto bueno a **{{.approved}}** de **{{.job_title}}**, y **{{.refused}}**."},
+	"team_answered.no":             {toneInfo, "→", eyebrowCandidates, "", "Dice que **{{.refused}}** en **{{.job_title}}**."},
 }
 
 // Emphasis sentinels: control characters, which clean() removes from every

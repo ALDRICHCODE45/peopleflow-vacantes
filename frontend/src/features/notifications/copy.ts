@@ -375,8 +375,8 @@ const PREFERENCE_COPY: Readonly<Record<NotificationType, PreferenceCopy>> = {
   candidate_test_pending: { title: "Pruebas pendientes", description: "Cuando una empresa te envía una prueba psicométrica." },
   client_answered: { title: "Respuesta del cliente", description: "Cuando responde por los candidatos que le enviaste. Un solo aviso por todo el grupo." },
   client_question: { title: "Pregunta del cliente", description: "Cuando te pregunta algo sobre un candidato." },
-  candidate_moved: { title: "Cambio de un candidato", description: "Cuando alguien del equipo, una regla o el cliente mueve, descarta o recupera a alguien." },
-  team_answered: { title: "Visto bueno del encargado", description: "Cuando el encargado dice si un candidato avanza o no." },
+  candidate_moved: { title: "Cambio de un candidato", description: "Cuando alguien del equipo, una regla o el cliente mueve, descarta o recupera a alguien. Se agrupan por vacante." },
+  team_answered: { title: "Visto bueno del encargado", description: "Cuando el encargado dice si un candidato avanza o no. Por correo se agrupan por vacante." },
 };
 const isKnownType = (type: string): type is NotificationType => Object.hasOwn(PREFERENCE_COPY, type);
 

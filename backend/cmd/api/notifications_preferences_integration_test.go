@@ -50,9 +50,9 @@ var prefMemberTable = []prefRow{
 	// Somebody outside is waiting: their emails are on (client-approval-v1 §8).
 	{"client_answered", "operational", true, true},
 	{"client_question", "operational", true, true},
-	// Team notices (§2.6): bell on, email off by default.
-	{"candidate_moved", "operational", true, false},
-	{"team_answered", "operational", true, false},
+	// The recruiters of a vacancy always know (column-questions-v1 §2.6).
+	{"candidate_moved", "operational", true, true},
+	{"team_answered", "operational", true, true},
 }
 
 var prefCandidateTable = []prefRow{

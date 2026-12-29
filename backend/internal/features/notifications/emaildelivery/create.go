@@ -153,7 +153,7 @@ func create(ctx context.Context, q *db.Queries, r Row) error {
 	}
 	if domain.Coalesced(r.Type) {
 		id, err = q.UpsertCoalescedNotificationEmailDelivery(ctx, db.UpsertCoalescedNotificationEmailDeliveryParams{ID: id, RecipientUserID: r.Recipient,
-			RecipientKind: string(r.RecipientKind), CompanyID: company, Type: string(r.Type), GroupKey: r.GroupKey, JobID: r.JobID})
+			RecipientKind: string(r.RecipientKind), CompanyID: company, Type: string(r.Type), GroupKey: domain.EmailGroup(r.Type, r.GroupKey, r.JobID), JobID: r.JobID})
 	} else {
 		err = q.InsertImmediateNotificationEmailDelivery(ctx, db.InsertImmediateNotificationEmailDeliveryParams{ID: id, RecipientUserID: r.Recipient,
 			RecipientKind: string(r.RecipientKind), CompanyID: company, Type: string(r.Type), GroupKey: r.GroupKey, JobID: r.JobID})
