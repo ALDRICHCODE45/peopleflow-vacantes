@@ -43,6 +43,30 @@ func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
 		out.AskedAt, out.DueAt = out.AskedAt.UTC(), out.DueAt.UTC()
 		byID[participation].Approval = out
 	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read approvals of the board: %w", err)
+	}
+	return setDeclined(ctx, tx, byID, ids)
+}
+
+// setDeclined says whose no brought each one back to where they are: whoever follows the vacancy has to decide what is next,
+// and without this they would find them there again without knowing why. Any later move or discard takes it away.
+func setDeclined(ctx context.Context, tx pgx.Tx, byID map[uuid.UUID]*app.Item, ids []uuid.UUID) error {
+	rows, err := tx.Query(ctx, `SELECT t.participation_id,t.id,u.full_name,t.reason_code,t.comment FROM team_approvals t JOIN users u ON u.id=t.answered_by
+ WHERE t.participation_id=ANY($1) AND t.status='rejected' AND t.outcome='returned' AND t.history_id=(SELECT h.id FROM participation_stage_history h
+ WHERE h.participation_id=t.participation_id AND h.event_kind IN ('intake','move','discard','recovery') ORDER BY h.created_at DESC,h.id DESC LIMIT 1)`, ids)
+	if err != nil {
+		return fmt.Errorf("read who was declined: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var participation uuid.UUID
+		out := &app.ItemDeclined{}
+		if err := rows.Scan(&participation, &out.ApprovalID, &out.By, &out.Reason, &out.Comment); err != nil {
+			return fmt.Errorf("read who was declined: %w", err)
+		}
+		byID[participation].TeamDeclined = out
+	}
 	return rows.Err()
 }
 

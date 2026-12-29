@@ -71,6 +71,8 @@ export const participationSchema = mutationParticipationSchema.extend({
   expected_salary: expectedSalarySchema.nullable().optional(),
   /** What is asked to the team in their stay of now (column-questions-v1 §2.4). */
   approval: itemApprovalSchema.optional(),
+  /** Whose no brought them back to this column, while nothing else happened (§2.4). */
+  team_declined: z.object({ approval_id: uuidSchema, by_name: z.string(), reason_code: z.string().nullable(), comment: z.string().nullable() }).optional(),
 }).strict();
 export const coverageSchema = z.object({ covered: count, required: z.number().int().positive().safe().nullable(), full_coverage_reached_at: timestamp.nullable() }).strict();
 export const boardSchema = z.object({

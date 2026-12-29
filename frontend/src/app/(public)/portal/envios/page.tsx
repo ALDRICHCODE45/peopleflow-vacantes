@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { when } from "@/features/client-portal/dates";
 import { givenName, groupPeople, groupProgress, type Batch } from "@/features/client-portal/model";
 import { readBatches, readMe, readMine } from "@/features/client-portal/server";
-import { Access } from "@/features/client-portal/ui/access";
+import { Access, FreshOnReturn } from "@/features/client-portal/ui/access";
 import { MyInterviewsHome } from "@/features/client-portal/ui/my-interviews";
 import { AgencyBar, PortalPage } from "@/features/client-portal/ui/parts";
 
@@ -22,6 +22,7 @@ export default async function PortalGroupsPage() {
   const waiting = items.filter(batch => batch.answered < batch.total);
   const done = items.filter(batch => batch.answered >= batch.total);
   return <PortalPage>
+    <FreshOnReturn />
     <AgencyBar home agency={me.data.agency_name} action={<Access me={me.data} groups={1} />} />
     <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-8">
       <h1 className="text-[28px] leading-[1.15] font-semibold tracking-tight text-balance">{waiting.length === 0 ? "Ya respondiste todo" : waiting.length === 1 ? "Tienes un grupo por responder" : `Tienes ${waiting.length} grupos por responder`}</h1>

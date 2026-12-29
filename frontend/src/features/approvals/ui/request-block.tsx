@@ -21,7 +21,10 @@ export function RequestBlock({ vacancyId, item, board, locked, onChanged }: { va
   const { approval } = item, asks = board.approval_stage_ids?.includes(item.stage_id) ?? false;
   const [writing, setWriting] = useState(false), [text, setText] = useState(approval?.note ?? ""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), id = useId();
   useEffect(() => { setWriting(false); setError(null); setText(approval?.note ?? ""); }, [approval?.id, approval?.note]);
-  if (item.discard || !approval && !asks) return null;
+  if (item.discard) return null;
+  if (!approval && item.team_declined) return <section aria-label="Visto bueno" className="flex gap-3 rounded-2xl bg-muted/60 p-4"><X aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary-text" />
+    <div className="min-w-0"><p className="text-[15px] leading-snug font-semibold text-pretty break-words">{givenName(item.team_declined.by_name)} dijo que no avanza</p><p className="mt-0.5 text-sm leading-snug text-pretty break-words text-muted-foreground">{whyNot(item.team_declined.reason_code, item.team_declined.comment) || "No dijo el motivo."}</p></div></section>;
+  if (!approval && !asks) return null;
   const waiting = approval?.status === "waiting", again = !waiting, who = answererOf(item), name = givenName(item.candidate.full_name);
 
   async function send() {

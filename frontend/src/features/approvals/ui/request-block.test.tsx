@@ -23,6 +23,13 @@ it("is not there where nobody is asked", () => {
   expect(show({}, false).container).toBeEmptyDOMElement();
 });
 
+it("says who brought them back and why, with nothing to press", () => {
+  show({ team_declined: { approval_id: "a", by_name: "Olga Duarte", reason_code: "other", comment: "Vive lejos" } }, false);
+  expect(screen.getByText("Olga dijo que no avanza")).toBeVisible();
+  expect(screen.getByText("Otro motivo. «Vive lejos»")).toBeVisible();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
 it("asks by hand for whoever was already there, with a note or without it", async () => {
   ask.mockResolvedValueOnce({ ok: false, code: "uncertain", reference: {} }).mockResolvedValue({ ok: true, data: { id: "a" } });
   show();

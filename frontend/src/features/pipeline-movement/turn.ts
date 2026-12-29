@@ -43,6 +43,8 @@ export function turnOf(item: Participation, board: Board, submission: Submission
     if (status === "waiting" || !settled) return null;
     return status === "approved" ? { kind: "move", text: "Te toca moverlo", detail: `${who} dio el visto bueno`, action: "Mover" } : { kind: "declined", text: `${who} dice que no avanza`, detail: whyNot(reason_code, comment) || "Decide qué sigue", action: "Revisar" };
   }
+  // Back in an earlier column because of a no: somebody has to decide what is next, and should not have to look for the reason.
+  if (item.team_declined) return { kind: "declined", text: `${givenName(item.team_declined.by_name)} dijo que no avanza`, detail: whyNot(item.team_declined.reason_code, item.team_declined.comment) || "No dijo el motivo", action: "Revisar" };
   // The server says who is stalled: the same rule in the board, the inbox and the metrics.
   const days = item.business_days_in_stage ?? 0;
   return item.stalled ? { kind: "stale", text: `Lleva ${days} días hábiles sin moverse`, detail: "Revisa si avanza", action: "Revisar" } : null;
