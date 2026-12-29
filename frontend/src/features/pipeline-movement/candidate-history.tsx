@@ -103,7 +103,7 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
                 <p className="text-xs text-muted-foreground">{HAPPENED[entry.automation.trigger]}</p>
               )}
               {entry.actor.kind === "system"
-                ? !isAutomation && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Zap aria-hidden="true" className="size-4 shrink-0 text-primary-text" />{entry.kind === "move" && entry.automation === null ? "Automático" : "Automático: el cliente lo aprobó"}</p>
+                ? !isAutomation && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Zap aria-hidden="true" className="size-4 shrink-0 text-primary-text" />{entry.kind === "move" && entry.automation === null ? "Automático" : entry.kind === "move" && entry.client_answer === "rejected" ? "Automático: el cliente dijo que no" : "Automático: el cliente lo aprobó"}</p>
                 : <div className="flex items-center gap-2 text-xs text-muted-foreground"><Avatar className="size-5 shrink-0"><AvatarFallback className="text-[9px]">{initials(entry.actor.full_name)}</AvatarFallback></Avatar><span>{entry.actor.full_name} · {entry.actor.kind === "candidate" ? "Candidato" : "Reclutador"}</span></div>}
               <p className="text-xs tabular-nums text-muted-foreground"><MovementDate value={entry.at} withTime /></p>
               {showUndo && (

@@ -104,6 +104,15 @@ describe("automation entry rendering", () => {
     const entry = { kind: "move" as const, from_stage_id: "new", to_stage_id: "screen", hire: false, departure: false, actor: { kind: "system" as const, id: null, full_name: "Sistema" }, at: "2026-10-18T12:00:00Z" };
     await openHistory({ items: [entry] });
     expect(await screen.findByText("Automático: el cliente lo aprobó")).toBeVisible();
+    cleanup();
+    // Since the no can also move them, each one says which answer it was; one that this page cannot read is told as before.
+    for (const [client_answer, words] of [["approved", "lo aprobó"], ["rejected", "dijo que no"]] as const) {
+      await openHistory({ items: [{ ...entry, client_answer }] });
+      expect(await screen.findByText(`Automático: el cliente ${words}`)).toBeVisible();
+      cleanup();
+    }
+    const read = historySchema.parse({ items: [{ ...entry, from_stage_id: stageNew, to_stage_id: stageScreen, client_answer: "maybe" }] }).items[0];
+    expect(read).toMatchObject({ kind: "move", client_answer: null });
   });
 
   it("one that this page does not know is only automatic: nobody says that the client did it", async () => {
