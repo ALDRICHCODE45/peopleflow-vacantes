@@ -36,3 +36,78 @@ Each column answers what it needs of four questions: what happens here, what is 
 - In the history of the candidate each move by the client's answer says which one: `client_answer` `approved` or `rejected`, also after it was undone. It is absent in every other entry.
 - The board and the candidate's answer say `seen_by_client` (N7). The answer to a move says it only when it is true.
 - Undoing it asks nothing in the inbox: whoever undid it already knows.
+
+## 2. The approval of the team
+
+Somebody of the company, «el encargado», says yes or no about each person before they go on. Built in slices (§2.6).
+
+| | Decision |
+| --- | --- |
+| E1 | A column with purpose `internal_validation` may ask for it. Without the key `approval` it does nothing, as before: existing templates and vacancies do not change. |
+| E2 | A template never names the person (as A11). Each vacancy says who it is; nobody chosen means the owners. |
+| E3 | It may be any active owner or recruiter of the company, in the team of the vacancy or not. Choosing them **does not add them to the team**: a team member gets credit for a placement and sees the whole vacancy. They read only who is sent to them. |
+| E4 | Entering the column asks for it, once per stay. Whoever was already there when it was turned on is asked for by hand. |
+| E5 | The recruiter's note goes with the request, and can be written or changed until it is answered. |
+| E6 | A yes moves them to the next column or proposes it (`mode`); a no sends them back (`on_no`, §1) or asks the recruiter. Both act 10 seconds later (A5), are the ordinary move (A8), and are undone while nothing else happened. Never Placement (A6) and never a discard. |
+| E7 | An owner may always answer. In their inbox it appears only when nobody is chosen, when the chosen one can no longer answer, or when it is late. The first answer counts; the other is told who answered. |
+| E8 | Silence is never a yes. After `days` business days it is late: whoever has to answer is reminded once. |
+| E9 | Moving or discarding the person closes the request without an answer. |
+| E10 | Who answered, what and when stays for ever, also after an undo or when that person leaves the company. |
+
+### 2.1 In a template and in a vacancy
+
+```jsonc
+// a column of a definition, and settings.columns[stage id] of a vacancy (there, plus "off": true when it is turned off)
+{ "key": "own_1", "purpose": "internal_validation", "approval": { "mode": "auto", "days": 2 }, "on_no": { "to": "screening" } }
+```
+
+- `mode`: `auto` | `propose`. `days`: 1 to 60 business days.
+- `approval` in another purpose, or in a column followed by `placement` with `mode: auto`: `columns[i].approval` (or `.mode`) `not_applicable`.
+- `on_no` is now also accepted in `internal_validation`, only with `approval`. Everything else of §1 stays.
+- In `automations` of a vacancy it is `kind: "approval"`, `when: "team_approved"`, with `mode`; its no is `kind: "return"`, `when: "team_rejected"`.
+
+### 2.2 Who it is
+
+`GET /job-drafts/{id}/approver` → `{ "version": 3, "approver": { "id", "full_name" } | null, "can_answer": true, "suggested": { "id", "full_name" } | null, "options": [ { "id", "full_name", "role" } ] }`
+
+- `can_answer: false`: they are no longer an active owner or recruiter. The owners answer meanwhile.
+- `suggested`: the last one chosen by the company in another vacancy, still active; null when there is one already.
+- `PUT /job-drafts/{id}/approver` `{ "version", "user_id": "…" | null }`. Whoever may configure the vacancy, also published; not finished. Another version: 409 `process_settings_changed` with the current one. Somebody who cannot be: 400 `user_id` `invalid`. It answers as the `GET`, and what is waiting passes to the new one. Audit `VacancyApproverChanged`, by ids.
+- A replacement process keeps it. A template saved from a vacancy does not.
+
+### 2.3 The request
+
+```text
+team_approvals  id, company_id, process_id, participation_id, stage_id, asked_by (null: the entry), note, asked_at, due_at,
+                status (waiting | approved | rejected | closed), reason_code, comment, answered_by, answered_at,
+                acts_at, outcome (moved | proposed | returned | stayed | undone), history_id, reminded_at
+```
+
+One `waiting` per person and column. Ids and closed values, plus the note and the comment, which are personal data and go away with the participation.
+
+| | |
+| --- | --- |
+| `POST /job-drafts/{id}/participations/{pid}/approval` `{ note? }` | asks by hand, or writes the note of the one that waits. 201 or 200 |
+| `GET /approvals/{id}` | what whoever answers reads: vacancy, person (name, title, profile, CV, answers, checklist with its notes), the recruiter's note, who asks and since when |
+| `GET /approvals/{id}/cv` | the CV, with the rules of the board |
+| `PUT /approvals/{id}/answer` `{ "decision": "approved" \| "rejected", "reason_code"?, "comment"? }` | the chosen one or an owner. The same twice is once. Already answered by another: 409 `approval_already_answered` with who |
+| `POST /approvals/{id}/undo` | within the rule of E6: 409 `approval_cannot_undo` |
+
+Anybody else gets 404. Contact data and expected salary are not in it.
+
+### 2.4 Where it is seen
+
+- Inbox of whoever answers: `approval:<id>`, in «Por decidir». In «Hecho» with `approved` or `rejected`.
+- Inbox of the recruiter: a no that stayed, or a yes that is proposed, in «Por decidir».
+- Board and detail: `approval: { status, answered_by_name, due_at, late }` of the current stay. History: `team_answer`, like `client_answer`.
+
+### 2.5 Questions and emails
+
+Whoever answers may ask the recruiter something before deciding, and the recruiter replies; the request keeps waiting. An email when it is asked (all those of two minutes together) and the reminder of E8, both with a link and without data of the candidate.
+
+### 2.6 Order of building
+
+1. Template, copy, vacancy and who it is (§2.1, §2.2). Nothing acts yet.
+2. The request, its answer, its effects and its undo (§2.3), and where it is seen (§2.4).
+3. Questions and emails (§2.5).
+4. Pages. Nothing is offered in the template until they are there.
