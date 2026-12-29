@@ -82,6 +82,7 @@ export function titleOf(item: InboxItem): string {
   if (item.done) switch (item.done.result) {
     case "answered": return `${who} ya tiene respuesta sobre ${name}`;
     case "advanced": return `${who} aprobó a ${name}`;
+    case "returned": return `${who} prefirió no avanzar con ${name}`;
     case "moved": return `${name} cambió de etapa`;
     default: return `${name} quedó fuera`;
   }
@@ -103,10 +104,14 @@ export function titleOf(item: InboxItem): string {
   }
 }
 
+/** Why the client said no: the reason they chose and what they wrote. */
+const whyNot = (item: InboxItem) => [REASON_TEXT[item.reason_code ?? ""], item.text && `«${item.text}»`].filter(Boolean).join(". ");
+
 export function detailOf(item: InboxItem): string {
   if (item.interview) return interviewWords(item).words;
   if (item.done) {
     if (item.done.result === "advanced") return `Pasó en automático${item.stage ? ` a ${item.stage.name}` : ""}.`;
+    if (item.done.result === "returned") return [`Regresó en automático${item.stage ? ` a ${item.stage.name}` : ""}`, whyNot(item)].filter(Boolean).join(". ").replace(/([^».])$/, "$1.");
     const by = item.done.by_name ? givenName(item.done.by_name) : null;
     if (item.done.result === "answered") return by ? `Contestó ${by}.` : "Se contestó.";
     if (item.done.result === "discarded") return by ? `La decisión fue de ${by}.` : "Se descartó.";
@@ -115,7 +120,7 @@ export function detailOf(item: InboxItem): string {
   switch (item.kind) {
     case "question": return item.text ?? "";
     case "to_move": return `Le interesa a ${givenName(item.contact_name ?? "el cliente")}.`;
-    case "declined": return [REASON_TEXT[item.reason_code ?? ""], item.text && `«${item.text}»`].filter(Boolean).join(". ") || "No dijo el motivo.";
+    case "declined": return whyNot(item) || "No dijo el motivo.";
     case "undelivered": return `Enviaste a ${whom(item)}. Confirma su correo.`;
     case "overdue": return `Esperas respuesta por ${whom(item)}.`;
     case "waiting": return item.contacts.some(contact => contact.opened_at) ? "Todavía no responde." : `Enviaste a ${whom(item)}.`;
@@ -153,6 +158,7 @@ export function rowOf(item: InboxItem): { who: string; subject: string; words: s
   const name = givenName(item.candidates[0].full_name), plural = many(item) ? "n" : "", words = detailOf(item);
   if (item.done) {
     if (item.done.result === "moved" || item.done.result === "discarded") return { who: item.candidates[0].full_name, subject: item.done.result === "moved" ? "Cambió de etapa" : "Quedó fuera", words };
+    if (item.done.result === "returned") return { who: item.contact_name ?? "El cliente", subject: `Prefirió no avanzar con ${name}`, words };
     return { who: item.contact_name ?? "El cliente", subject: item.done.result === "answered" ? `Ya tiene respuesta sobre ${name}` : `Aprobó a ${name}`, words };
   }
   const writer = item.contact_name ?? "El cliente";

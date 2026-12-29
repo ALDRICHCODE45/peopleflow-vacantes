@@ -30,6 +30,9 @@ describe("what an item says", () => {
     const done = (result: "answered" | "advanced" | "moved" | "discarded", by_name: string | null) => inboxItem({ done: { at: now.toISOString(), by_name, result } });
     expect([titleOf(done("answered", "Daniela Ríos")), detailOf(done("answered", "Daniela Ríos"))]).toEqual(["Laura ya tiene respuesta sobre Ana Sofía", "Contestó Daniela."]);
     expect([titleOf(done("advanced", null)), detailOf(done("advanced", null))]).toEqual(["Laura aprobó a Ana Sofía", "Pasó en automático a Entrevista con el cliente."]);
+    const back = (more: object) => inboxItem({ kind: "declined", text: null, reason_code: null, done: { at: now.toISOString(), by_name: null, result: "returned" }, ...more });
+    expect([titleOf(back({})), detailOf(back({})), rowOf(back({})).subject]).toEqual(["Laura prefirió no avanzar con Ana Sofía", "Regresó en automático a Entrevista con el cliente.", "Prefirió no avanzar con Ana Sofía"]);
+    expect(detailOf(back({ text: "Busco WMS", reason_code: "wrong_profile" }))).toBe("Regresó en automático a Entrevista con el cliente. El perfil no es lo que busca. «Busco WMS»");
     expect(detailOf(done("moved", "Daniela Ríos"))).toBe("Ahora en Entrevista con el cliente. El cambio fue de Daniela.");
     expect(detailOf(done("discarded", "Daniela Ríos"))).toBe("La decisión fue de Daniela.");
   });

@@ -25,7 +25,7 @@ export const inboxItemSchema = z.object({
   contacts: z.array(z.object({ contact_id: id, full_name: z.string(), opened_at: instant.nullable(), undelivered: z.boolean() })),
   contact_name: z.string().nullable(), text: z.string().nullable(), reason_code: z.string().nullable(),
   sent_at: instant.nullable(), due_at: instant.nullable(), reminders_sent: count, snoozed_until: instant.nullable(),
-  done: z.object({ at: instant, by_name: z.string().nullable(), result: z.enum(["answered", "advanced", "moved", "discarded", "took_place", "no_show", "to_reschedule"]) }).nullable(),
+  done: z.object({ at: instant, by_name: z.string().nullable(), result: z.enum(["answered", "advanced", "returned", "moved", "discarded", "took_place", "no_show", "to_reschedule"]) }).nullable(),
   /** What an interview asks for (interviews-v1 §6). An API that does not know of them yet says nothing. */
   interview: z.object({
     id, starts_at: instant, duration_minutes: z.number().int().positive(), mode: z.string(), place: z.string().nullable(),
