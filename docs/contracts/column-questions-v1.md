@@ -123,7 +123,7 @@ team_approval_messages  id, approval_id, author_id, side (approver | recruiter),
 
 - `POST /approvals/{id}/messages` `{ "id", "body" }` by whoever answers, and `POST /job-drafts/{id}/participations/{pid}/approval/messages` `{ "id", "body" }` by whoever follows it. The `id` comes from the page, so the same one twice is written once. 201; 409 `approval_already_answered` or `approval_closed`; anybody else, 404.
 - `GET /approvals/{id}` and the `approval` of the detail (never the board) have `messages: [ { id, side, author_name, body, created_at } ]`. The board says only `question: true` while a question has no reply.
-- **Inbox**: `approval_question:<approval id>` in «Por hacer» of who follows the vacancy, with the question in `text`, until it is replied. For whoever asked, the same `approval:<id>` goes to «Esperando» meanwhile, and comes back when they reply. While there is a question, `approval_waiting` is not there: it is not them who is awaited. Who asks is in `contact_name`.
+- **Inbox**: `approval_question:<approval id>` in «Por hacer» of who follows the vacancy, with the question in `text`, until it is replied. For whoever asked, the same `approval:<id>` goes to «Esperando» meanwhile, and comes back when they reply. While there is a question, `approval_waiting` is not there: it is not them who is awaited. Who asks is in `contact_name`. Theirs has `approval: { id, asked: true }`.
 - Audit `TeamApprovalQuestionSent`, by ids: never the text.
 
 **Notices.** Three types for members, `operational`, `normal`, on in the bell and by email, and each one can turn them off. As in §2.6: never to who did it, how many and in which vacancy, never who; the text of a question is only read in PeopleFlow.

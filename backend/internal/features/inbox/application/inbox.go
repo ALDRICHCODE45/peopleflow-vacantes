@@ -167,6 +167,8 @@ type Item struct {
 // Approval is what is asked to the team about somebody. Who asks or who answers is in the contact name of the item.
 type Approval struct {
 	ID uuid.UUID `json:"id"`
+	// Asked is that whoever has to answer asked something, and nobody has replied (E13).
+	Asked bool `json:"asked,omitempty"`
 }
 
 // Decision is one of them, with what decides who sees it and as what.
@@ -552,7 +554,7 @@ func (w *World) Items() map[string][]Item {
 		id := kind + ":" + d.ID.String()
 		add(id, kind, at, d.Person, nil)
 		item := matters[id]
-		item.Approval, item.ContactName, item.Text = &Approval{ID: d.ID}, name, d.Note
+		item.Approval, item.ContactName, item.Text = &Approval{ID: d.ID, Asked: paused[id]}, name, d.Note
 		if d.Status == "waiting" {
 			item.SentAt, item.DueAt = &d.AskedAt, &d.DueAt
 		} else {

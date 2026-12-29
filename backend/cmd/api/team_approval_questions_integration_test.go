@@ -613,11 +613,14 @@ func TestTeamApprovalQuestion_OneMatterForEach(t *testing.T) {
 	w.wantInbox(t, w.boss, "todo")
 	w.wantInbox(t, w.boss, "waiting", "approval Rafa Recruiter <nil>")
 	w.wantInbox(t, w.outside, "todo")
-	// Put off until next week, it comes back with something new.
+	if got := string(w.as(t, w.boss, "GET", "inbox?view=waiting", "").body); !strings.Contains(got, `"asked":true`) {
+		t.Errorf("their page cannot say that they wait: %s", got)
+	}
 	w.writes(t, w.recruiter, theirs, uuid.NewString(), "Sí, dos", 201)
 	w.wantInbox(t, w.recruiter, "todo")
 	w.wantInbox(t, w.recruiter, "waiting", "approval_waiting Olga Boss <nil>")
 	w.wantInbox(t, w.boss, "todo", "approval Rafa Recruiter <nil>")
+	// Put off until next week, it comes back with something new.
 	w.check(t, w.as(t, w.boss, "PUT", "inbox/approval:"+id+"/snooze", `{"until":"`+time.Now().Add(72*time.Hour).UTC().Format(time.RFC3339)+`"}`), 204)
 	w.wantInbox(t, w.boss, "todo")
 	w.writes(t, w.recruiter, theirs, uuid.NewString(), "Y uno más", 201)
