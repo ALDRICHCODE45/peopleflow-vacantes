@@ -392,8 +392,8 @@ func TestAutomations_ATestThatFinishes(t *testing.T) {
 }
 
 func TestAutomations_SomebodyAppliesAndAnswersWhatIsWanted(t *testing.T) {
-	const question, yes, no = "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c42", "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c43"
-	for name, tc := range map[string]struct{ option, want string }{"what is wanted": {yes, "answers_wanted:moved"}, "something else": {no, "answers_wanted:skipped:not_met"}} {
+	const question, yes, no, some = "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c42", "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c43", "0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c44"
+	for name, tc := range map[string]struct{ option, want string }{"what is wanted": {yes, "answers_wanted:moved"}, "another good one": {some, "answers_wanted:moved"}, "something else": {no, "answers_wanted:skipped:not_met"}} {
 		t.Run(name, func(t *testing.T) {
 			v, other := invitationSetup(t), invitationSetup(t)
 			stages := pipelineconfig.Defaults(uuid.MustParse(v.id)).Stages
@@ -408,8 +408,8 @@ func TestAutomations_SomebodyAppliesAndAnswersWhatIsWanted(t *testing.T) {
 				t.Fatal(err)
 			}
 			document["schema_version"] = 2
-			document["fields"].(map[string]any)["screening_questions"] = []any{map[string]any{"id": question, "type": "single_choice_evaluated", "prompt": "¿Rolas turnos?", "correct_option_id": yes,
-				"options": []any{map[string]any{"id": yes, "label": "Sí"}, map[string]any{"id": no, "label": "No"}}}}
+			document["fields"].(map[string]any)["screening_questions"] = []any{map[string]any{"id": question, "type": "single_choice_evaluated", "prompt": "¿Rolas turnos?", "correct_option_id": yes, "other_correct_option_ids": []any{some},
+				"options": []any{map[string]any{"id": yes, "label": "Sí"}, map[string]any{"id": no, "label": "No"}, map[string]any{"id": some, "label": "A veces"}}}}
 			fields, err := json.Marshal(document)
 			if err != nil {
 				t.Fatal(err)
@@ -451,7 +451,7 @@ func TestAutomations_SomebodyAppliesAndAnswersWhatIsWanted(t *testing.T) {
 			if err := v.h.pool.QueryRow(t.Context(), `SELECT stage_id FROM process_participations WHERE process_id=$1 AND candidate_id=$2`, v.id, candidate).Scan(&stage); err != nil {
 				t.Fatal(err)
 			}
-			if want := map[string]string{yes: stages[1].ID, no: stages[0].ID}[tc.option]; stage != want {
+			if want := map[string]string{yes: stages[1].ID, some: stages[1].ID, no: stages[0].ID}[tc.option]; stage != want {
 				t.Error(stage, want)
 			}
 		})

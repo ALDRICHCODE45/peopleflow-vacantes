@@ -348,22 +348,23 @@ func (s *Store) writeTemplateCopy(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 }
 
 // WantedAnswers are the answers that a vacancy marked as the wanted ones, by question.
-func WantedAnswers(ctx context.Context, tx pgx.Tx, id uuid.UUID) (map[string]string, error) {
+func WantedAnswers(ctx context.Context, tx pgx.Tx, id uuid.UUID) (map[string][]string, error) {
 	raw, _, err := readQuestions(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
 	var questions []struct {
-		ID     string `json:"id"`
-		Wanted string `json:"correct_option_id"`
+		ID     string   `json:"id"`
+		Wanted string   `json:"correct_option_id"`
+		Others []string `json:"other_correct_option_ids"`
 	}
 	if err := json.Unmarshal(raw, &questions); err != nil {
 		return nil, fmt.Errorf("decode wanted answers: %w", err)
 	}
-	out := map[string]string{}
+	out := map[string][]string{}
 	for _, question := range questions {
 		if question.Wanted != "" {
-			out[question.ID] = question.Wanted
+			out[question.ID] = append([]string{question.Wanted}, question.Others...)
 		}
 	}
 	return out, nil

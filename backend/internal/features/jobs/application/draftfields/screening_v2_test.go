@@ -946,6 +946,76 @@ func TestValidateScreeningQuestionsV2_ErrorOutputIsNil(t *testing.T) {
 	})
 }
 
+func screeningV2EvaluatedMapWithOthers(id, prompt string, options []any, correct string, others []any) map[string]any {
+	out := screeningV2EvaluatedMap(id, prompt, options, correct)
+	out[screeningV2KeyOtherCorrectOptionIDs] = others
+	return out
+}
+
+func TestValidateScreeningQuestionsV2_OtherCorrectOptionIDs(t *testing.T) {
+	options := screeningV2Options([2]string{screeningV2OptionIDA, "A"}, [2]string{screeningV2OptionIDB, "B"}, [2]string{screeningV2OptionIDC, "C"})
+
+	t.Run("accepted with one other", func(t *testing.T) {
+		got := mustScreeningV2(t, []any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, []any{screeningV2OptionIDB})})
+		if len(got[0].OtherCorrectOptionIDs) != 1 || got[0].OtherCorrectOptionIDs[0] != screeningV2OptionIDB {
+			t.Errorf("OtherCorrectOptionIDs = %v", got[0].OtherCorrectOptionIDs)
+		}
+	})
+
+	t.Run("accepted with two others", func(t *testing.T) {
+		got := mustScreeningV2(t, []any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, []any{screeningV2OptionIDB, screeningV2OptionIDC})})
+		if len(got[0].OtherCorrectOptionIDs) != 2 {
+			t.Errorf("OtherCorrectOptionIDs = %v", got[0].OtherCorrectOptionIDs)
+		}
+	})
+
+	t.Run("absent is nil", func(t *testing.T) {
+		got := mustScreeningV2(t, []any{screeningV2EvaluatedMap(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA)})
+		if got[0].OtherCorrectOptionIDs != nil {
+			t.Errorf("OtherCorrectOptionIDs = %v, want nil", got[0].OtherCorrectOptionIDs)
+		}
+	})
+
+	t.Run("rejects null", func(t *testing.T) {
+		got, err := ValidateScreeningQuestionsV2([]any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, nil)})
+		requireScreeningV2Error(t, got, err, ErrCollectionWrongType)
+	})
+
+	t.Run("rejects empty array", func(t *testing.T) {
+		got, err := ValidateScreeningQuestionsV2([]any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, []any{})})
+		requireScreeningV2Error(t, got, err, ErrCollectionInvalidLiteral)
+	})
+
+	t.Run("rejects non-option id", func(t *testing.T) {
+		got, err := ValidateScreeningQuestionsV2([]any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, []any{screeningV2OptionIDD})})
+		requireScreeningV2Error(t, got, err, ErrCollectionInvalidLiteral)
+	})
+
+	t.Run("rejects duplicate of correct_option_id", func(t *testing.T) {
+		got, err := ValidateScreeningQuestionsV2([]any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, []any{screeningV2OptionIDA})})
+		requireScreeningV2Error(t, got, err, ErrCollectionDuplicate)
+	})
+
+	t.Run("rejects repeated entry", func(t *testing.T) {
+		got, err := ValidateScreeningQuestionsV2([]any{screeningV2EvaluatedMapWithOthers(screeningV2QuestionID, "Prompt", options, screeningV2OptionIDA, []any{screeningV2OptionIDB, screeningV2OptionIDB})})
+		requireScreeningV2Error(t, got, err, ErrCollectionDuplicate)
+	})
+
+	t.Run("forbidden on open", func(t *testing.T) {
+		q := screeningV2OpenMap(screeningV2QuestionID, "Prompt")
+		q[screeningV2KeyOtherCorrectOptionIDs] = []any{screeningV2OptionIDA}
+		got, err := ValidateScreeningQuestionsV2([]any{q})
+		requireScreeningV2Error(t, got, err, ErrScreeningV2UnknownKey)
+	})
+
+	t.Run("forbidden on informative", func(t *testing.T) {
+		q := screeningV2InformativeMap(screeningV2QuestionID, "Prompt", options)
+		q[screeningV2KeyOtherCorrectOptionIDs] = []any{screeningV2OptionIDA}
+		got, err := ValidateScreeningQuestionsV2([]any{q})
+		requireScreeningV2Error(t, got, err, ErrScreeningV2UnknownKey)
+	})
+}
+
 // TestValidateScreeningQuestionsV2_V1PromptOnlyRegression is a read-only guard
 // that the untouched v1 validator still accepts the prompt-only shape and
 // rejects the v2 keys.

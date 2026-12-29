@@ -4,7 +4,7 @@ import type { LocationRead, LocationWrite } from "@/features/geo/model";
 import { criterionSchema, normalizeSkillName, type Criterion } from "./model";
 
 export type SuggestionFields = Partial<Pick<DraftPostBody["fields"], "min_years_of_experience" | "seniority" | "min_education_level" | "accepts_in_progress_education" | "languages" | "skills" | "work_mode" | "required_requirements" | "preferred_requirements">> & { location?: LocationRead | LocationWrite };
-export type SuggestionQuestion = { id: string; type: string; prompt: string; correct_option_id?: string };
+export type SuggestionQuestion = { id: string; type: string; prompt: string; correct_option_id?: string; other_correct_option_ids?: string[]; options?: { id: string }[] };
 const boundedLabel = (value: string) => [...value.trim()].slice(0, 200).join("");
 /** Draft requirements are nullable plain/Markdown strings, not rich description JSON. */
 export function suggestCriteria(fields: SuggestionFields, screeningQuestions: readonly SuggestionQuestion[], languageName: (code: string) => string = code => code): Criterion[] {
@@ -31,7 +31,10 @@ export function suggestCriteria(fields: SuggestionFields, screeningQuestions: re
     const stateLabel = typeof state === "string" ? state : state?.name;
     add("location", { country: countryId, states: stateId ? [stateId] : [] }, `Ubicación: ${countryLabel}${stateLabel ? ` · ${stateLabel}` : ""}`);
   }
-  for (const question of screeningQuestions) if (question.type === "single_choice_evaluated" && question.correct_option_id) add("screening_answer", { question_id: question.id, accepted_option_ids: [question.correct_option_id] }, question.prompt);
+  for (const question of screeningQuestions) if (question.type === "single_choice_evaluated" && question.correct_option_id) {
+    const right = [question.correct_option_id, ...(question.other_correct_option_ids ?? [])];
+    add("screening_answer", { question_id: question.id, accepted_option_ids: question.options?.map(option => option.id).filter(id => right.includes(id)) ?? right }, question.prompt);
+  }
   for (const [text, importance] of [[fields.required_requirements, "required"], [fields.preferred_requirements, "desirable"]] as const) {
     for (const line of (text ?? "").split(/\r?\n/)) {
       const label = line.trim().replace(/^(?:[-*•]|\d+[.)])\s*/u, "").trim();

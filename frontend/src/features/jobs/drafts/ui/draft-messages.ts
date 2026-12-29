@@ -34,7 +34,7 @@ export const SCREENING_V2_OPTION_TOO_LONG_ERROR =
 export const SCREENING_V2_OPTION_DUPLICATE_ERROR = "Ya agregaste esta opción.";
 export const SCREENING_V2_OPTION_ID_ERROR =
   "Se repitió una opción; quita la fila duplicada.";
-export const SCREENING_V2_CORRECT_ERROR = "Elige exactamente una opción correcta.";
+export const SCREENING_V2_CORRECT_ERROR = "Marca al menos una respuesta.";
 /** Truthful notice when the candidate preview cannot be rendered yet. */
 export const SCREENING_V2_PREVIEW_INVALID =
   "Corrige las preguntas marcadas para ver la vista previa de la persona candidata.";

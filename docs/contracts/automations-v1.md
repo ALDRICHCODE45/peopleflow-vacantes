@@ -30,7 +30,7 @@ Two optional keys in each column. Absent means nothing: a template without rules
 
 | `when` | Column | What happens |
 | --- | --- | --- |
-| `answers_wanted` | `new`, with some question that has a wanted answer | somebody applies, and all of those are answered as wanted |
+| `answers_wanted` | `new`, with some question that has a wanted answer | somebody applies, and all of those are answered with any of their wanted answers |
 | `checklist_done` | any with `checklist` | a person marks a criterion, and every required one is met |
 | `test_finished` | any with `psychometric` | the test finishes |
 | `interview_done` | `purpose: client_interview` | «¿Cómo fue?» is answered «Sí se hizo» |

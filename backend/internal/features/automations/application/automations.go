@@ -85,7 +85,7 @@ type Board interface {
 }
 
 // Wanted are the wanted answers of the vacancy's questions, by question.
-type Wanted func(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID) (map[string]string, error)
+type Wanted func(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID) (map[string][]string, error)
 
 // Next is where somebody goes from a column, or why nowhere (A1, A6).
 func Next(stages []Stage, from string, person *Person) (target, reason string) {
@@ -109,15 +109,17 @@ type Answer struct {
 }
 
 // AnsweredAsWanted is whether every question that has a wanted answer got it. Only those that the person was asked count, and
-// at least one: a vacancy that no longer wants anything moves nobody.
-func AnsweredAsWanted(wanted map[string]string, asked []string, answers []Answer) bool {
+// at least one: a vacancy that no longer wants anything moves nobody. Any of the wanted options counts.
+func AnsweredAsWanted(wanted map[string][]string, asked []string, answers []Answer) bool {
 	some := false
-	for question, option := range wanted {
+	for question, options := range wanted {
 		same := func(id string) bool { return strings.EqualFold(id, question) }
 		if !slices.ContainsFunc(asked, same) {
 			continue
 		}
-		if !slices.ContainsFunc(answers, func(a Answer) bool { return same(a.Question) && strings.EqualFold(a.Option, option) }) {
+		if !slices.ContainsFunc(answers, func(a Answer) bool {
+			return same(a.Question) && slices.ContainsFunc(options, func(opt string) bool { return strings.EqualFold(a.Option, opt) })
+		}) {
 			return false
 		}
 		some = true

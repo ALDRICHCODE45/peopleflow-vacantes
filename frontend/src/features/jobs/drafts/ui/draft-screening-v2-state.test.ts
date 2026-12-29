@@ -14,7 +14,7 @@ import {
   createScreeningQuestionV2,
   projectCandidateScreeningV2,
   removeScreeningOptionV2,
-  setScreeningCorrectOptionV2,
+  toggleScreeningCorrectOptionV2,
   toDraftScreeningV2State,
   updateScreeningQuestionV2,
   validateLocalDraftV2FormState,
@@ -47,14 +47,14 @@ function evaluatedRow(): DraftScreeningV2State {
         { id: OID1, label: "func" },
         { id: OID2, label: "function" },
       ],
-      correctOptionId: OID1,
+      correctOptionIds: [OID1],
     },
   ];
 }
 
 /** One valid open raw row with the required buffered keys present. */
 function openRow(id: string, prompt: string): DraftScreeningV2Question {
-  return { id, type: "open", prompt, options: [], correctOptionId: "" };
+  return { id, type: "open", prompt, options: [], correctOptionIds: [] };
 }
 
 function emptyState(): { state: DraftFormState; baseModel: DraftModel } {
@@ -81,7 +81,7 @@ describe("raw v2 buffer", () => {
     expect(question.type).toBe("open");
     expect(question.prompt).toBe("");
     expect(question.options).toEqual([]);
-    expect(question.correctOptionId).toBe("");
+    expect(question.correctOptionIds).toEqual([]);
   });
 
   it("seeds validated questions verbatim without regenerating ids", () => {
@@ -107,7 +107,25 @@ describe("raw v2 buffer", () => {
       { id: OID1, label: "func" },
       { id: OID2, label: "function" },
     ]);
-    expect(state[1].correctOptionId).toBe(OID1);
+    expect(state[1].correctOptionIds).toEqual([OID1]);
+  });
+
+  it("seeds multiple correct answers from other_correct_option_ids", () => {
+    const validated = screeningQuestionsV2Schema.parse([
+      {
+        id: QID,
+        type: "single_choice_evaluated",
+        prompt: "Elige",
+        options: [
+          { id: OID1, label: "func" },
+          { id: OID2, label: "function" },
+        ],
+        correct_option_id: OID1,
+        other_correct_option_ids: [OID2],
+      },
+    ]);
+    const state = toDraftScreeningV2State(validated);
+    expect(state[0].correctOptionIds).toEqual([OID1, OID2]);
   });
 
   it("composes only the active variant keys and keeps inactive buffers", () => {
@@ -133,7 +151,7 @@ describe("raw v2 buffer", () => {
       prompt: "¿Qué palabra clave declara una función en Go?",
     });
     expect(state[0].options).toHaveLength(2);
-    expect(state[0].correctOptionId).toBe(OID1);
+    expect(state[0].correctOptionIds).toEqual([OID1]);
 
     // Switching back restores the exact buffered values, ids unchanged.
     state = updateScreeningQuestionV2(state, QID, {
@@ -146,20 +164,37 @@ describe("raw v2 buffer", () => {
     expect(composeScreeningQuestionV2(state[0]).correct_option_id).toBe(OID1);
   });
 
+  it("composes other_correct_option_ids when multiple are marked", () => {
+    let state = evaluatedRow();
+    state = toggleScreeningCorrectOptionV2(state, QID, OID2);
+    const composed = composeScreeningQuestionV2(state[0]);
+    expect(composed.correct_option_id).toBe(OID1);
+    expect(composed.other_correct_option_ids).toEqual([OID2]);
+  });
+
   it("clears a removed correct reference while preserving the remaining ids", () => {
     const removed = removeScreeningOptionV2(evaluatedRow(), QID, OID1);
 
-    expect(removed[0].correctOptionId).toBe("");
+    expect(removed[0].correctOptionIds).toEqual([]);
     expect(removed[0].options).toEqual([{ id: OID2, label: "function" }]);
   });
 
+  it("toggles correct answers on and off", () => {
+    let state = evaluatedRow();
+    state = toggleScreeningCorrectOptionV2(state, QID, OID2);
+    expect(state[0].correctOptionIds).toEqual([OID1, OID2]);
+
+    state = toggleScreeningCorrectOptionV2(state, QID, OID1);
+    expect(state[0].correctOptionIds).toEqual([OID2]);
+  });
+
   it("refuses an unknown correct reference instead of inventing one", () => {
-    const unknown = setScreeningCorrectOptionV2(
+    const unknown = toggleScreeningCorrectOptionV2(
       evaluatedRow(),
       QID,
       "999e4567-e89b-42d3-a456-426614174000",
     );
-    expect(unknown[0].correctOptionId).toBe(OID1);
+    expect(unknown[0].correctOptionIds).toEqual([OID1]);
   });
 
   it("keeps the add controls inside the contract bounds", () => {
@@ -193,7 +228,7 @@ describe("validateScreeningQuestionsV2", () => {
           { id: OID1, label: "Remoto" },
           { id: OID2, label: "Híbrido" },
         ],
-        correctOptionId: "",
+        correctOptionIds: [],
       },
       {
         id: "d2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d",
@@ -203,7 +238,7 @@ describe("validateScreeningQuestionsV2", () => {
           { id: "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f", label: "func" },
           { id: "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f70", label: "function" },
         ],
-        correctOptionId: "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f",
+        correctOptionIds: ["3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f"],
       },
     ];
 
@@ -240,7 +275,7 @@ describe("validateScreeningQuestionsV2", () => {
         type: "single_choice_informative",
         prompt: "Elige",
         options: [{ id: OID1, label: "func" }],
-        correctOptionId: "",
+        correctOptionIds: [],
       },
     ]);
     expect(tooFew.ok).toBe(false);
@@ -259,7 +294,7 @@ describe("validateScreeningQuestionsV2", () => {
           { id: OID1, label: "func" },
           { id: OID2, label: " func " },
         ],
-        correctOptionId: "",
+        correctOptionIds: [],
       },
     ]);
     expect(duplicate.ok).toBe(false);
@@ -272,7 +307,7 @@ describe("validateScreeningQuestionsV2", () => {
     expect(SCREENING_OPTIONS_MIN).toBe(2);
   });
 
-  it("requires exactly one correct option for an evaluated question", () => {
+  it("requires at least one correct option for an evaluated question", () => {
     const missing = validateScreeningQuestionsV2([
       {
         id: QID,
@@ -282,7 +317,7 @@ describe("validateScreeningQuestionsV2", () => {
           { id: OID1, label: "func" },
           { id: OID2, label: "function" },
         ],
-        correctOptionId: "",
+        correctOptionIds: [],
       },
     ]);
 
@@ -299,7 +334,7 @@ describe("validateScreeningQuestionsV2", () => {
       type: "open" as const,
       prompt: "Pregunta",
       options: [],
-      correctOptionId: "",
+      correctOptionIds: [],
     }));
 
     const result = validateScreeningQuestionsV2(state);

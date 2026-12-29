@@ -204,6 +204,11 @@ var (
 		"single_choice_informative": {"id", "type", "prompt", "options"},
 		"single_choice_evaluated":   {"id", "type", "prompt", "options", "correct_option_id"},
 	}
+	screeningV2StructuralPermittedKeys = map[string][]string{
+		"open":                      {"id", "type", "prompt"},
+		"single_choice_informative": {"id", "type", "prompt", "options"},
+		"single_choice_evaluated":   {"id", "type", "prompt", "options", "correct_option_id", "other_correct_option_ids"},
+	}
 	screeningV2StructuralOptionKeys = []string{"id", "label"}
 )
 
@@ -241,14 +246,15 @@ func screeningStructuralViolation(raw any) error {
 		if !ok {
 			continue
 		}
-		allowed, known := screeningV2StructuralVariantKeys[typeName]
+		required, known := screeningV2StructuralVariantKeys[typeName]
 		if !known {
 			continue
 		}
-		if key, bad := unknownObjectKey(object, allowed); bad {
+		permitted := screeningV2StructuralPermittedKeys[typeName]
+		if key, bad := unknownObjectKey(object, permitted); bad {
 			return fmt.Errorf("%w: screening_questions[%d].%q", draftfields.ErrScreeningV2UnknownKey, i, key)
 		}
-		for _, key := range allowed {
+		for _, key := range required {
 			if _, present := object[key]; !present {
 				return fmt.Errorf("%w: screening_questions[%d].%s", draftfields.ErrScreeningV2MissingKey, i, key)
 			}
@@ -447,6 +453,13 @@ func screeningV2Values(questions []draftfields.ScreeningQuestionV2) any {
 		}
 		if question.CorrectOptionID != "" {
 			out["correct_option_id"] = question.CorrectOptionID
+		}
+		if len(question.OtherCorrectOptionIDs) > 0 {
+			ids := make([]any, len(question.OtherCorrectOptionIDs))
+			for k, id := range question.OtherCorrectOptionIDs {
+				ids[k] = id
+			}
+			out["other_correct_option_ids"] = ids
 		}
 		values = append(values, out)
 	}

@@ -19,8 +19,8 @@ changes how a process works needs a proposal with drawings and his yes before an
 ## Tasks
 
 - [x] T1 | S1 | fix the panel that closes: React brings to the map what is pressed in a menu drawn outside of it
-- [ ] T2 | S2 | the questions, as in the creation of a vacancy
-- [ ] T3 | S8 | analysis of Trust People against this system
+- [x] T2 | S2 | the questions as cards, and several good answers in the template, the vacancy, the checklist and the rule
+- [x] T3 | S8 | analysis of Trust People against this system
 - [ ] T4 | S3-S7, S9, S10 | opinion in plain words, then a proposal with drawings
 
 ## Log
@@ -31,3 +31,4 @@ changes how a process works needs a proposal with drawings and his yes before an
 - L4 (parent, 2026-12-28) S8, Trust People: its state machine is of the VACANCY (8 states with locks: profile, sample profile and checklist validated by an admin; the shortlist validated; salary and start date before placement; reason and new date to go back; exact permission to leave placement), not of the candidate, that only has four labels. Here the machine is of the candidate and the vacancy is only active, paused or closed. What fits today: columns, checklist, times, client, replacement, documents, notices. What is missing: stages of the vacancy with locks, approvals by a person, required files, going back with a reason, and fees, invoices and commissions (that are another module).
 - L5 (user, 2026-12-28) To the four questions that each column would answer (what happens here; what is needed to leave; where they go if it goes well and if it goes badly; what if nobody does anything in X days): «1. Si, me convence.» To the stages of the vacancy: «2. En esto de las etapas de la vacante me sobran algunas dudas.. es decir, esas "etapas de la vacante" ya estan cubiertas en las automatizaciones no?? o sea, yo puedo decir, no pasa a esta vacante si no hay esto, y marco cosas/procesos/validaciones, etc.. como obligatorios para pasar a la siguiente etapa, eso ya es posible no?? o que no estoy viendo?». To the portal: «3, si, me gusta.» (it is published).
 - L6 (parent, 2026-12-28) He is mostly right, and the proposal changes: Hunting, Follow Up, Pre-placement and Placement can be READ from where the candidates are, so nobody has to move the vacancy. What is only of the vacancy, because it happens before there is anybody: a lock to start («Antes de empezar»: documents and who gives the go-ahead), and pausing or closing with a reason. Drawings: the four questions, and that lock, without stages of the vacancy.
+- L7 (user, 2026-12-28) To «Antes de empezar» instead of stages of the vacancy, and pausing or closing with a reason: «Si, claro, me cierra completamente.» Next: the drawings, before building anything.
