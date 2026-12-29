@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Spinner } from "@/components/ui/spinner";
 import { DraftLeaveGuard } from "@/features/jobs/drafts/ui/draft-leave-guard";
 import { cn } from "@/lib/utils";
+import { beforeHiring, ruleOf, sleeps } from "../automations";
 import type { ColumnKey, Definition, Template } from "../definition";
 import { columnOf, fits, give, goesBetween, insertColumn, isSame, MAX_TEMPLATE_NAME, ownLeft, problemsOf, removeColumn, restoreColumn, tidy, type Tool } from "../edit";
 import type { PanelProps, Selection } from "../selection";
@@ -54,11 +55,13 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
   const put = (tool: Tool, key: ColumnKey) => {
     const column = columnOf(definition, key);
     if (!column || goesBetween(tool)) return;
-    if (!fits(definition, tool, column)) return tip(refused(tool, column));
+    if (!fits(definition, tool, column)) return tip(refused(tool, column, definition));
     change(give(definition, tool, key));
     open({ piece: tool, column: key });
   };
-  const { drag, grab, skipped } = useMapDrag({ canvas, definition, onMove: change, onDrop: (tool, place) => "gap" in place ? add(place.gap, tool) : put(tool, place.column) });
+  /** Between two columns goes another one, or the rule that takes people from the first to the second. */
+  const fill = (index: number, tool: Tool) => { if (goesBetween(tool)) return add(index, tool); setPlacing(null); put(tool, definition.columns[index - 1].key); };
+  const { drag, grab, skipped } = useMapDrag({ canvas, definition, onMove: change, onDrop: (tool, place) => "gap" in place ? fill(place.gap, tool) : put(tool, place.column) });
   const touch = (next: Selection) => placing && !goesBetween(placing) ? put(placing, next.column) : open(next);
 
   const remove = (key: ColumnKey) => {
@@ -94,6 +97,15 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
     return () => clearTimeout(timer);
   }, [tour]);
 
+  // A rule falls asleep when what it waits for is taken away, and it says so once the hand lets go.
+  const awake = useRef<Set<ColumnKey>>(new Set());
+  useEffect(() => {
+    if (drag) return;
+    const lost = definition.columns.find(column => awake.current.has(column.key) && sleeps(definition, column));
+    awake.current = new Set(definition.columns.filter(column => column.advance && ruleOf(definition, column)).map(column => column.key));
+    if (lost) tip(beforeHiring(definition, lost.key) ? `«${lost.name}» ya no avanza solo: contratar lo confirmas tú` : `«${lost.name}» ya no avanza solo: le falta lo que esperaba`);
+  }, [definition, drag]);
+
   const start = () => { setSelection(null); setPlacing(null); closed.current = true; setTour({ steps: walk(definition), index: 0, playing: !calm() }); };
   const end = () => { setTour(null); requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-walk]")?.focus()); };
   const discard = () => { setTaken(null); setName(saved.name); setDefinition(saved.definition); setTried(false); setPlacing(null); shut(); tip("La plantilla volvió a como estaba"); };
@@ -116,7 +128,7 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
   }
 
   const nameWrong = problems.find(problem => problem.column === null)?.text ?? taken, step = tour ? tour.steps[tour.index] : null;
-  const shared = { definition, step, readOnly, wrong: new Set(problems.flatMap(problem => problem.column ?? [])), onOpen: touch, onGap: (index: number) => add(index, placing ?? "column") };
+  const shared = { definition, step, readOnly, wrong: new Set(problems.flatMap(problem => problem.column ?? [])), onOpen: touch, onGap: (index: number) => fill(index, placing ?? "column") };
   const saveButton = (big: string) => !readOnly && <Button type="button" disabled={!dirty || saving} aria-busy={saving} className={big} onClick={save}>{saving && <Spinner aria-hidden="true" />}{saving ? "Guardando…" : "Guardar"}</Button>;
   const panel = selection && renderPanel({ definition, selection, problems, readOnly, onChange: change, onSelect: open, onRemoveColumn: remove, onClose: shut });
   const Carried = drag && "tool" in drag ? TOOL_ICONS[drag.tool] : null;

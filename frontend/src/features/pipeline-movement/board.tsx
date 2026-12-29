@@ -34,6 +34,7 @@ import { substateConfigHref } from "./substates";
 import { matchesSearch, useBoardSearch } from "./board-search";
 import { useCandidateParam } from "./board-candidate-param";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
+import { useChecklistRule } from "@/features/automations/use-checklist-rule";
 import { ChecklistProvider, useBoardChecklist } from "@/features/vacancy-checklist/board/state";
 import { ChecklistComparison, ChecklistRetry } from "@/features/vacancy-checklist/board/ui";
 import { orderByFit } from "@/features/vacancy-checklist/board/fit";
@@ -62,6 +63,7 @@ function BoardSession(props: Props) {
 }
 function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartReplacement, onBoardChange, onPublish, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
   const checklist = useBoardChecklist()!;
+  useChecklistRule(vacancyId, state);
   const [bestFit, setBestFit] = useState(false);
   const [sortNotice, setSortNotice] = useState("");
   const languages = useLanguageCatalog();
@@ -194,7 +196,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
       <h2 className="sr-only">Columnas</h2>
       <BoardColumns configHref={substateConfigHref(vacancyId)} visibleItems={visibleItems} filtered={activeFilterCount(filters) > 0 || searching} onSubstate={setSubstate} columnOrder={state.columns} board={board} pending={state.pending} locked={readOnly || state.stale || state.columns.busy || !!confirmation || !!substate || !!column || !!state.disposition || !!state.departure} notices={state.notices} onMove={requestMove} onDetail={(id, tab) => { setSheetTab(tab ? { id, tab } : undefined); setSelected(id); }} onDisposition={state.requestDisposition} late={late} />
       {Object.entries(state.notices).filter(([id]) => !visibleItems.some(item => item.id === id)).map(([id, notice]) => <ActionStatusSlot key={id}><ActionStatus id={`move-status-${id}`} tone={notice.tone} text={notice.text} /></ActionStatusSlot>)}
-      {selectedItem && <CandidateSheet vacancyId={vacancyId} vacancyTitle={vacancyTitle} item={selectedItem} board={board} tabRequest={sheetTab?.id === selectedItem.id ? sheetTab : undefined} onClose={() => { setSelected(null); setSheetTab(undefined); clearRequested(); }} onSubstate={setSubstate} onMove={requestMove} onDisposition={state.requestDisposition} locked={readOnly || stale || state.columns.busy || !!column || pending.has(selectedItem.id) || !!confirmation || !!substate || !!state.disposition || !!state.departure} notice={state.notices[selectedItem.id]}>{dispositionDialog}{placementDialog}{substateDialog}<InterviewHost /></CandidateSheet>}
+      {selectedItem && <CandidateSheet vacancyId={vacancyId} vacancyTitle={vacancyTitle} item={selectedItem} board={board} tabRequest={sheetTab?.id === selectedItem.id ? sheetTab : undefined} onClose={() => { setSelected(null); setSheetTab(undefined); clearRequested(); }} onSubstate={setSubstate} onMove={requestMove} onDisposition={state.requestDisposition} onReload={state.reload} locked={readOnly || stale || state.columns.busy || !!column || pending.has(selectedItem.id) || !!confirmation || !!substate || !!state.disposition || !!state.departure} notice={state.notices[selectedItem.id]}>{dispositionDialog}{placementDialog}{substateDialog}<InterviewHost /></CandidateSheet>}
       {intake && <ManualIntakeSheet vacancyId={vacancyId} stages={board.stages} disabled={readOnly || stale} onClose={() => setIntake(false)} onSuccess={value => { state.addCandidate(value); setFilters({}); setQuery(""); }} onViewExisting={async id => {
         const known = board.participations.find(item => item.id === id);
         if (known) { setSelected(id); setIntake(false); return; }

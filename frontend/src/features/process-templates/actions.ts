@@ -1,7 +1,7 @@
 "use server";
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import type { Result } from "@/features/clients/model";
-import { archiveTemplate, assignTemplateUse, changeTemplate, changeVacancyTemplate, createTemplate, getAsTemplate, getTemplates, getVacancyTemplate } from "./client";
+import { adjustAutomation, archiveTemplate, assignTemplateUse, changeTemplate, changeVacancyTemplate, createTemplate, getAsTemplate, getTemplates, getVacancyTemplate } from "./client";
 import type { Definition, Template, TemplateList } from "./definition";
 import type { VacancyTemplate } from "./model";
 
@@ -22,3 +22,4 @@ export async function assignTemplateUseAction(clientId: string | null, templateI
 export async function loadVacancySettingsAction(vacancy: string): Promise<Result<VacancyTemplate>> { return signedIn(token => getVacancyTemplate(token, vacancy)); }
 export async function changeVacancyTemplateAction(vacancy: string, template: string): Promise<Result<VacancyTemplate>> { return signedIn(token => changeVacancyTemplate(token, vacancy, template)); }
 export async function loadAsTemplateAction(vacancy: string): Promise<Result<{ definition: Definition }>> { return signedIn(token => getAsTemplate(token, vacancy)); }
+export async function adjustAutomationAction(vacancy: string, stageId: string, kind: "advance" | "notice", body: { version: number; enabled: boolean; mode?: "auto" | "propose" }): Promise<Result<VacancyTemplate>> { return signedIn(token => adjustAutomation(token, vacancy, stageId, kind, body)); }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { ColumnKey, Definition } from "../definition";
-import { fits, goesBetween, indexOf, moveColumn, type Tool } from "../edit";
+import { fits, goesOnLine, indexOf, moveColumn, type Tool } from "../edit";
 import { columnAt, gapAt, measure } from "./geometry";
 import type { Drag } from "./template-map";
 
@@ -31,7 +31,7 @@ export function useMapDrag({ canvas, definition, onMove, onDrop }: { canvas: Ref
         return setDrag({ column: hold.what.column, x });
       }
       const { tool } = hold.what, inside = x > 0 && x < box.width && y > 0 && y < box.height - 80, column = definition.columns[columnAt(g, x)];
-      setDrag({ tool, x: event.clientX, y: event.clientY, gap: inside && goesBetween(tool) ? gapAt(g, x, definition.columns.length) : null, over: inside && column && fits(definition, tool, column) ? column.key : null });
+      setDrag({ tool, x: event.clientX, y: event.clientY, gap: inside && goesOnLine(tool) ? gapAt(g, x, definition.columns.length) : null, over: inside && column && !goesOnLine(tool) && fits(definition, tool, column) ? column.key : null });
     };
     const end = (event: PointerEvent) => {
       const hold = held.current, { drag, onDrop, onMove } = latest.current;

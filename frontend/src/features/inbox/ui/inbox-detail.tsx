@@ -18,6 +18,8 @@ import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { SendHost } from "@/features/client-submissions/ui/send-host";
 import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { InterviewHost, useVacancyInterviews, VacancyInterviewsProvider } from "@/features/interviews/board/state";
+import { RULE_MS } from "@/features/automations/model";
+import { useChecklistRule } from "@/features/automations/use-checklist-rule";
 import { loadContactsAction } from "@/features/clients/actions";
 import type { Contact } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
@@ -40,6 +42,7 @@ import type { InboxItem } from "../model";
 import { isSolved } from "../solved";
 import { InterviewMatter, type Settle } from "./interview-matter";
 import { Reach } from "./reach";
+import { ArrivalMatter, ProposalMatter } from "./rule-matters";
 import { SnoozeMenu } from "./snooze-menu";
 
 type Props = {
@@ -66,6 +69,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   const vacancyId = item.vacancy.id;
   const submissions = useSubmissions()!, interviews = useVacancyInterviews();
   const { board } = state;
+  useChecklistRule(vacancyId, state, onAgain);
   const [open, setOpen] = useState<{ id: string; tab?: string } | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const [bar, setBar] = useState<HTMLElement | null>(null), [settled, setSettled] = useState<{ id: string; said: string | null; quiet?: boolean; undo?: () => void } | null>(null);
@@ -75,9 +79,15 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
 
   const known = board !== null && (submissions.overview !== null || submissions.failed);
   const people = item.candidates.map(candidate => ({ candidate, person: board?.participations.find(entry => entry.id === candidate.participation_id), solved: known && !item.done && (isSolved(item, candidate, board, submissions.latest) || item.kind === "stalled" && !!interviews?.nextOf(candidate.participation_id)) }));
-  const byInterview = item.interview !== null && settled?.id === item.id;
-  const solved = !item.done && (byInterview || known && !state.stale && people.every(entry => entry.solved));
-  const settle = useCallback<Settle>((said, how) => setSettled({ id: item.id, said, ...how }), [item.id]);
+  // An interview and a rule say themselves when they are solved; the rest is read in the board.
+  const bySaid = settled?.id === item.id;
+  const solved = !item.done && (bySaid || known && !state.stale && people.every(entry => entry.solved));
+  const { reload } = state, fresh = useRef({ onAgain, reload });
+  useEffect(() => { fresh.current = { onAgain, reload }; });
+  const settle = useCallback<Settle>((said, how) => {
+    setSettled({ id: item.id, said, ...how });
+    if (how?.follows) setTimeout(() => { fresh.current.onAgain(); void fresh.current.reload(); }, RULE_MS);
+  }, [item.id]);
   const told = useRef<string | null>(null);
   useEffect(() => {
     if (!solved || told.current === item.id) return;
@@ -107,14 +117,21 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
       return <div className="flex flex-col items-start gap-3"><ActionStatus id="inbox-board-failed" tone="error" text={`${title}. ${description}`} /><Button type="button" variant="outline" className="min-h-10" disabled={state.reading} onClick={() => void state.retry()}>{state.reading && <Spinner aria-hidden="true" data-icon="inline-start" />}Reintentar</Button></div>;
     }
     if (!board) return <DetailLoading />;
+    const arrival = item.kind === "arrived" && <ArrivalMatter key={item.id} item={item} bar={bar} solved={solved} locked={locked} onSettled={settle} onChanged={() => void state.reload()}
+      move={single?.person && <CandidateMenu item={single.person} targets={allowedMoveTargets(board, single.person)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full secondary disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />} />;
     return <>
       {/* The answer is in somebody else's hands: reaching them comes before looking at the candidates again. */}
       {ASKS_CLIENT.includes(item.kind) && item.client && !item.done && <Reviewers key={`who-${item.id}`} item={item} />}
+      {/* What has to be done goes over a list that may be long. */}
+      {!single && arrival}
       {item.interview ? null : single
         ? <PersonLine name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />
-        : <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "stalled" ? "Decide por cada quien" : `${item.candidates_total} candidatos en este envío`}</h3><ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl ring-1 ring-border">{people.map(({ candidate, person, solved: done }) =>
+        : <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "stalled" ? "Decide por cada quien" : item.kind === "arrived" ? "Quiénes llegaron" : `${item.candidates_total} candidatos en este envío`}</h3><ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl ring-1 ring-border">{people.map(({ candidate, person, solved: done }) =>
           <PersonRow key={candidate.participation_id} name={candidate.full_name} person={person} board={board} done={done} note={noteOf(item, candidate, person, board, done)} disabled={lockedFor(candidate.participation_id)} pending={state.pending.has(candidate.participation_id)}
-            menu={item.kind === "stalled" && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
+            menu={(item.kind === "stalled" || item.kind === "arrived") && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" || item.kind === "arrived" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
+      {single && arrival}
+      {item.kind === "proposed" && item.proposal && <ProposalMatter key={item.id} item={item} proposal={item.proposal} bar={bar} solved={solved} locked={single ? lockedFor(single.candidate.participation_id) : locked} onSettled={settle} onChanged={() => void state.reload()} onProof={tab => setOpen({ id: item.candidates[0].participation_id, tab })} />}
+      {item.kind === "arrived" && single?.person && !item.done && <Talk key={`talk-${item.id}`} vacancyId={vacancyId} person={single.person} />}
       {single?.person && !item.done && !finished && (item.kind === "to_move" || item.kind === "stalled") && <CandidateInterview item={single.person} disabled={lockedFor(single.candidate.participation_id)} />}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
       {single?.person && item.kind === "stalled" && !item.done && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} stage={item.stage?.name ?? "esta etapa"} since={item.at} />}
@@ -143,12 +160,12 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     {/* A reply is written here; the place exists before the conversation that fills it. */}
     <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-3xl", solved && "hidden")} />
     {!solved && <div ref={setBar} className="empty:hidden max-lg:sticky max-lg:bottom-0" />}
-    {solved && <SolvedFoot quiet={byInterview && !!settled?.quiet} undo={byInterview ? settled?.undo : undefined} said={byInterview && settled?.said ? settled.said : single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
+    {solved && <SolvedFoot quiet={bySaid && !!settled?.quiet} undo={bySaid ? settled?.undo : undefined} said={bySaid && settled?.said ? settled.said : single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
     {decides && board && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
       <Button id={`candidate-disposition-${single.candidate.participation_id}`} type="button" variant="outline" className="h-10 border-status-danger/30 text-status-danger hover:text-status-danger" disabled={lockedFor(single.candidate.participation_id)} onClick={() => state.requestDisposition(single.candidate.participation_id, "discard")}><UserRoundX aria-hidden="true" data-icon="inline-start" />Descartar</Button>
       <CandidateMenu item={single.person!} targets={allowedMoveTargets(board, single.person!)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />
     </SheetActions></div>}
-    {board && opened && <CandidateSheet vacancyId={vacancyId} vacancyTitle={item.vacancy.title} item={opened} board={board} tabRequest={open?.tab ? { tab: open.tab } : undefined} onClose={() => setOpen(null)} onMove={state.requestMove} onDisposition={state.requestDisposition} locked={lockedFor(opened.id)} notice={state.notices[opened.id]}>{dialogs}</CandidateSheet>}
+    {board && opened && <CandidateSheet vacancyId={vacancyId} vacancyTitle={item.vacancy.title} item={opened} board={board} onReload={() => void state.reload()} tabRequest={open?.tab ? { tab: open.tab } : undefined} onClose={() => setOpen(null)} onMove={state.requestMove} onDisposition={state.requestDisposition} locked={lockedFor(opened.id)} notice={state.notices[opened.id]}>{dialogs}</CandidateSheet>}
     {!opened && dialogs}
     {board && !finished && <SendHost vacancyId={vacancyId} title={item.vacancy.title} board={board} onMoved={() => void state.reload()} />}
   </section>;
@@ -156,7 +173,8 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
 
 function noteOf(item: InboxItem, candidate: InboxItem["candidates"][number], person: Participation | undefined, board: Board, done: boolean): string {
   if (!person || person.discard) return "Quedó fuera del proceso";
-  if (item.kind !== "stalled") return done ? "Ya no espera respuesta" : stageName(board, person.stage_id);
+  if (item.kind === "arrived" && !done) return candidate.business_days_in_stage === 0 ? "Llegó hoy" : candidate.business_days_in_stage === 1 ? "Hace 1 día hábil" : `Hace ${candidate.business_days_in_stage} días hábiles`;
+  if (item.kind !== "stalled" && item.kind !== "arrived") return done ? "Ya no espera respuesta" : stageName(board, person.stage_id);
   if (done) return person.stage_id === item.stage?.id ? "Lo tiene el cliente" : `Ahora en ${stageName(board, person.stage_id)}`;
   return candidate.business_days_in_stage === 1 ? "1 día hábil" : `${candidate.business_days_in_stage} días hábiles`;
 }
@@ -180,16 +198,22 @@ function PersonRow({ name, person, board, note, done, disabled, pending, menu, o
 
 /** What helps to decide about somebody nobody has moved: since when, how they fit and how to reach them. */
 function Standing({ vacancyId, person, stage, since }: { vacancyId: string; person: Participation; stage: string; since: string }) {
-  const [contact, setContact] = useState<{ email: string | null; phone: string | null } | null>(null);
-  useEffect(() => { let live = true; void loadParticipationAction(vacancyId, person.id).then(result => { if (live && result.ok) setContact(result.data.contact); }, () => {}); return () => { live = false; }; }, [vacancyId, person.id]);
-  const name = person.candidate.full_name;
   return <div className="flex flex-col gap-5">
     <p className="text-[15px] text-pretty">Está en {stage} desde el {longDay(since, Intl.DateTimeFormat().resolvedOptions().timeZone)} y no se ha movido.</p>
     <ChecklistFit item={person} />
-    {contact && (contact.phone || contact.email) && <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">Habla con {givenName(name)}</h3>
-      <div className="flex flex-wrap gap-2">{contact.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
-        {contact.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</div></section>}
+    <Talk vacancyId={vacancyId} person={person} />
   </div>;
+}
+
+/** The shortest way to talk to the candidate. Nothing when it could not be read: it is also in their sheet. */
+function Talk({ vacancyId, person }: { vacancyId: string; person: Participation }) {
+  const [contact, setContact] = useState<{ email: string | null; phone: string | null } | null>(null);
+  useEffect(() => { let live = true; void loadParticipationAction(vacancyId, person.id).then(result => { if (live && result.ok) setContact(result.data.contact); }, () => {}); return () => { live = false; }; }, [vacancyId, person.id]);
+  const name = person.candidate.full_name;
+  if (!contact?.phone && !contact?.email) return null;
+  return <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">Habla con {givenName(name)}</h3>
+    <div className="flex flex-wrap gap-2">{contact.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
+      {contact.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</div></section>;
 }
 
 /** Who has it, and the shortest way to reach them outside PeopleFlow. */

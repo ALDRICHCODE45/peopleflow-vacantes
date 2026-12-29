@@ -34,14 +34,14 @@ function Row({ item, zone, current, onSelect }: { item: InboxItem; zone: string;
   const { icon: Icon, className } = markOf(item);
   const { who, subject, words } = rowOf(item);
   const late = item.late && !item.done && !item.snoozed_until && "font-semibold text-status-review";
-  const face = item.candidates_total > 1 && item.kind === "stalled" && !item.done ? `${item.candidates_total}` : initials(who);
+  const face = item.candidates_total > 1 && (item.kind === "stalled" || item.kind === "arrived") && !item.done ? `${item.candidates_total}` : initials(who);
   return <li className={cn("relative flex gap-3.5 border-b border-border/70 px-5 py-3 transition-colors hover:bg-muted/50 max-md:px-4", current && "bg-brand-selected/60 hover:bg-brand-selected/60 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary")}>
     <span aria-hidden="true" className="relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{face}
       <span className="absolute -right-2 -bottom-2 rounded-full bg-card p-0.5"><span className={cn("grid size-[18px] place-items-center rounded-full", className)}><Icon className="size-2.5" strokeWidth={2.75} /></span></span></span>
     <div className="min-w-0 flex-1">
       <button type="button" id={rowId(item.id)} aria-current={current ? "true" : undefined} onClick={() => onSelect(item)}
         className="block w-full cursor-pointer text-left outline-none after:absolute after:inset-0 focus-visible:after:pf-focus-outline-inset"><span className="sr-only">{titleOf(item)}</span>
-        <span aria-hidden="true" className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{who}{item.client && item.kind !== "stalled" && <span className="font-normal text-muted-foreground"> · {item.client.name}</span>}</span>
+        <span aria-hidden="true" className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{who}{item.client && item.kind !== "stalled" && item.kind !== "proposed" && item.kind !== "arrived" && <span className="font-normal text-muted-foreground"> · {item.client.name}</span>}</span>
           <span className={cn("shrink-0 text-xs text-muted-foreground tabular-nums", late)}>{shortDateOf(item, zone)}</span></span>
         <span aria-hidden="true" className="line-clamp-2 text-sm leading-snug font-medium break-words">{subject}</span></button>
       <p className="mt-0.5 line-clamp-1 text-[13px] break-words text-muted-foreground">{words}</p>

@@ -22,6 +22,8 @@ import { OUTCOME_LABEL } from "@/features/interviews/state";
 import { wayOf } from "@/features/interviews/ui/standing";
 import { loadParticipationAction } from "@/features/pipeline-movement/actions";
 import type { Participation } from "@/features/pipeline-movement/model";
+import { loadVacancySettingsAction } from "@/features/process-templates/actions";
+import type { VacancyAutomation } from "@/features/process-templates/model";
 import { accentAvatar } from "@/lib/accent";
 import { snoozeAction } from "../actions";
 import { dayWords, ends, soon, starts, withWhom } from "../copy";
@@ -30,8 +32,8 @@ import { useInterview } from "../use-interview";
 import { Reach } from "./reach";
 import { SnoozeMenu } from "./snooze-menu";
 
-/** What was done, for the foot of the panel; `quiet` when something is open over it, and the focus stays there. */
-export type Settle = (said: string | null, how?: { quiet?: boolean; undo?: () => void }) => void;
+/** What was done, for the foot of the panel; `quiet` when something is open over it, and the focus stays there; `follows` when a rule acts because of it. */
+export type Settle = (said: string | null, how?: { quiet?: boolean; undo?: () => void; follows?: boolean }) => void;
 
 const sentence = (text: string) => text.charAt(0).toLocaleUpperCase("es-MX") + text.slice(1);
 const whereabouts = (interview: Interview) => `${nearDay(dayOf(starts(interview)))} a las ${clock(minuteOf(starts(interview)))}`;
@@ -64,8 +66,17 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
   const elsewhere = !item.done && !solved && !mine && calendar !== null && (interview ? !asks(kind, interview) : kind !== "interview_next");
   useEffect(() => { if (elsewhere) onSettled(null); }, [elsewhere, onSettled]);
 
+  // A rule of the vacancy may act once it is said that it took place: then there is something to say about what comes next.
+  const [rule, setRule] = useState<VacancyAutomation | null>(null), stage = item.stage?.id, vacancy = item.vacancy.id;
+  useEffect(() => {
+    if (kind !== "interview_how" || item.done) return;
+    let live = true;
+    void reach(loadVacancySettingsAction(vacancy)).then(result => { if (live && result.ok) setRule(result.data.automations.find(one => one.stage_id === stage && one.when === "interview_done" && one.enabled && one.applies) ?? null); });
+    return () => { live = false; };
+  }, [kind, item.done, stage, vacancy]);
+
   async function run<T>(what: string, action: () => Promise<T>): Promise<T> { setBusy(what); setError(null); setNote(null); const result = await action(); setBusy(null); return result; }
-  function settle(next: Interview, said: string, how?: { quiet?: boolean; undo?: () => void }) { setMine(true); put(next); onSettled(said, how); }
+  function settle(next: Interview, said: string, how?: Parameters<Settle>[1]) { setMine(true); put(next); onSettled(said, how); }
   const refused = (code: string) => code === "interview_changed" ? (void read(), "Alguien respondió o la cambió hace un momento. Ya ves lo último: vuelve a intentar.") : null;
 
   async function say(outcome: Outcome | null) {
@@ -75,7 +86,7 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
     if (!outcome) { put(result.data); setLater(null); setMine(false); return onReopened(); }
     const again = outcome === "to_reschedule";
     if (again) setForm(ofRepeat(result.data));
-    settle(result.data, "Ya quedó anotado", { quiet: again });
+    settle(result.data, "Ya quedó anotado", { quiet: again, ...(outcome === "took_place" && rule ? { follows: true } : {}) });
   }
   async function saveLink() {
     if (!interview || !calendar) return;
@@ -133,9 +144,10 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
       <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4", tone)}>{busy === outcome ? <Spinner /> : <Icon strokeWidth={2.6} />}</span><span className="min-w-0"><span className="block font-semibold">{OUTCOME_LABEL[outcome]}</span><span className="block text-sm text-pretty text-muted-foreground">{help()}</span></span></button>)}</div>}
 
     {kind === "interview_how" && !item.done && said && <section aria-label="Lo que anotaste" className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2"><p className="min-w-0 flex-1 text-[15px]"><b className="font-semibold">{OUTCOME_LABEL[said]}.</b>{person && !person.discard && ` ${name} sigue en ${item.stage?.name ?? "su etapa"}.`}</p>
+      <div className="flex items-center gap-2"><p className="min-w-0 flex-1 text-[15px]"><b className="font-semibold">{OUTCOME_LABEL[said]}.</b>{person && !person.discard && rule?.mode !== "auto" && ` ${name} sigue en ${item.stage?.name ?? "su etapa"}.`}</p>
         <Button type="button" variant="ghost" className="min-h-11 shrink-0" disabled={busy !== null} onClick={() => void say(null)}>{spin("undo") || <Undo2 aria-hidden="true" data-icon="inline-start" />}Corregir</Button></div>
-      {said === "took_place" ? <><p className="text-[15px] text-pretty text-muted-foreground">{later ? `Te lo recordamos ${soon(later.toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone)}`.replace(/\.?$/, ".") : "No tienes que decidir nada ahora. Si en 7 días hábiles no se mueve, te lo recordamos aquí."}</p>
+      {said === "took_place" && rule ? <p className="text-[15px] text-pretty text-muted-foreground">{rule.mode === "auto" ? `En unos segundos pasa en automático a «${rule.next_name}». Queda en su historial, y ahí lo puedes deshacer.` : `En unos segundos te proponemos en tu bandeja pasar a ${name} a «${rule.next_name}».`}</p>
+        : said === "took_place" ? <><p className="text-[15px] text-pretty text-muted-foreground">{later ? `Te lo recordamos ${soon(later.toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone)}`.replace(/\.?$/, ".") : "No tienes que decidir nada ahora. Si en 7 días hábiles no se mueve, te lo recordamos aquí."}</p>
         <div><SnoozeMenu label={later ? "Cambiar el día" : "Recordármelo antes"} busy={busy === "later"} onChoose={until => void remember(until)} /></div></>
         : <p className="text-[15px] text-pretty text-muted-foreground">Queda en «Por agendar» de tu calendario, por si le vas a poner otra fecha.</p>}
     </section>}

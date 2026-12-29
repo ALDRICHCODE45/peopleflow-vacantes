@@ -1,5 +1,6 @@
 import type { Failure } from "@/features/clients/model";
 import type { Definition, Template } from "../definition";
+import { ruleOf } from "../automations";
 import { PIECE_ICONS } from "../icons";
 import { days, many } from "../walk";
 
@@ -18,11 +19,13 @@ export type Fact = { piece: keyof typeof PIECE_ICONS; text: string };
 const NOTHING = "Solo las columnas de siempre. Lo demás se decide en cada vacante";
 
 /** What stands out of a template, besides its path, each thing with the drawing it has in the map. */
-export function factsOf({ checklist, questions, columns, delivery, client }: Definition): Fact[] {
+export function factsOf(definition: Definition): Fact[] {
+  const { checklist, questions, columns, delivery, client } = definition, alone = columns.filter(column => column.purpose !== "client_approval" && ruleOf(definition, column)?.mode === "auto").length;
   const said: [Fact["piece"], string | false | null][] = [
     ["checklist", checklist.length > 0 && many(checklist.length, "requisito en la checklist", "requisitos en la checklist")],
     ["questions", questions.length > 0 && many(questions.length, "pregunta al postularse", "preguntas al postularse")],
     ["psychometric", columns.some(column => column.psychometric) && "Prueba psicométrica"],
+    ["advance", alone > 0 && many(alone, "columna avanza sola", "columnas avanzan solas")],
     ["client", columns.some(column => column.purpose === "client_approval") && `Tu cliente tiene ${days(client.days)} para responder`],
     ["delivered", delivery && `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}`],
   ];

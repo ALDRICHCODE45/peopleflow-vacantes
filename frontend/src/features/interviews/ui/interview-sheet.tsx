@@ -59,7 +59,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
     if (!result.ok) return setError(result.code === "interview_changed" ? "Alguien la cambió mientras la veías. Ciérrala y vuelve a abrirla." : failureOf(result, true));
     if (!outcome) return onChanged(result.data, "Puedes decir otra vez cómo fue.");
     const undo = () => reach(recordAction(interview.vacancy.id, interview.id, result.data.version, null)).then(back => { if (back.ok) onChanged(back.data, "Deshecho."); else onSaid("No se pudo deshacer. Ábrela y vuelve a intentar."); });
-    onChanged(result.data, outcome === "took_place" ? `Anotado. ${who} sigue en su etapa hasta que tú decidas.` : `Anotado. Si le vas a poner otra fecha, está en «Por agendar».`, undo);
+    onChanged(result.data, outcome === "took_place" ? `Anotado: la entrevista de ${who} se hizo.` : `Anotado. Si le vas a poner otra fecha, está en «Por agendar».`, undo);
   }
   async function remind() {
     const results = await run("nudge", async () => { const out = []; for (const guest of missing) out.push(await reach(nudgeAction(interview.vacancy.id, interview.id, guest.id))); return out; });
@@ -83,7 +83,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
         {tell && <><h3 className="mb-2.5 text-[17px] font-semibold tracking-tight">¿Cómo fue la entrevista?</h3>
           <div className="mb-6 grid gap-2">{HOW.map(({ outcome, icon: Icon, help, tone }) => <button key={outcome} type="button" disabled={busy !== null} onClick={() => void say(outcome)} className="flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl bg-card px-4 py-2.5 text-left ring-1 ring-border outline-none ring-inset hover:bg-muted/60 focus-visible:pf-focus-outline disabled:opacity-60 motion-safe:transition-[scale,background-color] motion-safe:active:scale-[.985]">
             <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full [&>svg]:size-4", tone)}>{busy === outcome ? <Spinner /> : <Icon strokeWidth={2.6} />}</span><span className="min-w-0"><span className="block font-semibold">{OUTCOME_LABEL[outcome]}</span><span className="block text-sm text-pretty text-muted-foreground">{help()}</span></span></button>)}</div></>}
-        {interview.outcome && <div className="mb-5 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-[15px]"><span className="min-w-0 flex-1"><b className="font-semibold">{OUTCOME_LABEL[interview.outcome]}.</b> {interview.outcome === "took_place" ? `${who} sigue en su etapa hasta que tú decidas.` : `Si le vas a poner otra fecha, está en «Por agendar».`}</span>
+        {interview.outcome && <div className="mb-5 flex items-center gap-3 rounded-2xl bg-muted px-4 py-3 text-[15px]"><span className="min-w-0 flex-1"><b className="font-semibold">{OUTCOME_LABEL[interview.outcome]}.</b> {interview.outcome === "took_place" ? "Lo que sigue lo ves en su ficha." : `Si le vas a poner otra fecha, está en «Por agendar».`}</span>
           {interview.can.outcome && <Button type="button" variant="ghost" className="min-h-11 shrink-0" disabled={busy !== null} onClick={() => void say(null)}>{spin("undo") || <Undo2 aria-hidden="true" />}Corregir</Button>}</div>}
         {tell && <h3 className="mb-1 text-[15px] font-semibold">Quién estaba invitado</h3>}
         <ul>{interview.guests.map(guest => { const { label, icon: Icon, tone } = ANSWER[guest.response]; return <li key={guest.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0 first:pt-1">

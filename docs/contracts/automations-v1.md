@@ -84,8 +84,9 @@ All three: owner or recruiter who can open the vacancy, and 204. The same reques
 - **Inbox**, `proposed:<run_id>`: while nothing else has happened to the person. `proposal: { run_id, trigger, next_stage: { id, name } }`. In «Por decidir». For an interview it takes the place of `interview_next`: one interview asks for one thing at a time. Once accepted it is in `done`, with `moved`.
 - **Inbox**, `arrived:<vacancy_id>:<stage_id>`: who came into a column with a notice, all of them in one matter, with its `text`. In «Por decidir». It ends when they leave the column or with `POST /job-drafts/{id}/arrivals/done` `{ participation_ids }` (1 to 200; 204, and twice is once), which ends it for everybody it told. Postponed, the next one to come brings it back. Whoever has been there too long is only in `stalled`.
 - An arrival is written when it happens (`automation_arrivals`), with the text that the column had then: turning a notice on tells nothing about whoever was already there.
-- **Notifications** (not built yet): a notice is one in-app notification per vacancy, column and day, with how many arrived. No email. Whoever moved the person is not told.
-- **History**: the entry of the move has `automation: { run_id, trigger, can_undo }`, absent in any other. «Pasó solo a …», with its reason and «Deshacer» while it can be undone.
+- **Where the last mark was made**: the page looks 17 seconds after the last mark of somebody who meets everything required, if their column has that rule on. It reads the board again, and says what happened with «Deshacer», or asks right there what is proposed. Answering how an interview went says beforehand what the rule will do.
+- **Notifications**: none, on purpose. The bell would say the same matter that is already in the inbox, with its count in the menu.
+- **History**: the entry of the move has `automation: { run_id, trigger, can_undo }`, absent in any other. «Pasó en automático a …», with its reason and «Deshacer» while it can be undone.
 - **Metrics**: a move of the system counts as any other. Nothing changes.
 
 ## 6. Order of building
@@ -93,7 +94,7 @@ All three: owner or recruiter who can open the vacancy, and 204. The same reques
 1. Rules in the template, the copy and the vacancy (§2, §3). Nothing acts yet, and no page writes them.
 2. The worker with `answers_wanted`, `test_finished` and `interview_done`, its undo and the history (§4).
 3. The evaluator of the checklist on the server, and `checklist_done`.
-4. `proposed` and `arrived` in the inbox; then the notification (§5).
+4. `proposed` and `arrived` in the inbox (§5).
 5. The map; then the configuration of a vacancy, the inbox and the history.
 
 The map is last of what matters: until it is there nobody can write a rule, so each part can be published alone.

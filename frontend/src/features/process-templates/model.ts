@@ -34,9 +34,30 @@ const settingsSchema = z.object({
   interview: interviewSettingsSchema,
 });
 
+const automationKindSchema = z.enum(["advance", "notice"]);
+const automationWhenSchema = z.enum(["answers_wanted", "checklist_done", "test_finished", "interview_done", "client_approved"]);
+const automationModeSchema = z.enum(["auto", "propose"]);
+const automationToSchema = z.enum(["responsible", "team"]);
+
+const vacancyAutomationSchema = z.object({
+  stage_id: z.string(),
+  stage_name: z.string(),
+  next_name: z.string().nullable(),
+  kind: automationKindSchema,
+  when: automationWhenSchema.nullable(),
+  mode: automationModeSchema.nullable(),
+  to: automationToSchema.nullable(),
+  text: z.string().nullable(),
+  enabled: z.boolean(),
+  applies: z.boolean(),
+});
+export type VacancyAutomation = z.infer<typeof vacancyAutomationSchema>;
+
 export const vacancyTemplateSchema = z.object({
   template: templateOriginSchema.nullable(),
   settings: settingsSchema,
   can_change: z.boolean(),
+  version: z.number().int().default(0),
+  automations: z.array(vacancyAutomationSchema.catch(null as never)).transform(items => items.filter((a): a is VacancyAutomation => a !== null)).default([]),
 });
 export type VacancyTemplate = z.infer<typeof vacancyTemplateSchema>;

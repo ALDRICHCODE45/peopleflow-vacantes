@@ -2,7 +2,7 @@ import type { ColumnKey, Definition } from "./definition";
 import type { Piece, Problem } from "./edit";
 
 /** What is open in the panel: a column, something that hangs from it, or what the client receives. */
-export type Selection = { piece: Piece | "column" | "client"; column: ColumnKey; /** A column just made: its name is what comes next. */ fresh?: boolean };
+export type Selection = { piece: Piece | "column" | "client" | "advance"; column: ColumnKey; /** A column just made: its name is what comes next. */ fresh?: boolean };
 
 /** The panel draws its header, its body and its foot; whoever shows it decides where: at the side, or in a sheet on a phone. */
 export type PanelProps = {

@@ -129,3 +129,30 @@ reclutadores separados, y una de volumen. Hablar con dos o tres agencias reales 
 ## Preguntas abiertas
 
 - ¿Quién valida, y en qué pasos?
+
+## Segunda ronda: automatizaciones conectadas con otras aplicaciones (2026-12-28)
+
+**Estado:** idea en conversación. El dueño del producto la soñó y quiso platicarla: «OJO, esto solo son ideas». Nada aprobado para construir.
+
+Sus palabras: «visualize un sistema de automatizaciones profundo.. conectado con otras aplicaciones, lo que sone fue una automatizacion, en
+la que pudiera decidir documentos necesarios pasar de un estado a otro, mensajes automaticos en linkedin, en whatsapp [...] "Cuando se
+postule un nuevo candidato, siempre entra a "Nuevos" antes de que pase a "Screening" debe tener si o si su cv, datos del candidato, su
+nombre, su expectativa salaria, la vacante no sigue su proceso sin que haya estos documentos en la vacante, "contrato", etc.. cuando pase a
+cierta etapa, se le manda un mensaje por linkedin, (otra cosa que tengo pensado en conectar las vacantes para poder publicarlas en linkedin,
+occ (si se puede), en indeed, en linkedin pero como publicacion, compu trabajo (si se puede), etc..) mandar un mensaje final por whatsapp al
+candidato, etc.. tambien llego a mi mente la idea de conectar drive, decir: "quiero que cuando lleguen estos documentos, conecto mi cuenta
+de drive y los mando a esta carpeta, automaticamente, solo estos, o solo estos».
+
+Son cuatro cosas distintas. Lo que se encontró el 2026-12-28 (hay que confirmarlo con cada empresa antes de prometerlo):
+
+| Idea | ¿Se puede? | Fuente |
+| --- | --- | --- |
+| Lo necesario para pasar de columna (CV, sueldo esperado, documentos, contrato) | Sí, y no depende de nadie | Es nuestro |
+| Mensaje de WhatsApp al candidato | Sí: con permiso de la persona, plantillas aprobadas por Meta y un costo por mensaje | whatsappbusiness.com/es-la/policy |
+| Guardar documentos en Drive | Sí. El permiso `drive.file` solo ve lo que se elige o se crea, y no pide la auditoría de seguridad | developers.google.com/workspace/drive/api/guides/api-specific-auth |
+| Publicar en Indeed | Con su aprobación. No aceptan sistemas en beta ni clientes en periodo de prueba | docs.indeed.com/legal-terms/job-sync |
+| Vacantes en LinkedIn | Cerrado a socios nuevos; remiten a Apply Connect, que también se solicita | learn.microsoft.com/linkedin/talent/job-postings/api/overview |
+| Publicación en LinkedIn con el enlace de la vacante | Sí, desde la cuenta que cada reclutador conecte | learn.microsoft.com/linkedin/consumer/integrations/self-serve/share-on-linkedin |
+| Mensajes automáticos por LinkedIn | No. Prohíben automatizarlos, y restringen la cuenta | linkedin.com/legal/user-agreement, linkedin.com/help/linkedin/answer/a1341543 |
+| OCC y Computrabajo | Hay integración comercial, sin documentación pública: hay que pedirla | amipci.occ.com.mx, empresa.mx.computrabajo.com |
+| Google Empleos | Sí, y las vacantes públicas ya llevan los datos que pide | `frontend/src/features/jobs/seo/job-posting.ts` |

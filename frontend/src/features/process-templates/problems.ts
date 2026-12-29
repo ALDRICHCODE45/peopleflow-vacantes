@@ -1,12 +1,13 @@
 import { normalizeStageName, STAGE_KIND_LABELS, stageNameError, stageNameKey } from "@/features/jobs/drafts/pipeline/editor-model";
 import { screeningQuestionsV2Schema, type ScreeningQuestionV2 } from "@/features/jobs/drafts/screening-v2/model";
 import { criteriaSchema, criterionSchema, type Criterion } from "@/features/vacancy-checklist/model";
+import { tidyRules } from "./automations";
 import { OWN_KEYS, type ColumnKey, type Definition } from "./definition";
 
 export const MAX_NAME = 40;
 
 /** What has to be finished before saving. `column` is null for the name of the template; `piece` says in which panel it is, and `id` in which row. */
-export type Problem = { column: ColumnKey | null; piece?: "questions" | "checklist" | "substates"; id?: string; text: string };
+export type Problem = { column: ColumnKey | null; piece?: "questions" | "checklist" | "substates" | "notice"; id?: string; text: string };
 
 const nameKey = (name: string) => stageNameKey(normalizeStageName(name));
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -27,7 +28,7 @@ export function tidy(definition: Definition): Definition {
   const text = (message: string | null) => message?.trim() || null;
   return {
     ...definition, questions,
-    columns: definition.columns.map(column => ({ ...column, name: normalizeStageName(column.name) })),
+    columns: tidyRules(definition).columns.map(column => ({ ...column, name: normalizeStageName(column.name) })),
     substates: definition.substates.map(normalizeStageName).filter(Boolean),
     checklist: definition.checklist.flatMap(criterion => criterion.kind === "manual" && !criterion.label.trim() ? [] : [{ ...criterion, label: criterion.label.trim() }]),
     client: { ...definition.client, message: text(definition.client.message) }, interview: { ...definition.interview, message: text(definition.interview.message) },
@@ -47,6 +48,7 @@ export function problemsOf(name: string, written: Definition): Problem[] {
     else if (key === exit) say("«Descartados» ya lo usa tu tablero para quienes salen del proceso.");
     else if (names.has(key)) say(`Ya hay una columna que se llama «${names.get(key)}».`);
     else names.set(key, column.name);
+    if (column.notice && !column.notice.text) out.push({ column: column.key, piece: "notice", text: "Escribe qué le toca hacer." });
   }
   return [...out, ...questionProblems(definition), ...checklistProblems(definition), ...stepProblems(definition)];
 }

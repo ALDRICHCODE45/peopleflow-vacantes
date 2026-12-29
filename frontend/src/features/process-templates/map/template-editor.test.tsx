@@ -16,6 +16,7 @@ vi.mock("@/features/vacancy-checklist/editor/criterion-dialog", () => ({ Criteri
 const SIZE = { width: 1140, height: 760 };
 beforeEach(() => {
   told.info.mockClear();
+  vi.stubGlobal("PointerEvent", MouseEvent);
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ ...SIZE, left: 0, top: 0, right: 1140, bottom: 760, x: 0, y: 0, toJSON: () => null });
@@ -172,14 +173,92 @@ describe("the panel", () => {
     expect(button("3 pasos en En proceso")).toHaveFocus();
   });
 
-  it("opens what the client receives and the rule between two columns, also without a column for them", async () => {
+  it("opens what the client receives and what follows their yes, also without a column for them", async () => {
     show();
-    await userEvent.click(button("Al aprobar, avanza solo a Entrevista con el cliente. Cambiar"));
+    await userEvent.click(button(/^Lo que recibe tu cliente/));
     expect(within(panel()).getByRole("heading", { name: "Lo que pasa con tu cliente" })).toBeInTheDocument();
+    await userEvent.click(button("De Visto bueno del cliente a Entrevista con el cliente. Tu cliente dice que sí: pasa solo"));
+    expect(within(panel()).getByRole("heading", { name: "Avanza solo" })).toHaveFocus();
+    // The client's yes is in every send: it is not taken away, only asked.
+    expect(within(panel()).queryByRole("button", { name: /^Quitar/ })).toBeNull();
+    await userEvent.click(within(panel()).getByRole("radio", { name: /^Te lo propone/ }));
+    expect(button("De Visto bueno del cliente a Entrevista con el cliente. Tu cliente dice que sí: te lo propone")).toBeInTheDocument();
     cleanup();
     show({ definition: direct });
     await userEvent.click(within(screen.getByRole("group", { name: "En todas tus vacantes" })).getByRole("button", { name: /^Entrevistas/ }));
     expect(within(panel()).getByRole("heading", { name: "Cómo son las entrevistas" })).toBeInTheDocument();
+  });
+});
+
+describe("what happens alone", () => {
+  const bolt = "De Screening a Screening OK. Palomeas todo lo obligatorio: te lo propone";
+  it("goes on a line that has something to wait for, asks two things, and is saved", async () => {
+    const onSave = show({ definition: direct }), user = userEvent.setup();
+    const put = async (place: string) => { await user.click(button("Avanza solo")); await user.click(button(place)); };
+    await put("Que avance solo de Screening a Screening OK");
+    expect(tipped().title).toBe("En «Screening» todavía no hay qué esperar. Agrégale una checklist o una prueba");
+    await put("Que avance solo de En proceso a Placement");
+    expect(tipped().title).toBe("Contratar siempre lo confirmas tú: nadie llega solo hasta aquí");
+    await put("Que avance solo de Nuevos a Screening");
+    expect(tipped().title).toBe("Para que avance solo desde «Nuevos», marca la respuesta que buscas en alguna pregunta");
+    await user.click(button("Checklist")); await user.click(button("Screening")); await user.keyboard("{Escape}");
+    await put("Que avance solo de Screening a Screening OK");
+    expect(within(panel()).getAllByRole("radio").map(radio => [(radio as HTMLInputElement).value, (radio as HTMLInputElement).checked])).toEqual([["checklist_done", true], ["auto", false], ["propose", true]]);
+    expect(within(panel()).getByText(/PeopleFlow nunca descarta ni contrata a nadie/)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(button(bolt)).toHaveFocus();
+    await user.click(button("Guardar"));
+    const [, saved] = onSave.mock.lastCall as unknown as [string, Definition];
+    expect(saved.columns.map(column => column.advance)).toEqual([undefined, { when: "checklist_done", mode: "propose" }, undefined, undefined, undefined]);
+  });
+
+  it("says when it stops, and comes back with what it waited for", async () => {
+    const waiting: Definition = { ...direct, columns: direct.columns.map(column => column.key === "screening" ? { ...column, checklist: true, advance: { when: "checklist_done", mode: "propose" } } : column) };
+    show({ definition: waiting });
+    const user = userEvent.setup();
+    await user.click(button("Checklist en Screening")); await user.click(button("Quitar de esta columna"));
+    expect(screen.queryByRole("button", { name: bolt })).toBeNull();
+    expect(tipped().title).toBe("«Screening» ya no avanza solo: le falta lo que esperaba");
+    await user.click(button("Checklist")); await user.click(button("Screening")); await user.keyboard("{Escape}");
+    await user.click(button(bolt));
+    await user.click(within(panel()).getByRole("button", { name: "Quitar de esta columna" }));
+    expect(screen.queryByRole("button", { name: bolt })).toBeNull();
+  });
+
+  it("is dropped on a line with the pointer", () => {
+    const reviewed: Definition = { ...direct, columns: direct.columns.map(column => column.key === "screening" ? { ...column, checklist: true } : column) };
+    show({ definition: reviewed });
+    const g = measure(SIZE.width, SIZE.height, 5), half = xOf(g, 1) + g.pitch / 2;
+    pointer("pointerdown", 500, 700, button("Avanza solo")); pointer("pointermove", 520, 600); pointer("pointermove", half, g.base); pointer("pointerup", half, g.base);
+    expect(button(bolt)).toBeInTheDocument();
+  });
+
+  it("tells somebody when a person arrives, and does not save without saying what to do", async () => {
+    const onSave = show({ definition: direct }), user = userEvent.setup();
+    await user.click(button("Aviso")); await user.click(button("Screening"));
+    await user.click(within(panel()).getByRole("button", { name: "Todo su equipo" }));
+    const field = within(panel()).getByRole("textbox", { name: "Qué le toca hacer" });
+    await user.clear(field); await user.keyboard("{Escape}"); await user.click(button("Guardar"));
+    expect(onSave).not.toHaveBeenCalled();
+    const again = within(panel()).getByRole("textbox", { name: "Qué le toca hacer" });
+    expect(again).toHaveAccessibleDescription("Escribe qué le toca hacer.");
+    await user.type(again, "Llama hoy"); await user.click(button("Guardar"));
+    const [, saved] = onSave.mock.lastCall as unknown as [string, Definition];
+    expect(saved.columns[1].notice).toEqual({ to: "team", text: "Llama hoy" });
+  });
+
+  it("is also in the panel of the column, for whoever does not drag", async () => {
+    show({ definition: direct });
+    const user = userEvent.setup();
+    await user.click(button("Screening"));
+    expect(within(panel()).queryByRole("switch", { name: "Avanza solo" })).toBeNull();
+    expect(within(panel()).getByText("Para que avance solo, agrégale la checklist o la prueba.")).toBeInTheDocument();
+    await user.click(within(panel()).getByRole("switch", { name: "Mandar la prueba psicométrica" }));
+    await user.click(within(panel()).getByRole("switch", { name: "Avanza solo" }));
+    await user.click(within(panel()).getByRole("button", { name: /^Termina la prueba/ }));
+    expect(within(panel()).getByText("De «Screening» a «Screening OK»")).toBeInTheDocument();
+    await user.click(button("En proceso"));
+    expect(within(panel()).getByText("Contratar siempre lo confirmas tú.")).toBeInTheDocument();
   });
 });
 

@@ -3,6 +3,7 @@ import { ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-dialog";
 import type { Criterion } from "@/features/vacancy-checklist/model";
+import { drop } from "../automations";
 import type { Definition } from "../definition";
 import { MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setMaxDays, takeAway } from "../edit";
 import { clientSees, days, duration, many, MODE_NAMES } from "../walk";
@@ -67,6 +68,10 @@ export function MaxDaysBody({ definition, column, readOnly, onChange }: ColumnPa
 /** The three things that are taken away from the panel itself. */
 export function PieceFoot({ definition, column, selection, onChange, onClose }: ColumnPanelProps) {
   const { piece } = selection;
+  if (piece === "advance" || piece === "notice") {
+    if (piece === "advance" && (column.purpose === "client_approval" || !column.advance)) return null;
+    return <Foot><TakeAway onClick={() => { onChange(drop(definition, piece, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot>;
+  }
   if (piece !== "checklist" && piece !== "psychometric" && piece !== "max_days") return null;
   const has = piece === "max_days" ? column.max_days !== null : column[piece];
   return has ? <Foot><TakeAway onClick={() => { onChange(takeAway(definition, piece, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot> : null;
