@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "cn";
-import { Check, CircleHelp, FileText, ThumbsUp, Undo2, X } from "lucide-react";
+import { Check, CircleHelp, FileText, MessageCircleQuestion, ThumbsUp, Undo2, X } from "lucide-react";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { SheetActions } from "@/components/feedback/sheet-actions";
 import { StateCard } from "@/components/feedback/state-card";
@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { ChoiceList } from "@/components/ui/choice-list";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { answerApprovalAction, loadApprovalAction, undoApprovalAction } from "@/features/approvals/actions";
+import { answerApprovalAction, loadApprovalAction, sendApprovalMessageAction, undoApprovalAction } from "@/features/approvals/actions";
 import { MAX_TEXT, OVER, REASONS, refusal, whyNot, type Answer, type Reading } from "@/features/approvals/model";
+import { Messages, MessageForm } from "@/features/approvals/ui/messages";
 import { when } from "@/features/client-portal/dates";
 import { givenName, initials } from "@/features/client-portal/model";
 import { reach } from "@/features/clients/reach";
@@ -29,9 +30,9 @@ const hasProfile = ({ location, skills, years_of_experience: years, seniority, e
   !!location || skills.length > 0 || years !== null || seniority !== null || !!education.highest_completed || !!education.in_progress || languages.length > 0;
 
 /** One person, and whether they go on. Everything that helps to decide is here: whoever answers does not open the vacancy. */
-export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onReplaced }: DetailProps) {
+export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onAgain, onReplaced }: DetailProps) {
   const id = item.approval!.id, [reading, setReading] = useState<Reading | null>(null), [failure, setFailure] = useState<Failure | null>(null), [attempt, setAttempt] = useState(0);
-  const [saying, setSaying] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [no, setNo] = useState(false), [reason, setReason] = useState<string | null>(null), [comment, setComment] = useState("");
+  const [saying, setSaying] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [no, setNo] = useState(false), [asking, setAsking] = useState(false), question = useState(""), [reason, setReason] = useState<string | null>(null), [comment, setComment] = useState("");
   const [over, setOver] = useState<{ said: string; undo: boolean } | null>(null), running = useRef(false), live = useRef(true), heading = useRef<HTMLHeadingElement>(null), form = useRef<HTMLDivElement>(null);
   useEffect(() => { live.current = true; if (window.matchMedia("(max-width: 1023px)").matches) heading.current?.focus({ preventScroll: true }); return () => { live.current = false; }; }, []);
   useEffect(() => {
@@ -39,8 +40,11 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
     void reach(loadApprovalAction(id)).then(result => { if (!mine) return; if (result.ok) { setReading(result.data); setFailure(null); } else setFailure(result); });
     return () => { mine = false; };
   }, [id, attempt]);
-  useEffect(() => { if (no) form.current?.scrollIntoView({ block: "nearest" }); }, [no]);
+  useEffect(() => { if (no || asking) form.current?.scrollIntoView({ block: "nearest" }); }, [no, asking]);
 
+  const whom = reading?.asked_by_name ? givenName(reading.asked_by_name) : "quien lleva la vacante", sent = useRef(false), talk = useRef<HTMLElement>(null);
+  // What was just asked is there to be seen.
+  useEffect(() => { if (sent.current && reading) { sent.current = false; talk.current?.scrollIntoView({ block: "nearest" }); } }, [reading]);
   const name = givenName(item.candidates[0].full_name), waiting = reading?.status === "waiting" && !over;
   const finish = useCallback((said: string, undo: boolean) => { setOver({ said, undo }); onSolved(item); }, [item, onSolved]);
   /** One request at a time, whatever is pressed. */
@@ -83,6 +87,10 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
       })}</ul></section>}
       {candidate.screening.length > 0 && <section className="flex flex-col gap-2.5"><h3 className={H3}>Lo que contestó al postularse</h3><dl className="flex flex-col gap-3.5">{candidate.screening.map(one => <div key={one.question_id}><dt className="text-sm break-words text-muted-foreground">{one.prompt}</dt><dd className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">{one.type === "open" ? one.answer.text : one.answer.label}</dd></div>)}</dl></section>}
       {hasProfile(candidate.profile) ? <CandidateProfile profile={candidate.profile} manual={false} correctedFields={[]} record={null} /> : <p className="text-sm text-pretty text-muted-foreground">Su perfil no tiene más datos. Lo demás está en su CV.</p>}
+      {reading.messages.length > 0 && <section ref={talk} className="flex scroll-mb-4 flex-col gap-2.5"><h3 className={H3}>Lo que preguntaste</h3><Messages messages={reading.messages} mySide="approver" />
+        {waiting && reading.messages.at(-1)!.side === "approver" && <p className="text-sm text-pretty text-muted-foreground">Esperas la respuesta de {whom}. Si ya no la necesitas, puedes decidir.</p>}</section>}
+      {asking && waiting && <div ref={form} className="flex scroll-mb-4 flex-col gap-2 rounded-2xl p-4 ring-1 ring-border"><MessageForm label={`¿Qué quieres saber de ${name}?`} submitLabel="Enviar pregunta" draft={question} onSend={(body, message) => sendApprovalMessageAction(id, message, body)} onSent={() => { setAsking(false); sent.current = true; setAttempt(count => count + 1); onAgain(); }} onCancel={() => setAsking(false)} onOver={said => { finish(said, false); setAttempt(count => count + 1); }} /></div>}
+      {over && !over.undo && question[0].trim() && <figure className="rounded-2xl p-4 ring-1 ring-border"><figcaption className={H3}>Lo que ibas a preguntar</figcaption><p className="mt-1 text-sm whitespace-pre-wrap break-words">{question[0]}</p></figure>}
       {no && waiting && <div ref={form} className="flex scroll-mb-4 flex-col gap-4 rounded-2xl p-4 ring-1 ring-border"><ChoiceList legend={`¿Por qué no avanza ${name}?`} options={REASONS.map(({ value, title }) => ({ value, title }))} value={reason} onValueChange={setReason} />
         <label className="flex flex-col gap-2 text-sm font-medium">Algo más (opcional)<Textarea rows={3} maxLength={MAX_TEXT} value={comment} onChange={event => setComment(event.target.value)} className="min-h-20 text-base font-normal lg:text-sm" /></label></div>}
     </>;
@@ -96,7 +104,8 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
     {waiting && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={problem || undefined}>
       {no ? <><Button type="button" variant="outline" className="h-10" disabled={saying !== null} onClick={() => { setNo(false); setError(null); }}>Cancelar</Button>
         <Button type="button" className="h-10" disabled={saying !== null || reason === null} aria-busy={saying === "rejected"} onClick={() => void say({ decision: "rejected", reason_code: reason, comment: comment.trim() || null })}>{icon("rejected", X)}No avanza</Button></>
-        : <><Button type="button" variant="outline" className="h-10" disabled={saying !== null} onClick={() => setNo(true)}><X aria-hidden="true" data-icon="inline-start" />No avanza</Button>
+        : <>{!asking && <Button type="button" variant="ghost" className="h-10 max-sm:h-11 max-sm:w-full" disabled={saying !== null} aria-label={`Preguntarle algo a ${whom}`} onClick={() => { setAsking(true); setNo(false); }}><MessageCircleQuestion aria-hidden="true" data-icon="inline-start" />Preguntar</Button>}
+          <Button type="button" variant="outline" className="h-10" disabled={saying !== null} onClick={() => { setNo(true); setAsking(false); }}><X aria-hidden="true" data-icon="inline-start" />No avanza</Button>
           <Button type="button" className="h-10" disabled={saying !== null} aria-busy={saying === "approved"} onClick={() => void say({ decision: "approved" })}>{icon("approved", ThumbsUp)}Sí, avanza</Button></>}
     </SheetActions></div>}
     {over && <SolvedFoot quiet={false} said={error ?? over.said} undo={over.undo ? () => void undo() : undefined} next={next} onNext={onNext} onBack={onBack} />}

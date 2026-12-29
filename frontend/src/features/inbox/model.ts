@@ -15,7 +15,7 @@ export type ItemType = (typeof TYPES)[number];
 
 export const inboxItemSchema = z.object({
   id: z.string().regex(/^[a-z_]+:[0-9a-f-]+(?::[0-9a-f-]+)?$/),
-  kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled", "proposed", "arrived", "interview_how", "interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left", "interview_next", "approval", "approval_waiting", "team_declined", "team_approved"]),
+  kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled", "proposed", "arrived", "interview_how", "interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left", "interview_next", "approval", "approval_waiting", "approval_question", "team_declined", "team_approved"]),
   late: z.boolean(), at: instant,
   vacancy: z.object({ id, title: z.string() }),
   client: z.object({ id, kind: z.enum(["client", "internal_area"]), name: z.string() }).nullable(),
@@ -35,7 +35,7 @@ export const inboxItemSchema = z.object({
   }).nullable().default(null),
   /** What a rule of the vacancy proposes (automations-v1 §5). */
   /** What is asked to somebody of the team (column-questions-v1 §2.4). Who sends them, or who answers, is in `contact_name`. */
-  approval: z.object({ id }).nullable().default(null),
+  approval: z.object({ id, /** Whoever reads asked something about it, and nobody has replied. */ asked: z.boolean().optional() }).nullable().default(null),
   proposal: z.object({ run_id: id, trigger: z.enum(TRIGGERS), next_stage: z.object({ id, name: z.string() }) }).nullable().default(null),
 });
 export type InboxItem = z.infer<typeof inboxItemSchema>;

@@ -31,6 +31,11 @@ describe("what the team says", () => {
   it("is somebody else's while it waits, also late, and until it takes effect", () => {
     for (const one of [asked(), asked({ late: true }), asked({ status: "approved", answered_by_name: "Olga Duarte" })]) expect(turnOf({ ...one, stalled: true }, board, undefined, now)).toBeNull();
   });
+  it("is the recruiter's when a question has no reply", () => {
+    expect(turnOf(asked({ question: true }), board, undefined, now)).toEqual({ kind: "answer", text: "Carlos te preguntó algo", detail: "Espera tu respuesta", action: "Responder" });
+    // Even if stalled, the question comes first
+    expect(turnOf({ ...asked({ question: true }), stalled: true }, board, undefined, now)).toMatchObject({ kind: "answer" });
+  });
   it("is told where a no brought them back, instead of finding them there without a reason", () => {
     const back = { ...item, stalled: true, team_declined: { approval_id: "a", by_name: "Olga Duarte", reason_code: "location_availability", comment: "Vive lejos" } };
     expect(turnOf(back, board, undefined, now)).toEqual({ kind: "declined", text: "Olga dijo que no avanza", detail: "Por ubicación o disponibilidad. «Vive lejos»", action: "Revisar" });
