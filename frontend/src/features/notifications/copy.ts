@@ -230,7 +230,7 @@ function body(group: NotificationGroup, now: Date): Body {
       return { title: `${who} movió a ${firstName}${to ? ` a ${to}` : ""}`, subtitle: vacancy, icon: "move", tone: "info" };
     }
     case "team_answered": {
-      const yes = payload.decision === "approved", to = known(group.stage_name), why = REASONS_OF_A_NO.find(one => one.value === payload.reason_code)?.title;
+      const yes = payload.decision === "approved", to = known(group.stage_name), why = payload.reason_code === "other" ? null : REASONS_OF_A_NO.find(one => one.value === payload.reason_code)?.title;
       const next = payload.outcome === "moved" ? to ? `Pasó a ${to}` : "Cambió de columna" : payload.outcome === "returned" ? to ? `Regresó a ${to}` : "Regresó a otra columna"
         : payload.outcome === "proposed" ? "Te toca moverlo de columna" : payload.outcome === "stayed" && !yes ? "Te toca decidir qué sigue" : null;
       return {
@@ -240,9 +240,10 @@ function body(group: NotificationGroup, now: Date): Body {
       };
     }
     case "approval_asked": {
-      if (many) return { title: `Te piden el visto bueno en ${vacancy}`, subtitle: namesLine(group, false), icon: "approval-ask", tone: "primary" };
       const who = known(group.latest.actor?.name);
-      if (payload.change === "replied") return { title: `${who ?? "Alguien"} respondió tu pregunta sobre ${firstName}`, subtitle: vacancy, icon: "message", tone: "primary" };
+      // The reply is what is new, also when others are waiting too.
+      if (payload.change === "replied") return { title: `${who ?? "Alguien"} respondió tu pregunta sobre ${firstName}`, subtitle: group.sample.length > 1 ? `También te piden otros vistos buenos en ${vacancy}` : vacancy, icon: "message", tone: "primary" };
+      if (many) return { title: `Te piden el visto bueno en ${vacancy}`, subtitle: namesLine(group, false), icon: "approval-ask", tone: "primary" };
       return { title: `${who ? `${who} te pide` : "Te piden"} el visto bueno de ${firstName}`, subtitle: vacancy, icon: "approval-ask", tone: "primary" };
     }
     case "approval_question":
@@ -310,7 +311,7 @@ export function inboxSummary({ loading, unread, attention }: { loading: boolean;
 /** «Ver los N» when the sample is the whole group, «Ver los últimos N» when it is only the newest ones. */
 export function sampleToggleLabel({ count, shown }: { count: number; shown: number }, open: boolean): string {
   if (open) return "Ocultar";
-  return count > shown ? `Ver los últimos ${shown}` : `Ver los ${shown}`;
+  return count > shown && shown === SAMPLE ? `Ver los últimos ${shown}` : `Ver los ${shown}`;
 }
 
 /** Type groups of the «Filtrar» popover (design 07); an empty selection means every type («Todos»). */

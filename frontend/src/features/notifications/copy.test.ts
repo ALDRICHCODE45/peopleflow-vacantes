@@ -344,6 +344,8 @@ describe("bell and summary", () => {
   it("labels the sample toggle", () => {
     expect(sampleToggleLabel({ count: 2, shown: 2 }, false)).toBe("Ver los 2");
     expect(sampleToggleLabel({ count: 5, shown: 3 }, false)).toBe("Ver los últimos 3");
+    // Three notices about two people: they are the two there are.
+    expect(sampleToggleLabel({ count: 3, shown: 2 }, false)).toBe("Ver los 2");
     expect(sampleToggleLabel({ count: 5, shown: 3 }, true)).toBe("Ocultar");
   });
 });
@@ -425,7 +427,7 @@ describe("what the recruiters of a vacancy are told", () => {
 
   it.each([
     [{ decision: "rejected", outcome: "returned", reason_code: "location_availability" }, "Olga Owner dice que Ana López no avanza", "Regresó a Screening en Analista de nómina. Motivo: por ubicación o disponibilidad"],
-    [{ decision: "rejected", outcome: "stayed", reason_code: "other" }, "Olga Owner dice que Ana López no avanza", "Te toca decidir qué sigue en Analista de nómina. Motivo: otro motivo"],
+    [{ decision: "rejected", outcome: "stayed", reason_code: "other" }, "Olga Owner dice que Ana López no avanza", "Te toca decidir qué sigue en Analista de nómina"],
     [{ decision: "rejected", outcome: "left" }, "Olga Owner dice que Ana López no avanza", "Analista de nómina"],
     [{ decision: "approved", outcome: "moved" }, "Olga Owner dio el visto bueno a Ana López", "Pasó a Screening en Analista de nómina"],
     [{ decision: "approved", outcome: "proposed" }, "Olga Owner dio el visto bueno a Ana López", "Te toca moverlo de columna en Analista de nómina"],
@@ -435,6 +437,7 @@ describe("what the recruiters of a vacancy are told", () => {
     expect(said("approval_asked", { change: "asked" })).toEqual(["Olga Owner te pide el visto bueno de Ana López", "Analista de nómina"]);
     expect(said("approval_asked", { change: "asked" }, { latest: { ...system.latest, actor: null, payload: { change: "asked" } } })).toEqual(["Te piden el visto bueno de Ana López", "Analista de nómina"]);
     expect(said("approval_asked", { change: "replied" })).toEqual(["Olga Owner respondió tu pregunta sobre Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "replied" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: "Luis" }] })).toEqual(["Olga Owner respondió tu pregunta sobre Ana López", "También te piden otros vistos buenos en Analista de nómina"]);
     expect(said("approval_asked", { change: "asked" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["Te piden el visto bueno en Analista de nómina", "Ana López y Candidato"]);
   });
 
