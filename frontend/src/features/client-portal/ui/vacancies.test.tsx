@@ -87,7 +87,7 @@ describe("the path of one vacancy", () => {
   });
   it("says when the interview is, or who proposes it, and counts who was not presented", async () => {
     road({ advancing: 3 }, { advancing: [person({ interview_at: "2027-01-07T16:00:00Z" }), person({ name: "Ana Beltrán", submission_id: B })] });
-    expect(screen.getByRole("link", { name: /Mariana/ })).toHaveTextContent(`Jueves 7 de enero, ${clock("2027-01-07T16:00:00Z", Intl.DateTimeFormat().resolvedOptions().timeZone)}`, { normalizeWhitespace: false });
+    expect(screen.getByRole("link", { name: /Mariana/ })).toHaveTextContent(`Jueves 7 de enero, ${clock("2027-01-07T16:00:00Z", Intl.DateTimeFormat().resolvedOptions().timeZone).replace(/\s/g, " ")}`);
     expect(screen.getByRole("link", { name: /Ana/ })).toHaveTextContent("Daniela te propone la fecha");
     expect(screen.getByText("Y 1 más que todavía no te presentamos.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Contratado/ }));
