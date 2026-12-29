@@ -42,6 +42,17 @@ it("shows what is off, what does not apply and the client's yes without what mak
   expect(row(4).getAllByRole("button")).toHaveLength(2);
 });
 
+it("says what follows the client's no, and turns it off in this vacancy", async () => {
+  const back = (over: Partial<VacancyAutomation> = {}) => rule({ stage_id: "s7", stage_name: "Visto bueno", next_name: "Screening", kind: "return", when: "client_rejected", mode: null, ...over });
+  await show([back(), back({ stage_id: "s8", applies: false, next_name: null })]);
+  expect([words(0), words(1)]).toEqual(["Tu cliente dice que noDe «Visto bueno» regresa a «Screening»", "Tu cliente dice que noEn «Visto bueno» no aplica: ya no está antes la columna a la que regresaba"]);
+  expect([row(0), row(1)].map(one => [one.queryAllByRole("switch").length, one.queryAllByRole("button").length])).toEqual([[1, 0], [0, 0]]);
+  adjust.mockResolvedValueOnce(settings([back({ enabled: false })], 2));
+  await userEvent.click(row(0).getByRole("switch"));
+  expect(adjust).toHaveBeenLastCalledWith(id, "s7", "return", { version: 1, enabled: false });
+  expect(words(0)).toBe("Tu cliente dice que noSe queda en «Visto bueno» y te pregunta");
+});
+
 it("saves each change by itself and says it", async () => {
   await show([rule(), test()]);
   adjust.mockResolvedValueOnce(settings([rule({ enabled: false }), test()], 2));

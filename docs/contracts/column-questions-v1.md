@@ -34,5 +34,5 @@ Each column answers what it needs of four questions: what happens here, what is 
 - Audit `SubmissionReturned` and `SubmissionReturnUndone`, by ids only.
 - In the inbox, a rejection that went back is in «Hecho» with the result `returned` and the column where they are now. The notice to the recruiter does not change: it already says what the client answered.
 - In the history of the candidate each move by the client's answer says which one: `client_answer` `approved` or `rejected`, also after it was undone. It is absent in every other entry.
-- The board and the candidate's answer say `seen_by_client` (N7).
+- The board and the candidate's answer say `seen_by_client` (N7). The answer to a move says it only when it is true.
 - Undoing it asks nothing in the inbox: whoever undid it already knows.

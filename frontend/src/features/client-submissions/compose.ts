@@ -198,9 +198,13 @@ export function latestByCandidate(items: readonly Submission[]): Map<string, Sub
 /** An advance can be taken back while the candidate is still where it left them; the server has the last word. */
 export const canUndo = (submission: Submission, item: Participation) => submission.outcome?.moved === true && item.discard === null && item.stage_id === submission.outcome.to_stage_id;
 
-/** What the client's approval did, in one line. Null while its ten minutes run, and for a rejection, which moves nobody. */
+/** What the client's answer did, in one line. Null while its ten minutes run, and for a rejection that moved nobody. */
 export function outcomeText(submission: Submission, stageName: (id: string) => string, item?: Participation): string | null {
   const outcome = submission.outcome;
+  if (outcome && submission.status === "rejected") {
+    const to = `«${stageName(outcome.to_stage_id ?? "")}»`;
+    return outcome.moved ? `Regresó solo a ${to}` : outcome.reason === "undone" ? `Lo dejaste en ${to}` : null;
+  }
   if (!outcome || submission.status !== "approved") return null;
   if (outcome.moved) return `Avanzó solo a «${stageName(outcome.to_stage_id ?? "")}»`;
   switch (outcome.reason) {

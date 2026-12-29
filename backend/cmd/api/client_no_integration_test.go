@@ -112,6 +112,16 @@ func TestClientNo_GoesBackAfterTheWindow(t *testing.T) {
 	if n := w.tick(t); n != 0 {
 		t.Errorf("%d carried out twice", n)
 	}
+	// Moving by hand says it at once: before where they waited, it is a fact; from there on, it is not.
+	for _, stage := range []int{1, 2, 0} {
+		want := stage == 0
+		read := draftFlowObject(t, w.recruiter(t, "GET", "/participations/"+pid, "", nil).body)
+		r := w.recruiter(t, "POST", "/participations/"+pid+"/moves", `{"to_stage_id":"`+w.stages[stage].ID+`"}`, map[string]string{"If-Match": read["etag"].(string)})
+		// The answer to a write says it only when it is so.
+		if said, _ := draftFlowObject(t, r.body)["seen_by_client"].(bool); r.status != 200 || said != want || w.seen(t, pid) != want {
+			t.Fatalf("move to %d: %d %s", stage, r.status, r.body)
+		}
+	}
 	// Whoever is sent again waits for another answer, and is not marked meanwhile.
 	w.exec(t, `INSERT INTO client_submissions SELECT (jsonb_populate_record(cs,jsonb_build_object('id',gen_random_uuid(),'status','sent','outcome',NULL,'effective_at',NULL,'decided_at',NULL,'decided_by_contact',NULL,'decision_reason_code',NULL,'decision_comment',NULL,'notified_at',NULL,'created_at',clock_timestamp(),'batch_id',$2::text))).* FROM client_submissions cs WHERE cs.id=$1`, ids[0], w.anotherBatch(t))
 	if w.seen(t, pid) {

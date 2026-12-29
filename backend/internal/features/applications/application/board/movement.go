@@ -144,7 +144,7 @@ type Item struct {
 	// recruiter-inbox-v1 C9: the rule of the metrics, in the board and the detail; the answer to a write has neither.
 	BusinessDaysInStage int  `json:"business_days_in_stage"`
 	Stalled             bool `json:"stalled"`
-	// column-questions-v1 N7, in the same two.
+	// column-questions-v1 N7. The answer to a write says it only when it is so.
 	SeenByClient bool `json:"seen_by_client"`
 }
 

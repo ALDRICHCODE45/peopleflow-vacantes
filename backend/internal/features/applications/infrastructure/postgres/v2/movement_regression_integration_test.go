@@ -96,7 +96,7 @@ func movementItemKeys(t *testing.T, obj map[string]any, extra ...string) {
 		}
 	}
 	if !mutation {
-		keys = append(keys, "profile", "screening_answers", "expected_salary", "business_days_in_stage", "stalled")
+		keys = append(keys, "profile", "screening_answers", "expected_salary", "business_days_in_stage", "stalled", "seen_by_client")
 	}
 	movementKeys(t, obj, append(keys, extra...)...)
 	movementKeys(t, obj["candidate"], "id", "full_name", "kind")

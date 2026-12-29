@@ -69,11 +69,13 @@ func (m Moved) MarshalJSON() ([]byte, error) {
 		Discard         *Discard  `json:"discard"`
 		// S1: the source participation of a carried row, null otherwise; always present.
 		CarriedFromParticipationID *uuid.UUID `json:"carried_from_participation_id"`
-		Coverage                   Coverage   `json:"coverage"`
-		Delivery                   Delivery   `json:"delivery"`
+		// column-questions-v1 N7: whoever is moved back is marked at once. Absent when it is not so.
+		SeenByClient bool     `json:"seen_by_client,omitempty"`
+		Coverage     Coverage `json:"coverage"`
+		Delivery     Delivery `json:"delivery"`
 		// Only on a Placement departure (replacement-processes-v1 D7).
 		Lifecycle json.RawMessage `json:"lifecycle,omitempty"`
-	}{CorrectedFields: fields, SubstateID: m.SubstateID, ID: m.ID, StageID: m.StageID, Version: m.Version, ETag: m.ETag, Candidate: m.Candidate, AddedBy: m.AddedBy, AppliedAt: m.AppliedAt, Source: m.Source, CV: m.CV, MovedAt: m.MovedAt, Discard: m.Item.Discard, CarriedFromParticipationID: m.CarriedFromParticipationID, Coverage: m.Coverage, Delivery: m.Delivery, Lifecycle: m.Lifecycle})
+	}{CorrectedFields: fields, SeenByClient: m.SeenByClient, SubstateID: m.SubstateID, ID: m.ID, StageID: m.StageID, Version: m.Version, ETag: m.ETag, Candidate: m.Candidate, AddedBy: m.AddedBy, AppliedAt: m.AppliedAt, Source: m.Source, CV: m.CV, MovedAt: m.MovedAt, Discard: m.Item.Discard, CarriedFromParticipationID: m.CarriedFromParticipationID, Coverage: m.Coverage, Delivery: m.Delivery, Lifecycle: m.Lifecycle})
 }
 
 func ChoiceFilters(form intake.Screening) []ScreeningFilter {

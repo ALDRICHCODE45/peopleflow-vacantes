@@ -22,7 +22,7 @@ changes how a process works needs a proposal with drawings and his yes before an
 - [x] T2 | S2 | the questions as cards, and several good answers in the template, the vacancy, the checklist and the rule
 - [x] T3 | S8 | analysis of Trust People against this system
 - [x] T4 | S3-S7, S9, S10 | opinion in plain words, then a proposal with drawings: `design/configurable-processes/` (seven), waiting for his yes
-- [ ] T5 | S5 | when the client says no: go back to a column or ask, with the label «Ya lo vio el cliente»
+- [ ] T5 | S5 | when the client says no: go back to a column or ask, with the label «Ya lo vio el cliente» | built and walked in the lab, waiting for him to see it before it is published
 - [ ] T6 | S4 | the approval of somebody of the team («el encargado»)
 - [ ] T7 | S3 | an interview in any column, with the recruiter, the client or both
 - [ ] T8 | S6, S7 | steps in any column, and about 12 own columns (a number of the company, so that a plan may change it)
@@ -38,3 +38,4 @@ changes how a process works needs a proposal with drawings and his yes before an
 - L6 (parent, 2026-12-28) He is mostly right, and the proposal changes: Hunting, Follow Up, Pre-placement and Placement can be READ from where the candidates are, so nobody has to move the vacancy. What is only of the vacancy, because it happens before there is anybody: a lock to start («Antes de empezar»: documents and who gives the go-ahead), and pausing or closing with a reason. Drawings: the four questions, and that lock, without stages of the vacancy.
 - L7 (user, 2026-12-28) To «Antes de empezar» instead of stages of the vacancy, and pausing or closing with a reason: «Si, claro, me cierra completamente.» Next: the drawings, before building anything.
 - L8 (user, 2026-12-28) To the drawings: «1. me gusta.» To who «el encargado» is (chosen in each vacancy, with a usual one suggested, and the owner answers when they are not there): «2. Si, estoy de acuerdo.» To the order (first the client's no, the approval of the team and the interview of the recruiter; then the locks and «Antes de empezar»): «3. Estoy de acuerdo.» The agreements of the portal are paused on `feat/portal-agreements` (local commit, draft without tests).
+- L9 (parent, 2026-12-28) T5: in the panel of the client, «Si dice que sí» and «Si dice que no» go together, and the map draws the way back. «Se queda en un paso» of the drawing waits for T8, because steps exist only in «En proceso». The label is always shown and has no switch: it is a fact. Undoing asks nothing in the inbox. A vacancy that already exists cannot be given a way back: rules are born in the template, as before.

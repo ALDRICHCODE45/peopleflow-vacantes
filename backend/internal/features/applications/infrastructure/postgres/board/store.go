@@ -444,6 +444,9 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 	if err != nil {
 		return app.Moved{}, err
 	}
+	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
+		return app.Moved{}, err
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return app.Moved{}, err
 	}

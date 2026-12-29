@@ -45,8 +45,8 @@ const settingsSchema = z.object({
   interview: interviewSettingsSchema,
 });
 
-const automationKindSchema = z.enum(["advance", "notice"]);
-const automationWhenSchema = z.enum(["answers_wanted", "checklist_done", "test_finished", "interview_done", "client_approved"]);
+const automationKindSchema = z.enum(["advance", "notice", "return"]);
+const automationWhenSchema = z.enum(["answers_wanted", "checklist_done", "test_finished", "interview_done", "client_approved", "client_rejected"]);
 const automationModeSchema = z.enum(["auto", "propose"]);
 const automationToSchema = z.enum(["responsible", "team"]);
 

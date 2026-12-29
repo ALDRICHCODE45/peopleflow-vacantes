@@ -54,6 +54,8 @@ The answer also has `version`, of the settings. A notice has `to` and `text` ins
 
 The client's yes is one more, with `when: client_approved`. For it, off and `propose` are the same (A9): it comes back as `propose`, always enabled.
 
+Their no is another kind, `return` (`column-questions-v1.md` §1): it goes back instead of on, and it is only turned on and off.
+
 `PUT /job-drafts/{id}/automations/{stage_id}/{advance|notice}` — `{ version, enabled, mode? }`, and it answers as the `GET`. Whoever may configure the vacancy, also when it is published; not when it is finished. Another version: 409 `process_settings_changed` with the current ones in `data.current`. One that the vacancy does not have: 404. It counts for what happens from then on, and leaves `VacancyAutomationAdjusted` in the audit.
 
 ## 4. What it did
