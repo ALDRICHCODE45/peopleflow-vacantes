@@ -68,6 +68,8 @@ describe("the map", () => {
       // Under the line of a name, and over the pieces.
       for (const { words: [, y] } of [long, short]) { expect(y).toBeGreaterThanOrEqual(g.base + g.tile / 2 + 26); expect(y).toBeLessThan(g.below - 25); }
       expect(long.words[1]).toBeGreaterThan(short.words[1]);
+      // Nor do the points of the arrows touch a name of one line.
+      for (const { tip } of [long, short]) expect(Number(tip.split(/[ l]/)[1]) - 6).toBeGreaterThanOrEqual(g.base + g.tile / 2 + 24);
       expect([long.words[0], short.words[0]]).toEqual([(xOf(g, 2) + xOf(g, 3)) / 2, (xOf(g, 3) + xOf(g, 4)) / 2]);
       // Two that end in the same place are one line.
       const [one, other] = waysBack(g, [{ from: 3, to: 1 }, { from: 4, to: 1 }]);

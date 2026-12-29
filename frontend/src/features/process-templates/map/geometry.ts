@@ -13,7 +13,7 @@ export const NARROW = 900;
 export function measure(width: number, height: number, count: number): Geometry {
   const pitchOf = (tile: number) => Math.min(176, (width - LEFT - RIGHT - tile) / (count - 1)), free = height - DOCK;
   const small = height < 770 || pitchOf(84) < 136, tile = small ? 68 : 84, pitch = pitchOf(tile), off = small ? 124 : 158;
-  const base = Math.round(small ? Math.max(318, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
+  const base = Math.round(small ? Math.max(306, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
   return { width, height, small, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off, below: Math.min(base + off + 4, height - DOCK - 48), card: small ? 76 : 128 };
 }
 
@@ -31,6 +31,8 @@ export function hung(g: Geometry, texts: readonly string[]): { size: number; wor
   return { size: Math.round(Math.max(24, Math.min(50, room - 5))), words: texts.length < 2 || ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
 }
 
+/** On a low screen the second line of a name has only the room of the ways back: they go behind it. */
+export const tight = (g: Geometry) => g.below - g.base - g.tile / 2 < 82;
 /** One way back when the client says no. Its words go in the gap before the column that it leaves, where nothing hangs. */
 export interface WayBack { path: string; tip: string; words: [number, number]; /** Whether «Dice que no» fits without covering the line. */ said: boolean }
 /**
@@ -38,7 +40,7 @@ export interface WayBack { path: string; tip: string; words: [number, number]; /
  * different columns go one under the other, the short one closer to the path.
  */
 export function waysBack(g: Geometry, ways: readonly { from: number; to: number }[]): WayBack[] {
-  const half = g.tile / 2, low = Math.min(g.base + half + (g.small ? 56 : 66), g.below - 34), step = g.small ? 8 : 20;
+  const half = g.tile / 2, low = Math.min(g.base + half + (g.small ? 56 : 66), g.below - 34), step = g.small ? 6 : 20;
   const lanes = ways.map(way => ways.filter(other => other !== way && other.to !== way.to && other.to < way.from && way.to < other.from && other.from - other.to > way.from - way.to).length);
   const deepest = Math.max(0, ...lanes);
   return ways.map(({ from, to }, index) => {
