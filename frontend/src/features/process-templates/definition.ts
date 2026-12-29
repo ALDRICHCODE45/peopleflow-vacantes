@@ -22,6 +22,8 @@ const columnSchema = z.object({
   key: keySchema, name: z.string(), purpose: z.enum(PURPOSES).nullable(),
   checklist: z.boolean(), psychometric: z.boolean(), max_days: z.number().int().nullable(),
   advance: advanceSchema.optional(), notice: noticeSchema.optional(),
+  /** Where somebody goes back to when the client says no (column-questions-v1 §1). Absent: they stay, and it asks. */
+  on_no: z.object({ to: keySchema }).optional(),
 });
 export type Column = z.infer<typeof columnSchema>;
 

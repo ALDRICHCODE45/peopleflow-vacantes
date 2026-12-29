@@ -59,13 +59,25 @@ export function setRule(definition: Definition, key: ColumnKey, next: Partial<Ru
 const DEFAULT_NOTICE: Notice = { to: "responsible", text: "Revisa su perfil" };
 export const setNotice = (definition: Definition, key: ColumnKey, next: Partial<Notice> = {}): Definition => change(definition, key, column => ({ ...column, notice: { ...DEFAULT_NOTICE, ...column.notice, ...next } }));
 
+/** Where somebody may go back to when the client says no: any column before that one, and only from where the client answers. */
+export const backsOf = (definition: Definition, column: Column): Column[] => column.purpose === "client_approval" ? definition.columns.slice(0, at(definition, column.key)) : [];
+/** Where they go back to while it applies: the column may have been taken away, or be after now. */
+export const backOf = (definition: Definition, column: Column): Column | null => backsOf(definition, column).find(({ key }) => key === column.on_no?.to) ?? null;
+/** The usual place to look for somebody else again, or the one right before. */
+const usualBack = (definition: Definition, column: Column) => { const backs = backsOf(definition, column); return backs.find(({ key }) => key === "screening") ?? backs.at(-1); };
+export function setBack(definition: Definition, key: ColumnKey, to?: ColumnKey): Definition {
+  const column = definition.columns[at(definition, key)], goal = column && (backsOf(definition, column).find(one => one.key === to) ?? usualBack(definition, column));
+  return goal ? change(definition, key, one => ({ ...one, on_no: { to: goal.key } })) : definition;
+}
+
 /** Without the key at all: a template without rules is the one it always was. */
-export const drop = (definition: Definition, what: "advance" | "notice", key: ColumnKey): Definition => change(definition, key, column => { const rest = { ...column }; delete rest[what]; return rest; });
+export const drop = (definition: Definition, what: "advance" | "notice" | "on_no", key: ColumnKey): Definition => change(definition, key, column => { const rest = { ...column }; delete rest[what]; return rest; });
 
 /** What is saved: only what applies. */
 export function tidyRules(definition: Definition): Definition {
   return definition.columns.reduce((out, column) => {
-    const rested = sleeps(definition, column) || column.purpose === "client_approval" && column.advance ? drop(out, "advance", column.key) : out;
+    const awake = column.on_no && !backOf(definition, column) ? drop(out, "on_no", column.key) : out;
+    const rested = sleeps(definition, column) || column.purpose === "client_approval" && column.advance ? drop(awake, "advance", column.key) : awake;
     return column.notice ? column.key === "new" ? drop(rested, "notice", column.key) : setNotice(rested, column.key, { text: column.notice.text.trim() }) : rested;
   }, definition);
 }

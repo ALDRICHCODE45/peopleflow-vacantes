@@ -1,13 +1,13 @@
 import { Fragment, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { Building2, CalendarDays, Globe, Plus, UserRound, Zap } from "lucide-react";
+import { Building2, CalendarDays, Globe, Plus, Undo2, UserRound, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { beforeHiring, ruleOf, WHENS, type Rule } from "../automations";
+import { backOf, beforeHiring, ruleOf, WHENS, type Rule } from "../automations";
 import type { Column, ColumnKey, Definition } from "../definition";
-import { fits, goesBetween, goesOnLine, hanging, loose, ownLeft, withClient, type Piece, type Tool } from "../edit";
+import { fits, goesBetween, goesOnLine, hanging, indexOf, loose, ownLeft, withClient, type Piece, type Tool } from "../edit";
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { Selection } from "../selection";
 import { days, duration, MODE_NAMES, type Step } from "../walk";
-import { camera, CARD_TOP, curve, hung, looseSide, measure, spread, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
+import { camera, CARD_TOP, curve, hung, looseSide, measure, spread, waysBack, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
 import css from "./map.module.css";
 import { messageOf, pieceText } from "./words";
 
@@ -37,6 +37,9 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
   };
   /** While a column looks for its place, the line is only a place. */
   const ruleAt = (index: number) => tool && goesBetween(tool) ? null : ruleOf(definition, columns[index - 1]);
+  /** With a column in the hand the ways back wait: they are drawn from where it is left. */
+  const returning = drag && "column" in drag ? [] : columns.flatMap((column, from) => { const goal = backOf(definition, column); return goal ? [{ column, goal, from, to: indexOf(definition, goal.key) }] : []; });
+  const lanes = waysBack(g, returning), backs = returning.map((way, index) => ({ ...way, ...lanes[index] }));
   const lineOn = (index: number) => step ? now === index : selection?.piece === "advance" && selection.column === columns[index - 1].key;
   const aimedAt = (index: number) => placing ? goesBetween(placing) || placing === "advance" && fits(definition, placing, columns[index - 1]) : drag !== null && "gap" in drag && drag.gap === index && (drag.tool !== "advance" || fits(definition, drag.tool, columns[index - 1]));
 
@@ -57,6 +60,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
             {hang(below, g.below, cy + half + (g.small ? 42 : 48), g.below - 29)}
           </Fragment>;
         })}
+        {backs.map(({ column, path, tip }) => <Fragment key={column.key}><path {...line(path)} className={cn(css.back, css.moving)} /><path {...line(tip)} className={css.back} /></Fragment>)}
         {zone.map(({ approval }) => {
           if (approval === null) return null;
           const cx = x(approval), cy = y(approval), under = CARD_TOP + g.card;
@@ -104,6 +108,8 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
           {here && <ClientCard g={g} definition={definition} width={here.card} at={[here.middle, CARD_TOP + g.card / 2]} column={column.key} on={step?.client === true || selection?.piece === "client" || selection?.piece === "portal"} answering={step?.client === true} onOpen={onOpen} />}
         </Fragment>;
       })}
+      {backs.map(({ column, goal, said, words: [mx, my] }) => <button key={column.key} type="button" data-open={`no:${column.key}`} aria-label={`Si tu cliente dice que no, regresa a ${goal.name}`} onClick={() => onOpen({ piece: ruleOf(definition, column) ? "advance" : "client", column: column.key })}
+        className={cn(css.at, ROUND, "z-4 flex cursor-pointer items-center gap-1 rounded-full bg-background px-2 py-0.5 text-[11.5px] leading-tight font-semibold whitespace-nowrap text-status-review ring-1 ring-status-review/35 after:absolute after:-inset-2 hover:ring-status-review")} style={at(mx, my)}><Undo2 aria-hidden="true" className="size-3" />{said && "Dice que no"}</button>)}
       {step && <span aria-hidden="true" className={cn(css.at, css.walker, "pointer-events-none z-8 grid size-9.5 place-items-center rounded-full bg-foreground text-[13px] font-bold text-background ring-3 ring-background")} style={at(x(now) - half + 3, y(now) - half + 3)}>RÍ</span>}
     </div>
   </div>;

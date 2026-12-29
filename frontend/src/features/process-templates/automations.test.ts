@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beforeHiring, drop, ruleOf, setNotice, setRule, sleeps, tidyRules, whensOf } from "./automations";
+import { backOf, backsOf, beforeHiring, drop, ruleOf, setBack, setNotice, setRule, sleeps, tidyRules, whensOf } from "./automations";
 import type { ColumnKey, Definition } from "./definition";
 import { columnOf, fits, give, moveColumn, problemsOf, takeAway, tidy } from "./edit";
 import { whatText } from "./list/texts";
@@ -54,6 +54,30 @@ describe("when somebody leaves a column alone", () => {
 
   it("leaves a template without rules as it always was", () => {
     for (const ready of [direct, approval]) expect(JSON.stringify(tidyRules(ready))).toBe(JSON.stringify(ready));
+  });
+});
+
+describe("when the client says no", () => {
+  const goal = (definition: Definition) => backOf(definition, of(definition, "own_2"))?.key;
+  it("asks until a column is chosen, and only an earlier one can be", () => {
+    expect([goal(approval), backsOf(approval, of(approval, "own_2")).map(({ key }) => key)]).toEqual([undefined, approval.columns.slice(0, approval.columns.findIndex(({ key }) => key === "own_2")).map(({ key }) => key)]);
+    const on = setBack(approval, "own_2");
+    expect(of(on, "own_2").on_no).toEqual({ to: "screening" });
+    expect(goal(setBack(on, "own_2", "new"))).toBe("new");
+    expect(goal(setBack(on, "own_2", "placement"))).toBe("screening");
+    expect(drop(on, "on_no", "own_2")).toEqual(approval);
+    expect(setBack(approval, "screening", "new")).toBe(approval);
+  });
+
+  it("rests while its column is after, and is saved only when it works", () => {
+    const on = setBack(approval, "own_2", "screening_ok"), first = moveColumn(on, "own_2", 1);
+    expect([goal(first), "on_no" in of(tidy(first), "own_2"), tidy(on)]).toEqual([undefined, false, on]);
+    expect(goal(moveColumn(first, "own_2", 4))).toBe("screening_ok");
+  });
+
+  it("is told in the walk", () => {
+    expect(JSON.stringify(walk(setBack(approval, "own_2")))).toContain("Si dice que no, regresa a «Screening»");
+    expect(JSON.stringify(walk(approval))).not.toContain("Si dice que no");
   });
 });
 

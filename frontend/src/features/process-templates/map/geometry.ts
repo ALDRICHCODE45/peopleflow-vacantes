@@ -31,6 +31,22 @@ export function hung(g: Geometry, texts: readonly string[]): { size: number; wor
   return { size: Math.round(Math.max(24, Math.min(50, room - 5))), words: texts.length < 2 || ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
 }
 
+/** One way back when the client says no. Its words go in the gap before the column that it leaves, where nothing hangs. */
+export interface WayBack { path: string; tip: string; words: [number, number]; /** Whether «Dice que no» fits without covering the line. */ said: boolean }
+/**
+ * The ways back go under the names and over what hangs, so that they cross nothing that is read. Two that share a stretch and end in
+ * different columns go one under the other, the short one closer to the path.
+ */
+export function waysBack(g: Geometry, ways: readonly { from: number; to: number }[]): WayBack[] {
+  const half = g.tile / 2, low = Math.min(g.base + half + (g.small ? 56 : 66), g.below - 34), step = g.small ? 8 : 20;
+  const lanes = ways.map(way => ways.filter(other => other !== way && other.to !== way.to && other.to < way.from && way.to < other.from && other.from - other.to > way.from - way.to).length);
+  const deepest = Math.max(0, ...lanes);
+  return ways.map(({ from, to }, index) => {
+    const y = low + (deepest / 2 - lanes[index]) * step, top = low - deepest / 2 * step - 14, x1 = xOf(g, from) - 10, x2 = xOf(g, to) + 10;
+    return { path: `M${x1} ${top}V${y - 12}Q${x1} ${y} ${x1 - 12} ${y}H${x2 + 12}Q${x2} ${y} ${x2} ${y - 12}V${top + 2}`, tip: `M${x2 - 5} ${top + 6}l5 -6l5 6`, words: [xOf(g, from) - g.pitch / 2, y], said: x1 - x2 > 130 };
+  });
+}
+
 /** Which place of the path is under the pointer: a column, or the gap before one. */
 export const columnAt = (g: Geometry, x: number) => Math.round((x - g.first) / g.pitch);
 export const gapAt = (g: Geometry, x: number, count: number) => Math.max(1, Math.min(count - 1, Math.floor((x - g.first) / g.pitch) + 1));
@@ -40,7 +56,7 @@ export const ZONE_TOP = 14, CARD_TOP = 46;
 
 /**
  * The columns where the client takes part, together when they follow each other. The card of the client has the width that its
- * words ask for, and not the one of its columns: over a single one it goes out by both sides.
+ * words ask for: over a single column it goes out by both sides, and over several it stays inside.
  */
 export function zones(g: Geometry, columns: Column[]): Zone[] {
   const groups: [number, number][] = [];
@@ -50,7 +66,7 @@ export function zones(g: Geometry, columns: Column[]): Zone[] {
   });
   return groups.map(([from, to]) => {
     const left = xOf(g, from) - g.pitch / 2 + 6, width = g.pitch * (to - from + 1) - 12, approval = columns.findIndex((column, index) => index >= from && index <= to && column.purpose === "client_approval");
-    const card = g.small ? 220 : 288, edge = card / 2 + 14;
+    const wide = g.small ? 220 : 288, card = to > from ? Math.min(wide, width - 20) : wide, edge = card / 2 + 14;
     return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card, middle: Math.max(edge, Math.min(g.width - edge, left + width / 2)) };
   });
 }

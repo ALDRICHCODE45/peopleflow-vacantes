@@ -179,7 +179,7 @@ describe("the panel", () => {
     await userEvent.click(button(/^Lo que recibe tu cliente/));
     expect(within(panel()).getByRole("heading", { name: "Lo que pasa con tu cliente" })).toBeInTheDocument();
     await userEvent.click(button("De Visto bueno del cliente a Entrevista con el cliente. Tu cliente dice que sí: pasa solo"));
-    expect(within(panel()).getByRole("heading", { name: "Avanza solo" })).toHaveFocus();
+    expect(within(panel()).getByRole("heading", { name: "Lo que diga tu cliente" })).toHaveFocus();
     // The client's yes is in every send: it is not taken away, only asked.
     expect(within(panel()).queryByRole("button", { name: /^Quitar/ })).toBeNull();
     await userEvent.click(within(panel()).getByRole("radio", { name: /^Te lo propone/ }));
@@ -188,6 +188,36 @@ describe("the panel", () => {
     show({ definition: direct });
     await userEvent.click(within(screen.getByRole("group", { name: "En todas tus vacantes" })).getByRole("button", { name: /^Entrevistas/ }));
     expect(within(panel()).getByRole("heading", { name: "Cómo son las entrevistas" })).toBeInTheDocument();
+  });
+});
+
+describe("when the client says no", () => {
+  it("is chosen beside their yes, drawn on the map, opened from there, and saved", async () => {
+    const onSave = show(), user = userEvent.setup();
+    await user.click(button("De Visto bueno del cliente a Entrevista con el cliente. Tu cliente dice que sí: pasa solo"));
+    expect(within(panel()).getByRole("radio", { name: /^Se queda y te pregunta/ })).toBeChecked();
+    await user.click(within(panel()).getByRole("radio", { name: /^Regresa a otra columna/ }));
+    await user.click(within(within(panel()).getByRole("group", { name: "A cuál regresa" })).getByRole("button", { name: "Nuevos" }));
+    await user.keyboard("{Escape}");
+    await user.click(button("Si tu cliente dice que no, regresa a Nuevos"));
+    expect(within(panel()).getByRole("heading", { name: "Lo que diga tu cliente" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(button("Guardar"));
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(JSON.stringify(onSave.mock.lastCall)).toContain('"on_no":{"to":"new"}');
+  });
+
+  it("asks again when it is turned off, and a reader only reads it", async () => {
+    const back = { ...approval, columns: approval.columns.map(column => column.purpose === "client_approval" ? { ...column, on_no: { to: "screening" as const } } : column) };
+    show({ definition: back });
+    await userEvent.click(button("Si tu cliente dice que no, regresa a Screening"));
+    await userEvent.click(within(panel()).getByRole("radio", { name: /^Se queda y te pregunta/ }));
+    expect(screen.queryByRole("button", { name: /^Si tu cliente dice que no/ })).toBeNull();
+    cleanup();
+    show({ definition: back, readOnly: true });
+    await userEvent.click(button("Si tu cliente dice que no, regresa a Screening"));
+    expect(within(panel()).getByText("Regresa a «Screening»")).toBeInTheDocument();
+    expect(within(panel()).queryByRole("radio")).toBeNull();
   });
 });
 

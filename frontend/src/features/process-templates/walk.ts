@@ -1,4 +1,4 @@
-import { beforeHiring, ruleOf, WHENS } from "./automations";
+import { backOf, beforeHiring, ruleOf, WHENS } from "./automations";
 import type { Column, Definition } from "./definition";
 import type { Portal } from "./model";
 
@@ -46,11 +46,11 @@ export function walk(definition: Definition): Step[] {
 }
 
 function stepsOf(definition: Definition, column: Column, index: number, at: { column: number }, rest: string): Step[] {
-  const { client, interview, questions, substates, columns } = definition;
+  const { client, interview, questions, substates, columns } = definition, back = backOf(definition, column);
   if (column.key === "new") return [{ ...at, title: `${WHO} se postula`, detail: sentences([questions.length > 0 && `Contesta ${many(questions.length, "pregunta", "preguntas")}`, rest]) || "Entra a tu tablero" }];
   if (column.key === "placement") return [{ ...at, title: "¡Contratada!", detail: "La plaza queda cubierta" }];
   if (column.purpose === "client_approval") return [
-    { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, rest]) },
+    { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, back && `Si dice que no, regresa a «${back.name}»`, rest]) },
     { ...at, client: true, title: "Tu cliente dice que le interesa", detail: beforeHiring(definition, column.key) ? "Te avisa, y tú confirmas la contratación" : client.auto_advance ? `${WHO} avanza sola a «${columns[index + 1].name}». Lo puedes deshacer` : `Te propone en tu bandeja pasarla a «${columns[index + 1].name}»` },
   ];
   if (column.purpose === "client_interview") return [{ ...at, title: "Agendas su entrevista", detail: sentences([`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}. PeopleFlow invita a todos y les recuerda`, rest]) }];

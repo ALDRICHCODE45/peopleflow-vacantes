@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Definition } from "../definition";
 import { hanging } from "../edit";
 import { approval, direct } from "../testing";
-import { camera, columnAt, gapAt, hung, looseSide, measure, spread, xOf, yOf, zones } from "./geometry";
+import { camera, columnAt, gapAt, hung, looseSide, measure, spread, waysBack, xOf, yOf, zones } from "./geometry";
 
 /** The room of the map beside the menu: a big screen, a laptop, a small one, and the least it takes. */
 const ROOMS = [[1880, 900], [1140, 760], [980, 580], [901, 560]] as const;
@@ -60,6 +60,21 @@ describe("the map", () => {
   it("puts what is for every vacancy where the client's zone is not", () => {
     const g = measure(1140, 760, 6), interview = approval.columns[5], at = (index: number) => ({ ...direct, columns: direct.columns.toSpliced(index, 0, interview) });
     expect([looseSide(g, direct), looseSide(g, at(1)), looseSide(g, at(4))]).toEqual(["right", "right", "left"]);
+  });
+
+  it("draws the ways back between the names and what hangs, each with its words in its own gap", () => {
+    for (const [width, height] of ROOMS) {
+      const g = measure(width, height, 7), [long, short] = waysBack(g, [{ from: 3, to: 0 }, { from: 4, to: 2 }]);
+      // Under the line of a name, and over the pieces.
+      for (const { words: [, y] } of [long, short]) { expect(y).toBeGreaterThanOrEqual(g.base + g.tile / 2 + 26); expect(y).toBeLessThan(g.below - 25); }
+      expect(long.words[1]).toBeGreaterThan(short.words[1]);
+      expect([long.words[0], short.words[0]]).toEqual([(xOf(g, 2) + xOf(g, 3)) / 2, (xOf(g, 3) + xOf(g, 4)) / 2]);
+      // Two that end in the same place are one line.
+      const [one, other] = waysBack(g, [{ from: 3, to: 1 }, { from: 4, to: 1 }]);
+      expect(one.words[1]).toBe(other.words[1]);
+    }
+    const close = measure(980, 580, 8);
+    expect(waysBack(close, [{ from: 3, to: 2 }, { from: 3, to: 0 }]).map(({ said }) => said)).toEqual([false, true]);
   });
 
   it("knows what is under the pointer", () => {
