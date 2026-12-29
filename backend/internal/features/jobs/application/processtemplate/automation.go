@@ -18,13 +18,16 @@ const (
 	WhenInterviewDone  = "interview_done"
 	WhenClientApproved = "client_approved"
 	WhenClientRejected = "client_rejected"
+	WhenTeamApproved   = "team_approved"
+	WhenTeamRejected   = "team_rejected"
 
 	ModeAuto    = "auto"
 	ModePropose = "propose"
 
-	KindAdvance = "advance"
-	KindNotice  = "notice"
-	KindReturn  = "return"
+	KindAdvance  = "advance"
+	KindNotice   = "notice"
+	KindReturn   = "return"
+	KindApproval = "approval"
 
 	maxNotice = 120
 )
@@ -82,6 +85,13 @@ func (v *validator) applicable(columns []Column, questions json.RawMessage) {
 	for i, c := range columns {
 		if c.Advance != nil && c.Advance.When != "" && !applies(columns, i, c.Advance.When, wanted) {
 			v.add(fmt.Sprintf("columns[%d].advance", i), "not_applicable")
+		}
+		// What moves whoever waits for an approval is its answer: another rule would go before it.
+		if c.Approval != nil && c.Advance != nil {
+			v.add(fmt.Sprintf("columns[%d].advance", i), "not_applicable")
+		}
+		if c.Approval != nil && i+1 < len(columns) && columns[i+1].Key == last && c.Approval.Mode == ModeAuto {
+			v.add(fmt.Sprintf("columns[%d].approval", i), "not_applicable")
 		}
 	}
 }
@@ -141,8 +151,28 @@ func Automations(v Vacancy) []Automation {
 	columns, wanted, out := columnsOf(v), hasWanted(v.Questions), []Automation{}
 	for i, stage := range v.Pipeline.Stages {
 		settings := v.Settings.Columns[stage.ID]
+		purpose := ""
+		if columns[i].Purpose != nil {
+			purpose = *columns[i].Purpose
+		}
+
+		// Approval (column-questions-v1 §2.1): kind "approval", when "team_approved", with mode.
+		if ap := settings.Approval; ap != nil {
+			when := WhenTeamApproved
+			one := Automation{StageID: stage.ID, StageName: stage.Name, Kind: KindApproval, When: &when, Mode: &ap.Mode, Enabled: !ap.Off, Applies: i+1 < len(columns)}
+			if one.Applies {
+				one.NextName = &columns[i+1].Name
+				// Before Placement a yes only proposes it: hiring is always somebody's decision.
+				if columns[i+1].Key == last {
+					mode := ModePropose
+					one.Mode = &mode
+				}
+			}
+			out = append(out, one)
+		}
+
 		advance := settings.Advance
-		if columns[i].Purpose != nil && *columns[i].Purpose == "client_approval" {
+		if purpose == "client_approval" {
 			advance = &Advance{When: WhenClientApproved, Mode: ModePropose}
 			if v.Settings.Client.AutoAdvance {
 				advance.Mode = ModeAuto
@@ -155,8 +185,12 @@ func Automations(v Vacancy) []Automation {
 			}
 			out = append(out, one)
 		}
+
 		if back := settings.OnNo; back != nil {
 			when := WhenClientRejected
+			if purpose == "internal_validation" && settings.Approval != nil {
+				when = WhenTeamRejected
+			}
 			one := Automation{StageID: stage.ID, StageName: stage.Name, Kind: KindReturn, When: &when, Enabled: !back.Off}
 			// The column may have been taken away, or put after this one.
 			if at := slices.IndexFunc(v.Pipeline.Stages[:i], func(s pipelineconfig.Stage) bool { return s.ID == back.To }); at >= 0 {
@@ -179,6 +213,13 @@ func (s Settings) Adjust(stage, kind string, enabled bool, mode string) (Setting
 		// Off and «Te lo propone» are the same here: the inbox asks.
 		s.Client.AutoAdvance = enabled && mode != ModePropose
 		return s, nil
+	case kind == KindApproval && column.Approval != nil:
+		next := *column.Approval
+		next.Off = !enabled
+		if mode != "" {
+			next.Mode = mode
+		}
+		column.Approval = &next
 	case kind == KindReturn && column.OnNo != nil:
 		if mode != "" {
 			return s, ErrNoAutomation

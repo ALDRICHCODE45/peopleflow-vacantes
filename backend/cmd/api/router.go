@@ -153,6 +153,7 @@ type routerDeps struct {
 	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
 	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
 	vacancyTemplateHandler *jobshttp.VacancyTemplateHandler // what a vacancy has of a template (§4)
+	approverHandler        *jobshttp.ApproverHandler        // who approves candidates (column-questions-v1 §2.2)
 	clientViewHandler      *jobshttp.ClientViewHandler      // client portal config (client-portal-v1 §6)
 	portalVacancies        *clientportal.Vacancies          // what the client sees of their vacancies (client-portal-v1 §5)
 }
@@ -302,6 +303,8 @@ func newRouter(d routerDeps) chi.Router {
 				r.Get("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Get)
 				r.Put("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Put)
 				r.Put("/v2/me/company/job-drafts/{id}/automations/{stage_id}/{kind}", d.vacancyTemplateHandler.Adjust)
+				r.Get("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Get)
+				r.Put("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Put)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireOwner)

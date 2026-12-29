@@ -102,6 +102,7 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["JobDraftDeliveryConfigured", "vacancy", "Configuró la entrega de una vacante"],
   ["JobDraftChecklistConfigured", "vacancy", "Configuró los criterios de revisión de una vacante"],
   ["VacancyAutomationAdjusted", "vacancy", "Ajustó lo que PeopleFlow hace solo en una vacante"],
+  ["VacancyApproverChanged", "vacancy", "Cambió al encargado de aprobar candidatos"],
   ["JobDraftPsychometricProfileConfigured", "vacancy", "Configuró el perfil psicométrico de una vacante"],
   ["VacancyPublished", "vacancy", "Publicó una vacante"],
   ["VacancyPaused", "vacancy", "Pausó una vacante"],

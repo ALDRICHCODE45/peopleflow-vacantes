@@ -357,6 +357,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `JobDraftDeliveryConfigured` | vacancy | Configuró la entrega de una vacante |
 | `JobDraftChecklistConfigured` | vacancy | Configuró los criterios de revisión de una vacante |
 | `VacancyAutomationAdjusted` | vacancy | Ajustó lo que PeopleFlow hace solo en una vacante |
+| `VacancyApproverChanged` | vacancy | Cambió al encargado de aprobar candidatos |
 | `JobDraftPsychometricProfileConfigured` | vacancy | Configuró el perfil psicométrico de una vacante |
 | `VacancyPublished` | vacancy | Publicó una vacante |
 | `VacancyPaused` | vacancy | Pausó una vacante |
@@ -426,7 +427,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientVacancyUnshared` | clients | Se dejó de compartir una vacante con un contacto |
 | `ClientViewChanged` | clients | Se cambió lo que el cliente ve de una vacante |
 
-The annex lists every catalog type (106) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (107) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 

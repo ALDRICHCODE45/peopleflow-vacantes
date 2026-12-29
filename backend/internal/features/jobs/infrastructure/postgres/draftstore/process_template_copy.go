@@ -461,6 +461,9 @@ func deliveryDay(at time.Time) (time.Time, error) {
 
 // cloneProcessSettings is the part of a replacement (D11) that templates added.
 func cloneProcessSettings(ctx context.Context, tx pgx.Tx, source, id uuid.UUID, columns map[string]string) error {
+	if _, err := tx.Exec(ctx, `INSERT INTO vacancy_approvers (draft_id,user_id,version,chosen_by,chosen_at) SELECT $2,user_id,1,chosen_by,chosen_at FROM vacancy_approvers WHERE draft_id=$1 AND user_id IS NOT NULL`, source, id); err != nil {
+		return fmt.Errorf("clone approver: %w", err)
+	}
 	before, err := readVacancyTemplate(ctx, tx, source)
 	if err != nil || before.Version == 0 {
 		return err

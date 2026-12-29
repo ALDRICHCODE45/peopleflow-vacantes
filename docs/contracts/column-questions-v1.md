@@ -63,6 +63,8 @@ Somebody of the company, «el encargado», says yes or no about each person befo
 
 - `mode`: `auto` | `propose`. `days`: 1 to 60 business days.
 - `approval` in another purpose, or in a column followed by `placement` with `mode: auto`: `columns[i].approval` (or `.mode`) `not_applicable`.
+- With `approval`, `advance` in the same column is `not_applicable`: what moves them is the answer, and another rule would go before it.
+- In a vacancy whose next column became Placement, a yes only proposes it and it is listed as `propose`.
 - `on_no` is now also accepted in `internal_validation`, only with `approval`. Everything else of §1 stays.
 - In `automations` of a vacancy it is `kind: "approval"`, `when: "team_approved"`, with `mode`; its no is `kind: "return"`, `when: "team_rejected"`.
 
@@ -72,7 +74,7 @@ Somebody of the company, «el encargado», says yes or no about each person befo
 
 - `can_answer: false`: they are no longer an active owner or recruiter. The owners answer meanwhile.
 - `suggested`: the last one chosen by the company in another vacancy, still active; null when there is one already.
-- `PUT /job-drafts/{id}/approver` `{ "version", "user_id": "…" | null }`. Whoever may configure the vacancy, also published; not finished. Another version: 409 `process_settings_changed` with the current one. Somebody who cannot be: 400 `user_id` `invalid`. It answers as the `GET`, and what is waiting passes to the new one. Audit `VacancyApproverChanged`, by ids.
+- `PUT /job-drafts/{id}/approver` `{ "version", "user_id": "…" | null }`. Whoever may configure the vacancy, also published; not finished. Another version: 409 `process_settings_changed` with the current one. Somebody who cannot be: 400 `user_id` `invalid`; nobody is said with `null`, and without the key it is `required`. The version only grows, also when nobody is left. It answers as the `GET`, and what is waiting passes to the new one. Audit `VacancyApproverChanged`, by ids.
 - A replacement process keeps it. A template saved from a vacancy does not.
 
 ### 2.3 The request

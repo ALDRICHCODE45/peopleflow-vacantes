@@ -64,7 +64,8 @@ func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages
 	}
 	var settings struct {
 		Columns map[string]struct {
-			OnNo *struct {
+			Purpose *string `json:"purpose"`
+			OnNo    *struct {
 				To  string `json:"to"`
 				Off bool   `json:"off"`
 			} `json:"on_no"`
@@ -80,6 +81,9 @@ func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages
 	out := map[string]string{}
 	for id, column := range settings.Columns {
 		if column.OnNo == nil || column.OnNo.Off {
+			continue
+		}
+		if column.Purpose == nil || *column.Purpose != "client_approval" {
 			continue
 		}
 		from, listed := pos[id]

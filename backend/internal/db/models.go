@@ -1036,6 +1036,14 @@ type User struct {
 	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type VacancyApprover struct {
+	DraftID  uuid.UUID          `json:"draft_id"`
+	UserID   pgtype.UUID        `json:"user_id"`
+	Version  int64              `json:"version"`
+	ChosenBy uuid.UUID          `json:"chosen_by"`
+	ChosenAt pgtype.Timestamptz `json:"chosen_at"`
+}
+
 type VacancyAssignment struct {
 	ID                uuid.UUID          `json:"id"`
 	DraftID           uuid.UUID          `json:"draft_id"`

@@ -592,6 +592,7 @@ func run() error {
 		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(draftStore),
+		approverHandler:        jobshttp.NewApproverHandler(draftStore),
 		clientViewHandler:      jobshttp.NewClientViewHandler(draftStore),
 		queries:                queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —

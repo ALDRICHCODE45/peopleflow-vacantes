@@ -182,6 +182,9 @@ const (
 	EventProcessTemplateArchived = "ProcessTemplateArchived"
 	EventProcessTemplateAssigned = "ProcessTemplateAssigned"
 
+	// Vacancy approver (column-questions-v1 §2.2).
+	EventVacancyApproverChanged = "VacancyApproverChanged"
+
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
 )
@@ -259,6 +262,7 @@ var catalog = []EventSpec{
 	spec(EventJobDraftDeliveryConfigured, CategoryVacancy, "version", "previous", "new"),
 	spec(EventJobDraftChecklistConfigured, CategoryVacancy, "version", "previous", "new"),
 	spec(EventVacancyAutomationAdjusted, CategoryVacancy, "stage_id", "kind", "enabled"),
+	spec(EventVacancyApproverChanged, CategoryVacancy, "previous_user_id", "user_id"),
 	spec(EventJobDraftPsychometricProfileConfigured, CategoryVacancy, "version", "previous", "new"),
 	spec(EventVacancyPublished, CategoryVacancy, "version", "publishedAt", "snapshot"),
 	spec(EventVacancyPaused, CategoryVacancy, "version", "publication", "process", "reason"),

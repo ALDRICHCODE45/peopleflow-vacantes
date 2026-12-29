@@ -44,11 +44,12 @@ type Settings struct {
 }
 
 type ColumnSettings struct {
-	Purpose *string  `json:"purpose"`
-	MaxDays *int     `json:"max_days"`
-	Advance *Advance `json:"advance,omitempty"`
-	Notice  *Notice  `json:"notice,omitempty"`
-	OnNo    *OnNo    `json:"on_no,omitempty"`
+	Purpose  *string   `json:"purpose"`
+	MaxDays  *int      `json:"max_days"`
+	Advance  *Advance  `json:"advance,omitempty"`
+	Notice   *Notice   `json:"notice,omitempty"`
+	Approval *Approval `json:"approval,omitempty"`
+	OnNo     *OnNo     `json:"on_no,omitempty"`
 }
 
 // DefaultSettings are those of a vacancy that never had a template.
@@ -128,8 +129,13 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 				onno = &OnNo{To: target}
 			}
 		}
-		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || onno != nil {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, OnNo: onno}
+		var approval *Approval
+		if c.Approval != nil {
+			a := *c.Approval
+			approval = &a
+		}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno}
 		}
 	}
 	for _, name := range d.Substates {
@@ -189,7 +195,11 @@ func From(v Vacancy) Definition {
 		if n := settings.Notice; n != nil && !n.Off && stage.Kind != first {
 			out.Columns[i].Notice = n
 		}
-		if onno := settings.OnNo; onno != nil && !onno.Off {
+		if ap := settings.Approval; ap != nil && !ap.Off {
+			out.Columns[i].Approval = &Approval{Mode: ap.Mode, Days: ap.Days}
+		}
+		// The way back of an approval that is off means nothing without it.
+		if onno := settings.OnNo; onno != nil && !onno.Off && (settings.Approval == nil || !settings.Approval.Off) {
 			for j, s := range v.Pipeline.Stages {
 				if s.ID == onno.To && j < i {
 					out.Columns[i].OnNo = &OnNo{To: out.Columns[j].Key}
