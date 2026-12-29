@@ -28,7 +28,7 @@ export function NotificationBell({ scope = "company" }: { scope?: NotificationSc
       aria-label={bellLabel(unread)} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
       <Bell aria-hidden="true" />
       {badge && <span aria-hidden="true" data-notification-count=""
-        className="absolute -top-1.5 -right-1.5 h-[18px] min-w-[18px] rounded-full bg-primary px-[5px] text-center text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums ring-2 ring-background">{badge}</span>}
+        className="absolute -top-0.5 -right-1.5 h-[18px] min-w-[18px] rounded-full bg-primary px-[5px] text-center text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums ring-2 ring-background">{badge}</span>}
     </Button>
     <SheetContent side="right" showCloseButton={false} finalFocus={bellRef}
       className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[448px] max-sm:[--sheet-inset:0px] max-sm:data-[side=right]:rounded-none max-sm:data-[side=right]:border-0">

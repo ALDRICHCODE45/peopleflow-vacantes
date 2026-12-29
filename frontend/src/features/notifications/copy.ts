@@ -232,7 +232,7 @@ function body(group: NotificationGroup, now: Date): Body {
         : payload.outcome === "proposed" ? "Te toca moverlo de columna" : payload.outcome === "stayed" && !yes ? "Te toca decidir qué sigue" : null;
       return {
         title: yes ? `${actor} dio el visto bueno a ${firstName}` : `${actor} dice que ${firstName} no avanza`,
-        subtitle: [next ?? vacancy, !yes && why && `Motivo: ${why.charAt(0).toLowerCase()}${why.slice(1)}`].filter(Boolean).join(". "),
+        subtitle: [next ? `${next} en ${vacancy}` : vacancy, !yes && why && `Motivo: ${why.charAt(0).toLowerCase()}${why.slice(1)}`].filter(Boolean).join(". "),
         icon: yes ? "approval-yes" : "approval-no", tone: yes ? "success" : "muted",
       };
     }

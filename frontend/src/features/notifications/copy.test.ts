@@ -421,10 +421,10 @@ describe("what the recruiters of a vacancy are told", () => {
   });
 
   it.each([
-    [{ decision: "rejected", outcome: "returned", reason_code: "location_availability" }, "Olga Owner dice que Ana López no avanza", "Regresó a Screening. Motivo: por ubicación o disponibilidad"],
-    [{ decision: "rejected", outcome: "stayed", reason_code: "other" }, "Olga Owner dice que Ana López no avanza", "Te toca decidir qué sigue. Motivo: otro motivo"],
+    [{ decision: "rejected", outcome: "returned", reason_code: "location_availability" }, "Olga Owner dice que Ana López no avanza", "Regresó a Screening en Analista de nómina. Motivo: por ubicación o disponibilidad"],
+    [{ decision: "rejected", outcome: "stayed", reason_code: "other" }, "Olga Owner dice que Ana López no avanza", "Te toca decidir qué sigue en Analista de nómina. Motivo: otro motivo"],
     [{ decision: "rejected", outcome: "left" }, "Olga Owner dice que Ana López no avanza", "Analista de nómina"],
-    [{ decision: "approved", outcome: "moved" }, "Olga Owner dio el visto bueno a Ana López", "Pasó a Screening"],
-    [{ decision: "approved", outcome: "proposed" }, "Olga Owner dio el visto bueno a Ana López", "Te toca moverlo de columna"],
+    [{ decision: "approved", outcome: "moved" }, "Olga Owner dio el visto bueno a Ana López", "Pasó a Screening en Analista de nómina"],
+    [{ decision: "approved", outcome: "proposed" }, "Olga Owner dio el visto bueno a Ana López", "Te toca moverlo de columna en Analista de nómina"],
   ])("what whoever is in charge said: %o", (payload, title, subtitle) => { expect(said("team_answered", payload)).toEqual([title, subtitle]); });
 });
