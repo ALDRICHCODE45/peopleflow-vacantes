@@ -7,7 +7,7 @@ import { fits, goesBetween, goesOnLine, hanging, loose, ownLeft, withClient, typ
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { Selection } from "../selection";
 import { days, duration, MODE_NAMES, type Step } from "../walk";
-import { camera, CARD_TOP, curve, looseSide, measure, spread, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
+import { camera, CARD_TOP, curve, hung, looseSide, measure, spread, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
 import css from "./map.module.css";
 import { messageOf, pieceText } from "./words";
 
@@ -79,7 +79,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
         const { above, below } = hanging(definition, column), { lit, gone, aim, dim } = stateOf(column, index), cx = x(index), cy = y(index), Icon = columnIcon(column), chosen = selection?.column === column.key;
         const here = zone.find(one => one.approval === index), mine = selection === null && step === null && !placing && !readOnly && index > 0 && index < columns.length - 1;
         return <Fragment key={column.key}>
-          {index > 0 && <Between g={g} at={[(x(index - 1) + cx) / 2, (y(index - 1) + cy) / 2]} from={columns[index - 1]} column={column} rule={ruleAt(index)} hiring={beforeHiring(definition, columns[index - 1].key)} tool={tool} on={lineOn(index)} aimed={aimedAt(index)} hidden={readOnly || step !== null || tool !== "advance" && ownLeft(definition) === 0}
+          {index > 0 && <Between g={g} at={[(x(index - 1) + cx) / 2, (y(index - 1) + cy) / 2]} top={Math.min(y(index - 1), cy) - half} from={columns[index - 1]} column={column} rule={ruleAt(index)} hiring={beforeHiring(definition, columns[index - 1].key)} tool={tool} on={lineOn(index)} aimed={aimedAt(index)} hidden={readOnly || step !== null || tool !== "advance" && ownLeft(definition) === 0}
             onAdd={() => onGap(index)} onRule={() => onOpen({ piece: "advance", column: columns[index - 1].key })} />}
           <button type="button" data-open={`column:${column.key}`} data-on={aim || lit || chosen && selection.piece === "column"} aria-label={wrong.has(column.key) ? `${column.name || "Sin nombre"}, falta algo` : column.name || "Sin nombre"}
             onClick={() => onOpen({ piece: "column", column: column.key })} onPointerDown={mine ? event => onGrab(event, column.key) : undefined}
@@ -88,16 +88,20 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
             <Icon aria-hidden="true" strokeWidth={1.6} className={g.small ? "size-6.75" : "size-8"} />
             {wrong.has(column.key) && <span aria-hidden="true" className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-status-danger text-sm font-bold text-background">!</span>}
           </button>
-          <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 line-clamp-2 text-center leading-tight font-semibold text-balance wrap-anywhere", g.small ? "min-h-8 text-[13px]" : "min-h-9 text-sm", dim && "opacity-35")} style={at(cx, cy + half + (g.small ? 24 : 28), { width: g.pitch - 12 })}>{column.name || "Sin nombre"}</span>
+          <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 line-clamp-2 text-center leading-tight font-semibold text-balance hyphens-auto wrap-anywhere", g.small ? "min-h-8 text-[13px]" : "min-h-9 text-sm", dim && "opacity-35")} style={at(cx, cy + half + (g.small ? 24 : 28), { width: g.pitch - 12 })}>{column.name || "Sin nombre"}</span>
           {[...above, ...below].map(piece => {
-            const up = above.includes(piece), row = up ? above : below, PieceIcon = PIECE_ICONS[piece], text = pieceText(definition, column, piece, g.pitch < 150);
+            const up = above.includes(piece), row = up ? above : below, PieceIcon = PIECE_ICONS[piece], say = (one: Piece) => pieceText(definition, column, one, row.length > 1), text = say(piece), { size: side, words, close } = hung(g, row.map(say));
             return <button key={piece} type="button" data-open={`${piece}:${column.key}`} aria-label={`${text} en ${column.name}`} onClick={() => onOpen({ piece, column: column.key })}
-              className={cn(css.at, ROUND, "group z-3 block size-12.5 cursor-pointer rounded-2xl", dim && "opacity-35", lit && css.lit)} style={at(spread(g, cx, row.length)[row.indexOf(piece)], up ? g.above : g.below)}>
-              <span data-on={lit || chosen && selection.piece === piece} className={cn(css.lifted, "grid size-12.5 place-items-center rounded-2xl bg-card", up && "bg-brand-selected text-primary-text", piece === "delivered" && css.mine)}><PieceIcon aria-hidden="true" className="size-5.25" /></span>
-              <span className={cn("absolute left-1/2 -translate-x-1/2 text-center text-[12.5px] leading-tight font-medium whitespace-nowrap text-muted-foreground", up ? "bottom-14.5" : "top-14.5")}>{text}</span>
+              className={cn(css.at, ROUND, "group z-3 block cursor-pointer rounded-2xl hover:z-5 focus-visible:z-5", dim && "opacity-35", lit && css.lit)} style={at(spread(g, cx, row.length)[row.indexOf(piece)], up ? g.above : g.below, { width: side, height: side })}>
+              <span data-on={lit || chosen && selection.piece === piece} className={cn(css.lifted, "grid size-full place-items-center bg-card", side < 40 ? "rounded-xl" : "rounded-2xl", up && "bg-brand-selected text-primary-text", piece === "delivered" && css.mine)}><PieceIcon aria-hidden="true" className={side < 40 ? "size-4" : "size-5.25"} /></span>
+              <span className={cn("absolute left-1/2 -translate-x-1/2 text-center leading-tight font-medium whitespace-nowrap text-muted-foreground", close ? "text-[11px]" : "text-[12.5px]", up ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]",
+                // The two lines of the client go behind them.
+                up && column.purpose === "client_approval" && words && cn(css.tint, "rounded-sm px-1"),
+                // Three together leave no room for their words: each one says its own when it is looked at.
+                !words && "rounded-md bg-foreground px-1.5 py-1 text-background opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")}>{text}</span>
             </button>;
           })}
-          {here && <ClientCard g={g} definition={definition} width={here.card} at={[here.left + here.width / 2, CARD_TOP + g.card / 2]} column={column.key} on={step?.client === true || selection?.piece === "client"} answering={step?.client === true} onOpen={onOpen} />}
+          {here && <ClientCard g={g} definition={definition} width={here.card} at={[here.middle, CARD_TOP + g.card / 2]} column={column.key} on={step?.client === true || selection?.piece === "client"} answering={step?.client === true} onOpen={onOpen} />}
         </Fragment>;
       })}
       {step && <span aria-hidden="true" className={cn(css.at, css.walker, "pointer-events-none z-8 grid size-9.5 place-items-center rounded-full bg-foreground text-[13px] font-bold text-background ring-3 ring-background")} style={at(x(now) - half + 3, y(now) - half + 3)}>RÍ</span>}
@@ -111,10 +115,10 @@ const Row = ({ icon, y, children }: { icon: ReactNode; y: number; children: Reac
   <span className={cn(css.at, "z-2 flex w-29 items-center gap-2 text-[13px] leading-tight font-semibold whitespace-nowrap text-muted-foreground")} style={at(76, y)}>{icon}<span>{children}</span></span>;
 
 /** Between two columns: what takes people from one to the other, or a place for something. A full bolt acts, an empty one asks. */
-function Between({ g, at: [x, y], from, column, rule, hiring, tool, on, aimed, hidden, onAdd, onRule }: { g: Geometry; at: [number, number]; from: Column; column: Column; rule: Rule | null; hiring: boolean; tool: Tool | null; on: boolean; aimed: boolean; hidden: boolean; onAdd: () => void; onRule: () => void }) {
+function Between({ g, at: [x, y], top, from, column, rule, hiring, tool, on, aimed, hidden, onAdd, onRule }: { g: Geometry; at: [number, number]; /** Of the higher of the two. */ top: number; from: Column; column: Column; rule: Rule | null; hiring: boolean; tool: Tool | null; on: boolean; aimed: boolean; hidden: boolean; onAdd: () => void; onRule: () => void }) {
   // With the columns close to each other the words do not fit between them, and go over them.
   const tight = g.pitch - g.tile < 64;
-  const shape = cn(css.at, css.lifted, ROUND, "z-4 grid cursor-pointer place-items-center rounded-full after:absolute after:-inset-2"), over = (text: string, tone: string) => <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 h-0", tone)} style={tight ? at(x, y - g.tile / 2 - 5, { width: g.pitch - 14 }) : at(x, y - 22, { width: g.pitch - g.tile })}><span className="absolute inset-x-0 bottom-0 text-center text-[11.5px] leading-tight font-semibold text-balance">{text}</span></span>;
+  const shape = cn(css.at, css.lifted, ROUND, "z-4 grid cursor-pointer place-items-center rounded-full after:absolute after:-inset-2"), over = (text: string, tone: string) => <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 h-0", tone)} style={tight ? at(x, top - 5, { width: g.pitch - g.tile + 34 }) : at(x, y - 22, { width: g.pitch - g.tile })}><span className="absolute inset-x-0 bottom-0 text-center text-[11.5px] leading-tight font-semibold text-balance">{text}</span></span>;
   if (rule) {
     const { title, short } = WHENS[rule.when], alone = rule.mode === "auto", said = `${title}: ${alone ? "pasa solo" : "te lo propone"}`;
     return <>

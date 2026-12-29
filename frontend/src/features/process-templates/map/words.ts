@@ -3,12 +3,12 @@ import { beforeHiring } from "../automations";
 import type { Piece, Tool } from "../edit";
 import { days, many } from "../walk";
 
-/** What each thing says next to its icon. */
+/** What each thing says next to its icon; `short` with others beside it. */
 export function pieceText(definition: Definition, column: Column, piece: Piece, short = false): string {
   switch (piece) {
     case "questions": return many(definition.questions.length, "pregunta", "preguntas");
     case "psychometric": return "Prueba";
-    case "interview": return "Invita y recuerda";
+    case "interview": return short ? "Invita" : "Invita y recuerda";
     case "checklist": return "Checklist";
     case "max_days": return `${short ? "" : "Máx. "}${days(column.max_days ?? 0)}`;
     case "substates": return many(definition.substates.length, "paso", "pasos");
