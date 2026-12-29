@@ -155,20 +155,25 @@ type ItemApproval struct {
 	ID     uuid.UUID `json:"id"`
 	Status string    `json:"status"`
 	// Answerer is who was chosen and may answer. Null: the owners.
-	Answerer   *string   `json:"answerer_name"`
-	Note       *string   `json:"note"`
-	AskedAt    time.Time `json:"asked_at"`
-	DueAt      time.Time `json:"due_at"`
-	Late       bool      `json:"late"`
-	AnsweredBy *string   `json:"answered_by_name"`
-	ReasonCode *string   `json:"reason_code"`
-	Comment    *string   `json:"comment"`
+	Answerer *string   `json:"answerer_name"`
+	Note     *string   `json:"note"`
+	AskedAt  time.Time `json:"asked_at"`
+	DueAt    time.Time `json:"due_at"`
+	Late     bool      `json:"late"`
+	// Settled is that the answer already took effect: until then they may be about to move.
+	Settled    bool    `json:"settled"`
+	AnsweredBy *string `json:"answered_by_name"`
+	ReasonCode *string `json:"reason_code"`
+	Comment    *string `json:"comment"`
 }
 
 // TeamAnswer is whose yes or no moved somebody.
 type TeamAnswer struct {
 	Decision string `json:"decision"`
 	By       string `json:"by_name"`
+	// Why, for whoever follows them: the reason only with a no, the comment with either.
+	Reason  *string `json:"reason_code"`
+	Comment *string `json:"comment"`
 }
 
 type ItemExpectedSalary struct {
@@ -197,6 +202,8 @@ type Board struct {
 	Exit             Stage             `json:"exit"`
 	Coverage         Coverage          `json:"coverage"`
 	Participations   []Item            `json:"participations"`
+	// ApprovalStageIDs are the columns that ask somebody of the team (column-questions-v1 §2). Absent when there is none.
+	ApprovalStageIDs []string `json:"approval_stage_ids,omitempty"`
 }
 type Move struct {
 	ToStageID           string

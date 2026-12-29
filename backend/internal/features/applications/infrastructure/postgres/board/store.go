@@ -388,6 +388,9 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	if err := setApproval(ctx, tx, items...); err != nil {
 		return out, err
 	}
+	if out.ApprovalStageIDs, err = approvalStages(ctx, tx, id, p); err != nil {
+		return out, err
+	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
 		order[stage.ID] = i
@@ -531,7 +534,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	if _, _, err = readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2`, id, pid)); err != nil {
 		return app.History{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL,cs.status,ta.status,tau.full_name FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' LEFT JOIN client_submissions cs ON cs.participation_id=h.participation_id AND (cs.outcome->>'history_id')::uuid=h.id LEFT JOIN team_approvals ta ON ta.participation_id=h.participation_id AND ta.history_id=h.id AND ta.stage_id=h.from_stage_id AND h.actor_kind='system' LEFT JOIN users tau ON tau.id=ta.answered_by WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
+	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL,cs.status,ta.status,tau.full_name,ta.reason_code,ta.comment FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' LEFT JOIN client_submissions cs ON cs.participation_id=h.participation_id AND (cs.outcome->>'history_id')::uuid=h.id LEFT JOIN team_approvals ta ON ta.participation_id=h.participation_id AND ta.history_id=h.id AND ta.stage_id=h.from_stage_id AND h.actor_kind='system' LEFT JOIN users tau ON tau.id=ta.answered_by WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
 	if err != nil {
 		return app.History{}, err
 	}
@@ -539,9 +542,9 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	out := app.History{Items: []app.Entry{}}
 	for rows.Next() {
 		var e app.Entry
-		var group, code, run, trigger, clientAnswer, teamAnswer, answeredBy *string
+		var group, code, run, trigger, clientAnswer, teamAnswer, answeredBy, teamReason, teamComment *string
 		var unanswered *bool
-		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered, &clientAnswer, &teamAnswer, &answeredBy); err != nil {
+		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered, &clientAnswer, &teamAnswer, &answeredBy, &teamReason, &teamComment); err != nil {
 			return out, err
 		}
 		// It was the last thing that happened, until this.
@@ -556,7 +559,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 		}
 		e.ClientAnswer = clientAnswer
 		if teamAnswer != nil && answeredBy != nil {
-			e.TeamAnswer = &app.TeamAnswer{Decision: *teamAnswer, By: *answeredBy}
+			e.TeamAnswer = &app.TeamAnswer{Decision: *teamAnswer, By: *answeredBy, Reason: teamReason, Comment: teamComment}
 		}
 		e.At = e.At.UTC()
 		out.Items = append(out.Items, e)

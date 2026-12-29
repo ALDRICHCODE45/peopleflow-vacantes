@@ -357,8 +357,9 @@ func TestTeamApproval_Undo(t *testing.T) {
 			w.exec(t, `UPDATE team_approvals SET note='Habla inglés' WHERE id=$1`, id)
 			w.says(t, w.boss, id, tc.answer, 204)
 			w.pass(t)
-			undo(t, w, id, 204)
-			undo(t, w, id, 204)
+			undo(t, w, id, 200)
+			// Pressed twice it says the same one, and asks nothing else.
+			undo(t, w, id, 200, `"asked_id":"`+w.waiting(t, pid)+`"`)
 			// Where they were, and it is asked again with its note. Who answered stays written.
 			w.wantStory(t, pid, tc.before+" waiting", 1)
 			if got := w.one(t, `SELECT string_agg(concat(note,'/',answered_by IS NOT NULL),' ' ORDER BY asked_at) FROM team_approvals WHERE participation_id=$1`, pid); got != "Habla inglés/t Habla inglés/f" {
@@ -369,11 +370,19 @@ func TestTeamApproval_Undo(t *testing.T) {
 			}
 		})
 	}
+	t.Run("where nobody is asked any more", func(t *testing.T) {
+		w := newApprovalWorld(t)
+		pid, id := w.came(t)
+		w.says(t, w.boss, id, yes, 204)
+		w.exec(t, `UPDATE job_draft_process_settings SET settings=jsonb_set(settings,ARRAY['columns',(SELECT stage_id::text FROM team_approvals WHERE id=$1),'approval','off'],'true')`, id)
+		undo(t, w, id, 200, `"asked_id":null`)
+		w.wantStory(t, pid, "approved:undone", 1)
+	})
 	t.Run("before it acts", func(t *testing.T) {
 		w := newApprovalWorld(t)
 		pid, id := w.came(t)
 		w.says(t, w.boss, id, yes, 204)
-		undo(t, w, id, 204)
+		undo(t, w, id, 200)
 		if n := w.pass(t); n != 0 {
 			t.Errorf("%d carried out", n)
 		}
@@ -656,8 +665,9 @@ func TestTeamApproval_OnTheBoardAndInTheHistory(t *testing.T) {
 	if got := on(); !strings.Contains(got, `"id":"`+id+`"`) || !strings.Contains(got, `"status":"waiting"`) || !strings.Contains(got, `"answerer_name":"`+w.name(t, w.boss)) || !strings.Contains(got, `"late":false`) {
 		t.Error(got)
 	}
+	w.check(t, w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/board", ""), 200, `"approval_stage_ids":["`+w.stages[1].ID+`"]`)
 	w.says(t, w.boss, id, no, 204)
-	if got := on(); !strings.Contains(got, `"status":"rejected"`) || !strings.Contains(got, `"comment":"Busco WMS"`) {
+	if got := on(); !strings.Contains(got, `"status":"rejected"`) || !strings.Contains(got, `"comment":"Busco WMS"`) || !strings.Contains(got, `"settled":false`) {
 		t.Error(got)
 	}
 	w.pass(t)
@@ -670,7 +680,7 @@ func TestTeamApproval_OnTheBoardAndInTheHistory(t *testing.T) {
 		for _, entry := range draftFlowObject(t, w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/participations/"+pid+"/history", "").body)["items"].([]any) {
 			said := "-"
 			if answer, ok := entry.(map[string]any)["team_answer"].(map[string]any); ok {
-				said = fmt.Sprint(answer["decision"], ":", answer["by_name"] == w.name(t, w.boss))
+				said = fmt.Sprint(answer["decision"], ":", answer["by_name"] == w.name(t, w.boss) && answer["comment"] == "Busco WMS" && answer["reason_code"] == "wrong_profile")
 			}
 			out = append(out, said)
 		}
@@ -692,7 +702,7 @@ func TestTeamApproval_OnTheBoardAndInTheHistory(t *testing.T) {
 	w.asks(t, 1, `"approval":{"mode":"auto","days":2}`)
 	w.says(t, w.boss, w.waiting(t, pid), no, 204)
 	w.pass(t)
-	if got := on(); !strings.Contains(got, `"status":"rejected"`) || answers() != before+" -" {
+	if got := on(); !strings.Contains(got, `"status":"rejected"`) || !strings.Contains(got, `"settled":true`) || answers() != before+" -" {
 		t.Error(got, answers())
 	}
 }

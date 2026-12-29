@@ -175,13 +175,24 @@ func (s *Store) Answer(ctx context.Context, company, actor, id uuid.UUID, answer
 }
 
 // Undo takes back an answer while nothing else happened: they are where they were, and it is asked again with its note. Who
-// answered stays written (E10).
-func (s *Store) Undo(ctx context.Context, company, actor, id uuid.UUID) error {
-	return s.open(ctx, company, id, func(ctx context.Context, v app.Vacancy, a approval, finished bool) error {
+// answered stays written (E10). It says what waits now: nil when the column no longer asks.
+func (s *Store) Undo(ctx context.Context, company, actor, id uuid.UUID) (*uuid.UUID, error) {
+	var again *uuid.UUID
+	err := s.open(ctx, company, id, func(ctx context.Context, v app.Vacancy, a approval, finished bool) error {
 		if err := authorize(ctx, v.Tx(), company, actor, a.vacancy); err != nil {
 			return err
 		}
 		if a.outcome != nil && *a.outcome == app.Undone {
+			// Pressed twice: what was asked the first time.
+			var waiting uuid.UUID
+			err := v.Tx().QueryRow(ctx, `SELECT id FROM team_approvals WHERE participation_id=$1 AND status='waiting'`, a.participation).Scan(&waiting)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("read approval asked again: %w", err)
+			}
+			again = &waiting
 			return nil
 		}
 		if a.status != app.Approved && a.status != app.Rejected || finished {
@@ -216,12 +227,18 @@ func (s *Store) Undo(ctx context.Context, company, actor, id uuid.UUID) error {
 			if err := v.Tx().QueryRow(ctx, `SELECT asked_by,note FROM team_approvals WHERE id=$1`, id).Scan(&by, &note); err != nil {
 				return fmt.Errorf("read note of approval: %w", err)
 			}
-			if _, _, err := ask(ctx, v.Tx(), s.calendar, column, a.participation, uuid.MustParse(a.stage), by, note); err != nil {
+			asked, _, err := ask(ctx, v.Tx(), s.calendar, column, a.participation, uuid.MustParse(a.stage), by, note)
+			if err != nil {
 				return err
 			}
+			again = &asked
 		}
 		return s.record(ctx, v.Tx(), audit.EventTeamApprovalUndone, actor, a, "")
 	})
+	if err != nil {
+		return nil, err
+	}
+	return again, nil
 }
 
 // undoable is whether nothing happened after the answer. Before it acts, they only have to be there still.

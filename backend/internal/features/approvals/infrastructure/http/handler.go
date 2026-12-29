@@ -21,7 +21,7 @@ import (
 type Desk interface {
 	Ask(ctx context.Context, company, actor, vacancy, participation uuid.UUID, note *string) (id uuid.UUID, isNew bool, err error)
 	Answer(ctx context.Context, company, actor, id uuid.UUID, answer app.Answer) error
-	Undo(ctx context.Context, company, actor, id uuid.UUID) error
+	Undo(ctx context.Context, company, actor, id uuid.UUID) (*uuid.UUID, error)
 	Read(ctx context.Context, company, actor, id uuid.UUID) (app.Reading, error)
 	File(ctx context.Context, company, actor, id uuid.UUID) (app.File, error)
 }
@@ -114,9 +114,18 @@ func (h *Handler) answer(w http.ResponseWriter, r *http.Request) {
 
 // undo has no body: the same request twice answers the same.
 func (h *Handler) undo(w http.ResponseWriter, r *http.Request) {
-	if who, ids, ok := opened(w, r, "approval_id"); ok {
-		done(w, h.desk.Undo(r.Context(), who.CompanyID, who.UserID, ids[0]))
+	who, ids, ok := opened(w, r, "approval_id")
+	if !ok {
+		return
 	}
+	asked, err := h.desk.Undo(r.Context(), who.CompanyID, who.UserID, ids[0])
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	httpjson.WriteJSON(w, http.StatusOK, struct {
+		Asked *uuid.UUID `json:"asked_id"`
+	}{asked})
 }
 
 func (h *Handler) read(w http.ResponseWriter, r *http.Request) {

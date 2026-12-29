@@ -93,7 +93,7 @@ One `waiting` per person and column. Ids and closed values, plus the note and th
 | `GET /approvals/{id}` | what whoever answers reads: `vacancy`, `stage_name`, `candidate` (name, profile, name of the CV, answers, criteria of the checklist with their marks and notes), `note`, `asked_by_name`, `asked_at`, `due_at`, `late`, `answer` and `can_undo`. Once they left the column without an answer: 409 `approval_closed` |
 | `GET /approvals/{id}/cv` | the CV, with the rules of the board |
 | `PUT /approvals/{id}/answer` `{ "decision": "approved" \| "rejected", "reason_code"?, "comment"? }` | the chosen one or an owner. 204. A reason only with a no; a comment with either. The same twice is once. Already answered by another: 409 `approval_already_answered` with who |
-| `POST /approvals/{id}/undo` | within the rule of E6: they are where they were and it is asked again with its note. 204, or 409 `approval_cannot_undo` |
+| `POST /approvals/{id}/undo` | within the rule of E6: they are where they were and it is asked again with its note. 200 with `{ "asked_id" }`, the approval that waits now (null when the column no longer asks), or 409 `approval_cannot_undo` |
 
 Anybody else gets 404. Contact data and expected salary are not in it.
 
@@ -102,8 +102,8 @@ Anybody else gets 404. Contact data and expected salary are not in it.
 - **Inbox of whoever answers**: `approval:<id>`, in «Por decidir», with the note in `text` and who sends them in `contact_name`; late when `due_at` is over. In «Hecho», with `approved` or `rejected`.
 - **Inbox of who follows the vacancy**: `approval_waiting:<id>` in «Esperando», with who has to answer in `contact_name` (null: the owners); `team_declined:<id>` and `team_approved:<id>` in «Por decidir», when a no left them there or a yes only proposed it, until somebody does something. In «Hecho», `advanced` or `returned`. Whoever follows it and also answers has only `approval`.
 - Those items have `approval: { id }`. While it is asked, or its answer waits for a decision, nobody is `stalled`.
-- **Board and detail**: `approval: { id, status, answerer_name, note, asked_at, due_at, late, answered_by_name, reason_code, comment }` of their stay of now. Absent when there is none, and in the answer to a write.
-- **History**: a move by an answer has `team_answer: { decision, by_name }`, also after it was undone. Absent in any other.
+- **Board and detail**: `approval: { id, status, answerer_name, note, asked_at, due_at, late, settled, answered_by_name, reason_code, comment }` of their stay of now; `settled` once the answer took effect. The board says in `approval_stage_ids` which columns ask, absent when none does. Absent when there is none, and in the answer to a write.
+- **History**: a move by an answer has `team_answer: { decision, by_name, reason_code, comment }`, also after it was undone. Absent in any other.
 
 ### 2.5 Questions and emails
 

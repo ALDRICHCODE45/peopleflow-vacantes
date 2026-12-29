@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
@@ -24,7 +25,7 @@ func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (t.participation_id) t.participation_id,t.id,t.status,t.note,t.asked_at,t.due_at,t.status='waiting' AND t.due_at<now(),t.reason_code,t.comment,by_whom.full_name,
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (t.participation_id) t.participation_id,t.id,t.status,t.note,t.asked_at,t.due_at,t.status='waiting' AND t.due_at<now(),t.outcome IS NOT NULL,t.reason_code,t.comment,by_whom.full_name,
  (SELECT u.full_name FROM vacancy_approvers a JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL JOIN company_members m ON m.user_id=a.user_id AND m.company_id=t.company_id AND m.role IN ('owner','recruiter') WHERE a.draft_id=t.process_id)
  FROM team_approvals t JOIN process_participations p ON p.id=t.participation_id AND p.stage_id=t.stage_id LEFT JOIN users by_whom ON by_whom.id=t.answered_by
  WHERE t.participation_id=ANY($1) AND t.status<>'closed' AND t.outcome IS DISTINCT FROM 'undone'
@@ -37,13 +38,33 @@ func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
 	for rows.Next() {
 		var participation uuid.UUID
 		out := &app.ItemApproval{}
-		if err := rows.Scan(&participation, &out.ID, &out.Status, &out.Note, &out.AskedAt, &out.DueAt, &out.Late, &out.ReasonCode, &out.Comment, &out.AnsweredBy, &out.Answerer); err != nil {
+		if err := rows.Scan(&participation, &out.ID, &out.Status, &out.Note, &out.AskedAt, &out.DueAt, &out.Late, &out.Settled, &out.ReasonCode, &out.Comment, &out.AnsweredBy, &out.Answerer); err != nil {
 			return fmt.Errorf("read approvals of the board: %w", err)
 		}
 		out.AskedAt, out.DueAt = out.AskedAt.UTC(), out.DueAt.UTC()
 		byID[participation].Approval = out
 	}
 	return rows.Err()
+}
+
+// approvalStages are the columns where somebody of the team is asked about each person.
+func approvalStages(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, p app.Pipeline) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT c.key FROM job_draft_process_settings s, jsonb_each(COALESCE(s.settings->'columns','{}')) c
+ WHERE s.draft_id=$1 AND c.value->>'purpose'='internal_validation' AND c.value ? 'approval' AND c.value #>> '{approval,off}' IS DISTINCT FROM 'true'`, vacancy)
+	if err != nil {
+		return nil, fmt.Errorf("read columns with approval: %w", err)
+	}
+	asked, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("read columns with approval: %w", err)
+	}
+	var out []string
+	for _, stage := range p.Stages {
+		if slices.Contains(asked, stage.ID) {
+			out = append(out, stage.ID)
+		}
+	}
+	return out, nil
 }
 
 // Screening is what a locked participation answered when applying, with the question of each answer.
