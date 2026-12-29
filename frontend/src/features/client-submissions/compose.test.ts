@@ -35,6 +35,18 @@ describe("where a send leaves the candidates", () => {
     expect(effectiveTarget(first, board.stages[2].id)).toBeUndefined();
   });
 
+  it("leaves where they are those who already wait for the client, also just before Placement", () => {
+    const waiting = board.stages[1], plan = stagePlan(board, [at(1, A)], new Set([waiting.id]));
+    if (plan.kind !== "same") throw new Error("same stage");
+    expect(effectiveTarget(plan, null)).toBe(waiting.id);
+    expect(plan.choices.map(choice => choice.detail).slice(0, 3)).toEqual(["Los regresa", "Aquí esperan su respuesta. Recomendada", "La que sigue"]);
+    // The next one is still there for whoever wants it.
+    expect(effectiveTarget(plan, board.stages[2].id)).toBe(board.stages[2].id);
+    const last = board.stages[placement - 1].id;
+    expect(effectiveTarget(stagePlan(board, [at(placement - 1, A)], new Set([last])), null)).toBe(last);
+    expect(stagePlan(board, [at(0, A), at(1, B)], new Set([waiting.id]))).toEqual({ kind: "mixed", blocked: [], stays: waiting.name });
+  });
+
   it("never hires anybody by sending them: before Placement a stage has to be chosen", () => {
     const plan = stagePlan(board, [at(placement - 1, A)]);
     expect(effectiveTarget(plan, null)).toBeUndefined();
@@ -44,7 +56,7 @@ describe("where a send leaves the candidates", () => {
   it("sends people from different stages each to their own next one", () => {
     const items = [at(0, A), at(1, B)];
     const plan = stagePlan(board, items);
-    expect(plan).toEqual({ kind: "mixed", blocked: [] });
+    expect(plan).toEqual({ kind: "mixed", blocked: [], stays: null });
     expect(sendBody(ready(), overview, items, plan, "Hola", [], [])?.target_stage_id).toBeNull();
     const stuck = stagePlan(board, [at(0, A), at(placement - 1, B, "Jorge Luis Castañeda Ruiz")]);
     expect(problems(ready(), [laura], items, stuck, "Hola")[0].text).toContain("Jorge Luis no tiene una etapa siguiente");
