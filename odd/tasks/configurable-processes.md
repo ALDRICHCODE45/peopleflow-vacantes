@@ -21,7 +21,7 @@ changes how a process works needs a proposal with drawings and his yes before an
 - [x] T1 | S1 | fix the panel that closes: React brings to the map what is pressed in a menu drawn outside of it
 - [x] T2 | S2 | the questions as cards, and several good answers in the template, the vacancy, the checklist and the rule
 - [x] T3 | S8 | analysis of Trust People against this system
-- [ ] T4 | S3-S7, S9, S10 | opinion in plain words, then a proposal with drawings
+- [x] T4 | S3-S7, S9, S10 | opinion in plain words, then a proposal with drawings: `design/configurable-processes/` (seven), waiting for his yes
 
 ## Log
 
