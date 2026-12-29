@@ -44,6 +44,13 @@ const (
 	KindProposed = "proposed"
 	KindArrived  = "arrived"
 
+	// The yes or no of the team (column-questions-v1 §2.4): asked to whoever answers; and for who follows the vacancy, waiting
+	// for it, a no that left somebody where they were, and a yes that did not move them.
+	KindApproval        = "approval"
+	KindApprovalWaiting = "approval_waiting"
+	KindTeamDeclined    = "team_declined"
+	KindTeamApproved    = "team_approved"
+
 	TypeQuestion = "question"
 	TypeDecide   = "decide"
 	TypeDelivery = "delivery"
@@ -56,6 +63,8 @@ const (
 	ResultMoved     = "moved"
 	ResultDiscarded = "discarded"
 	ResultReturned  = "returned"
+	ResultApproved  = "approved"
+	ResultRejected  = "rejected"
 
 	DefaultLimit = 25
 	MaxLimit     = 50
@@ -148,8 +157,35 @@ type Item struct {
 	Interview *Interview `json:"interview"`
 	// Proposal is what a rule proposes, in an item of that kind.
 	Proposal *Proposal `json:"proposal"`
+	// Approval is the request that an item of those kinds is about.
+	Approval *Approval `json:"approval"`
 	// names are all its candidates, also those that Candidates leaves out.
 	names []string
+}
+
+// Approval is what is asked to the team about somebody. Who asks or who answers is in the contact name of the item.
+type Approval struct {
+	ID uuid.UUID `json:"id"`
+}
+
+// Decision is one of them, with what decides who sees it and as what.
+type Decision struct {
+	Person
+	ID      uuid.UUID
+	Status  string
+	AskedAt time.Time
+	DueAt   time.Time
+	// Answers says whether it is whoever reads who has to answer.
+	Answers bool
+	// AskedBy is who sends the person, and Answerer who has to answer. Null: the owners.
+	AskedBy, Answerer *string
+	Note              *string
+	AnsweredBy        *string
+	AnsweredAt        *time.Time
+	ReasonCode        *string
+	Comment           *string
+	// Settled is that the answer took effect and left them where they were, with nothing after it.
+	Settled bool
 }
 
 // Proposal is moving somebody to the column that follows, because of what happened.
@@ -280,7 +316,7 @@ func typeOf(kind string) string {
 	switch kind {
 	case KindQuestion:
 		return TypeQuestion
-	case KindToMove, KindDeclined, KindProposed, KindArrived:
+	case KindToMove, KindDeclined, KindProposed, KindArrived, KindApproval, KindTeamDeclined, KindTeamApproved:
 		return TypeDecide
 	case KindUndelivered, KindOverdue:
 		return TypeDelivery
@@ -381,11 +417,12 @@ type World struct {
 	// Idle are the active candidates of open vacancies that no client has.
 	Idle []Person
 	// Meetings are the interviews that may ask for something.
-	Meetings []Meeting
-	Proposed []Proposed
-	Arrivals []Arrival
-	Done     []Item
-	Snoozes  map[string]Snooze
+	Meetings  []Meeting
+	Proposed  []Proposed
+	Arrivals  []Arrival
+	Decisions []Decision
+	Done      []Item
+	Snoozes   map[string]Snooze
 }
 
 // kindOf is what a submission asks of the recruiter, the first that applies (C2). Empty when it asks for nothing.
@@ -470,6 +507,35 @@ func (w *World) Items() map[string][]Item {
 			matters[id].Proposal = &p.Proposal
 		}
 	}
+	for i := range w.Decisions {
+		d := &w.Decisions[i]
+		busy[d.Participation] = true
+		kind, at, name := "", d.AskedAt, d.AskedBy
+		switch {
+		case d.Status == "waiting" && d.Answers:
+			kind = KindApproval
+		case !d.Mine:
+			continue
+		case d.Status == "waiting":
+			kind, name = KindApprovalWaiting, d.Answerer
+		case !d.Settled:
+			continue // It is about to take effect.
+		default:
+			kind, at, name = KindTeamDeclined, *d.AnsweredAt, d.AnsweredBy
+			if d.Status == "approved" {
+				kind = KindTeamApproved
+			}
+		}
+		id := kind + ":" + d.ID.String()
+		add(id, kind, at, d.Person, nil)
+		item := matters[id]
+		item.Approval, item.ContactName, item.Text = &Approval{ID: d.ID}, name, d.Note
+		if d.Status == "waiting" {
+			item.SentAt, item.DueAt = &d.AskedAt, &d.DueAt
+		} else {
+			item.Text, item.ReasonCode = d.Comment, d.ReasonCode
+		}
+	}
 	for i := range w.Meetings {
 		m := &w.Meetings[i]
 		// Whoever has an interview to come, or one nobody has said how it went, is not stalled; and once somebody says it,
@@ -520,8 +586,9 @@ func (w *World) Items() map[string][]Item {
 		item.Candidates = item.Candidates[:min(len(item.Candidates), maxCandidates)]
 		view := ViewTodo
 		switch item.Kind {
-		case KindWaiting:
+		case KindWaiting, KindApprovalWaiting:
 			view = ViewWaiting
+			item.Late = item.Kind == KindApprovalWaiting && item.DueAt.Before(w.Now)
 		case KindInterviewNext:
 			// It is there for whoever said when to think of it: until then it waits, and from then on it asks.
 			switch snooze, ok := w.Snoozes[id]; {
@@ -534,7 +601,7 @@ func (w *World) Items() map[string][]Item {
 				item.Late = w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
 			}
 		default:
-			item.Late = item.Kind == KindOverdue || item.Kind == KindStalled || w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
+			item.Late = item.Kind == KindOverdue || item.Kind == KindStalled || item.Kind == KindApproval && item.DueAt.Before(w.Now) || item.Kind != KindApproval && w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
 			// Something new about the same matter brings it back before its time (C8); one more stalled person does not.
 			if snooze, ok := w.Snoozes[id]; ok && snooze.Until.After(w.Now) && (item.Kind == KindStalled || !item.At.After(snooze.FactAt)) {
 				view, item.SnoozedUntil = ViewSnoozed, &snooze.Until

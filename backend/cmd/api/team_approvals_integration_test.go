@@ -447,3 +447,277 @@ func TestTeamApproval_TheMoveIsOfTheSystem(t *testing.T) {
 		t.Errorf("%+v", out.Items)
 	}
 }
+
+type approvalInboxItem struct {
+	ID, Kind string
+	Late     bool
+	Contact  *string `json:"contact_name"`
+	Text     *string
+	Reason   *string `json:"reason_code"`
+	Approval *struct{ ID string }
+	Done     *struct {
+		By     *string `json:"by_name"`
+		Result string
+	}
+	Vacancy struct{ Title string }
+}
+
+func (w *approvalWorld) inbox(t *testing.T, who draftFlowActor, view string) []approvalInboxItem {
+	t.Helper()
+	r := w.as(t, who, "GET", "inbox?view="+view, "")
+	w.check(t, r, 200)
+	var out struct{ Items []approvalInboxItem }
+	if err := json.Unmarshal(r.body, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out.Items
+}
+
+// sees is what each one has in a view: «approval», «approval_waiting late», «team_declined returned».
+func (w *approvalWorld) sees(t *testing.T, who draftFlowActor, view, want string) []approvalInboxItem {
+	t.Helper()
+	items, got := w.inbox(t, who, view), []string{}
+	for _, item := range items {
+		line := item.Kind
+		if item.Late {
+			line += " late"
+		}
+		if item.Done != nil {
+			line += " " + item.Done.Result
+		}
+		got = append(got, line)
+	}
+	if strings.Join(got, ", ") != want {
+		t.Errorf("%s sees %q, want %q", view, got, want)
+	}
+	return items
+}
+
+func (w *approvalWorld) name(t *testing.T, who draftFlowActor) string {
+	t.Helper()
+	return w.one(t, `SELECT full_name FROM users WHERE id=$1`, who.userID)
+}
+
+func TestTeamApproval_InTheInboxOfEachOne(t *testing.T) {
+	w := newApprovalWorld(t)
+	pid, id := w.came(t)
+	w.exec(t, `UPDATE team_approvals SET note='Habla inglés' WHERE id=$1`, id)
+	item := w.sees(t, w.boss, "todo", "approval")[0]
+	if item.ID != "approval:"+id || item.Approval.ID != id || item.Text == nil || *item.Text != "Habla inglés" || item.Contact == nil || *item.Contact != w.name(t, w.recruiter) || item.Vacancy.Title == "" {
+		t.Errorf("%+v", item)
+	}
+	if item := w.sees(t, w.recruiter, "waiting", "approval_waiting")[0]; item.Contact == nil || *item.Contact != w.name(t, w.boss) {
+		t.Errorf("%+v", item)
+	}
+	for _, who := range []draftFlowActor{w.recruiter, w.owner, w.outside} {
+		w.sees(t, who, "todo", "")
+	}
+	w.sees(t, w.outside, "waiting", "")
+	// The menu counts the same.
+	w.check(t, w.as(t, w.boss, "GET", "inbox/count", ""), 200, `"todo":1`)
+	// It can be postponed as any other, and comes back when asked for.
+	w.check(t, w.as(t, w.boss, "PUT", "inbox/approval:"+id+"/snooze", `{"until":"`+time.Now().Add(48*time.Hour).UTC().Format(time.RFC3339)+`"}`), 204)
+	w.sees(t, w.boss, "todo", "")
+	w.sees(t, w.boss, "snoozed", "approval")
+
+	// Late, it is also of the owners (E7).
+	w.exec(t, `UPDATE team_approvals SET due_at=now()-interval '1 hour' WHERE id=$1`, id)
+	w.sees(t, w.owner, "todo", "approval late")
+	w.sees(t, w.recruiter, "waiting", "approval_waiting late")
+	w.exec(t, `UPDATE team_approvals SET due_at=now()+interval '1 day' WHERE id=$1`, id)
+	// So it is when the chosen one left, or nobody is chosen; and they no longer see anything of it.
+	w.exec(t, `UPDATE company_members SET role='stakeholder' WHERE user_id=$1`, w.boss.userID)
+	if item := w.sees(t, w.owner, "todo", "approval"); w.sees(t, w.recruiter, "waiting", "approval_waiting")[0].Contact != nil || len(item) != 1 {
+		t.Error("the one who left still answers")
+	}
+	w.exec(t, `UPDATE company_members SET role='recruiter' WHERE user_id=$1`, w.boss.userID)
+	w.exec(t, `UPDATE vacancy_approvers SET user_id=NULL WHERE draft_id=$1`, w.vacancy)
+	w.sees(t, w.owner, "todo", "approval")
+	w.sees(t, w.boss, "snoozed", "")
+	w.exec(t, `UPDATE vacancy_approvers SET user_id=$2 WHERE draft_id=$1`, w.vacancy, w.boss.userID)
+
+	// A no that goes back is done for both.
+	w.says(t, w.boss, id, no, 204)
+	w.sees(t, w.boss, "todo", "")
+	w.sees(t, w.recruiter, "waiting", "")
+	w.pass(t)
+	w.sees(t, w.recruiter, "todo", "")
+	w.sees(t, w.boss, "done", "approval rejected")
+	if item := w.sees(t, w.recruiter, "done", "team_declined returned")[0]; item.Done.By == nil || *item.Done.By != w.name(t, w.boss) || *item.Text != "Busco WMS" || *item.Reason != "wrong_profile" {
+		t.Errorf("%+v", item)
+	}
+	w.sees(t, w.outside, "done", "")
+
+	// A no without a way back, and a yes that only proposes, ask the recruiter until they do something.
+	w.asks(t, 1, `"approval":{"mode":"propose","days":2}`)
+	w.move(t, pid, 1)
+	w.says(t, w.boss, w.waiting(t, pid), no, 204)
+	w.sees(t, w.recruiter, "todo", "")
+	w.pass(t)
+	if item := w.sees(t, w.recruiter, "todo", "team_declined")[0]; *item.Contact != w.name(t, w.boss) || *item.Text != "Busco WMS" {
+		t.Errorf("%+v", item)
+	}
+	w.sees(t, w.owner, "todo", "")
+	path := "job-drafts/" + w.vacancy + "/participations/" + pid + "/approval"
+	w.check(t, w.as(t, w.recruiter, "POST", path, `{"note":"Míralo otra vez"}`), 201)
+	w.sees(t, w.recruiter, "todo", "")
+	w.says(t, w.boss, w.waiting(t, pid), yes, 204)
+	w.pass(t)
+	w.sees(t, w.recruiter, "todo", "team_approved")
+	w.move(t, pid, 2)
+	w.sees(t, w.recruiter, "todo", "")
+}
+
+// Whoever answers is also who follows the vacancy: it is asked once.
+func TestTeamApproval_AskedOnceToWhoFollowsAndAnswers(t *testing.T) {
+	w := newApprovalWorld(t)
+	w.exec(t, `UPDATE vacancy_approvers SET user_id=$2 WHERE draft_id=$1`, w.vacancy, w.recruiter.userID)
+	_, id := w.came(t)
+	w.sees(t, w.recruiter, "todo", "approval")
+	w.sees(t, w.recruiter, "waiting", "")
+	w.says(t, w.recruiter, id, yes, 204)
+	w.pass(t)
+	w.sees(t, w.recruiter, "done", "approval approved")
+}
+
+func TestTeamApproval_WhatWhoeverAnswersReads(t *testing.T) {
+	w := newApprovalWorld(t)
+	pid, id := w.came(t)
+	w.exec(t, `UPDATE team_approvals SET note='Habla inglés' WHERE id=$1`, id)
+	r := w.as(t, w.boss, "GET", "approvals/"+id, "")
+	w.check(t, r, 200, `"note":"Habla inglés"`, `"status":"waiting"`, `"answer":null`, `"can_undo":false`, `"participation_id":"`+pid+`"`, `"screening":[`, `"criteria":[`, `"marks":[`, w.name(t, w.recruiter))
+	// Nothing to reach them with, nor what they want to earn, nor anything of the board.
+	email := w.one(t, `SELECT u.email FROM process_participations p JOIN users u ON u.id=p.candidate_id WHERE p.id=$1`, pid)
+	for _, private := range []string{email, `"contact"`, `"phone"`, "salary", `"etag"`, "linkedin"} {
+		if strings.Contains(string(r.body), private) {
+			t.Errorf("it says %s", private)
+		}
+	}
+	if n := w.one(t, `SELECT count(*)::text FROM audit_events WHERE event_type='ParticipationViewed' AND actor_id=$1 AND entity_id=$2`, w.boss.userID, pid); n != "1" {
+		t.Errorf("%s reads recorded", n)
+	}
+	w.check(t, w.as(t, w.owner, "GET", "approvals/"+id, ""), 200)
+	for name, tc := range map[string]struct {
+		who    draftFlowActor
+		status int
+	}{"a recruiter outside": {w.outside, 404}, "a stakeholder": {w.client, 403}, "another company": {w.foreign, 404}} {
+		t.Run(name, func(t *testing.T) {
+			for _, path := range []string{"", "/cv"} {
+				w.check(t, w.as(t, tc.who, "GET", "approvals/"+id+path, ""), tc.status)
+			}
+		})
+	}
+	// It does not open the vacancy, nor the person in it.
+	for _, path := range []string{"/board", "/participations/" + pid, "/participations/" + pid + "/cv", "/participations/" + pid + "/history", "/checklist/marks"} {
+		w.check(t, w.as(t, w.boss, "GET", "job-drafts/"+w.vacancy+path, ""), 404)
+	}
+	w.says(t, w.boss, id, no, 204)
+	w.check(t, w.as(t, w.boss, "GET", "approvals/"+id, ""), 200, `"decision":"rejected"`, `"outcome":null`, `"can_undo":true`)
+	w.pass(t)
+	w.check(t, w.as(t, w.boss, "GET", "approvals/"+id, ""), 200, `"outcome":"returned"`, `"can_undo":true`)
+	w.move(t, pid, 1)
+	w.check(t, w.as(t, w.boss, "GET", "approvals/"+id, ""), 200, `"can_undo":false`)
+	// Nobody waits for an answer about whoever left: nothing is read any more.
+	closed := w.waiting(t, pid)
+	w.move(t, pid, 2)
+	w.check(t, w.as(t, w.boss, "GET", "approvals/"+closed, ""), 409, "approval_closed")
+	w.check(t, w.as(t, w.boss, "GET", "approvals/"+closed+"/cv", ""), 409, "approval_closed")
+}
+
+func TestTeamApproval_OnTheBoardAndInTheHistory(t *testing.T) {
+	w := newApprovalWorld(t)
+	pid, id := w.came(t)
+	on := func() string {
+		t.Helper()
+		var board struct {
+			Participations []struct {
+				ID       string
+				Approval json.RawMessage
+			}
+		}
+		if err := json.Unmarshal(w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/board", "").body, &board); err != nil {
+			t.Fatal(err)
+		}
+		detail, err := json.Marshal(draftFlowObject(t, w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/participations/"+pid, "").body)["approval"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range board.Participations {
+			if item.ID == pid {
+				if (item.Approval == nil) != (string(detail) == "null") {
+					t.Fatalf("the board says %s and the detail %s", item.Approval, detail)
+				}
+				return string(item.Approval)
+			}
+		}
+		t.Fatal("not in the board")
+		return ""
+	}
+	if got := on(); !strings.Contains(got, `"id":"`+id+`"`) || !strings.Contains(got, `"status":"waiting"`) || !strings.Contains(got, `"answerer_name":"`+w.name(t, w.boss)) || !strings.Contains(got, `"late":false`) {
+		t.Error(got)
+	}
+	w.says(t, w.boss, id, no, 204)
+	if got := on(); !strings.Contains(got, `"status":"rejected"`) || !strings.Contains(got, `"comment":"Busco WMS"`) {
+		t.Error(got)
+	}
+	w.pass(t)
+	if got := on(); got != "" {
+		t.Errorf("back in the first column: %s", got)
+	}
+	answers := func() string {
+		t.Helper()
+		out := []string{}
+		for _, entry := range draftFlowObject(t, w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/participations/"+pid+"/history", "").body)["items"].([]any) {
+			said := "-"
+			if answer, ok := entry.(map[string]any)["team_answer"].(map[string]any); ok {
+				said = fmt.Sprint(answer["decision"], ":", answer["by_name"] == w.name(t, w.boss))
+			}
+			out = append(out, said)
+		}
+		return strings.Join(out, " ")
+	}
+	before := answers()
+	if !strings.HasSuffix(before, " rejected:true") || strings.Count(before, "rejected") != 1 {
+		t.Error(before)
+	}
+	// Coming back is another stay: it says what is asked now, and not what was answered then.
+	w.move(t, pid, 1)
+	if got := on(); !strings.Contains(got, `"status":"waiting"`) || strings.Contains(got, "Busco") {
+		t.Error(got)
+	}
+	if got := answers(); got != before+" -" {
+		t.Error(got)
+	}
+	// A no that leaves them there is said, and the history has nothing of it: nobody moved.
+	w.asks(t, 1, `"approval":{"mode":"auto","days":2}`)
+	w.says(t, w.boss, w.waiting(t, pid), no, 204)
+	w.pass(t)
+	if got := on(); !strings.Contains(got, `"status":"rejected"`) || answers() != before+" -" {
+		t.Error(got, answers())
+	}
+}
+
+// The same file that the board gives, and its reading is recorded.
+func TestTeamApproval_TheCV(t *testing.T) {
+	f := newCandidateCVFixture(t, "organic")
+	var id, vacancy string
+	if err := f.h.pool.QueryRow(t.Context(), `INSERT INTO team_approvals (id,company_id,process_id,participation_id,stage_id,due_at) SELECT $1,v.company_id,v.id,p.id,p.stage_id,now()+interval '1 day' FROM process_participations p JOIN vacancy_processes v ON v.id=p.process_id WHERE p.id=$2 RETURNING id::text,process_id::text`, uuid.New(), f.pid).Scan(&id, &vacancy); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) draftFlowResponse {
+		t.Helper()
+		r := f.h.do(t, "GET", "/v2/me/company/"+path, "", f.owner.token, nil)
+		if r.status != 200 || len(r.body) == 0 {
+			t.Fatalf("%s %d %s", path, r.status, r.body)
+		}
+		return r
+	}
+	mine, board := get("approvals/"+id+"/cv"), get("job-drafts/"+vacancy+"/participations/"+f.pid.String()+"/cv")
+	if string(mine.body) != string(board.body) || mine.header.Get("Content-Disposition") != board.header.Get("Content-Disposition") || mine.header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Error("not the file of the board")
+	}
+	var read int
+	if err := f.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM audit_events WHERE event_type='ParticipationCVDownloaded' AND entity_id=$1 AND actor_id=$2`, f.pid, f.owner.userID).Scan(&read); err != nil || read != 2 {
+		t.Errorf("%d downloads recorded, %v", read, err)
+	}
+}

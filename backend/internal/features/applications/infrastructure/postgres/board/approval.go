@@ -1,0 +1,67 @@
+package board
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
+	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// setApproval says what is asked to the team about whoever is in a column that wants it, and what was answered there
+// (column-questions-v1 §2.4). Only of their stay of now: what was closed or undone is not said.
+func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
+	byID, ids := map[uuid.UUID]*app.Item{}, []uuid.UUID{}
+	for _, item := range items {
+		if item.Discard == nil {
+			byID[item.ID], ids = item, append(ids, item.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (t.participation_id) t.participation_id,t.id,t.status,t.note,t.asked_at,t.due_at,t.status='waiting' AND t.due_at<now(),t.reason_code,t.comment,by_whom.full_name,
+ (SELECT u.full_name FROM vacancy_approvers a JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL JOIN company_members m ON m.user_id=a.user_id AND m.company_id=t.company_id AND m.role IN ('owner','recruiter') WHERE a.draft_id=t.process_id)
+ FROM team_approvals t JOIN process_participations p ON p.id=t.participation_id AND p.stage_id=t.stage_id LEFT JOIN users by_whom ON by_whom.id=t.answered_by
+ WHERE t.participation_id=ANY($1) AND t.status<>'closed' AND t.outcome IS DISTINCT FROM 'undone'
+ AND t.asked_at>=COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at)
+ ORDER BY t.participation_id,t.asked_at DESC,t.id DESC`, ids)
+	if err != nil {
+		return fmt.Errorf("read approvals of the board: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var participation uuid.UUID
+		out := &app.ItemApproval{}
+		if err := rows.Scan(&participation, &out.ID, &out.Status, &out.Note, &out.AskedAt, &out.DueAt, &out.Late, &out.ReasonCode, &out.Comment, &out.AnsweredBy, &out.Answerer); err != nil {
+			return fmt.Errorf("read approvals of the board: %w", err)
+		}
+		out.AskedAt, out.DueAt = out.AskedAt.UTC(), out.DueAt.UTC()
+		byID[participation].Approval = out
+	}
+	return rows.Err()
+}
+
+// Screening is what a locked participation answered when applying, with the question of each answer.
+func (m *Mutation) Screening(ctx context.Context, participation uuid.UUID) ([]app.Screening, error) {
+	var questions, answers []byte
+	if err := m.tx.QueryRow(ctx, `SELECT questions_snapshot,answers_snapshot FROM process_participations WHERE process_id=$1 AND id=$2`, m.process, participation).Scan(&questions, &answers); err != nil {
+		return nil, fmt.Errorf("read application answers: %w", err)
+	}
+	var qs []intake.Question
+	var as []intake.Answer
+	if err := errors.Join(json.Unmarshal(questions, &qs), json.Unmarshal(answers, &as)); err != nil {
+		return nil, fmt.Errorf("decode application answers: %w", err)
+	}
+	return screeningOf(qs, as)
+}
+
+// File opens the CV of a participation for somebody that the caller authorized, and records who. The caller serves it only
+// after the mutation is committed, and closes it otherwise.
+func (m *Mutation) File(ctx context.Context, reader, participation uuid.UUID) (app.File, error) {
+	return m.store.openFile(ctx, m.tx, m.company, reader, m.process, participation, false)
+}

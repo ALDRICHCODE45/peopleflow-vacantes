@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/application"
@@ -194,12 +195,7 @@ func (s *Store) Undo(ctx context.Context, company, actor, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		listed := false
-		for _, stage := range v.Stages() {
-			listed = listed || stage.ID == a.stage
-		}
-		// Before it acts there is nothing after it: they only have to be there still.
-		if person.Discarded || !listed || a.outcome != nil && (a.history == nil || *a.history != last) || a.outcome == nil && person.StageID != a.stage {
+		if !undoable(a, person, v.Stages(), last) {
 			return app.ErrCannotUndo
 		}
 		if _, err := v.Tx().Exec(ctx, `UPDATE team_approvals SET outcome='undone' WHERE id=$1`, id); err != nil {
@@ -226,6 +222,17 @@ func (s *Store) Undo(ctx context.Context, company, actor, id uuid.UUID) error {
 		}
 		return s.record(ctx, v.Tx(), audit.EventTeamApprovalUndone, actor, a, "")
 	})
+}
+
+// undoable is whether nothing happened after the answer. Before it acts, they only have to be there still.
+func undoable(a approval, person *app.Person, stages []app.Stage, last uuid.UUID) bool {
+	if person.Discarded || !slices.ContainsFunc(stages, func(stage app.Stage) bool { return stage.ID == a.stage }) {
+		return false
+	}
+	if a.outcome == nil {
+		return person.StageID == a.stage
+	}
+	return *a.outcome != app.Undone && a.history != nil && *a.history == last
 }
 
 func lastHistory(ctx context.Context, tx pgx.Tx, participation uuid.UUID) (uuid.UUID, error) {

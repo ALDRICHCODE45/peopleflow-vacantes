@@ -51,6 +51,25 @@ func (s *Store) GetChecklistMarks(ctx context.Context, companyID, actorID, id uu
 	return items, rows.Err()
 }
 
+// ChecklistOf is what is reviewed of one person and how it is marked, for somebody that the caller authorized.
+func ChecklistOf(ctx context.Context, tx pgx.Tx, vacancy, participation uuid.UUID) ([]checklist.Criterion, []checklist.Mark, error) {
+	c, _, err := readChecklist(ctx, tx, vacancy)
+	if err != nil {
+		return nil, nil, err
+	}
+	marks := []checklist.Mark{}
+	for _, criterion := range c.Criteria {
+		mark, found, err := readChecklistMark(ctx, tx, participation, uuid.MustParse(criterion.ID))
+		if err != nil {
+			return nil, nil, fmt.Errorf("read checklist mark: %w", err)
+		}
+		if found {
+			marks = append(marks, mark)
+		}
+	}
+	return c.Criteria, marks, nil
+}
+
 // Every mark mutation holds the draft lock before reading the process,
 // checklist and participation. Concurrent replacements and mark writes thus
 // serialize in the same order as lifecycle and pipeline mutations.

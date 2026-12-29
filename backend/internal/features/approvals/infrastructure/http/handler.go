@@ -6,7 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"mime"
 	"net/http"
+	"strconv"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/application"
 	identitysecurity "github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/domain/security"
@@ -19,6 +22,8 @@ type Desk interface {
 	Ask(ctx context.Context, company, actor, vacancy, participation uuid.UUID, note *string) (id uuid.UUID, isNew bool, err error)
 	Answer(ctx context.Context, company, actor, id uuid.UUID, answer app.Answer) error
 	Undo(ctx context.Context, company, actor, id uuid.UUID) error
+	Read(ctx context.Context, company, actor, id uuid.UUID) (app.Reading, error)
+	File(ctx context.Context, company, actor, id uuid.UUID) (app.File, error)
 }
 
 const maxBytes = 1 << 14
@@ -31,6 +36,8 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireRecruiter func(http.Handle
 	r.Group(func(r chi.Router) {
 		r.Use(requireRecruiter)
 		r.Post("/v2/me/company/job-drafts/{id}/participations/{pid}/approval", h.ask)
+		r.Get("/v2/me/company/approvals/{approval_id}", h.read)
+		r.Get("/v2/me/company/approvals/{approval_id}/cv", h.file)
 		r.Put("/v2/me/company/approvals/{approval_id}/answer", h.answer)
 		r.Post("/v2/me/company/approvals/{approval_id}/undo", h.undo)
 	})
@@ -112,6 +119,42 @@ func (h *Handler) undo(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Handler) read(w http.ResponseWriter, r *http.Request) {
+	who, ids, ok := opened(w, r, "approval_id")
+	if !ok {
+		return
+	}
+	out, err := h.desk.Read(r.Context(), who.CompanyID, who.UserID, ids[0])
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	httpjson.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) file(w http.ResponseWriter, r *http.Request) {
+	who, ids, ok := opened(w, r, "approval_id")
+	if !ok {
+		return
+	}
+	out, err := h.desk.File(r.Context(), who.CompanyID, who.UserID, ids[0])
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	defer out.Reader.Close()
+	extension := ".pdf"
+	if out.ContentType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" {
+		extension = ".docx"
+	}
+	w.Header().Set("Content-Type", out.ContentType)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": httpjson.AttachmentFilename(out.Name, extension)}))
+	w.Header().Set("Content-Length", strconv.FormatInt(out.Size, 10))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, out.Reader)
+}
+
 func done(w http.ResponseWriter, err error) {
 	if err != nil {
 		writeError(w, err)
@@ -138,7 +181,7 @@ func writeError(w http.ResponseWriter, err error) {
 	}{
 		{app.ErrNotFound, httpjson.CodeNotFound}, {app.ErrUnauthenticated, httpjson.CodeUnauthenticated}, {app.ErrForbidden, httpjson.CodeForbidden},
 		{app.ErrTeamAccessEnded, httpjson.CodeTeamAccessEnded}, {app.ErrCompanyInactive, httpjson.CodeCompanyInactive}, {app.ErrCompanyNotActive, httpjson.CodeCompanyNotActive},
-		{app.ErrNotPublished, httpjson.CodeVacancyNotPublished}, {app.ErrNotAsked, httpjson.CodeApprovalNotAsked}, {app.ErrClosed, httpjson.CodeApprovalClosed}, {app.ErrCannotUndo, httpjson.CodeApprovalCannotUndo},
+		{app.ErrNotPublished, httpjson.CodeVacancyNotPublished}, {app.ErrStorageUnavailable, httpjson.CodeCVStorageUnavailable}, {app.ErrNotAsked, httpjson.CodeApprovalNotAsked}, {app.ErrClosed, httpjson.CodeApprovalClosed}, {app.ErrCannotUndo, httpjson.CodeApprovalCannotUndo},
 	} {
 		if errors.Is(err, pair.err) {
 			code = pair.code

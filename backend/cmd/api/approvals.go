@@ -11,6 +11,7 @@ import (
 	approvalsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/infrastructure/postgres"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/businesscalendar"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/draftstore"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,7 +52,7 @@ func (v *approvalsVacancy) Stages() []approvals.Stage {
 	stages := v.mutation.Pipeline().Stages
 	out := make([]approvals.Stage, len(stages))
 	for i, stage := range stages {
-		out[i] = approvals.Stage{ID: stage.ID, Placement: stage.Kind == "placement"}
+		out[i] = approvals.Stage{ID: stage.ID, Name: stage.Name, Placement: stage.Kind == "placement"}
 	}
 	return out
 }
@@ -77,6 +78,30 @@ func (v *approvalsVacancy) Move(ctx context.Context, person *approvals.Person, s
 	return nil
 }
 
+func (v *approvalsVacancy) Read(ctx context.Context, person *approvals.Person) (approvals.Candidate, error) {
+	item := v.items[person.ID]
+	if item == nil {
+		return approvals.Candidate{}, errors.New("candidate was not locked")
+	}
+	screening, err := v.mutation.Screening(ctx, person.ID)
+	if err != nil {
+		return approvals.Candidate{}, err
+	}
+	criteria, marks, err := draftstore.ChecklistOf(ctx, v.mutation.Tx(), v.mutation.Process(), person.ID)
+	if err != nil {
+		return approvals.Candidate{}, err
+	}
+	return approvals.Candidate{Participation: item.ID, Name: item.Candidate.FullName, Profile: item.Profile, CV: item.CV.Name, Screening: screening, ScreeningAnswers: item.ScreeningAnswers, Criteria: criteria, Marks: marks}, nil
+}
+
+func (v *approvalsVacancy) File(ctx context.Context, reader uuid.UUID, person *approvals.Person) (approvals.File, error) {
+	file, err := v.mutation.File(ctx, reader, person.ID)
+	if err != nil {
+		return approvals.File{}, approvalsBoardError(err)
+	}
+	return approvals.File{Name: file.Name, ContentType: file.ContentType, Size: file.Size, Reader: file.Reader}, nil
+}
+
 func approvalsBoardError(err error) error {
 	var finished *boardapp.ProcessFinished
 	if errors.As(err, &finished) {
@@ -86,7 +111,7 @@ func approvalsBoardError(err error) error {
 		{boardapp.ErrNotFound, approvals.ErrNotFound}, {boardapp.ErrTeamAccessEnded, approvals.ErrTeamAccessEnded},
 		{boardapp.ErrUnauthenticated, approvals.ErrUnauthenticated}, {boardapp.ErrForbidden, approvals.ErrForbidden},
 		{boardapp.ErrCompanyInactive, approvals.ErrCompanyInactive}, {boardapp.ErrCompanyNotActive, approvals.ErrCompanyNotActive},
-		{boardapp.ErrNotPublished, approvals.ErrNotPublished},
+		{boardapp.ErrNotPublished, approvals.ErrNotPublished}, {boardapp.ErrStorageUnavailable, approvals.ErrStorageUnavailable},
 	} {
 		if errors.Is(err, pair[0]) {
 			return pair[1]

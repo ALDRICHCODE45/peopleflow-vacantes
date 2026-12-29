@@ -4,8 +4,10 @@ package application
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -40,9 +42,11 @@ var (
 	ErrCompanyInactive  = errors.New("company was deleted")
 	ErrCompanyNotActive = errors.New("company is not active")
 	ErrNotPublished     = errors.New("vacancy has no process")
-	ErrNotAsked         = errors.New("nobody approves in that column")
-	ErrClosed           = errors.New("approval is closed")
-	ErrCannotUndo       = errors.New("approval cannot be undone")
+	// ErrStorageUnavailable is that the CV cannot be opened now.
+	ErrStorageUnavailable = errors.New("cv storage unavailable")
+	ErrNotAsked           = errors.New("nobody approves in that column")
+	ErrClosed             = errors.New("approval is closed")
+	ErrCannotUndo         = errors.New("approval cannot be undone")
 )
 
 // ProcessFinished carries how the vacancy ended, as the board says it.
@@ -56,7 +60,7 @@ type Answered struct{ By, Decision string }
 func (*Answered) Error() string { return "approval already answered" }
 
 type Stage struct {
-	ID        string
+	ID, Name  string
 	Placement bool
 }
 
@@ -73,6 +77,57 @@ type Vacancy interface {
 	Stages() []Stage
 	Lock(ctx context.Context, participation uuid.UUID) (*Person, error)
 	Move(ctx context.Context, person *Person, stage string) error
+	// Read is what whoever answers sees of somebody locked. Never how to reach them nor what they want to earn (§2.3).
+	Read(ctx context.Context, person *Person) (Candidate, error)
+	// File opens the CV of somebody and records who reads it.
+	File(ctx context.Context, reader uuid.UUID, person *Person) (File, error)
+}
+
+// Candidate is a person as whoever answers sees them. The board and the checklist own the shapes inside.
+type Candidate struct {
+	Participation    uuid.UUID `json:"participation_id"`
+	Name             string    `json:"full_name"`
+	Profile          any       `json:"profile"`
+	CV               string    `json:"cv_name"`
+	Screening        any       `json:"screening"`
+	ScreeningAnswers any       `json:"screening_answers"`
+	Criteria         any       `json:"criteria"`
+	Marks            any       `json:"marks"`
+}
+
+type File struct {
+	Name, ContentType string
+	Size              int64
+	Reader            io.ReadCloser
+}
+
+// Reading is one request, whole.
+type Reading struct {
+	ID      uuid.UUID `json:"id"`
+	Status  string    `json:"status"`
+	Vacancy struct {
+		ID     uuid.UUID `json:"id"`
+		Title  string    `json:"title"`
+		Client *string   `json:"client_name"`
+	} `json:"vacancy"`
+	Stage     string    `json:"stage_name"`
+	Candidate Candidate `json:"candidate"`
+	Note      *string   `json:"note"`
+	AskedBy   *string   `json:"asked_by_name"`
+	AskedAt   time.Time `json:"asked_at"`
+	DueAt     time.Time `json:"due_at"`
+	Late      bool      `json:"late"`
+	Answer    *struct {
+		Decision string    `json:"decision"`
+		Reason   *string   `json:"reason_code"`
+		Comment  *string   `json:"comment"`
+		By       string    `json:"by_name"`
+		At       time.Time `json:"at"`
+		ActsAt   time.Time `json:"acts_at"`
+		// Outcome is what it did; null until it takes effect.
+		Outcome *string `json:"outcome"`
+	} `json:"answer"`
+	CanUndo bool `json:"can_undo"`
 }
 
 type Board interface {
