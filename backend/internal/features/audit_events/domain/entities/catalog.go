@@ -186,9 +186,10 @@ const (
 	EventVacancyApproverChanged = "VacancyApproverChanged"
 
 	// Team approval (column-questions-v1 §2.3).
-	EventTeamApprovalAsked    = "TeamApprovalAsked"
-	EventTeamApprovalAnswered = "TeamApprovalAnswered"
-	EventTeamApprovalUndone   = "TeamApprovalUndone"
+	EventTeamApprovalAsked      = "TeamApprovalAsked"
+	EventTeamApprovalAnswered   = "TeamApprovalAnswered"
+	EventTeamApprovalUndone     = "TeamApprovalUndone"
+	EventTeamApprovalTookEffect = "TeamApprovalTookEffect"
 
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
@@ -297,6 +298,7 @@ var catalog = []EventSpec{
 	spec(EventTeamApprovalAsked, CategoryPipeline, "approval_id", "stage_id"),
 	spec(EventTeamApprovalAnswered, CategoryPipeline, "approval_id", "decision", "stage_id"),
 	spec(EventTeamApprovalUndone, CategoryPipeline, "approval_id", "stage_id"),
+	spec(EventTeamApprovalTookEffect, CategoryPipeline, "approval_id", "vacancy_id", "decision", "outcome", "reason_code", "stage_id", "to_stage_id"),
 
 	// team
 	spec(EventVacancyTeamCreated, CategoryTeam, "company_id", "mode", "responsible_user_id", "assignment_id"),

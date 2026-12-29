@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ import (
 
 type approvalWorld struct {
 	*draftFlowHarness
+	events                                           auditport.AuditEventRepository
 	vacancy, company                                 string
 	stages                                           []pipelineconfig.Stage
 	owner, recruiter, boss, outside, client, foreign draftFlowActor
@@ -31,13 +33,17 @@ type approvalWorld struct {
 // company who is not in its team, and is the one chosen.
 func newApprovalWorld(t *testing.T) *approvalWorld {
 	t.Helper()
-	h := newDraftFlowHarness(t)
+	return newApprovalWorldIn(t, newDraftFlowHarness(t), auditpostgres.NewAuditEventRepository())
+}
+
+func newApprovalWorldIn(t *testing.T, h *draftFlowHarness, events auditport.AuditEventRepository) *approvalWorld {
+	t.Helper()
 	company, ownerID, ownerSub := draftFlowNewPrincipal(t, h.pool, "active")
 	member := func(role string) draftFlowActor {
 		id, sub := company.addUser(t, role)
 		return h.actor(t, id, sub)
 	}
-	w := &approvalWorld{draftFlowHarness: h, owner: h.actor(t, ownerID, ownerSub), recruiter: member("recruiter"), boss: member("recruiter"), outside: member("recruiter"), client: member("stakeholder")}
+	w := &approvalWorld{draftFlowHarness: h, events: events, owner: h.actor(t, ownerID, ownerSub), recruiter: member("recruiter"), boss: member("recruiter"), outside: member("recruiter"), client: member("stakeholder")}
 	_, foreignID, foreignSub := draftFlowNewPrincipal(t, h.pool, "active")
 	w.foreign = h.actor(t, foreignID, foreignSub)
 	w.vacancy = publicationFlowReady(t, h, w.recruiter)
@@ -76,7 +82,7 @@ func (w *approvalWorld) asks(t *testing.T, stage int, says string) {
 }
 
 func (w *approvalWorld) board() *boardstore.Store {
-	return boardstore.NewStore(w.pool, auditpostgres.NewAuditEventRepository(), movementContext{w.store}, nil, draftjson.Decode).WithStageEntryHook(entered{newPsychometricStageEntryHook(w.store)})
+	return boardstore.NewStore(w.pool, w.events, movementContext{w.store}, nil, draftjson.Decode).WithStageEntryHook(entered{newPsychometricStageEntryHook(w.store)})
 }
 
 func (w *approvalWorld) as(t *testing.T, who draftFlowActor, method, path, body string) draftFlowResponse {
@@ -154,7 +160,7 @@ func (w *approvalWorld) check(t *testing.T, r draftFlowResponse, status int, par
 
 func (w *approvalWorld) tick(t *testing.T) int {
 	t.Helper()
-	n, err := newApprovals(w.pool, w.board()).Tick(t.Context())
+	n, err := newApprovals(w.pool, w.board(), w.events).Tick(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -691,6 +697,18 @@ func TestTeamApproval_OnTheBoardAndInTheHistory(t *testing.T) {
 	if got := on(); got != "" {
 		t.Errorf("back in the first column: %s", got)
 	}
+	// Whoever finds them there again reads why, until something else happens.
+	declined := func(want bool) {
+		t.Helper()
+		says := `"team_declined":{"approval_id":"` + id + `","by_name":"` + w.name(t, w.boss) + `","reason_code":"wrong_profile","comment":"Busco WMS"}`
+		for _, path := range []string{"/board", "/participations/" + pid} {
+			if got := string(w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+path, "").body); strings.Contains(got, says) != want {
+				t.Errorf("%s says it: %v, want %v", path, !want, want)
+			}
+		}
+	}
+	declined(true)
+	defer declined(false)
 	answers := func() string {
 		t.Helper()
 		out := []string{}

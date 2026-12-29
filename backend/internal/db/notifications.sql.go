@@ -479,6 +479,36 @@ func (q *Queries) GetNotificationEmailRecipient(ctx context.Context, arg GetNoti
 	return i, err
 }
 
+const getNotificationMoveCause = `-- name: GetNotificationMoveCause :one
+SELECT EXISTS (SELECT 1 FROM team_approvals t WHERE t.participation_id = h.participation_id AND t.history_id = h.id) AS team, b.sent_by
+FROM participation_stage_history h
+LEFT JOIN client_submissions s ON s.participation_id = h.participation_id AND s.outcome->>'history_id' = h.id::text
+LEFT JOIN client_batches b ON b.id = s.batch_id
+WHERE h.participation_id = $1::uuid AND h.actor_kind = 'system' AND h.stage_id = $2::uuid
+  AND h.created_at <= $3::timestamptz + interval '1 second'
+ORDER BY h.created_at DESC, h.id DESC LIMIT 1
+`
+
+type GetNotificationMoveCauseParams struct {
+	ParticipationID uuid.UUID          `json:"participation_id"`
+	StageID         uuid.UUID          `json:"stage_id"`
+	OccurredAt      pgtype.Timestamptz `json:"occurred_at"`
+}
+
+type GetNotificationMoveCauseRow struct {
+	Team   bool        `json:"team"`
+	SentBy pgtype.UUID `json:"sent_by"`
+}
+
+// Why the system moved somebody (column-questions-v1 §2.6): the move of the event is the last one that it made of them to
+// that column until then, and the answer that caused it, if any, points to it.
+func (q *Queries) GetNotificationMoveCause(ctx context.Context, arg GetNotificationMoveCauseParams) (GetNotificationMoveCauseRow, error) {
+	row := q.db.QueryRow(ctx, getNotificationMoveCause, arg.ParticipationID, arg.StageID, arg.OccurredAt)
+	var i GetNotificationMoveCauseRow
+	err := row.Scan(&i.Team, &i.SentBy)
+	return i, err
+}
+
 const getNotificationParticipationCandidate = `-- name: GetNotificationParticipationCandidate :one
 SELECT candidate_id
 FROM process_participations
@@ -1534,6 +1564,37 @@ func (q *Queries) ListNotificationJobs(ctx context.Context, arg ListNotification
 			&i.Title,
 			&i.CanOpen,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotificationPipelineConfigs = `-- name: ListNotificationPipelineConfigs :many
+SELECT draft_id, configuration FROM job_draft_pipeline_configs
+WHERE draft_id = ANY ($1::uuid[])
+`
+
+type ListNotificationPipelineConfigsRow struct {
+	DraftID       uuid.UUID `json:"draft_id"`
+	Configuration []byte    `json:"configuration"`
+}
+
+// The columns of each vacancy, to say where somebody went with the name that they have now. None with the usual ones.
+func (q *Queries) ListNotificationPipelineConfigs(ctx context.Context, jobIds []uuid.UUID) ([]ListNotificationPipelineConfigsRow, error) {
+	rows, err := q.db.Query(ctx, listNotificationPipelineConfigs, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNotificationPipelineConfigsRow
+	for rows.Next() {
+		var i ListNotificationPipelineConfigsRow
+		if err := rows.Scan(&i.DraftID, &i.Configuration); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

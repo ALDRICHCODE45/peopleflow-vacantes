@@ -1,3 +1,4 @@
+import { REASONS as REASONS_OF_A_NO } from "@/features/approvals/model";
 import type { NotificationChannel, NotificationGroup, NotificationLink, NotificationScope, NotificationState, NotificationType, PreferenceItem } from "./model";
 
 /**
@@ -9,7 +10,8 @@ import type { NotificationChannel, NotificationGroup, NotificationLink, Notifica
 export type NotificationTone = "primary" | "review" | "danger" | "info" | "success" | "muted";
 export type NotificationIcon =
   | "application" | "due-soon" | "overdue" | "assignment" | "team" | "psychometric-done" | "psychometric-pending"
-  | "status" | "message" | "test" | "client-yes" | "client-no" | "client-question" | "generic";
+  | "status" | "message" | "test" | "client-yes" | "client-no" | "client-question"
+  | "move" | "discard" | "recover" | "approval-yes" | "approval-no" | "generic";
 export type NotificationUrgency = { label: string; variant: "danger" | "review" };
 /** Application status badge of a candidate row (design 04, T4.3); same words and paint as the applications list. */
 export type NotificationStatusBadge = { label: string; variant: "info" | "review" | "neutral" };
@@ -216,6 +218,24 @@ function body(group: NotificationGroup, now: Date): Body {
     }
     case "client_question":
       return { title: `${contact} te hizo una pregunta`, subtitle: [known(group.sample[0]?.name), known(group.job?.title)].filter(Boolean).join(" · ") || null, icon: "client-question", tone: "primary" };
+    case "candidate_moved": {
+      // Nobody of the company did it: a rule, or the client's answer.
+      const who = known(group.latest.actor?.name) ?? (group.latest.actor ? "Alguien" : "PeopleFlow"), to = known(group.stage_name);
+      if (many) return { title: `${group.count} cambios en ${vacancy}`, subtitle: namesLine(group), icon: "move", tone: "info" };
+      if (payload.change === "discarded") return { title: `${who} descartó a ${firstName}`, subtitle: vacancy, icon: "discard", tone: "muted" };
+      if (payload.change === "recovered") return { title: `${who} recuperó a ${firstName}`, subtitle: to ? `Volvió a ${to} en ${vacancy}` : vacancy, icon: "recover", tone: "info" };
+      return { title: `${who} movió a ${firstName}${to ? ` a ${to}` : ""}`, subtitle: vacancy, icon: "move", tone: "info" };
+    }
+    case "team_answered": {
+      const yes = payload.decision === "approved", to = known(group.stage_name), why = REASONS_OF_A_NO.find(one => one.value === payload.reason_code)?.title;
+      const next = payload.outcome === "moved" ? to ? `Pasó a ${to}` : "Cambió de columna" : payload.outcome === "returned" ? to ? `Regresó a ${to}` : "Regresó a otra columna"
+        : payload.outcome === "proposed" ? "Te toca moverlo de columna" : payload.outcome === "stayed" && !yes ? "Te toca decidir qué sigue" : null;
+      return {
+        title: yes ? `${actor} dio el visto bueno a ${firstName}` : `${actor} dice que ${firstName} no avanza`,
+        subtitle: [next ?? vacancy, !yes && why && `Motivo: ${why.charAt(0).toLowerCase()}${why.slice(1)}`].filter(Boolean).join(". "),
+        icon: yes ? "approval-yes" : "approval-no", tone: yes ? "success" : "muted",
+      };
+    }
     default:
       return generic;
   }
@@ -284,6 +304,7 @@ export const FILTER_GROUPS = [
   { key: "team", label: "Vacantes y equipo", types: ["vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added"] },
   { key: "tests", label: "Pruebas", types: ["psychometric_completed", "psychometric_pending"] },
   { key: "clients", label: "Clientes", types: ["client_answered", "client_question"] },
+  { key: "candidates", label: "Candidatos", types: ["candidate_moved", "team_answered"] },
 ] as const satisfies readonly { key: string; label: string; types: readonly NotificationType[] }[];
 export type FilterGroupKey = (typeof FILTER_GROUPS)[number]["key"];
 export type FilterJob = { id: string; title: string | null };
@@ -354,6 +375,8 @@ const PREFERENCE_COPY: Readonly<Record<NotificationType, PreferenceCopy>> = {
   candidate_test_pending: { title: "Pruebas pendientes", description: "Cuando una empresa te envía una prueba psicométrica." },
   client_answered: { title: "Respuesta del cliente", description: "Cuando responde por los candidatos que le enviaste. Un solo aviso por todo el grupo." },
   client_question: { title: "Pregunta del cliente", description: "Cuando te pregunta algo sobre un candidato." },
+  candidate_moved: { title: "Cambio de un candidato", description: "Cuando alguien del equipo, una regla o el cliente mueve, descarta o recupera a alguien." },
+  team_answered: { title: "Visto bueno del encargado", description: "Cuando el encargado dice si un candidato avanza o no." },
 };
 const isKnownType = (type: string): type is NotificationType => Object.hasOwn(PREFERENCE_COPY, type);
 

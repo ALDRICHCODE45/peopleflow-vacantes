@@ -350,7 +350,7 @@ describe("bell and summary", () => {
 
 describe("filters (T3.5, design 07)", () => {
   it("maps the four type groups to the backend types", () => {
-    expect(FILTER_GROUPS.map(g => g.label)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas", "Clientes"]);
+    expect(FILTER_GROUPS.map(g => g.label)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas", "Clientes", "Candidatos"]);
     expect(filterTypes(["deliveries"])).toEqual(["delivery_due_soon", "delivery_overdue", "assignment_deadline_due_soon", "assignment_deadline_overdue"]);
     expect(filterTypes(["applications", "tests"])).toEqual(["application_received", "psychometric_completed", "psychometric_pending"]);
     expect(filterTypes(["team"])).toEqual(["vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added"]);
@@ -403,4 +403,28 @@ describe("filters (T3.5, design 07)", () => {
     expect(markedAllStatus(1)).toBe("1 marcada como leída");
     expect(markedAllStatus(7)).toBe("7 marcadas como leídas");
   });
+});
+
+describe("what the recruiters of a vacancy are told", () => {
+  const ana = { sample: [{ participation_id: anaParticipation, name: "Ana López" }], stage_name: "Screening" };
+  const said = (type: string, payload: Record<string, unknown>, over: Partial<NotificationGroup> = {}) => { const { title, subtitle } = copy(single(type, payload, { ...ana, ...over })); return [title, subtitle]; };
+  const system = { latest: { id: "n1", created_at: "2026-11-26T18:00:00Z", actor: null, payload: { change: "moved" } } };
+
+  it("who moved, discarded or recovered somebody, and to where", () => {
+    expect(said("candidate_moved", { change: "moved" })).toEqual(["Olga Owner movió a Ana López a Screening", "Analista de nómina"]);
+    expect(said("candidate_moved", {}, system)).toEqual(["PeopleFlow movió a Ana López a Screening", "Analista de nómina"]);
+    expect(said("candidate_moved", { change: "discarded" }, { stage_name: undefined })).toEqual(["Olga Owner descartó a Ana López", "Analista de nómina"]);
+    expect(said("candidate_moved", { change: "recovered" })).toEqual(["Olga Owner recuperó a Ana López", "Volvió a Screening en Analista de nómina"]);
+    // A column that is gone is not named, and somebody who left the company is not «PeopleFlow».
+    expect(said("candidate_moved", { change: "moved" }, { stage_name: undefined, latest: { ...system.latest, actor: { user_id: olgaId, name: null } } })).toEqual(["Alguien movió a Ana López", "Analista de nómina"]);
+    expect(said("candidate_moved", { change: "moved" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["3 cambios en Analista de nómina", "Ana López, Candidato y 1 más"]);
+  });
+
+  it.each([
+    [{ decision: "rejected", outcome: "returned", reason_code: "location_availability" }, "Olga Owner dice que Ana López no avanza", "Regresó a Screening. Motivo: por ubicación o disponibilidad"],
+    [{ decision: "rejected", outcome: "stayed", reason_code: "other" }, "Olga Owner dice que Ana López no avanza", "Te toca decidir qué sigue. Motivo: otro motivo"],
+    [{ decision: "rejected", outcome: "left" }, "Olga Owner dice que Ana López no avanza", "Analista de nómina"],
+    [{ decision: "approved", outcome: "moved" }, "Olga Owner dio el visto bueno a Ana López", "Pasó a Screening"],
+    [{ decision: "approved", outcome: "proposed" }, "Olga Owner dio el visto bueno a Ana López", "Te toca moverlo de columna"],
+  ])("what whoever is in charge said: %o", (payload, title, subtitle) => { expect(said("team_answered", payload)).toEqual([title, subtitle]); });
 });

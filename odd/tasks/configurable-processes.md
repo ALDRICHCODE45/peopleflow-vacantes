@@ -23,7 +23,7 @@ changes how a process works needs a proposal with drawings and his yes before an
 - [x] T3 | S8 | analysis of Trust People against this system
 - [x] T4 | S3-S7, S9, S10 | opinion in plain words, then a proposal with drawings: `design/configurable-processes/` (seven), waiting for his yes
 - [x] T5 | S5 | when the client says no: go back to a column or ask, with the label «Ya lo vio el cliente» | #171, approved by him (L10)
-- [ ] T6 | S4 | the approval of somebody of the team («el encargado»)
+- [x] T6 | S4 | the approval of somebody of the team («el encargado») | #176, #177, approved by him (L19); the questions, the emails and the notices of the team are still missing
 - [ ] T7 | S3 | an interview in any column, with the recruiter, the client or both
 - [ ] T8 | S6, S7 | steps in any column, and about 12 own columns (a number of the company, so that a plan may change it)
 - [ ] T9 | S9 | locks, more ways to move alone, what happens if nobody does anything, and «Antes de empezar»

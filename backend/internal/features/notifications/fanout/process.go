@@ -280,6 +280,17 @@ func (d directory) Sender(ctx context.Context, company, job, subject uuid.UUID) 
 	return &id, nil
 }
 
+func (d directory) MoveCause(ctx context.Context, participation, to uuid.UUID, at time.Time) (MoveCause, error) {
+	row, err := d.q.GetNotificationMoveCause(ctx, db.GetNotificationMoveCauseParams{ParticipationID: participation, StageID: to, OccurredAt: pgtype.Timestamptz{Time: at, Valid: true}})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MoveCause{}, nil
+	}
+	if err != nil {
+		return MoveCause{}, err
+	}
+	return MoveCause{Team: row.Team, SentBy: ptrUUID(row.SentBy)}, nil
+}
+
 func ptrUUID(id pgtype.UUID) *uuid.UUID {
 	if !id.Valid {
 		return nil

@@ -220,6 +220,8 @@ Per type (member tree: 11 types; candidate tree: 3 types; order = `types.go:90-1
 | `candidate_message_received` | operational | candidate | on | on (Q1) |
 | `candidate_test_pending` | operational | candidate | on | on (Q1) |
 | `client_answered`, `client_question` | operational | member | on | on: somebody outside is waiting (client-approval-v1 §8) |
+| `candidate_moved` | operational | member | on | off |
+| `team_answered` | operational | member | on | off |
 
 **Effective preference** of `(user, company, type, channel)` = the override row's `enabled` if one exists, else the
 default above; a locked pair is always on (no row can exist, D2).
@@ -277,7 +279,7 @@ Body: a partial list; only the listed pairs change.
 }
 ```
 
-- 1–28 entries; each `(type, channel)` at most once; `enabled` is required (boolean).
+- 1–40 entries; each `(type, channel)` at most once; `enabled` is required (boolean).
 - Atomic: validation runs over the whole list first; any error writes nothing.
 - Each entry upserts `(user, company, type, channel)` with `source = 'settings'`, `updated_at = now()` — even when
   `enabled` equals the default (D4). Idempotent: the same body twice leaves the same state.

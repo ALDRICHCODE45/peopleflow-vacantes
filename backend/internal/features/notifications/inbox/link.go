@@ -55,6 +55,16 @@ func LinkFor(t domain.Type, job uuid.UUID, count int, participation *uuid.UUID, 
 			return &Link{Kind: "vacancy_candidates", JobID: j}
 		}
 		return &Link{Kind: "client", JobID: j, ParticipationID: participation.String()}
+	case domain.TypeCandidateMoved:
+		if count == 1 && participation != nil {
+			return &Link{Kind: "participation", JobID: j, ParticipationID: participation.String()}
+		}
+		return &Link{Kind: "vacancy_candidates", JobID: j}
+	case domain.TypeTeamAnswered:
+		if participation == nil {
+			return &Link{Kind: "vacancy_candidates", JobID: j}
+		}
+		return &Link{Kind: "participation", JobID: j, ParticipationID: participation.String()}
 	}
 	return nil
 }

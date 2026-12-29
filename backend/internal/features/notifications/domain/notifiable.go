@@ -65,10 +65,11 @@ var notifiable = map[string]CaptureRule{
 	audit.EventPsychometricInvitationCreated: {Types: []Type{TypePsychometricPending, TypeCandidateTestPending}, Job: "vacancy_id", Participation: "participation_id",
 		Payload: []Field{{"invitation_id", SourceEntityID}}},
 	// D7: only a visible status change notifies; decided at fan-out.
-	audit.EventParticipationMoved:     {Types: []Type{TypeCandidateStatusChanged}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
-	audit.EventParticipationRecovered: {Types: []Type{TypeCandidateStatusChanged}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
+	// §2.6: team gets candidate_moved (also when the visible status does not change).
+	audit.EventParticipationMoved:     {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMoved}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
+	audit.EventParticipationRecovered: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMoved}, Job: "vacancy_id", Participation: SourceEntityID, Payload: stageMove},
 	// D8: has_message selects candidate_message_received, otherwise candidate_status_changed.
-	audit.EventParticipationDiscarded: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMessageReceived}, Job: "vacancy_id", Participation: SourceEntityID,
+	audit.EventParticipationDiscarded: {Types: []Type{TypeCandidateStatusChanged, TypeCandidateMessageReceived, TypeCandidateMoved}, Job: "vacancy_id", Participation: SourceEntityID,
 		Payload: stageMove, HasMessage: true},
 	// client-approval-v1 C3: batch answers notified.
 	audit.EventSubmissionAnswersNotified: {Types: []Type{TypeClientAnswered}, Job: "vacancy_id", Subject: "recipient_user_id", Participation: "participation_id",
@@ -76,6 +77,9 @@ var notifiable = map[string]CaptureRule{
 	// client-approval-v1 C5: client question; only client_contact actor triggers the notice.
 	audit.EventSubmissionMessageSent: {Types: []Type{TypeClientQuestion}, Job: "vacancy_id", Subject: "recipient_user_id", Participation: "participation_id",
 		Payload: []Field{{"contact_id", "contact_id"}}, Actor: string(audit.ActorTypeClientContact)},
+	// §2.6: team_answered when the approval takes effect.
+	audit.EventTeamApprovalTookEffect: {Types: []Type{TypeTeamAnswered}, Job: "vacancy_id", Participation: SourceEntityID,
+		Payload: []Field{{"decision", "decision"}, {"outcome", "outcome"}, {"reason_code", "reason_code"}, {"to_stage_id", "to_stage_id"}}},
 }
 
 // Rule returns a copy of the capture rule of an audit type; ok is false for

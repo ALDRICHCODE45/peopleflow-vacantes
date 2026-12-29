@@ -26,6 +26,8 @@ const (
 	TypeCandidateTestPending      Type = "candidate_test_pending"
 	TypeClientAnswered            Type = "client_answered"
 	TypeClientQuestion            Type = "client_question"
+	TypeCandidateMoved            Type = "candidate_moved"
+	TypeTeamAnswered              Type = "team_answered"
 )
 
 // Kind classifies a type for the inbox and for stage-2 preferences (D12).
@@ -74,6 +76,7 @@ const (
 	GroupApplications         GroupRule = "applications"
 	GroupPsychometrics        GroupRule = "psychometrics"
 	GroupPsychometricsPending GroupRule = "psychometrics_pending"
+	GroupMoves                GroupRule = "moves"
 	GroupSingle               GroupRule = "n"
 )
 
@@ -107,6 +110,8 @@ var types = []Spec{
 	{TypeCandidateTestPending, KindOperational, UrgencyNormal, RecipientCandidate, RelationCandidate, GroupSingle, false},
 	{TypeClientAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
 	{TypeClientQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
+	{TypeCandidateMoved, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupMoves, false},
+	{TypeTeamAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupSingle, false},
 }
 
 var typeIndex = func() map[Type]Spec {

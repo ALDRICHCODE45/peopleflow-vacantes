@@ -294,6 +294,9 @@ type Querier interface {
 	// delivery's company and the company not soft-deleted (candidates: true). No
 	// row = the user is gone.
 	GetNotificationEmailRecipient(ctx context.Context, arg GetNotificationEmailRecipientParams) (GetNotificationEmailRecipientRow, error)
+	// Why the system moved somebody (column-questions-v1 §2.6): the move of the event is the last one that it made of them to
+	// that column until then, and the answer that caused it, if any, points to it.
+	GetNotificationMoveCause(ctx context.Context, arg GetNotificationMoveCauseParams) (GetNotificationMoveCauseRow, error)
 	// Relation candidate: the account behind an organic participation of the job;
 	// NULL for a manual candidate (no account).
 	GetNotificationParticipationCandidate(ctx context.Context, arg GetNotificationParticipationCandidateParams) (pgtype.UUID, error)
@@ -508,6 +511,8 @@ type Querier interface {
 	// an active assignment on it). Jobs of other companies or gone are absent;
 	// has_title is false when the draft has no title.
 	ListNotificationJobs(ctx context.Context, arg ListNotificationJobsParams) ([]ListNotificationJobsRow, error)
+	// The columns of each vacancy, to say where somebody went with the name that they have now. None with the usual ones.
+	ListNotificationPipelineConfigs(ctx context.Context, jobIds []uuid.UUID) ([]ListNotificationPipelineConfigsRow, error)
 	// Creation-time preferences (notifications-v2 D6, D7): the override rows of
 	// one channel for a batch of recipients, read in the inserting tx, one query
 	// per fan-out event / scheduler run. Arrays over-fetch at most their cross

@@ -45,6 +45,10 @@ func (d fakeDirectory) Sender(_ context.Context, _, _, subject uuid.UUID) (*uuid
 	return nil, d.err
 }
 
+func (d fakeDirectory) MoveCause(context.Context, uuid.UUID, uuid.UUID, time.Time) (MoveCause, error) {
+	return MoveCause{}, nil
+}
+
 // initialStatus mirrors CandidateStatus: the initial stage is "submitted".
 type initialStatus struct{ initial uuid.UUID }
 

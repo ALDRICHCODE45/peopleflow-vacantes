@@ -12,6 +12,7 @@ export const NOTIFICATION_TYPES = [
   "vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added",
   "psychometric_completed", "psychometric_pending", "candidate_status_changed", "candidate_message_received", "candidate_test_pending",
   "client_answered", "client_question",
+  "candidate_moved", "team_answered",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const isKnownNotificationType = (type: string): type is NotificationType => (NOTIFICATION_TYPES as readonly string[]).includes(type);
@@ -60,6 +61,8 @@ export const notificationGroupSchema = z.object({
   to_user: userRef.optional(),
   // The first name of the client's person, only on what a client answers or asks.
   contact_first_name: z.string().optional(),
+  // The column where a candidate went, with the name it has now; absent when it is gone.
+  stage_name: z.string().optional(),
   // Candidate side only (L14): null when the vacancy can no longer be resolved; absent on member items.
   company: z.object({ id: uuid, name: z.string() }).nullable().optional(),
 });
@@ -107,8 +110,8 @@ export const errorEnvelopeSchema = z.object({
  */
 export const NOTIFICATION_CHANNELS = ["in_app", "email"] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
-/** PUT limit: 1–28 entries (14 types × 2 channels). */
-export const MAX_PREFERENCE_ENTRIES = 28;
+/** PUT limit: 1–40 entries; the largest tree has 15 types × 2 channels. */
+export const MAX_PREFERENCE_ENTRIES = 40;
 /** Backend type names are snake_case enums; anything else is refused locally and dropped from `data.types`. */
 export const PREFERENCE_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 

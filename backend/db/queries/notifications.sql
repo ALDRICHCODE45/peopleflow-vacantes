@@ -117,6 +117,17 @@ WHERE cm.company_id = sqlc.arg('company_id')::uuid AND cm.role <> 'stakeholder'
 ORDER BY (cm.user_id = sqlc.arg('subject_user_id')::uuid) DESC, cm.user_id
 LIMIT 1;
 
+-- name: GetNotificationMoveCause :one
+-- Why the system moved somebody (column-questions-v1 §2.6): the move of the event is the last one that it made of them to
+-- that column until then, and the answer that caused it, if any, points to it.
+SELECT EXISTS (SELECT 1 FROM team_approvals t WHERE t.participation_id = h.participation_id AND t.history_id = h.id) AS team, b.sent_by
+FROM participation_stage_history h
+LEFT JOIN client_submissions s ON s.participation_id = h.participation_id AND s.outcome->>'history_id' = h.id::text
+LEFT JOIN client_batches b ON b.id = s.batch_id
+WHERE h.participation_id = sqlc.arg('participation_id')::uuid AND h.actor_kind = 'system' AND h.stage_id = sqlc.arg('stage_id')::uuid
+  AND h.created_at <= sqlc.arg('occurred_at')::timestamptz + interval '1 second'
+ORDER BY h.created_at DESC, h.id DESC LIMIT 1;
+
 -- name: InsertNotification :execrows
 -- Immediate notification (D21): a re-processed event inserts nothing twice.
 -- created_at is the event's occurred_at, so a delayed fan-out keeps the group's
@@ -545,6 +556,11 @@ SELECT d.id,
 FROM job_drafts d
 WHERE d.company_id = sqlc.arg('company_id')::uuid
   AND d.id = ANY (sqlc.arg('job_ids')::uuid[]);
+
+-- name: ListNotificationPipelineConfigs :many
+-- The columns of each vacancy, to say where somebody went with the name that they have now. None with the usual ones.
+SELECT draft_id, configuration FROM job_draft_pipeline_configs
+WHERE draft_id = ANY (sqlc.arg('job_ids')::uuid[]);
 
 -- name: ListNotificationCandidateNames :many
 -- Read-time candidate names (D19): the name the company currently sees for

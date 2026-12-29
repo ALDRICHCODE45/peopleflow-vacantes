@@ -81,6 +81,8 @@ type Item struct {
 	ToUser      *Person        `json:"to_user,omitempty"`
 	// Contact is the first name of the client's person, on the types that have one.
 	Contact *string `json:"contact_first_name,omitempty"`
+	// Stage is the column where they went, with the name it has now; absent when it is gone.
+	Stage *string `json:"stage_name,omitempty"`
 }
 
 // Job carries the current draft title; null when the job is gone.
@@ -126,10 +128,20 @@ type Subject struct {
 	Name            *string `json:"name"`
 }
 
+// StageNames are the columns of a vacancy by id, from what it has saved (nil: the usual ones). The pipeline belongs to
+// another feature, so it is given from outside.
+type StageNames func(job uuid.UUID, saved []byte) map[string]string
+
 // Store reads the caller's scope through sqlc in one read-only snapshot.
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool       *pgxpool.Pool
+	stageNames StageNames
+}
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+
+// WithStageNames lets the notices say to which column somebody went.
+func (s *Store) WithStageNames(fn StageNames) *Store { s.stageNames = fn; return s }
 
 var readOnly = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
@@ -237,7 +249,7 @@ func (s *Store) List(ctx context.Context, scope Scope, q Query) (Page, error) {
 			r.LatestAt.Time.UTC(), r.FirstAt.Time.UTC(), r.LatestID, r.LatestCreatedAt.Time.UTC(), r.LatestActorUserID, r.LatestParticipationID, r.LatestPayload))
 	}
 
-	if err := resolve(ctx, qs, scope, append(append([]raw{}, attention...), groups...), func(resolved []Item) {
+	if err := resolve(ctx, qs, scope, s.stageNames, append(append([]raw{}, attention...), groups...), func(resolved []Item) {
 		if q.After == nil {
 			items := resolved[:len(attention)]
 			page.Attention = &items
@@ -284,7 +296,7 @@ var personRef = map[domain.Type]string{domain.TypeVacancyReassigned: "from_user_
 
 // resolve fills titles, access-gated candidate names, actors, from/to users,
 // samples and links at read time (D19) and hands the items to done in order.
-func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, done func([]Item)) error {
+func resolve(ctx context.Context, qs *db.Queries, scope Scope, stages StageNames, groups []raw, done func([]Item)) error {
 	jobIDs, userIDs, contactIDs, keys := []uuid.UUID{}, []uuid.UUID{}, []uuid.UUID{}, []string{}
 	people := make([]*uuid.UUID, len(groups))
 	for i, g := range groups {
@@ -385,6 +397,11 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, don
 		}
 	}
 
+	stageNames, err := stageNamesOf(ctx, qs, stages, groups)
+	if err != nil {
+		return err
+	}
+
 	name := func(v string, visible bool) *string {
 		if !visible || v == "" {
 			return nil
@@ -419,11 +436,35 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, groups []raw, don
 		if id, ok := ContactOf(item.Type, g.payload); ok {
 			item.Contact = name(contacts[id], job.canOpen)
 		}
+		if to, _ := g.payload["to_stage_id"].(string); item.Type == domain.TypeCandidateMoved || item.Type == domain.TypeTeamAnswered {
+			item.Stage = name(stageNames[g.jobID][to], job.canOpen)
+		}
 		item.Link = LinkFor(item.Type, g.jobID, item.Count, g.participation, g.payload, job.canOpen)
 		items[i] = item
 	}
 	done(items)
 	return nil
+}
+
+// stageNamesOf reads the columns only of the vacancies whose notices say one.
+func stageNamesOf(ctx context.Context, qs *db.Queries, stages StageNames, groups []raw) (map[uuid.UUID]map[string]string, error) {
+	out, jobs := map[uuid.UUID]map[string]string{}, []uuid.UUID{}
+	for _, g := range groups {
+		if to, _ := g.payload["to_stage_id"].(string); to != "" && stages != nil && out[g.jobID] == nil {
+			out[g.jobID], jobs = stages(g.jobID, nil), append(jobs, g.jobID)
+		}
+	}
+	if len(jobs) == 0 {
+		return out, nil
+	}
+	rows, err := qs.ListNotificationPipelineConfigs(ctx, jobs)
+	if err != nil {
+		return nil, fmt.Errorf("list columns of the notices: %w", err)
+	}
+	for _, r := range rows {
+		out[r.DraftID] = stages(r.DraftID, r.Configuration)
+	}
+	return out, nil
 }
 
 // resolveCandidate fills candidate items (§Endpoints): the title the candidate

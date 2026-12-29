@@ -24,6 +24,8 @@ func TestTypeTableMatchesContract(t *testing.T) {
 		{TypeCandidateTestPending, KindOperational, UrgencyNormal, RecipientCandidate, RelationCandidate, GroupSingle, false},
 		{TypeClientAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
 		{TypeClientQuestion, KindOperational, UrgencyNormal, RecipientMember, RelationSender, GroupSingle, false},
+		{TypeCandidateMoved, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupMoves, false},
+		{TypeTeamAnswered, KindOperational, UrgencyNormal, RecipientMember, RelationTeam, GroupSingle, false},
 	}
 	got := Types()
 	if len(got) != len(want) {

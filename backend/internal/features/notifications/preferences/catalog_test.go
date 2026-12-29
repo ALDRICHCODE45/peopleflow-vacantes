@@ -13,8 +13,8 @@ import (
 func TestBuildCatalogPerTree(t *testing.T) {
 	member := Build(domain.RecipientMember, nil, true)
 	candidate := Build(domain.RecipientCandidate, nil, false)
-	if len(member.Items) != 13 || len(candidate.Items) != 3 {
-		t.Fatalf("items member=%d candidate=%d, want 13/3", len(member.Items), len(candidate.Items))
+	if len(member.Items) != 15 || len(candidate.Items) != 3 {
+		t.Fatalf("items member=%d candidate=%d, want 15/3", len(member.Items), len(candidate.Items))
 	}
 	var wantMember, wantCandidate []domain.Type
 	for _, s := range domain.Types() {
