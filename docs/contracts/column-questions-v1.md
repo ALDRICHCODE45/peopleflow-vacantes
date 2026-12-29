@@ -109,7 +109,23 @@ Anybody else gets 404. Contact data and expected salary are not in it.
 
 Whoever answers may ask the recruiter something before deciding, and the recruiter replies; the request keeps waiting. An email when it is asked (all those of two minutes together) and the reminder of E8, both with a link and without data of the candidate.
 
-### 2.6 Order of building
+### 2.6 The recruiters of the vacancy know
+
+Every change of a candidate reaches the team of the vacancy (relation `team`: active assignments, never a stakeholder), and never whoever made it. Two notification types for members, `operational`, urgency `normal`, on in the bell. Their email exists and is off by default until the user decides how it is grouped.
+
+| | |
+| --- | --- |
+| `candidate_moved` | somebody was moved, discarded or recovered, by a colleague, by a rule or by the client's answer. Grouped by vacancy and day (group rule `moves`), as the applications. Payload `{ change: moved \| discarded \| recovered, to_stage_id }` |
+| `team_answered` | whoever is in charge said yes or no. One item each (`n`). Payload `{ decision, outcome: moved \| proposed \| returned \| stayed, reason_code?, to_stage_id? }`, with whoever answered as the actor. The comment is never copied: it is read in the candidate |
+
+- **One fact, one notice.** A move that the system makes because whoever is in charge answered gives only `team_answered`. One that it makes because the client answered gives `candidate_moved` to the team except whoever sent them, who already gets `client_answered`.
+- `team_answered` is told when the answer takes effect, in its same transaction, and not when it is given: an answer undone before that tells nothing. The new audit event `TeamApprovalTookEffect` (`approval_id`, `vacancy_id`, `decision`, `outcome`, `reason_code`, `stage_id`, `to_stage_id`) is what is captured; its actor is whoever answered. An answer that found the person already elsewhere (`stayed` after leaving) is still told.
+- The payload has ids and closed values only; the names of people and columns are resolved when it is read, as today. A column that is gone is said without its name.
+- Links: `participation` when it is about one person; `vacancy_candidates` for a group.
+- The candidate's own notices do not change: the same event may tell the candidate and the team, each with its type.
+- Words of the bell: «Olga dice que Diego no avanza» / «Regresó a Screening. Motivo: por ubicación o disponibilidad», «Olga dio el visto bueno a Mariana» / «Pasó a Visto bueno del cliente» or «Te toca moverla de columna» when it is only proposed, «Rafa movió a Diego a En proceso», «PeopleFlow movió a …» without an actor, «3 cambios en Jefe de Almacén» with the names for a group.
+
+### 2.7 Order of building
 
 1. Template, copy, vacancy and who it is (§2.1, §2.2). Nothing acts yet.
 2. The request, its answer, its effects and its undo (§2.3), and where it is seen (§2.4).
