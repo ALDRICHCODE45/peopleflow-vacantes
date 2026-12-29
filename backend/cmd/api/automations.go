@@ -6,9 +6,11 @@ import (
 
 	boardapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	boardstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/board"
+	approvalsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/infrastructure/postgres"
 	automations "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
 	automationshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/http"
 	automationsstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/postgres"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/businesscalendar"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/checklist"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/infrastructure/postgres/draftstore"
 	"github.com/google/uuid"
@@ -44,6 +46,9 @@ func (e entered) OnStageEntered(ctx context.Context, tx pgx.Tx, process, partici
 		return err
 	}
 	if err := automationsstore.Arrived(ctx, tx, participation, stage); err != nil {
+		return err
+	}
+	if err := approvalsstore.Entered(ctx, tx, businesscalendar.IsBusinessDay, process, participation, stage); err != nil {
 		return err
 	}
 	if kind != "apply" {

@@ -185,6 +185,11 @@ const (
 	// Vacancy approver (column-questions-v1 §2.2).
 	EventVacancyApproverChanged = "VacancyApproverChanged"
 
+	// Team approval (column-questions-v1 §2.3).
+	EventTeamApprovalAsked    = "TeamApprovalAsked"
+	EventTeamApprovalAnswered = "TeamApprovalAnswered"
+	EventTeamApprovalUndone   = "TeamApprovalUndone"
+
 	// Audit (§8.5).
 	EventAuditLogExported = "AuditLogExported"
 )
@@ -289,6 +294,9 @@ var catalog = []EventSpec{
 	spec(EventParticipationRecovered, CategoryPipeline, "vacancy_id", "from_stage_id", "to_stage_id", "version", "hire", "departure", "recovery_override", "previous_stage_id"),
 	spec(EventParticipationSubstateChanged, CategoryPipeline, "vacancy_id", "from_substate_id", "to_substate_id", "version"),
 	spec(EventParticipationChecklistMarked, CategoryPipeline, "vacancy_id", "criterion_id", "previous", "new"),
+	spec(EventTeamApprovalAsked, CategoryPipeline, "approval_id", "stage_id"),
+	spec(EventTeamApprovalAnswered, CategoryPipeline, "approval_id", "decision", "stage_id"),
+	spec(EventTeamApprovalUndone, CategoryPipeline, "approval_id", "stage_id"),
 
 	// team
 	spec(EventVacancyTeamCreated, CategoryTeam, "company_id", "mode", "responsible_user_id", "assignment_id"),
