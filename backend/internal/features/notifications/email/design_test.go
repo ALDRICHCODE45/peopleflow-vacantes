@@ -45,13 +45,20 @@ var designMatrix = map[string]designRow{
 	"T13": {"info", "#0055A9", "#E6EEF6", "→", "Asignación", ""},
 	"T14": {"info", "#0055A9", "#E6EEF6", "+", "Equipo", ""},
 	// Candidate templates: the company initials and name (Acme Talento).
-	"T15": {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
-	"T16": {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
-	"T17": {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
-	"T18": {"success", "#006B30", "#E6F0EA", "✓", "Cliente", ""},
-	"T19": {"info", "#0055A9", "#E6EEF6", "→", "Cliente", ""},
-	"T20": {"success", "#006B30", "#E6F0EA", "✓", "Cliente", ""},
-	"T21": {"primary", "#7008E7", "#F1E6FD", "?", "Cliente", ""},
+	"T15":           {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
+	"T16":           {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
+	"T17":           {"primary", "#7008E7", "#F1E6FD", "AT", "Acme Talento", ""},
+	"T18":           {"success", "#006B30", "#E6F0EA", "✓", "Cliente", ""},
+	"T19":           {"info", "#0055A9", "#E6EEF6", "→", "Cliente", ""},
+	"T20":           {"success", "#006B30", "#E6F0EA", "✓", "Cliente", ""},
+	"T21":           {"primary", "#7008E7", "#F1E6FD", "?", "Cliente", ""},
+	"T22":           {"info", "#0055A9", "#E6EEF6", "→", "Candidatos", ""},
+	"T22 discarded": {"info", "#0055A9", "#E6EEF6", "→", "Candidatos", ""},
+	"T22 recovered": {"info", "#0055A9", "#E6EEF6", "→", "Candidatos", ""},
+	"T23":           {"info", "#0055A9", "#E6EEF6", "3", "Candidatos", ""},
+	"T24":           {"success", "#006B30", "#E6F0EA", "✓", "Candidatos", ""},
+	"T25":           {"success", "#006B30", "#E6F0EA", "✓", "Candidatos", ""},
+	"T26":           {"info", "#0055A9", "#E6EEF6", "→", "Candidatos", ""},
 }
 
 // Every template renders the 03 anatomy with its tone, glyph, eyebrow,
@@ -124,27 +131,34 @@ func TestRenderBodyEmphasis(t *testing.T) {
 	}
 	job, date := s("Analista de Datos"), "1 de diciembre de 2026"
 	want := map[string]string{
-		"T1":  "Recibiste una postulación nueva el 26 de noviembre de 2026.",
-		"T2":  "Llegaron " + s("3 postulaciones nuevas") + " el 26 de noviembre de 2026.",
-		"T3":  "Un candidato de " + job + " terminó su prueba psicométrica.",
-		"T4":  s("2 candidatos") + " de " + job + " terminaron su prueba psicométrica.",
-		"T5":  "Se envió una prueba psicométrica a un candidato de " + job + " y aún no la responde.",
-		"T6":  "Se enviaron " + s("4 pruebas psicométricas") + " a candidatos de " + job + " y aún no las responden.",
-		"T7":  "La fecha compromiso de " + job + " es el " + u("review", "#844C00", date) + ".",
-		"T8":  "La fecha compromiso de " + job + " era el " + u("danger", "#A9000C", date) + ".",
-		"T9":  "Como " + s("responsable") + " de " + job + ", tu entrega vence el " + u("review", "#844C00", date) + ".",
-		"T10": "Tu entrega como " + s("colaborador") + " de " + job + " era el " + u("danger", "#A9000C", date) + ".",
-		"T11": "Ahora eres responsable de " + job + " en " + s("Acme Talento") + ".",
-		"T12": "Ahora eres responsable de " + job + ". Motivo: " + s("carga de trabajo") + ".",
-		"T13": "Otra persona quedó a cargo de " + job + ". Motivo: " + s("salida del reclutador") + ".",
-		"T14": "Formas parte del equipo de " + job + " como " + s("integrante") + ".",
-		"T15": s("Acme Talento") + " actualizó tu proceso para " + job + ".",
-		"T16": s("Acme Talento") + " te escribió sobre " + job + ". Por privacidad no lo incluimos aquí; léelo en PeopleFlow.",
-		"T17": s("Acme Talento") + " te envió una prueba psicométrica para " + job + ".",
-		"T18": s("Le interesan 2 candidatos") + " para " + job + " y 1 no.",
-		"T19": s("No le interesan 2 candidatos") + " para " + job + ".",
-		"T20": s("Le interesa 1 candidato") + " para " + job + ".",
-		"T21": "Es sobre un candidato de " + job + ". Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.",
+		"T1":            "Recibiste una postulación nueva el 26 de noviembre de 2026.",
+		"T2":            "Llegaron " + s("3 postulaciones nuevas") + " el 26 de noviembre de 2026.",
+		"T3":            "Un candidato de " + job + " terminó su prueba psicométrica.",
+		"T4":            s("2 candidatos") + " de " + job + " terminaron su prueba psicométrica.",
+		"T5":            "Se envió una prueba psicométrica a un candidato de " + job + " y aún no la responde.",
+		"T6":            "Se enviaron " + s("4 pruebas psicométricas") + " a candidatos de " + job + " y aún no las responden.",
+		"T7":            "La fecha compromiso de " + job + " es el " + u("review", "#844C00", date) + ".",
+		"T8":            "La fecha compromiso de " + job + " era el " + u("danger", "#A9000C", date) + ".",
+		"T9":            "Como " + s("responsable") + " de " + job + ", tu entrega vence el " + u("review", "#844C00", date) + ".",
+		"T10":           "Tu entrega como " + s("colaborador") + " de " + job + " era el " + u("danger", "#A9000C", date) + ".",
+		"T11":           "Ahora eres responsable de " + job + " en " + s("Acme Talento") + ".",
+		"T12":           "Ahora eres responsable de " + job + ". Motivo: " + s("carga de trabajo") + ".",
+		"T13":           "Otra persona quedó a cargo de " + job + ". Motivo: " + s("salida del reclutador") + ".",
+		"T14":           "Formas parte del equipo de " + job + " como " + s("integrante") + ".",
+		"T15":           s("Acme Talento") + " actualizó tu proceso para " + job + ".",
+		"T16":           s("Acme Talento") + " te escribió sobre " + job + ". Por privacidad no lo incluimos aquí; léelo en PeopleFlow.",
+		"T17":           s("Acme Talento") + " te envió una prueba psicométrica para " + job + ".",
+		"T18":           s("Le interesan 2 candidatos") + " para " + job + " y 1 no.",
+		"T19":           s("No le interesan 2 candidatos") + " para " + job + ".",
+		"T20":           s("Le interesa 1 candidato") + " para " + job + ".",
+		"T21":           "Es sobre un candidato de " + job + ". Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.",
+		"T22":           "Fue en " + job + ". Por privacidad no decimos quién: míralo en PeopleFlow.",
+		"T22 discarded": "Fue en " + job + ". Por privacidad no decimos quién: míralo en PeopleFlow.",
+		"T22 recovered": "Fue en " + job + ". Por privacidad no decimos quién: míralo en PeopleFlow.",
+		"T23":           "Son de " + job + ". Por privacidad no decimos quiénes: míralos en PeopleFlow.",
+		"T24":           "Dio el visto bueno a " + s("1 candidato") + " de " + job + ".",
+		"T25":           "Dio el visto bueno a " + s("2 candidatos") + " de " + job + ", y " + s("1 candidato no avanza") + ".",
+		"T26":           "Dice que " + s("2 candidatos no avanzan") + " en " + job + ".",
 	}
 	for _, g := range goldens() {
 		m, err := newTestRenderer(t, &fakeSigner{}).Render(g.view)
@@ -234,14 +248,14 @@ func TestRenderDarkModeCSS(t *testing.T) {
 // D14: the visible HTML text is the copy, the labels and the fixed design
 // strings only — no candidate, address or id can appear; Contact, the first
 // name of a client's person, is the one name allowed (client-approval-v1 C3,
-// C5). Everything the renderer
+// C5); Change is a closed value whose unknown ones fail the render. Everything the renderer
 // knows about a person is in View, whose fields are pinned here.
 func TestRenderVisibleTextIsOnlyCopy(t *testing.T) {
 	var fields []string
 	for _, f := range reflect.VisibleFields(reflect.TypeOf(View{})) {
 		fields = append(fields, f.Name)
 	}
-	if got := strings.Join(fields, ","); got != "DeliveryID,Type,To,User,Company,Count,Link,JobTitle,CompanyName,Day,CommitmentDate,Function,Reason,Status,Contact,Approved,Rejected" {
+	if got := strings.Join(fields, ","); got != "DeliveryID,Type,To,User,Company,Count,Link,JobTitle,CompanyName,Day,CommitmentDate,Function,Reason,Status,Contact,Approved,Rejected,Change" {
 		t.Fatalf("View fields changed (D14 review needed): %s", got)
 	}
 	for _, g := range goldens() {

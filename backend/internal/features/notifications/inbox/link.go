@@ -25,7 +25,7 @@ type Link struct {
 func LinkFor(t domain.Type, job uuid.UUID, count int, participation *uuid.UUID, payload map[string]any, canOpen bool) *Link {
 	j := job.String()
 	switch t {
-	case domain.TypeApplicationReceived, domain.TypePsychometricCompleted, domain.TypePsychometricPending:
+	case domain.TypeApplicationReceived, domain.TypePsychometricCompleted, domain.TypePsychometricPending, domain.TypeCandidateMoved, domain.TypeTeamAnswered:
 		if count == 1 && participation != nil {
 			return &Link{Kind: "participation", JobID: j, ParticipationID: participation.String()}
 		}
@@ -55,16 +55,6 @@ func LinkFor(t domain.Type, job uuid.UUID, count int, participation *uuid.UUID, 
 			return &Link{Kind: "vacancy_candidates", JobID: j}
 		}
 		return &Link{Kind: "client", JobID: j, ParticipationID: participation.String()}
-	case domain.TypeCandidateMoved:
-		if count == 1 && participation != nil {
-			return &Link{Kind: "participation", JobID: j, ParticipationID: participation.String()}
-		}
-		return &Link{Kind: "vacancy_candidates", JobID: j}
-	case domain.TypeTeamAnswered:
-		if participation == nil {
-			return &Link{Kind: "vacancy_candidates", JobID: j}
-		}
-		return &Link{Kind: "participation", JobID: j, ParticipationID: participation.String()}
 	}
 	return nil
 }

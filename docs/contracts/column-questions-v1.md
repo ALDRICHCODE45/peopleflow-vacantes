@@ -135,7 +135,7 @@ team_approval_messages  id, approval_id, author_id, side (approver | recruiter),
 
 ### 2.6 The recruiters of the vacancy know
 
-Every change of a candidate reaches the team of the vacancy (relation `team`: active assignments, never a stakeholder), and never whoever made it. Two notification types for members, `operational`, urgency `normal`, on in the bell. Their email exists and is off by default until the user decides how it is grouped.
+Every change of a candidate reaches the team of the vacancy (relation `team`: active assignments, never a stakeholder), and never whoever made it. Two notification types for members, `operational`, urgency `normal`, on in the bell. Their email is on too, and each one can turn it off: how many and in which vacancy, never who (`notifications-v2`, T22 to T26). Those of the same vacancy within ten minutes are one email, also the answers, which the bell tells one by one; and nothing is sent about what was already read in the bell.
 
 | | |
 | --- | --- |

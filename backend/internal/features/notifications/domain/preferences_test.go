@@ -29,8 +29,8 @@ func TestDefaultPreferencesMatchContract(t *testing.T) {
 		{TypeCandidateTestPending, true, true, false, RecipientCandidate},
 		{TypeClientAnswered, true, true, false, RecipientMember},
 		{TypeClientQuestion, true, true, false, RecipientMember},
-		{TypeCandidateMoved, true, false, false, RecipientMember},
-		{TypeTeamAnswered, true, false, false, RecipientMember},
+		{TypeCandidateMoved, true, true, false, RecipientMember},
+		{TypeTeamAnswered, true, true, false, RecipientMember},
 	}
 	if got := len(Types()); got != len(want) {
 		t.Fatalf("types = %d, want %d", got, len(want))

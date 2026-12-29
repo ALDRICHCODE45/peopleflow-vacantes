@@ -12,7 +12,10 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/board"
 	auditpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/postgres"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/capture"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/domain"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/email"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/fanout"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/notifications/sender"
 	"github.com/google/uuid"
 )
 
@@ -134,9 +137,6 @@ func TestTeamNotices_WhatAColleagueDoes(t *testing.T) {
 	w.tell(t)
 	w.wantBell(t, w.colleague, "the colleague", "candidate_moved 4 recovered to "+w.stages[1].Name+" vacancy_candidates")
 	w.wantBell(t, w.recruiter, "whoever did it all")
-	if got := w.one(t, `SELECT count(*)::text FROM notification_email_deliveries d JOIN notifications n ON n.group_key=d.group_key WHERE n.job_id=$1 AND n.type IN ('candidate_moved','team_answered')`, w.vacancy); got != "0" {
-		t.Errorf("%s emails that nobody has asked for", got)
-	}
 }
 
 func TestTeamNotices_WhatWhoeverIsInChargeSays(t *testing.T) {
@@ -237,5 +237,76 @@ func TestTeamNotices_WhatTheClientSays(t *testing.T) {
 	}
 	if got := kinds(colleague); got != "candidate_moved" {
 		t.Errorf("the colleague reads %q", got)
+	}
+}
+
+// postbox keeps what would be sent.
+type postbox struct{ sent []email.Message }
+
+func (p *postbox) Send(_ context.Context, m email.Message) (string, error) {
+	p.sent = append(p.sent, m)
+	return "sent", nil
+}
+
+type noSigner struct{}
+
+func (noSigner) Sign(domain.PreferenceKey) (string, error) { return "token", nil }
+
+// emails is what somebody gets when the ten minutes are over, by the start of each subject.
+func (w *noticeWorld) emails(t *testing.T, who draftFlowActor) []string {
+	t.Helper()
+	w.exec(t, `UPDATE notification_email_deliveries SET send_after=now() - interval '1 second' WHERE job_id=$1 AND status='pending'`, w.vacancy)
+	renderer, err := email.NewRenderer(email.Settings{From: "PeopleFlow <no-reply@example.test>", AppBaseURL: "https://app.example.test", UnsubscribeURL: "https://api.example.test/u"}, noSigner{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := &postbox{}
+	if _, err := sender.New(w.pool, renderer, box, sender.NewBucket(1000, nil, nil), nil).Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	address, out := w.one(t, `SELECT email FROM users WHERE id=$1`, who.userID), []string{}
+	for _, m := range box.sent {
+		if m.To == address {
+			subject, _, _ := strings.Cut(m.Subject, " en ")
+			subject, _, _ = strings.Cut(subject, " de ")
+			out = append(out, subject)
+		}
+		for _, private := range []string{"Busco WMS", "Ada", "wrong_profile"} {
+			if strings.Contains(m.Subject+m.Text, private) {
+				t.Errorf("the email says %q: %s", private, m.Text)
+			}
+		}
+	}
+	return out
+}
+
+func TestTeamNotices_Emails(t *testing.T) {
+	w := newNoticeWorld(t)
+	defer w.forget(t)
+	w.asks(t, 1, `"approval":{"mode":"auto","days":2}`)
+	_, first := w.came(t)
+	_, second := w.came(t)
+	w.tell(t)
+	if got := w.emails(t, w.colleague); !slices.Equal(got, []string{"2 cambios"}) {
+		t.Errorf("the colleague gets %q", got)
+	}
+	w.says(t, w.boss, first, yes, 204)
+	w.says(t, w.boss, second, no, 204)
+	w.pass(t)
+	w.tell(t)
+	// They answer in a row: the bell tells them one by one and the email once.
+	if got := bellSays(t, w.draftFlowHarness, w.recruiter); len(got) != 2 {
+		t.Errorf("the bell: %q", got)
+	}
+	w.check(t, w.as(t, w.colleague, "PUT", "notifications/preferences", `{"preferences":[{"type":"team_answered","channel":"email","enabled":false}]}`), 200)
+	if got := w.emails(t, w.recruiter); !slices.Equal(got, []string{"El encargado respondió por 2 candidatos"}) {
+		t.Errorf("the recruiter gets %q", got)
+	}
+	if left := w.one(t, `SELECT string_agg(status||coalesce(' '||skip_reason,''), ',' ORDER BY status) FROM notification_email_deliveries WHERE type='team_answered' AND job_id=$1`, w.vacancy); left != "sent,skipped preference_off" {
+		t.Errorf("emails: %s", left)
+	}
+	// Whoever answered, and whoever is not of the vacancy, get nothing.
+	if got := w.one(t, `SELECT count(DISTINCT recipient_user_id)::text FROM notification_email_deliveries WHERE recipient_kind='member' AND job_id=$1`, w.vacancy); got != "2" {
+		t.Errorf("%s people got an email", got)
 	}
 }

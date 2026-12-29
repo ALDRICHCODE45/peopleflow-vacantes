@@ -25,6 +25,9 @@ const (
 	varInterested     = "interested"
 	varNotInterested  = "not_interested"
 	varRejected       = "rejected"
+	varHappened       = "happened"
+	varApproved       = "approved"
+	varRefused        = "refused"
 )
 
 // form is the template form of a type: grouped types have .one / .many.
@@ -95,6 +98,17 @@ var templateSpecs = []templateSpec{
 		"{{.contact}} respondió por {{.answered}} de {{.job_title}}", "{{.contact}} ya respondió", "{{.not_interested}} para {{.job_title}}.", "Abrir el pipeline"},
 	{"client_question", domain.TypeClientQuestion, formSingle, []string{varContact},
 		"{{.contact}} tiene una pregunta sobre {{.job_title}}", "{{.contact}} te hizo una pregunta", "Es sobre un candidato de {{.job_title}}. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.", "Responder"},
+	// What happens to the candidates of a vacancy (column-questions-v1 §2.6): how many, never who.
+	{"candidate_moved.one", domain.TypeCandidateMoved, formOne, []string{varHappened},
+		"{{.happened}} en {{.job_title}}", "{{.happened}}", "Fue en {{.job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver candidato"},
+	{"candidate_moved.many", domain.TypeCandidateMoved, formMany, []string{varCount},
+		"{{.count}} cambios en {{.job_title}}", "{{.count}} cambios entre tus candidatos", "Son de {{.job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow.", "Abrir el pipeline"},
+	{"team_answered.yes", domain.TypeTeamAnswered, formYes, []string{varAnswered, varApproved},
+		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado dio el visto bueno", "Dio el visto bueno a {{.approved}} de {{.job_title}}.", "Ver en el pipeline"},
+	{"team_answered.mixed", domain.TypeTeamAnswered, formMixed, []string{varAnswered, varApproved, varRefused},
+		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado ya respondió", "Dio el visto bueno a {{.approved}} de {{.job_title}}, y {{.refused}}.", "Ver en el pipeline"},
+	{"team_answered.no", domain.TypeTeamAnswered, formNo, []string{varAnswered, varRefused},
+		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado ya respondió", "Dice que {{.refused}} en {{.job_title}}.", "Ver en el pipeline"},
 }
 
 // Footers F1 / F2 (§Footers, verbatim).
@@ -120,6 +134,7 @@ var (
 		"workload": "carga de trabajo", "recruiter_departure": "salida del reclutador", "performance": "desempeño",
 		"client_request": "solicitud del cliente", "other": "otro motivo",
 	}
+	changeLabels = map[string]string{"moved": "Un candidato cambió de columna", "discarded": "Descartaron a un candidato", "recovered": "Recuperaron a un candidato"}
 	statusLabels = map[string]string{"submitted": "Enviada", "in_process": "En proceso", "closed": "Cerrada"}
 )
 

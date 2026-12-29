@@ -48,9 +48,9 @@ func TestFanOutResolvesRecipientsFromCurrentData(t *testing.T) {
 	toStakeholderPrev := w.insertEvent(t, pool, pending{eventType: audit.EventVacancyResponsibleReassigned, actor: &w.owner, subject: &w.owner,
 		payload: map[string]any{"from_user_id": str(w.stakeholder), "reason": "other"}})
 	discard := w.insertEvent(t, pool, pending{eventType: audit.EventParticipationDiscarded, actor: &w.recruiter, participation: &w.participation,
-		payload: map[string]any{"from_stage_id": str(later), "to_stage_id": str(later2), "has_message": true}})
+		payload: map[string]any{"from_stage_id": str(later), "to_stage_id": str(later2), "has_message": true}, occurredAt: time.Date(2026, 11, 27, 18, 0, 0, 0, time.UTC)})
 	silentMove := w.insertEvent(t, pool, pending{eventType: audit.EventParticipationMoved, actor: &w.recruiter, participation: &w.participation,
-		payload: map[string]any{"from_stage_id": str(later), "to_stage_id": str(later2)}})
+		payload: map[string]any{"from_stage_id": str(later), "to_stage_id": str(later2)}, occurredAt: time.Date(2026, 11, 28, 18, 0, 0, 0, time.UTC)})
 	// Review finding 5: a real organic participation of the same candidate on a
 	// second job of the company; the process_id predicate must keep it out.
 	_, otherParticipation := w.addJobWithParticipation(t, pool)
@@ -69,6 +69,10 @@ func TestFanOutResolvesRecipientsFromCurrentData(t *testing.T) {
 		}
 		return r
 	}
+	// The recruiter did it: only the owner is told (column-questions-v1 §2.6).
+	moved := func(day, payload string) row {
+		return row{"candidate_moved", str(w.owner), "member", "team", "moves:" + str(w.job) + ":" + day, company, payload}
+	}
 	cases := map[string]struct {
 		event uuid.UUID
 		want  []row
@@ -83,8 +87,8 @@ func TestFanOutResolvesRecipientsFromCurrentData(t *testing.T) {
 		"assignee who is no longer a member":      {toExMember, nil},
 		"assignee whose assignment ended":         {toEnded, nil},
 		"actor subject + stakeholder previous":    {toStakeholderPrev, nil},
-		"discard with message → candidate only":   {discard, []row{{"candidate_message_received", str(w.candidate), "candidate", "candidate", "", nil, `{"status": "closed"}`}}},
-		"move keeping the visible status":         {silentMove, nil},
+		"discard with message → candidate + team": {discard, []row{{"candidate_message_received", str(w.candidate), "candidate", "candidate", "", nil, `{"status": "closed"}`}, moved("2026-11-27", `{"change": "discarded"}`)}},
+		"move keeping the visible status → team":  {silentMove, []row{moved("2026-11-28", `{"change": "moved", "to_stage_id": "`+str(later2)+`"}`)}},
 		"participation of another job: no target": {foreign, team("psychometric_pending", "psychometrics_pending:"+str(w.job)+":2026-03-01", `{"invitation_id": "inv"}`)},
 	}
 	for name, tc := range cases {

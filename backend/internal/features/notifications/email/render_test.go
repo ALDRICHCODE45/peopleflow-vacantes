@@ -150,6 +150,22 @@ func goldens() []golden {
 	t21 := memberView(domain.TypeClientQuestion)
 	t21.Link, t21.Contact = t20.Link, "Laura"
 	clientURL := participationURL + "&ver=cliente"
+	moved := func(change string, count int) View {
+		v := memberView(domain.TypeCandidateMoved)
+		v.Link, v.Change, v.Count = participation, change, count
+		if count > 1 {
+			v.Link = vacancyLink(LinkVacancyCandidates)
+		}
+		return v
+	}
+	said := func(approved, rejected int) View {
+		v := memberView(domain.TypeTeamAnswered)
+		v.Link, v.Count, v.Approved, v.Rejected = vacancyLink(LinkVacancyCandidates), approved+rejected, approved, rejected
+		if v.Count == 1 {
+			v.Link = participation
+		}
+		return v
+	}
 
 	return []golden{
 		{"T1", t1, "application_received.one", "Nueva postulación en Analista de Datos", "Nueva postulación en Analista de Datos", "Recibiste una postulación nueva el 26 de noviembre de 2026.", "Ver candidatos", participationURL, memberPrefsURL, false},
@@ -173,6 +189,13 @@ func goldens() []golden {
 		{"T19", answered(0, 2), "client_answered.no", "Laura respondió por 2 candidatos de Analista de Datos", "Laura ya respondió", "No le interesan 2 candidatos para Analista de Datos.", "Abrir el pipeline", pipelineURL, memberPrefsURL, false},
 		{"T20", t20, "client_answered.yes", "Laura respondió por 1 candidato de Analista de Datos", "Laura ya respondió", "Le interesa 1 candidato para Analista de Datos.", "Abrir el pipeline", clientURL, memberPrefsURL, false},
 		{"T21", t21, "client_question", "Laura tiene una pregunta sobre Analista de Datos", "Laura te hizo una pregunta", "Es sobre un candidato de Analista de Datos. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.", "Responder", clientURL, memberPrefsURL, false},
+		{"T22", moved("moved", 1), "candidate_moved.one", "Un candidato cambió de columna en Analista de Datos", "Un candidato cambió de columna", "Fue en Analista de Datos. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver candidato", participationURL, memberPrefsURL, false},
+		{"T22 discarded", moved("discarded", 1), "candidate_moved.one", "Descartaron a un candidato en Analista de Datos", "Descartaron a un candidato", "Fue en Analista de Datos. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver candidato", participationURL, memberPrefsURL, false},
+		{"T22 recovered", moved("recovered", 1), "candidate_moved.one", "Recuperaron a un candidato en Analista de Datos", "Recuperaron a un candidato", "Fue en Analista de Datos. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver candidato", participationURL, memberPrefsURL, false},
+		{"T23", moved("moved", 3), "candidate_moved.many", "3 cambios en Analista de Datos", "3 cambios entre tus candidatos", "Son de Analista de Datos. Por privacidad no decimos quiénes: míralos en PeopleFlow.", "Abrir el pipeline", pipelineURL, memberPrefsURL, false},
+		{"T24", said(1, 0), "team_answered.yes", "El encargado respondió por 1 candidato de Analista de Datos", "El encargado dio el visto bueno", "Dio el visto bueno a 1 candidato de Analista de Datos.", "Ver en el pipeline", participationURL, memberPrefsURL, false},
+		{"T25", said(2, 1), "team_answered.mixed", "El encargado respondió por 3 candidatos de Analista de Datos", "El encargado ya respondió", "Dio el visto bueno a 2 candidatos de Analista de Datos, y 1 candidato no avanza.", "Ver en el pipeline", pipelineURL, memberPrefsURL, false},
+		{"T26", said(0, 2), "team_answered.no", "El encargado respondió por 2 candidatos de Analista de Datos", "El encargado ya respondió", "Dice que 2 candidatos no avanzan en Analista de Datos.", "Ver en el pipeline", pipelineURL, memberPrefsURL, false},
 	}
 }
 
@@ -195,8 +218,8 @@ func expectedText(g golden) string {
 
 func TestRenderGoldenPerTemplate(t *testing.T) {
 	gs := goldens()
-	if len(gs) != 21 {
-		t.Fatalf("%d goldens, want 21", len(gs))
+	if len(gs) != 28 {
+		t.Fatalf("%d goldens, want 28", len(gs))
 	}
 	for _, g := range gs {
 		t.Run(g.name, func(t *testing.T) {
@@ -581,6 +604,7 @@ func TestTemplateTableCoversTheMap(t *testing.T) {
 		"vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added",
 		"candidate_status_changed", "candidate_message_received", "candidate_test_pending",
 		"client_answered.yes", "client_answered.mixed", "client_answered.no", "client_question",
+		"candidate_moved.one", "candidate_moved.many", "team_answered.yes", "team_answered.mixed", "team_answered.no",
 	}
 	got := TemplateIDs()
 	if strings.Join(got, ",") != strings.Join(want, ",") {
