@@ -60,10 +60,19 @@ export const PROFILE_SHOWN = {
 // Board items (cards, detail, manual 201) add the title frozen at application; the talent base keeps
 // it top-level, so `profileSchema` stays without it. Optional until the backend merges (L29); null for old copies.
 export const boardProfileSchema = profileSchema.extend({ professional_title: z.string().max(120).nullable().optional() }).strict();
+const itemApprovalSchema = z.object({
+  id: uuidSchema, status: z.enum(["waiting", "approved", "rejected"]), /** Null: the owners. */ answerer_name: z.string().nullable(), note: z.string().nullable(),
+  asked_at: timestamp, due_at: timestamp, late: z.boolean(), /** The answer already took effect. */ settled: z.boolean(),
+  answered_by_name: z.string().nullable(), reason_code: z.string().nullable(), comment: z.string().nullable(),
+});
 export const participationSchema = mutationParticipationSchema.extend({
   profile: boardProfileSchema,
   screening_answers: z.array(z.object({ question_id: uuidSchema, option_id: uuidSchema }).strict()),
   expected_salary: expectedSalarySchema.nullable().optional(),
+  /** What is asked to the team in their stay of now (column-questions-v1 §2.4). */
+  approval: itemApprovalSchema.optional(),
+  /** Whose no brought them back to this column, while nothing else happened (§2.4). */
+  team_declined: z.object({ approval_id: uuidSchema, by_name: z.string(), reason_code: z.string().nullable(), comment: z.string().nullable() }).optional(),
 }).strict();
 export const coverageSchema = z.object({ covered: count, required: z.number().int().positive().safe().nullable(), full_coverage_reached_at: timestamp.nullable() }).strict();
 export const boardSchema = z.object({
@@ -75,6 +84,10 @@ export const boardSchema = z.object({
   substates: z.array(z.object({ id: uuidSchema, name: text }).strict()),
   delivery: deliverySummarySchema, coverage: coverageSchema, participations: z.array(participationSchema).max(1000),
   unreadable_items: z.number().int().positive().optional(),
+  /** The columns that ask somebody of the team about each person. */
+  approval_stage_ids: z.array(uuidSchema).optional(),
+  /** The columns where people wait for the client. */
+  client_stage_ids: z.array(uuidSchema).optional(),
 }).strict().refine(board => board.participations.every(item => item.discard === null
   ? item.stage_id !== board.exit.id
   : item.stage_id === board.exit.id && Date.parse(item.moved_at) === Date.parse(item.discard.discarded_at)
@@ -86,7 +99,7 @@ export const substateBodySchema = z.object({ substate_id: uuidSchema.nullable() 
 export const moveBodySchema = z.object({ to_stage_id: uuidSchema, placement_exit_reason: placementExitReasonSchema.optional() }).strict();
 /** `lifecycle` rides on every exit from Placement, by move or by discard (replacement-processes-v1 «Departure on a finished process»), so «Iniciar reemplazo» can be enabled without a second request. */
 export const moveSchema = mutationParticipationSchema.extend({ coverage: coverageSchema, delivery: deliverySummarySchema, lifecycle: lifecycleSchema.optional() }).strict();
-const screeningAnswer = z.discriminatedUnion("type", [
+export const screeningAnswerSchema = z.discriminatedUnion("type", [
   z.object({ question_id: uuidSchema, prompt: text, type: z.literal("open"), answer: z.object({ text }).strict() }).strict(),
   z.object({ question_id: uuidSchema, prompt: text, type: z.literal("single_choice"), answer: z.object({ option_id: uuidSchema, label: text }).strict() }).strict(),
 ]);
@@ -111,7 +124,7 @@ export const detailSchema = participationSchema.extend({
   can: z.object({ void_credit: z.boolean(), restore_credit: z.boolean() }).strict(),
   contact: contactSchema, original: originalSchema.nullable(),
   original_cv: z.object({ file_name: text, uploaded_at: timestamp }).strict().nullable(),
-  screening: z.array(screeningAnswer), comment: discardTextSchema(1000).nullable(), candidate_message: discardTextSchema(500).nullable(),
+  screening: z.array(screeningAnswerSchema), comment: discardTextSchema(1000).nullable(), candidate_message: discardTextSchema(500).nullable(),
   // Optional so that the detail opens whichever of the two is deployed first.
   record: companyRecordSchema.nullable().optional(),
 }).strict().refine(item => item.discard !== null || (item.comment === null && item.candidate_message === null));
@@ -119,6 +132,8 @@ export const detailSchema = participationSchema.extend({
 const automationEntry = z.any().transform((value): Automation | null => { const read = automationSchema.safeParse(value); return read.success ? read.data : null; }).optional();
 /** Which answer of the client moved them. Absent in any other move, and in those from before the no could. */
 const clientAnswer = z.any().transform((value): "approved" | "rejected" | null => value === "approved" || value === "rejected" ? value : null).optional();
+/** Whose yes or no of the team moved them. */
+const teamAnswer = z.any().transform((value) => { const read = z.object({ decision: z.enum(["approved", "rejected"]), by_name: z.string(), reason_code: z.string().nullable().default(null), comment: z.string().nullable().default(null) }).safeParse(value); return read.success ? read.data : null; }).optional();
 const historyBase = {
   from_stage_id: uuidSchema.nullable(), to_stage_id: uuidSchema, hire: z.boolean(), departure: z.boolean(),
   // The system is an author of its own: a client's approval moves the candidate and nobody of the team did it.
@@ -128,7 +143,7 @@ export const historySchema = z.object({ items: z.array(z.discriminatedUnion("kin
   z.object({ kind: z.literal("not_applicable"), stage_id: uuidSchema, actor: historyBase.actor, at: timestamp }).strict(),
   z.object({ kind: z.literal("substate"), from_substate_id: uuidSchema.nullable(), from_substate_name: text.nullable(), to_substate_id: uuidSchema.nullable(), to_substate_name: text.nullable(), actor: historyBase.actor, at: timestamp }).strict(),
   z.object({ ...historyBase, kind: z.literal("intake") }).strict(),
-  z.object({ ...historyBase, kind: z.literal("move"), automation: automationEntry, client_answer: clientAnswer }).strict(),
+  z.object({ ...historyBase, kind: z.literal("move"), automation: automationEntry, client_answer: clientAnswer, team_answer: teamAnswer }).strict(),
   z.object({ ...historyBase, kind: z.literal("discard"), from_stage_id: uuidSchema, hire: z.literal(false), reason: discardReasonSchema, comment: discardTextSchema(1000).nullable(), candidate_message: discardTextSchema(500).nullable() }).strict(),
   z.object({ ...historyBase, kind: z.literal("recovery"), from_stage_id: uuidSchema, departure: z.literal(false) }).strict(),
 ])) }).strict().refine(history => history.items.every(entry => entry.kind !== "substate" ||
