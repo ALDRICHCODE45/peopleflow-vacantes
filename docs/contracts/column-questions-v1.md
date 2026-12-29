@@ -126,12 +126,15 @@ team_approval_messages  id, approval_id, author_id, side (approver | recruiter),
 - **Inbox**: `approval_question:<approval id>` in «Por hacer» of who follows the vacancy, with the question in `text`, until it is replied. For whoever asked, the same `approval:<id>` goes to «Esperando» meanwhile, and comes back when they reply. While there is a question, `approval_waiting` is not there: it is not them who is awaited. Who asks is in `contact_name`.
 - Audit `TeamApprovalQuestionSent`, by ids: never the text.
 
-**Emails.** Both go to whoever has to answer (the chosen one, or the owners when there is none), with the vacancy, how many and a link, and without anything of the candidate. They can be turned off, as any operational notice; the bell says the same.
+**Notices.** Three types for members, `operational`, `normal`, on in the bell and by email, and each one can turn them off. As in §2.6: never to who did it, how many and in which vacancy, never who; the text of a question is only read in PeopleFlow.
 
 | | |
 | --- | --- |
-| `approval_asked` | when it is asked or replied. Those of the same vacancy within ten minutes are one email, as the applications |
-| `approval_late` | once, when `due_at` is over (E8), to them and in the bell of the owners |
+| `approval_asked` | to whoever has to answer (relation `approver`: the chosen one while they may answer, or the owners), when somebody enters, is asked by hand, or is replied. One item per vacancy and day, and one email each ten minutes. Payload `{ change: asked \| replied }` |
+| `approval_question` | to the team of the vacancy, when whoever answers asks something. One item each; one email per vacancy each ten minutes |
+| `approval_late` | to whoever has to answer, and to the owners, once per date, when `due_at` is over (E8) and it is not waiting for a reply. One item each; one email per vacancy each ten minutes |
+
+What was answered, or closed, before the email leaves is not told: its item is resolved.
 
 ### 2.6 The recruiters of the vacancy know
 
