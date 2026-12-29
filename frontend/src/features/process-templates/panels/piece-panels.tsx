@@ -3,13 +3,13 @@ import { ScanSearch } from "lucide-react";
 import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-dialog";
 import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
-import { drop } from "../automations";
+import { asks, drop } from "../automations";
 import type { Definition } from "../definition";
 import { isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setMaxDays, takeAway } from "../edit";
 import { PIECE_ICONS } from "../icons";
 import { USUAL_PORTAL } from "../model";
 import { clientSees, days, duration, many, MODE_NAMES, portalWords } from "../walk";
-import { SaysNo } from "./automation-panels";
+import { ApprovalFoot, SaysNo } from "./automation-panels";
 import type { ColumnPanelProps } from "./column-panel";
 import { Body, Chip, Either, Fact, Foot, Go, Group, Line, ListEditor, Message, Note, Stepper, TakeAway, Toggle } from "./parts";
 
@@ -65,8 +65,9 @@ export function MaxDaysBody({ definition, column, readOnly, onChange }: ColumnPa
 }
 
 /** The three things that are taken away from the panel itself. */
-export function PieceFoot({ definition, column, selection, onChange, onClose }: ColumnPanelProps) {
-  const { piece } = selection;
+export function PieceFoot(props: ColumnPanelProps) {
+  const { definition, column, selection, onChange, onClose } = props, { piece } = selection;
+  if (piece === "approval" || piece === "advance" && asks(column)) return <ApprovalFoot {...props} />;
   if (piece === "advance" || piece === "notice") {
     if (piece === "advance" && (column.purpose === "client_approval" || !column.advance)) return null;
     return <Foot><TakeAway onClick={() => { onChange(drop(definition, piece, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot>;

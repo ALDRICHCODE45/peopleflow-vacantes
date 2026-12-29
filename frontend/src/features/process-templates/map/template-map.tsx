@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Building2, CalendarDays, Globe, Plus, Undo2, UserRound, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { backOf, beforeHiring, ruleOf, WHENS, type Rule } from "../automations";
+import { answersIn, asks, backOf, beforeHiring, ruleOf, WHENS, type Rule } from "../automations";
 import type { Column, ColumnKey, Definition } from "../definition";
 import { fits, goesBetween, goesOnLine, hanging, indexOf, loose, ownLeft, withClient, type Piece, type Tool } from "../edit";
 import { columnIcon, PIECE_ICONS } from "../icons";
@@ -108,7 +108,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
           {here && <ClientCard g={g} definition={definition} width={here.card} at={[here.middle, CARD_TOP + g.card / 2]} column={column.key} on={step?.client === true || selection?.piece === "client" || selection?.piece === "portal"} answering={step?.client === true} onOpen={onOpen} />}
         </Fragment>;
       })}
-      {backs.map(({ column, goal, said, words: [mx, my] }) => <button key={column.key} type="button" data-open={`no:${column.key}`} aria-label={`Si tu cliente dice que no, regresa a ${goal.name}`} onClick={() => onOpen({ piece: ruleOf(definition, column) ? "advance" : "client", column: column.key })}
+      {backs.map(({ column, goal, said, words: [mx, my] }) => <button key={column.key} type="button" data-open={`no:${column.key}`} aria-label={`Si ${asks(column) ? "el encargado" : "tu cliente"} dice que no, regresa a ${goal.name}`} onClick={() => onOpen({ piece: answersIn(definition, column), column: column.key })}
         className={cn(css.at, ROUND, "z-4 flex cursor-pointer items-center gap-1 rounded-full bg-background px-2 py-0.5 text-[11.5px] leading-tight font-semibold whitespace-nowrap text-status-review ring-1 ring-status-review/35 after:absolute after:-inset-2 hover:ring-status-review")} style={at(mx, my)}><Undo2 aria-hidden="true" className="size-3" />{said && "Dice que no"}</button>)}
       {step && <span aria-hidden="true" className={cn(css.at, css.walker, "pointer-events-none z-8 grid size-9.5 place-items-center rounded-full bg-foreground text-[13px] font-bold text-background ring-3 ring-background")} style={at(x(now) - half + 3, y(now) - half + 3)}>RÍ</span>}
     </div>

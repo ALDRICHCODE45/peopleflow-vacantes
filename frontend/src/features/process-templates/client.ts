@@ -3,7 +3,7 @@ import { z } from "zod";
 import { call, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
 import { definitionSchema, templateListSchema, templateSchema, type Definition, type Template, type TemplateList } from "./definition";
-import { vacancyTemplateSchema, type VacancyTemplate } from "./model";
+import { vacancyTemplateSchema, type VacancyAutomation, type VacancyTemplate } from "./model";
 
 export const getTemplates = (token: string): Promise<Result<TemplateList>> =>
   call(token, "process-templates", [], templateListSchema);
@@ -32,5 +32,5 @@ export const getAsTemplate = (token: string, vacancy: string): Promise<Result<{ 
   call(token, `job-drafts/${vacancy}/as-template`, [vacancy], z.object({ definition: definitionSchema }));
 
 /** Only in that vacancy. The answer is what it has from now on. */
-export const adjustAutomation = (token: string, vacancy: string, stageId: string, kind: "advance" | "notice" | "return", body: { version: number; enabled: boolean; mode?: "auto" | "propose" }): Promise<Result<VacancyTemplate>> =>
+export const adjustAutomation = (token: string, vacancy: string, stageId: string, kind: VacancyAutomation["kind"], body: { version: number; enabled: boolean; mode?: "auto" | "propose" }): Promise<Result<VacancyTemplate>> =>
   call(token, `job-drafts/${vacancy}/automations/${stageId}/${kind}`, [vacancy, stageId], vacancyTemplateSchema, { method: "PUT", body, status: 200 });

@@ -39,13 +39,16 @@ export interface WayBack { path: string; tip: string; words: [number, number]; /
  * words of the rules. Two that share a stretch and end in different columns go one over the other, the short one closer to the path.
  */
 export function waysBack(g: Geometry, ways: readonly Way[]): WayBack[] {
-  const middle = g.base - (g.small ? 99 : 118), step = g.small ? 6 : 14;
-  const lanes = ways.map(way => ways.filter(other => other !== way && other.to !== way.to && other.to < way.from && way.to < other.from && other.from - other.to < way.from - way.to).length);
+  const middle = g.base - (g.small ? 99 : 118), step = g.small ? 9 : 14, long = ({ from, to }: Way) => from - to;
+  const lanes = ways.map((way, index) => ways.filter((other, place) => other.to !== way.to && other.to < way.from && way.to < other.from && (long(other) < long(way) || long(other) === long(way) && place < index)).length);
+  // Each one speaks in a gap of its own, as close as it can to the column that it leaves; who has fewer chooses first.
+  const gaps = ways.map(way => Array.from({ length: long(way) }, (_, back) => way.from - back).filter(gap => !way.taken || long(way) === 1 || gap !== way.from)), speaks: number[] = [];
+  for (const index of ways.map((_, place) => place).sort((a, b) => gaps[a].length - gaps[b].length)) speaks[index] = gaps[index].find(gap => !speaks.includes(gap)) ?? gaps[index][0];
   const highest = Math.max(0, ...lanes);
-  return ways.map(({ from, to, tops: [leaves, arrives], taken }, index) => {
+  return ways.map(({ from, to, tops: [leaves, arrives] }, index) => {
     // It leaves at the left of the two lines of the client.
     const y = middle + (highest / 2 - lanes[index]) * step, x1 = xOf(g, from) - 28, x2 = xOf(g, to) + 10, end = arrives - 9;
-    return { path: `M${x1} ${leaves - 6}V${y + 12}Q${x1} ${y} ${x1 - 12} ${y}H${x2 + 12}Q${x2} ${y} ${x2} ${y + 12}V${end - 2}`, tip: `M${x2 - 5} ${end - 6}l5 6l5 -6`, words: [xOf(g, from) - g.pitch * (taken && from - to > 1 ? 1.5 : 0.5) - 8, y], said: x1 - x2 > 130 };
+    return { path: `M${x1} ${leaves - 6}V${y + 12}Q${x1} ${y} ${x1 - 12} ${y}H${x2 + 12}Q${x2} ${y} ${x2} ${y + 12}V${end - 2}`, tip: `M${x2 - 5} ${end - 6}l5 6l5 -6`, words: [xOf(g, speaks[index]) - g.pitch / 2 - 8, y], said: x1 - x2 > 130 };
   });
 }
 

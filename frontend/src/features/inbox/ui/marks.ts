@@ -1,4 +1,4 @@
-import { ArrowRight, BellRing, CalendarClock, CircleQuestionMark, CalendarX2, Check, Clock3, Hourglass, Link2, MailWarning, MessageSquare, ThumbsDown, TriangleAlert, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, CalendarClock, CircleQuestionMark, CalendarX2, Check, Clock3, Hourglass, Link2, MailWarning, MessageSquare, ThumbsDown, TriangleAlert, UserStar, Zap, type LucideIcon } from "lucide-react";
 import type { InboxItem } from "../model";
 
 /** The icon and the color of each kind; the text says the same, so neither is needed to understand it. */
@@ -17,6 +17,10 @@ const MARKS: Readonly<Record<InboxItem["kind"], { icon: LucideIcon; className: s
   interview_unconfirmed: { icon: CalendarClock, className: "bg-status-review/12 text-status-review" },
   proposed: { icon: Zap, className: "bg-brand-selected text-brand-selected-foreground" },
   arrived: { icon: BellRing, className: "bg-status-info/12 text-status-info" },
+  approval: { icon: UserStar, className: "bg-brand-selected text-brand-selected-foreground" },
+  approval_waiting: { icon: Hourglass, className: "bg-status-info/12 text-status-info" },
+  team_declined: { icon: ThumbsDown, className: "bg-muted text-muted-foreground" },
+  team_approved: { icon: ArrowRight, className: "bg-status-success/14 text-status-success" },
   stalled: { icon: Clock3, className: "bg-status-review/12 text-status-review" },
 };
 export const markOf = (item: InboxItem) => item.done ? { icon: Check, className: "bg-status-success/14 text-status-success" } : MARKS[item.kind];

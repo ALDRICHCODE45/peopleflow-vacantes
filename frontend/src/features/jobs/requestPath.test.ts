@@ -488,6 +488,7 @@ describe("single application-facing request path", () => {
       "app/api/candidate/cvs/[id]/file/route.ts",
       "app/api/candidate/cvs/route.ts",
       "app/api/catalogs/languages/route.ts",
+      "app/api/company/approvals/[approvalId]/cv/route.ts",
       "app/api/company/audit-events/export/route.ts",
       "app/api/company/candidates/[kind]/[id]/participations/[participationId]/cv/original/route.ts",
       "app/api/company/candidates/[kind]/[id]/participations/[participationId]/cv/route.ts",

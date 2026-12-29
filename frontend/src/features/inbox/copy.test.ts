@@ -1,3 +1,4 @@
+import { approvalItem } from "./testing";
 import { describe, expect, it, vi } from "vitest";
 import { dateOf, detailOf, moments, rowOf, soon, titleOf } from "./copy";
 import { inboxItemSchema } from "./model";
@@ -83,4 +84,25 @@ it("tells in «Hechos» how each interview went", () => {
   const item = (result: "took_place" | "no_show" | "to_reschedule") => rowOf(interviewItem("interview_how", {}, { done: { at: "2027-01-07T18:00:00Z", by_name: "Daniela Ríos", result } }));
   expect([item("took_place"), item("no_show"), item("to_reschedule")].map(row => row.subject)).toEqual(["Su entrevista se hizo", "Alguien no llegó a su entrevista", "Su entrevista se cambió de fecha"]);
   expect(item("took_place").words).toContain("Lo anotó Daniela.");
+});
+
+it.each([
+  ["approval", { text: "Llevó un almacén con SAP" }, "¿Avanza Mariana?", "Rafa Ortega", "Te pide el visto bueno de Mariana", "«Llevó un almacén con SAP»"],
+  ["approval", {}, "¿Avanza Mariana?", "Rafa Ortega", "Te pide el visto bueno de Mariana", "Tienes hasta el miércoles 6 de enero."],
+  ["approval_waiting", {}, "Carlos no ha contestado por Mariana", "Carlos Ruiz", "No ha contestado por Mariana", "Tiene hasta el miércoles 6 de enero."],
+  ["approval_waiting", { contact_name: null }, "Los dueños no han contestado por Mariana", "Los dueños", "No han contestado por Mariana", "Tienen hasta el miércoles 6 de enero."],
+  ["approval_waiting", { late: true }, "Carlos no ha contestado por Mariana", "Carlos Ruiz", "No ha contestado por Mariana", "Ya se pasó de tiempo. También le aparece al dueño."],
+  ["team_declined", { reason_code: "wrong_profile", text: "Busco WMS" }, "Carlos dice que Mariana no avanza", "Carlos Ruiz", "Dice que Mariana no avanza", "El perfil no es lo que buscamos. «Busco WMS»"],
+  ["team_declined", {}, "Carlos dice que Mariana no avanza", "Carlos Ruiz", "Dice que Mariana no avanza", "No dijo el motivo."],
+  ["team_approved", {}, "Te toca mover a Mariana", "Carlos Ruiz", "Aprobó a Mariana. Te toca a ti", "Carlos dio el visto bueno."],
+] as const)("says what an approval of the team asks for: %s %o", (kind, over, title, who, subject, words) => {
+  const item = approvalItem(kind, over);
+  expect(titleOf(item)).toBe(title);
+  expect(rowOf(item)).toEqual({ who, subject, words });
+});
+
+it("tells whoever answered what they said", () => {
+  const said = (result: "approved" | "rejected", over = {}) => approvalItem("approval", { done: { at: "2027-01-05T18:00:00Z", by_name: "Carlos Ruiz", result }, ...over });
+  expect([titleOf(said("approved")), titleOf(said("rejected"))]).toEqual(["Le diste el visto bueno a Mariana", "Dijiste que Mariana no avanza"]);
+  expect(rowOf(said("rejected", { reason_code: "other", text: "Vive lejos" }))).toEqual({ who: "Mariana Torres Vega", subject: "Dijiste que no avanza", words: "Otro motivo. «Vive lejos»" });
 });

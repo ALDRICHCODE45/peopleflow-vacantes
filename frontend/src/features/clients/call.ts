@@ -41,9 +41,9 @@ export async function noContent(token: string, path: string, method: "POST" | "P
     return { ok: false, code: "uncertain", reference: {} };
   }
   if (answer.status === 409 && known.length) {
-    // Only the conflicts the caller names, and nothing of their text.
+    // Only the conflicts the caller names, with what they bring and nothing of their text.
     const said = envelopeSchema.safeParse(await answer.json().catch(() => null));
-    if (said.success && known.includes(said.data.code)) return { ok: false, code: said.data.code, reference: { status: 409, code: said.data.code } };
+    if (said.success && known.includes(said.data.code)) return { ok: false, code: said.data.code, data: said.data.data, reference: { status: 409, code: said.data.code } };
   }
   void answer.body?.cancel().catch(() => {});
   if (answer.status === 204 || answer.status === 202) return { ok: true, data: null };

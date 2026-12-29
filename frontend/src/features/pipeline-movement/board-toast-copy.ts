@@ -2,7 +2,7 @@ import { substateName } from "./substates";
 import { discardReasonLabel } from "./discard-text";
 import type { Board, DiscardBody, Move, Participation, PlacementExitReason } from "./model";
 
-export type BoardWrite = { kind: "substate"; substateId: string | null } | { kind: "move"; target: string; placementExitReason?: PlacementExitReason } | { kind: "discard"; body: DiscardBody } | { kind: "recover"; confirmed: boolean; target?: string }
+export type BoardWrite = { kind: "substate"; substateId: string | null } | { kind: "move"; target: string; placementExitReason?: PlacementExitReason; /** For whoever is in charge of the column where they go. */ note?: string } | { kind: "discard"; body: DiscardBody } | { kind: "recover"; confirmed: boolean; target?: string }
   /** Late «No se sostuvo»: the discard route with `placement_exit_reason=candidate_left`, allowed on a finished board (S3). */
   | { kind: "departure" };
 
@@ -44,5 +44,6 @@ export function boardSuccessCopy(board: Board, item: Participation, write: Board
       ? `Cobertura completa: ${covered} de ${required} plazas.`
       : `Se cubrió una plaza: ${required === null ? "" : "ahora "}${coverage}.` };
   }
+  if (to && board.approval_stage_ids?.includes(to.id)) return { title: `${name} pasó a ${to.name}`, description: write.kind === "move" && write.note ? "Ya se pidió su visto bueno, con tu nota." : "Ya se pidió su visto bueno. En su ficha puedes dejar una nota." };
   return { title: `${name} pasó a ${to?.name ?? "la etapa actual"}`, description: `Antes estaba en ${from?.name ?? "su etapa anterior"}. El cambio queda en su historial.` };
 }

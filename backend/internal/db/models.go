@@ -1025,6 +1025,27 @@ type StakeholderInvitation struct {
 	Role        string             `json:"role"`
 }
 
+type TeamApproval struct {
+	ID              uuid.UUID          `json:"id"`
+	CompanyID       uuid.UUID          `json:"company_id"`
+	ProcessID       uuid.UUID          `json:"process_id"`
+	ParticipationID uuid.UUID          `json:"participation_id"`
+	StageID         uuid.UUID          `json:"stage_id"`
+	AskedBy         pgtype.UUID        `json:"asked_by"`
+	Note            pgtype.Text        `json:"note"`
+	AskedAt         pgtype.Timestamptz `json:"asked_at"`
+	DueAt           pgtype.Timestamptz `json:"due_at"`
+	Status          string             `json:"status"`
+	ReasonCode      pgtype.Text        `json:"reason_code"`
+	Comment         pgtype.Text        `json:"comment"`
+	AnsweredBy      pgtype.UUID        `json:"answered_by"`
+	AnsweredAt      pgtype.Timestamptz `json:"answered_at"`
+	ActsAt          pgtype.Timestamptz `json:"acts_at"`
+	Outcome         pgtype.Text        `json:"outcome"`
+	HistoryID       pgtype.UUID        `json:"history_id"`
+	RemindedAt      pgtype.Timestamptz `json:"reminded_at"`
+}
+
 type User struct {
 	ID         uuid.UUID          `json:"id"`
 	CognitoSub string             `json:"cognito_sub"`
@@ -1034,6 +1055,14 @@ type User struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type VacancyApprover struct {
+	DraftID  uuid.UUID          `json:"draft_id"`
+	UserID   pgtype.UUID        `json:"user_id"`
+	Version  int64              `json:"version"`
+	ChosenBy uuid.UUID          `json:"chosen_by"`
+	ChosenAt pgtype.Timestamptz `json:"chosen_at"`
 }
 
 type VacancyAssignment struct {

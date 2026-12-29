@@ -6,6 +6,9 @@ import { fulfillmentToast, type DeliveryStatus } from "@/features/jobs/drafts/pi
 import { notifyActionResult } from "@/components/feedback/notify";
 import { loadBoardAction, moveParticipationAction, discardParticipationAction, recoverParticipationAction, setParticipationSubstateAction } from "./actions";
 import { allowedMoveTargets, applyParticipationToBoard, leavesPlacement } from "./helpers";
+import { reach } from "@/features/clients/reach";
+import { askApprovalAction } from "@/features/approvals/actions";
+import { refusal } from "@/features/approvals/model";
 import { boardErrorCopy, moveErrorCopy, needsReconciliation, reconciliationCopy, type Notice } from "./board-feedback";
 import type { Board, DiscardBody, Failure, Participation, RecoverBody, Result, PlacementExitReason } from "./model";
 import { useBoardColumnOrder } from "./use-board-column-order";
@@ -16,7 +19,7 @@ import { departureBody, isActiveHire } from "./departure";
 import { isReplacementAware } from "@/features/vacancy-lifecycle/replacement-state";
 export type Disposition = { kind: "discard" | "recover"; item: Participation; placementConfirmation: boolean; recoveryRequired?: boolean };
 
-type Confirmation = { item: Participation; target: string; placementExit: boolean; exitReason?: PlacementExitReason };
+type Confirmation = { item: Participation; target: string; placementExit: boolean; exitReason?: PlacementExitReason; note?: string; /** They are already there, and the note could not be saved. */ unsent?: string };
 const noResponse: Failure = { ok: false, reason: "no_response", reference: {} };
 async function readBoard(vacancyId: string): Promise<Result<Board>> {
   try { return await loadBoardAction(vacancyId); } catch { return noResponse; }
@@ -162,12 +165,21 @@ export function useMovementBoard(vacancyId: string) {
     if (result.ok) {
       const previousDelivery = snapshot.current?.delivery;
       if (snapshot.current) adopt(applyParticipationToBoard(snapshot.current, result.data), false);
+      // Entering a column with approval asks for it, and only the board says to whom and until when.
+      if (write.kind !== "substate" && snapshot.current?.approval_stage_ids?.includes(result.data.stage_id)) overlapping.current = true;
       const fulfilledNow = previousDelivery?.state === "pending" && result.data.delivery.state === "fulfilled" && !fulfillmentAnnounced.current;
       if (fulfilledNow) fulfillmentAnnounced.current = true;
       if (previousDelivery?.state !== snapshot.current?.delivery.state || previousDelivery?.delivered !== snapshot.current?.delivery.delivered || previousDelivery?.target !== snapshot.current?.delivery.target) void refreshDelivery(fulfilledNow);
+      // They are asked about as soon as they arrive, so the note goes after them. One that is lost is asked for again.
+      let unsent: string | undefined;
+      if (write.kind === "move" && write.note) {
+        const asked = await reach(askApprovalAction(vacancyId, item.id, write.note));
+        if (!alive.current) return;
+        if (!asked.ok) { unsent = refusal(asked.code); write = { ...write, note: undefined }; }
+      }
       const copy = boardSuccessCopy(actionBoard, item, write, result.data);
       report(item.id, { tone: "success", text: copy.description }, copy.title);
-      if (confirming.current?.item.id === item.id) { confirming.current = null; setConfirmation(null); }
+      if (confirming.current?.item.id === item.id) { confirming.current = unsent ? { ...confirming.current, unsent } : null; setConfirmation(confirming.current); }
       if (disposing.current?.item.id === item.id) { disposing.current = null; setDisposition(null); }
     } else if (result.reason === "process_finished" && result.lifecycle) {
       updateLifecycle(result.lifecycle);
@@ -225,10 +237,30 @@ export function useMovementBoard(vacancyId: string) {
     if (!current || locks.current.has(current.item.id)) return;
     const next = { ...current, exitReason }; confirming.current = next; setConfirmation(next);
   }
+  function writeNote(note: string) {
+    const current = confirming.current;
+    if (!current || locks.current.has(current.item.id)) return;
+    const next = { ...current, note }; confirming.current = next; setConfirmation(next);
+  }
+  /** Again only the note: they were already moved. */
+  async function resendNote() {
+    const current = confirming.current, note = current?.note?.trim();
+    if (!current?.unsent || !note || locks.current.has(current.item.id)) return;
+    const { id } = current.item;
+    locks.current.add(id); setPending(new Set(locks.current));
+    const asked = await reach(askApprovalAction(vacancyId, id, note));
+    if (!alive.current) return;
+    locks.current.delete(id); setPending(new Set(locks.current));
+    confirming.current = asked.ok ? null : { ...current, unsent: refusal(asked.code) }; setConfirmation(confirming.current);
+    if (!asked.ok) return;
+    notifyActionResult({ key: `pipeline-move-${id}`, type: "success", person: current.item.candidate.full_name, title: "Tu nota ya está guardada", description: "La lee quien da el visto bueno." });
+    await reloadOrder();
+  }
   function confirmMove() {
     const current = confirming.current;
-    if (!current || (current.placementExit && !current.exitReason)) return;
-    void submit(current.item, { kind: "move", target: current.target, ...(current.placementExit ? { placementExitReason: current.exitReason } : {}) });
+    if (!current || current.unsent || (current.placementExit && !current.exitReason)) return;
+    const note = snapshot.current?.approval_stage_ids?.includes(current.target) ? current.note?.trim() : undefined;
+    void submit(current.item, { kind: "move", target: current.target, ...(current.placementExit ? { placementExitReason: current.exitReason } : {}), ...(note ? { note } : {}) });
   }
   function closeSubstateConfirmation() {
     if (substateIntent.current && locks.current.has(substateIntent.current.item.id)) return;
@@ -297,5 +329,5 @@ export function useMovementBoard(vacancyId: string) {
   }
   /** Reads the board again after something else moved its candidates (a send to the client), without announcing it. */
   const reload = reloadOrder;
-  return { reload, addCandidate, updateLifecycle, board: columns.board, deliveryStatus, columns, failure, reading, stale, pending, notices, readNotice, confirmation, substateConfirmation, closeSubstateConfirmation, confirmSubstate, disposition, departure, requestDeparture, closeDeparture, confirmDeparture, retry, setSubstate, requestMove, closeConfirmation, confirmMove, chooseExitReason, requestDisposition, closeDisposition, confirmDisposition };
+  return { reload, writeNote, resendNote, addCandidate, updateLifecycle, board: columns.board, deliveryStatus, columns, failure, reading, stale, pending, notices, readNotice, confirmation, substateConfirmation, closeSubstateConfirmation, confirmSubstate, disposition, departure, requestDeparture, closeDeparture, confirmDeparture, retry, setSubstate, requestMove, closeConfirmation, confirmMove, chooseExitReason, requestDisposition, closeDisposition, confirmDisposition };
 }

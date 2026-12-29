@@ -146,6 +146,34 @@ type Item struct {
 	Stalled             bool `json:"stalled"`
 	// column-questions-v1 N7. The answer to a write says it only when it is so.
 	SeenByClient bool `json:"seen_by_client"`
+	// column-questions-v1 §2.4. Absent when nothing is asked of the team in this stay; the answer to a write has none.
+	Approval *ItemApproval `json:"approval,omitempty"`
+}
+
+// ItemApproval is what is asked to the team about somebody, or what was answered.
+type ItemApproval struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
+	// Answerer is who was chosen and may answer. Null: the owners.
+	Answerer *string   `json:"answerer_name"`
+	Note     *string   `json:"note"`
+	AskedAt  time.Time `json:"asked_at"`
+	DueAt    time.Time `json:"due_at"`
+	Late     bool      `json:"late"`
+	// Settled is that the answer already took effect: until then they may be about to move.
+	Settled    bool    `json:"settled"`
+	AnsweredBy *string `json:"answered_by_name"`
+	ReasonCode *string `json:"reason_code"`
+	Comment    *string `json:"comment"`
+}
+
+// TeamAnswer is whose yes or no moved somebody.
+type TeamAnswer struct {
+	Decision string `json:"decision"`
+	By       string `json:"by_name"`
+	// Why, for whoever follows them: the reason only with a no, the comment with either.
+	Reason  *string `json:"reason_code"`
+	Comment *string `json:"comment"`
 }
 
 type ItemExpectedSalary struct {
@@ -174,6 +202,10 @@ type Board struct {
 	Exit             Stage             `json:"exit"`
 	Coverage         Coverage          `json:"coverage"`
 	Participations   []Item            `json:"participations"`
+	// ApprovalStageIDs are the columns that ask somebody of the team (column-questions-v1 §2). Absent when there is none.
+	ApprovalStageIDs []string `json:"approval_stage_ids,omitempty"`
+	// ClientStageIDs are the columns where people wait for the client: whoever is there and was not sent has to be. Absent when there is none.
+	ClientStageIDs []string `json:"client_stage_ids,omitempty"`
 }
 type Move struct {
 	ToStageID           string
@@ -213,6 +245,7 @@ type Entry struct {
 	Comment          *string     `json:"-"`
 	CandidateMessage *string     `json:"-"`
 	ClientAnswer     *string     `json:"-"`
+	TeamAnswer       *TeamAnswer `json:"-"`
 }
 type Automation struct {
 	RunID   string `json:"run_id"`

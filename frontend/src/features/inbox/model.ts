@@ -15,7 +15,7 @@ export type ItemType = (typeof TYPES)[number];
 
 export const inboxItemSchema = z.object({
   id: z.string().regex(/^[a-z_]+:[0-9a-f-]+(?::[0-9a-f-]+)?$/),
-  kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled", "proposed", "arrived", "interview_how", "interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left", "interview_next"]),
+  kind: z.enum(["question", "undelivered", "overdue", "waiting", "declined", "to_move", "stalled", "proposed", "arrived", "interview_how", "interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left", "interview_next", "approval", "approval_waiting", "team_declined", "team_approved"]),
   late: z.boolean(), at: instant,
   vacancy: z.object({ id, title: z.string() }),
   client: z.object({ id, kind: z.enum(["client", "internal_area"]), name: z.string() }).nullable(),
@@ -25,7 +25,7 @@ export const inboxItemSchema = z.object({
   contacts: z.array(z.object({ contact_id: id, full_name: z.string(), opened_at: instant.nullable(), undelivered: z.boolean() })),
   contact_name: z.string().nullable(), text: z.string().nullable(), reason_code: z.string().nullable(),
   sent_at: instant.nullable(), due_at: instant.nullable(), reminders_sent: count, snoozed_until: instant.nullable(),
-  done: z.object({ at: instant, by_name: z.string().nullable(), result: z.enum(["answered", "advanced", "returned", "moved", "discarded", "took_place", "no_show", "to_reschedule"]) }).nullable(),
+  done: z.object({ at: instant, by_name: z.string().nullable(), result: z.enum(["answered", "advanced", "returned", "approved", "rejected", "moved", "discarded", "took_place", "no_show", "to_reschedule"]) }).nullable(),
   /** What an interview asks for (interviews-v1 §6). An API that does not know of them yet says nothing. */
   interview: z.object({
     id, starts_at: instant, duration_minutes: z.number().int().positive(), mode: z.string(), place: z.string().nullable(),
@@ -34,6 +34,8 @@ export const inboxItemSchema = z.object({
     process_finished: z.boolean().default(false),
   }).nullable().default(null),
   /** What a rule of the vacancy proposes (automations-v1 §5). */
+  /** What is asked to somebody of the team (column-questions-v1 §2.4). Who sends them, or who answers, is in `contact_name`. */
+  approval: z.object({ id }).nullable().default(null),
   proposal: z.object({ run_id: id, trigger: z.enum(TRIGGERS), next_stage: z.object({ id, name: z.string() }) }).nullable().default(null),
 });
 export type InboxItem = z.infer<typeof inboxItemSchema>;

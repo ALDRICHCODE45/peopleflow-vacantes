@@ -350,6 +350,9 @@ func TestSubmissionsSend_StaysWhereTheClientIsWaitedFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	there, before := w.seed(t, 1), w.seed(t, 0)
+	if board := string(w.h.do(t, "GET", "/v2/me/company/job-drafts/"+w.vacancy+"/board", "", w.actor.token, nil).body); !strings.Contains(board, `"client_stage_ids":["`+w.stages[1].ID+`"]`) || strings.Contains(board, "approval_stage_ids") {
+		t.Error("the board does not say where they wait for the client")
+	}
 	awaiting := map[string]any{}
 	for _, sent := range w.mustSend(t, w.body(there, before)) {
 		item := sent.(map[string]any)

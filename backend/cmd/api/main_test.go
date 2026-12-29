@@ -1556,6 +1556,8 @@ func TestRouteTopology_ExactRegistrations(t *testing.T) {
 		"Get /v2/me/company/job-drafts/{id}/process-template",
 		"Put /v2/me/company/job-drafts/{id}/process-template",
 		"Put /v2/me/company/job-drafts/{id}/automations/{stage_id}/{kind}",
+		"Get /v2/me/company/job-drafts/{id}/approver",
+		"Put /v2/me/company/job-drafts/{id}/approver",
 		"Get /v2/me/company/job-drafts/{id}/as-template",
 		"Get /v2/me/company/job-drafts/{id}/client",
 		"Put /v2/me/company/job-drafts/{id}/client/contacts/{contact}",

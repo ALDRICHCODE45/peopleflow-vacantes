@@ -18,11 +18,17 @@ export type Advance = z.infer<typeof advanceSchema>;
 const noticeSchema = z.object({ to: z.enum(["responsible", "team"]), text: z.string() });
 export type Notice = z.infer<typeof noticeSchema>;
 
+/** Whoever is in charge says yes or no about each person (column-questions-v1 §2). Who it is belongs to each vacancy. */
+const approvalSchema = z.object({ mode: z.enum(["auto", "propose"]), days: z.number().int().min(1).max(60) });
+export type Approval = z.infer<typeof approvalSchema>;
+
 const columnSchema = z.object({
   key: keySchema, name: z.string(), purpose: z.enum(PURPOSES).nullable(),
   checklist: z.boolean(), psychometric: z.boolean(), max_days: z.number().int().nullable(),
   advance: advanceSchema.optional(), notice: noticeSchema.optional(),
-  /** Where somebody goes back to when the client says no (column-questions-v1 §1). Absent: they stay, and it asks. */
+  /** Only in `internal_validation`. Absent: nobody is asked. */
+  approval: approvalSchema.optional(),
+  /** Where somebody goes back to when the client, or whoever is in charge, says no (column-questions-v1 §1). Absent: they stay, and it asks. */
   on_no: z.object({ to: keySchema }).optional(),
 });
 export type Column = z.infer<typeof columnSchema>;

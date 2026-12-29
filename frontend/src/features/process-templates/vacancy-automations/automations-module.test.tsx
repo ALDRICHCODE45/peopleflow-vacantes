@@ -11,6 +11,7 @@ import type { VacancyAutomation, VacancyTemplate } from "../model";
 const { load, adjust } = vi.hoisted(() => ({ load: vi.fn(), adjust: vi.fn() }));
 vi.mock("../actions", () => ({ loadVacancySettingsAction: load, adjustAutomationAction: adjust }));
 vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
+vi.mock("@/features/approvals/ui/answerer-card", () => ({ AnswererCard: () => <p>Quién da el visto bueno</p> }));
 import { VacancyAutomationsModule } from "./automations-module";
 
 const id = "aaaaaaaa-0000-4000-8000-000000000001", refused = (code: string) => ({ ok: false, code, reference: {} });
@@ -114,4 +115,16 @@ it("says where they come from when there is none, and asks again when it could n
   load.mockResolvedValue(settings([rule()]));
   await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   expect(await screen.findByText("Palomeas todo lo obligatorio")).toBeInTheDocument();
+});
+
+it("says what follows the answer of the team, and asks who answers only while it is on", async () => {
+  const yes = rule({ stage_id: "s7", stage_name: "Validación interna", next_name: "En proceso", kind: "approval", when: "team_approved" }), no = rule({ stage_id: "s7", stage_name: "Validación interna", next_name: "Screening", kind: "return", when: "team_rejected", mode: null });
+  await show([yes, no]);
+  expect([words(0), words(1)]).toEqual(["El encargado dice que síDe «Validación interna» a «En proceso»Pasa soloTe lo propone", "El encargado dice que noDe «Validación interna» regresa a «Screening»"]);
+  expect(screen.getByText("Quién da el visto bueno")).toBeVisible();
+  adjust.mockResolvedValue(settings([{ ...yes, enabled: false }, no], 2));
+  await act(async () => { row(0).getByRole("switch").click(); });
+  expect(adjust.mock.calls[0]).toContain("approval");
+  expect(words(0)).toContain("Apagado: no se le pregunta a nadie");
+  expect(screen.queryByText("Quién da el visto bueno")).toBeNull();
 });

@@ -1,13 +1,15 @@
 "use client";
 import type { RefObject } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowRight, CircleX, Clock3, GripVertical, History, MailWarning, MessageSquare, type LucideIcon } from "lucide-react";
+import { ArrowRight, CircleX, Clock3, GripVertical, History, MailWarning, MessageSquare, type LucideIcon, Send } from "lucide-react";
 import { cn } from "cn";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { answererOf } from "@/features/approvals/ui/request-block";
+import { givenName } from "@/features/client-portal/model";
 import { cannotSend } from "@/features/client-submissions/compose";
 import { useSubmissions } from "@/features/client-submissions/state";
 import { ClientStatus, SeenByClient, SendSelection } from "@/features/client-submissions/ui/board-pieces";
@@ -28,7 +30,7 @@ import { candidateHint, Hint, initials } from "./pipeline-presentation";
 import { isInProcess, substateName } from "./substates";
 import { daysSince, stayText, turnOf, type Turn } from "./turn";
 
-const ICONS: Readonly<Record<Turn["kind"], LucideIcon>> = { answer: MessageSquare, move: ArrowRight, undelivered: MailWarning, declined: CircleX, late: Clock3, stale: Clock3 };
+const ICONS: Readonly<Record<Turn["kind"], LucideIcon>> = { answer: MessageSquare, move: ArrowRight, undelivered: MailWarning, declined: CircleX, late: Clock3, send: Send, stale: Clock3 };
 
 /**
  * One candidate on the board (`design/board-card/02-te-toca-a-ti.html`). What needs the recruiter is big, says why and
@@ -46,7 +48,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
   const submission = submissions?.latest.get(item.id);
   const asked = turnOf(item, board, submission), interviews = useVacancyInterviews();
   // Somebody with an interview pending is not waiting for nobody.
-  const turn = asked?.kind === "stale" && interviews?.nextOf(item.id) ? null : asked;
+  const turn = asked?.kind === "stale" && interviews?.nextOf(item.id) || asked?.kind === "send" && !submissions?.enabled ? null : asked;
   const error = notice && notice.tone !== "success" ? notice : undefined;
   const statusId = error ? `move-status-${item.id}` : undefined;
   // Replacement entry points: a hire in Placement can be marked «No se sostuvo» (even on a finished board);
@@ -106,6 +108,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
     </CardHeader>
     <CardContent className="flex flex-col gap-2 px-0 text-xs text-muted-foreground empty:hidden">
       {typeof item.carried_from_participation_id === "string" && <Hint text="Retomado de un proceso anterior"><Badge variant="neutral" className="w-fit"><History aria-hidden="true" />Retomado</Badge></Hint>}
+      {item.approval && !turn && !item.discard && <p data-approval={item.approval.status} className={cn("flex items-start gap-1.5 leading-4", item.approval.late && "font-medium text-status-review")}><Clock3 aria-hidden="true" className="mt-px size-3.5 shrink-0" />{item.approval.status === "waiting" ? `Espera a ${answererOf(item)}${item.approval.late ? ", ya se pasó de tiempo" : ""}` : `${givenName(item.approval.answered_by_name ?? "El encargado")} ya contestó`}</p>}
       <SeenByClient item={item} board={board} />
       {!item.discard && <CardInterview item={item} />}
       <ChecklistFit item={item} bare={!turn} />
@@ -116,7 +119,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
     {turn && <CardFooter className="justify-between gap-2 px-0"><span className="min-w-0 text-xs text-pretty text-muted-foreground">{turn.detail}</span>
       {turn.action === "Mover" && targets.length > 0
         ? <CandidateMenu item={item} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} full="card" disabled={disabled} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} />
-        : <Button type="button" className="h-9 shrink-0 pointer-coarse:h-11" disabled={pending} aria-label={`${turn.action} a ${name}`} onClick={() => onDetail(item.id, turn.kind === "stale" ? undefined : "client")}>{turn.action === "Mover" ? "Revisar" : turn.action}</Button>}</CardFooter>}
+        : <Button type="button" className="h-9 shrink-0 pointer-coarse:h-11" disabled={pending} aria-label={`${turn.action} a ${name}`} onClick={() => turn.kind === "send" ? submissions?.compose([item.id]) : onDetail(item.id, turn.kind === "stale" || item.approval ? undefined : "client")}>{turn.action === "Mover" ? "Revisar" : turn.action}</Button>}</CardFooter>}
     {error && <div className="pf-card-error"><ActionStatus id={`move-status-${item.id}`} tone={error.tone} text={error.text} /></div>}
   </Card>;
 }

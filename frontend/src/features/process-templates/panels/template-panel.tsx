@@ -1,21 +1,22 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { nextOf } from "../automations";
+import { asks, nextOf } from "../automations";
 import type { Column, Definition } from "../definition";
 import { columnOf, isOwn } from "../edit";
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { PanelProps, Selection } from "../selection";
-import { AdvanceBody, NoticeBody } from "./automation-panels";
+import { AdvanceBody, ApprovalBody, NoticeBody } from "./automation-panels";
 import { ColumnBody, ColumnFoot } from "./column-panel";
 import { ChecklistBody, ClientBody, PortalBody, DeliveredBody, InterviewBody, MaxDaysBody, PieceFoot, PsychometricBody, SubstatesBody } from "./piece-panels";
 import { QuestionsBody } from "./questions-panel";
 
-const BODIES = { column: ColumnBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, delivered: DeliveredBody, client: ClientBody, portal: PortalBody, interview: InterviewBody, advance: AdvanceBody, notice: NoticeBody };
+const BODIES = { column: ColumnBody, approval: ApprovalBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, delivered: DeliveredBody, client: ClientBody, portal: PortalBody, interview: InterviewBody, advance: AdvanceBody, notice: NoticeBody };
 
 function titleOf(definition: Definition, column: Column, piece: Selection["piece"]): [title: string, detail: string] {
   switch (piece) {
     case "column": return [column.name.trim() || "Sin nombre", column.key === "new" ? "Siempre va primero" : column.key === "placement" ? "Siempre va al final" : isOwn(column) ? "Columna tuya" : "Se renombra y se mueve"];
+    case "approval": return ["Lo que diga el encargado", `En «${column.name}»`];
     case "questions": return ["Preguntas al postularse", "Las contesta cada candidato"];
     case "checklist": return ["Checklist", "La misma en todas las columnas que la revisan"];
     case "psychometric": return ["Prueba psicométrica", column.key === "new" ? "Se manda al postularse" : `Se manda al llegar a «${column.name}»`];
@@ -25,7 +26,7 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
     case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
     case "portal": return ["Lo que ve tu cliente", "En su portal, cuando quiera entrar"];
     case "interview": return ["Cómo son las entrevistas", "Con lo que se abre cada una"];
-    case "advance": return [column.purpose === "client_approval" ? "Lo que diga tu cliente" : "Avanza solo", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
+    case "advance": return [column.purpose === "client_approval" ? "Lo que diga tu cliente" : asks(column) ? "Lo que diga el encargado" : "Avanza solo", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
     case "notice": return ["Avisar", `Cuando alguien llega a «${column.name}»`];
   }
 }

@@ -13,6 +13,7 @@ import (
 	movementhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/http/board"
 	poolhttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/http/pool"
 	applicationsv2http "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/http/v2"
+	approvalshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/infrastructure/http"
 	audithttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/infrastructure/http"
 	automationshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/infrastructure/http"
 	candidateshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/candidates/infrastructure/http"
@@ -153,6 +154,8 @@ type routerDeps struct {
 	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
 	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
 	vacancyTemplateHandler *jobshttp.VacancyTemplateHandler // what a vacancy has of a template (§4)
+	approverHandler        *jobshttp.ApproverHandler        // who approves candidates (column-questions-v1 §2.2)
+	approvalsHandler       *approvalshttp.Handler           // team approval requests (column-questions-v1 §2.3)
 	clientViewHandler      *jobshttp.ClientViewHandler      // client portal config (client-portal-v1 §6)
 	portalVacancies        *clientportal.Vacancies          // what the client sees of their vacancies (client-portal-v1 §5)
 }
@@ -302,6 +305,8 @@ func newRouter(d routerDeps) chi.Router {
 				r.Get("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Get)
 				r.Put("/v2/me/company/job-drafts/{id}/process-template", d.vacancyTemplateHandler.Put)
 				r.Put("/v2/me/company/job-drafts/{id}/automations/{stage_id}/{kind}", d.vacancyTemplateHandler.Adjust)
+				r.Get("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Get)
+				r.Put("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Put)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireOwner)
@@ -667,6 +672,11 @@ func newRouter(d routerDeps) chi.Router {
 		r.Use(jobshttp.NoStore, d.requireAuth, d.requireRecruiter)
 		r.Get("/me/company/requesters", requesterHandlers.ListRequesters)
 		r.Post("/me/company/requesters", requesterHandlers.CreateRequester)
+	})
+	// Approvals of the team (column-questions-v1 §2.3): the vacancy team asks, the one chosen or an owner answers.
+	r.Group(func(r chi.Router) {
+		r.Use(identityhttp.NoStore, d.requireAuth)
+		d.approvalsHandler.RegisterRoutes(r, d.requireRecruiter)
 	})
 	// Clients and contacts (client-approval-v1 §5.1): owner and recruiter only.
 	r.Group(func(r chi.Router) {

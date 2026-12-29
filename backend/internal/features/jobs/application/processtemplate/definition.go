@@ -55,6 +55,13 @@ type OnNo struct {
 	Off bool   `json:"off,omitempty"`
 }
 
+// Approval asks somebody of the team to say yes or no (column-questions-v1 §2). Only in internal_validation.
+type Approval struct {
+	Mode string `json:"mode"`
+	Days int    `json:"days"`
+	Off  bool   `json:"off,omitempty"`
+}
+
 // Column is named by a key and never by the id of a vacancy's column: each vacancy has its own ids (T1).
 type Column struct {
 	Key          string  `json:"key"`
@@ -64,9 +71,10 @@ type Column struct {
 	Psychometric bool    `json:"psychometric"`
 	MaxDays      *int    `json:"max_days"`
 	// Absent when it does nothing by itself, so that a template without rules is written as before them.
-	Advance *Advance `json:"advance,omitempty"`
-	Notice  *Notice  `json:"notice,omitempty"`
-	OnNo    *OnNo    `json:"on_no,omitempty"`
+	Advance  *Advance  `json:"advance,omitempty"`
+	Notice   *Notice   `json:"notice,omitempty"`
+	Approval *Approval `json:"approval,omitempty"`
+	OnNo     *OnNo     `json:"on_no,omitempty"`
 }
 
 type Delivery struct {
@@ -196,7 +204,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "on_no")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -227,8 +235,19 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(path+"max_days", "not_allowed")
 		}
 		v.automations(object, path, &c)
+		if object["approval"] != nil {
+			if c.Purpose == nil || *c.Purpose != "internal_validation" {
+				v.add(path+"approval", "not_applicable")
+			} else if approval, ok := v.object(prefixed(object, path, "approval"), path+"approval", "mode", "days"); ok {
+				mode := v.oneOf(approval, path+"approval.", "mode", advances)
+				days := v.number(approval, path+"approval.", "days", 1, maxDays)
+				if mode != "" {
+					c.Approval = &Approval{Mode: mode, Days: days}
+				}
+			}
+		}
 		if object["on_no"] != nil {
-			if c.Purpose == nil || *c.Purpose != "client_approval" {
+			if c.Purpose == nil || (*c.Purpose != "client_approval" && (*c.Purpose != "internal_validation" || c.Approval == nil)) {
 				v.add(path+"on_no", "invalid")
 			} else if onno, ok := v.object(prefixed(object, path, "on_no"), path+"on_no", "to"); ok {
 				to := v.oneOf(onno, path+"on_no.", "to", nil)

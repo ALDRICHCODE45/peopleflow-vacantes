@@ -42,6 +42,17 @@ func (c Calendar) Stalled(entered, now time.Time, placement bool, limit int) (da
 	return days, !placement && days >= limit
 }
 
+// After is the same hour some business days later, by the dates of Mexico City.
+func (c Calendar) After(at time.Time, days int) time.Time {
+	for days > 0 {
+		at = at.In(zone).AddDate(0, 0, 1)
+		if c(dateOf(at)) {
+			days--
+		}
+	}
+	return at.UTC()
+}
+
 // StartOfDay is the midnight, in central Mexico, of the day of an instant.
 func StartOfDay(at time.Time) time.Time {
 	at = at.In(zone)

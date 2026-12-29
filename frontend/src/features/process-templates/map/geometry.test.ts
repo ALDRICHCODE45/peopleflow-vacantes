@@ -75,6 +75,10 @@ describe("the map", () => {
       expect(waysBack(g, [{ ...way(3, 2), taken: true }])[0].words[0]).toBeGreaterThan(xOf(g, 2));
       // The point of the arrow stops before the column where they go back to.
       expect(Number(long.path.split("V").at(-1))).toBeLessThan(top - 6);
+      // Two as long as each other that cross: neither their lines nor their words go one over the other.
+      const [left, right] = waysBack(g, [way(3, 1), { ...way(4, 2), taken: true }]);
+      expect(Math.abs(left.words[1] - right.words[1])).toBeGreaterThanOrEqual(9);
+      expect(Math.abs(left.words[0] - right.words[0])).toBeGreaterThanOrEqual(g.pitch - 1);
       // Two that end in the same place are one line.
       const [one, other] = waysBack(g, [way(3, 1), way(4, 1)]);
       expect(one.words[1]).toBe(other.words[1]);

@@ -45,6 +45,7 @@ import { useSubmissions } from "@/features/client-submissions/state";
 import { displayPhone } from "@/lib/phone";
 import { formatExpectedSalary, type ExpectedSalary } from "@/lib/expected-salary";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
+import { RequestBlock } from "@/features/approvals/ui/request-block";
 import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { Unavailable, isUnreadable } from "@/components/feedback/unreadable";
@@ -125,17 +126,26 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       <Hint text="Cerrar ficha"><Button type="button" variant="ghost" size="icon" className="size-10" aria-label="Cerrar ficha" onClick={onClose}><X aria-hidden="true" /></Button></Hint>
     </div>
     <SheetHeader className={cn("gap-4 pb-4", expanded && "hidden")}>
-      <div className="flex items-center gap-3"><Avatar className="size-12 shrink-0"><AvatarFallback className="bg-secondary text-lg text-muted-foreground">{initials(detail.candidate.full_name)}</AvatarFallback></Avatar>
-        <div className="flex min-w-0 flex-col gap-1.5"><div className="flex min-w-0 flex-wrap items-center gap-2"><SheetTitle ref={titleRef} tabIndex={-1} title={detail.candidate.full_name} className="min-w-0 break-words text-lg font-semibold outline-none">{detail.candidate.full_name}</SheetTitle>{detail.corrected_fields.includes("full_name") && <Badge variant="accent">Corregido</Badge>}</div>
-          {/* Title frozen at application (T13); a null title shows nothing. */}
-          {detail.profile.professional_title && <p data-candidate-title className="break-words text-sm text-muted-foreground">{detail.profile.professional_title}</p>}
-          {stage && <Badge variant="neutral" dot className={cn("stage-badge max-w-full", stageClass(stage.kind))}><span className="truncate">{stage.name}</span></Badge>}
+      {/* The name and what is done with them share a line; an interview that they already have takes the next one. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-56 items-center gap-3"><Avatar className="size-12 shrink-0"><AvatarFallback className="bg-secondary text-lg text-muted-foreground">{initials(detail.candidate.full_name)}</AvatarFallback></Avatar>
+          <div className="flex min-w-0 flex-col gap-0.5"><div className="flex min-w-0 flex-wrap items-center gap-2"><SheetTitle ref={titleRef} tabIndex={-1} title={detail.candidate.full_name} className="min-w-0 break-words text-lg font-semibold outline-none">{detail.candidate.full_name}</SheetTitle>{detail.corrected_fields.includes("full_name") && <Badge variant="accent">Corregido</Badge>}</div>
+            {/* Title frozen at application (T13); a null title shows nothing. */}
+            {detail.profile.professional_title && <p data-candidate-title className="break-words text-sm text-muted-foreground">{detail.profile.professional_title}</p>}
+          </div>
         </div>
+        {onMove && <CandidateInterview item={item} disabled={locked} />}
       </div>
-      {manual && <Badge variant="accent">Ingreso manual</Badge>}
-      <SheetDescription className="text-xs">{manual ? <>Agregado{detail.added_by ? ` por ${detail.added_by.name}` : ""} el <MovementDate value={detail.applied_at} /></> : <>Postuló el <MovementDate value={detail.applied_at} /> <span className="px-1">·</span> Fuente: Orgánica</>}</SheetDescription>
-      {onMove && <CandidateInterview item={item} disabled={locked} />}
-      {onSubstate && <div className="flex flex-col gap-2 sm:flex-row sm:items-end"><SubstateSelect board={board} item={item} configHref={substateConfigHref(vacancyId)} onChange={onSubstate} disabled={locked} describedBy={errorNotice ? "detail-action-status" : undefined} /></div>}
+      {/* Where they are, since when they are here, and the step of that stage. The source is told below, in «Resumen». */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          {stage && <Badge variant="neutral" dot className={cn("stage-badge max-w-full", stageClass(stage.kind))}><span className="truncate">{stage.name}</span></Badge>}
+          {manual && <Badge variant="accent">Ingreso manual</Badge>}
+          <SheetDescription className="text-xs">{manual ? <>Agregado{detail.added_by ? ` por ${detail.added_by.name}` : ""} el <MovementDate value={detail.applied_at} /></> : <>Postuló el <MovementDate value={detail.applied_at} /></>}</SheetDescription>
+        </div>
+        {onSubstate && <SubstateSelect board={board} item={item} configHref={substateConfigHref(vacancyId)} onChange={onSubstate} disabled={locked} describedBy={errorNotice ? "detail-action-status" : undefined} />}
+      </div>
+      <RequestBlock vacancyId={vacancyId} item={item} board={board} locked={!onMove || !!locked || board.lifecycle.process === "finished"} onChanged={() => onReload?.()} />
     </SheetHeader>
     <Tabs value={tab} onValueChange={value => setTab(String(value))} className="min-h-0 flex-1 gap-0">
       {invitations?.failed && <div className="px-4 pb-2 sm:px-6"><Button type="button" variant="ghost" className="min-h-10" disabled={invitations.reading} onClick={invitations.retry}>Actualizar psicometría</Button></div>}
@@ -218,7 +228,7 @@ export function CandidateDetailSkeleton({ tab, discarded, answerCount = 2, histo
     <Skeleton className="h-16 w-full rounded-lg" />
   </div>;
 }
-function CandidateProfile({ profile, manual, correctedFields, record, unreadable }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null; unreadable?: readonly string[] }) {
+export function CandidateProfile({ profile, manual, correctedFields, record, unreadable }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null; unreadable?: readonly string[] }) {
   const catalog = useLanguageCatalog();
   const unavailable = (...fields: string[]) => isUnreadable(unreadable, ...fields.map(field => `profile.${field}`));
   const education = [profile.education.highest_completed && educationLabels[profile.education.highest_completed], profile.education.in_progress && `${educationLabels[profile.education.in_progress]} en curso`].filter(Boolean).join(" · ");

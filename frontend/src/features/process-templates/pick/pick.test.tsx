@@ -201,6 +201,7 @@ describe("saving one from a vacancy", () => {
     actions.loadVacancySettingsAction.mockResolvedValue(settings(directo, false));
     render(<VacancyOrigin vacancy="v" title="Jefe" client={null} />);
     expect(await screen.findByText("«Directo»")).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+    // It opens the template that it came from, and nothing else can be done from here.
+    expect(screen.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([`/empresa/plantillas/${directo.id}`]);
   });
 });

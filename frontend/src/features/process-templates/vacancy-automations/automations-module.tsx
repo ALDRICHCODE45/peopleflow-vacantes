@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, Undo2, Zap, ZapOff } from "lucide-react";
+import { Bell, Undo2, UserStar, Zap, ZapOff } from "lucide-react";
 import { cn } from "cn";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { SectionEmpty } from "@/components/feedback/state-card";
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { reach } from "@/features/clients/reach";
 import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/columns-module";
+import { AnswererCard } from "@/features/approvals/ui/answerer-card";
 import { ConfigReadOnlyNotice, useConfigLifecycle } from "@/features/employer-vacancies/vacancy-config/lifecycle";
 import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
 import { adjustAutomationAction, loadVacancySettingsAction } from "../actions";
@@ -23,12 +24,12 @@ const keyOf = (one: VacancyAutomation) => `${one.stage_id}-${one.kind}`;
 
 /** What it says of itself, with nothing about the person who is responsible that the vacancy does not know. */
 function wordsOf(one: VacancyAutomation): { title: string; detail: string } {
-  if (one.kind === "return") return { title: "Tu cliente dice que no", detail: !one.applies ? `En «${one.stage_name}» no aplica: ya no está antes la columna a la que regresaba`
+  if (one.kind === "return") return { title: one.when === "team_rejected" ? "El encargado dice que no" : "Tu cliente dice que no", detail: !one.applies ? `En «${one.stage_name}» no aplica: ya no está antes la columna a la que regresaba`
     : one.enabled ? `De «${one.stage_name}» regresa a «${one.next_name}»` : `Se queda en «${one.stage_name}» y te pregunta` };
-  const notice = one.kind === "notice", title = notice ? `Alguien llega a «${one.stage_name}»` : one.when && one.when !== "client_rejected" ? WHENS[one.when].title : `Sale de «${one.stage_name}»`;
+  const notice = one.kind === "notice", title = notice ? `Alguien llega a «${one.stage_name}»` : one.when && one.when !== "client_rejected" && one.when !== "team_rejected" ? WHENS[one.when].title : `Sale de «${one.stage_name}»`;
   if (!one.applies) return { title, detail: `En «${one.stage_name}» no aplica: ${one.next_name === "Placement" ? "contratar siempre lo confirmas tú" : "le falta lo que esperaba"}` };
   const what = notice ? `Avisa a ${one.to === "team" ? "todo su equipo" : "quien es responsable"}: «${one.text}»` : `De «${one.stage_name}» a «${one.next_name}»`;
-  return { title, detail: one.enabled ? what : `${what}. ${notice ? "Apagada: no avisa" : "Apagada: lo mueves tú"}` };
+  return { title, detail: one.enabled ? what : `${what}. ${notice ? "Apagada: no avisa" : one.kind === "approval" ? "Apagado: no se le pregunta a nadie" : "Apagada: lo mueves tú"}` };
 }
 const doneWords = ({ enabled, mode }: Change) => mode ? mode === "auto" ? "Ahora pasa solo" : "Ahora te lo propone" : enabled ? "Encendida en esta vacante" : "Apagada solo en esta vacante";
 
@@ -73,6 +74,7 @@ function Automations({ draftId, start, readOnly }: { draftId: string; start: Vac
   return <section aria-labelledby="automations-heading" className="flex flex-col gap-4">
     <Heading />
     {readOnly && <ConfigReadOnlyNotice />}
+    {rows.some(one => one.kind === "approval" && one.enabled) && <AnswererCard vacancyId={draftId} readOnly={readOnly} />}
     <Card className="gap-0 py-0"><ul className="divide-y divide-border">{rows.map(one => <Row key={keyOf(one)} one={one} readOnly={readOnly} onAdjust={change => adjust(one, change)} />)}</ul></Card>
     <p className="text-sm text-pretty text-muted-foreground">PeopleFlow nunca descarta ni contrata a nadie. Las reglas nuevas se ponen en la plantilla.</p>
   </section>;
@@ -83,11 +85,11 @@ const Heading = () => <div className="flex flex-col gap-1"><h3 id="automations-h
 
 /** What it is, and at its right how it acts. On a phone the switch stays beside the name and the choice goes below, wide. */
 function Row({ one, readOnly, onAdjust }: { one: VacancyAutomation; readOnly: boolean; onAdjust: (change: Change) => void }) {
-  const { title, detail } = wordsOf(one), on = one.applies && one.enabled, Icon = one.kind === "notice" ? Bell : one.kind === "return" ? Undo2 : Zap;
+  const { title, detail } = wordsOf(one), on = one.applies && one.enabled, Icon = one.kind === "notice" ? Bell : one.kind === "return" ? Undo2 : one.kind === "approval" ? UserStar : Zap;
   return <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 max-sm:px-4">
-    <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl", !on ? "bg-muted text-muted-foreground" : one.kind !== "advance" ? "bg-brand-selected text-primary-text" : one.mode === "auto" ? "bg-primary text-primary-foreground" : "bg-card text-primary-text ring-2 ring-primary ring-inset")}><Icon className={cn("size-5", on && one.mode === "auto" && "fill-current")} /></span>
+    <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl", !on ? "bg-muted text-muted-foreground" : one.kind === "notice" || one.kind === "return" ? "bg-brand-selected text-primary-text" : one.mode === "auto" ? "bg-primary text-primary-foreground" : "bg-card text-primary-text ring-2 ring-primary ring-inset")}><Icon className={cn("size-5", on && one.kind === "advance" && one.mode === "auto" && "fill-current")} /></span>
     <div className="min-w-0 flex-1"><p className={cn("text-[15px] leading-snug font-semibold text-pretty break-words", !on && "text-muted-foreground")}>{title}</p><p className="mt-0.5 text-sm leading-snug text-pretty break-words text-muted-foreground">{detail}</p></div>
-    {on && one.kind === "advance" && <ToggleGroup variant="segmented" aria-label={`Qué hace: ${title}, ${detail}`} value={[one.mode ?? "propose"]} disabled={readOnly} className="max-sm:order-last max-sm:w-full max-sm:data-[variant=segmented]:h-12"
+    {on && (one.kind === "advance" || one.kind === "approval") && <ToggleGroup variant="segmented" aria-label={`Qué hace: ${title}, ${detail}`} value={[one.mode ?? "propose"]} disabled={readOnly} className="max-sm:order-last max-sm:w-full max-sm:data-[variant=segmented]:h-12"
       onValueChange={([mode]: string[]) => { if (mode === "auto" || mode === "propose") onAdjust({ enabled: true, mode }); }}>
       {(["auto", "propose"] as const).map(mode => <ToggleGroupItem key={mode} value={mode} className="max-sm:h-full max-sm:flex-1">{MODES[mode].title}</ToggleGroupItem>)}</ToggleGroup>}
     {/* The client's yes always arrives: what is chosen is whether it moves them. */}

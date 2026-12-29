@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -104,9 +103,11 @@ func (s *Store) BringBack(ctx context.Context, company, user uuid.UUID, item str
 
 func timestamp(at time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: at, Valid: true} }
 
-// vacancy is one this person can open. A finished one is only here for the interviews that it left standing.
+// vacancy is one this person can open. A finished one is only here for the interviews that it left standing, and one that
+// they cannot open, for the people that they are asked about.
 type vacancy struct {
 	app.Vacancy
+	opens    bool
 	finished *time.Time
 	client   *app.Client
 	stages   map[string]app.Stage
@@ -140,6 +141,9 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 	if out.Arrivals, err = r.arrivals(ctx); err != nil {
 		return nil, err
 	}
+	if out.Decisions, err = r.decisions(ctx); err != nil {
+		return nil, err
+	}
 	if done {
 		if out.Done, err = r.done(ctx); err != nil {
 			return nil, err
@@ -152,7 +156,11 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 		if err != nil {
 			return nil, err
 		}
-		out.Done = append(append(out.Done, met...), accepted...)
+		decided, err := r.decided(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out.Done = slices.Concat(out.Done, met, accepted, decided)
 	}
 	snoozes, err := db.New(tx).ListInboxSnoozes(ctx, db.ListInboxSnoozesParams{CompanyID: company, UserID: user, Until: timestamp(now)})
 	if err != nil {
@@ -207,12 +215,12 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 	if err != nil {
 		return fmt.Errorf("read inbox role: %w", err)
 	}
-	rows, err := r.tx.Query(ctx, `SELECT d.id,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),rq.id,rq.kind,rq.name,pc.configuration,(SELECT s.settings->'columns' FROM job_draft_process_settings s WHERE s.draft_id=d.id),CASE WHEN vp.process_status='finished' THEN COALESCE(vp.process_finished_at,vp.closed_at,vp.published_at) END
+	rows, err := r.tx.Query(ctx, `SELECT d.id,COALESCE(convert_from(d.fields,'UTF8')::jsonb->'fields'->>'title',''),rq.id,rq.kind,rq.name,pc.configuration,(SELECT s.settings->'columns' FROM job_draft_process_settings s WHERE s.draft_id=d.id),CASE WHEN vp.process_status='finished' THEN COALESCE(vp.process_finished_at,vp.closed_at,vp.published_at) END,`+fmt.Sprintf(openSQL, "$2")+`
  FROM job_drafts d JOIN vacancy_processes vp ON vp.id=d.id
  LEFT JOIN job_draft_requesters rq ON rq.id=d.requester_id AND rq.company_id=d.company_id
  LEFT JOIN job_draft_pipeline_configs pc ON pc.draft_id=d.id
  WHERE d.company_id=$1 AND (vp.process_status<>'finished' OR EXISTS (SELECT 1 FROM interviews i WHERE i.vacancy_id=d.id AND i.status='scheduled' AND i.outcome IS NULL
-  AND i.starts_at+make_interval(mins=>i.duration_minutes)>$3)) AND `+fmt.Sprintf(openSQL, "$2"), r.company, r.user, r.now)
+  AND i.starts_at+make_interval(mins=>i.duration_minutes)>$3)) AND (`+fmt.Sprintf(openSQL, "$2")+` OR EXISTS (SELECT 1 FROM vacancy_approvers a WHERE a.draft_id=d.id AND a.user_id=$2))`, r.company, r.user, r.now)
 	if err != nil {
 		return fmt.Errorf("read inbox vacancies: %w", err)
 	}
@@ -222,7 +230,7 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 		var client *uuid.UUID
 		var kind, name *string
 		var config, columns []byte
-		if err := rows.Scan(&v.ID, &v.Title, &client, &kind, &name, &config, &columns, &v.finished); err != nil {
+		if err := rows.Scan(&v.ID, &v.Title, &client, &kind, &name, &config, &columns, &v.finished, &v.opens); err != nil {
 			return fmt.Errorf("read inbox vacancies: %w", err)
 		}
 		if client != nil {
@@ -235,7 +243,7 @@ func (r *reader) vacancies(ctx context.Context, stagesFrom StagesFrom) error {
 			return fmt.Errorf("read limits of vacancy %s: %w", v.ID, err)
 		}
 		r.byID[v.ID] = v
-		if v.finished == nil {
+		if v.finished == nil && v.opens {
 			r.ids = append(r.ids, v.ID)
 		}
 	}
@@ -342,7 +350,12 @@ const settledSQL = `(EXISTS (SELECT 1 FROM participation_stage_history h WHERE h
 // meetings reads the interviews that may ask for something: to come, or over and with nothing done since. One that took
 // place long ago is no longer worth a reminder.
 func (r *reader) meetings(ctx context.Context) ([]app.Meeting, error) {
-	opened := slices.Collect(maps.Keys(r.byID))
+	opened := []uuid.UUID{}
+	for id, v := range r.byID {
+		if v.opens {
+			opened = append(opened, id)
+		}
+	}
 	rows, err := r.tx.Query(ctx, `SELECT i.id,i.participation_id,i.vacancy_id,`+nameSQL+`,p.stage_id,`+enteredSQL+`,CASE WHEN `+fmt.Sprintf(openSQL, "i.scheduled_by")+` THEN i.scheduled_by=$3 ELSE `+followsSQL+` END,
  i.starts_at,i.duration_minutes,i.mode,i.place,i.created_at,p.discarded_at IS NOT NULL,COALESCE(i.outcome,''),i.outcome_at,`+settledSQL+`,`+guestsSQL+`
  FROM interviews i JOIN job_drafts d ON d.id=i.vacancy_id JOIN process_participations p ON p.id=i.participation_id`+personSQL+`

@@ -465,6 +465,9 @@ func run() error {
 	// automations-v1 §4: what a rule waits for takes effect ten seconds later, in the same way.
 	stopAutomations := startNotificationFanOut(ctx, newAutomations(pool, boardStore))
 	defer stopAutomations()
+	// column-questions-v1 §2.3: what the team answers takes effect ten seconds later too.
+	stopApprovals := startNotificationFanOut(ctx, newApprovals(pool, boardStore))
+	defer stopApprovals()
 	stopClientMailer := startNotificationFanOut(ctx, clientMailer)
 	defer stopClientMailer()
 	stopInterviewMailer := startNotificationFanOut(ctx, interviewMailer)
@@ -592,6 +595,8 @@ func run() error {
 		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(draftStore),
+		approverHandler:        jobshttp.NewApproverHandler(draftStore),
+		approvalsHandler:       newApprovalsHandler(pool, boardStore, auditRepo),
 		clientViewHandler:      jobshttp.NewClientViewHandler(draftStore),
 		queries:                queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —

@@ -90,7 +90,7 @@ func (h *VacancyTemplateHandler) Adjust(w http.ResponseWriter, r *http.Request) 
 	if in.Enabled == nil {
 		invalid = append(invalid, httpjson.ValidationField{Field: "enabled", Code: "required"})
 	}
-	if !processtemplate.Modes(in.Mode) || in.Mode != "" && kind != processtemplate.KindAdvance {
+	if !processtemplate.Modes(in.Mode) || in.Mode != "" && kind != processtemplate.KindAdvance && kind != processtemplate.KindApproval {
 		invalid = append(invalid, httpjson.ValidationField{Field: "mode", Code: "invalid"})
 	}
 	if len(invalid) > 0 {

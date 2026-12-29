@@ -45,3 +45,5 @@ it is solved, in the inbox or anywhere else. The only thing it stores is what a 
 - C8 — A postponed `question`, `to_move`, `declined`, `undelivered` or `overdue` comes back before its time when its `at` is newer than the one it had when it was postponed.
 - C12 (2026-12-27) — Type `interview`: its kinds, what they bring and `next_interview` in the count are in `interviews-v1.md` §6.
 - C9 — The board (`applications/application/board` `Item`) gives `business_days_in_stage` and `stalled` for every participation with the same rule (7, never placement, never discarded), and so does its detail. Additive; the answer to a write does not carry them.
+
+The approvals of the team add four kinds to `decide` and `waiting`: `docs/contracts/column-questions-v1.md` §2.4.

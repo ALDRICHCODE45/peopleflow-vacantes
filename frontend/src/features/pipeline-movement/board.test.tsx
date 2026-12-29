@@ -1,6 +1,6 @@
 import "./board-filter-popover-test-double";
 import type { ReactNode, ComponentProps } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { MovementBoard } from "./board";
@@ -10,6 +10,8 @@ import { boardFixture, detailFixture, historyFixture, vacancyId } from "./board-
 import type { Board, FailureReason, Move, Result } from "./model";
 import { checkDuplicatesAction } from "@/features/manual-intake/actions";
 import { submitManualCandidate } from "@/features/manual-intake/upload";
+import { askApprovalAction } from "@/features/approvals/actions";
+vi.mock("@/features/approvals/actions", () => ({ askApprovalAction: vi.fn() }));
 vi.mock("@/features/manual-intake/actions", () => ({ checkDuplicatesAction: vi.fn() }));
 vi.mock("@/features/manual-intake/upload", () => ({ submitManualCandidate: vi.fn() }));
 // Only the combobox portal boundary is irrelevant to this board integration test.
@@ -875,6 +877,50 @@ function inProcessWithoutSubstates(): Board {
   board.substates = [];
   return board;
 }
+describe("moving somebody to a column with approval", () => {
+  const asking = () => { const board = boardFixture(); return { ...board, approval_stage_ids: [board.stages[1].id] }; };
+  async function ask(note?: string) {
+    const board = asking();
+    await mount(board);
+    fireEvent.click(within(menu()).getByRole("menuitem", { name: new RegExp(board.stages[1].name) }));
+    const dialog = await screen.findByRole("alertdialog");
+    if (note) fireEvent.change(within(dialog).getByLabelText(/Qué le viste/), { target: { value: note } });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Mover" })); });
+    return board;
+  }
+
+  it("offers the note there, and sends it after them", async () => {
+    vi.mocked(askApprovalAction).mockResolvedValue({ ok: true, data: { id: "a" } });
+    await ask("  Llevó un almacén con SAP ");
+    expect(vi.mocked(askApprovalAction)).toHaveBeenCalledExactlyOnceWith(vacancyId, "person", "Llevó un almacén con SAP");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(vi.mocked(moveParticipationAction).mock.calls[0][0].body).not.toHaveProperty("note");
+  });
+
+  it("asks for nothing else when there is no note", async () => {
+    await ask();
+    expect(vi.mocked(moveParticipationAction)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(askApprovalAction)).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("keeps a note that did not arrive, and never moves them twice", async () => {
+    vi.mocked(askApprovalAction).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ok: true, data: { id: "a" } });
+    await ask("Habla inglés");
+    const dialog = screen.getByRole("alertdialog", { name: "Falta guardar tu nota" });
+    expect(within(dialog).getByLabelText(/Qué le viste/)).toHaveValue("Habla inglés");
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Guardar nota" })); });
+    expect(vi.mocked(askApprovalAction)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(moveParticipationAction)).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+it("does not offer a note where nobody is asked", async () => {
+  const board = boardFixture();
+  await mount(board);
+  fireEvent.click(within(menu()).getByRole("menuitem", { name: new RegExp(board.stages[1].name) }));
+  expect(within(await screen.findByRole("alertdialog")).queryByRole("textbox")).toBeNull();
+});
 it("with no substates configured the card menu and the sheet lead to Configuración → Columnas", async () => {
   await mount(inProcessWithoutSubstates());
   expect(within(menu()).getByRole("menuitem", { name: "Configurar subestados…" })).toBeInTheDocument();

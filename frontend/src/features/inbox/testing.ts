@@ -7,7 +7,12 @@ export const inboxItem = (over: Partial<InboxItem> = {}): InboxItem => ({
   id: `question:${uuid(1)}`, kind: "question", late: false, at: "2027-01-04T16:39:00Z", vacancy: { id: uuid(9), title: "Coordinador de Logística" }, client: { id: uuid(8), kind: "client", name: "Cerro Alto" },
   stage: { id: uuid(7), name: "Entrevista con el cliente" }, candidates: [candidate(1, "Ana Sofía Beltrán Ruiz")], candidates_total: 1,
   contacts: [{ contact_id: uuid(5), full_name: "Laura Méndez", opened_at: null, undelivered: false }], contact_name: "Laura Méndez", text: "¿Puede viajar a Saltillo?", reason_code: null,
-  sent_at: "2027-01-04T15:00:00Z", due_at: null, reminders_sent: 0, snoozed_until: null, done: null, interview: null, proposal: null, ...over,
+  sent_at: "2027-01-04T15:00:00Z", due_at: null, reminders_sent: 0, snoozed_until: null, done: null, interview: null, proposal: null, approval: null, ...over,
+});
+/** Rafa sends Mariana to whoever is in charge. */
+export const approvalItem = (kind: "approval" | "approval_waiting" | "team_declined" | "team_approved" = "approval", over: Partial<InboxItem> = {}): InboxItem => inboxItem({
+  id: `${kind}:${uuid(2)}`, kind, contacts: [], contact_name: kind === "approval" ? "Rafa Ortega" : "Carlos Ruiz", text: null, reason_code: null, due_at: "2027-01-06T16:39:00Z", stage: { id: uuid(7), name: "Validación interna" },
+  candidates: [{ ...candidate(1, "Mariana Torres Vega"), submission_id: null }], approval: { id: uuid(2) }, ...over,
 });
 type Guest = NonNullable<InboxItem["interview"]>["guests"][number];
 export const invited = (name: string, kind: string, response: Guest["response"] = "confirmed", over: Partial<Guest> = {}): Guest => ({ name, kind, response, responded_at: response === "pending" ? null : "2027-01-04T15:40:00Z", note: null, me: false, ...over });
