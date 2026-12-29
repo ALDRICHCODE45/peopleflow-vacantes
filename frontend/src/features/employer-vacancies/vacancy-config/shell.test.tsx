@@ -90,7 +90,7 @@ it("lists only implemented modules with active navigation and descriptions", asy
   render(shell());
   const nav = await screen.findByRole("navigation", { name: "Apartados de configuración de la vacante" });
   const links = within(nav).getAllByRole("link");
-  expect(VACANCY_CONFIG_MODULES.map(module => module.slug)).toEqual(["columnas", "entrega", "solicitud", "checklist", "psicometria", "automatizaciones"]);
+  expect(VACANCY_CONFIG_MODULES.map(module => module.slug)).toEqual(["columnas", "entrega", "solicitud", "checklist", "psicometria", "automatizaciones", "cliente"]);
   expect(links).toHaveLength(VACANCY_CONFIG_MODULES.length);
   for (const [index, module] of VACANCY_CONFIG_MODULES.entries()) {
     expect(links[index]).toHaveTextContent(module.title);
@@ -109,7 +109,7 @@ it("does not expose a Subestados link on its obsolete route", async () => {
   const nav = await screen.findByRole("navigation", { name: "Apartados de configuración de la vacante" });
   const links = within(nav).getAllByRole("link");
   expect(links[0]).not.toHaveAttribute("aria-current");
-  expect(links).toHaveLength(6);
+  expect(links).toHaveLength(7);
   expect(within(nav).queryByRole("link", { name: /Subestados/ })).not.toBeInTheDocument();
 });
 it("marks Entrega current after the columns link", async () => {
@@ -173,7 +173,7 @@ it("registers Equipo only when the server enables the team module, without chang
   vi.mocked(usePathname).mockReturnValue(`/empresa/vacantes/${read.id}/configuracion/equipo`);
   render(<VacancyConfigShell draftId={read.id} teamEnabled><p>Equipo</p></VacancyConfigShell>);
   const nav = await screen.findByRole("navigation", { name: "Apartados de configuración de la vacante" });
-  expect(within(nav).getAllByRole("link")).toHaveLength(7);
+  expect(within(nav).getAllByRole("link")).toHaveLength(8);
   const team = within(nav).getByRole("link", { name: /Equipo/ });
   expect(team).toHaveTextContent("Personas, funciones y movimientos de la vacante.");
   expect(team).toHaveAttribute("aria-current", "page");
