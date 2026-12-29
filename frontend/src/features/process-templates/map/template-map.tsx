@@ -101,7 +101,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
                 !words && "rounded-md bg-foreground px-1.5 py-1 text-background opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")}>{text}</span>
             </button>;
           })}
-          {here && <ClientCard g={g} definition={definition} width={here.card} at={[here.middle, CARD_TOP + g.card / 2]} column={column.key} on={step?.client === true || selection?.piece === "client"} answering={step?.client === true} onOpen={onOpen} />}
+          {here && <ClientCard g={g} definition={definition} width={here.card} at={[here.middle, CARD_TOP + g.card / 2]} column={column.key} on={step?.client === true || selection?.piece === "client" || selection?.piece === "portal"} answering={step?.client === true} onOpen={onOpen} />}
         </Fragment>;
       })}
       {step && <span aria-hidden="true" className={cn(css.at, css.walker, "pointer-events-none z-8 grid size-9.5 place-items-center rounded-full bg-foreground text-[13px] font-bold text-background ring-3 ring-background")} style={at(x(now) - half + 3, y(now) - half + 3)}>RÍ</span>}
@@ -150,7 +150,7 @@ function ClientCard({ g, definition, width, at: [x, y], column, on, answering, o
 function Loose({ g, definition, selection, onOpen }: { g: Geometry; definition: Definition; selection: Selection | null; onOpen: MapProps["onOpen"] }) {
   const free = loose(definition), width = (Number(free.client) + Number(free.interview)) * 200 - 10, side = looseSide(g, definition), { client, interview } = definition;
   const card = (piece: "client" | "interview", Icon: typeof Building2, title: string, detail: string) =>
-    <button type="button" data-open={`${piece}:in_process`} data-on={selection?.piece === piece} onClick={() => onOpen({ piece, column: "in_process" })} className={cn(css.lifted, ROUND, "flex h-14 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[18px] bg-card px-3 text-left")}>
+    <button type="button" data-open={`${piece}:in_process`} data-on={selection?.piece === piece || piece === "client" && selection?.piece === "portal"} onClick={() => onOpen({ piece, column: "in_process" })} className={cn(css.lifted, ROUND, "flex h-14 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[18px] bg-card px-3 text-left")}>
       <Icon aria-hidden="true" className="size-5 shrink-0 text-primary-text" /><span className="min-w-0"><span className="block text-[13px] font-semibold">{title}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span></button>;
   return <div role="group" aria-label="En todas tus vacantes" className={cn(css.at, "z-3 flex flex-col gap-1.5")} style={at(side === "left" ? 150 + width / 2 : g.width - 34 - width / 2, 54, { width })}>
     <span aria-hidden="true" className="text-[13px] font-semibold text-muted-foreground">En todas tus vacantes</span>

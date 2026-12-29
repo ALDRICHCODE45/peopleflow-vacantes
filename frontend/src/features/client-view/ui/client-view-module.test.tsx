@@ -150,3 +150,39 @@ it("read only disables all switches and shows the notice", async () => {
   expect(screen.getByText(/está en solo lectura/)).toBeInTheDocument();
   for (const sw of screen.getAllByRole("switch")) expect(sw).toBeDisabled();
 });
+
+it("a change that failed does not travel with the next one", async () => {
+  await show();
+  let first!: (value: unknown) => void;
+  changeView.mockReturnValueOnce(new Promise(r => { first = r; })).mockResolvedValueOnce(templateResult(portal({ progress: false }), 2));
+  await userEvent.click(screen.getByRole("switch", { name: "Cuánto ha tardado" }));
+  await userEvent.click(screen.getByRole("switch", { name: "Cómo va" }));
+  await act(async () => first(refused("uncertain")));
+  expect(changeView.mock.calls[1][1]).toEqual({ version: 1, ...portal({ progress: false }) });
+  expect(screen.getByRole("switch", { name: "Cuánto ha tardado" })).not.toBeChecked();
+  expect(screen.getByRole("switch", { name: "Cómo va" })).not.toBeChecked();
+});
+
+it("after a conflict, what was pressed next goes over what the other person left", async () => {
+  await show();
+  let first!: (value: unknown) => void;
+  changeView.mockReturnValueOnce(new Promise(r => { first = r; })).mockResolvedValueOnce(templateResult(portal({ people: true, progress: false }), 6));
+  load.mockResolvedValue(clientData({ view: portal({ people: true }), version: 5 }));
+  await userEvent.click(screen.getByRole("switch", { name: "Cuánto ha tardado" }));
+  await userEvent.click(screen.getByRole("switch", { name: "Cuánto ha tardado" }));
+  await act(async () => first(refused("process_settings_changed")));
+  expect(changeView.mock.calls[1][1]).toEqual({ version: 5, ...portal({ people: true }) });
+});
+
+it("the same person twice arrives in the order it was pressed", async () => {
+  await show({ contacts: [viewer()] });
+  let first!: (value: unknown) => void;
+  setContact.mockReturnValueOnce(new Promise(r => { first = r; })).mockResolvedValueOnce({ ok: true, data: null });
+  const sees = screen.getByRole("switch", { name: /Carlos Ruiz/ });
+  await userEvent.click(sees);
+  await userEvent.click(sees);
+  expect(setContact).toHaveBeenCalledTimes(1);
+  await act(async () => first({ ok: true, data: null }));
+  expect(setContact.mock.calls.map(call => call[2])).toEqual([true, false]);
+  expect(sees).not.toBeChecked();
+});

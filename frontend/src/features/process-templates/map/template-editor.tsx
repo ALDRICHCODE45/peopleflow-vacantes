@@ -44,7 +44,7 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
   const dirty = !readOnly && (name !== saved.name || !isSame(definition, saved.definition)), problems = tried ? problemsOf(name, definition) : [];
 
   const change = (next: Definition) => { if (!saving && !readOnly) setDefinition(next); };
-  const open = (next: Selection) => { setTour(null); setPlacing(null); setSelection(next); back.current = `${next.piece}:${next.column}`; };
+  const open = (next: Selection) => { setTour(null); setPlacing(null); setSelection(next); back.current = `${next.piece === "portal" ? "client" : next.piece}:${next.column}`; };
   const shut = () => setSelection(null);
   const add = (index: number, tool: Tool) => {
     const made = insertColumn(definition, index, tool === "client_approval" || tool === "client_interview" ? tool : "other");

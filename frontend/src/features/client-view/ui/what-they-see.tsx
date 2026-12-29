@@ -16,6 +16,7 @@ const ROWS: { key: PortalKey; icon: typeof BarChart3; title: string; detail: str
   { key: "times", icon: Clock, title: "Cuánto ha tardado", detail: "Los días que llevó cada parte, también los que esperaste su respuesta" },
 ];
 
+/** The five things that a client may see of a vacancy. `soon` are those that are not built yet: they are shown, and nobody changes them here. */
 export function WhatTheySee({ value, readOnly, onChange, soon = ["agreements", "documents"] }: {
   value: Portal;
   readOnly: boolean;
@@ -31,12 +32,12 @@ export function WhatTheySee({ value, readOnly, onChange, soon = ["agreements", "
   }
 
   return <>
-    <Card className="gap-0 py-0">
+    <Card className="@container gap-0 py-0">
       <ul className="divide-y divide-border">
         {ROWS.map(({ key, icon: Icon, title, detail }) => {
-          const on = value[key], isSoon = soon.includes(key);
+          const isSoon = soon.includes(key), on = value[key] && !isSoon;
           return <li key={key} className="flex items-center gap-x-4 px-5 py-4 max-sm:px-4">
-            <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl", on ? "bg-brand-selected text-primary-text" : "bg-muted text-muted-foreground")}>
+            <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl @max-[23rem]:hidden", on ? "bg-brand-selected text-primary-text" : "bg-muted text-muted-foreground")}>
               <Icon className="size-5" />
             </span>
             <div className="min-w-0 flex-1">

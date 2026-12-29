@@ -213,6 +213,19 @@ describe("the client and the interview", () => {
     expect(screen.getByText(/El sueldo y el contacto no se guardan aquí/)).toBeInTheDocument();
   });
 
+  it("opens what they see in their portal, and writes it only when it is not the usual", async () => {
+    const now = show(direct, { piece: "client", column: "in_process" }), act = user();
+    await act.click(button(/Lo que ve en su portal/));
+    expect(now.selection).toEqual({ piece: "portal", column: "in_process" });
+    cleanup();
+    const portal = show(direct, { piece: "portal", column: "in_process" });
+    await act.click(screen.getByRole("switch", { name: "Cuánto ha tardado" }));
+    expect(portal.definition.client.portal).toEqual({ progress: true, people: false, agreements: true, documents: true, times: true });
+    await act.click(screen.getByRole("switch", { name: "Cuánto ha tardado" }));
+    expect(portal.definition).toEqual(direct);
+    expect(portal.definition.client).not.toHaveProperty("portal");
+  });
+
   it("has the usual lengths and any other", async () => {
     const now = show(direct, { piece: "interview", column: "in_process" }), act = user();
     await act.click(button("1 hora"));
@@ -232,7 +245,7 @@ it("closes when it is taken away from the column", async () => {
 
 it("shows a recruiter how it works, without anything to change", () => {
   const full = { ...approval, questions: [auto], checklist: [manual(5, "Referencias")], client: { ...approval.client, message: "Hola" } };
-  for (const piece of ["column", "questions", "checklist", "psychometric", "max_days", "substates", "delivered", "client", "interview"] as const) {
+  for (const piece of ["column", "questions", "checklist", "psychometric", "max_days", "substates", "delivered", "client", "portal", "interview"] as const) {
     show(full, { piece, column: "own_2" }, { readOnly: true });
     expect([piece, screen.queryAllByRole("textbox").length + screen.queryAllByRole("switch").length, screen.queryByRole("button", { name: /Quitar|Agregar|Mover/ })]).toEqual([piece, 0, null]);
     cleanup();

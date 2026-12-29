@@ -1,5 +1,6 @@
 import { beforeHiring, ruleOf, WHENS } from "./automations";
 import type { Column, Definition } from "./definition";
+import type { Portal } from "./model";
 
 /** «Ver el recorrido»: what happens to somebody from beginning to end, told with what the template says today. */
 export type Step = { column: number; title: string; detail: string; /** The client answers: their card is what is lit. */ client?: true };
@@ -17,6 +18,12 @@ export function duration(minutes: number): string {
 export function clientSees({ client }: Definition): string {
   const parts = [client.cv && "su CV", client.requirements && "qué requisitos cumple"].filter(Boolean);
   return parts.length ? parts.join(" y ") : "su resumen";
+}
+
+/** What of their portal is on. The agreements and the documents are not said until they exist. */
+export function portalWords({ progress, people, times }: Portal): string {
+  const parts = [progress && "cómo va", people && "personas sin sus datos", times && "cuánto ha tardado"].filter(part => part !== false);
+  return parts.length ? parts.join(", ").replace(/^./, first => first.toLocaleUpperCase("es-MX")) : "Solo a quienes le presentas";
 }
 
 const sentences = (parts: (string | false | null)[]) => parts.filter(Boolean).join(". ");

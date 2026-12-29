@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { cn } from "cn";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -9,6 +9,7 @@ import { SectionEmpty } from "@/components/feedback/state-card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import type { Result } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
 import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/columns-module";
 import { ConfigReadOnlyNotice, useConfigLifecycle } from "@/features/employer-vacancies/vacancy-config/lifecycle";
@@ -21,7 +22,7 @@ import type { ClientView, ContactView } from "../model";
 import { WhatTheySee } from "./what-they-see";
 import { ClientViewSkeleton } from "./loading";
 
-const EMPTY_PORTAL: Portal = { progress: false, people: false, agreements: false, documents: false, times: false };
+const NOTHING: Portal = { progress: false, people: false, agreements: false, documents: false, times: false };
 const notice = { key: "client-view" };
 
 export function ClientViewModule({ draftId }: { draftId: string }) {
@@ -35,50 +36,55 @@ export function ClientViewModule({ draftId }: { draftId: string }) {
 
   if (loaded?.id !== draftId) return <ClientViewSkeleton />;
   if (!loaded.data) return <DraftEditErrorState reason={pipelineLoadReason(loaded.error ?? "")} onRetry={() => { setLoaded(null); setAttempt(v => v + 1); }} />;
-  return <Content key={draftId} draftId={draftId} start={loaded.data} readOnly={readOnly} onReload={(data: ClientView) => setLoaded({ id: draftId, data })} />;
+  return <Content key={draftId} draftId={draftId} start={loaded.data} readOnly={readOnly} />;
 }
 
-function Content({ draftId, start, readOnly, onReload }: { draftId: string; start: ClientView; readOnly: boolean; onReload: (data: ClientView) => void }) {
-  const [contacts, setContacts] = useState(start.contacts);
-  const [view, setView] = useState(start.view);
-  const [going, setGoing] = useState<{ id: number; view: Portal }[]>([]);
-  const version = useRef(start.version), line = useRef(Promise.resolve()), count = useRef(0);
-  const put = useCallback((v: number, portal: Portal | null) => { version.current = v; setView(portal); }, []);
+/** Only what was pressed: over what another person saved meanwhile, or over a change that failed, the rest stays as it is. */
+const changed = (from: Portal, to: Portal): Partial<Portal> => Object.fromEntries(Object.entries(to).filter(([key, on]) => from[key as keyof Portal] !== on));
 
-  const displayView = going.length > 0 ? going[going.length - 1].view : (view ?? EMPTY_PORTAL);
-  const infoId = useId();
+function Content({ draftId, start, readOnly }: { draftId: string; start: ClientView; readOnly: boolean }) {
+  const [now, setNow] = useState(start), [going, setGoing] = useState<{ id: number; sees?: { contact: string; on: boolean }; view?: Partial<Portal> }[]>([]);
+  const latest = useRef(start), line = useRef(Promise.resolve()), count = useRef(0);
+  const put = (data: ClientView) => { latest.current = data; setNow(data); };
 
-  function toggleContact(contact: ContactView) {
-    const nextSees = !contact.sees, name = contact.full_name;
-    setContacts(all => all.map(c => c.id === contact.id ? { ...c, sees: nextSees } : c));
-    void reach(setContactSeesAction(draftId, contact.id, nextSees)).then(result => {
-      if (result.ok) {
-        notifyActionResult({ ...notice, type: "success", title: nextSees ? `${name} ya ve esta vacante` : `${name} ya no ve esta vacante`, description: nextSees ? undefined : "Lo que ya le mandaste se queda como está.", person: name });
-      } else {
-        setContacts(all => all.map(c => c.id === contact.id ? { ...c, sees: !nextSees } : c));
-        notifyActionResult({ ...notice, type: "error", title: "No se guardó el cambio", description: result.code === "forbidden" ? "No tienes permiso para configurar esta vacante." : "Sigue como estaba. Vuelve a intentar.", reference: result.reference });
-      }
+  // What there is, and over it what was just pressed and is still on its way.
+  const contacts = now.contacts.map(contact => going.reduce((shown, { sees }) => sees?.contact === contact.id ? { ...shown, sees: sees.on } : shown, contact));
+  const view = going.reduce<Portal>((shown, change) => ({ ...shown, ...change.view }), now.view ?? NOTHING);
+
+  /** One after another, each over what the one before left. */
+  function send(change: Omit<(typeof going)[number], "id">, save: () => Promise<Result<unknown>>, done?: () => void) {
+    const id = ++count.current;
+    setGoing(all => [...all, { ...change, id }]);
+    line.current = line.current.then(async () => {
+      const result = await save();
+      if (result.ok) done?.();
+      else if (result.code === "process_settings_changed" || result.code === "not_found") {
+        const fresh = await reach(loadClientViewAction(draftId));
+        if (fresh.ok) put(fresh.data);
+        notifyActionResult({ ...notice, type: "warning", title: "Alguien la cambió antes", description: "Así está ahora. Si todavía hace falta, cámbiala otra vez." });
+      } else notifyActionResult({ ...notice, type: "error", title: "No se guardó el cambio", description: result.code === "forbidden" ? "No tienes permiso para configurar esta vacante." : "Sigue como estaba. Vuelve a intentar.", reference: result.reference });
+      setGoing(all => all.filter(other => other.id !== id));
+    });
+  }
+
+  function toggleContact({ id, full_name: name, sees }: ContactView) {
+    const on = !sees;
+    send({ sees: { contact: id, on } }, () => reach(setContactSeesAction(draftId, id, on)), () => {
+      put({ ...latest.current, contacts: latest.current.contacts.map(contact => contact.id === id ? { ...contact, sees: on } : contact) });
+      notifyActionResult({ ...notice, type: "success", title: on ? `${name} ya ve esta vacante` : `${name} ya no ve esta vacante`, description: on ? undefined : "Lo que ya le mandaste se queda como está.", person: name });
     });
   }
 
   function changeView(next: Portal) {
-    const id = ++count.current;
-    setGoing(all => [...all, { id, view: next }]);
-    line.current = line.current.then(async () => {
-      const result = await reach(changeClientViewAction(draftId, { version: version.current, ...next }));
-      if (result.ok) {
-        put(result.data.version, result.data.settings.client.portal ?? null);
-      } else if (result.code === "process_settings_changed" || result.code === "not_found") {
-        const fresh = await reach(loadClientViewAction(draftId));
-        if (fresh.ok) { put(fresh.data.version, fresh.data.view); setContacts(fresh.data.contacts); onReload(fresh.data); }
-        notifyActionResult({ ...notice, type: "warning", title: "Alguien la cambió antes", description: "Así está ahora. Si todavía hace falta, cámbiala otra vez." });
-      } else {
-        notifyActionResult({ ...notice, type: "error", title: "No se guardó el cambio", description: result.code === "forbidden" ? "No tienes permiso para configurar esta vacante." : "Sigue como estaba. Vuelve a intentar.", reference: result.reference });
-      }
-      setGoing(all => all.filter(g => g.id !== id));
+    const pressed = changed(view, next);
+    send({ view: pressed }, async () => {
+      const result = await reach(changeClientViewAction(draftId, { version: latest.current.version, ...(latest.current.view ?? NOTHING), ...pressed }));
+      if (result.ok) put({ ...latest.current, version: result.data.version, view: result.data.settings.client.portal ?? null });
+      return result;
     });
   }
 
+  const infoId = useId();
   return <section aria-labelledby="client-view-heading" className="flex flex-col gap-6">
     {readOnly && <ConfigReadOnlyNotice />}
 
@@ -95,8 +101,8 @@ function Content({ draftId, start, readOnly, onReload }: { draftId: string; star
         <h3 id="client-view-heading" className="font-heading text-base font-semibold">Qué se ve</h3>
         <p className="text-sm text-pretty text-muted-foreground">Lo que cambies aquí es solo para esta vacante. La plantilla se queda igual.</p>
       </div>
-      {view === null && <ActionStatus id={infoId} tone="info" text="Esta vacante es de antes de este portal, así que tu cliente todavía no ve cómo va. Enciende lo que quieras mostrarle." />}
-      <WhatTheySee value={displayView} readOnly={readOnly} onChange={changeView} />
+      {now.view === null && <ActionStatus id={infoId} tone="info" text="Esta vacante es de antes de este portal, así que tu cliente todavía no ve cómo va. Enciende lo que quieras mostrarle." />}
+      <WhatTheySee value={view} readOnly={readOnly} onChange={changeView} />
     </div>
   </section>;
 }
@@ -117,14 +123,14 @@ function ContactsSection({ contacts, readOnly, onToggle }: { contacts: ContactVi
 
 function ContactRow({ contact, readOnly, onToggle }: { contact: ContactView; readOnly: boolean; onToggle: () => void }) {
   const role = contact.can_decide ? "Puede responder" : "Solo mira";
-  const entry = contact.last_seen_at ? `Entró ${formatDate(contact.last_seen_at)}` : "Todavía no entra";
+  const entry = contact.last_seen_at ? `Entró el ${formatDate(contact.last_seen_at)}` : "Todavía no entra";
   return <li className="flex items-center gap-x-4 px-5 py-4 max-sm:px-4">
     <Avatar>
       <AvatarFallback>{initials(contact.full_name)}</AvatarFallback>
     </Avatar>
     <div className="min-w-0 flex-1">
       <p className={cn("text-[15px] leading-snug font-semibold text-pretty break-words", !contact.sees && "text-muted-foreground")}>{contact.full_name}</p>
-      <p className="mt-0.5 text-sm leading-snug text-pretty break-words text-muted-foreground">{role} · {entry}</p>
+      <p className="mt-0.5 text-sm leading-snug text-pretty break-words text-muted-foreground">{role}. {entry}</p>
       {contact.sees && !contact.last_seen_at && <p className="mt-0.5 text-sm leading-snug text-muted-foreground">Su enlace le llega con los candidatos que le mandes.</p>}
     </div>
     <Switch checked={contact.sees} disabled={readOnly} aria-label={`Ve esta vacante, ${contact.full_name}`} onCheckedChange={onToggle} />
