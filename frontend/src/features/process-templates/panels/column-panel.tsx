@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
-import { backOf, beforeHiring, drop, MODES, nextOf, RECIPIENTS, ruleOf, setNotice, setRule, WHENS, whensOf } from "../automations";
+import { answersIn, asks, backOf, beforeHiring, drop, dropApproval, MODES, nextOf, RECIPIENTS, ruleOf, setApproval, setNotice, setRule, WHENS, whensOf } from "../automations";
 import { PURPOSES, type Column } from "../definition";
 import { canMove, columnOf, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
@@ -18,7 +18,7 @@ export function ColumnBody(props: ColumnPanelProps) {
   const { definition, column, readOnly, onChange, onSelect } = props;
   const at = column.key, last = at === "placement", first = at === "new", delivered = definition.delivered_in === at;
   const give_ = (piece: "checklist" | "psychometric" | "max_days") => (on: boolean) => onChange(on ? give(definition, piece, at) : takeAway(definition, piece, at));
-  const open = (piece: "notice" | "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
+  const open = (piece: "approval" | "notice" | "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
   const { questions, checklist, substates, delivery, client, interview } = definition;
   const goal = delivery ? `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}` : "Se dice en cada vacante";
 
@@ -35,6 +35,7 @@ export function ColumnBody(props: ColumnPanelProps) {
   if (readOnly) return <Body>
     {column.purpose && <Fact label="Para qué es">{PURPOSE_NAMES[column.purpose]}</Fact>}
     {last && <Note>Quien llega aquí cubre una plaza.</Note>}
+    {asks(column) && <Fact label="Visto bueno">Lo da el encargado de cada vacante, en {days(column.approval.days, true)}.</Fact>}
     {column.psychometric && <Fact label="Lo hace PeopleFlow">Manda la prueba psicométrica {first ? "al postularse" : "cuando alguien llega aquí"}.</Fact>}
     {column.max_days !== null && <Fact label="Tiempo máximo">Después de {days(column.max_days, true)} aparece en la bandeja.</Fact>}
     {rule && <Fact label="Avanza solo">{WHENS[rule.when].title}: {rule.mode === "auto" ? "pasa solo" : "lo propone en la bandeja"}</Fact>}
@@ -50,6 +51,8 @@ export function ColumnBody(props: ColumnPanelProps) {
     {!last && <div className="flex flex-col gap-2.5 empty:hidden">{links}</div>}
     {last ? <Note>Quien llega aquí cubre una plaza.</Note> : <>
       <Group title="Lo hace PeopleFlow">
+        {column.purpose === "internal_validation" && <Toggle label="Pedir el visto bueno" detail="Alguien de tu equipo dice si avanza" checked={asks(column)} onChange={on => onChange(on ? setApproval(definition, at) : dropApproval(definition, at))}>
+          {asks(column) && <Go icon={PIECE_ICONS.approval} label="El encargado" value={`${days(column.approval.days, true)} para responder`} onClick={open("approval")} />}</Toggle>}
         <Toggle label="Mandar la prueba psicométrica" detail={first ? "Al postularse" : "Cuando alguien llega aquí"} checked={column.psychometric} onChange={give_("psychometric")} />
         {!first && <Toggle label="Avisar" detail="Cuando alguien llega aquí" checked={column.notice !== undefined} onChange={on => onChange(on ? setNotice(definition, at) : drop(definition, "notice", at))}>
           {column.notice && <Go icon={PIECE_ICONS.notice} label={RECIPIENTS[column.notice.to]} value={column.notice.text || "Escribe qué le toca hacer"} onClick={open("notice")} />}</Toggle>}
@@ -71,8 +74,8 @@ export function ColumnBody(props: ColumnPanelProps) {
 function Leaves({ definition, column, onChange, onSelect }: ColumnPanelProps) {
   const rule = ruleOf(definition, column), can = whensOf(definition, column).length > 0;
   const go = rule && <Go icon={PIECE_ICONS.advance} label={WHENS[rule.when].title} value={`${MODES[rule.mode].title} a «${nextOf(definition, column.key)?.name}»`} onClick={() => onSelect({ piece: "advance", column: column.key })} />;
-  if (column.purpose === "client_approval") {
-    const back = backOf(definition, column), no = <Go icon={Undo2} label="Tu cliente dice que no" value={back ? `Regresa a «${back.name}»` : "Se queda y te pregunta"} onClick={() => onSelect({ piece: rule ? "advance" : "client", column: column.key })} />;
+  if (column.purpose === "client_approval" || asks(column)) {
+    const back = backOf(definition, column), no = <Go icon={Undo2} label={`${asks(column) ? "El encargado" : "Tu cliente"} dice que no`} value={back ? `Regresa a «${back.name}»` : "Se queda y te pregunta"} onClick={() => onSelect({ piece: answersIn(definition, column), column: column.key })} />;
     return <>{go || <Note>Contratar siempre lo confirmas tú.</Note>}{no}</>;
   }
   if (can) return <Toggle label="Avanza solo" detail={rule ? "Quien no cumple se queda aquí" : "Hoy lo mueves tú"} checked={rule !== null} onChange={on => onChange(on ? setRule(definition, column.key) : drop(definition, "advance", column.key))}>{go}</Toggle>;

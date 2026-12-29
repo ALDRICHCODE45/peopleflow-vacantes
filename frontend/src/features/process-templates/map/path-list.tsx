@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Building2, CalendarDays, Plus, Undo2, UserRound, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { backOf, beforeHiring, ruleOf, WHENS } from "../automations";
+import { answersIn, asks, backOf, beforeHiring, ruleOf, WHENS } from "../automations";
 import { hanging, loose, ownLeft, withClient } from "../edit";
 import { columnIcon, PIECE_ICONS } from "../icons";
 import { days, duration, MODE_NAMES } from "../walk";
@@ -40,8 +40,8 @@ export function PathList({ definition, step, readOnly, wrong, onOpen, onGap }: O
               <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-[9px]", above.includes(piece) && "bg-brand-selected text-primary-text", piece === "delivered" && css.mine)}><PieceIcon className="size-4.25" /></span>{text}</button>; })}
             {rule && <button type="button" data-open={`advance:${column.key}`} onClick={() => onOpen({ piece: "advance", column: column.key })} className={cn(TOUCH, "flex min-h-11 w-full items-start gap-2.5 rounded-xl py-2.5 text-left text-sm leading-snug font-medium")}>
               <Zap aria-hidden="true" strokeWidth={rule.mode === "auto" ? 1 : 2} className={cn("size-4.5 shrink-0 text-primary-text", rule.mode === "auto" && "fill-current")} /><span>{WHENS[rule.when].title}: {rule.mode === "auto" ? "pasa solo" : "te lo propone"}</span></button>}
-            {back && <button type="button" data-open={`no:${column.key}`} onClick={() => onOpen({ piece: rule ? "advance" : "client", column: column.key })} className={cn(TOUCH, "flex min-h-11 w-full items-start gap-2.5 rounded-xl py-2.5 text-left text-sm leading-snug font-medium")}>
-              <Undo2 aria-hidden="true" className="size-4.5 shrink-0 text-status-review" /><span>Tu cliente dice que no: regresa a «{back.name}»</span></button>}
+            {back && <button type="button" data-open={`no:${column.key}`} onClick={() => onOpen({ piece: answersIn(definition, column), column: column.key })} className={cn(TOUCH, "flex min-h-11 w-full items-start gap-2.5 rounded-xl py-2.5 text-left text-sm leading-snug font-medium")}>
+              <Undo2 aria-hidden="true" className="size-4.5 shrink-0 text-status-review" /><span>{asks(column) ? "El encargado" : "Tu cliente"} dice que no: regresa a «{back.name}»</span></button>}
             {hiring && <span className="flex min-h-11 w-full items-center gap-2.5 text-sm font-medium text-muted-foreground"><UserRound aria-hidden="true" className="size-4.5" />Contratar lo confirmas tú</span>}
           </div>}
         </div>

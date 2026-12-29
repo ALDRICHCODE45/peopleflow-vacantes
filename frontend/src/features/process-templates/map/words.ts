@@ -6,6 +6,7 @@ import { days, many } from "../walk";
 /** What each thing says next to its icon; `short` with others beside it. */
 export function pieceText(definition: Definition, column: Column, piece: Piece, short = false): string {
   switch (piece) {
+    case "approval": return "Encargado";
     case "questions": return many(definition.questions.length, "pregunta", "preguntas");
     case "psychometric": return "Prueba";
     case "interview": return short ? "Invita" : "Invita y recuerda";

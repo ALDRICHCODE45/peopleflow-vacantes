@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backOf, backsOf, beforeHiring, drop, ruleOf, setBack, setNotice, setRule, sleeps, tidyRules, whensOf } from "./automations";
+import { answersIn, asks, backOf, backsOf, beforeHiring, drop, dropApproval, setApproval, ruleOf, setBack, setNotice, setRule, sleeps, tidyRules, whensOf } from "./automations";
 import type { ColumnKey, Definition } from "./definition";
 import { columnOf, fits, give, moveColumn, problemsOf, takeAway, tidy } from "./edit";
 import { whatText } from "./list/texts";
@@ -103,4 +103,38 @@ it("is told in the walk and in the list", () => {
   expect(walk(setRule(all, "screening", { mode: "propose" }))[1].detail).toContain("te propone en tu bandeja pasarla a «Screening OK»");
   expect(walk(setRule(approval, "own_2", { mode: "propose" })).find(step => step.client)?.detail).toBe("Te propone en tu bandeja pasarla a «Entrevista con el cliente»");
   expect(whatText(all)).toBe("1 columna avanza sola");
+});
+
+describe("the approval of somebody of the team", () => {
+  const asked = setApproval(approval, "own_1"), own = (definition: Definition) => of(definition, "own_1");
+  it("asks with what is usual, and keeps what was chosen", () => {
+    expect([asks(own(approval)), asks(own(asked))]).toEqual([false, true]);
+    expect(own(asked).approval).toEqual({ mode: "auto", days: 2 });
+    expect(own(setApproval(setApproval(asked, "own_1", { days: 5 }), "own_1", { mode: "propose" })).approval).toEqual({ mode: "propose", days: 5 });
+  });
+  it("is what moves them, and its no may take them back", () => {
+    expect([ruleOf(asked, own(asked)), whens(asked, "own_1"), answersIn(asked, own(asked))]).toEqual([{ when: "team_approved", mode: "auto" }, ["team_approved"], "approval"]);
+    expect(backsOf(asked, own(asked)).map(column => column.key)).toEqual(["new", "screening", "screening_ok"]);
+    const back = setBack(asked, "own_1");
+    expect(backOf(back, own(back))?.key).toBe("screening");
+    // Without anybody to ask there is no no.
+    expect(own(dropApproval(back, "own_1"))).toEqual(own(approval));
+    expect(backsOf(approval, own(approval))).toEqual([]);
+  });
+  it("never hires: before Placement a yes only proposes it", () => {
+    const last = moveColumn(setApproval({ ...approval, columns: approval.columns.filter(column => !["own_2", "own_3"].includes(column.key)) }, "own_1"), "own_1", 4);
+    expect(beforeHiring(last, "own_1")).toBe(true);
+    expect(ruleOf(last, own(last))).toBeNull();
+    expect(own(tidyRules(last)).approval).toEqual({ mode: "propose", days: 2 });
+  });
+  it("goes away with what the column is for, and leaves a template without it as it was", () => {
+    const other = { ...asked, columns: asked.columns.map(column => column.key === "own_1" ? { ...column, purpose: "other" as const, on_no: { to: "screening" as const } } : column) };
+    expect(own(tidyRules(other))).not.toHaveProperty("approval");
+    expect(own(tidyRules(other))).not.toHaveProperty("on_no");
+    expect(tidyRules(approval)).toEqual(approval);
+  });
+  it("is told in the walk", () => {
+    const back = setBack(asked, "own_1");
+    expect(walk(back).find(step => step.title === "La revisa el encargado")?.detail).toBe("Lee tu nota, y tiene 2 días hábiles para responder. Si dice que no, regresa a «Screening». Si dice que sí, avanza sola a «Visto bueno del cliente»");
+  });
 });

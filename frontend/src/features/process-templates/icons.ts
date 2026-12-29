@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BadgeCheck, Bell, Brain, CalendarDays, Clock, Eye, Flag, ListChecks, ListOrdered, MessageCircleQuestion, Ellipsis, ScanFace, ShieldCheck, ThumbsUp, Trophy, UserRoundCheck, UserRoundPlus, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, BadgeCheck, Bell, Brain, CalendarDays, Clock, Eye, Flag, ListChecks, ListOrdered, MessageCircleQuestion, Ellipsis, ScanFace, ShieldCheck, ThumbsUp, Trophy, UserRoundCheck, UserRoundPlus, UserStar, Zap, type LucideIcon } from "lucide-react";
 import type { Column, Purpose } from "./definition";
 import type { Selection } from "./selection";
 
@@ -19,5 +19,5 @@ export function columnIcon(column: Column): LucideIcon {
 }
 
 export const PIECE_ICONS: Record<Exclude<Selection["piece"], "column">, LucideIcon> = {
-  questions: MessageCircleQuestion, psychometric: Brain, interview: CalendarDays, checklist: ListChecks, max_days: Clock, substates: ListOrdered, delivered: Flag, client: ThumbsUp, portal: Eye, notice: Bell, advance: Zap,
+  approval: UserStar, questions: MessageCircleQuestion, psychometric: Brain, interview: CalendarDays, checklist: ListChecks, max_days: Clock, substates: ListOrdered, delivered: Flag, client: ThumbsUp, portal: Eye, notice: Bell, advance: Zap,
 };

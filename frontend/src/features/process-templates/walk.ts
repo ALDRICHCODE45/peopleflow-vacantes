@@ -1,4 +1,4 @@
-import { backOf, beforeHiring, ruleOf, WHENS } from "./automations";
+import { asks, backOf, beforeHiring, ruleOf, WHENS } from "./automations";
 import type { Column, Definition } from "./definition";
 import type { Portal } from "./model";
 
@@ -55,6 +55,7 @@ function stepsOf(definition: Definition, column: Column, index: number, at: { co
   ];
   if (column.purpose === "client_interview") return [{ ...at, title: "Agendas su entrevista", detail: sentences([`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}. PeopleFlow invita a todos y les recuerda`, rest]) }];
   if (column.key === "in_process") return [{ ...at, title: "Cierras los detalles", detail: sentences([substates.length > 0 && substates.join(", "), rest]) || "La mueves cuando quieras" }];
+  if (asks(column)) return [{ ...at, title: "La revisa el encargado", detail: sentences([`Lee tu nota, y tiene ${days(column.approval.days, true)} para responder`, back && `Si dice que no, regresa a «${back.name}»`, beforeHiring(definition, column.key) && "Si dice que sí, tú confirmas la contratación", rest]) }];
   const title = column.key === "screening" ? "Revisas su perfil" : column.key === "screening_ok" ? "Pasa tu primer filtro" : `Llega a «${column.name}»`;
   return [{ ...at, title, detail: rest || "La mueves cuando quieras" }];
 }

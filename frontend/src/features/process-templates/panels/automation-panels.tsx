@@ -2,10 +2,12 @@ import { useRef } from "react";
 import { Inbox, ShieldCheck, Undo2, Zap, type LucideIcon } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { backOf, backsOf, drop, MAX_NOTICE, MODES, RECIPIENTS, ruleOf, setBack, setNotice, setRule, WHENS, whensOf, type Rule } from "../automations";
+import { asks, backOf, backsOf, beforeHiring, drop, dropApproval, setApproval, MAX_NOTICE, MODES, RECIPIENTS, ruleOf, setBack, setNotice, setRule, WHENS, whensOf, type Rule } from "../automations";
 import type { Advance, Notice } from "../definition";
+import { MAX_DAYS } from "../edit";
+import { days } from "../walk";
 import type { ColumnPanelProps } from "./column-panel";
-import { Body, Chip, Fact, FIELD, Group, Note, Wrong } from "./parts";
+import { Body, Chip, Fact, FIELD, Foot, Group, Note, Stepper, TakeAway, Wrong } from "./parts";
 
 const MODE_ICONS: Record<Advance["mode"], LucideIcon> = { auto: Zap, propose: Inbox };
 
@@ -20,7 +22,7 @@ function Choice<T extends string>({ label, name, items, value, onChange }: { lab
 
 const pairs = <T extends string, V>(of: Record<T, V>) => Object.entries(of) as [T, V][];
 
-/** The other answer of the client. Nobody is discarded by it: they stay and it asks, or they go back to a column. */
+/** The other answer, of the client or of whoever is in charge. Nobody is discarded by it: they stay and it asks, or they go back to a column. */
 export function SaysNo({ definition, column, readOnly, onChange }: ColumnPanelProps) {
   const backs = backsOf(definition, column), back = backOf(definition, column), chosen = useRef(false);
   /** The columns appear below the answer: on a phone that is out of sight. Opening the panel moves nothing. */
@@ -29,18 +31,37 @@ export function SaysNo({ definition, column, readOnly, onChange }: ColumnPanelPr
   if (readOnly) return <Fact label="Si dice que no">{back ? `Regresa a «${back.name}»` : "Se queda, y se decide en la bandeja"}</Fact>;
   return <div className="flex flex-col gap-3">
     <Choice<"ask" | "back"> label="Si dice que no" name="no" value={back ? "back" : "ask"} onChange={next => { chosen.current = next === "back"; onChange(next === "back" ? setBack(definition, column.key) : drop(definition, "on_no", column.key)); }}
-      items={[{ id: "ask", title: "Se queda y te pregunta", detail: "Aparece en tu bandeja con su motivo", icon: Inbox }, { id: "back", title: "Regresa a otra columna", detail: "En diez minutos. Se puede deshacer", icon: Undo2 }]} />
+      items={[{ id: "ask", title: "Se queda y te pregunta", detail: "Aparece en tu bandeja con su motivo", icon: Inbox }, { id: "back", title: "Regresa a otra columna", detail: `En diez ${asks(column) ? "segundos" : "minutos"}. Se puede deshacer`, icon: Undo2 }]} />
     {back && <div ref={show} role="group" aria-label="A cuál regresa" className="flex scroll-mb-20 flex-wrap gap-2">{backs.map(({ key, name }) => <Chip key={key} on={back.key === key} onClick={() => onChange(setBack(definition, column.key, key))}>{name || "Sin nombre"}</Chip>)}</div>}
-    {back && <Note>Lleva la marca «Ya lo vio el cliente», con lo que contestó. No se descarta a nadie.</Note>}
+    {back && <Note>{asks(column) ? "Con su motivo en el historial. No se descarta a nadie." : "Lleva la marca «Ya lo vio el cliente», con lo que contestó. No se descarta a nadie."}</Note>}
   </div>;
 }
 
 /** What follows their yes. It waits ten minutes, in case they change their mind. */
 const YES: Record<Advance["mode"], { title: string; detail: string }> = { auto: { ...MODES.auto, detail: "En diez minutos. Se puede deshacer" }, propose: MODES.propose };
 
+/** Somebody of the company says yes or no before they go on. One panel for everything about it, wherever it is opened from. */
+export function ApprovalBody(props: ColumnPanelProps) {
+  const { definition, column, readOnly, onChange } = props;
+  if (!asks(column)) return null;
+  const { approval } = column, hiring = beforeHiring(definition, column.key), late = <Note>Si se tarda más, también le aparece al dueño. El silencio nunca cuenta como un sí.</Note>;
+  const who = <p className="flex gap-2.5 rounded-2xl bg-muted px-3.5 py-3 text-sm leading-relaxed text-pretty"><ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-status-success" />Quién es lo eliges en cada vacante. Solo ve a las personas que le mandas. Si no hay nadie, contesta el dueño.</p>;
+  if (readOnly) return <Body>{who}<Fact label="Para responder tiene">{days(approval.days, true)}</Fact><Fact label="Si dice que sí">{hiring ? "Confirmas la contratación" : MODES[approval.mode].title}</Fact><SaysNo {...props} /></Body>;
+  return <Body>
+    {who}
+    <Group title="Para responder tiene"><Stepper label="Para responder tiene" value={approval.days} min={1} max={MAX_DAYS} unit={["día hábil", "días hábiles"]} onChange={next => onChange(setApproval(definition, column.key, { days: next }))} />{late}</Group>
+    {hiring ? <Group title="Si dice que sí"><Note>Te avisa. Contratar siempre lo confirmas tú.</Note></Group>
+      : <Choice<Advance["mode"]> label="Si dice que sí" name="mode" value={approval.mode} onChange={mode => onChange(setApproval(definition, column.key, { mode }))} items={pairs(MODES).map(([id, words]) => ({ id, ...words, ...(id === "auto" ? { detail: "En diez segundos. Se puede deshacer" } : {}), icon: MODE_ICONS[id] }))} />}
+    <SaysNo {...props} />
+  </Body>;
+}
+export const ApprovalFoot = ({ definition, column, onChange, onClose }: ColumnPanelProps) =>
+  <Foot><TakeAway onClick={() => { onChange(dropApproval(definition, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot>;
+
 /** Two questions, and nothing to program: when, and what it does. */
 export function AdvanceBody(props: ColumnPanelProps) {
   const { definition, column, readOnly, onChange } = props;
+  if (asks(column)) return <ApprovalBody {...props} />;
   const whens = whensOf(definition, column), rule = ruleOf(definition, column) ?? { when: whens[0], mode: "propose" as const };
   if (whens.length === 0) return <Body><Note>En «{column.name}» ya no hay qué esperar. Agrégale una checklist o una prueba para que avance solo.</Note></Body>;
   const set = (next: Partial<Rule>) => onChange(setRule(definition, column.key, next));
