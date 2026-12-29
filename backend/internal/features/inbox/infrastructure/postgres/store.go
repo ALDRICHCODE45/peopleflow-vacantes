@@ -370,7 +370,8 @@ func (r *reader) meetings(ctx context.Context) ([]app.Meeting, error) {
 	return out, nil
 }
 
-// done reads what was solved in the last days (C5): questions with an answer, approvals that advanced on their own, and the
+// done reads what was solved in the last days (C5): questions with an answer, answers that moved the
+// candidate on their own, and the
 // first thing somebody did after any other answer of the client.
 func (r *reader) done(ctx context.Context) ([]app.Item, error) {
 	rows, err := r.tx.Query(ctx, `SELECT solved.kind||':'||cs.id,solved.kind,solved.fact_at,cs.id,cs.participation_id,cs.vacancy_id,`+nameSQL+`,COALESCE(solved.stage_id,p.stage_id::text),
@@ -385,11 +386,13 @@ func (r *reader) done(ctx context.Context) ([]app.Item, error) {
     WHERE q.submission_id=cs.id AND q.author_kind='client_contact' AND q.created_at<=m.created_at ORDER BY q.created_at DESC,q.id DESC LIMIT 1) q ON true
    WHERE m.submission_id=cs.id AND m.author_kind='recruiter' ORDER BY m.created_at DESC,m.id DESC LIMIT 1)
   UNION ALL
-  (SELECT 'to_move',cs.effective_at,NULL,NULL,cs.outcome->>'to_stage_id',cs.effective_at,NULL,'advanced' WHERE (cs.outcome->>'moved')::boolean)
+  (SELECT 'to_move',cs.effective_at,NULL,NULL,cs.outcome->>'to_stage_id',cs.effective_at,NULL,'advanced' WHERE (cs.outcome->>'moved')::boolean AND cs.status='approved')
+  UNION ALL
+  (SELECT 'declined',cs.effective_at,NULL,cs.decision_comment,cs.outcome->>'to_stage_id',cs.effective_at,NULL,'returned' WHERE (cs.outcome->>'moved')::boolean AND cs.status='rejected')
   UNION ALL
   (SELECT CASE WHEN cs.status='rejected' THEN 'declined' ELSE 'to_move' END,cs.effective_at,NULL,cs.decision_comment,CASE WHEN h.event_kind='move' THEN h.stage_id::text END,h.created_at,au.full_name,CASE WHEN h.event_kind='discard' THEN 'discarded' ELSE 'moved' END
    FROM participation_stage_history h LEFT JOIN users au ON au.id=h.actor_id
-   WHERE cs.outcome->>'reason' IN ('rejected','manual','next_is_placement') AND h.participation_id=p.id AND h.event_kind IN ('move','discard') AND h.created_at>cs.effective_at
+   WHERE cs.outcome->>'reason' IN ('rejected','manual','next_is_placement') AND NOT (cs.outcome->>'moved')::boolean AND h.participation_id=p.id AND h.event_kind IN ('move','discard') AND h.created_at>cs.effective_at
    ORDER BY h.created_at,h.id LIMIT 1)) solved
  WHERE cs.company_id=$1 AND cs.vacancy_id=ANY($2) AND cs.status<>'withdrawn' AND solved.at>=$5 AND `+senderSQL+`
  ORDER BY solved.at DESC,cs.id LIMIT `+fmt.Sprint(app.MaxDone), r.company, r.ids, r.user, r.owner, r.now.AddDate(0, 0, -app.DoneDays))

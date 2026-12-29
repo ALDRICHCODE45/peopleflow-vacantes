@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
 )
 
 // What a column does by itself (automations-v1 §2, §3).
@@ -15,12 +17,14 @@ const (
 	WhenTestFinished   = "test_finished"
 	WhenInterviewDone  = "interview_done"
 	WhenClientApproved = "client_approved"
+	WhenClientRejected = "client_rejected"
 
 	ModeAuto    = "auto"
 	ModePropose = "propose"
 
 	KindAdvance = "advance"
 	KindNotice  = "notice"
+	KindReturn  = "return"
 
 	maxNotice = 120
 )
@@ -151,6 +155,15 @@ func Automations(v Vacancy) []Automation {
 			}
 			out = append(out, one)
 		}
+		if back := settings.OnNo; back != nil {
+			when := WhenClientRejected
+			one := Automation{StageID: stage.ID, StageName: stage.Name, Kind: KindReturn, When: &when, Enabled: !back.Off}
+			// The column may have been taken away, or put after this one.
+			if at := slices.IndexFunc(v.Pipeline.Stages[:i], func(s pipelineconfig.Stage) bool { return s.ID == back.To }); at >= 0 {
+				one.Applies, one.NextName = true, &columns[at].Name
+			}
+			out = append(out, one)
+		}
 		if notice := settings.Notice; notice != nil {
 			out = append(out, Automation{StageID: stage.ID, StageName: stage.Name, Kind: KindNotice, To: &notice.To, Text: &notice.Text, Enabled: !notice.Off, Applies: true})
 		}
@@ -166,6 +179,13 @@ func (s Settings) Adjust(stage, kind string, enabled bool, mode string) (Setting
 		// Off and «Te lo propone» are the same here: the inbox asks.
 		s.Client.AutoAdvance = enabled && mode != ModePropose
 		return s, nil
+	case kind == KindReturn && column.OnNo != nil:
+		if mode != "" {
+			return s, ErrNoAutomation
+		}
+		next := *column.OnNo
+		next.Off = !enabled
+		column.OnNo = &next
 	case kind == KindAdvance && column.Advance != nil:
 		next := *column.Advance
 		next.Off = !enabled

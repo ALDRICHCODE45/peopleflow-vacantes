@@ -48,6 +48,7 @@ type ColumnSettings struct {
 	MaxDays *int     `json:"max_days"`
 	Advance *Advance `json:"advance,omitempty"`
 	Notice  *Notice  `json:"notice,omitempty"`
+	OnNo    *OnNo    `json:"on_no,omitempty"`
 }
 
 // DefaultSettings are those of a vacancy that never had a template.
@@ -61,6 +62,13 @@ func (s Settings) Remap(ids map[string]string) Settings {
 	columns := make(map[string]ColumnSettings, len(s.Columns))
 	for from, column := range s.Columns {
 		if to, ok := ids[from]; ok {
+			if column.OnNo != nil {
+				if newTo, ok := ids[column.OnNo.To]; ok {
+					column.OnNo = &OnNo{To: newTo, Off: column.OnNo.Off}
+				} else {
+					column.OnNo = nil
+				}
+			}
 			columns[to] = column
 		}
 	}
@@ -97,11 +105,13 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 		Substates: substatecatalog.Empty(), Checklist: checklist.Empty(), AutoSend: []string{}, Delivery: d.Delivery,
 		Settings: Settings{SchemaVersion: 1, Columns: map[string]ColumnSettings{}, Client: client, Interview: d.Interview},
 	}
+	keyToID := make(map[string]string, len(d.Columns))
 	for _, c := range d.Columns {
 		id, kind := system[c.Key], c.Key
 		if id == "" {
 			id, kind = uuid.NewSHA1(vacancy, []byte("template:"+c.Key)).String(), "custom"
 		}
+		keyToID[c.Key] = id
 		out.Pipeline.Stages = append(out.Pipeline.Stages, pipelineconfig.Stage{ID: id, Kind: kind, Name: c.Name})
 		if c.Key == d.DeliveredIn {
 			out.Cutoff = id
@@ -112,8 +122,14 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 		if c.Psychometric {
 			out.AutoSend = append(out.AutoSend, id)
 		}
-		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice}
+		var onno *OnNo
+		if c.OnNo != nil {
+			if target, ok := keyToID[c.OnNo.To]; ok {
+				onno = &OnNo{To: target}
+			}
+		}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || onno != nil {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, OnNo: onno}
 		}
 	}
 	for _, name := range d.Substates {
@@ -172,6 +188,14 @@ func From(v Vacancy) Definition {
 		}
 		if n := settings.Notice; n != nil && !n.Off && stage.Kind != first {
 			out.Columns[i].Notice = n
+		}
+		if onno := settings.OnNo; onno != nil && !onno.Off {
+			for j, s := range v.Pipeline.Stages {
+				if s.ID == onno.To && j < i {
+					out.Columns[i].OnNo = &OnNo{To: out.Columns[j].Key}
+					break
+				}
+			}
 		}
 	}
 	for _, substate := range v.Substates.Substates {

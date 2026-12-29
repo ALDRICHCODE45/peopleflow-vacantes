@@ -50,6 +50,11 @@ answer it writes `outcome` and, for an approval, moves the candidate one stage t
 move, with the system as its author. It never hires. `POST …/submissions/{sid}/undo-advance` takes the candidate back while that
 move is the last thing in their history; otherwise `409 undo_not_possible`. The client's answer and a completed delivery stay.
 
+When the client rejects and the column has `on_no.to` (column-questions-v1 §1), the candidate is moved back to that target column
+by `Effects.reject`. Rules N1–N5: only when still in the same stage, not discarded, with the 10-min delay. The inbox shows
+`returned` in Done; undo uses the same `UndoAdvance` endpoint.
+Audit: `SubmissionReturned` / `SubmissionReturnUndone`.
+
 When a batch has `auto_advance = false`, an approval writes `outcome` with `{"moved":false,"reason":"manual"}` instead of
 moving the candidate. No history row, no audit event for the advance. The notice to the recruiter is unchanged. Undo of a
 `manual` outcome is refused like any other non-moved outcome (`undo_not_possible`). The field is part of the content hash only

@@ -49,6 +49,12 @@ type Invalid struct{ Fields []Field }
 
 func (*Invalid) Error() string { return "process template: validation failed" }
 
+// OnNo says where a rejected candidate goes back to (column-questions-v1 §1). Absent when it stays.
+type OnNo struct {
+	To  string `json:"to"`
+	Off bool   `json:"off,omitempty"`
+}
+
 // Column is named by a key and never by the id of a vacancy's column: each vacancy has its own ids (T1).
 type Column struct {
 	Key          string  `json:"key"`
@@ -60,6 +66,7 @@ type Column struct {
 	// Absent when it does nothing by itself, so that a template without rules is written as before them.
 	Advance *Advance `json:"advance,omitempty"`
 	Notice  *Notice  `json:"notice,omitempty"`
+	OnNo    *OnNo    `json:"on_no,omitempty"`
 }
 
 type Delivery struct {
@@ -139,6 +146,7 @@ func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 	questions, out.Questions = v.questions(root)
 	out.Checklist = v.checklist(root, questions)
 	v.applicable(out.Columns, out.Questions)
+	v.returnTargets(out.Columns)
 	if raw, present := root["delivery"]; !present || raw != nil {
 		if object, ok := v.object(root, "delivery", "candidates", "business_days"); ok {
 			out.Delivery = &Delivery{Candidates: v.number(object, "delivery.", "candidates", 1, maxCandidates), BusinessDays: v.number(object, "delivery.", "business_days", 1, maxDays)}
@@ -188,7 +196,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "on_no")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -219,6 +227,16 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(path+"max_days", "not_allowed")
 		}
 		v.automations(object, path, &c)
+		if object["on_no"] != nil {
+			if c.Purpose == nil || *c.Purpose != "client_approval" {
+				v.add(path+"on_no", "invalid")
+			} else if onno, ok := v.object(prefixed(object, path, "on_no"), path+"on_no", "to"); ok {
+				to := v.oneOf(onno, path+"on_no.", "to", nil)
+				if to != "" {
+					c.OnNo = &OnNo{To: to}
+				}
+			}
+		}
 		out = append(out, c)
 	}
 	if len(out) == len(items) && (out[0].Key != first || out[len(out)-1].Key != last || slices.ContainsFunc(system, func(key string) bool { return !keys[key] })) {
@@ -474,6 +492,23 @@ func Same(a, b []byte) bool {
 type ReadyTemplate struct {
 	Origin, Name string
 	Definition   Definition
+}
+
+// returnTargets refuses an on_no.to that points to itself, to a later column, or to one that is not there.
+func (v *validator) returnTargets(columns []Column) {
+	keys := map[string]int{}
+	for i, c := range columns {
+		keys[c.Key] = i
+	}
+	for i, c := range columns {
+		if c.OnNo == nil {
+			continue
+		}
+		pos, exists := keys[c.OnNo.To]
+		if !exists || pos >= i {
+			v.add(fmt.Sprintf("columns[%d].on_no.to", i), "invalid")
+		}
+	}
 }
 
 // Ready are «Directo», which is what a vacancy has today, and the one of an agency whose client decides.
