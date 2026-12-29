@@ -416,6 +416,8 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `SubmissionDecisionChanged` | clients | Cambió su respuesta sobre un candidato |
 | `SubmissionAdvanced` | clients | Un candidato avanzó porque el cliente lo aprobó |
 | `SubmissionAdvanceUndone` | clients | Deshizo el avance de un candidato aprobado |
+| `SubmissionReturned` | clients | Un candidato regresó porque el cliente dijo que no |
+| `SubmissionReturnUndone` | clients | Deshizo el regreso de un candidato rechazado |
 | `ClientAccessLinkCreated` | clients | Se creó un enlace para un cliente |
 | `ClientSessionCreated` | clients | Un cliente entró al portal |
 | `ClientReminderUnsubscribed` | clients | Un cliente dejó de recibir recordatorios |
@@ -424,7 +426,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientVacancyUnshared` | clients | Se dejó de compartir una vacante con un contacto |
 | `ClientViewChanged` | clients | Se cambió lo que el cliente ve de una vacante |
 
-The annex lists every catalog type (104) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (106) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 
 	boardapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	boardstore "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/board"
@@ -42,13 +44,57 @@ func (b submissionsBoard) Read(ctx context.Context, company, actor, vacancy uuid
 // AsSystem is the board opened by nobody: what a client's approval does on its own (client-approval-v1 §4).
 func (b submissionsBoard) AsSystem(ctx context.Context, company, vacancy uuid.UUID, fn func(context.Context, submissions.Vacancy, bool) error) error {
 	return submissionsBoardError(b.store.MutateAsSystem(ctx, company, vacancy, func(ctx context.Context, m *boardstore.Mutation, finished bool) error {
-		return fn(ctx, &submissionsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}}, finished)
+		returns, err := readReturnTargets(ctx, m.Tx(), m.Process(), m.Pipeline().Stages)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, &submissionsVacancy{mutation: m, items: map[uuid.UUID]*boardapp.Item{}, returns: returns}, finished)
 	}))
+}
+
+// readReturnTargets says where each column sends whom the client rejects, by what the vacancy says now (column-questions-v1, N2, N5).
+func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages []boardapp.Stage) (map[string]string, error) {
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT settings FROM job_draft_process_settings WHERE draft_id=$1`, process).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read return targets: %w", err)
+	}
+	var settings struct {
+		Columns map[string]struct {
+			OnNo *struct {
+				To  string `json:"to"`
+				Off bool   `json:"off"`
+			} `json:"on_no"`
+		} `json:"columns"`
+	}
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		return nil, fmt.Errorf("decode return targets: %w", err)
+	}
+	pos := make(map[string]int, len(stages))
+	for i, stage := range stages {
+		pos[stage.ID] = i
+	}
+	out := map[string]string{}
+	for id, column := range settings.Columns {
+		if column.OnNo == nil || column.OnNo.Off {
+			continue
+		}
+		from, listed := pos[id]
+		to, known := pos[column.OnNo.To]
+		if listed && known && to < from {
+			out[id] = column.OnNo.To
+		}
+	}
+	return out, nil
 }
 
 type submissionsVacancy struct {
 	mutation *boardstore.Mutation
 	items    map[uuid.UUID]*boardapp.Item
+	returns  map[string]string
 }
 
 func (v *submissionsVacancy) Tx() pgx.Tx { return v.mutation.Tx() }
@@ -57,7 +103,7 @@ func (v *submissionsVacancy) Stages() []submissions.Stage {
 	stages := v.mutation.Pipeline().Stages
 	out := make([]submissions.Stage, len(stages))
 	for i, stage := range stages {
-		out[i] = submissions.Stage{ID: stage.ID, Placement: stage.Kind == "placement"}
+		out[i] = submissions.Stage{ID: stage.ID, Placement: stage.Kind == "placement", ReturnTo: v.returns[stage.ID]}
 	}
 	return out
 }

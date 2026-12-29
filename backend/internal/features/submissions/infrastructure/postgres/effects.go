@@ -134,13 +134,17 @@ func (e *Effects) apply(ctx context.Context, next due) error {
 		if !outcome.Moved {
 			return nil
 		}
-		return recordAdvance(ctx, tx, e.audit, audit.EventSubmissionAdvanced, nil, next, participation, outcome)
+		event := audit.EventSubmissionAdvanced
+		if outcome.Reason == app.OutcomeRejected {
+			event = audit.EventSubmissionReturned
+		}
+		return recordAdvance(ctx, tx, e.audit, event, nil, next, participation, outcome)
 	})
 }
 
 func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, participation uuid.UUID, awaiting string, finished, autoAdvance bool) (app.Outcome, error) {
 	if status == app.StatusRejected {
-		return app.Outcome{Reason: app.OutcomeRejected}, nil
+		return e.reject(ctx, v, participation, awaiting, finished)
 	}
 	if finished {
 		return app.Outcome{Reason: app.OutcomeVacancyClosed}, nil
@@ -166,6 +170,29 @@ func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, partic
 	return app.Outcome{Moved: true, FromStageID: &awaiting, ToStageID: &target, HistoryID: &history}, nil
 }
 
+// reject takes the candidate back when the column says so (column-questions-v1 §1), and otherwise only informs.
+func (e *Effects) reject(ctx context.Context, v app.Vacancy, participation uuid.UUID, awaiting string, finished bool) (app.Outcome, error) {
+	if finished {
+		return app.Outcome{Reason: app.OutcomeRejected}, nil
+	}
+	candidate, err := v.Lock(ctx, participation)
+	if err != nil && !errors.Is(err, app.ErrNotFound) {
+		return app.Outcome{}, err
+	}
+	target := app.Retreat(v.Stages(), awaiting, candidate)
+	if target == "" {
+		return app.Outcome{Reason: app.OutcomeRejected}, nil
+	}
+	if err := v.Move(ctx, candidate, target); err != nil {
+		return app.Outcome{}, fmt.Errorf("return candidate: %w", err)
+	}
+	history, err := lastHistory(ctx, v.Tx(), participation)
+	if err != nil {
+		return app.Outcome{}, err
+	}
+	return app.Outcome{Moved: true, Reason: app.OutcomeRejected, FromStageID: &awaiting, ToStageID: &target, HistoryID: &history}, nil
+}
+
 func lastHistory(ctx context.Context, tx pgx.Tx, participation uuid.UUID) (uuid.UUID, error) {
 	var id uuid.UUID
 	if err := tx.QueryRow(ctx, `SELECT id FROM participation_stage_history WHERE participation_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1`, participation).Scan(&id); err != nil {
@@ -185,7 +212,7 @@ func writeOutcome(ctx context.Context, tx pgx.Tx, submission uuid.UUID, outcome 
 	return nil
 }
 
-// recordAdvance audits a move made by an approval, or its undo. actor is nil for the system.
+// recordAdvance audits a move made by an answer of the client, or its undo. actor is nil for the system.
 func recordAdvance(ctx context.Context, tx pgx.Tx, events auditport.AuditEventRepository, kind string, actor *uuid.UUID, what due, participation uuid.UUID, outcome app.Outcome) error {
 	actorType := audit.ActorTypeSystem
 	if actor != nil {
@@ -198,7 +225,7 @@ func recordAdvance(ctx context.Context, tx pgx.Tx, events auditport.AuditEventRe
 	return nil
 }
 
-// UndoAdvance takes a candidate back to where the client approved them, while nothing else has happened since. It is an
+// UndoAdvance takes a candidate back to where the client answered about them, while nothing else has happened since. It is an
 // ordinary backward move of the recruiter: the client's answer stays, and so does a delivery it completed (DEL-2).
 func (s *Store) UndoAdvance(ctx context.Context, company, actor, vacancy, submission uuid.UUID) (app.SubmissionDetail, error) {
 	var out app.SubmissionDetail
@@ -220,14 +247,19 @@ func (s *Store) UndoAdvance(ctx context.Context, company, actor, vacancy, submis
 			}
 		}
 		if outcome.Reason != app.OutcomeUndone {
+			undoEvent := audit.EventSubmissionAdvanceUndone
+			if outcome.Reason == app.OutcomeRejected {
+				undoEvent = audit.EventSubmissionReturnUndone
+			}
 			if err := s.takeBack(ctx, v, participation, outcome); err != nil {
 				return err
 			}
-			undone := app.Outcome{Reason: app.OutcomeUndone, FromStageID: outcome.ToStageID, ToStageID: outcome.FromStageID}
+			// The history keeps saying which answer had moved them.
+			undone := app.Outcome{Reason: app.OutcomeUndone, FromStageID: outcome.ToStageID, ToStageID: outcome.FromStageID, HistoryID: outcome.HistoryID}
 			if err := writeOutcome(ctx, tx, submission, undone); err != nil {
 				return err
 			}
-			if err := recordAdvance(ctx, tx, s.audit, audit.EventSubmissionAdvanceUndone, &actor, due{submission, company, vacancy}, participation, undone); err != nil {
+			if err := recordAdvance(ctx, tx, s.audit, undoEvent, &actor, due{submission, company, vacancy}, participation, undone); err != nil {
 				return err
 			}
 		}

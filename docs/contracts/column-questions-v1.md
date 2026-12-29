@@ -33,5 +33,6 @@ Each column answers what it needs of four questions: what happens here, what is 
 - The outcome of the submission: `{ "moved": true, "reason": "rejected", "from_stage_id", "to_stage_id", "history_id" }`. Without going back it stays `{ "moved": false, "reason": "rejected" }`, as today.
 - Audit `SubmissionReturned` and `SubmissionReturnUndone`, by ids only.
 - In the inbox, a rejection that went back is in «Hecho» with the result `returned` and the column where they are now. The notice to the recruiter does not change: it already says what the client answered.
-- In the history of the candidate each move by the client's answer says which one: `client_answer` `approved` or `rejected`, null in every other entry.
+- In the history of the candidate each move by the client's answer says which one: `client_answer` `approved` or `rejected`, also after it was undone. It is absent in every other entry.
 - The board and the candidate's answer say `seen_by_client` (N7).
+- Undoing it asks nothing in the inbox: whoever undid it already knows.

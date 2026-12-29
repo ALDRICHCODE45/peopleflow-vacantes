@@ -708,6 +708,7 @@ invented candidates only (user, 2026-12-25). No code change is needed to enable 
 | `SubmissionDecisionChanged` | `client_submission` | client_contact | `{submission_id, previous_decision, new_decision, contact_id}` |
 | `SubmissionAdvanced` | `process_participation` | system | `{submission_id, participation_id, from_stage, to_stage}` |
 | `SubmissionAdvanceUndone` | `process_participation` | user | `{submission_id, participation_id, from_stage, to_stage}` |
+| `SubmissionReturned`, `SubmissionReturnUndone` | `process_participation` | system, user | the same, for a rejection (`column-questions-v1.md`) |
 | `SubmissionAnswersNotified` | `client_batch` | system | `{batch_id, vacancy_id, recipient_user_id, contact_id, approved, rejected, participation_id?}` |
 | `SubmissionMessageSent` | `client_submission` | client_contact or user | `{submission_id, author_kind}`; by the contact also `{vacancy_id, participation_id, recipient_user_id, contact_id}` |
 | `ClientAccessLinkCreated` | `client_access_link` | system | `{contact_id, purpose}` |

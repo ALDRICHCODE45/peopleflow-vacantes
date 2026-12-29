@@ -120,9 +120,10 @@ func (e Entry) MarshalJSON() ([]byte, error) {
 		Actor       Actor     `json:"actor"`
 		At          time.Time `json:"at"`
 		// Absent unless a rule moved them.
-		Automation *Automation `json:"automation,omitempty"`
+		Automation   *Automation `json:"automation,omitempty"`
+		ClientAnswer *string     `json:"client_answer,omitempty"`
 	}
-	base := wire{e.Kind, e.FromStageID, e.ToStageID, e.Hire, e.Departure, e.Actor, e.At, e.Automation}
+	base := wire{e.Kind, e.FromStageID, e.ToStageID, e.Hire, e.Departure, e.Actor, e.At, e.Automation, e.ClientAnswer}
 	if e.Kind != "discard" {
 		return json.Marshal(base)
 	}
