@@ -25,6 +25,19 @@ type Outcome struct {
 	HistoryID *uuid.UUID `json:"history_id,omitempty"`
 }
 
+// Retreat says where a rejection takes a candidate back, or "" when they stay (column-questions-v1, N2, N4).
+func Retreat(stages []Stage, awaiting string, candidate *Candidate) string {
+	if candidate == nil || candidate.Discarded || candidate.StageID != awaiting {
+		return ""
+	}
+	for _, stage := range stages {
+		if stage.ID == awaiting {
+			return stage.ReturnTo
+		}
+	}
+	return ""
+}
+
 // Advance says where an approval takes a candidate, or why it takes them nowhere. The approval counts either way.
 func Advance(stages []Stage, awaiting string, candidate *Candidate) (target, reason string) {
 	switch {

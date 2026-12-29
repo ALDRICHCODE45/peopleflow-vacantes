@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef } from "react";
-import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
-import { beforeHiring, drop, MODES, nextOf, RECIPIENTS, ruleOf, setNotice, setRule, WHENS, whensOf } from "../automations";
+import { backOf, beforeHiring, drop, MODES, nextOf, RECIPIENTS, ruleOf, setNotice, setRule, WHENS, whensOf } from "../automations";
 import { PURPOSES, type Column } from "../definition";
 import { canMove, columnOf, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
@@ -71,7 +71,10 @@ export function ColumnBody(props: ColumnPanelProps) {
 function Leaves({ definition, column, onChange, onSelect }: ColumnPanelProps) {
   const rule = ruleOf(definition, column), can = whensOf(definition, column).length > 0;
   const go = rule && <Go icon={PIECE_ICONS.advance} label={WHENS[rule.when].title} value={`${MODES[rule.mode].title} a «${nextOf(definition, column.key)?.name}»`} onClick={() => onSelect({ piece: "advance", column: column.key })} />;
-  if (column.purpose === "client_approval" && rule) return go;
+  if (column.purpose === "client_approval") {
+    const back = backOf(definition, column), no = <Go icon={Undo2} label="Tu cliente dice que no" value={back ? `Regresa a «${back.name}»` : "Se queda y te pregunta"} onClick={() => onSelect({ piece: rule ? "advance" : "client", column: column.key })} />;
+    return <>{go || <Note>Contratar siempre lo confirmas tú.</Note>}{no}</>;
+  }
   if (can) return <Toggle label="Avanza solo" detail={rule ? "Quien no cumple se queda aquí" : "Hoy lo mueves tú"} checked={rule !== null} onChange={on => onChange(on ? setRule(definition, column.key) : drop(definition, "advance", column.key))}>{go}</Toggle>;
   if (beforeHiring(definition, column.key)) return <Note>Contratar siempre lo confirmas tú.</Note>;
   return <Note>{column.key === "new" ? "Para que avance solo, marca la respuesta que buscas en alguna pregunta." : "Para que avance solo, agrégale la checklist o la prueba."}</Note>;

@@ -1,7 +1,8 @@
-import { Inbox, ShieldCheck, Zap, type LucideIcon } from "lucide-react";
+import { useRef } from "react";
+import { Inbox, ShieldCheck, Undo2, Zap, type LucideIcon } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { MAX_NOTICE, MODES, RECIPIENTS, ruleOf, setNotice, setRule, WHENS, whensOf, type Rule } from "../automations";
+import { backOf, backsOf, drop, MAX_NOTICE, MODES, RECIPIENTS, ruleOf, setBack, setNotice, setRule, WHENS, whensOf, type Rule } from "../automations";
 import type { Advance, Notice } from "../definition";
 import type { ColumnPanelProps } from "./column-panel";
 import { Body, Chip, Fact, FIELD, Group, Note, Wrong } from "./parts";
@@ -19,17 +20,41 @@ function Choice<T extends string>({ label, name, items, value, onChange }: { lab
 
 const pairs = <T extends string, V>(of: Record<T, V>) => Object.entries(of) as [T, V][];
 
+/** The other answer of the client. Nobody is discarded by it: they stay and it asks, or they go back to a column. */
+export function SaysNo({ definition, column, readOnly, onChange }: ColumnPanelProps) {
+  const backs = backsOf(definition, column), back = backOf(definition, column), chosen = useRef(false);
+  /** The columns appear below the answer: on a phone that is out of sight. Opening the panel moves nothing. */
+  const show = (group: HTMLDivElement | null) => { if (group && chosen.current) { chosen.current = false; group.scrollIntoView({ block: "nearest" }); } };
+  if (backs.length === 0) return null;
+  if (readOnly) return <Fact label="Si dice que no">{back ? `Regresa a «${back.name}»` : "Se queda, y se decide en la bandeja"}</Fact>;
+  return <div className="flex flex-col gap-3">
+    <Choice<"ask" | "back"> label="Si dice que no" name="no" value={back ? "back" : "ask"} onChange={next => { chosen.current = next === "back"; onChange(next === "back" ? setBack(definition, column.key) : drop(definition, "on_no", column.key)); }}
+      items={[{ id: "ask", title: "Se queda y te pregunta", detail: "Aparece en tu bandeja con su motivo", icon: Inbox }, { id: "back", title: "Regresa a otra columna", detail: "En diez minutos. Se puede deshacer", icon: Undo2 }]} />
+    {back && <div ref={show} role="group" aria-label="A cuál regresa" className="flex scroll-mb-20 flex-wrap gap-2">{backs.map(({ key, name }) => <Chip key={key} on={back.key === key} onClick={() => onChange(setBack(definition, column.key, key))}>{name || "Sin nombre"}</Chip>)}</div>}
+    {back && <Note>Lleva la marca «Ya lo vio el cliente», con lo que contestó. No se descarta a nadie.</Note>}
+  </div>;
+}
+
+/** What follows their yes. It waits ten minutes, in case they change their mind. */
+const YES: Record<Advance["mode"], { title: string; detail: string }> = { auto: { ...MODES.auto, detail: "En diez minutos. Se puede deshacer" }, propose: MODES.propose };
+
 /** Two questions, and nothing to program: when, and what it does. */
-export function AdvanceBody({ definition, column, readOnly, onChange }: ColumnPanelProps) {
+export function AdvanceBody(props: ColumnPanelProps) {
+  const { definition, column, readOnly, onChange } = props;
   const whens = whensOf(definition, column), rule = ruleOf(definition, column) ?? { when: whens[0], mode: "propose" as const };
   if (whens.length === 0) return <Body><Note>En «{column.name}» ya no hay qué esperar. Agrégale una checklist o una prueba para que avance solo.</Note></Body>;
   const set = (next: Partial<Rule>) => onChange(setRule(definition, column.key, next));
+  // With the client there is nothing to wait for but their answer: what follows each one.
+  if (column.purpose === "client_approval") return <Body>
+    {readOnly ? <Fact label="Si dice que sí">{YES[rule.mode].title}</Fact> : <Choice<Advance["mode"]> label="Si dice que sí" name="mode" value={rule.mode} onChange={mode => set({ mode })} items={pairs(YES).map(([id, words]) => ({ id, ...words, icon: MODE_ICONS[id] }))} />}
+    <SaysNo {...props} />
+  </Body>;
   const promise = <p className="flex gap-2.5 rounded-2xl bg-muted px-3.5 py-3 text-sm leading-relaxed text-pretty"><ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-status-success" />Quien no cumple se queda en «{column.name}». PeopleFlow nunca descarta ni contrata a nadie.</p>;
   if (readOnly) return <Body><Fact label="Cuando">{WHENS[rule.when].title}</Fact><Fact label="Entonces">{MODES[rule.mode].title}</Fact>{promise}</Body>;
   const more = [!column.checklist && column.key !== "new" && "la checklist", !column.psychometric && "la prueba"].filter(Boolean).join(" o ");
   return <Body>
     <Choice<Rule["when"]> label="Cuando" name="when" value={rule.when} onChange={when => set({ when })} items={whens.map(id => ({ id, ...WHENS[id] }))} />
-    {more && column.purpose !== "client_approval" && <Note>Con {more} en esta columna tendrías más opciones.</Note>}
+    {more && <Note>Con {more} en esta columna tendrías más opciones.</Note>}
     <Choice<Advance["mode"]> label="Entonces" name="mode" value={rule.mode} onChange={mode => set({ mode })} items={pairs(MODES).map(([id, words]) => ({ id, ...words, icon: MODE_ICONS[id] }))} />
     {promise}
   </Body>;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"sort"
@@ -277,6 +278,43 @@ func (s *Store) setStay(ctx context.Context, tx pgx.Tx, p app.Pipeline, items ..
 	})
 	return err
 }
+
+// setSeenByClient marks who is before the column where they waited for the client, once the client answered (column-questions-v1,
+// N7). What counts is the last send that was not withdrawn: somebody who waits for another answer is not marked.
+func setSeenByClient(ctx context.Context, tx pgx.Tx, p app.Pipeline, items ...*app.Item) error {
+	position := make(map[string]int, len(p.Stages))
+	for i, stage := range p.Stages {
+		position[stage.ID] = i
+	}
+	byID, ids := map[uuid.UUID]*app.Item{}, []uuid.UUID{}
+	for _, item := range items {
+		if _, listed := position[item.StageID]; listed && item.Discard == nil {
+			byID[item.ID], ids = item, append(ids, item.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (participation_id) participation_id,awaiting_stage_id::text,status IN ('approved','rejected')
+ FROM client_submissions WHERE participation_id=ANY($1) AND status<>'withdrawn' ORDER BY participation_id,created_at DESC,id DESC`, ids)
+	if err != nil {
+		return fmt.Errorf("read who the client saw: %w", err)
+	}
+	var participation uuid.UUID
+	var awaiting string
+	var answered bool
+	_, err = pgx.ForEachRow(rows, []any{&participation, &awaiting, &answered}, func() error {
+		item := byID[participation]
+		waited, listed := position[awaiting]
+		item.SeenByClient = answered && listed && position[item.StageID] < waited
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("read who the client saw: %w", err)
+	}
+	return nil
+}
+
 func placement(p app.Pipeline) string {
 	for _, stage := range p.Stages {
 		if stage.Kind == "placement" {
@@ -344,6 +382,9 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	if err := s.setStay(ctx, tx, p, items...); err != nil {
 		return out, err
 	}
+	if err := setSeenByClient(ctx, tx, p, items...); err != nil {
+		return out, err
+	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
 		order[stage.ID] = i
@@ -401,6 +442,9 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 	}
 	delivery, err := s.delivery(ctx, tx, id)
 	if err != nil {
+		return app.Moved{}, err
+	}
+	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Moved{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -484,7 +528,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	if _, _, err = readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2`, id, pid)); err != nil {
 		return app.History{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
+	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL,cs.status FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' LEFT JOIN client_submissions cs ON cs.participation_id=h.participation_id AND (cs.outcome->>'history_id')::uuid=h.id WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
 	if err != nil {
 		return app.History{}, err
 	}
@@ -492,9 +536,9 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	out := app.History{Items: []app.Entry{}}
 	for rows.Next() {
 		var e app.Entry
-		var group, code, run, trigger *string
+		var group, code, run, trigger, clientAnswer *string
 		var unanswered *bool
-		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered); err != nil {
+		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered, &clientAnswer); err != nil {
 			return out, err
 		}
 		// It was the last thing that happened, until this.
@@ -507,6 +551,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 		if group != nil && code != nil {
 			e.Reason = &app.Reason{Group: *group, Key: *code}
 		}
+		e.ClientAnswer = clientAnswer
 		e.At = e.At.UTC()
 		out.Items = append(out.Items, e)
 	}
@@ -525,6 +570,9 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 		return app.Detail{}, err
 	}
 	if err := s.setStay(ctx, tx, p, &item); err != nil {
+		return app.Detail{}, err
+	}
+	if err := setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Detail{}, err
 	}
 	if err := setRecoveryStage(&item, p); err != nil {

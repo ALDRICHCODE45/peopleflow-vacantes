@@ -25,6 +25,7 @@
 .lines .hang { stroke-width: 1.5; stroke-dasharray: 1 5; }
 .lines .client { stroke: var(--primary); }
 .lines .moving { stroke-dasharray: 6 6; }
+.lines .back { stroke: var(--status-review); stroke-width: 1.75; }
 .lines .gone { stroke: var(--primary); }
 
 .raised, .lifted { box-shadow: var(--lift); }

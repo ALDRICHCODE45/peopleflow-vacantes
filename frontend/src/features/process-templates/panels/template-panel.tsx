@@ -25,7 +25,7 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
     case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
     case "portal": return ["Lo que ve tu cliente", "En su portal, cuando quiera entrar"];
     case "interview": return ["Cómo son las entrevistas", "Con lo que se abre cada una"];
-    case "advance": return ["Avanza solo", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
+    case "advance": return [column.purpose === "client_approval" ? "Lo que diga tu cliente" : "Avanza solo", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
     case "notice": return ["Avisar", `Cuando alguien llega a «${column.name}»`];
   }
 }

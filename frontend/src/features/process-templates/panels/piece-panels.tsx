@@ -9,6 +9,7 @@ import { isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX
 import { PIECE_ICONS } from "../icons";
 import { USUAL_PORTAL } from "../model";
 import { clientSees, days, duration, many, MODE_NAMES, portalWords } from "../walk";
+import { SaysNo } from "./automation-panels";
 import type { ColumnPanelProps } from "./column-panel";
 import { Body, Chip, Either, Fact, Foot, Go, Group, Line, ListEditor, Message, Note, Stepper, TakeAway, Toggle } from "./parts";
 
@@ -97,11 +98,12 @@ export function PortalBody({ definition, readOnly, onChange }: ColumnPanelProps)
     <Note>Así empieza cada vacante nueva. Ahí eliges también quién la ve.</Note></Body>;
 }
 
-export function ClientBody({ definition, column, readOnly, onChange, onSelect }: ColumnPanelProps) {
+export function ClientBody(props: ColumnPanelProps) {
+  const { definition, column, readOnly, onChange, onSelect } = props;
   const { client } = definition, set = (next: Partial<Definition["client"]>) => onChange({ ...definition, client: { ...client, ...next } });
   const always = <><Note>El sueldo y el contacto no se guardan aquí: siempre se deciden en cada envío.</Note>
     <Go icon={PIECE_ICONS.portal} label="Lo que ve en su portal" value={portalWords(client.portal ?? USUAL_PORTAL)} onClick={() => onSelect({ piece: "portal", column: column.key })} /></>;
-  if (readOnly) return <Body><Fact label="Mensaje">{client.message ?? "Uno sugerido, con los nombres de cada envío"}</Fact><Fact label="Qué ve">{clientSees(definition).replace(/^./, first => first.toUpperCase())}</Fact><Fact label="Para responder tiene">{days(client.days)}</Fact><Fact label="Si dice que sí">{client.auto_advance ? "El candidato avanza solo. Se puede deshacer" : "Avisa, y se decide cuándo avanza"}</Fact>{always}</Body>;
+  if (readOnly) return <Body><Fact label="Mensaje">{client.message ?? "Uno sugerido, con los nombres de cada envío"}</Fact><Fact label="Qué ve">{clientSees(definition).replace(/^./, first => first.toUpperCase())}</Fact><Fact label="Para responder tiene">{days(client.days)}</Fact><Fact label="Si dice que sí">{client.auto_advance ? "El candidato avanza solo. Se puede deshacer" : "Avisa, y se decide cuándo avanza"}</Fact><SaysNo {...props} />{always}</Body>;
   return <Body>
     <Message label="Tu mensaje" hint={client.message ? undefined : "Sin mensaje, cada envío empieza con uno sugerido que nombra a las personas."} value={client.message} max={MAX_CLIENT_MESSAGE} placeholder="Te comparto a quienes mejor encajan con lo que buscas." onChange={message => set({ message })} />
     <Group title="Qué ve">
@@ -110,6 +112,7 @@ export function ClientBody({ definition, column, readOnly, onChange, onSelect }:
     </Group>
     <Group title="Para responder tiene"><Stepper label="Días para responder" value={client.days} min={1} max={MAX_DAYS} unit={["día", "días"]} onChange={value => set({ days: value })} /></Group>
     <Group title="Si dice que sí"><Toggle label="Avanza solo" detail="Se puede deshacer" checked={client.auto_advance} onChange={auto_advance => set({ auto_advance })} /></Group>
+    <SaysNo {...props} />
     {always}
   </Body>;
 }

@@ -145,6 +145,8 @@ describe("small decisions", () => {
     expect(outcomeText(manual, name, { ...at(1, A), moved_at: "2027-01-06T10:00:00Z" })).toBe("Te toca moverlo");
     expect(outcomeText(manual, name, { ...at(1, A), moved_at: "2027-01-08T10:00:00Z" })).toBe("Elegiste moverlo tú");
     expect(outcomeText(submission({ status: "approved", outcome: { moved: true, from_stage_id: "a", to_stage_id: "b" } }), name)).toMatch(/Avanzó solo/);
+    const no = (outcome: { moved: boolean; reason: string; to_stage_id?: string }) => outcomeText(submission({ status: "rejected", outcome }), () => "Screening");
+    expect([no({ moved: true, reason: "rejected", to_stage_id: "a" }), no({ moved: false, reason: "undone", to_stage_id: "a" }), no({ moved: false, reason: "rejected" })]).toEqual(["Regresó solo a «Screening»", "Lo dejaste en «Screening»", null]);
   });
 });
 

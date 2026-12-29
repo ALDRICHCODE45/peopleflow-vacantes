@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { cannotSend } from "@/features/client-submissions/compose";
 import { useSubmissions } from "@/features/client-submissions/state";
-import { ClientStatus, SendSelection } from "@/features/client-submissions/ui/board-pieces";
+import { ClientStatus, SeenByClient, SendSelection } from "@/features/client-submissions/ui/board-pieces";
 import { CardInterview } from "@/features/interviews/board/pieces";
 import { useVacancyInterviews } from "@/features/interviews/board/state";
 import { PsychometricCardStatus } from "@/features/psychometrics/card/status";
@@ -72,7 +72,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
   const title = item.profile.professional_title || null;
   const titleId = title ? `candidate-title-${item.id}` : undefined;
   const stay = stayText(daysSince(item.moved_at));
-  const quiet = submission && submission.status !== "withdrawn" && !item.discard;
+  const quiet = submission && submission.status !== "withdrawn" && !item.discard && !item.seen_by_client;
   const face = <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="bg-secondary text-xs font-medium text-muted-foreground">{initials(name)}</AvatarFallback></Avatar>;
   const TurnIcon = turn && ICONS[turn.kind];
 
@@ -106,6 +106,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
     </CardHeader>
     <CardContent className="flex flex-col gap-2 px-0 text-xs text-muted-foreground empty:hidden">
       {typeof item.carried_from_participation_id === "string" && <Hint text="Retomado de un proceso anterior"><Badge variant="neutral" className="w-fit"><History aria-hidden="true" />Retomado</Badge></Hint>}
+      <SeenByClient item={item} board={board} />
       {!item.discard && <CardInterview item={item} />}
       <ChecklistFit item={item} bare={!turn} />
       <PsychometricCardStatus participationId={item.id} />

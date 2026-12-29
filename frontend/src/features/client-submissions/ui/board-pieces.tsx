@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { cn } from "cn";
-import { Check, Eye, MailWarning, Send, X } from "lucide-react";
+import { Building2, Check, Eye, MailWarning, Send, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -64,11 +65,30 @@ export function ClientStatus({ item, board }: { item: Participation; board: Boar
   const submission = state?.latest.get(item.id);
   if (!submission || submission.status === "withdrawn") return null;
   const { icon: Icon, tone, title } = statusOf(submission, true);
-  const undoable = canUndo(submission, item) && board.lifecycle.process !== "finished";
   return <div data-client-status={submission.status}>
     <p className={cn("flex items-start gap-1 text-xs leading-4", tone)}><Icon aria-hidden="true" className="mt-px size-3.5 shrink-0" /><span className="min-w-0 break-words">{title}</span></p>
-    {undoable && <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">Avanzó solo
-      <Button type="button" variant="ghost" size="sm" className="-my-1 h-8 px-1.5 text-xs font-medium text-foreground underline decoration-border underline-offset-4 pointer-coarse:h-11" disabled={state?.undoing === submission.id} aria-busy={state?.undoing === submission.id} aria-label={`Deshacer el avance de ${item.candidate.full_name}`} onClick={() => void state?.undo(submission)}>Deshacer</Button></p>}
+    <UndoMove item={item} board={board} submission={submission} />
+  </div>;
+}
+
+/** The answer of the client moved them, and it can still be taken back. */
+function UndoMove({ item, board, submission }: { item: Participation; board: Board; submission: Submission }) {
+  const state = useSubmissions(), no = submission.status === "rejected";
+  if (!canUndo(submission, item) || board.lifecycle.process === "finished") return null;
+  return <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">{no ? "Regresó solo" : "Avanzó solo"}
+    <Button type="button" variant="ghost" size="sm" className="-my-1 h-8 px-1.5 text-xs font-medium text-foreground underline decoration-border underline-offset-4 pointer-coarse:h-11" disabled={state?.undoing === submission.id} aria-busy={state?.undoing === submission.id} aria-label={`Deshacer el ${no ? "regreso" : "avance"} de ${item.candidate.full_name}`} onClick={() => void state?.undo(submission)}>Deshacer</Button></p>;
+}
+
+/** Somebody who is back in the process after the client answered about them (column-questions-v1, N7). It says a fact and asks for nothing. */
+export function SeenByClient({ item, board }: { item: Participation; board: Board }) {
+  const state = useSubmissions();
+  if (!item.seen_by_client || item.discard) return null;
+  const submission = state?.latest.get(item.id), said = submission && submission.status !== "withdrawn" ? statusOf(submission) : null;
+  const words = said && [said.title, said.detail].filter(Boolean).join(". ");
+  const badge = <Badge variant="neutral" className="w-fit"><Building2 aria-hidden="true" />Ya lo vio el cliente{words && <span className="sr-only">. {words}</span>}</Badge>;
+  return <div data-seen-by-client="" className="flex flex-col items-start gap-1">
+    {words ? <Hint text={words}><span tabIndex={0} className="rounded-full outline-none focus-visible:pf-focus-outline">{badge}</span></Hint> : badge}
+    {submission && <UndoMove item={item} board={board} submission={submission} />}
   </div>;
 }
 

@@ -12,7 +12,7 @@ const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: notify }));
 
 import { SubmissionsProvider } from "../state";
-import { ClientStatus, SendSelection, SendToolbarButton } from "./board-pieces";
+import { ClientStatus, SeenByClient, SendSelection, SendToolbarButton } from "./board-pieces";
 import { ClientTab } from "./client-tab";
 import { SendHost } from "./send-host";
 
@@ -51,6 +51,24 @@ describe("the card", () => {
     await user.click(screen.getByRole("button", { name: /Deshacer el avance/ }));
     await waitFor(() => expect(onMoved).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("button", { name: /Deshacer/ })).toBeNull();
+  });
+
+  it("says that the client already saw who went back, with what they said, and undoes it", async () => {
+    const user = userEvent.setup(), first = board.stages[0];
+    const back = { ...item, stage_id: first.id, seen_by_client: true }, rejected = (outcome: Submission["outcome"]) => mine({ status: "rejected", decided_by_name: "Laura Méndez", decided_at: "2027-01-05T16:42:00Z", effective_at: "2027-01-05T16:52:00Z", decision_reason_code: "wrong_profile", outcome });
+    actions.undoAdvanceAction.mockResolvedValue({ ok: true, data: rejected({ moved: false, reason: "undone", from_stage_id: first.id, to_stage_id: waiting.id }) });
+    show([rejected({ moved: true, reason: "rejected", from_stage_id: waiting.id, to_stage_id: first.id })], <SeenByClient item={back} board={board} />);
+    expect(screen.getByText("Ya lo vio el cliente")).toBeInTheDocument();
+    expect(await screen.findByText("Regresó solo")).toBeInTheDocument();
+    expect(screen.getByText(/Laura prefiere no avanzar\. El perfil no es lo que busca/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Deshacer el regreso/ }));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "success", title: expect.stringMatching(/volvió a donde estaba$/) })));
+    expect(screen.queryByRole("button", { name: /Deshacer/ })).toBeNull();
+  });
+
+  it("marks nobody else, nor whoever is out", () => {
+    const { container } = show([], <><SeenByClient item={item} board={board} /><SeenByClient item={{ ...item, seen_by_client: true, discard: { discarded_at: "2027-01-05T16:42:00Z" } as never }} board={board} /></>);
+    expect(container.querySelector("[data-seen-by-client]")).toBeNull();
   });
 
   it("does not offer to undo once somebody moved them on", async () => {

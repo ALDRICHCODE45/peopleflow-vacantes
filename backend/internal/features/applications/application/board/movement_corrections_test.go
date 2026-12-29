@@ -20,8 +20,8 @@ func TestUncorrectedBoardItemRetainsLegacyBytes(t *testing.T) {
 	legacy := bytes.Replace(raw, []byte(`"corrected_fields":[],`), nil, 1)
 	legacy = bytes.Replace(legacy, []byte(`,"source":"candidate"`), nil, 1)
 	legacy = bytes.Replace(legacy, []byte(`,"professional_title":null`), nil, 1)
-	// recruiter-inbox-v1 C9: two additive keys close the item.
-	legacy = bytes.Replace(legacy, []byte(`,"business_days_in_stage":0,"stalled":false`), nil, 1)
+	// recruiter-inbox-v1 C9 and column-questions-v1 N7: three additive keys close the item.
+	legacy = bytes.Replace(legacy, []byte(`,"business_days_in_stage":0,"stalled":false,"seen_by_client":false`), nil, 1)
 	// expected_salary is null for a row without it, present between carried_from and business_days.
 	legacy = bytes.Replace(legacy, []byte(`,"expected_salary":null`), nil, 1)
 	// S1: carried_from_participation_id is always present (null for a row that was not carried), last before those two.

@@ -32,5 +32,5 @@ export const getAsTemplate = (token: string, vacancy: string): Promise<Result<{ 
   call(token, `job-drafts/${vacancy}/as-template`, [vacancy], z.object({ definition: definitionSchema }));
 
 /** Only in that vacancy. The answer is what it has from now on. */
-export const adjustAutomation = (token: string, vacancy: string, stageId: string, kind: "advance" | "notice", body: { version: number; enabled: boolean; mode?: "auto" | "propose" }): Promise<Result<VacancyTemplate>> =>
+export const adjustAutomation = (token: string, vacancy: string, stageId: string, kind: "advance" | "notice" | "return", body: { version: number; enabled: boolean; mode?: "auto" | "propose" }): Promise<Result<VacancyTemplate>> =>
   call(token, `job-drafts/${vacancy}/automations/${stageId}/${kind}`, [vacancy, stageId], vacancyTemplateSchema, { method: "PUT", body, status: 200 });

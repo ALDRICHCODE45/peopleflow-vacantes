@@ -55,6 +55,7 @@ const (
 	ResultAdvanced  = "advanced"
 	ResultMoved     = "moved"
 	ResultDiscarded = "discarded"
+	ResultReturned  = "returned"
 
 	DefaultLimit = 25
 	MaxLimit     = 50

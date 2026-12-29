@@ -21,5 +21,6 @@ What a vacancy does by itself when something happens to a person. The rules are 
 - **`automation_runs_once` is A3.** A run that moved or proposed stays there for ever, also undone or dismissed: it is what keeps the same rule from moving the person again. Only a `skipped` one lets it try again.
 - **`history_id` is how it knows that nothing else happened**: for a move, its own row; for a proposal, the last one there was. Any other event of the person makes undoing or accepting impossible.
 - **The client's yes is not here.** It is `client_batches.auto_advance`, in `submissions/infrastructure/postgres/effects.go`.
+- **The client's no is not here either.** A `return` automation (`on_no` on a `client_approval` column, column-questions-v1 §1) moves the candidate back when the client rejects. It lives in `submissions/infrastructure/postgres/effects.go`, `reject`, using `Retreat` from the application layer. Undo uses the same `UndoAdvance` endpoint. The inbox shows `returned` in Done.
 - **The result of a test is never read**, only that it finished.
 - **The archguard refuses a file with «worker» in its name**: it is `effects.go`, as the one of the submissions.

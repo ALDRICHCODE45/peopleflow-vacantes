@@ -44,7 +44,7 @@ function useSubmissionsState(vacancyId: string) {
     document.addEventListener("visibilitychange", onVisible);
     return () => { live.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [refresh]);
-  // An approval moves its candidate when its ten minutes end: look then, not up to a minute later.
+  // An answer may move its candidate when its ten minutes end: look then, not up to a minute later.
   const due = overview?.items.filter(item => item.outcome === null && item.effective_at !== null && item.status !== "withdrawn").map(item => new Date(item.effective_at as string).getTime()).sort((a, b) => a - b)[0];
   useEffect(() => {
     if (due === undefined) return;
@@ -62,7 +62,7 @@ function useSubmissionsState(vacancyId: string) {
     if (result.ok) {
       adopt(result.data);
       setMoves(value => value + 1);
-      return notifyActionResult({ key: "client-undo", type: "success", person: submission.candidate_name, title: `${name} regresó`, description: "La respuesta del cliente se conserva. Solo cambió su etapa." });
+      return notifyActionResult({ key: "client-undo", type: "success", person: submission.candidate_name, title: submission.status === "rejected" ? `${name} volvió a donde estaba` : `${name} regresó`, description: submission.status === "rejected" ? "La respuesta del cliente se conserva. Tú decides qué sigue." : "La respuesta del cliente se conserva. Solo cambió su etapa." });
     }
     void refresh();
     setMoves(value => value + 1);
