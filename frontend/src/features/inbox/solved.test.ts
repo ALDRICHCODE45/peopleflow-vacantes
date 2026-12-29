@@ -37,3 +37,11 @@ it("closes how an interview went when they are moved or discarded after it, and 
   }
   for (const kind of ["interview_declined", "interview_no_link", "interview_unconfirmed", "interview_left"] as const) expect(solved(kind, { moved_at: "2026-10-21T12:00:00Z" })).toBe(false);
 });
+
+it("closes a proposal once anything happens to them, and an arrival when they leave the column", () => {
+  const solved = (kind: InboxItem["kind"], person: object) => { const [board, latest] = world(person); return isSolved(item(kind), candidate, board, latest); };
+  const still = { moved_at: "2026-10-19T12:00:00Z" };
+  expect([solved("proposed", still), solved("proposed", { ...still, stage_id: "screen" }), solved("proposed", { moved_at: "2026-10-21T12:00:00Z" }), solved("proposed", { ...still, discard: {} })]).toEqual([false, true, true, true]);
+  // They came in at that moment: that alone solves nothing.
+  expect([solved("arrived", { moved_at: AT }), solved("arrived", { stage_id: "screen" })]).toEqual([false, true]);
+});

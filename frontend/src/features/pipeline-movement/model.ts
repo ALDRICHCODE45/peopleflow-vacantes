@@ -1,5 +1,6 @@
 import { companyRecordSchema } from "@/features/candidate/company-record";
 import { z } from "zod";
+import { automationSchema, type Automation } from "@/features/automations/model";
 import { expectedSalarySchema } from "@/lib/expected-salary";
 import { EDUCATION_LEVELS, SENIORITIES, candidateLanguageSchema, yearsOfExperienceSchema } from "@/features/candidate/model";
 import { lifecycleSchema, type Lifecycle } from "@/features/vacancy-lifecycle/model";
@@ -112,6 +113,8 @@ export const detailSchema = participationSchema.extend({
   // Optional so that the detail opens whichever of the two is deployed first.
   record: companyRecordSchema.nullable().optional(),
 }).strict().refine(item => item.discard !== null || (item.comment === null && item.candidate_message === null));
+/** One that this page does not know yet is still told as automatic, without its reason nor its way back. */
+const automationEntry = z.any().transform((value): Automation | null => { const read = automationSchema.safeParse(value); return read.success ? read.data : null; }).optional();
 const historyBase = {
   from_stage_id: uuidSchema.nullable(), to_stage_id: uuidSchema, hire: z.boolean(), departure: z.boolean(),
   // The system is an author of its own: a client's approval moves the candidate and nobody of the team did it.
@@ -121,7 +124,7 @@ export const historySchema = z.object({ items: z.array(z.discriminatedUnion("kin
   z.object({ kind: z.literal("not_applicable"), stage_id: uuidSchema, actor: historyBase.actor, at: timestamp }).strict(),
   z.object({ kind: z.literal("substate"), from_substate_id: uuidSchema.nullable(), from_substate_name: text.nullable(), to_substate_id: uuidSchema.nullable(), to_substate_name: text.nullable(), actor: historyBase.actor, at: timestamp }).strict(),
   z.object({ ...historyBase, kind: z.literal("intake") }).strict(),
-  z.object({ ...historyBase, kind: z.literal("move") }).strict(),
+  z.object({ ...historyBase, kind: z.literal("move"), automation: automationEntry }).strict(),
   z.object({ ...historyBase, kind: z.literal("discard"), from_stage_id: uuidSchema, hire: z.literal(false), reason: discardReasonSchema, comment: discardTextSchema(1000).nullable(), candidate_message: discardTextSchema(500).nullable() }).strict(),
   z.object({ ...historyBase, kind: z.literal("recovery"), from_stage_id: uuidSchema, departure: z.literal(false) }).strict(),
 ])) }).strict().refine(history => history.items.every(entry => entry.kind !== "substate" ||

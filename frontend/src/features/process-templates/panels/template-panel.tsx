@@ -1,15 +1,17 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { nextOf } from "../automations";
 import type { Column, Definition } from "../definition";
 import { columnOf, isOwn } from "../edit";
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { PanelProps, Selection } from "../selection";
+import { AdvanceBody, NoticeBody } from "./automation-panels";
 import { ColumnBody, ColumnFoot } from "./column-panel";
 import { ChecklistBody, ClientBody, DeliveredBody, InterviewBody, MaxDaysBody, PieceFoot, PsychometricBody, SubstatesBody } from "./piece-panels";
 import { QuestionsBody } from "./questions-panel";
 
-const BODIES = { column: ColumnBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, delivered: DeliveredBody, client: ClientBody, interview: InterviewBody };
+const BODIES = { column: ColumnBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, delivered: DeliveredBody, client: ClientBody, interview: InterviewBody, advance: AdvanceBody, notice: NoticeBody };
 
 function titleOf(definition: Definition, column: Column, piece: Selection["piece"]): [title: string, detail: string] {
   switch (piece) {
@@ -22,6 +24,8 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
     case "delivered": return ["Tu entrega", `Cuenta al llegar a «${columnOf(definition, definition.delivered_in)?.name}»`];
     case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
     case "interview": return ["Cómo son las entrevistas", "Con lo que se abre cada una"];
+    case "advance": return ["Avanza solo", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
+    case "notice": return ["Avisar", `Cuando alguien llega a «${column.name}»`];
   }
 }
 

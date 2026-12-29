@@ -1,0 +1,71 @@
+import type { Advance, Column, ColumnKey, Definition, Notice, When } from "./definition";
+
+/** What a column does by itself (automations-v1): when somebody leaves it alone, and whom it tells when somebody arrives. */
+export type Rule = { when: When | "client_approved"; mode: Advance["mode"] };
+
+type Words = { title: string; detail: string; /** Over the bolt, where there is little room. */ short: string; /** In the walk. */ told: string };
+export const WHENS: Record<Rule["when"], Words> = {
+  answers_wanted: { title: "Contesta lo que buscas", detail: "Sus respuestas son las que marcaste como deseadas", short: "Contesta lo que buscas", told: "Si contesta lo que buscas" },
+  checklist_done: { title: "Palomeas todo lo obligatorio", detail: "En cuanto marcas lo último que faltaba de la checklist", short: "Checklist completa", told: "Al completar lo obligatorio" },
+  test_finished: { title: "Termina la prueba", detail: "Al terminarla, sin importar el resultado: ese lo lees tú", short: "Termina la prueba", told: "Al terminar la prueba" },
+  interview_done: { title: "La entrevista se hizo", detail: "Cuando contestas que sí se hizo", short: "Ya se entrevistó", told: "Cuando dices que se hizo" },
+  client_approved: { title: "Tu cliente dice que sí", detail: "Diez minutos después, por si cambia de opinión", short: "Dice que sí", told: "" },
+};
+export const MODES: Record<Advance["mode"], { title: string; detail: string }> = {
+  auto: { title: "Pasa solo", detail: "Lo ves en su historial y lo puedes deshacer" },
+  propose: { title: "Te lo propone", detail: "Aparece en tu bandeja y tú decides" },
+};
+export const RECIPIENTS: Record<Notice["to"], string> = { responsible: "Responsable de la vacante", team: "Todo su equipo" };
+export const MAX_NOTICE = 120;
+
+const at = (definition: Definition, key: ColumnKey) => definition.columns.findIndex(column => column.key === key);
+export const nextOf = (definition: Definition, key: ColumnKey): Column | undefined => definition.columns[at(definition, key) + 1];
+/** Nobody is hired by a rule: the last step is always somebody's. */
+export const beforeHiring = (definition: Definition, key: ColumnKey) => nextOf(definition, key)?.key === "placement";
+
+const WAITS: { when: When; has: (column: Column, definition: Definition) => boolean }[] = [
+  { when: "answers_wanted", has: (column, { questions }) => column.key === "new" && questions.some(question => question.type === "single_choice_evaluated") },
+  { when: "checklist_done", has: column => column.checklist },
+  { when: "test_finished", has: column => column.psychometric },
+  { when: "interview_done", has: column => column.purpose === "client_interview" },
+];
+
+/** What a column may wait for, with what it has today. */
+export function whensOf(definition: Definition, column: Column): Rule["when"][] {
+  if (column.key === "placement" || beforeHiring(definition, column.key)) return [];
+  if (column.purpose === "client_approval") return ["client_approved"];
+  return WAITS.filter(({ has }) => has(column, definition)).map(({ when }) => when);
+}
+
+/** The rule of a column while it applies. The client's yes is said once, for every send. */
+export function ruleOf(definition: Definition, column: Column): Rule | null {
+  if (column.purpose === "client_approval") return beforeHiring(definition, column.key) ? null : { when: "client_approved", mode: definition.client.auto_advance ? "auto" : "propose" };
+  return column.advance && whensOf(definition, column).includes(column.advance.when) ? column.advance : null;
+}
+
+/** It was written, and what it waits for is not there any more. It sleeps while the template is changed, and saving drops it. */
+export const sleeps = (definition: Definition, column: Column) => column.advance !== undefined && column.purpose !== "client_approval" && ruleOf(definition, column) === null;
+
+const change = (definition: Definition, key: ColumnKey, next: (column: Column) => Column): Definition => ({ ...definition, columns: definition.columns.map(column => column.key === key ? next(column) : column) });
+
+/** Another moment or another mode, or a new one: it proposes until somebody says that it goes alone. */
+export function setRule(definition: Definition, key: ColumnKey, next: Partial<Rule> = {}): Definition {
+  const column = definition.columns[at(definition, key)], [first] = column ? whensOf(definition, column) : [];
+  if (!first) return definition;
+  if (first === "client_approved") return { ...definition, client: { ...definition.client, auto_advance: (next.mode ?? "propose") === "auto" } };
+  const now = ruleOf(definition, column) ?? { when: first, mode: "propose" }, { when, mode } = { ...now, ...next };
+  return when === "client_approved" ? definition : change(definition, key, one => ({ ...one, advance: { when, mode } }));
+}
+const DEFAULT_NOTICE: Notice = { to: "responsible", text: "Revisa su perfil" };
+export const setNotice = (definition: Definition, key: ColumnKey, next: Partial<Notice> = {}): Definition => change(definition, key, column => ({ ...column, notice: { ...DEFAULT_NOTICE, ...column.notice, ...next } }));
+
+/** Without the key at all: a template without rules is the one it always was. */
+export const drop = (definition: Definition, what: "advance" | "notice", key: ColumnKey): Definition => change(definition, key, column => { const rest = { ...column }; delete rest[what]; return rest; });
+
+/** What is saved: only what applies. */
+export function tidyRules(definition: Definition): Definition {
+  return definition.columns.reduce((out, column) => {
+    const rested = sleeps(definition, column) || column.purpose === "client_approval" && column.advance ? drop(out, "advance", column.key) : out;
+    return column.notice ? column.key === "new" ? drop(rested, "notice", column.key) : setNotice(rested, column.key, { text: column.notice.text.trim() }) : rested;
+  }, definition);
+}

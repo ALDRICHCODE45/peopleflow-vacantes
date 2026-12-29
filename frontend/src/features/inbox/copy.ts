@@ -1,4 +1,5 @@
 import { when, longDay, clock, calendarDay } from "@/features/client-portal/dates";
+import { HAPPENED } from "@/features/automations/model";
 import { givenName, listNames } from "@/features/client-portal/model";
 import { REASON_TEXT } from "@/features/client-submissions/model";
 import { addDays, clock as hour, dayOf, minuteOf, nearDay } from "@/features/interviews/time";
@@ -96,6 +97,8 @@ export function titleOf(item: InboxItem): string {
       return `${contacts({ ...item, contacts: opened })} ya ${opened.length > 1 ? "vieron" : "vio"} a ${whom(item)}`;
     }
     case "stalled": return item.candidates_total === 1 ? `${name} lleva ${days(item.candidates[0].business_days_in_stage)} en ${item.stage?.name ?? "su etapa"}` : `${people(item.candidates_total)} sin moverse en ${item.stage?.name ?? "su etapa"}`;
+    case "proposed": return `¿Pasas a ${name} a «${item.proposal?.next_stage.name}»?`;
+    case "arrived": return item.candidates_total === 1 ? `${name} llegó a «${item.stage?.name}»` : `${people(item.candidates_total)} llegaron a «${item.stage?.name}»`;
     default: return "Entrevista";
   }
 }
@@ -117,6 +120,8 @@ export function detailOf(item: InboxItem): string {
     case "overdue": return `Esperas respuesta por ${whom(item)}.`;
     case "waiting": return item.contacts.some(contact => contact.opened_at) ? "Todavía no responde." : `Enviaste a ${whom(item)}.`;
     case "stalled": return item.candidates_total === 1 ? "Decide si avanza o no." : `${whom(item)}. El que más, ${days(Math.max(...item.candidates.map(candidate => candidate.business_days_in_stage)))}.`;
+    case "proposed": return item.proposal ? `${HAPPENED[item.proposal.trigger]}.` : "";
+    case "arrived": return item.candidates_total === 1 ? `Llegó a «${item.stage?.name}».` : `${whom(item)}. Llegaron a «${item.stage?.name}».`;
     default: return "";
   }
 }
@@ -165,6 +170,9 @@ export function rowOf(item: InboxItem): { who: string; subject: string; words: s
     case "stalled": return item.candidates_total === 1
       ? { who: item.candidates[0].full_name, subject: `Lleva ${days(item.candidates[0].business_days_in_stage)} en ${item.stage?.name ?? "su etapa"}`, words }
       : { who: people(item.candidates_total), subject: `Sin moverse en ${item.stage?.name ?? "su etapa"}`, words };
+    case "proposed": return { who: item.candidates[0].full_name, subject: `¿Pasa a «${item.proposal?.next_stage.name}»?`, words };
+    // What has to be done is what the notice is about.
+    case "arrived": return { who: item.candidates_total === 1 ? item.candidates[0].full_name : people(item.candidates_total), subject: item.text ?? "Revisa quién llegó", words };
     default: return { who: item.candidates[0].full_name, subject: "Entrevista", words };
   }
 }

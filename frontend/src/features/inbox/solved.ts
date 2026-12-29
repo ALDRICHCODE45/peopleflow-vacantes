@@ -21,6 +21,9 @@ export function isSolved(item: InboxItem, candidate: Candidate, board: Board, la
     // Moving them says enough about how it went.
     case "interview_how": case "interview_next": return Date.parse(person.moved_at) > Date.parse(item.at);
     case "stalled": return person.stage_id !== item.stage?.id || submission?.status === "sent";
+    // A rule proposes while nothing else happens to them, and an arrival is of whoever is still there.
+    case "proposed": return person.stage_id !== item.stage?.id || Date.parse(person.moved_at) > Date.parse(item.at);
+    case "arrived": return person.stage_id !== item.stage?.id;
     default: return submission?.id !== candidate.submission_id || submission?.status !== "sent";
   }
 }

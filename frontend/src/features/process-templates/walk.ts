@@ -1,3 +1,4 @@
+import { beforeHiring, ruleOf, WHENS } from "./automations";
 import type { Column, Definition } from "./definition";
 
 /** «Ver el recorrido»: what happens to somebody from beginning to end, told with what the template says today. */
@@ -28,6 +29,9 @@ export function walk(definition: Definition): Step[] {
       column.max_days !== null && `Si pasa ${days(column.max_days, true)} aquí, aparece en tu bandeja`,
     ]);
     const steps = stepsOf(definition, column, index, at, rest);
+    const rule = ruleOf(definition, column), last = steps[steps.length - 1];
+    if (rule && rule.when !== "client_approved") last.detail = sentences([last.detail, `${WHENS[rule.when].told}, ${rule.mode === "auto" ? "avanza sola" : "te propone en tu bandeja pasarla"} a «${definition.columns[index + 1].name}»`]);
+    if (column.notice && column.key !== "new") steps[0].detail = sentences([steps[0].detail, column.notice.to === "team" ? "Todo el equipo recibe un aviso" : "La persona responsable recibe un aviso"]);
     if (definition.delivered_in !== column.key) return steps;
     const goal = definition.delivery ? `: 1 de ${definition.delivery.candidates}` : "";
     return steps.map((step, place) => place === 0 ? { ...step, detail: sentences([step.detail, `Ya cuenta como entregada${goal}`]) } : step);
@@ -40,7 +44,7 @@ function stepsOf(definition: Definition, column: Column, index: number, at: { co
   if (column.key === "placement") return [{ ...at, title: "¡Contratada!", detail: "La plaza queda cubierta" }];
   if (column.purpose === "client_approval") return [
     { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, rest]) },
-    { ...at, client: true, title: "Tu cliente dice que le interesa", detail: client.auto_advance ? `${WHO} avanza sola a «${columns[index + 1].name}». Lo puedes deshacer` : "Te avisa, y tú decides cuándo avanza" },
+    { ...at, client: true, title: "Tu cliente dice que le interesa", detail: beforeHiring(definition, column.key) ? "Te avisa, y tú confirmas la contratación" : client.auto_advance ? `${WHO} avanza sola a «${columns[index + 1].name}». Lo puedes deshacer` : `Te propone en tu bandeja pasarla a «${columns[index + 1].name}»` },
   ];
   if (column.purpose === "client_interview") return [{ ...at, title: "Agendas su entrevista", detail: sentences([`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}. PeopleFlow invita a todos y les recuerda`, rest]) }];
   if (column.key === "in_process") return [{ ...at, title: "Cierras los detalles", detail: sentences([substates.length > 0 && substates.join(", "), rest]) || "La mueves cuando quieras" }];
