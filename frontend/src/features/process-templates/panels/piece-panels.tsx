@@ -2,11 +2,14 @@ import { useState } from "react";
 import { ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-dialog";
+import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
 import { drop } from "../automations";
 import type { Definition } from "../definition";
-import { MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setMaxDays, takeAway } from "../edit";
-import { clientSees, days, duration, many, MODE_NAMES } from "../walk";
+import { isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setMaxDays, takeAway } from "../edit";
+import { PIECE_ICONS } from "../icons";
+import { USUAL_PORTAL } from "../model";
+import { clientSees, days, duration, many, MODE_NAMES, portalWords } from "../walk";
 import type { ColumnPanelProps } from "./column-panel";
 import { Body, Chip, Fact, Foot, Go, Group, Line, ListEditor, Message, Note, Stepper, TakeAway, Toggle } from "./parts";
 
@@ -91,9 +94,18 @@ export function DeliveredBody({ definition, readOnly, onChange }: ColumnPanelPro
   </Body>;
 }
 
-export function ClientBody({ definition, readOnly, onChange }: ColumnPanelProps) {
+/** The usual one is not written: a template that says nothing about it keeps being the same document. */
+export function PortalBody({ definition, readOnly, onChange }: ColumnPanelProps) {
+  const { portal, ...client } = definition.client;
+  if (readOnly) return <Body><Fact label="Qué ve">{portalWords(portal ?? USUAL_PORTAL)}</Fact><Note>En cada vacante lo puedes cambiar, y ahí eliges quién la ve.</Note></Body>;
+  return <Body><WhatTheySee value={portal ?? USUAL_PORTAL} readOnly={false} onChange={next => onChange({ ...definition, client: isSame(next, USUAL_PORTAL) ? client : { ...client, portal: next } })} />
+    <Note>Así empieza cada vacante nueva. Ahí eliges también quién la ve.</Note></Body>;
+}
+
+export function ClientBody({ definition, column, readOnly, onChange, onSelect }: ColumnPanelProps) {
   const { client } = definition, set = (next: Partial<Definition["client"]>) => onChange({ ...definition, client: { ...client, ...next } });
-  const always = <Note>El sueldo y el contacto no se guardan aquí: siempre se deciden en cada envío.</Note>;
+  const always = <><Note>El sueldo y el contacto no se guardan aquí: siempre se deciden en cada envío.</Note>
+    <Go icon={PIECE_ICONS.portal} label="Lo que ve en su portal" value={portalWords(client.portal ?? USUAL_PORTAL)} onClick={() => onSelect({ piece: "portal", column: column.key })} /></>;
   if (readOnly) return <Body><Fact label="Mensaje">{client.message ?? "Uno sugerido, con los nombres de cada envío"}</Fact><Fact label="Qué ve">{clientSees(definition).replace(/^./, first => first.toUpperCase())}</Fact><Fact label="Para responder tiene">{days(client.days)}</Fact><Fact label="Si dice que sí">{client.auto_advance ? "El candidato avanza solo. Se puede deshacer" : "Avisa, y se decide cuándo avanza"}</Fact>{always}</Body>;
   return <Body>
     <Message label="Tu mensaje" hint={client.message ? undefined : "Sin mensaje, cada envío empieza con uno sugerido que nombra a las personas."} value={client.message} max={MAX_CLIENT_MESSAGE} placeholder="Te comparto a quienes mejor encajan con lo que buscas." onChange={message => set({ message })} />

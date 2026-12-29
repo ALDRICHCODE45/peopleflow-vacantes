@@ -197,7 +197,7 @@ export function PortalApp({ initial, me, start, interviews = NONE, others = 0, p
   </>;
 
   if (people.length === 0) return <PortalPage>
-    <AgencyBar agency={me.agency_name} action={accessButton} />
+    <AgencyBar home agency={me.agency_name} action={accessButton} />
     <Notice icon={<NoticeIcon><Lock /></NoticeIcon>} title="Esta propuesta ya no está disponible"><p>{givenName(group.batch.recruiter_name)} la retiró. Si tiene a alguien más para ti, te escribe por correo.</p></Notice>
     {sheets}
   </PortalPage>;
@@ -205,7 +205,7 @@ export function PortalApp({ initial, me, start, interviews = NONE, others = 0, p
   const inDetail = view.page !== "group";
   return <PortalPage className="lg:grid lg:grid-cols-[25rem_minmax(0,1fr)]">
     <section aria-label="El grupo" className={cn("min-h-0 flex-1 flex-col lg:flex lg:border-r lg:border-border", inDetail ? "hidden" : "flex")}>
-      <AgencyBar agency={me.agency_name} action={accessButton} />
+      <AgencyBar home agency={me.agency_name} action={accessButton} />
       <div ref={groupScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <MyInterviews state={mine} onDecline={setDeclining} className="mx-auto w-full max-w-[42.5rem] px-5 pt-2 pb-7"
           open={entry => people.some(person => person.id === entry.submission_id) ? { onClick: () => go({ page: "candidate", id: entry.submission_id! }) } : entry.batch_id && entry.submission_id ? { href: `/portal/envios/${entry.batch_id}?c=${entry.submission_id}` } : null} />

@@ -28,8 +28,8 @@ export default async function PortalEntryPage({ searchParams }: { searchParams: 
       const wanted = link.ok ? batches.data.items.find(batch => batch.id === link.data.batch_id) : undefined;
       // A link for a group this session did not receive belongs to somebody else: it must be entered on its own.
       if (wanted) redirect(`/portal/envios/${wanted.id}`);
-      if (!link.ok) redirect(batches.data.items.length === 1 ? `/portal/envios/${batches.data.items[0].id}` : "/portal/envios");
     }
+    if (!link.ok) redirect("/portal/vacantes");
   }
   if (search.enviado) return <Sent to={search.enviado === "enlace" && link.ok ? link.data.masked_email : null} />;
   if (search.error === "espera") return <Plain><Notice icon={<NoticeIcon><Hourglass /></NoticeIcon>} title="Espera unos minutos"><p>Se pidieron demasiados enlaces desde tu conexión. En diez minutos puedes pedir otro.</p></Notice></Plain>;

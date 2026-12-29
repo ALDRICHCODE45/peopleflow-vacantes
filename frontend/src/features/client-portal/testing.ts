@@ -1,4 +1,5 @@
 import type { Group, Me, Submission } from "./model";
+import type { Path, Vacancy } from "./vacancies";
 
 /** Test data only: one candidate and one group with the shapes of the contract. */
 export const submission = (over: Partial<Submission> = {}): Submission => ({
@@ -16,3 +17,10 @@ export const group = (items: Submission[], over: Partial<Group["batch"]> = {}): 
 });
 
 export const me: Me = { contact_name: "Laura Méndez", agency_name: "Altavista Talento", can_decide: true };
+
+export const path = (over: Partial<Path> = {}): Path => ({ searching: 0, reviewing: 0, with_you: 0, advancing: 0, hired: 0, ...over });
+
+export const vacancy = (over: Partial<Vacancy> = {}): Vacancy => ({
+  id: "33333333-3333-4333-8333-333333333333", title: "Coordinador de Logística", openings: 1, hired: 0, since: "2026-12-08", target_date: null,
+  contact: { name: "Daniela Ríos", email: "daniela@agencia.example" }, path: path(), ...over,
+});

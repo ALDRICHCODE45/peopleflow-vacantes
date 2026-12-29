@@ -6,6 +6,7 @@ import { requestJson } from "@/lib/api/server";
 import { auditForwardHeaders, parseAuditForwardEnv } from "@/lib/audit/forward";
 import { mineListSchema } from "./interviews";
 import { batchListSchema, entrySchema, groupSchema, meSchema } from "./model";
+import { homeSchema, vacancyDetailSchema } from "./vacancies";
 
 /**
  * The portal's only door to the API (client-approval-v1 §6.1). The link and the session live in `HttpOnly` cookies
@@ -52,3 +53,5 @@ export const readMe = cache(() => read("/me", SESSION_COOKIE, meSchema));
 export const readBatches = cache(() => read("/batches", SESSION_COOKIE, batchListSchema));
 export const readMine = cache(() => read("/interviews", SESSION_COOKIE, mineListSchema));
 export const readGroup = cache((batch: string) => read(`/batches/${encodeURIComponent(batch)}/submissions`, SESSION_COOKIE, groupSchema));
+export const readHome = cache(() => read("/home", SESSION_COOKIE, homeSchema));
+export const readVacancy = cache((id: string) => read(`/vacancies/${encodeURIComponent(id)}`, SESSION_COOKIE, vacancyDetailSchema));

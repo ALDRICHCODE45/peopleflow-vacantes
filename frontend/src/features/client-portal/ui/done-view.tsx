@@ -45,6 +45,7 @@ export function DoneView({ batch, items, me, headingRef, onOpen, onBatch, onExpi
         <li className="flex gap-3"><Mail aria-hidden="true" /><span>Te avisa por correo. No tienes que volver a entrar.</span></li>
       </ul></section>
     {pending > 0 && <Link href="/portal/envios" prefetch={false} className="pf-portal-press mt-7.5 flex min-h-16 items-center gap-3 rounded-2xl bg-brand-selected px-4 py-3 font-semibold text-brand-selected-foreground ring-1 ring-brand-selected-edge outline-none focus-visible:pf-focus-outline"><span className="flex-1">{pending === 1 ? "Tienes otro grupo por responder" : `Tienes otros ${pending} grupos por responder`}</span><ChevronRight aria-hidden="true" className="size-5 flex-none" /></Link>}
+    <p className="mt-5"><Link href="/portal/vacantes" prefetch={false} className="inline-flex min-h-11 items-center gap-1 rounded-md font-semibold text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline">Ver cómo van tus vacantes<ChevronRight aria-hidden="true" className="size-4.5" /></Link></p>
   </div>;
 }
 

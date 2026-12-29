@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Brain, CalendarCheck, ClipboardList, Columns3, ListChecks, Users, Zap } from "lucide-react";
+import { Brain, CalendarCheck, ClipboardList, Columns3, Eye, ListChecks, Users, Zap } from "lucide-react";
 import { cn } from "cn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
@@ -14,6 +14,7 @@ import { readClosedCoverage } from "../use-vacancy-identity";
 import type { CloseCoverage } from "@/features/vacancy-lifecycle/model";
 import { PipelineEditorSkeleton } from "../stage-config/loading";
 import { AutomationsSkeleton } from "@/features/process-templates/vacancy-automations/automations-module";
+import { ClientViewSkeleton } from "@/features/client-view/ui/loading";
 import { DeliverySkeleton } from "../delivery-config/loading";
 import { ManagementSkeleton } from "../management-config/loading";
 import { ConfigLifecycleProvider } from "./lifecycle";
@@ -32,6 +33,7 @@ export const VACANCY_CONFIG_MODULES = [
   { slug: "checklist", title: "Checklist", description: "Criterios internos y recordatorios al mover.", icon: ListChecks },
   { slug: "psicometria", title: "Psicometría", description: "Perfil del puesto y evaluaciones.", icon: Brain },
   { slug: "automatizaciones", title: "Automatizaciones", description: "Lo que PeopleFlow hace solo en esta vacante.", icon: Zap },
+  { slug: "cliente", title: "Lo que ve tu cliente", description: "Quién la ve en su portal, y qué se muestra.", icon: Eye },
 ] as const;
 
 const requesterOf = ({ fields, requesterName }: DraftModel) => fields.requester?.id ? { id: fields.requester.id, name: requesterName ?? "este cliente" } : null;
@@ -80,7 +82,7 @@ export function VacancyConfigShell({ draftId, children, teamEnabled = false }: {
             <section aria-label="Configuración de la vacante" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
               <span role="status" className="sr-only">Cargando configuración</span>
               <div aria-hidden="true" className="min-w-0 lg:self-start"><ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-1">{modules.map(module => <li key={module.slug} className="flex min-h-10 min-w-0 items-start gap-2 rounded-lg px-3 py-3"><Skeleton className="mt-0.5 size-4 shrink-0" /><span className="flex min-w-0 flex-1 flex-col gap-1"><Skeleton className="h-5 w-32 max-w-full" /><Skeleton className="h-8 w-full" /></span></li>)}</ul></div>
-              <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">{teamEnabled && pathname?.endsWith("/equipo") ? <TeamSkeleton /> : pathname?.endsWith("/psicometria") ? <ProfileSkeleton /> : pathname?.endsWith("/checklist") ? <ChecklistSkeleton /> : pathname?.endsWith("/entrega") ? <DeliverySkeleton /> : pathname?.endsWith("/solicitud") ? <ManagementSkeleton /> : pathname?.endsWith("/automatizaciones") ? <AutomationsSkeleton /> : <PipelineEditorSkeleton />}</div>
+              <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">{teamEnabled && pathname?.endsWith("/equipo") ? <TeamSkeleton /> : pathname?.endsWith("/psicometria") ? <ProfileSkeleton /> : pathname?.endsWith("/checklist") ? <ChecklistSkeleton /> : pathname?.endsWith("/entrega") ? <DeliverySkeleton /> : pathname?.endsWith("/solicitud") ? <ManagementSkeleton /> : pathname?.endsWith("/cliente") ? <ClientViewSkeleton /> : pathname?.endsWith("/automatizaciones") ? <AutomationsSkeleton /> : <PipelineEditorSkeleton />}</div>
             </section>
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">

@@ -1,9 +1,9 @@
 // The API of the two pages that somebody opens from an email, without an account: the portal of a client
-// (client-approval-v1 §6, interviews-v1 §7) and an interview's invitation (interviews-v1 §3). In memory, invented people.
+// (client-approval-v1 §6, client-portal-v1 §5, interviews-v1 §7) and an interview's invitation (interviews-v1 §3). In memory, invented people.
 export const PORTAL_LINK = "portal-link-of-laura-for-the-tests-0000000A";
 export const INTERVIEW_LINK = "interview-link-of-renata-for-the-tests-000A";
 const SESSION = "portal-session-of-laura-for-the-tests-00000";
-const BATCH = "22222222-2222-4222-8222-222222222222", MARIANA = "11111111-1111-4111-8111-111111111111", JORGE = "33333333-3333-4333-8333-333333333333", INTERVIEW = "55555555-5555-4555-8555-555555555555";
+const BATCH = "22222222-2222-4222-8222-222222222222", MARIANA = "11111111-1111-4111-8111-111111111111", JORGE = "33333333-3333-4333-8333-333333333333", INTERVIEW = "55555555-5555-4555-8555-555555555555", VACANCY = "66666666-6666-4666-8666-666666666666";
 const DAY = 86_400_000;
 
 function fresh() {
@@ -27,9 +27,16 @@ function fresh() {
 export function createClientPortalFixture() {
   let state = fresh();
   const batch = () => ({
-    id: BATCH, vacancy_title: "Coordinador de Logística", recruiter_name: "Daniela Ríos", message: "Laura, ya hablé con ellos.", sent_at: new Date(Date.now() - DAY).toISOString(), due_at: null, total: state.people.length,
+    id: BATCH, vacancy_id: VACANCY, vacancy_title: "Coordinador de Logística", recruiter_name: "Daniela Ríos", message: "Laura, ya hablé con ellos.", sent_at: new Date(Date.now() - DAY).toISOString(), due_at: null, total: state.people.length,
     answered: state.people.filter(one => one.status !== "sent").length, candidate_names: state.people.map(one => one.candidate_name), availability_days: [], client_note: null,
   });
+  /** The numbers follow what was answered, as the API does. */
+  const vacancy = () => {
+    const by = status => state.people.filter(one => one.status === status), shown = one => ({ submission_id: one.id, batch_id: BATCH, name: one.candidate_name, title: one.candidate_role, interview_at: one.id === MARIANA ? state.mine.starts_at : null });
+    const path = { searching: 24, reviewing: 2, with_you: by("sent").length, advancing: by("approved").length, hired: 0 };
+    return { id: VACANCY, title: "Coordinador de Logística", openings: 1, hired: 0, since: "2026-12-08", target_date: null, contact: { name: "Daniela Ríos", email: "daniela@altavista.example" }, path,
+      stops: { searching: ["8-10", "3-5", "10+"].map(years => ({ title: "Jefe de turno", years, skills: ["WMS", "Excel"] })), reviewing: null, with_you: by("sent").map(shown), advancing: by("approved").map(shown), hired: [] }, agreements: null, documents: null, times: { ours: 11, yours: 7 } };
+  };
   const read = async request => { let text = ""; for await (const chunk of request) text += chunk; try { return JSON.parse(text || "{}"); } catch { return null; } };
   /** The same rules for both pages: nobody answers for an hour that moved. */
   function answer(interview, what, body) {
@@ -60,6 +67,11 @@ export function createClientPortalFixture() {
     }
     if (!inside) return [401, { code: "unauthenticated" }];
     if (rest === "/me") return [200, { contact_name: "Laura Méndez", agency_name: "Altavista Talento", can_decide: true }];
+    if (rest === "/home") {
+      const { id, title, openings, hired, since, target_date, contact, path } = vacancy(), listed = { id, title, openings, hired, since, target_date, contact, path }, people = path.with_you;
+      return [200, { waiting: { people, batches: people ? [{ id: BATCH, vacancy_title: listed.title, people, due_at: null }] : [], agreements: 0 }, vacancies: [listed], covered: [{ id: "77777777-7777-4777-8777-777777777777", title: "Jefe de Compras", days: 26 }] }];
+    }
+    if (rest === `/vacancies/${VACANCY}`) return [200, vacancy()];
     if (rest === "/batches") return [200, { items: [batch()] }];
     if (rest === `/batches/${BATCH}/submissions`) return [200, { batch: batch(), items: state.people }];
     if (rest === "/interviews") return [200, { items: [mine()] }];

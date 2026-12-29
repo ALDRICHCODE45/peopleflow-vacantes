@@ -5,12 +5,23 @@ const columnSettingsSchema = z.object({
   max_days: z.number().int().nullable(),
 });
 
+export const portalSchema = z.object({
+  progress: z.boolean(),
+  people: z.boolean(),
+  agreements: z.boolean(),
+  documents: z.boolean(),
+  times: z.boolean(),
+});
+export type Portal = z.infer<typeof portalSchema>;
+export const USUAL_PORTAL: Portal = { progress: true, people: false, agreements: true, documents: true, times: false };
+
 export const clientSettingsSchema = z.object({
   cv: z.boolean(),
   requirements: z.boolean(),
   days: z.number().int().min(1).max(60),
   auto_advance: z.boolean(),
   message: z.string().nullable(),
+  portal: portalSchema.optional(),
 });
 export type ClientSettings = z.infer<typeof clientSettingsSchema>;
 

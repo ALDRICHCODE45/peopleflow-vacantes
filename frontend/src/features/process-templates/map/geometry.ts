@@ -62,7 +62,8 @@ export function looseSide(g: Geometry, definition: Definition): "left" | "right"
 }
 
 /** With a panel open, what is being changed comes closer, and to the middle of what the panel leaves free. */
-export function camera(g: Geometry, definition: Definition, { piece, column }: Selection): { x: number; y: number; scale: number } {
+export function camera(g: Geometry, definition: Definition, { piece: open, column }: Selection): { x: number; y: number; scale: number } {
+  const piece = open === "portal" ? "client" : open;
   const scale = 1.14, room = g.width - PANEL, free = loose(definition), away = piece === "client" ? free.client : piece === "interview" && free.interview;
   const x = away ? (looseSide(g, definition) === "left" ? LEFT + 200 : g.width - RIGHT - 200) : xOf(g, indexOf(definition, column)), y = away ? 40 : piece === "client" ? g.above - 20 : g.base;
   return { scale, x: Math.min(12, Math.max(room - g.width * scale + 40, room / 2 - x * scale)), y: Math.min(0, Math.max(g.height - 16 - (g.below + 74) * scale, g.height * 0.47 - y * scale)) };

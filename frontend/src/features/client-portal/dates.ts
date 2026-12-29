@@ -15,6 +15,12 @@ export const sentence = (text: string) => (text.endsWith(".") ? text : `${text}.
 /** «viernes 8 de enero» */
 export const longDay = (iso: string, zone: string) => format(zone, { weekday: "long", day: "numeric", month: "long" }).format(new Date(iso)).replace(",", "");
 
+/** «8 de diciembre», with its year only when it is far enough to doubt it. A calendar day has no hour, so it is read in UTC. */
+export function plainDay(day: string, today: string): string {
+  const at = new Date(`${day}T12:00:00Z`), far = Math.abs(at.getTime() - new Date(`${today}T12:00:00Z`).getTime()) > 300 * 24 * 60 * 60 * 1000;
+  return format("UTC", { day: "numeric", month: "long", ...(far ? { year: "numeric" } : {}) }).format(at);
+}
+
 /** «hoy, 9:40 a.m.», «ayer, 9:40 a.m.», «8 de enero» */
 export function when(iso: string, zone: string, now = new Date()): string {
   const day = calendarDay(new Date(iso), zone);

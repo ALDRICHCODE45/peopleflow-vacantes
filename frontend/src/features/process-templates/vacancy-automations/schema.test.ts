@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { vacancyTemplateSchema, type VacancyAutomation } from "../model";
+import { portalSchema, USUAL_PORTAL, vacancyTemplateSchema, type VacancyAutomation } from "../model";
 
 describe("vacancyTemplateSchema with automations", () => {
   const base = {
@@ -50,5 +50,40 @@ describe("vacancyTemplateSchema with automations", () => {
     const result = vacancyTemplateSchema.parse({ ...base, version: 1, automations });
     expect(result.automations[0].when).toBe("client_approved");
     expect(result.automations[0].enabled).toBe(true);
+  });
+});
+
+describe("portalSchema and clientSettings.portal", () => {
+  const base = {
+    template: null,
+    settings: {
+      schema_version: 1,
+      columns: {},
+      client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null },
+      interview: { minutes: 45, mode: "video", message: null },
+    },
+    can_change: true,
+  };
+
+  it("a body without portal parses and stays without it", () => {
+    const result = vacancyTemplateSchema.parse(base);
+    expect("portal" in result.settings.client).toBe(false);
+  });
+
+  it("a body with portal keeps it", () => {
+    const result = vacancyTemplateSchema.parse({
+      ...base,
+      settings: { ...base.settings, client: { ...base.settings.client, portal: USUAL_PORTAL } },
+    });
+    expect(result.settings.client.portal).toEqual(USUAL_PORTAL);
+  });
+
+  it("USUAL_PORTAL matches the documented defaults", () => {
+    expect(USUAL_PORTAL).toEqual({ progress: true, people: false, agreements: true, documents: true, times: false });
+  });
+
+  it("portalSchema requires all five boolean fields", () => {
+    expect(portalSchema.safeParse({ progress: true }).success).toBe(false);
+    expect(portalSchema.safeParse(USUAL_PORTAL).success).toBe(true);
   });
 });
