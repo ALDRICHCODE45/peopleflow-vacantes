@@ -260,6 +260,87 @@ func lastHistory(ctx context.Context, tx pgx.Tx, participation uuid.UUID) (uuid.
 	return id, nil
 }
 
+// SendMessage writes a question or a reply, under the row lock that answering uses: a message and an answer cannot both win. The
+// same one twice is written once, even when it was answered in between.
+func (s *Store) SendMessage(ctx context.Context, company, actor, id, message uuid.UUID, side, body string) error {
+	return s.open(ctx, company, id, func(ctx context.Context, v app.Vacancy, a approval, finished bool) error {
+		may := authorize
+		if side == app.SideRecruiter {
+			may = authorizeFollower
+		}
+		if err := may(ctx, v.Tx(), company, actor, a.vacancy); err != nil {
+			return err
+		}
+		var same bool
+		switch err := v.Tx().QueryRow(ctx, `SELECT approval_id=$2 AND author_id=$3 AND side=$4 AND body=$5 FROM team_approval_messages WHERE id=$1`, message, id, actor, side, body).Scan(&same); {
+		case err == nil && same:
+			return nil
+		case err == nil:
+			return app.ErrMessageConflict
+		case !errors.Is(err, pgx.ErrNoRows):
+			return fmt.Errorf("find message: %w", err)
+		}
+		switch {
+		case a.status == app.Approved || a.status == app.Rejected:
+			first := &app.Answered{Decision: a.status}
+			if err := v.Tx().QueryRow(ctx, `SELECT full_name FROM users WHERE id=$1`, a.answeredBy).Scan(&first.By); err != nil {
+				return fmt.Errorf("read who answered: %w", err)
+			}
+			return first
+		case a.status != app.Waiting || finished:
+			return app.ErrClosed
+		}
+		// Only a reply gives them the days again (E13): writing without being asked does not move the date.
+		if side == app.SideRecruiter {
+			column, err := columnOf(ctx, v.Tx(), a.vacancy, a.stage)
+			if err != nil {
+				return err
+			}
+			if column.Asks() {
+				if _, err := v.Tx().Exec(ctx, `UPDATE team_approvals SET due_at=$2 WHERE id=$1 AND 'approver'=(SELECT m.side FROM team_approval_messages m WHERE m.approval_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 1)`,
+					id, s.calendar.After(time.Now(), column.Approval.Days)); err != nil {
+					return fmt.Errorf("give the days again: %w", err)
+				}
+			}
+		}
+		if _, err := v.Tx().Exec(ctx, `INSERT INTO team_approval_messages (id,approval_id,author_id,side,body) VALUES ($1,$2,$3,$4,$5)`, message, id, actor, side, body); err != nil {
+			return fmt.Errorf("write message: %w", err)
+		}
+		metadata := map[string]any{"approval_id": id.String(), "message_id": message.String(), "vacancy_id": a.vacancy.String(), "side": side}
+		if err := s.audit.Append(ctx, v.Tx(), audit.AuditEvent{ID: uuid.Must(uuid.NewV7()), ActorType: audit.ActorTypeUser, ActorID: &actor, EventType: audit.EventTeamApprovalQuestionSent, EntityType: "process_participation", EntityID: a.participation,
+			CompanyID: &a.company, VacancyID: &a.vacancy, StructuredMetadata: metadata}); err != nil {
+			return fmt.Errorf("audit message: %w", err)
+		}
+		return nil
+	})
+}
+
+// Latest is what was last asked about somebody in a vacancy: whoever follows it knows the person, not the request.
+func (s *Store) Latest(ctx context.Context, company, vacancy, participation uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := s.pool.QueryRow(ctx, `SELECT id FROM team_approvals WHERE company_id=$1 AND process_id=$2 AND participation_id=$3 ORDER BY asked_at DESC,id DESC LIMIT 1`, company, vacancy, participation).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, app.ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("find approval of a person: %w", err)
+	}
+	return id, nil
+}
+
+// authorizeFollower lets whoever follows the vacancy (team or owner) write a reply.
+func authorizeFollower(ctx context.Context, tx pgx.Tx, company, actor, vacancy uuid.UUID) error {
+	var may bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN users u ON u.id=m.user_id AND u.deleted_at IS NULL WHERE m.company_id=$1 AND m.user_id=$2
+ AND (m.role='owner' OR m.role='recruiter' AND EXISTS (SELECT 1 FROM vacancy_assignments va WHERE va.draft_id=$3 AND va.user_id=$2 AND va.ended_at IS NULL)))`, company, actor, vacancy).Scan(&may); err != nil {
+		return fmt.Errorf("authorize follower: %w", err)
+	}
+	if !may {
+		return app.ErrNotFound
+	}
+	return nil
+}
+
 // record audits what a person did, by ids and closed values: never what they wrote.
 func (s *Store) record(ctx context.Context, tx pgx.Tx, event string, actor uuid.UUID, a approval, decision string) error {
 	metadata := map[string]any{"approval_id": a.id.String(), "stage_id": a.stage}

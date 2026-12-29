@@ -35,6 +35,12 @@ Migration **00084**, `inbox_snoozes`: one row per person and matter, with the da
 back before its time. Expired rows of a person are deleted the next time they postpone something. There is no audit event: it changes nothing
 for anybody else.
 
+## Approval questions (§2.5)
+
+`approval_question:<approval id>` appears in «Por hacer» of everybody who follows the vacancy when the approver asks something
+and nobody has replied. The author of the question does not see it. For whoever asked, `approval:<id>` goes to «Esperando».
+The item disappears when it is replied, answered or closed. While a question waits for a reply, the approval is not late.
+
 ## Tests
 
 `application/inbox_test.go` has the rules; `cmd/api/inbox_integration_test.go` has who sees what, through the real router and database.

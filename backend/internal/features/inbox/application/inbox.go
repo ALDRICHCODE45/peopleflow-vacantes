@@ -46,10 +46,11 @@ const (
 
 	// The yes or no of the team (column-questions-v1 §2.4): asked to whoever answers; and for who follows the vacancy, waiting
 	// for it, a no that left somebody where they were, and a yes that did not move them.
-	KindApproval        = "approval"
-	KindApprovalWaiting = "approval_waiting"
-	KindTeamDeclined    = "team_declined"
-	KindTeamApproved    = "team_approved"
+	KindApproval         = "approval"
+	KindApprovalWaiting  = "approval_waiting"
+	KindApprovalQuestion = "approval_question"
+	KindTeamDeclined     = "team_declined"
+	KindTeamApproved     = "team_approved"
 
 	TypeQuestion = "question"
 	TypeDecide   = "decide"
@@ -186,6 +187,16 @@ type Decision struct {
 	Comment           *string
 	// Settled is that the answer took effect and left them where they were, with nothing after it.
 	Settled bool
+	// Asked is what whoever answers asked, while nobody replies (E13); RepliedAt, when the last reply came.
+	Asked     *Doubt
+	RepliedAt *time.Time
+}
+
+// Doubt is a question of whoever answers, that waits for a reply.
+type Doubt struct {
+	By         uuid.UUID
+	Name, Body string
+	At         time.Time
 }
 
 // Proposal is moving somebody to the column that follows, because of what happened.
@@ -316,7 +327,7 @@ func typeOf(kind string) string {
 	switch kind {
 	case KindQuestion:
 		return TypeQuestion
-	case KindToMove, KindDeclined, KindProposed, KindArrived, KindApproval, KindTeamDeclined, KindTeamApproved:
+	case KindToMove, KindDeclined, KindProposed, KindArrived, KindApproval, KindApprovalQuestion, KindTeamDeclined, KindTeamApproved:
 		return TypeDecide
 	case KindUndelivered, KindOverdue:
 		return TypeDelivery
@@ -413,6 +424,7 @@ type Snooze struct{ FactAt, Until time.Time }
 type World struct {
 	Now      time.Time
 	Calendar businessdays.Calendar
+	UserID   uuid.UUID
 	Sent     []Sent
 	// Idle are the active candidates of open vacancies that no client has.
 	Idle []Person
@@ -507,15 +519,26 @@ func (w *World) Items() map[string][]Item {
 			matters[id].Proposal = &p.Proposal
 		}
 	}
+	paused := map[string]bool{}
 	for i := range w.Decisions {
 		d := &w.Decisions[i]
 		busy[d.Participation] = true
+		// Somebody of the team has to reply, and it is not who asks (E12).
+		if d.Status == "waiting" && d.Asked != nil && d.Mine && d.Asked.By != w.UserID {
+			id := KindApprovalQuestion + ":" + d.ID.String()
+			add(id, KindApprovalQuestion, d.Asked.At, d.Person, nil)
+			matters[id].Approval, matters[id].ContactName, matters[id].Text = &Approval{ID: d.ID}, &d.Asked.Name, &d.Asked.Body
+		}
 		kind, at, name := "", d.AskedAt, d.AskedBy
 		switch {
 		case d.Status == "waiting" && d.Answers:
 			kind = KindApproval
-		case !d.Mine:
-			continue
+			paused[kind+":"+d.ID.String()] = d.Asked != nil
+			if d.RepliedAt != nil {
+				at = *d.RepliedAt // Something new: it comes back, also if it was put off.
+			}
+		case !d.Mine, d.Status == "waiting" && d.Asked != nil:
+			continue // Nothing of whoever reads; or what they asked says it already.
 		case d.Status == "waiting":
 			kind, name = KindApprovalWaiting, d.Answerer
 		case !d.Settled:
@@ -601,7 +624,11 @@ func (w *World) Items() map[string][]Item {
 				item.Late = w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
 			}
 		default:
-			item.Late = item.Kind == KindOverdue || item.Kind == KindStalled || item.Kind == KindApproval && item.DueAt.Before(w.Now) || item.Kind != KindApproval && w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
+			if paused[id] {
+				view = ViewWaiting
+			} else {
+				item.Late = item.Kind == KindOverdue || item.Kind == KindStalled || item.Kind == KindApproval && item.DueAt.Before(w.Now) || item.Kind != KindApproval && w.Calendar.BetweenInstants(item.At, w.Now) >= lateAfter
+			}
 			// Something new about the same matter brings it back before its time (C8); one more stalled person does not.
 			if snooze, ok := w.Snoozes[id]; ok && snooze.Until.After(w.Now) && (item.Kind == KindStalled || !item.At.After(snooze.FactAt)) {
 				view, item.SnoozedUntil = ViewSnoozed, &snooze.Until

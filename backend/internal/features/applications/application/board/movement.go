@@ -167,6 +167,19 @@ type ItemApproval struct {
 	AnsweredBy *string `json:"answered_by_name"`
 	ReasonCode *string `json:"reason_code"`
 	Comment    *string `json:"comment"`
+	// Question is true while the approver asked something and nobody replied yet (§2.5).
+	Question bool `json:"question,omitempty"`
+	// Messages are the questions and replies (§2.5), only in the detail, where they are always a list.
+	Messages []ApprovalMessage `json:"messages,omitzero"`
+}
+
+// ApprovalMessage is one question or reply, as the detail shows it.
+type ApprovalMessage struct {
+	ID        uuid.UUID `json:"id"`
+	Side      string    `json:"side"`
+	Author    string    `json:"author_name"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ItemDeclined is who of the team said no, and why.

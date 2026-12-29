@@ -24,9 +24,13 @@ func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (t.participation_id) t.participation_id,t.id,t.status,t.note,t.asked_at,t.due_at,t.status='waiting' AND t.due_at<now(),t.outcome IS NOT NULL,t.reason_code,t.comment,by_whom.full_name,
- (SELECT u.full_name FROM vacancy_approvers a JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL JOIN company_members m ON m.user_id=a.user_id AND m.company_id=t.company_id AND m.role IN ('owner','recruiter') WHERE a.draft_id=t.process_id)
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (t.participation_id) t.participation_id,t.id,t.status,t.note,t.asked_at,t.due_at,
+ t.status='waiting' AND t.due_at<now() AND said.asks IS NOT TRUE,
+ t.outcome IS NOT NULL,t.reason_code,t.comment,by_whom.full_name,
+ (SELECT u.full_name FROM vacancy_approvers a JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL JOIN company_members m ON m.user_id=a.user_id AND m.company_id=t.company_id AND m.role IN ('owner','recruiter') WHERE a.draft_id=t.process_id),
+ t.status='waiting' AND said.asks IS TRUE
  FROM team_approvals t JOIN process_participations p ON p.id=t.participation_id AND p.stage_id=t.stage_id LEFT JOIN users by_whom ON by_whom.id=t.answered_by
+ LEFT JOIN LATERAL (SELECT m.side='approver' AS asks FROM team_approval_messages m WHERE m.approval_id=t.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) said ON true
  WHERE t.participation_id=ANY($1) AND t.status<>'closed' AND t.outcome IS DISTINCT FROM 'undone'
  AND t.asked_at>=COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.stage_id=p.stage_id AND h.event_kind IN ('intake','move','recovery')),p.created_at)
  ORDER BY t.participation_id,t.asked_at DESC,t.id DESC`, ids)
@@ -37,7 +41,7 @@ func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
 	for rows.Next() {
 		var participation uuid.UUID
 		out := &app.ItemApproval{}
-		if err := rows.Scan(&participation, &out.ID, &out.Status, &out.Note, &out.AskedAt, &out.DueAt, &out.Late, &out.Settled, &out.ReasonCode, &out.Comment, &out.AnsweredBy, &out.Answerer); err != nil {
+		if err := rows.Scan(&participation, &out.ID, &out.Status, &out.Note, &out.AskedAt, &out.DueAt, &out.Late, &out.Settled, &out.ReasonCode, &out.Comment, &out.AnsweredBy, &out.Answerer, &out.Question); err != nil {
 			return fmt.Errorf("read approvals of the board: %w", err)
 		}
 		out.AskedAt, out.DueAt = out.AskedAt.UTC(), out.DueAt.UTC()
@@ -91,6 +95,25 @@ func askingStages(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, p app.Pipel
 		}
 	}
 	return team, client, nil
+}
+
+// setApprovalMessages loads the messages of an approval for the detail view.
+func setApprovalMessages(ctx context.Context, tx pgx.Tx, a *app.ItemApproval) error {
+	rows, err := tx.Query(ctx, `SELECT m.id,m.side,u.full_name,m.body,m.created_at FROM team_approval_messages m JOIN users u ON u.id=m.author_id WHERE m.approval_id=$1 ORDER BY m.created_at,m.id`, a.ID)
+	if err != nil {
+		return fmt.Errorf("read approval messages: %w", err)
+	}
+	defer rows.Close()
+	a.Messages = []app.ApprovalMessage{}
+	for rows.Next() {
+		var msg app.ApprovalMessage
+		if err := rows.Scan(&msg.ID, &msg.Side, &msg.Author, &msg.Body, &msg.CreatedAt); err != nil {
+			return fmt.Errorf("read approval messages: %w", err)
+		}
+		msg.CreatedAt = msg.CreatedAt.UTC()
+		a.Messages = append(a.Messages, msg)
+	}
+	return rows.Err()
 }
 
 // Screening is what a locked participation answered when applying, with the question of each answer.

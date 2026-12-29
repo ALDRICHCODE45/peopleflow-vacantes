@@ -177,6 +177,7 @@ func purge(ctx context.Context, tx pgx.Tx, company uuid.UUID, fictitious []uuid.
 		table, sql string
 		users      bool
 	}{
+		{"team_approval_messages", `DELETE FROM team_approval_messages WHERE approval_id IN (SELECT id FROM team_approvals WHERE company_id=$1)`, false},
 		{"team_approvals", `DELETE FROM team_approvals WHERE company_id=$1`, false},
 		{"automation_arrivals", `DELETE FROM automation_arrivals WHERE company_id=$1`, false},
 		{"automation_runs", `DELETE FROM automation_runs WHERE company_id=$1`, false},
