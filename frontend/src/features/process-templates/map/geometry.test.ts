@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Definition } from "../definition";
 import { hanging } from "../edit";
 import { approval, direct } from "../testing";
-import { camera, columnAt, gapAt, looseSide, measure, spread, xOf, yOf, zones } from "./geometry";
+import { camera, columnAt, gapAt, hung, looseSide, measure, spread, xOf, yOf, zones } from "./geometry";
 
 /** The room of the map beside the menu: a big screen, a laptop, a small one, and the least it takes. */
 const ROOMS = [[1880, 900], [1140, 760], [980, 580], [901, 560]] as const;
@@ -15,20 +15,42 @@ describe("the map", () => {
     expect(xOf(g, last) + g.tile / 2).toBeLessThanOrEqual(width - 34 + 0.01);
     expect(g.pitch).toBeGreaterThan(g.tile);
     expect(g.above).toBeGreaterThan(110);
-    expect(g.below + 74).toBeLessThanOrEqual(height);
+    // What the pieces of below say is over the foot, and they do not touch the names of the columns.
+    expect(g.below + 48).toBeLessThanOrEqual(height - 96);
+    expect(g.below - 25).toBeGreaterThanOrEqual(g.base + g.tile / 2 + 38);
   }));
 
   it("puts what hangs from a column in its own room", () => each((definition, width, height) => {
-    const g = measure(width, height, definition.columns.length), places = spread(g, 0, 2);
-    expect(places[1] - places[0]).toBeGreaterThanOrEqual(50);
-    expect(places[1] - places[0]).toBeLessThanOrEqual(66);
-    expect(definition.columns.every(column => hanging(definition, column).above.length < 3)).toBe(true);
+    const g = measure(width, height, definition.columns.length);
+    for (const count of [1, 2, 3]) {
+      const places = spread(g, 0, count), { size } = hung(g, Array(count).fill("Checklist"));
+      expect(places.at(-1)! - places[0] + size).toBeLessThanOrEqual(g.pitch);
+      expect(size).toBeGreaterThanOrEqual(24);
+      for (let one = 1; one < count; one++) expect(places[one] - places[one - 1]).toBeGreaterThan(size);
+    }
+    expect(definition.columns.every(column => hanging(definition, column).above.length <= 3)).toBe(true);
   }));
+
+  it("says what each piece is when there is room for it, and otherwise only when it is looked at", () => {
+    const wide = measure(1700, 900, 6), close = measure(1010, 640, 8);
+    expect([hung(wide, ["Checklist", "3 días"]).words, hung(close, ["Entregado"]).words, hung(close, ["Checklist", "3 días"]).words, hung(close, ["Checklist", "3 días", "Entregado"]).words]).toEqual([true, true, true, false]);
+  });
+
+  it("gives the client's card the width of its words also over a single column, always inside and off what is for every vacancy", () => {
+    const [own] = approval.columns.filter(column => column.purpose === "client_approval");
+    for (const [width, height] of ROOMS) for (let index = 1; index < 5; index++) {
+      const columns = direct.columns.toSpliced(index, 0, own), g = measure(width, height, columns.length), [zone] = zones(g, columns), from = zone.middle - zone.card / 2, to = zone.middle + zone.card / 2;
+      expect(zone.card).toBeGreaterThanOrEqual(220);
+      expect(from).toBeGreaterThanOrEqual(0); expect(to).toBeLessThanOrEqual(width);
+      // The two dashed lines leave from below it.
+      expect(Math.abs(xOf(g, index) - zone.middle)).toBeLessThanOrEqual(zone.card / 2 - 30);
+      if (looseSide(g, { ...direct, columns }) === "left") expect(from).toBeGreaterThanOrEqual(340); else expect(to).toBeLessThanOrEqual(width - 34 - 190);
+    }
+  });
 
   it("joins the columns of the client in one zone, and separates them when they are apart", () => {
     const g = measure(1140, 760, 8), [zone, ...rest] = zones(g, approval.columns);
     expect([zone.from, zone.to, zone.approval, rest.length]).toEqual([4, 5, 4, 0]);
-    expect(zone.card).toBeLessThanOrEqual(zone.width - 24);
     const apart = approval.columns.toSpliced(5, 1).toSpliced(1, 0, approval.columns[5]);
     expect(zones(g, apart).map(one => [one.from, one.to, one.approval])).toEqual([[1, 1, null], [5, 5, 5]]);
     expect(zones(g, direct.columns)).toEqual([]);
