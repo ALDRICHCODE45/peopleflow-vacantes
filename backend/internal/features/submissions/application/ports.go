@@ -108,6 +108,8 @@ type Vacancy interface {
 	Lock(ctx context.Context, participation uuid.UUID) (*Candidate, error)
 	// Move is the ordinary board move: history, delivery, audit and notifications included.
 	Move(ctx context.Context, candidate *Candidate, stage string) error
+	// PutBack undoes a move: it may go over several columns, which Move refuses.
+	PutBack(ctx context.Context, candidate *Candidate, stage string) error
 }
 
 // Board opens the vacancy with the board's own authorization and locks, and commits when fn returns nil.
