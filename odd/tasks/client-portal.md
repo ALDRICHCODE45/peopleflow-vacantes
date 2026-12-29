@@ -1,7 +1,7 @@
 # Full client portal (delivery 6)
 
 The client sees their vacancies, how each one goes, what was agreed, the documents and how long it takes, without anybody writing a report.
-Status: PROPOSAL, waiting for the user. Nothing is built. Drawings in `design/client-portal/`; vision in `docs/product/vision-procesos-y-portal.md`.
+Status: APPROVED by the user on 2026-12-28 (L3). Nothing is built yet. Drawings in `design/client-portal/`; vision in `docs/product/vision-procesos-y-portal.md`.
 Pains it removes (user's words): «nadie nunca lo mando» (the daily report); «cuanto dijo el cliente al principio??», and everybody looking for it in emails.
 
 ## Specs (proposed)
@@ -16,7 +16,7 @@ Pains it removes (user's words): «nadie nunca lo mando» (the daily report); «
 - S8 — One email on Mondays, only if something changed. No email carries names of candidates. Confirming is done in the page, never by opening a link.
 - S9 — Everything is deduced from what the recruiter already does: only the agreements are written.
 
-## Questions for the user
+## Questions for the user (answered, L3: the recommendations stand)
 
 - Q1 — Is this what he imagines for the portal?
 - Q2 — «Cuánto ha tardado» also says how long the client took to answer. Off by default, so that each agency decides. Agree?
@@ -43,3 +43,4 @@ Pains it removes (user's words): «nadie nunca lo mando» (the daily report); «
 
 - L1 (user, 2026-12-28) «Ahora no puedo hermano me iré a dormir, que puedes hacer mientras duermo??». He was told that the proposal of this delivery would be drawn, and that nothing would be built.
 - L2 (parent) Drawings made: 01 to 07 in `design/client-portal/`. A lawyer still has to read the view without personal data (LFPDPPP art. 2, V) before production.
+- L3 (user, 2026-12-28) «1. me gusta.. [...] por ahora doy el visto bueno de todo, el portal, las automatizaciones, etc..». He did not answer Q2-Q4 one by one, so what was recommended to him stands: the times off by default, people without their data off by default, and the client may upload documents.
