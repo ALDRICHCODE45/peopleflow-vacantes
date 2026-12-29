@@ -13,8 +13,8 @@ export const NARROW = 900;
 export function measure(width: number, height: number, count: number): Geometry {
   const pitchOf = (tile: number) => Math.min(176, (width - LEFT - RIGHT - tile) / (count - 1)), free = height - DOCK;
   const small = height < 770 || pitchOf(84) < 136, tile = small ? 68 : 84, pitch = pitchOf(tile), off = small ? 124 : 158;
-  const base = Math.round(small ? Math.max(306, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
-  return { width, height, small, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off, below: Math.min(base + off + 4, height - DOCK - 48), card: small ? 76 : 128 };
+  const base = Math.round(small ? Math.max(318, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
+  return { width, height, small, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off - (small ? 10 : 0), below: Math.min(base + off + 4, height - DOCK - 48), card: small ? 76 : 128 };
 }
 
 export const xOf = (g: Geometry, index: number) => g.first + index * g.pitch;
@@ -31,21 +31,21 @@ export function hung(g: Geometry, texts: readonly string[]): { size: number; wor
   return { size: Math.round(Math.max(24, Math.min(50, room - 5))), words: texts.length < 2 || ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
 }
 
-/** On a low screen the second line of a name has only the room of the ways back: they go behind it. */
-export const tight = (g: Geometry) => g.below - g.base - g.tile / 2 < 82;
-/** One way back when the client says no. Its words go in the gap before the column that it leaves, where nothing hangs. */
+/** One way back, and how high its two columns are. Its words go in the gap before the column that it leaves. */
+export interface Way { from: number; to: number; tops: readonly [number, number]; /** A rule already speaks in the gap before the column that it leaves. */ taken?: boolean }
 export interface WayBack { path: string; tip: string; words: [number, number]; /** Whether «Dice que no» fits without covering the line. */ said: boolean }
 /**
- * The ways back go under the names and over what hangs, so that they cross nothing that is read. Two that share a stretch and end in
- * different columns go one under the other, the short one closer to the path.
+ * The ways back go over the path, in the row of what PeopleFlow does, because it is who takes them back: under its pieces and over the
+ * words of the rules. Two that share a stretch and end in different columns go one over the other, the short one closer to the path.
  */
-export function waysBack(g: Geometry, ways: readonly { from: number; to: number }[]): WayBack[] {
-  const half = g.tile / 2, low = Math.min(g.base + half + (g.small ? 56 : 66), g.below - 34), step = g.small ? 6 : 20;
-  const lanes = ways.map(way => ways.filter(other => other !== way && other.to !== way.to && other.to < way.from && way.to < other.from && other.from - other.to > way.from - way.to).length);
-  const deepest = Math.max(0, ...lanes);
-  return ways.map(({ from, to }, index) => {
-    const y = low + (deepest / 2 - lanes[index]) * step, top = low - deepest / 2 * step - 14, x1 = xOf(g, from) - 10, x2 = xOf(g, to) + 10;
-    return { path: `M${x1} ${top}V${y - 12}Q${x1} ${y} ${x1 - 12} ${y}H${x2 + 12}Q${x2} ${y} ${x2} ${y - 12}V${top + 2}`, tip: `M${x2 - 5} ${top + 6}l5 -6l5 6`, words: [xOf(g, from) - g.pitch / 2, y], said: x1 - x2 > 130 };
+export function waysBack(g: Geometry, ways: readonly Way[]): WayBack[] {
+  const middle = g.base - (g.small ? 99 : 118), step = g.small ? 6 : 14;
+  const lanes = ways.map(way => ways.filter(other => other !== way && other.to !== way.to && other.to < way.from && way.to < other.from && other.from - other.to < way.from - way.to).length);
+  const highest = Math.max(0, ...lanes);
+  return ways.map(({ from, to, tops: [leaves, arrives], taken }, index) => {
+    // It leaves at the left of the two lines of the client.
+    const y = middle + (highest / 2 - lanes[index]) * step, x1 = xOf(g, from) - 28, x2 = xOf(g, to) + 10, end = arrives - 9;
+    return { path: `M${x1} ${leaves - 6}V${y + 12}Q${x1} ${y} ${x1 - 12} ${y}H${x2 + 12}Q${x2} ${y} ${x2} ${y + 12}V${end - 2}`, tip: `M${x2 - 5} ${end - 6}l5 6l5 -6`, words: [xOf(g, from) - g.pitch * (taken && from - to > 1 ? 1.5 : 0.5) - 8, y], said: x1 - x2 > 130 };
   });
 }
 
