@@ -19,7 +19,7 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const answererOf = (item: Participation) => item.approval?.answerer_name ? givenName(item.approval.answerer_name) : "los dueños";
 
 /** What is asked about somebody, with the note of the recruiter; what was answered; or asking for it. Nothing where nobody is asked. */
-export function RequestBlock({ vacancyId, item, board, locked, onChanged, onReplied }: { vacancyId: string; item: Participation; board: Board; locked: boolean; onChanged: () => void; onReplied?: () => void }) {
+export function RequestBlock({ vacancyId, item, board, locked, titled = false, onChanged, onReplied }: { vacancyId: string; item: Participation; board: Board; locked: boolean; /** The page says already who asks. */ titled?: boolean; onChanged: () => void; onReplied?: () => void }) {
   const { approval } = item, asks = board.approval_stage_ids?.includes(item.stage_id) ?? false;
   const [writing, setWriting] = useState(false), [text, setText] = useState(approval?.note ?? ""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), id = useId();
   useEffect(() => { setWriting(false); setError(null); setText(approval?.note ?? ""); }, [approval?.id, approval?.note]);
@@ -59,7 +59,7 @@ export function RequestBlock({ vacancyId, item, board, locked, onChanged, onRepl
     : approval.status === "approved" ? approval.settled ? "Te toca moverlo." : "Pasa solo en unos segundos." : whyNot(approval.reason_code, approval.comment) || "No dijo el motivo.";
   return <section aria-label="Visto bueno" className="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4">
     <div className="flex gap-3"><Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0 text-primary-text", approval?.status === "approved" && "text-status-success", approval?.late && waiting && "text-status-review")} />
-      <div className="min-w-0"><p className="text-[15px] leading-snug font-semibold text-pretty break-words">{title}</p><p className="mt-0.5 text-sm leading-snug text-pretty break-words text-muted-foreground">{detail}</p></div></div>
+      <div className="min-w-0">{!(asked && titled) && <p className="text-[15px] leading-snug font-semibold text-pretty break-words">{title}</p>}<p className={cn("text-pretty break-words whitespace-pre-wrap", asked && titled ? "text-[15px] leading-relaxed" : "mt-0.5 text-sm leading-snug text-muted-foreground")}>{detail}</p></div></div>
     {question && messages!.length > 1 && <Messages messages={messages!} mySide="recruiter" />}
     {question && !locked && <MessageForm label="Tu respuesta" submitLabel="Responder" onSend={(body, message) => sendParticipationMessageAction(vacancyId, item.id, message, body)} onSent={() => { onChanged(); onReplied?.(); }} />}
     {asked && !question && messages !== undefined && <Button type="button" variant="outline" className="h-10 self-start bg-card max-sm:h-11" onClick={() => { setRead(null); setAttempt(count => count + 1); }}>Reintentar</Button>}

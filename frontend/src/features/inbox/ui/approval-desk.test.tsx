@@ -23,7 +23,8 @@ const reading = (over: Partial<Reading> = {}, candidate: object = {}) => ({ ok: 
 const said = (decision: "approved" | "rejected", over: object = {}): Partial<Reading> => ({ status: decision, can_undo: true, answer: { decision, reason_code: null, comment: null, by_name: "Olga Duarte", at: AT, acts_at: AT, outcome: null, ...over } });
 const failed = (code: string, data?: object) => ({ ok: false, code, reference: {}, data }), ok = { ok: true, data: null };
 const solved = vi.fn(), again = vi.fn(), replaced = vi.fn(), onNext = vi.fn();
-const press = async (name: string | RegExp) => { await userEvent.click(screen.getByRole("button", { name })); };
+/** The first one: asking is in the foot, and on a phone beside the note. */
+const press = async (name: string | RegExp) => { await userEvent.click(screen.getAllByRole("button", { name })[0]); };
 async function show(shown = item) { await act(async () => { render(<InboxDetail item={shown} busy={false} next={next} onBack={vi.fn()} onNext={onNext} onSolved={solved} onReplaced={replaced} onSnooze={vi.fn()} onBringBack={vi.fn()} onAgain={again} />); }); }
 
 beforeEach(() => { vi.stubGlobal("PointerEvent", MouseEvent); vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); Element.prototype.scrollIntoView = vi.fn(); load.mockResolvedValue(reading()); });
