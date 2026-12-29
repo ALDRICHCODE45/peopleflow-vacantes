@@ -82,10 +82,10 @@ export function Message({ label, hint, value, max, rows = 4, placeholder, onChan
 }
 
 /** One line that grows instead of hiding what it says. */
-export const Line = ({ label, placeholder, value, max, invalid, describedBy, onChange }: { label: string; placeholder?: string; value: string; max: number; invalid?: boolean; describedBy?: string; onChange: (value: string) => void }) =>
+export const Line = ({ boxed, label, placeholder, value, max, invalid, describedBy, onChange }: { /** It looks like a field, where it is one among others. */ boxed?: boolean; label: string; placeholder?: string; value: string; max: number; invalid?: boolean; describedBy?: string; onChange: (value: string) => void }) =>
   <Textarea rows={1} aria-label={label} placeholder={placeholder} value={value} maxLength={max} aria-invalid={invalid} aria-describedby={describedBy} onChange={event => onChange(event.target.value.replace(/\n/g, " "))}
     onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
-    className="field-sizing-content min-h-10 resize-none rounded-lg border-transparent bg-transparent px-2 py-2 text-base leading-snug font-medium shadow-none hover:bg-muted focus-visible:bg-transparent aria-invalid:border-status-danger lg:text-[15px]" />;
+    className={cn("field-sizing-content min-h-10 resize-none py-2 text-base leading-snug shadow-none aria-invalid:border-status-danger lg:text-[15px]", boxed ? "rounded-xl border-transparent bg-input/55 px-3" : "rounded-lg border-transparent bg-transparent px-2 font-medium hover:bg-muted focus-visible:bg-transparent")} />;
 
 type ListProps<T> = {
   items: T[]; idOf: (item: T, index: number) => string; nameOf: (item: T) => string;
@@ -97,12 +97,15 @@ type ListProps<T> = {
   wrongOf?: (item: T) => string | undefined;
   onChange: (items: T[]) => void; onRemove?: (item: T, index: number) => void;
   numbered?: boolean; limit: number; empty: string;
-  add: { label: string; max: number; make: (text: string) => T };
+  add: { label: string; max: number; make: (text: string) => T; /** What was just added, for a list that opens it. */ added?: (item: T) => void };
+  /** Each one is a card that says what matters, and only one is open to be changed. */
+  fold?: { noun: string; open: string | null; onOpen: (id: string | null) => void; titleOf: (item: T) => string; detailOf: (item: T) => string };
   children?: ReactNode;
 };
 
 /** A list that is written, ordered and shortened in its place. The focus stays in the row that moved, or goes to the one that took its place. */
-export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, onChange, onRemove, numbered, limit, empty, add, children }: ListProps<T>) {
+export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, onChange, onRemove, numbered, limit, empty, add, fold, children }: ListProps<T>) {
+  const list = useId();
   const root = useRef<HTMLDivElement>(null), next = useRef<{ row: number; does: "up" | "down" | "remove" } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   useEffect(() => {
@@ -115,26 +118,57 @@ export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, o
   const move = (index: number, by: 1 | -1) => { next.current = { row: index + by, does: by < 0 ? "up" : "down" }; onChange(items.toSpliced(index, 1).toSpliced(index + by, 0, items[index])); };
   const remove = (item: T, index: number) => { next.current = { row: index, does: "remove" }; setAsking(null); if (onRemove) onRemove(item, index); else onChange(items.toSpliced(index, 1)); };
   return <div ref={root} className="flex flex-col gap-3">
-    {items.length === 0 ? <Note>{empty}</Note> : <ul className="flex flex-col">{items.map((item, index) => {
+    {items.length === 0 ? <Note>{empty}</Note> : <ul className={cn("flex flex-col", fold && "gap-2")}>{items.map((item, index) => {
       const id = idOf(item, index), name = nameOf(item) || `${index + 1}`, change = (value: T) => onChange(items.with(index, value)), wrong = wrongOf?.(item), warning = warn?.(item);
+      if (fold) {
+        const on = fold.open === id, body = `${list}-${index}`;
+        return <li key={id} data-row={index} className={cn("rounded-2xl ring-1 ring-border ring-inset", on && "ring-brand-selected-edge", wrong && "ring-status-danger/60")}>
+          <button type="button" data-does="open" aria-expanded={on} aria-controls={body} onClick={() => fold.onOpen(on ? null : id)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:pf-focus-outline">
+            {on ? <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">{fold.noun} {index + 1}<span className="sr-only">: {name}</span></span>
+              : <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] leading-snug font-medium wrap-anywhere">{fold.titleOf(item)}</span><span className="mt-0.5 block text-sm leading-snug text-pretty text-muted-foreground">{fold.detailOf(item)}</span></span>}
+            <ChevronDown aria-hidden="true" className={cn("size-4.5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", on && "rotate-180")} />
+          </button>
+          {wrong && <div className="px-3.5 pb-3"><Wrong>{wrong}</Wrong></div>}
+          {on && <div id={body} className="flex flex-col gap-4.5 px-3.5 pb-2">
+            {row(item, index, change)}
+            {asking === id && warning ? <Asking name={name} warning={warning} onKeep={() => { next.current = { row: index, does: "remove" }; setAsking(null); }} onTake={() => remove(item, index)} />
+              : <div className="-mx-1.5 flex items-center gap-0.5 border-t border-border pt-1.5">
+                {items.length > 1 && <Order name={name} index={index} last={items.length - 1} onMove={by => move(index, by)} />}
+                <Button type="button" variant="ghost" data-does="remove" aria-label={`Quitar ${name}`} className="ml-auto h-10 rounded-xl px-3 text-status-danger hover:text-status-danger pointer-coarse:h-11" onClick={() => warning ? setAsking(id) : remove(item, index)}>Quitar</Button>
+              </div>}
+          </div>}
+        </li>;
+      }
       return <li key={id} data-row={index} className="flex flex-col gap-1 border-t border-border py-2.5 first:border-t-0 first:pt-0">
         <div className="flex items-start gap-1.5">{numbered && <span aria-hidden="true" className="mt-1.5 grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[13px] font-semibold tabular-nums">{index + 1}</span>}<div className="min-w-0 flex-1">{row(item, index, change)}</div></div>
         {wrong && <div className="px-2"><Wrong>{wrong}</Wrong></div>}
-        {asking === id && warning ? <div role="alertdialog" aria-label={`Quitar ${name}`} className="mx-2 flex flex-col gap-3 rounded-2xl bg-muted p-3.5">
-          <p className="text-sm text-pretty">{warning}</p>
-          <div className="flex gap-2"><Button type="button" variant="outline" autoFocus className="h-10 rounded-xl px-3.5" onClick={() => { next.current = { row: index, does: "remove" }; setAsking(null); }}>Cancelar</Button><Button type="button" variant="ghost" className="h-10 rounded-xl px-3.5 text-status-danger hover:text-status-danger" onClick={() => remove(item, index)}>Quitar</Button></div>
-        </div> : <div className="flex items-center gap-0.5 pl-2">
+        {asking === id && warning ? <Asking name={name} warning={warning} onKeep={() => { next.current = { row: index, does: "remove" }; setAsking(null); }} onTake={() => remove(item, index)} /> : <div className="flex items-center gap-0.5 pl-2">
           <div className="min-w-0 flex-1">{meta?.(item, index, change)}</div>
-          {items.length > 1 && <>
-            <Button type="button" variant="ghost" data-does="up" aria-label={`Subir ${name}`} disabled={index === 0} className={ICON_BUTTON} onClick={() => move(index, -1)}><ChevronUp aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" data-does="down" aria-label={`Bajar ${name}`} disabled={index === items.length - 1} className={ICON_BUTTON} onClick={() => move(index, 1)}><ChevronDown aria-hidden="true" /></Button></>}
+          {items.length > 1 && <Order name={name} index={index} last={items.length - 1} onMove={by => move(index, by)} />}
           <Button type="button" variant="ghost" data-does="remove" aria-label={`Quitar ${name}`} className={ICON_BUTTON} onClick={() => warning ? setAsking(id) : remove(item, index)}><X aria-hidden="true" /></Button>
         </div>}
       </li>;
     })}</ul>}
-    {items.length < limit ? <AddField label={add.label} max={add.max} onAdd={text => onChange([...items, add.make(text)])} /> : <Note>Ya tienes {limit}, que es lo más que cabe aquí.</Note>}
+    {items.length < limit ? <AddField label={add.label} max={add.max} onAdd={text => { const made = add.make(text); onChange([...items, made]); add.added?.(made); }} /> : <Note>Ya tienes {limit}, que es lo más que cabe aquí.</Note>}
     {children}
   </div>;
+}
+
+const Order = ({ name, index, last, onMove }: { name: string; index: number; last: number; onMove: (by: 1 | -1) => void }) => <>
+  <Button type="button" variant="ghost" data-does="up" aria-label={`Subir ${name}`} disabled={index === 0} className={ICON_BUTTON} onClick={() => onMove(-1)}><ChevronUp aria-hidden="true" /></Button>
+  <Button type="button" variant="ghost" data-does="down" aria-label={`Bajar ${name}`} disabled={index === last} className={ICON_BUTTON} onClick={() => onMove(1)}><ChevronDown aria-hidden="true" /></Button></>;
+
+const Asking = ({ name, warning, onKeep, onTake }: { name: string; warning: string; onKeep: () => void; onTake: () => void }) => <div role="alertdialog" aria-label={`Quitar ${name}`} className="mb-2 flex flex-col gap-3 rounded-2xl bg-muted p-3.5">
+  <p className="text-sm text-pretty">{warning}</p>
+  <div className="flex gap-2"><Button type="button" variant="outline" autoFocus className="h-10 rounded-xl px-3.5" onClick={onKeep}>Cancelar</Button><Button type="button" variant="ghost" className="h-10 rounded-xl px-3.5 text-status-danger hover:text-status-danger" onClick={onTake}>Quitar</Button></div>
+</div>;
+
+/** One of two, always one: both halves the same size. */
+export function Either<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [value: T, text: string])[]; value: T; onChange: (value: T) => void }) {
+  const id = useId();
+  return <div className="flex flex-col gap-2"><p id={id} className="text-sm font-medium">{label}</p>
+    <div role="group" aria-labelledby={id} className="grid grid-cols-2 rounded-xl bg-muted p-1">{options.map(([one, text]) => <button key={one} type="button" aria-pressed={value === one} onClick={() => { if (value !== one) onChange(one); }}
+      className="min-h-9 rounded-lg px-2.5 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:pf-focus-outline aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs pointer-coarse:min-h-10">{text}</button>)}</div></div>;
 }
 
 /** What is written here counts although «Agregar» was not pressed: on leaving the field, and on closing the panel. */

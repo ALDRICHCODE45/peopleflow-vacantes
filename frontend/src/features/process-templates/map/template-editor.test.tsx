@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { told } from "@/components/feedback/testing";
 import type { Definition, Template } from "../definition";
@@ -315,4 +316,16 @@ it("goes down on a phone, with everything to tap and saving under the thumb", as
 it("says who uses it", () => {
   show({ company_default: true, clients: [1, 2, 3].map(id => ({ id: `aaaaaaaa-0000-4000-8000-00000000000${id}`, name: `Cliente ${id}` })) });
   expect(screen.getByText("La usan toda la agencia, Cliente 1, Cliente 2 y 1 más")).toBeInTheDocument();
+});
+
+it("stays open with what is pressed in a menu drawn outside of the map, and closes with the map itself", async () => {
+  const outside = document.body.appendChild(document.createElement("div"));
+  render(<SizeOverrideContext.Provider value={SIZE}><TemplateEditor template={template(1, { definition: direct })} readOnly={false} onSave={vi.fn()} backHref="/"
+    renderPanel={() => <>Panel{createPortal(<div role="option" aria-selected={false}>Idioma</div>, outside)}</>} /></SizeOverrideContext.Provider>);
+  await userEvent.click(document.querySelector("[data-open='column:screening']")!);
+  await userEvent.click(screen.getByRole("option", { name: "Idioma" }));
+  expect(panel()).toHaveAttribute("data-open", "true");
+  await userEvent.click(panel().parentElement!);
+  expect(document.querySelector("aside")).toHaveAttribute("data-open", "false");
+  outside.remove();
 });

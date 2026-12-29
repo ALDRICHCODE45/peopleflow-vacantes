@@ -135,9 +135,22 @@ describe("the lists", () => {
     expect(field("Otro paso")).toHaveFocus();
   });
 
+  it("opens one at a time, and the one just written", async () => {
+    show({ ...direct, questions: [auto, { id: ID(8), type: "open", prompt: "¿Por qué tú?" }] }, { piece: "questions", column: "new" });
+    const act = user(), opened = () => screen.getAllByRole("button", { expanded: true }).map(one => one.textContent);
+    expect(screen.queryAllByRole("textbox", { name: "Pregunta" })).toEqual([]);
+    await act.click(button(/Por qué tú/));
+    await act.click(button(/Tienes auto/));
+    expect(opened()).toEqual(["Pregunta 1: ¿Tienes auto?"]);
+    await act.type(field("Otra pregunta"), "¿Cuándo empiezas?{Enter}");
+    expect(opened()).toEqual(["Pregunta 3: ¿Cuándo empiezas?"]);
+    expect(field("Otra pregunta")).toHaveFocus();
+  });
+
   it("asks before taking away a question that the checklist uses", async () => {
     const uses = { id: ID(4), kind: "screening_answer" as const, label: "Tiene auto", importance: "required" as const, params: { question_id: ID(1), accepted_option_ids: [ID(2)] } };
     const now = show({ ...direct, questions: [auto], checklist: [uses, manual(5, "Referencias")] }, { piece: "questions", column: "new" }), act = user();
+    // The only one is already open.
     await act.click(button("Quitar ¿Tienes auto?"));
     expect(now.definition.questions).toHaveLength(1);
     const asked = screen.getByRole("alertdialog");
@@ -148,24 +161,36 @@ describe("the lists", () => {
     expect([now.definition.questions, now.definition.checklist.map(one => one.label)]).toEqual([[], ["Referencias"]]);
   });
 
-  it("writes answers and marks the one that is looked for", async () => {
+  it("writes answers and marks those that are looked for, one or several", async () => {
     const now = show({ ...direct, questions: [{ id: ID(1), type: "open", prompt: "¿Rolas turnos?" }] }, { piece: "questions", column: "new" }), act = user();
-    await act.click(button("Opciones"));
+    await act.click(button("Con opciones"));
     expect(problemsOf("a", now.definition)).toMatchObject([{ column: "new", piece: "questions", text: "Escribe al menos dos respuestas." }]);
     await act.type(field("Respuesta 1"), "Sí");
     await act.type(field("Respuesta 2"), "No");
     await act.click(button("Otra respuesta"));
-    await act.click(button("Marcar la que buscas"));
-    await act.click(screen.getByRole("radio", { name: "Buscas Sí" }));
+    await act.type(field("Respuesta 3"), "A veces");
+    await act.click(screen.getByRole("checkbox", { name: "Buscas A veces" }));
+    await act.click(screen.getByRole("checkbox", { name: "Buscas Sí" }));
     const [question] = tidy(now.definition).questions;
-    expect(question).toMatchObject({ type: "single_choice_evaluated", options: [{ label: "Sí" }, { label: "No" }] });
+    if (question.type !== "single_choice_evaluated") throw new Error(question.type);
+    const [yes, , sometimes] = question.options;
+    expect([question.correct_option_id, question.other_correct_option_ids]).toEqual([yes.id, [sometimes.id]]);
+    await act.click(button(/^Pregunta 1/));
+    expect(button(/Rolas turnos/)).toHaveTextContent("Buscas «Sí» o «A veces»");
+    await act.click(button(/Rolas turnos/));
+    await act.click(button("Quitar la respuesta A veces"));
+    expect(now.definition.questions[0]).not.toHaveProperty("other_correct_option_ids");
+    await act.click(screen.getByRole("checkbox", { name: "Buscas Sí" }));
+    expect(now.definition.questions[0].type).toBe("single_choice_informative");
     definitionSchema.parse(tidy(now.definition));
     expect(problemsOf("a", now.definition)).toEqual([]);
   });
 
   it("changes a requirement where it is, and offers those that are checked alone", async () => {
     const now = show({ ...direct, checklist: [manual(1, "Referencias")] }, { piece: "checklist", column: "screening" }), act = user();
-    await act.click(button("Obligatorio. Cambiar"));
+    expect(button(/Referencias/)).toHaveTextContent("Obligatorio. Lo revisas tú");
+    await act.click(button(/Referencias/));
+    await act.click(button("Deseable"));
     await act.type(field("Requisito"), " laborales");
     expect(now.definition.checklist[0]).toMatchObject({ importance: "desirable", label: "Referencias laborales" });
     await act.click(button(/^Uno que se revisa solo/));
