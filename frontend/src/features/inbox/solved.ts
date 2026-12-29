@@ -25,6 +25,7 @@ export function isSolved(item: InboxItem, candidate: Candidate, board: Board, la
     case "proposed": return person.stage_id !== item.stage?.id || Date.parse(person.moved_at) > Date.parse(item.at);
     case "arrived": return person.stage_id !== item.stage?.id;
     // Answered, asked again or no longer there.
+    case "approval_question": return person.approval?.id !== item.approval?.id || !person.approval?.question;
     case "approval_waiting": return person.approval?.id !== item.approval?.id || person.approval?.status !== "waiting";
     case "team_declined": case "team_approved": return person.approval?.id !== item.approval?.id || Date.parse(person.moved_at) > Date.parse(item.at);
     default: return submission?.id !== candidate.submission_id || submission?.status !== "sent";

@@ -89,6 +89,7 @@ it("tells in «Hechos» how each interview went", () => {
 it.each([
   ["approval", { text: "Llevó un almacén con SAP" }, "¿Avanza Mariana?", "Rafa Ortega", "Te pide el visto bueno de Mariana", "«Llevó un almacén con SAP»"],
   ["approval", {}, "¿Avanza Mariana?", "Rafa Ortega", "Te pide el visto bueno de Mariana", "Tienes hasta el miércoles 6 de enero."],
+  ["approval", { text: "Llevó un almacén con SAP", approval: { id: "a", asked: true } }, "¿Avanza Mariana?", "Rafa Ortega", "No ha respondido sobre Mariana", "Preguntaste algo y todavía no te responden."],
   ["approval_waiting", {}, "Carlos no ha contestado por Mariana", "Carlos Ruiz", "No ha contestado por Mariana", "Tiene hasta el miércoles 6 de enero."],
   ["approval_waiting", { contact_name: null }, "Los dueños no han contestado por Mariana", "Los dueños", "No han contestado por Mariana", "Tienen hasta el miércoles 6 de enero."],
   ["approval_waiting", { late: true }, "Carlos no ha contestado por Mariana", "Carlos Ruiz", "No ha contestado por Mariana", "Ya se pasó de tiempo. También le aparece al dueño."],
@@ -99,6 +100,13 @@ it.each([
   const item = approvalItem(kind, over);
   expect(titleOf(item)).toBe(title);
   expect(rowOf(item)).toEqual({ who, subject, words });
+});
+
+it("says what a question from the approver asks for", () => {
+  const item = approvalItem("approval_question", { contact_name: "Olga Duarte", text: "¿Puede viajar a Saltillo?" });
+  expect(titleOf(item)).toBe("Olga pregunta por Mariana");
+  expect(detailOf(item)).toBe("«¿Puede viajar a Saltillo?»");
+  expect(rowOf(item)).toEqual({ who: "Olga Duarte", subject: "Pregunta por Mariana", words: "«¿Puede viajar a Saltillo?»" });
 });
 
 it("tells whoever answered what they said", () => {

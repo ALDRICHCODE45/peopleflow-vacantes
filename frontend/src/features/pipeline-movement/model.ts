@@ -64,6 +64,10 @@ const itemApprovalSchema = z.object({
   id: uuidSchema, status: z.enum(["waiting", "approved", "rejected"]), /** Null: the owners. */ answerer_name: z.string().nullable(), note: z.string().nullable(),
   asked_at: timestamp, due_at: timestamp, late: z.boolean(), /** The answer already took effect. */ settled: z.boolean(),
   answered_by_name: z.string().nullable(), reason_code: z.string().nullable(), comment: z.string().nullable(),
+  /** A question has no reply yet (§2.5). Only in the board; the detail has the full messages. */
+  question: z.boolean().optional(),
+  /** The conversation (§2.5). The board defaults to []; the detail has them. */
+  messages: z.array(z.object({ id: z.string().uuid(), side: z.enum(["approver", "recruiter"]), author_name: z.string(), body: z.string(), created_at: z.string().datetime({ offset: true }) })).optional(),
 });
 export const participationSchema = mutationParticipationSchema.extend({
   profile: boardProfileSchema,

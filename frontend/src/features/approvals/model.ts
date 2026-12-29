@@ -15,6 +15,10 @@ export type Answerer = z.infer<typeof answererSchema>;
 
 export const DECISIONS = ["approved", "rejected"] as const;
 export type Decision = (typeof DECISIONS)[number];
+
+export const messageSchema = z.object({ id: z.string().uuid(), side: z.enum(["approver", "recruiter"]), author_name: z.string(), body: z.string(), created_at: z.string().datetime({ offset: true }) });
+export type Message = z.infer<typeof messageSchema>;
+
 export const readingSchema = z.object({
   id: uuidSchema, status: z.enum(["waiting", ...DECISIONS]),
   vacancy: z.object({ id: uuidSchema, title: z.string(), client_name: z.string().nullable() }), stage_name: z.string(),
@@ -25,6 +29,7 @@ export const readingSchema = z.object({
   note: z.string().nullable(), asked_by_name: z.string().nullable(), asked_at: instant, due_at: instant, late: z.boolean(),
   answer: z.object({ decision: z.enum(DECISIONS), reason_code: z.string().nullable(), comment: z.string().nullable(), by_name: z.string(), at: instant, acts_at: instant, outcome: z.string().nullable() }).nullable(),
   can_undo: z.boolean(),
+  messages: z.array(messageSchema).default([]),
 });
 export type Reading = z.infer<typeof readingSchema>;
 export type Answer = { decision: Decision; reason_code?: string | null; comment?: string | null };

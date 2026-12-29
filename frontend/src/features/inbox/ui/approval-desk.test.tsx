@@ -6,8 +6,8 @@ import "@testing-library/jest-dom/vitest";
 import type { Reading } from "@/features/approvals/model";
 import { approvalItem } from "../testing";
 
-const { load, answer, undo } = vi.hoisted(() => ({ load: vi.fn(), answer: vi.fn(), undo: vi.fn() }));
-vi.mock("@/features/approvals/actions", () => ({ loadApprovalAction: load, answerApprovalAction: answer, undoApprovalAction: undo, askApprovalAction: vi.fn() }));
+const { load, answer, undo, sendMsg } = vi.hoisted(() => ({ load: vi.fn(), answer: vi.fn(), undo: vi.fn(), sendMsg: vi.fn() }));
+vi.mock("@/features/approvals/actions", () => ({ loadApprovalAction: load, answerApprovalAction: answer, undoApprovalAction: undo, askApprovalAction: vi.fn(), sendApprovalMessageAction: sendMsg }));
 vi.mock("@/features/pipeline-movement/actions", () => ({ loadBoardAction: vi.fn(() => { throw new Error("whoever answers does not open the vacancy"); }) }));
 vi.mock("@/features/languages/use-language-catalog", () => ({ useLanguageCatalog: () => ({ data: null }) }));
 vi.mock("@/components/feedback/notify", () => import("@/components/feedback/testing"));
@@ -17,14 +17,15 @@ const item = approvalItem(), next = approvalItem("approval", { id: "approval:777
 const none = { location: null, skills: [], years_of_experience: null, seniority: null, education: { highest_completed: null, in_progress: null }, languages: [] };
 const reading = (over: Partial<Reading> = {}, candidate: object = {}) => ({ ok: true, data: {
   id: item.approval!.id, status: "waiting", vacancy: { id: item.vacancy.id, title: item.vacancy.title, client_name: "Cerro Alto" }, stage_name: "Validación interna", note: "Llevó un almacén con SAP", asked_by_name: "Rafa Ortega",
-  asked_at: AT, due_at: AT, late: false, answer: null, can_undo: false,
+  asked_at: AT, due_at: AT, late: false, answer: null, can_undo: false, messages: [],
   candidate: { participation_id: item.candidates[0].participation_id, full_name: "Mariana Torres Vega", profile: none, cv_name: "cv.pdf", screening: [], screening_answers: [], criteria: [], marks: [], ...candidate }, ...over,
 } as unknown as Reading });
 const said = (decision: "approved" | "rejected", over: object = {}): Partial<Reading> => ({ status: decision, can_undo: true, answer: { decision, reason_code: null, comment: null, by_name: "Olga Duarte", at: AT, acts_at: AT, outcome: null, ...over } });
 const failed = (code: string, data?: object) => ({ ok: false, code, reference: {}, data }), ok = { ok: true, data: null };
-const solved = vi.fn(), replaced = vi.fn(), onNext = vi.fn();
-const press = async (name: string | RegExp) => { await userEvent.click(screen.getByRole("button", { name })); };
-async function show(shown = item) { await act(async () => { render(<InboxDetail item={shown} busy={false} next={next} onBack={vi.fn()} onNext={onNext} onSolved={solved} onReplaced={replaced} onSnooze={vi.fn()} onBringBack={vi.fn()} onAgain={vi.fn()} />); }); }
+const solved = vi.fn(), again = vi.fn(), replaced = vi.fn(), onNext = vi.fn();
+/** The first one: asking is in the foot, and on a phone beside the note. */
+const press = async (name: string | RegExp) => { await userEvent.click(screen.getAllByRole("button", { name })[0]); };
+async function show(shown = item) { await act(async () => { render(<InboxDetail item={shown} busy={false} next={next} onBack={vi.fn()} onNext={onNext} onSolved={solved} onReplaced={replaced} onSnooze={vi.fn()} onBringBack={vi.fn()} onAgain={again} />); }); }
 
 beforeEach(() => { vi.stubGlobal("PointerEvent", MouseEvent); vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); Element.prototype.scrollIntoView = vi.fn(); load.mockResolvedValue(reading()); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks(); });
@@ -105,13 +106,53 @@ it("says that it was undone when nobody is asked any more", async () => {
   expect(replaced).not.toHaveBeenCalled();
 });
 
-it("tells when they left the column, and lets try again when it could not be read", async () => {
-  load.mockResolvedValue(failed("approval_closed"));
+const wrote = (side: "approver" | "recruiter", body: string) => ({ id: body, side, author_name: side === "approver" ? "Olga Duarte" : "Rafa Ortega", body, created_at: AT });
+
+it("goes from asking to saying no and back without losing what was written", async () => {
   await show();
-  expect(screen.getByText("Mariana ya no espera tu respuesta")).toBeVisible();
-  cleanup();
-  load.mockResolvedValueOnce(failed("uncertain")).mockResolvedValue(reading());
+  await press("Preguntarle algo a Rafa");
+  await userEvent.type(screen.getByLabelText("¿Qué quieres saber de Mariana?"), "¿Viaja?");
+  await press("No avanza");
+  expect(screen.queryByLabelText("¿Qué quieres saber de Mariana?")).toBeNull();
+  await userEvent.type(screen.getByLabelText("Algo más (opcional)"), "Vive lejos");
+  await press("Cancelar");
+  await press("Preguntarle algo a Rafa");
+  expect(screen.getByLabelText("¿Qué quieres saber de Mariana?")).toHaveValue("¿Viaja?");
+  await press("No avanza");
+  expect(screen.getByLabelText("Algo más (opcional)")).toHaveValue("Vive lejos");
+});
+
+it("asks, waits for the reply, and decides nothing", async () => {
+  load.mockResolvedValueOnce(reading()).mockResolvedValue(reading({ messages: [wrote("approver", "¿Viaja?")] }));
+  sendMsg.mockResolvedValue(ok);
   await show();
-  await press("Reintentar");
-  expect(await screen.findByText("Llevó un almacén con SAP")).toBeVisible();
+  await press("Preguntarle algo a Rafa");
+  await userEvent.type(screen.getByLabelText("¿Qué quieres saber de Mariana?"), "¿Viaja?");
+  await press("Enviar pregunta");
+  expect(sendMsg).toHaveBeenCalledWith(item.approval!.id, expect.any(String), "¿Viaja?");
+  expect(await screen.findByText("¿Viaja?")).toBeVisible();
+  expect(screen.getByText("Esperas la respuesta de Rafa. Si ya no la necesitas, puedes decidir.")).toBeVisible();
+  expect(screen.queryByLabelText("¿Qué quieres saber de Mariana?")).toBeNull();
+  expect(solved).not.toHaveBeenCalled();
+  // The list has it somewhere else now.
+  expect(again).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Sí, avanza" })).toBeEnabled();
+});
+
+it.each([["once they reply", {}], ["once it is answered", said("approved")]])("still reads the conversation, and no longer waits, %s", async (_, over) => {
+  load.mockResolvedValue(reading({ messages: [wrote("approver", "¿Viaja?"), wrote("recruiter", "Claro que sí")], ...over }));
+  await show();
+  expect(screen.getByText("Claro que sí")).toBeVisible();
+  expect(screen.queryByText(/Esperas la respuesta/)).toBeNull();
+});
+
+it("keeps at hand the question that arrived too late", async () => {
+  sendMsg.mockResolvedValue(failed("approval_closed"));
+  await show();
+  await press("Preguntarle algo a Rafa");
+  await userEvent.type(screen.getByLabelText("¿Qué quieres saber de Mariana?"), "¿Viaja?");
+  await press("Enviar pregunta");
+  expect(await screen.findByText("Lo que ibas a preguntar")).toBeVisible();
+  expect(screen.getByText("¿Viaja?")).toBeVisible();
+  expect(screen.getByText("Ya cambió de columna. No hace falta que contestes.")).toBeVisible();
 });

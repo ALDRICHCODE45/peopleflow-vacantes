@@ -10,7 +10,7 @@ export const inboxItem = (over: Partial<InboxItem> = {}): InboxItem => ({
   sent_at: "2027-01-04T15:00:00Z", due_at: null, reminders_sent: 0, snoozed_until: null, done: null, interview: null, proposal: null, approval: null, ...over,
 });
 /** Rafa sends Mariana to whoever is in charge. */
-export const approvalItem = (kind: "approval" | "approval_waiting" | "team_declined" | "team_approved" = "approval", over: Partial<InboxItem> = {}): InboxItem => inboxItem({
+export const approvalItem = (kind: "approval" | "approval_waiting" | "approval_question" | "team_declined" | "team_approved" = "approval", over: Partial<InboxItem> = {}): InboxItem => inboxItem({
   id: `${kind}:${uuid(2)}`, kind, contacts: [], contact_name: kind === "approval" ? "Rafa Ortega" : "Carlos Ruiz", text: null, reason_code: null, due_at: "2027-01-06T16:39:00Z", stage: { id: uuid(7), name: "Validación interna" },
   candidates: [{ ...candidate(1, "Mariana Torres Vega"), submission_id: null }], approval: { id: uuid(2) }, ...over,
 });

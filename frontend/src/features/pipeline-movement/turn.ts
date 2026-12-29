@@ -39,7 +39,8 @@ export function turnOf(item: Participation, board: Board, submission: Submission
     return { kind: "send", text: "Falta enviarlo al cliente", detail: "Todavía no lo ve", action: "Enviar" };
   // Whoever is in charge has it; once they answer and nobody moved them, it is the recruiter's again.
   if (item.approval) {
-    const { status, settled, answered_by_name, reason_code, comment } = item.approval, who = givenName(answered_by_name ?? "El encargado");
+    const { status, settled, answerer_name, answered_by_name, reason_code, comment, question } = item.approval, who = givenName(answered_by_name ?? "El encargado");
+    if (question) return { kind: "answer", text: answerer_name ? `${givenName(answerer_name)} te preguntó algo` : "Te preguntaron algo", detail: "Espera tu respuesta", action: "Responder" };
     if (status === "waiting" || !settled) return null;
     return status === "approved" ? { kind: "move", text: "Te toca moverlo", detail: `${who} dio el visto bueno`, action: "Mover" } : { kind: "declined", text: `${who} dice que no avanza`, detail: whyNot(reason_code, comment) || "Decide qué sigue", action: "Revisar" };
   }
