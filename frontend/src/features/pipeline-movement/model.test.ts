@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { boardSchema, errorEnvelopeSchema, moveSchema, processFinishedSchema } from "./model";
+import { boardSchema, errorEnvelopeSchema, historySchema, moveSchema, processFinishedSchema } from "./model";
 import { movementFailure } from "./failure";
 import { board, id, lifecycle, moved } from "./test-fixtures";
 
@@ -60,5 +60,20 @@ describe("movement error decoder", () => {
   it("maps a 400 validation_error with fields[] to validation_error, not unrecognized", () => {
     const envelope = errorEnvelopeSchema.parse({ error: "x", code: "validation_error", fields: [{ field: "reason", code: "required" }] });
     expect(movementFailure({ ok: false, error: { kind: "status", status: 400, retryable: false }, envelope }, true)).toEqual({ ok: false, reason: "validation_error", reference: { status: 400, code: "validation_error" } });
+  });
+});
+
+describe("what the team and the client are asked, before the API says it", () => {
+  const AT = "2026-12-29T10:00:00Z", approval = { id: id(50), status: "waiting" as const, answerer_name: null, note: null, asked_at: AT, due_at: AT, late: false, settled: false, answered_by_name: null, reason_code: null, comment: null };
+  it("reads the board with the new keys, and as it was without them", () => {
+    expect(boardSchema.parse(board)).toEqual(board);
+    const [first, ...others] = board.participations;
+    const asked = { ...board, approval_stage_ids: [first.stage_id], client_stage_ids: [first.stage_id], participations: [{ ...first, approval, team_declined: { approval_id: id(50), by_name: "Olga", reason_code: null, comment: null } }, ...others] };
+    expect(boardSchema.parse(asked)).toEqual(asked);
+  });
+  it("reads whose answer moved somebody, and never loses the history for one that it does not know", () => {
+    const entry = { kind: "move", from_stage_id: id(1), to_stage_id: id(2), hire: false, departure: false, actor: { kind: "system", id: null, full_name: "Sistema" }, at: AT };
+    const answer = { decision: "rejected", by_name: "Olga", reason_code: "other", comment: null };
+    expect(historySchema.parse({ items: [{ ...entry, team_answer: answer }, { ...entry, team_answer: { decision: "later" } }, entry] }).items.map(item => "team_answer" in item ? item.team_answer : undefined)).toEqual([answer, null, undefined]);
   });
 });
