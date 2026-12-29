@@ -11,7 +11,7 @@ Each column answers what it needs of four questions: what happens here, what is 
 | N3 | It happens when the answer takes effect, ten minutes after it was given, as the yes: until then the client may change it. |
 | N4 | It applies only to somebody who is still in the column where they waited for that answer. Whoever was moved meanwhile stays where they are. |
 | N5 | What counts is what the vacancy says at that moment, not what it said at the send. |
-| N6 | It can be undone while they are still there and nothing else happened, as an advance. The answer of the client stays, and so does a delivery that it had completed. |
+| N6 | It can be undone while they are still there and nothing else happened, as an advance, however many columns they had gone back. The answer of the client stays, and so does a delivery that it had completed. |
 | N7 | «Ya lo vio el cliente» is a fact and is not stored: somebody whose last send to the client of the vacancy was answered, and who is now in a column before the one where they waited. It is always shown, and it cannot be turned off. |
 
 ### In a template and in a vacancy

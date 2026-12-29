@@ -110,11 +110,20 @@ func (m *Mutation) Lock(ctx context.Context, participation uuid.UUID) (app.Item,
 
 // Move applies the ordinary stage move to a locked item. It cannot leave Placement, which needs a reason.
 func (m *Mutation) Move(ctx context.Context, item *app.Item, stage string) error {
+	return m.move(ctx, item, app.Move{ToStageID: stage})
+}
+
+// PutBack undoes a move of the system: unlike Move it may go over the columns they had gone back.
+func (m *Mutation) PutBack(ctx context.Context, item *app.Item, stage string) error {
+	return m.move(ctx, item, app.Move{ToStageID: stage, PutsBack: true})
+}
+
+func (m *Mutation) move(ctx context.Context, item *app.Item, to app.Move) error {
 	version, err := strconv.ParseInt(item.Version, 10, 64)
 	if err != nil {
 		return err
 	}
-	_, err = m.store.move(ctx, m.tx, m.pipeline, m.company, m.actor, m.process, item, version, app.Move{ToStageID: stage})
+	_, err = m.store.move(ctx, m.tx, m.pipeline, m.company, m.actor, m.process, item, version, to)
 	return err
 }
 

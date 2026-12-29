@@ -139,11 +139,19 @@ func (v *submissionsVacancy) Lock(ctx context.Context, participation uuid.UUID) 
 }
 
 func (v *submissionsVacancy) Move(ctx context.Context, candidate *submissions.Candidate, stage string) error {
+	return v.carry(ctx, candidate, stage, v.mutation.Move)
+}
+
+func (v *submissionsVacancy) PutBack(ctx context.Context, candidate *submissions.Candidate, stage string) error {
+	return v.carry(ctx, candidate, stage, v.mutation.PutBack)
+}
+
+func (v *submissionsVacancy) carry(ctx context.Context, candidate *submissions.Candidate, stage string, move func(context.Context, *boardapp.Item, string) error) error {
 	item := v.items[candidate.ID]
 	if item == nil {
 		return errors.New("candidate was not locked")
 	}
-	if err := v.mutation.Move(ctx, item, stage); err != nil {
+	if err := move(ctx, item, stage); err != nil {
 		return err
 	}
 	candidate.StageID = item.StageID

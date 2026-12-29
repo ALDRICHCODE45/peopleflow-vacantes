@@ -288,7 +288,7 @@ func (s *Store) takeBack(ctx context.Context, v app.Vacancy, participation uuid.
 	if candidate.Discarded || candidate.StageID != *outcome.ToStageID || last != *outcome.HistoryID || !listed {
 		return app.ErrUndoNotPossible
 	}
-	if err := v.Move(ctx, candidate, *outcome.FromStageID); err != nil {
+	if err := v.PutBack(ctx, candidate, *outcome.FromStageID); err != nil {
 		return fmt.Errorf("undo advance: %w", err)
 	}
 	return nil

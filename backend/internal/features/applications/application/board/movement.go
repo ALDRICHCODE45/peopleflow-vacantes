@@ -208,6 +208,8 @@ type Board struct {
 type Move struct {
 	ToStageID           string
 	PlacementExitReason string
+	// PutsBack is an undo: they return to the column they were taken from, however far it is. No request can say it.
+	PutsBack bool
 }
 type Moved struct {
 	Delivery Delivery `json:"delivery"`
@@ -353,7 +355,7 @@ func ValidateMove(stages []Stage, from string, m Move) (hire, departure bool, er
 	if current < 0 || target < 0 || current == target {
 		return false, false, ErrValidation
 	}
-	if target > current+1 {
+	if target > current+1 && !m.PutsBack {
 		return false, false, ErrStageSkip
 	}
 	if err := ValidatePlacementExit(stages[current].Kind == "placement", m.PlacementExitReason); err != nil {
