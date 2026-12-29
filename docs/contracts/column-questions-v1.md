@@ -103,11 +103,35 @@ Anybody else gets 404. Contact data and expected salary are not in it.
 - **Inbox of who follows the vacancy**: `approval_waiting:<id>` in «Esperando», with who has to answer in `contact_name` (null: the owners); `team_declined:<id>` and `team_approved:<id>` in «Por decidir», when a no left them there or a yes only proposed it, until somebody does something. In «Hecho», `advanced` or `returned`. Whoever follows it and also answers has only `approval`.
 - Those items have `approval: { id }`. While it is asked, or its answer waits for a decision, nobody is `stalled`.
 - **Board and detail**: `approval: { id, status, answerer_name, note, asked_at, due_at, late, settled, answered_by_name, reason_code, comment }` of their stay of now; `settled` once the answer took effect. The board says in `approval_stage_ids` which columns ask, and in `client_stage_ids` where people wait for the client; each absent when there is none. Absent when there is none, and in the answer to a write.
+- **Whoever came back because of a no**: `team_declined: { approval_id, by_name, reason_code, comment }` in the board and the detail, until they are moved or discarded.
 - **History**: a move by an answer has `team_answer: { decision, by_name, reason_code, comment }`, also after it was undone. Absent in any other.
 
 ### 2.5 Questions and emails
 
-Whoever answers may ask the recruiter something before deciding, and the recruiter replies; the request keeps waiting. An email when it is asked (all those of two minutes together) and the reminder of E8, both with a link and without data of the candidate.
+Whoever answers may ask something before deciding, and the request keeps waiting.
+
+| | |
+| --- | --- |
+| E11 | Only while it waits, and only whoever may answer it (the chosen one or an owner). A question decides nothing and moves nobody. |
+| E12 | It is replied by whoever follows the vacancy (its team, or an owner). Any of them: the first reply is enough, and more can be written by both sides until it is answered. |
+| E13 | Time spent waiting for a reply is not theirs: while the last message is a question, the request is not `late`, and the reply gives them the days again from that moment. |
+| E14 | The messages stay with the request after it is answered or closed, to be read, and go away with the participation. An undo that asks again (§2.3) starts without them, with its note. |
+
+```text
+team_approval_messages  id, approval_id, author_id, side (approver | recruiter), body (1 to 1000), created_at
+```
+
+- `POST /approvals/{id}/messages` `{ "id", "body" }` by whoever answers, and `POST /job-drafts/{id}/participations/{pid}/approval/messages` `{ "id", "body" }` by whoever follows it. The `id` comes from the page, so the same one twice is written once. 201; 409 `approval_already_answered` or `approval_closed`; anybody else, 404.
+- `GET /approvals/{id}` and the `approval` of the detail (never the board) have `messages: [ { id, side, author_name, body, created_at } ]`. The board says only `question: true` while a question has no reply.
+- **Inbox**: `approval_question:<approval id>` in «Por hacer» of who follows the vacancy, with the question in `text`, until it is replied. For whoever asked, the same `approval:<id>` goes to «Esperando» meanwhile, and comes back when they reply.
+- Audit `TeamApprovalQuestionSent`, by ids: never the text.
+
+**Emails.** Both go to whoever has to answer (the chosen one, or the owners when there is none), with the vacancy, how many and a link, and without anything of the candidate. They can be turned off, as any operational notice; the bell says the same.
+
+| | |
+| --- | --- |
+| `approval_asked` | when it is asked or replied. Those of the same vacancy within ten minutes are one email, as the applications |
+| `approval_late` | once, when `due_at` is over (E8), to them and in the bell of the owners |
 
 ### 2.6 The recruiters of the vacancy know
 
