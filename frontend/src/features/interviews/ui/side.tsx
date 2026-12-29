@@ -78,11 +78,11 @@ export function whyWaiting(waiting: Waiting): { text: string; good: boolean } {
 /** Who waits for a time. Pressing one opens the form already on them. */
 export function WaitingList({ waiting, picked, onPick }: { waiting: readonly Waiting[]; picked: string | null; onPick: (waiting: Waiting) => void }) {
   if (waiting.length === 0) return <p className="px-1 text-sm text-pretty text-muted-foreground">Nadie espera horario. Cuando un cliente apruebe a alguien, aparece aquí.</p>;
-  return <ul className="grid gap-2">{waiting.map(entry => {
+  return <ul className="grid grid-cols-1 gap-2">{waiting.map(entry => {
     const { text, good } = whyWaiting(entry), id = entry.candidate.participation_id;
     return <li key={id}><button type="button" aria-pressed={picked === id} onClick={() => onPick(entry)} className={cn("grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl bg-card p-3 text-left ring-1 ring-border outline-none hover:ring-primary/40 focus-visible:pf-focus-outline motion-safe:transition-shadow", picked === id && "bg-brand-selected ring-2 ring-primary")}>
       <Avatar aria-hidden="true" className="size-9"><AvatarFallback className={cn("text-xs", accentAvatar)}>{initials(entry.candidate.full_name)}</AvatarFallback></Avatar>
-      <span className="min-w-0"><span className="block truncate text-[15px] leading-snug font-semibold">{entry.candidate.full_name}</span><span className="block truncate text-[13px] text-muted-foreground">{entry.vacancy.title}</span></span>
+      <span className="min-w-0"><span className="block truncate text-[15px] leading-snug font-semibold">{entry.candidate.full_name}</span><span className="line-clamp-2 text-[13px] leading-snug wrap-anywhere text-muted-foreground">{entry.vacancy.title}</span></span>
       <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
       <span className={cn("col-span-3 mt-2 flex items-start gap-1.5 text-[13.5px] leading-snug font-medium", good ? "text-status-success" : "text-status-review")}>{good && <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" strokeWidth={2.6} />}<span className="min-w-0 text-pretty">{text}</span></span>
     </button></li>;

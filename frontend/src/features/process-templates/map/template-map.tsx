@@ -7,7 +7,7 @@ import { fits, goesBetween, goesOnLine, hanging, indexOf, loose, ownLeft, withCl
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { Selection } from "../selection";
 import { days, duration, MODE_NAMES, type Step } from "../walk";
-import { camera, CARD_TOP, curve, hung, looseSide, measure, spread, tight, waysBack, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
+import { camera, CARD_TOP, curve, hung, looseSide, measure, spread, waysBack, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
 import css from "./map.module.css";
 import { messageOf, pieceText } from "./words";
 
@@ -38,7 +38,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
   /** While a column looks for its place, the line is only a place. */
   const ruleAt = (index: number) => tool && goesBetween(tool) ? null : ruleOf(definition, columns[index - 1]);
   /** With a column in the hand the ways back wait: they are drawn from where it is left. */
-  const returning = drag && "column" in drag ? [] : columns.flatMap((column, from) => { const goal = backOf(definition, column); return goal ? [{ column, goal, from, to: indexOf(definition, goal.key) }] : []; });
+  const returning = drag && "column" in drag ? [] : columns.flatMap((column, from) => { const goal = backOf(definition, column); return goal ? [{ column, goal, from, to: indexOf(definition, goal.key), tops: [yOf(g, column) - half, yOf(g, goal) - half] as const, taken: from > 0 && ruleOf(definition, columns[from - 1]) !== null }] : []; });
   const lanes = waysBack(g, returning), backs = returning.map((way, index) => ({ ...way, ...lanes[index] }));
   const lineOn = (index: number) => step ? now === index : selection?.piece === "advance" && selection.column === columns[index - 1].key;
   const aimedAt = (index: number) => placing ? goesBetween(placing) || placing === "advance" && fits(definition, placing, columns[index - 1]) : drag !== null && "gap" in drag && drag.gap === index && (drag.tool !== "advance" || fits(definition, drag.tool, columns[index - 1]));
@@ -92,7 +92,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
             <Icon aria-hidden="true" strokeWidth={1.6} className={g.small ? "size-6.75" : "size-8"} />
             {wrong.has(column.key) && <span aria-hidden="true" className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-status-danger text-sm font-bold text-background">!</span>}
           </button>
-          <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 line-clamp-2 text-center leading-tight font-semibold text-balance hyphens-auto wrap-anywhere", g.small ? "min-h-8 text-[13px]" : "min-h-9 text-sm", dim && "opacity-35")} style={at(cx, cy + half + (g.small ? 24 : 28), { width: g.pitch - 12 })}>{backs.length > 0 && tight(g) && !withClient(column) ? <span className="bg-background box-decoration-clone">{column.name || "Sin nombre"}</span> : column.name || "Sin nombre"}</span>
+          <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 line-clamp-2 text-center leading-tight font-semibold text-balance hyphens-auto wrap-anywhere", g.small ? "min-h-8 text-[13px]" : "min-h-9 text-sm", dim && "opacity-35")} style={at(cx, cy + half + (g.small ? 24 : 28), { width: g.pitch - 12 })}>{column.name || "Sin nombre"}</span>
           {[...above, ...below].map(piece => {
             const up = above.includes(piece), row = up ? above : below, PieceIcon = PIECE_ICONS[piece], say = (one: Piece) => pieceText(definition, column, one, row.length > 1), text = say(piece), { size: side, words, close } = hung(g, row.map(say));
             return <button key={piece} type="button" data-open={`${piece}:${column.key}`} aria-label={`${text} en ${column.name}`} onClick={() => onOpen({ piece, column: column.key })}

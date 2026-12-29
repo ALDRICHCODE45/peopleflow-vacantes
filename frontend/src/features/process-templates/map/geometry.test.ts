@@ -62,21 +62,25 @@ describe("the map", () => {
     expect([looseSide(g, direct), looseSide(g, at(1)), looseSide(g, at(4))]).toEqual(["right", "right", "left"]);
   });
 
-  it("draws the ways back between the names and what hangs, each with its words in its own gap", () => {
+  it("draws the ways back over the path, between the words of its rules and what PeopleFlow does", () => {
     for (const [width, height] of ROOMS) {
-      const g = measure(width, height, 7), [long, short] = waysBack(g, [{ from: 3, to: 0 }, { from: 4, to: 2 }]);
-      // Under the line of a name, and over the pieces.
-      for (const { words: [, y] } of [long, short]) { expect(y).toBeGreaterThanOrEqual(g.base + g.tile / 2 + 26); expect(y).toBeLessThan(g.below - 25); }
-      expect(long.words[1]).toBeGreaterThan(short.words[1]);
-      // Nor do the points of the arrows touch a name of one line.
-      for (const { tip } of [long, short]) expect(Number(tip.split(/[ l]/)[1]) - 6).toBeGreaterThanOrEqual(g.base + g.tile / 2 + 24);
-      expect([long.words[0], short.words[0]]).toEqual([(xOf(g, 2) + xOf(g, 3)) / 2, (xOf(g, 3) + xOf(g, 4)) / 2]);
+      const g = measure(width, height, 7), half = g.tile / 2, top = g.base - half, way = (from: number, to: number) => ({ from, to, tops: [top - 26, top] as const });
+      const [long, short] = waysBack(g, [way(3, 0), way(4, 2)]);
+      // Under the pieces of above, and over the tile that they leave.
+      for (const { words: [, y] } of [long, short]) { expect(y).toBeGreaterThan(g.above + 25); expect(y).toBeLessThan(top - 26 - 20); }
+      expect(long.words[1]).toBeLessThan(short.words[1]);
+      expect(long.words[0]).toBeGreaterThan(xOf(g, 2)); expect(long.words[0]).toBeLessThan(xOf(g, 3));
+      // Where a rule already speaks, its words go one gap before.
+      expect(waysBack(g, [{ ...way(3, 0), taken: true }])[0].words[0]).toBeLessThan(xOf(g, 2));
+      expect(waysBack(g, [{ ...way(3, 2), taken: true }])[0].words[0]).toBeGreaterThan(xOf(g, 2));
+      // The point of the arrow stops before the column where they go back to.
+      expect(Number(long.path.split("V").at(-1))).toBeLessThan(top - 6);
       // Two that end in the same place are one line.
-      const [one, other] = waysBack(g, [{ from: 3, to: 1 }, { from: 4, to: 1 }]);
+      const [one, other] = waysBack(g, [way(3, 1), way(4, 1)]);
       expect(one.words[1]).toBe(other.words[1]);
     }
-    const close = measure(980, 580, 8);
-    expect(waysBack(close, [{ from: 3, to: 2 }, { from: 3, to: 0 }]).map(({ said }) => said)).toEqual([false, true]);
+    const close = measure(980, 580, 8), tops = [200, 226] as const;
+    expect(waysBack(close, [{ from: 3, to: 2, tops }, { from: 3, to: 0, tops }]).map(({ said }) => said)).toEqual([false, true]);
   });
 
   it("knows what is under the pointer", () => {
