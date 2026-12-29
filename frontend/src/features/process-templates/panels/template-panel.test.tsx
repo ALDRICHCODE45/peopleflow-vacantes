@@ -175,6 +175,9 @@ describe("the lists", () => {
     if (question.type !== "single_choice_evaluated") throw new Error(question.type);
     const [yes, , sometimes] = question.options;
     expect([question.correct_option_id, question.other_correct_option_ids]).toEqual([yes.id, [sometimes.id]]);
+    // Without its text, the first good one goes away alone.
+    const emptied = tidy({ ...now.definition, questions: [{ ...question, options: question.options.map((option, index) => index === 0 ? { ...option, label: " " } : option) }] }).questions[0];
+    expect(emptied).toEqual({ id: question.id, type: "single_choice_evaluated", prompt: question.prompt, options: question.options.slice(1), correct_option_id: sometimes.id });
     await act.click(button(/^Pregunta 1/));
     expect(button(/Rolas turnos/)).toHaveTextContent("Buscas «Sí» o «A veces»");
     await act.click(button(/Rolas turnos/));

@@ -1,5 +1,5 @@
 import { normalizeStageName, STAGE_KIND_LABELS, stageNameError, stageNameKey } from "@/features/jobs/drafts/pipeline/editor-model";
-import { screeningQuestionsV2Schema, type ScreeningQuestionV2 } from "@/features/jobs/drafts/screening-v2/model";
+import { rightAnswers, screeningQuestionsV2Schema, withRightAnswers, type ScreeningQuestionV2 } from "@/features/jobs/drafts/screening-v2/model";
 import { criteriaSchema, criterionSchema, type Criterion } from "@/features/vacancy-checklist/model";
 import { tidyRules } from "./automations";
 import { OWN_KEYS, type ColumnKey, type Definition } from "./definition";
@@ -22,8 +22,7 @@ export function tidy(definition: Definition): Definition {
     if (question.type === "open") return prompt ? [{ ...question, prompt }] : [];
     const options = question.options.flatMap(option => option.label.trim() ? [{ ...option, label: option.label.trim() }] : []);
     if (!prompt && options.length === 0) return [];
-    if (question.type === "single_choice_evaluated" && options.some(option => option.id === question.correct_option_id)) return [{ ...question, prompt, options }];
-    return [{ id: question.id, type: "single_choice_informative", prompt, options }];
+    return [withRightAnswers({ id: question.id, prompt, options }, rightAnswers(question))];
   });
   const text = (message: string | null) => message?.trim() || null;
   return {
