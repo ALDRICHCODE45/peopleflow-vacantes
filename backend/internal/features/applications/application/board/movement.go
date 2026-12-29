@@ -204,6 +204,8 @@ type Board struct {
 	Participations   []Item            `json:"participations"`
 	// ApprovalStageIDs are the columns that ask somebody of the team (column-questions-v1 §2). Absent when there is none.
 	ApprovalStageIDs []string `json:"approval_stage_ids,omitempty"`
+	// ClientStageIDs are the columns where people wait for the client: whoever is there and was not sent has to be. Absent when there is none.
+	ClientStageIDs []string `json:"client_stage_ids,omitempty"`
 }
 type Move struct {
 	ToStageID           string

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
@@ -47,24 +46,27 @@ func setApproval(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
 	return rows.Err()
 }
 
-// approvalStages are the columns where somebody of the team is asked about each person.
-func approvalStages(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, p app.Pipeline) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT c.key FROM job_draft_process_settings s, jsonb_each(COALESCE(s.settings->'columns','{}')) c
- WHERE s.draft_id=$1 AND c.value->>'purpose'='internal_validation' AND c.value ? 'approval' AND c.value #>> '{approval,off}' IS DISTINCT FROM 'true'`, vacancy)
+// askingStages are the columns where somebody of the team is asked about each person, and those where people wait for the client.
+func askingStages(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, p app.Pipeline) (team, client []string, err error) {
+	rows, err := tx.Query(ctx, `SELECT c.stage,c.says->>'purpose' FROM job_draft_process_settings s, jsonb_each(COALESCE(s.settings->'columns','{}')) c(stage,says)
+ WHERE s.draft_id=$1 AND (c.says->>'purpose'='client_approval' OR c.says->>'purpose'='internal_validation' AND c.says ? 'approval' AND c.says #>> '{approval,off}' IS DISTINCT FROM 'true')`, vacancy)
 	if err != nil {
-		return nil, fmt.Errorf("read columns with approval: %w", err)
+		return nil, nil, fmt.Errorf("read columns that ask: %w", err)
 	}
-	asked, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, fmt.Errorf("read columns with approval: %w", err)
+	purposes := map[string]string{}
+	var stage, purpose string
+	if _, err := pgx.ForEachRow(rows, []any{&stage, &purpose}, func() error { purposes[stage] = purpose; return nil }); err != nil {
+		return nil, nil, fmt.Errorf("read columns that ask: %w", err)
 	}
-	var out []string
 	for _, stage := range p.Stages {
-		if slices.Contains(asked, stage.ID) {
-			out = append(out, stage.ID)
+		switch purposes[stage.ID] {
+		case "internal_validation":
+			team = append(team, stage.ID)
+		case "client_approval":
+			client = append(client, stage.ID)
 		}
 	}
-	return out, nil
+	return team, client, nil
 }
 
 // Screening is what a locked participation answered when applying, with the question of each answer.

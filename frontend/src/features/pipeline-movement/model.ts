@@ -84,6 +84,8 @@ export const boardSchema = z.object({
   unreadable_items: z.number().int().positive().optional(),
   /** The columns that ask somebody of the team about each person. */
   approval_stage_ids: z.array(uuidSchema).optional(),
+  /** The columns where people wait for the client. */
+  client_stage_ids: z.array(uuidSchema).optional(),
 }).strict().refine(board => board.participations.every(item => item.discard === null
   ? item.stage_id !== board.exit.id
   : item.stage_id === board.exit.id && Date.parse(item.moved_at) === Date.parse(item.discard.discarded_at)

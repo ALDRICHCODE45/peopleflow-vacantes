@@ -102,7 +102,7 @@ Anybody else gets 404. Contact data and expected salary are not in it.
 - **Inbox of whoever answers**: `approval:<id>`, in «Por decidir», with the note in `text` and who sends them in `contact_name`; late when `due_at` is over. In «Hecho», with `approved` or `rejected`.
 - **Inbox of who follows the vacancy**: `approval_waiting:<id>` in «Esperando», with who has to answer in `contact_name` (null: the owners); `team_declined:<id>` and `team_approved:<id>` in «Por decidir», when a no left them there or a yes only proposed it, until somebody does something. In «Hecho», `advanced` or `returned`. Whoever follows it and also answers has only `approval`.
 - Those items have `approval: { id }`. While it is asked, or its answer waits for a decision, nobody is `stalled`.
-- **Board and detail**: `approval: { id, status, answerer_name, note, asked_at, due_at, late, settled, answered_by_name, reason_code, comment }` of their stay of now; `settled` once the answer took effect. The board says in `approval_stage_ids` which columns ask, absent when none does. Absent when there is none, and in the answer to a write.
+- **Board and detail**: `approval: { id, status, answerer_name, note, asked_at, due_at, late, settled, answered_by_name, reason_code, comment }` of their stay of now; `settled` once the answer took effect. The board says in `approval_stage_ids` which columns ask, and in `client_stage_ids` where people wait for the client; each absent when there is none. Absent when there is none, and in the answer to a write.
 - **History**: a move by an answer has `team_answer: { decision, by_name, reason_code, comment }`, also after it was undone. Absent in any other.
 
 ### 2.5 Questions and emails

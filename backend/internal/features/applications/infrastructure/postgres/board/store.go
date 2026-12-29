@@ -388,7 +388,7 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	if err := setApproval(ctx, tx, items...); err != nil {
 		return out, err
 	}
-	if out.ApprovalStageIDs, err = approvalStages(ctx, tx, id, p); err != nil {
+	if out.ApprovalStageIDs, out.ClientStageIDs, err = askingStages(ctx, tx, id, p); err != nil {
 		return out, err
 	}
 	order := map[string]int{}

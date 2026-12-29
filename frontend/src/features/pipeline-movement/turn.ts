@@ -5,9 +5,9 @@ import { REASON_TEXT, type Submission } from "@/features/client-submissions/mode
 import type { Board, Participation } from "./model";
 
 export type Turn = {
-  kind: "answer" | "move" | "undelivered" | "declined" | "late" | "stale";
+  kind: "answer" | "send" | "move" | "undelivered" | "declined" | "late" | "stale";
   /** What is asked of the recruiter, and why. */
-  text: string; detail: string; action: "Responder" | "Mover" | "Revisar";
+  text: string; detail: string; action: "Responder" | "Enviar" | "Mover" | "Revisar";
 };
 
 const DAY = 86_400_000;
@@ -34,6 +34,9 @@ export function turnOf(item: Participation, board: Board, submission: Submission
       if (submission.outcome.reason === "manual" || submission.outcome.reason === "next_is_placement") return { kind: "move", text: "Te toca moverlo", detail: `Le interesa a ${who}`, action: "Mover" };
     }
   }
+  // In the column of the client, and the client does not know it yet; what they answered before they came back does not count.
+  if (board.client_stage_ids?.includes(item.stage_id) && submission?.outcome?.reason !== "undone" && !(submission && submission.status !== "withdrawn" && Date.parse(submission.decided_at ?? submission.effective_at ?? "") >= Date.parse(item.moved_at)))
+    return { kind: "send", text: "Falta enviarlo al cliente", detail: "Todavía no lo ve", action: "Enviar" };
   // Whoever is in charge has it; once they answer and nobody moved them, it is the recruiter's again.
   if (item.approval) {
     const { status, settled, answered_by_name, reason_code, comment } = item.approval, who = givenName(answered_by_name ?? "El encargado");

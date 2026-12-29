@@ -680,6 +680,9 @@ func TestTeamApproval_OnTheBoardAndInTheHistory(t *testing.T) {
 		t.Error(got)
 	}
 	w.check(t, w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/board", ""), 200, `"approval_stage_ids":["`+w.stages[1].ID+`"]`)
+	if r := w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/board", ""); strings.Contains(string(r.body), "client_stage_ids") {
+		t.Error("no column waits for the client")
+	}
 	w.says(t, w.boss, id, no, 204)
 	if got := on(); !strings.Contains(got, `"status":"rejected"`) || !strings.Contains(got, `"comment":"Busco WMS"`) || !strings.Contains(got, `"settled":false`) {
 		t.Error(got)

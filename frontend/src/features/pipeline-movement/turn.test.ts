@@ -12,6 +12,20 @@ const laura = { contact_id: "c", full_name: "Laura Méndez", first_viewed_at: nu
 const sent = (over: Partial<Submission> = {}) => submission({ recipients: [{ ...submission().recipients[0], ...laura }], due_at: null, ...over });
 const answered = (status: "approved" | "rejected", over: Partial<Submission> = {}) => sent({ status, decided_by_name: "Laura Méndez", decided_at: ago(1), effective_at: ago(1), ...over });
 
+describe("somebody in the column of the client", () => {
+  const theirs = { ...board, client_stage_ids: [item.stage_id] }, falta = { kind: "send", text: "Falta enviarlo al cliente", action: "Enviar" };
+  it("has to be sent, before saying that nobody moved them", () => {
+    expect(turnOf({ ...item, stalled: true }, theirs, undefined, now)).toMatchObject(falta);
+    expect(turnOf(item, theirs, sent({ status: "withdrawn" }), now)).toMatchObject(falta);
+    // What the client said before they came back is about another time.
+    expect(turnOf(item, theirs, answered("rejected", { decided_at: ago(5), effective_at: ago(5), outcome: { moved: true, reason: "rejected" } }), now)).toMatchObject(falta);
+    expect(turnOf(item, board, undefined, now)).toBeNull();
+  });
+  it("is not asked for again once the client has it, answered it, or it was undone", () => {
+    for (const one of [sent({ due_at: ago(-2) }), answered("approved", { effective_at: ago(-1), outcome: null }), answered("approved", { decided_at: ago(5), effective_at: ago(5), outcome: { moved: false, reason: "undone" } })]) expect(turnOf(item, theirs, one, now)).toBeNull();
+  });
+});
+
 describe("what the team says", () => {
   const asked = (over: object = {}) => ({ ...item, approval: { id: "a", status: "waiting" as const, answerer_name: "Carlos Ruiz", note: null, asked_at: ago(1), due_at: ago(-1), late: false, settled: false, answered_by_name: null, reason_code: null, comment: null, ...over } });
   it("is somebody else's while it waits, also late, and until it takes effect", () => {
