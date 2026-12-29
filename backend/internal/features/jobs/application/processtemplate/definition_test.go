@@ -95,6 +95,10 @@ func TestDecode_TakesTheLimits(t *testing.T) {
 			part(r, "interview")["mode"] = "in_person"
 		},
 		"questions and what they must answer": func(r map[string]any) { r["questions"] = choice(); r["checklist"] = asks(option, question) },
+		"a portal in the client": func(r map[string]any) {
+			part(r, "client")["portal"] = map[string]any{"progress": true, "people": false, "agreements": true, "documents": true, "times": false}
+		},
+		"a portal that is null": func(r map[string]any) { part(r, "client")["portal"] = nil },
 		"a place that exists": func(r map[string]any) {
 			r["checklist"] = []any{map[string]any{"id": criterion, "label": "Vive cerca", "importance": "desirable", "kind": "location", "params": map[string]any{"country": "MX", "states": []any{"MX-NLE"}}}}
 		},
@@ -141,6 +145,14 @@ func TestDecode_SaysWhatIsWrongAndWhere(t *testing.T) {
 		"a message too long":        {func(r map[string]any) { part(r, "client")["message"] = text(2001) }, "client.message too_long"},
 		"four minutes":              {func(r map[string]any) { part(r, "interview")["minutes"] = 4 }, "interview.minutes invalid"},
 		"an interview by telegram":  {func(r map[string]any) { part(r, "interview")["mode"] = "telegram" }, "interview.mode invalid"},
+		"people without progress": {func(r map[string]any) {
+			part(r, "client")["portal"] = map[string]any{"progress": false, "people": true, "agreements": true, "documents": true, "times": false}
+		}, "client.portal.people invalid"},
+		"an unknown key in portal": {func(r map[string]any) {
+			part(r, "client")["portal"] = map[string]any{"progress": true, "people": false, "agreements": true, "documents": true, "times": false, "chat": true}
+		}, "client.portal.chat not_allowed"},
+		"a portal that is not an object": {func(r map[string]any) { part(r, "client")["portal"] = true }, "client.portal invalid"},
+		"a portal missing a field":       {func(r map[string]any) { part(r, "client")["portal"] = map[string]any{"progress": true} }, "client.portal.people required"},
 		"a question with one option": {func(r map[string]any) {
 			q := choice()
 			q[0].(map[string]any)["options"] = q[0].(map[string]any)["options"].([]any)[:1]

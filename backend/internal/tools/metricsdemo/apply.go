@@ -191,6 +191,7 @@ func purge(ctx context.Context, tx pgx.Tx, company uuid.UUID, fictitious []uuid.
 		{"company_candidate_languages", `DELETE FROM company_candidate_languages WHERE company_candidate_id IN (SELECT id FROM company_candidates WHERE company_id=$1)`, false},
 		{"company_candidates", `DELETE FROM company_candidates WHERE company_id=$1`, false},
 		{"job_draft_idempotency", `DELETE FROM job_draft_idempotency WHERE company_id=$1`, false},
+		{"vacancy_client_contacts", `DELETE FROM vacancy_client_contacts WHERE company_id=$1`, false},
 		// Cascades to processes, lifecycle events, projections, teams,
 		// tramos, functions, reassignments, mode, commitment and closing
 		// target changes, and the draft configurations.

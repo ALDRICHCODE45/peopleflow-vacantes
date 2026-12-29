@@ -27,7 +27,7 @@ The client sees how their vacancies go, what was agreed and the documents, witho
 
 - Optional in a definition, and absent is these values: a template without it is byte by byte the one of today, so `schema_version` stays 1. The copy writes it always.
 - `people` needs `progress`. Turning `progress` off turns `people` off.
-- `GET /job-drafts/{id}/process-template` brings it in `settings.client.portal`, null in a vacancy from before.
+- `GET /job-drafts/{id}/process-template` brings it in `settings.client.portal`, absent in a vacancy from before.
 - `PUT /job-drafts/{id}/client-view` — `{ version, progress, people, agreements, documents, times }`, by whoever configures the vacancy. Another version: 409 `process_settings_changed`.
 
 ## 3. The path
@@ -37,12 +37,14 @@ Each active person is in one stop, the first that applies:
 | Stop | Who |
 | --- | --- |
 | `hired` «Contratado» | in Placement |
-| `with_you` «Contigo» | has a candidate's send to this client without an answer |
+| `with_you` «Contigo» | their last send to this client, of those not withdrawn, has no answer |
 | `advancing` «Entrevista» | the client approved them, or their column is `client_interview` or `in_process` |
 | `searching` «Buscando» | in `new` |
 | `reviewing` «Revisando» | any other |
 
-Rejected by the client and discarded: in none (P6). A vacancy paused or finished keeps its path.
+Rejected by the client and discarded: in none (P6); somebody who was hired anyway counts as hired. A vacancy paused or finished keeps its path.
+
+The client of a vacancy is its requester, so an internal area has the same portal. If the requester changes, the contacts of the one before see nothing more of it.
 
 ## 4. Data
 
@@ -56,7 +58,7 @@ placement_documents      shared_at null, shared_by null, uploaded_by_contact nul
 ```
 
 - `topic`: `salary`, `schedule`, `requirements`, `openings`, `start_date`, `guarantee`, `other`. `status`: `waiting`, `confirmed`, `disputed`, `replaced`, `withdrawn`.
-- The migration adds to each vacancy the contacts who already received candidates in it.
+- The migration adds to each vacancy the contacts who already received candidates in it. Receiving candidates again shares it again with whoever had been taken out.
 - Audit, with ids and closed values only: `ClientVacancyShared`, `ClientVacancyUnshared`, `ClientViewChanged`, `AgreementAsked`, `AgreementAnswered`, `AgreementWithdrawn`, `DocumentShared`, `DocumentUnshared`. The text of an agreement is never in it.
 
 ## 5. The portal
@@ -78,9 +80,11 @@ Behind the session of today. A vacancy that is not theirs, or of another company
   "path": { "searching": 24, "reviewing": 6, "with_you": 3, "advancing": 1, "hired": 0 } }   // null when progress is off
 ```
 
-- `with_you` and `advancing` list `{ submission_id, batch_id, name, title, interview_at? }` of who was presented; `searching` and `reviewing` list `{ title, years, skills[] }` only with `people` (P5), at most 12, in an order that changes every day and says nothing of who came first.
+- `hired` is null when progress is off. `covered` has the finished vacancies with everybody hired, the last 20, and only those that show their progress. One that finished without that is in no list, and still opens by its address. `waiting` has only what this contact received, in vacancies that are not finished.
+- `stops` is null when progress is off. `with_you`, `advancing` and `hired` list `{ submission_id, batch_id, name, title, interview_at }` of who was presented: the rest are only in the number of the path. The two ids are null for a contact who did not receive that send, because they may not open it. `interview_at` is the next one where somebody of this client is invited, from the minute in which its invitation leaves.
+- `searching` and `reviewing` list `{ title, years, skills[] }` only with `people` (P5), at most 12, in an order that changes every day and says nothing of who came first. Null when they are not shown, also with fewer than 3. The skills are at most 4, written as the vacancy asks for them.
 - `years` is one of `0-1`, `1-3`, `3-5`, `5-8`, `8-10`, `10+`.
-- `times`: `{ ours, yours }`, null when it is off.
+- `times`: `{ ours, yours }`, null when it is off. They add up to the days from the publication to today, or to its close. A send answered the same day took none.
 - What is off is null and never an empty list: «nothing yet» and «not shown» are different things.
 
 ## 6. The recruiter

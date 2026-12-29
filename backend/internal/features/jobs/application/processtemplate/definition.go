@@ -73,6 +73,8 @@ type Client struct {
 	Days         int     `json:"days"`
 	AutoAdvance  bool    `json:"auto_advance"`
 	Message      *string `json:"message"`
+	// Absent when it is the usual one, so that a template from before it is written the same.
+	Portal *Portal `json:"portal,omitempty"`
 }
 
 type Interview struct {
@@ -142,9 +144,19 @@ func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 			out.Delivery = &Delivery{Candidates: v.number(object, "delivery.", "candidates", 1, maxCandidates), BusinessDays: v.number(object, "delivery.", "business_days", 1, maxDays)}
 		}
 	}
-	if object, ok := v.object(root, "client", "cv", "requirements", "days", "auto_advance", "message"); ok {
+	if object, ok := v.object(root, "client", "cv", "requirements", "days", "auto_advance", "message", "portal"); ok {
 		out.Client = Client{CV: v.flag(object, "client.", "cv"), Requirements: v.flag(object, "client.", "requirements"), Days: v.number(object, "client.", "days", 1, maxDays),
 			AutoAdvance: v.flag(object, "client.", "auto_advance"), Message: v.message(object, "client.", maxClientMessage)}
+		if object["portal"] != nil {
+			if shown, ok := v.object(prefixed(object, "client.", "portal"), "client.portal", "progress", "people", "agreements", "documents", "times"); ok {
+				p := Portal{Progress: v.flag(shown, "client.portal.", "progress"), People: v.flag(shown, "client.portal.", "people"),
+					Agreements: v.flag(shown, "client.portal.", "agreements"), Documents: v.flag(shown, "client.portal.", "documents"), Times: v.flag(shown, "client.portal.", "times")}
+				if p.People && !p.Progress {
+					v.add("client.portal.people", "invalid")
+				}
+				out.Client.Portal = &p
+			}
+		}
 	}
 	if object, ok := v.object(root, "interview", "minutes", "mode", "message"); ok {
 		out.Interview = Interview{Minutes: v.number(object, "interview.", "minutes", minMinutes, maxMinutes), Mode: v.oneOf(object, "interview.", "mode", modes), Message: v.message(object, "interview.", maxInterviewMessage)}

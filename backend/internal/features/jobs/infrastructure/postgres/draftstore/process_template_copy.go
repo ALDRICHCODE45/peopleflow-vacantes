@@ -238,8 +238,9 @@ func readVacancyTemplate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VacancyT
 		return out, fmt.Errorf("read vacancy state: %w", err)
 	}
 	var raw []byte
-	origin := TemplateOrigin{}
-	err := tx.QueryRow(ctx, `SELECT settings,version,template_id,template_version,template_name FROM job_draft_process_settings WHERE draft_id=$1`, id).Scan(&raw, &out.Version, &origin.ID, &origin.Version, &origin.Name)
+	var origin TemplateOrigin
+	var name *string
+	err := tx.QueryRow(ctx, `SELECT settings,version,template_id,template_version,template_name FROM job_draft_process_settings WHERE draft_id=$1`, id).Scan(&raw, &out.Version, &origin.ID, &origin.Version, &name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
@@ -249,7 +250,10 @@ func readVacancyTemplate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VacancyT
 	if err := json.Unmarshal(raw, &out.Settings); err != nil {
 		return out, fmt.Errorf("decode vacancy settings: %w", err)
 	}
-	out.Template = &origin
+	if name != nil {
+		origin.Name = *name
+		out.Template = &origin
+	}
 	return out, nil
 }
 
@@ -457,14 +461,19 @@ func deliveryDay(at time.Time) (time.Time, error) {
 // cloneProcessSettings is the part of a replacement (D11) that templates added.
 func cloneProcessSettings(ctx context.Context, tx pgx.Tx, source, id uuid.UUID, columns map[string]string) error {
 	before, err := readVacancyTemplate(ctx, tx, source)
-	if err != nil || before.Template == nil {
+	if err != nil || before.Version == 0 {
 		return err
+	}
+	// A vacancy from before templates may only say what its client sees.
+	var template, version, name any
+	if from := before.Template; from != nil {
+		template, version, name = from.ID, from.Version, from.Name
 	}
 	settings, err := json.Marshal(before.Settings.Remap(columns))
 	if err != nil {
 		return fmt.Errorf("encode replacement settings: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO job_draft_process_settings (draft_id,version,settings,template_id,template_version,template_name) VALUES ($1,1,$2,$3,$4,$5)`, id, settings, before.Template.ID, before.Template.Version, before.Template.Name); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO job_draft_process_settings (draft_id,version,settings,template_id,template_version,template_name) VALUES ($1,1,$2,$3,$4,$5)`, id, settings, template, version, name); err != nil {
 		return fmt.Errorf("clone settings: %w", err)
 	}
 	return nil

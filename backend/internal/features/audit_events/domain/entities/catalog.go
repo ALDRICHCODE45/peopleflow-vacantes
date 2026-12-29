@@ -162,6 +162,11 @@ const (
 	EventClientReminderUnsubscribed = "ClientReminderUnsubscribed"
 	EventSubmissionAnswersNotified  = "SubmissionAnswersNotified"
 
+	// Client portal (client-portal-v1 §4).
+	EventClientVacancyShared   = "ClientVacancyShared"
+	EventClientVacancyUnshared = "ClientVacancyUnshared"
+	EventClientViewChanged     = "ClientViewChanged"
+
 	// Interviews (interviews-v1 §5).
 	EventInterviewScheduled       = "InterviewScheduled"
 	EventInterviewChanged         = "InterviewChanged"
@@ -327,6 +332,11 @@ var catalog = []EventSpec{
 	spec(EventClientSessionCreated, CategoryClients, "contact_id"),
 	spec(EventClientReminderUnsubscribed, CategoryClients, "contact_id"),
 	spec(EventSubmissionAnswersNotified, CategoryClients, "batch_id", "vacancy_id", "recipient_user_id", "contact_id", "approved", "rejected", "participation_id"),
+
+	// client portal (client-portal-v1 §4)
+	spec(EventClientVacancyShared, CategoryClients, "vacancy_id", "contact_id"),
+	spec(EventClientVacancyUnshared, CategoryClients, "vacancy_id", "contact_id"),
+	spec(EventClientViewChanged, CategoryClients, "vacancy_id"),
 
 	// audit
 	spec(EventAuditLogExported, CategoryAudit, "filters", "row_count"),

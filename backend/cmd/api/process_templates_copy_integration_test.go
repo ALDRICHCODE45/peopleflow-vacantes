@@ -109,7 +109,10 @@ func TestVacancyTemplate_WhichOne(t *testing.T) {
 	norte, acme := w.client(t, "Norte"), w.client(t, "Acme")
 	// Nobody has opened the templates yet: nothing is written but where it comes from.
 	first := w.made(t, w.vacancy(t, w.recruiter, "", norte, ""))
-	if got := w.of(t, first); w.rows(t, first) != "settings:1" || got.Template == nil || got.Template.ID != nil || got.Template.Name != "Directo" || !got.CanChange || !reflect.DeepEqual(got.Settings, processtemplate.DefaultSettings()) {
+	wantSettings := processtemplate.DefaultSettings()
+	dp := processtemplate.DefaultPortal()
+	wantSettings.Client.Portal = &dp
+	if got := w.of(t, first); w.rows(t, first) != "settings:1" || got.Template == nil || got.Template.ID != nil || got.Template.Name != "Directo" || !got.CanChange || !reflect.DeepEqual(got.Settings, wantSettings) {
 		t.Fatalf("%s %+v", w.rows(t, first), got)
 	}
 	direct, approval, own := w.named(t, "Directo"), w.named(t, "Con visto bueno del cliente"), w.full(t, "Volumen")

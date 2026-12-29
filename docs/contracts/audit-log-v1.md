@@ -420,8 +420,11 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientSessionCreated` | clients | Un cliente entró al portal |
 | `ClientReminderUnsubscribed` | clients | Un cliente dejó de recibir recordatorios |
 | `SubmissionAnswersNotified` | clients | Se avisó al reclutador de lo que respondió el cliente |
+| `ClientVacancyShared` | clients | Se compartió una vacante con un contacto |
+| `ClientVacancyUnshared` | clients | Se dejó de compartir una vacante con un contacto |
+| `ClientViewChanged` | clients | Se cambió lo que el cliente ve de una vacante |
 
-The annex lists every catalog type (101) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (104) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 

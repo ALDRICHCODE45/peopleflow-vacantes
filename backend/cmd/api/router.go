@@ -153,6 +153,8 @@ type routerDeps struct {
 	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
 	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
 	vacancyTemplateHandler *jobshttp.VacancyTemplateHandler // what a vacancy has of a template (§4)
+	clientViewHandler      *jobshttp.ClientViewHandler      // client portal config (client-portal-v1 §6)
+	portalVacancies        *clientportal.Vacancies          // what the client sees of their vacancies (client-portal-v1 §5)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -309,6 +311,16 @@ func newRouter(d routerDeps) chi.Router {
 				r.Put("/v2/me/company/process-template-uses", d.processTemplateHandler.Assign)
 				r.Get("/v2/me/company/job-drafts/{id}/as-template", d.vacancyTemplateHandler.AsTemplate)
 			})
+		})
+	}
+
+	// Client portal configuration (client-portal-v1 §6): recruiter reads and writes.
+	if d.clientViewHandler != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(identityhttp.NoStore, d.requireAuth, d.requireRecruiter)
+			r.Get("/v2/me/company/job-drafts/{id}/client", d.clientViewHandler.Get)
+			r.Put("/v2/me/company/job-drafts/{id}/client/contacts/{contact}", d.clientViewHandler.Share)
+			r.Put("/v2/me/company/job-drafts/{id}/client-view", d.clientViewHandler.Change)
 		})
 	}
 
@@ -692,6 +704,9 @@ func newRouter(d routerDeps) chi.Router {
 	d.portalHandler.RegisterRoutes(r, func(r chi.Router) {
 		if d.interviewGuestHandler != nil {
 			d.interviewGuestHandler.RegisterContact(r, func(ctx context.Context) uuid.UUID { return clientportal.FromContext(ctx).ContactID })
+		}
+		if d.portalVacancies != nil {
+			d.portalVacancies.Routes(r)
 		}
 	})
 	return r

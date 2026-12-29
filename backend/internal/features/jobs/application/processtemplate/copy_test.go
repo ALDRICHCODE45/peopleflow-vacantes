@@ -62,7 +62,10 @@ func TestFor_DropsWhatAsksForAQuestionThatIsNotInTheForm(t *testing.T) {
 func TestFor_DirectIsWhatAVacancyHasToday(t *testing.T) {
 	vacancy := uuid.New()
 	out := Ready()[0].Definition.For(vacancy, nil)
-	if !out.Pipeline.Equal(pipelineconfig.Defaults(vacancy)) || len(out.Substates.Substates)+len(out.Checklist.Criteria)+len(out.Checklist.ReminderStageIDs)+len(out.AutoSend) != 0 || out.Delivery != nil || !reflect.DeepEqual(out.Settings, DefaultSettings()) {
+	want := DefaultSettings()
+	p := DefaultPortal()
+	want.Client.Portal = &p
+	if !out.Pipeline.Equal(pipelineconfig.Defaults(vacancy)) || len(out.Substates.Substates)+len(out.Checklist.Criteria)+len(out.Checklist.ReminderStageIDs)+len(out.AutoSend) != 0 || out.Delivery != nil || !reflect.DeepEqual(out.Settings, want) {
 		t.Errorf("%+v", out)
 	}
 }
@@ -102,6 +105,49 @@ func TestRemap(t *testing.T) {
 	s := Settings{Columns: map[string]ColumnSettings{"a": {MaxDays: &three}, "gone": {MaxDays: &three}}}
 	if out := s.Remap(map[string]string{"a": "b"}); len(out.Columns) != 1 || out.Columns["b"].MaxDays != &three || len(s.Columns) != 2 {
 		t.Errorf("%+v", out)
+	}
+}
+
+func TestPortal_DefaultsAndRules(t *testing.T) {
+	p := DefaultPortal()
+	if p != (Portal{Progress: true, Agreements: true, Documents: true}) {
+		t.Fatalf("DefaultPortal: %+v", p)
+	}
+	if s := DefaultSettings(); s.Client.Portal != nil {
+		t.Fatal("DefaultSettings must have no portal")
+	}
+	// For always writes it in the copy.
+	vacancy := uuid.New()
+	c := Ready()[0].Definition.For(vacancy, nil)
+	if c.Settings.Client.Portal == nil || *c.Settings.Client.Portal != DefaultPortal() {
+		t.Fatal("For must always write the portal")
+	}
+	// From leaves it out when it equals the defaults.
+	d := From(Vacancy{Pipeline: c.Pipeline, Substates: c.Substates, Checklist: c.Checklist, Questions: json.RawMessage("[]"), Settings: c.Settings})
+	if d.Client.Portal != nil {
+		t.Fatal("From must omit the portal when it equals the defaults")
+	}
+	// From leaves it out when the vacancy has none.
+	no := DefaultSettings()
+	d2 := From(Vacancy{Pipeline: c.Pipeline, Substates: c.Substates, Checklist: c.Checklist, Questions: json.RawMessage("[]"), Settings: no})
+	if d2.Client.Portal != nil {
+		t.Fatal("From must omit the portal when the vacancy has none")
+	}
+	// A definition without the key encodes byte for byte as before.
+	for _, ready := range Ready() {
+		before, err := json.Marshal(ready.Definition)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var check map[string]any
+		if err := json.Unmarshal(before, &check); err != nil {
+			t.Fatal(err)
+		}
+		if client, ok := check["client"].(map[string]any); ok {
+			if _, has := client["portal"]; has {
+				t.Fatalf("ready template %q must not have portal in its encoding", ready.Name)
+			}
+		}
 	}
 }
 

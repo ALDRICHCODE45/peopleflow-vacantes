@@ -31,6 +31,24 @@ func (s *Store) Read(ctx context.Context, company, actor, process uuid.UUID, fn 
 	return fn(ctx, tx)
 }
 
+// Profiles are those of some people of a process, as the board shows them.
+func Profiles(ctx context.Context, tx pgx.Tx, process uuid.UUID, people []uuid.UUID) (map[uuid.UUID]app.ItemProfile, error) {
+	rows, err := tx.Query(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=ANY($2)`, process, people)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[uuid.UUID]app.ItemProfile, len(people))
+	for rows.Next() {
+		item, _, err := readItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[item.ID] = item.Profile
+	}
+	return out, rows.Err()
+}
+
 // Mutate runs fn inside one board write and commits when it returns nil. A finished process refuses it.
 func (s *Store) Mutate(ctx context.Context, company, actor, process uuid.UUID, fn func(context.Context, *Mutation) error) error {
 	return s.mutate(ctx, company, actor, process, false, fn)
