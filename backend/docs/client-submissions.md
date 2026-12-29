@@ -52,7 +52,8 @@ move is the last thing in their history; otherwise `409 undo_not_possible`. The 
 
 When the client rejects and the column has `on_no.to` (column-questions-v1 §1), the candidate is moved back to that target column
 by `Effects.reject`. Rules N1–N5: only when still in the same stage, not discarded, with the 10-min delay. The inbox shows
-`returned` in Done; undo uses the same `UndoAdvance` endpoint.
+`returned` in Done; undo uses the same `UndoAdvance` endpoint, and
+puts them back over several columns if they had gone back several (`Mutation.PutBack`; a move by hand never skips one).
 Audit: `SubmissionReturned` / `SubmissionReturnUndone`.
 
 When a batch has `auto_advance = false`, an approval writes `outcome` with `{"moved":false,"reason":"manual"}` instead of

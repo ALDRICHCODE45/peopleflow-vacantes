@@ -212,6 +212,28 @@ func TestClientNo_Undo(t *testing.T) {
 			t.Error("the system moved them again")
 		}
 	})
+	// Going forward by hand never skips a column, but this only takes back what went back.
+	t.Run("over the columns it had gone back", func(t *testing.T) {
+		w, laura, _, _, ids := twoReviewers(t)
+		w.sentLongAgo(t)
+		pid, waiting, first := w.participation(t, ids[0]), w.stages[2].ID, w.stages[0].ID
+		w.moveTo(t, pid, waiting)
+		w.exec(t, `UPDATE client_submissions SET awaiting_stage_id=$2 WHERE id=$1`, ids[0], waiting)
+		w.saysNo(t, waiting, first, false)
+		laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", reject)
+		w.expire(t)
+		w.tick(t)
+		if w.stage(t, pid) != first {
+			t.Fatal("they did not go back")
+		}
+		if r := undo(t, w, ids[0]); r.status != 200 {
+			t.Fatalf("%d %s", r.status, r.body)
+		}
+		if w.stage(t, pid) != waiting || w.outcome(t, ids[0])["reason"] != "undone" {
+			t.Error(w.outcome(t, ids[0]))
+		}
+		w.recorded(t, pid, audit.EventSubmissionReturnUndone, 1)
+	})
 	t.Run("not when something else happened", func(t *testing.T) {
 		w, submission, pid := returned(t)
 		w.moveTo(t, pid, w.stages[1].ID)
