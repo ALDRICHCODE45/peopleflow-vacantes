@@ -61,6 +61,17 @@ func (w *portalWorld) visitor(t *testing.T, contact string) reviewer {
 	return who
 }
 
+// anotherClient is one of the same company.
+func (w *portalWorld) anotherClient(t *testing.T) (id string) {
+	t.Helper()
+	other := publicationFlowReady(t, w.h, w.actor)
+	w.exec(t, `INSERT INTO clients(company_id,requester_id) SELECT company_id,requester_id FROM job_drafts WHERE id=$1 ON CONFLICT DO NOTHING`, other)
+	if err := w.h.pool.QueryRow(t.Context(), `SELECT requester_id::text FROM job_drafts WHERE id=$1`, other).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return
+}
+
 func (p reviewer) home(t *testing.T) map[string]any { t.Helper(); return p.ok(t, "GET", "/home", "") }
 
 func (p reviewer) listed(t *testing.T, list string) (out []string) {
@@ -189,16 +200,16 @@ func TestPortalVacancies_PathComesFromFacts(t *testing.T) {
 		t.Fatalf("withdraw %d %s", r.status, r.body)
 	}
 	w.exec(t, `UPDATE process_participations SET stage_id=$2 WHERE id=$1`, hired, w.stages[4].ID)
+	// Taken back, she went on by herself: she is where a name would show, and has none.
+	w.exec(t, `UPDATE process_participations SET stage_id=$2 WHERE id=$1`, back, w.stages[3].ID)
 	// It was sent to another client, when the vacancy was theirs.
-	before := publicationFlowReady(t, w.h, w.actor)
-	w.exec(t, `INSERT INTO clients(company_id,requester_id) SELECT company_id,requester_id FROM job_drafts WHERE id=$1 ON CONFLICT DO NOTHING`, before)
-	w.exec(t, `UPDATE client_submissions SET client_id=(SELECT requester_id FROM job_drafts WHERE id=$2) WHERE id=$1`, sent[foreign], before)
+	w.exec(t, `UPDATE client_submissions SET client_id=$2 WHERE id=$1`, sent[foreign], w.anotherClient(t))
 	w.exec(t, `UPDATE users SET full_name='Otro Nombre' WHERE id=(SELECT candidate_id FROM process_participations WHERE id=$1)`, waits)
 
 	detail := laura.ok(t, "GET", "/vacancies/"+w.vacancy, "")
-	// Sending took Rosa and Félix out of the first column: they are reviewed with Rita and the two of the world. Advancing
-	// are Pedro, by his column, and Alma.
-	want := map[string]any{"searching": 1.0, "reviewing": 5.0, "with_you": 1.0, "advancing": 2.0, "hired": 2.0}
+	// Sending took Félix out of the first column: he is reviewed with Rita and the two of the world. Advancing are Pedro and
+	// Rosa, by their column, and Alma.
+	want := map[string]any{"searching": 1.0, "reviewing": 4.0, "with_you": 1.0, "advancing": 3.0, "hired": 2.0}
 	if !reflect.DeepEqual(detail["path"], want) || detail["hired"] != 2.0 {
 		t.Errorf("path %v hired %v", detail["path"], detail["hired"])
 	}
@@ -265,10 +276,15 @@ func TestPortalVacancies_InterviewOnlyIfTheyAreInvited(t *testing.T) {
 		t.Helper()
 		return laura.ok(t, "GET", "/vacancies/"+w.vacancy, "")["stops"].(map[string]any)["with_you"].([]any)[0].(map[string]any)["interview_at"]
 	}
-	w.met(t, w.meet(t, w.actor, "POST", "", plan(pid, tomorrow)), 201)
+	alone := w.met(t, w.meet(t, w.actor, "POST", "", plan(pid, tomorrow)), 201)
 	w.aMinuteLater(t)
 	if got := at(); got != nil {
 		t.Errorf("one of the agency alone: %v", got)
+	}
+	w.exec(t, `WITH c AS (INSERT INTO client_contacts(id,company_id,client_id,full_name,email,email_normalized) VALUES(gen_random_uuid(),$2,$3,'Olga Otra','olga@otro.example','olga@otro.example') RETURNING id)
+ INSERT INTO interview_guests(id,interview_id,kind,contact_id,created_at) SELECT gen_random_uuid(),$1,'contact',c.id,now()-interval '1 hour' FROM c`, alone.ID, w.company.companyID, w.anotherClient(t))
+	if got := at(); got != nil {
+		t.Errorf("with somebody of another client: %v", got)
 	}
 	theirs := w.met(t, w.meet(t, w.actor, "POST", "", plan(pid, inFiveDays).with(meeting{"guests": meeting{"contact_ids": []string{w.contact}}})), 201)
 	if got := at(); got != nil {

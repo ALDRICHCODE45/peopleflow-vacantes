@@ -32,7 +32,7 @@ Pains it removes (user's words): «nadie nunca lo mando» (the daily report); «
 ## Tasks
 
 - [x] T1 | S1-S9 | contract `docs/contracts/client-portal-v1.md`
-- [ ] T2 | S1-S3, S6, S7 | API 1: who sees each vacancy, `client.portal`, home and vacancy
+- [x] T2 | S1-S3, S6, S7 | API 1: who sees each vacancy, `client.portal`, home and vacancy | commit d49037c0, one slice: the setting and the reading prove each other
 - [ ] T3 | S1-S3, S6, S7 | pages: home, vacancy, and «Lo que ve tu cliente» in the template and the vacancy
 - [ ] T4 | S4 | agreements: API, both pages, inbox and email
 - [ ] T5 | S5 | shared documents, both sides
@@ -46,3 +46,4 @@ Pains it removes (user's words): «nadie nunca lo mando» (the daily report); «
 - L4 (parent, 2026-12-28) Contract written. Not in the drawings, to tell the user: a contact sees a vacancy only when somebody shares it with them (a client may have a confidential one); with fewer than 3 people in a stop only the number is said; and an agreement counts until the new one is confirmed.
 - L5 (parent, 2026-12-28) The first draft of T2 by a worker was not kept: it put the setting outside `client`, failed in a vacancy without its own columns, took «Contigo» from the column and not from the send, showed the title that had been sent of people without their data, asked once per vacancy and hid errors. The reading was written again (`clientportal/vacancies.go`) and the setting was corrected by another worker. Found on the way: internal areas are requesters with contacts too, so the portal is also theirs.
 - L6 (parent, 2026-12-28) Open for T3: somebody added by hand has no way in until an email brings them a link (they arrive with T4 and T6). The page must say it, or give the recruiter a link to send.
+- L7 (parent, 2026-12-28) T2 checked by an independent verifier: the eleven rules met. Two conditions had no test (a send that was withdrawn, a guest of another client): added, and each test fails without its condition.
