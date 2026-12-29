@@ -22,7 +22,7 @@ changes how a process works needs a proposal with drawings and his yes before an
 - [x] T2 | S2 | the questions as cards, and several good answers in the template, the vacancy, the checklist and the rule
 - [x] T3 | S8 | analysis of Trust People against this system
 - [x] T4 | S3-S7, S9, S10 | opinion in plain words, then a proposal with drawings: `design/configurable-processes/` (seven), waiting for his yes
-- [ ] T5 | S5 | when the client says no: go back to a column or ask, with the label «Ya lo vio el cliente» | #171, approved by him (L10)
+- [x] T5 | S5 | when the client says no: go back to a column or ask, with the label «Ya lo vio el cliente» | #171, approved by him (L10)
 - [ ] T6 | S4 | the approval of somebody of the team («el encargado»)
 - [ ] T7 | S3 | an interview in any column, with the recruiter, the client or both
 - [ ] T8 | S6, S7 | steps in any column, and about 12 own columns (a number of the company, so that a plan may change it)
@@ -43,3 +43,4 @@ changes how a process works needs a proposal with drawings and his yes before an
 - L11 (parent, 2026-12-29) T6, contract §2 (E1 to E10). The one in charge is any owner or recruiter, chosen in each vacancy, and is NOT added to its team: a team member sees everything and gets credit for the placement. They read only who is sent to them. The API goes in three slices, then the pages.
 - L12 (user, 2026-12-29) About the line of «Dice que no» being in the row of «Lo cuidas tú»: «es duda genuina». He was right; it went above (#173, approved: «Si hermano, adelante.»). The way back of the team (T6) has to be drawn above too.
 - L13 (parent, 2026-12-29) T6, API done in `feat/team-approval`: who answers, the request, its answer, effects, undo, what is read, inbox, board and history. The pages go before the questions and the emails (§2.5), so that he sees it sooner; nothing is published until he does.
+- L14 (parent, 2026-12-29) T6, pages done and walked in the lab as the recruiter and as whoever answers (computer, phone, dark, long names, two approvals, together with the client's). Found on the way and fixed: undoing a no that had taken somebody back several columns answered 500, also for the client's no, already in staging (#174); after an undo the screen stayed on the old request; the recruiter could not read the whole reason; two ways back that cross on the map covered each other. Different from drawing 03: the buttons say «Sí, avanza» and «No avanza» (after a yes they may go to any column, not only to the client); a no always asks for a reason; «Preguntarle algo a Rafa» and the emails come afterwards (§2.5).

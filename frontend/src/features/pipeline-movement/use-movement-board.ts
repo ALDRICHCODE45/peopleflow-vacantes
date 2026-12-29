@@ -162,6 +162,8 @@ export function useMovementBoard(vacancyId: string) {
     if (result.ok) {
       const previousDelivery = snapshot.current?.delivery;
       if (snapshot.current) adopt(applyParticipationToBoard(snapshot.current, result.data), false);
+      // Entering a column with approval asks for it, and only the board says to whom and until when.
+      if (write.kind !== "substate" && snapshot.current?.approval_stage_ids?.includes(result.data.stage_id)) overlapping.current = true;
       const fulfilledNow = previousDelivery?.state === "pending" && result.data.delivery.state === "fulfilled" && !fulfillmentAnnounced.current;
       if (fulfilledNow) fulfillmentAnnounced.current = true;
       if (previousDelivery?.state !== snapshot.current?.delivery.state || previousDelivery?.delivered !== snapshot.current?.delivery.delivered || previousDelivery?.target !== snapshot.current?.delivery.target) void refreshDelivery(fulfilledNow);

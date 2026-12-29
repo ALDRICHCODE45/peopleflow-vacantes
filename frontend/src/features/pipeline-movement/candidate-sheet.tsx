@@ -45,6 +45,7 @@ import { useSubmissions } from "@/features/client-submissions/state";
 import { displayPhone } from "@/lib/phone";
 import { formatExpectedSalary, type ExpectedSalary } from "@/lib/expected-salary";
 import { ProfileLinks, ProfileSummary, StudyList, type CompanyRecord } from "@/features/candidate/company-record";
+import { RequestBlock } from "@/features/approvals/ui/request-block";
 import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { Unavailable, isUnreadable } from "@/components/feedback/unreadable";
@@ -134,6 +135,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       </div>
       {manual && <Badge variant="accent">Ingreso manual</Badge>}
       <SheetDescription className="text-xs">{manual ? <>Agregado{detail.added_by ? ` por ${detail.added_by.name}` : ""} el <MovementDate value={detail.applied_at} /></> : <>Postuló el <MovementDate value={detail.applied_at} /> <span className="px-1">·</span> Fuente: Orgánica</>}</SheetDescription>
+      <RequestBlock vacancyId={vacancyId} item={item} board={board} locked={!onMove || !!locked || board.lifecycle.process === "finished"} onChanged={() => onReload?.()} />
       {onMove && <CandidateInterview item={item} disabled={locked} />}
       {onSubstate && <div className="flex flex-col gap-2 sm:flex-row sm:items-end"><SubstateSelect board={board} item={item} configHref={substateConfigHref(vacancyId)} onChange={onSubstate} disabled={locked} describedBy={errorNotice ? "detail-action-status" : undefined} /></div>}
     </SheetHeader>
@@ -218,7 +220,7 @@ export function CandidateDetailSkeleton({ tab, discarded, answerCount = 2, histo
     <Skeleton className="h-16 w-full rounded-lg" />
   </div>;
 }
-function CandidateProfile({ profile, manual, correctedFields, record, unreadable }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null; unreadable?: readonly string[] }) {
+export function CandidateProfile({ profile, manual, correctedFields, record, unreadable }: { profile: Participation["profile"]; manual: boolean; correctedFields: CorrectedField[]; record: CompanyRecord | null; unreadable?: readonly string[] }) {
   const catalog = useLanguageCatalog();
   const unavailable = (...fields: string[]) => isUnreadable(unreadable, ...fields.map(field => `profile.${field}`));
   const education = [profile.education.highest_completed && educationLabels[profile.education.highest_completed], profile.education.in_progress && `${educationLabels[profile.education.in_progress]} en curso`].filter(Boolean).join(" · ");

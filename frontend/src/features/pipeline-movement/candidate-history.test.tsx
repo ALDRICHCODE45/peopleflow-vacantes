@@ -115,6 +115,18 @@ describe("automation entry rendering", () => {
     expect(read).toMatchObject({ kind: "move", client_answer: null });
   });
 
+  it("says who of the team moved them, and why", async () => {
+    const entry = { ...automationEntry(), automation: undefined };
+    await openHistory({ items: [{ ...entry, team_answer: { decision: "rejected", by_name: "Olga Duarte", reason_code: "location_availability", comment: "Vive lejos" } }] });
+    expect(await screen.findByText("Automático: Olga Duarte dijo que no avanza")).toBeVisible();
+    expect(screen.getByText("Por ubicación o disponibilidad. «Vive lejos»")).toBeVisible();
+    cleanup();
+    await openHistory({ items: [{ ...entry, team_answer: { decision: "approved", by_name: "Olga Duarte", reason_code: null, comment: null } }] });
+    expect(await screen.findByText("Automático: Olga Duarte dio el visto bueno")).toBeVisible();
+    // One that this page cannot read does not take the history away.
+    expect(historySchema.parse({ items: [{ ...entry, from_stage_id: stageNew, to_stage_id: stageScreen, team_answer: { decision: "maybe" } }] }).items[0]).toMatchObject({ team_answer: null });
+  });
+
   it("one that this page does not know is only automatic: nobody says that the client did it", async () => {
     await openHistory({ items: [{ ...automationEntry(), automation: null }] });
     expect(await screen.findByText("Automático")).toBeVisible();

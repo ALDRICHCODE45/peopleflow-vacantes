@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { Spinner } from "@/components/ui/spinner";
+import { whyNot } from "@/features/approvals/model";
 import { undoRunAction } from "@/features/automations/actions";
 import { HAPPENED, refusalText } from "@/features/automations/model";
 import { reach } from "@/features/clients/reach";
@@ -103,8 +104,9 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
                 <p className="text-xs text-muted-foreground">{HAPPENED[entry.automation.trigger]}</p>
               )}
               {entry.actor.kind === "system"
-                ? !isAutomation && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Zap aria-hidden="true" className="size-4 shrink-0 text-primary-text" />{entry.kind === "move" && entry.automation === null ? "Automático" : entry.kind === "move" && entry.client_answer === "rejected" ? "Automático: el cliente dijo que no" : "Automático: el cliente lo aprobó"}</p>
+                ? !isAutomation && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Zap aria-hidden="true" className="size-4 shrink-0 text-primary-text" />{entry.kind === "move" && entry.automation === null ? "Automático" : entry.kind === "move" && entry.team_answer ? `Automático: ${entry.team_answer.by_name} ${entry.team_answer.decision === "approved" ? "dio el visto bueno" : "dijo que no avanza"}` : entry.kind === "move" && entry.client_answer === "rejected" ? "Automático: el cliente dijo que no" : "Automático: el cliente lo aprobó"}</p>
                 : <div className="flex items-center gap-2 text-xs text-muted-foreground"><Avatar className="size-5 shrink-0"><AvatarFallback className="text-[9px]">{initials(entry.actor.full_name)}</AvatarFallback></Avatar><span>{entry.actor.full_name} · {entry.actor.kind === "candidate" ? "Candidato" : "Reclutador"}</span></div>}
+              {entry.kind === "move" && entry.team_answer && whyNot(entry.team_answer.reason_code, entry.team_answer.comment) && <p className="text-sm text-pretty break-words">{whyNot(entry.team_answer.reason_code, entry.team_answer.comment)}</p>}
               <p className="text-xs tabular-nums text-muted-foreground"><MovementDate value={entry.at} withTime /></p>
               {showUndo && (
                 <Button type="button" variant="outline" className="min-h-11 self-start touch-manipulation sm:min-h-10" disabled={undoing === entry.automation!.run_id} aria-busy={undoing === entry.automation!.run_id} onClick={() => handleUndo(entry as MoveEntry)}>

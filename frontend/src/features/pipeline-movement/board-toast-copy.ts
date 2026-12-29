@@ -44,5 +44,6 @@ export function boardSuccessCopy(board: Board, item: Participation, write: Board
       ? `Cobertura completa: ${covered} de ${required} plazas.`
       : `Se cubrió una plaza: ${required === null ? "" : "ahora "}${coverage}.` };
   }
+  if (to && board.approval_stage_ids?.includes(to.id)) return { title: `${name} pasó a ${to.name}`, description: "Ya se pidió su visto bueno. En su ficha puedes dejar una nota." };
   return { title: `${name} pasó a ${to?.name ?? "la etapa actual"}`, description: `Antes estaba en ${from?.name ?? "su etapa anterior"}. El cambio queda en su historial.` };
 }

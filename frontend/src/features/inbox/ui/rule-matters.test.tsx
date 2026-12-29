@@ -27,7 +27,7 @@ const AT = "2027-01-04T16:39:00Z", here = { id: "new", name: "Entrada" };
 const ana = { participation_id: "person", full_name: "Ana Pérez", submission_id: null, business_days_in_stage: 0 };
 const solved = vi.fn(), refused = (code: string) => ({ ok: false, code, reference: {} }), button = (name: string) => screen.getByRole("button", { name });
 const standing = (stage_id: string) => { const value = boardFixture(); value.participations[0] = { ...value.participations[0], id: "person", stage_id, moved_at: "2026-10-20T12:00:00Z" }; return { ok: true, data: value }; };
-const show = (item: InboxItem) => act(async () => { render(<InboxDetail item={item} busy={false} next={null} onBack={vi.fn()} onNext={vi.fn()} onSolved={solved} onSnooze={vi.fn()} onBringBack={vi.fn()} onAgain={vi.fn()} />); });
+const show = (item: InboxItem) => act(async () => { render(<InboxDetail item={item} busy={false} next={null} onBack={vi.fn()} onNext={vi.fn()} onReplaced={vi.fn()} onSolved={solved} onSnooze={vi.fn()} onBringBack={vi.fn()} onAgain={vi.fn()} />); });
 const proposal = () => proposedItem("test_finished", { at: AT, stage: here, candidates: [ana] });
 
 beforeEach(() => {

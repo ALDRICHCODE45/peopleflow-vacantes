@@ -1,18 +1,19 @@
 import { when, longDay, clock, calendarDay } from "@/features/client-portal/dates";
 import { HAPPENED } from "@/features/automations/model";
 import { givenName, listNames } from "@/features/client-portal/model";
+import { whyNot as teamWhyNot } from "@/features/approvals/model";
 import { REASON_TEXT } from "@/features/client-submissions/model";
 import { addDays, clock as hour, dayOf, minuteOf, nearDay } from "@/features/interviews/time";
 import type { InboxItem, ItemType, View } from "./model";
 
 export const VIEW_LABEL: Readonly<Record<View, string>> = { todo: "Por hacer", waiting: "Esperando", snoozed: "Pospuestos", done: "Hechos" };
 export const VIEW_HELP: Readonly<Record<Exclude<View, "todo">, string>> = {
-  waiting: "Depende del cliente. Si se atrasa, pasa a «Por hacer»",
+  waiting: "Depende de alguien más. Si un cliente se atrasa, pasa a «Por hacer»",
   snoozed: "Vuelven solos en su fecha", done: "Lo que se resolvió en los últimos 14 días",
 };
 export const EMPTY: Readonly<Record<View, { title: string; description: string }>> = {
   todo: { title: "No te falta nada", description: "Lo que dependa de ti aparece aquí solo. No tienes que anotarlo." },
-  waiting: { title: "Nadie te debe respuesta", description: "Cuando envíes candidatos a un cliente, aquí ves si ya los abrió." },
+  waiting: { title: "Nadie te debe respuesta", description: "Cuando envíes candidatos a un cliente o pidas un visto bueno, aquí ves cómo va." },
   snoozed: { title: "No has pospuesto nada", description: "Si algo puede esperar, posponlo y vuelve solo el día que digas." },
   done: { title: "Todavía no hay nada resuelto", description: "Aquí queda lo que resuelvas durante 14 días." },
 };
@@ -75,6 +76,10 @@ function interviewWords(item: InboxItem, now = new Date()): { title: string; sub
   }
 }
 
+/** «Carlos no ha», «Los dueños no han». */
+const answerer = (item: InboxItem) => item.contact_name ? `${givenName(item.contact_name)} no ha` : "Los dueños no han";
+const until = (iso: string | null) => iso ? `el ${longDay(iso, Intl.DateTimeFormat().resolvedOptions().timeZone)}` : null;
+
 /** What happened, said as somebody would tell a colleague. */
 export function titleOf(item: InboxItem): string {
   if (item.interview) return interviewWords(item).title;
@@ -83,12 +88,17 @@ export function titleOf(item: InboxItem): string {
     case "answered": return `${who} ya tiene respuesta sobre ${name}`;
     case "advanced": return `${who} aprobó a ${name}`;
     case "returned": return `${who} prefirió no avanzar con ${name}`;
+    case "approved": return `Le diste el visto bueno a ${name}`;
+    case "rejected": return `Dijiste que ${name} no avanza`;
     case "moved": return `${name} cambió de etapa`;
     default: return `${name} quedó fuera`;
   }
   switch (item.kind) {
     case "question": return `${who} pregunta por ${name}`;
-    case "to_move": return `Te toca mover a ${name}`;
+    case "to_move": case "team_approved": return `Te toca mover a ${name}`;
+    case "approval": return `¿Avanza ${name}?`;
+    case "approval_waiting": return `${answerer(item)} contestado por ${name}`;
+    case "team_declined": return `${who} dice que ${name} no avanza`;
     case "declined": return `${who} prefiere no avanzar con ${name}`;
     case "undelivered": return `A ${contacts(item)} no le${many(item) ? "s" : ""} llegó tu envío`;
     case "overdue": return `${contacts(item)} no ${many(item) ? "han" : "ha"} respondido`;
@@ -111,6 +121,9 @@ export function detailOf(item: InboxItem): string {
   if (item.interview) return interviewWords(item).words;
   if (item.done) {
     if (item.done.result === "advanced") return `Pasó en automático${item.stage ? ` a ${item.stage.name}` : ""}.`;
+    // Only who answers has these two: what they said.
+    if (item.done.result === "approved") return item.text ? `«${item.text}»` : `En ${item.vacancy.title}.`;
+    if (item.done.result === "rejected") return teamWhyNot(item.reason_code, item.text) || "Sin motivo.";
     if (item.done.result === "returned") return [`Regresó en automático${item.stage ? ` a ${item.stage.name}` : ""}`, whyNot(item)].filter(Boolean).join(". ").replace(/([^».])$/, "$1.");
     const by = item.done.by_name ? givenName(item.done.by_name) : null;
     if (item.done.result === "answered") return by ? `Contestó ${by}.` : "Se contestó.";
@@ -120,6 +133,10 @@ export function detailOf(item: InboxItem): string {
   switch (item.kind) {
     case "question": return item.text ?? "";
     case "to_move": return `Le interesa a ${givenName(item.contact_name ?? "el cliente")}.`;
+    case "team_approved": return `${givenName(item.contact_name ?? "El encargado")} dio el visto bueno.`;
+    case "team_declined": return teamWhyNot(item.reason_code, item.text) || "No dijo el motivo.";
+    case "approval": return item.text ? `«${item.text}»` : `Tienes hasta ${until(item.due_at) ?? "que cambie de columna"}.`;
+    case "approval_waiting": return item.late ? "Ya se pasó de tiempo. También le aparece al dueño." : `Tiene${item.contact_name ? "" : "n"} hasta ${until(item.due_at) ?? "que cambie de columna"}.`;
     case "declined": return whyNot(item) || "No dijo el motivo.";
     case "undelivered": return `Enviaste a ${whom(item)}. Confirma su correo.`;
     case "overdue": return `Esperas respuesta por ${whom(item)}.`;
@@ -137,7 +154,7 @@ export function dateOf(item: InboxItem, zone: string, now = new Date()): string 
   if (item.snoozed_until) return `Vuelve ${soon(item.snoozed_until, zone, now)}`;
   if (item.done) return upper(when(item.done.at, zone, now));
   if (item.kind === "overdue") return `Venció ${when(item.at, zone, now)}`;
-  if (item.kind === "waiting" && item.due_at) return `Hasta el ${longDay(item.due_at, zone)}`;
+  if ((item.kind === "waiting" || item.kind === "approval_waiting") && item.due_at) return `Hasta el ${longDay(item.due_at, zone)}`;
   if (item.kind === "stalled") return days(Math.max(...item.candidates.map(candidate => candidate.business_days_in_stage)));
   return upper(when(item.at, zone, now));
 }
@@ -159,10 +176,15 @@ export function rowOf(item: InboxItem): { who: string; subject: string; words: s
   if (item.done) {
     if (item.done.result === "moved" || item.done.result === "discarded") return { who: item.candidates[0].full_name, subject: item.done.result === "moved" ? "Cambió de etapa" : "Quedó fuera", words };
     if (item.done.result === "returned") return { who: item.contact_name ?? "El cliente", subject: `Prefirió no avanzar con ${name}`, words };
+    if (item.done.result === "approved" || item.done.result === "rejected") return { who: item.candidates[0].full_name, subject: item.done.result === "approved" ? "Le diste el visto bueno" : "Dijiste que no avanza", words };
     return { who: item.contact_name ?? "El cliente", subject: item.done.result === "answered" ? `Ya tiene respuesta sobre ${name}` : `Aprobó a ${name}`, words };
   }
   const writer = item.contact_name ?? "El cliente";
   switch (item.kind) {
+    case "approval": return { who: item.contact_name ?? item.candidates[0].full_name, subject: `Te pide el visto bueno de ${name}`, words };
+    case "approval_waiting": return { who: item.contact_name ?? "Los dueños", subject: `${item.contact_name ? "No ha" : "No han"} contestado por ${name}`, words };
+    case "team_declined": return { who: item.contact_name ?? "El encargado", subject: `Dice que ${name} no avanza`, words };
+    case "team_approved": return { who: item.contact_name ?? "El encargado", subject: `Aprobó a ${name}. Te toca a ti`, words };
     case "question": return { who: writer, subject: `Pregunta por ${name}`, words };
     case "to_move": return { who: writer, subject: `Aprobó a ${name}. Te toca a ti`, words: item.text ? `«${item.text}»` : "Decide a qué etapa pasa." };
     case "declined": return { who: writer, subject: `Prefiere no avanzar con ${name}`, words };
@@ -200,7 +222,7 @@ export function shortDateOf(item: InboxItem, zone: string, now = new Date()): st
   if (item.snoozed_until) return `Vuelve ${day(item.snoozed_until)}`;
   if (item.done) return upper(short(item.done.at, zone, now, item.interview !== null));
   if (item.kind === "overdue") return `Venció ${day(item.at)}`;
-  if (item.kind === "waiting" && item.due_at) return `Hasta ${day(item.due_at)}`;
+  if ((item.kind === "waiting" || item.kind === "approval_waiting") && item.due_at) return `Hasta ${day(item.due_at)}`;
   if (item.kind === "stalled") { const most = Math.max(...item.candidates.map(candidate => candidate.business_days_in_stage)); return `${most} ${most === 1 ? "día" : "días"}`; }
   return upper(short(item.at, zone, now, item.interview !== null));
 }

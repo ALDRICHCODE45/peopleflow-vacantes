@@ -1,13 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env/server", () => ({ serverEnv: { apiBaseUrl: "http://localhost:8080", apiTimeoutMs: 20 } }));
-import { downloadParticipationCv } from "./file-client";
+import { downloadApprovalCv, downloadParticipationCv } from "./file-client";
 import { downloadOrgCandidateCv } from "../org-candidates/detail/file-client";
 const id = "00000000-0000-4000-8000-000000000001";
 const headers = { "content-type": "application/pdf", "content-disposition": "attachment" };
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 for (const [name, download] of [
   ["board", () => downloadParticipationCv("token", id, id)],
+  ["approval", () => downloadApprovalCv("token", id)],
   ["pool", () => downloadOrgCandidateCv("token", { kind: "manual", id }, id)],
 ] as const) {
   it(`${name}: keeps the deadline after headers and aborts a stalled body`, async () => {
@@ -72,3 +73,12 @@ for (const [name, download] of [
     expect(signal.aborted).toBe(false);
   });
 }
+
+it("reads the CV of an approval in its own address, and never with an odd id", async () => {
+  const fetched = vi.fn().mockResolvedValue(new Response("%PDF", { headers }));
+  vi.stubGlobal("fetch", fetched);
+  expect((await downloadApprovalCv("token", id)).ok).toBe(true);
+  expect(String(fetched.mock.calls[0][0])).toBe(`http://localhost:8080/v2/me/company/approvals/${id}/cv`);
+  expect((await downloadApprovalCv("token", "../x")).ok).toBe(false);
+  expect(fetched).toHaveBeenCalledTimes(1);
+});

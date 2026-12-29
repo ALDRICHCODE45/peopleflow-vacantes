@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Inbox as InboxIcon, Mail, Phone, Undo2, UserRoundX } from "lucide-react";
@@ -16,6 +16,8 @@ import { SubmissionsProvider, useSubmissions } from "@/features/client-submissio
 import { stageName } from "@/features/client-submissions/ui/board-pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { SendHost } from "@/features/client-submissions/ui/send-host";
+import { whyNot } from "@/features/approvals/model";
+import { RequestBlock } from "@/features/approvals/ui/request-block";
 import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { InterviewHost, useVacancyInterviews, VacancyInterviewsProvider } from "@/features/interviews/board/state";
 import { RULE_MS } from "@/features/automations/model";
@@ -40,23 +42,27 @@ import { accentAvatar } from "@/lib/accent";
 import { titleOf } from "../copy";
 import type { InboxItem } from "../model";
 import { isSolved } from "../solved";
+import { ApprovalDesk } from "./approval-desk";
 import { InterviewMatter, type Settle } from "./interview-matter";
 import { Reach } from "./reach";
 import { ArrivalMatter, ProposalMatter } from "./rule-matters";
 import { SnoozeMenu } from "./snooze-menu";
 
-type Props = {
+export type DetailProps = {
   item: InboxItem; busy: boolean; /** What comes after this one; null when nothing is left. */ next: InboxItem | null;
   onBack: () => void; onNext: () => void; onSolved: (item: InboxItem) => void; onSnooze: (item: InboxItem, until: Date) => void; onBringBack: (item: InboxItem) => void;
   /** Something asks again, or somebody else changed it: the list is read. */ onAgain: () => void;
+  /** It is asked again as something new, that takes the place of this one. */ onReplaced: (item: InboxItem) => void;
 };
 
 /** One vacancy at a time: going from one candidate to another of the same vacancy reads nothing again. */
-export function InboxDetail(props: Props) {
+export function InboxDetail(props: DetailProps) {
+  // Whoever answers does not open the vacancy: they read only who is sent to them.
+  if (props.item.kind === "approval") return <ApprovalDesk key={props.item.id} {...props} />;
   return <Desk key={props.item.vacancy.id} {...props} />;
 }
 
-function Desk(props: Props) {
+function Desk(props: DetailProps) {
   const vacancyId = props.item.vacancy.id;
   const state = useMovementBoard(vacancyId);
   return <InvitationsProvider vacancyId={vacancyId} movementKey={state.board?.participations.map(item => `${item.id}:${item.stage_id}:${item.moved_at}`).join("|")}>
@@ -65,7 +71,7 @@ function Desk(props: Props) {
 
 const ASKS_CLIENT: readonly InboxItem["kind"][] = ["undelivered", "overdue", "waiting"];
 
-function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onAgain, state }: Props & { state: ReturnType<typeof useMovementBoard> }) {
+function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBringBack, onAgain, state }: DetailProps & { state: ReturnType<typeof useMovementBoard> }) {
   const vacancyId = item.vacancy.id;
   const submissions = useSubmissions()!, interviews = useVacancyInterviews();
   const { board } = state;
@@ -97,12 +103,12 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     onSolved(item);
   }, [solved, item, onSolved]);
 
-  const finished = board?.lifecycle.process === "finished";
+  const finished = board?.lifecycle.process === "finished", said = whyNot(item.reason_code, item.text);
   const locked = finished || state.stale || !!state.confirmation || !!state.disposition;
   const lockedFor = (id: string) => locked || state.pending.has(id);
   const single = item.candidates_total === 1 ? people[0] : null;
   const opened = board?.participations.find(entry => entry.id === open?.id);
-  const decides = single?.person && !solved && !item.done && (item.kind === "to_move" || item.kind === "declined" || item.kind === "stalled" || item.kind === "interview_next");
+  const decides = single?.person && !solved && !item.done && (item.kind === "to_move" || item.kind === "declined" || item.kind === "team_declined" || item.kind === "team_approved" || item.kind === "stalled" || item.kind === "interview_next");
   const focusAfter = (id: string) => () => document.getElementById("inbox-solved") ?? document.getElementById(`${opened ? "candidate-sheet-move" : "candidate-move"}-${id}`);
 
   const dialogs = board && !finished && <>
@@ -131,6 +137,8 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
             menu={(item.kind === "stalled" || item.kind === "arrived") && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" || item.kind === "arrived" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
       {single && arrival}
       {item.kind === "proposed" && item.proposal && <ProposalMatter key={item.id} item={item} proposal={item.proposal} bar={bar} solved={solved} locked={single ? lockedFor(single.candidate.participation_id) : locked} onSettled={settle} onChanged={() => void state.reload()} onProof={tab => setOpen({ id: item.candidates[0].participation_id, tab })} />}
+      {item.done && item.approval && said && <figure className="rounded-2xl bg-muted/60 p-4"><figcaption className="text-[13px] font-medium text-muted-foreground">Lo que dijo {givenName(item.contact_name ?? "el encargado")}</figcaption><blockquote className="mt-1 text-[15px] leading-relaxed text-pretty whitespace-pre-wrap break-words">{said}</blockquote></figure>}
+      {item.approval && single?.person && <RequestBlock vacancyId={vacancyId} item={single.person} board={board} locked={!!finished || state.stale || !!item.done} onChanged={() => { void state.reload(); onAgain(); }} />}
       {item.kind === "arrived" && single?.person && !item.done && <Talk key={`talk-${item.id}`} vacancyId={vacancyId} person={single.person} />}
       {single?.person && !item.done && !finished && (item.kind === "to_move" || item.kind === "stalled") && <CandidateInterview item={single.person} disabled={lockedFor(single.candidate.participation_id)} />}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
@@ -148,14 +156,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   }
 
   return <section aria-label={titleOf(item)} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:min-w-100">
-    <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-6">
-      <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 lg:hidden" aria-label="Volver a la bandeja" onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
-      <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>
-        <p className="text-[13px] break-words text-muted-foreground"><Link href={vacancyPipelineHref(vacancyId)} className="underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:pf-focus-outline">{item.vacancy.title}</Link>{item.client && ` · ${item.client.name}`}</p></div>
-      {!item.done && !solved && item.kind !== "waiting" && (item.snoozed_until
-        ? <Button type="button" variant="outline" className="h-10 shrink-0" disabled={busy} aria-busy={busy} onClick={() => onBringBack(item)}>{busy ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Undo2 aria-hidden="true" data-icon="inline-start" />}Traer ahora</Button>
-        : <SnoozeMenu busy={busy} onChoose={until => onSnooze(item, until)} />)}
-    </header>
+    <DetailHead heading={heading} item={item} busy={busy} solved={solved} onBack={onBack} onSnooze={onSnooze} onBringBack={onBringBack}><Link href={vacancyPipelineHref(vacancyId)} className="underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:pf-focus-outline">{item.vacancy.title}</Link></DetailHead>
     <div ref={body} className="min-h-0 flex-1 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6">{content()}</div></div>
     {/* A reply is written here; the place exists before the conversation that fills it. */}
     <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-3xl", solved && "hidden")} />
@@ -169,6 +170,18 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     {!opened && dialogs}
     {board && !finished && <SendHost vacancyId={vacancyId} title={item.vacancy.title} board={board} onMoved={() => void state.reload()} />}
   </section>;
+}
+
+/** What it is about, where, and putting it off. */
+export function DetailHead({ heading, item, busy, solved, onBack, onSnooze, onBringBack, children }: Pick<DetailProps, "item" | "busy" | "onBack" | "onSnooze" | "onBringBack"> & { heading: Ref<HTMLHeadingElement>; solved: boolean; /** The vacancy. */ children: ReactNode }) {
+  return <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-6">
+    <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 lg:hidden" aria-label="Volver a la bandeja" onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
+    <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>
+      <p className="text-[13px] break-words text-muted-foreground">{children}{item.client && ` · ${item.client.name}`}</p></div>
+    {!item.done && !solved && item.kind !== "waiting" && item.kind !== "approval_waiting" && (item.snoozed_until
+      ? <Button type="button" variant="outline" className="h-10 shrink-0" disabled={busy} aria-busy={busy} onClick={() => onBringBack(item)}>{busy ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Undo2 aria-hidden="true" data-icon="inline-start" />}Traer ahora</Button>
+      : <SnoozeMenu busy={busy} onChoose={until => onSnooze(item, until)} />)}
+  </header>;
 }
 
 function noteOf(item: InboxItem, candidate: InboxItem["candidates"][number], person: Participation | undefined, board: Board, done: boolean): string {
@@ -235,7 +248,7 @@ function Reviewers({ item }: { item: InboxItem }) {
   </section>;
 }
 
-function SolvedFoot({ said, quiet, undo, next, onNext, onBack }: { /** Something is open over it: the focus stays there. */ quiet: boolean; undo?: () => void; /** What the last change did. */ said: string | null; next: InboxItem | null; onNext: () => void; onBack: () => void }) {
+export function SolvedFoot({ said, quiet, undo, next, onNext, onBack }: { /** Something is open over it: the focus stays there. */ quiet: boolean; undo?: () => void; /** What the last change did. */ said: string | null; next: InboxItem | null; onNext: () => void; onBack: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   // Whoever solves things with the keyboard goes straight to the next one.
   useEffect(() => { if (quiet) return; const timer = setTimeout(() => button.current?.focus({ preventScroll: true }), 50); return () => clearTimeout(timer); }, [quiet]);

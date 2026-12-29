@@ -3,7 +3,7 @@ import { submission } from "@/features/client-submissions/testing";
 import { boardFixture } from "@/features/pipeline-movement/board-fixture";
 import type { InboxItem } from "./model";
 import { isSolved } from "./solved";
-import { inboxItem } from "./testing";
+import { approvalItem, inboxItem } from "./testing";
 
 const candidate = { participation_id: "person", full_name: "Ana Pérez", submission_id: "s1", business_days_in_stage: 8 };
 const AT = "2026-10-20T12:00:00Z";
@@ -44,4 +44,12 @@ it("closes a proposal once anything happens to them, and an arrival when they le
   expect([solved("proposed", still), solved("proposed", { ...still, stage_id: "screen" }), solved("proposed", { moved_at: "2026-10-21T12:00:00Z" }), solved("proposed", { ...still, discard: {} })]).toEqual([false, true, true, true]);
   // They came in at that moment: that alone solves nothing.
   expect([solved("arrived", { moved_at: AT }), solved("arrived", { stage_id: "screen" })]).toEqual([false, true]);
+});
+
+it.each([
+  ["approval_waiting", { status: "waiting" }, false], ["approval_waiting", { status: "approved" }, true], ["approval_waiting", { status: "waiting", id: "other" }, true], ["approval_waiting", null, true],
+  ["team_declined", { status: "rejected" }, false], ["team_declined", null, true], ["team_approved", { status: "approved" }, false], ["team_approved", { status: "waiting", id: "other" }, true],
+] as const)("%s with %o is over: %s", (kind, asked, solved) => {
+  const shown = approvalItem(kind, { at: AT, candidates: [candidate] }), [board, latest] = world(asked ? { approval: { id: shown.approval!.id, ...asked } } : {});
+  expect(isSolved(shown, candidate, board, latest)).toBe(solved);
 });

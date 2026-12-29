@@ -48,7 +48,10 @@ export function InboxPage() {
   const params = useSearchParams(), pathname = usePathname();
   const wide = useWide();
   const view = VIEWS.find(entry => entry === params.get("vista")) ?? "todo";
-  const selected = params.get("pendiente");
+  // What takes the place of what was open. The address follows one render later, and until then nothing else must open.
+  const [coming, setComing] = useState<string | null>(null);
+  const written = params.get("pendiente"), selected = coming ?? written;
+  useEffect(() => { if (coming === written) setComing(null); }, [coming, written]);
   const type = TYPES.find(entry => entry === params.get("tipo")) ?? null;
   const client = params.get("cliente"), search = params.get("buscar") ?? "";
   const { inbox, failure, counts, types, clients, read, more, loadingMore, moreFailed, drop } = useInbox({ view, type, client, search });
@@ -112,6 +115,9 @@ export function InboxPage() {
     if (next) go({ item: next.id }); else back();
   }
   const solved = useCallback((done: InboxItem) => { setKept(done); drop(done.id); void read(); }, [drop, read]);
+
+  /** Undone: what is asked again stays open, wherever it was undone from. */
+  const replaced = useCallback((heir: InboxItem) => { setKept(heir); setComing(heir.id); go({ view: "todo", item: heir.id }); void read(); }, [go, read]);
 
   /** Out of this view: the next one takes its place, or on a phone the list. */
   function leave(done: InboxItem) {
@@ -187,7 +193,7 @@ export function InboxPage() {
       </div>
     </section>
     <ListHandle list={pane} width={listWidth} onChange={setListWidth} />
-    {item && wide !== null ? <InboxDetail item={item} busy={busy} next={next} onBack={back} onNext={onNext} onSolved={solved} onSnooze={(target, until) => void snooze(target, until)} onBringBack={target => void bringBack(target)} onAgain={() => void read()} />
+    {item && wide !== null ? <InboxDetail item={item} busy={busy} next={next} onBack={back} onNext={onNext} onSolved={solved} onReplaced={replaced} onSnooze={(target, until) => void snooze(target, until)} onBringBack={target => void bringBack(target)} onAgain={() => void read()} />
       : <div aria-hidden={reading} className="hidden min-w-0 flex-1 flex-col bg-card lg:flex lg:min-w-100">{reading ? <div className="p-6"><Skeleton className="h-6 w-64" /><Skeleton className="mt-3 h-4 w-48" /></div> : <p className="m-auto px-6 text-sm text-muted-foreground">{empty ? "" : "Elige un pendiente para verlo aquí."}</p>}</div>}
     <SaidBar said={said} busy={busy} />
     <Sheet open={filtering} onOpenChange={setFiltering}><SheetContent side="bottom" className="max-h-[86dvh] gap-0 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md"><SheetHeader><SheetTitle>Filtrar la bandeja</SheetTitle></SheetHeader><div className="px-3 [&>h2:first-child]:pt-0"><InboxFilters {...nav} /></div></SheetContent></Sheet>

@@ -12,6 +12,17 @@ const laura = { contact_id: "c", full_name: "Laura Méndez", first_viewed_at: nu
 const sent = (over: Partial<Submission> = {}) => submission({ recipients: [{ ...submission().recipients[0], ...laura }], due_at: null, ...over });
 const answered = (status: "approved" | "rejected", over: Partial<Submission> = {}) => sent({ status, decided_by_name: "Laura Méndez", decided_at: ago(1), effective_at: ago(1), ...over });
 
+describe("what the team says", () => {
+  const asked = (over: object = {}) => ({ ...item, approval: { id: "a", status: "waiting" as const, answerer_name: "Carlos Ruiz", note: null, asked_at: ago(1), due_at: ago(-1), late: false, settled: false, answered_by_name: null, reason_code: null, comment: null, ...over } });
+  it("is somebody else's while it waits, also late, and until it takes effect", () => {
+    for (const one of [asked(), asked({ late: true }), asked({ status: "approved", answered_by_name: "Olga Duarte" })]) expect(turnOf({ ...one, stalled: true }, board, undefined, now)).toBeNull();
+  });
+  it("is the recruiter's again when they answered and nobody moved them", () => {
+    expect(turnOf(asked({ status: "approved", settled: true, answered_by_name: "Olga Duarte" }), board, undefined, now)).toMatchObject({ kind: "move", text: "Te toca moverlo", detail: "Olga dio el visto bueno" });
+    expect(turnOf(asked({ status: "rejected", settled: true, answered_by_name: "Olga Duarte", reason_code: "other", comment: "Vive lejos" }), board, undefined, now)).toMatchObject({ kind: "declined", text: "Olga dice que no avanza", detail: "Otro motivo. «Vive lejos»" });
+  });
+});
+
 describe("whose turn it is", () => {
   it.each([
     ["a question comes before anything else", sent({ has_unanswered_messages: true }), { kind: "answer", text: "Laura te preguntó algo", action: "Responder" }],
