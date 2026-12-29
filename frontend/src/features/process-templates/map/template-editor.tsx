@@ -150,7 +150,9 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
       {narrow && dirty && <Button type="button" variant="ghost" disabled={saving} className="h-11 rounded-xl px-3" onClick={discard}>Descartar</Button>}
     </header>
     <div ref={canvas} inert={saving} className={cn("relative flex min-h-0 flex-1 flex-col", narrow ? "md:overflow-y-auto" : "min-h-[34rem] overflow-hidden")}
-      onClick={event => { if (event.target instanceof Element && !event.target.closest("button, aside, section, input")) { if (placing) setPlacing(null); else if (selection && !narrow) shut(); } }}>
+      onClick={event => {
+        // React also brings here what is pressed in a menu that the panel opens, and that is drawn outside of the map.
+        if (event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest("button, aside, section, input")) { if (placing) setPlacing(null); else if (selection && !narrow) shut(); } }}>
       {size.width > 0 && (narrow ? <div className="flex-1"><PathList {...shared} /></div> : <TemplateMap {...shared} size={size} selection={selection} placing={placing} drag={drag} onGrab={(event, column) => grab(event, { column })} />)}
       {size.width > 0 && (tour ? <WalkDock narrow={narrow} {...tour} onStep={index => setTour({ ...tour, index, playing: false })} onEnd={end} onPlay={() => setTour(tour.playing ? { ...tour, playing: false } : { ...tour, playing: !calm(), index: tour.index === tour.steps.length - 1 ? 0 : calm() ? tour.index + 1 : tour.index })} />
         : (narrow || !selection) && <ToolDock narrow={narrow} readOnly={readOnly} full={ownLeft(definition) === 0} placing={placing} onGrab={(event, tool) => grab(event, { tool })} onCancel={() => setPlacing(null)} onWalk={start} save={saveButton("h-12.5 flex-1 rounded-2xl text-[15px]")}

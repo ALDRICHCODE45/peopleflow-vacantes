@@ -157,7 +157,9 @@ const singleChoiceInformativeQuestionSchema = z
 
 /**
  * `single_choice_evaluated`: adds required `options` and a required, non-null
- * `correct_option_id`. The membership rule is applied to the discriminated union
+ * `correct_option_id`. When any of several answers is good, the rest go in
+ * `other_correct_option_ids`; with only one the key is absent, so a question
+ * from before is the same document. The membership rule is applied to the discriminated union
  * below, so each variant stays a plain strict object.
  */
 const singleChoiceEvaluatedQuestionSchema = z
@@ -167,6 +169,7 @@ const singleChoiceEvaluatedQuestionSchema = z
     prompt: promptSchema,
     options: optionsSchema,
     correct_option_id: uuidV4Schema,
+    other_correct_option_ids: z.array(uuidV4Schema).min(1).max(OPTION_MAX_ITEMS - 1).optional(),
   })
   .strict();
 
@@ -197,6 +200,14 @@ const authoredQuestionSchema = questionV2Schema.superRefine((question, context) 
       code: z.ZodIssueCode.custom,
       path: ["correct_option_id"],
       message: "correct_option_id must match exactly one option id",
+    });
+  }
+  const others = question.other_correct_option_ids ?? [];
+  if (new Set([question.correct_option_id, ...others]).size !== others.length + 1 || others.some((id) => !question.options.some((option) => option.id === id))) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["other_correct_option_ids"],
+      message: "other_correct_option_ids must be other options, each once",
     });
   }
 });
@@ -232,6 +243,20 @@ export const screeningQuestionsV2Schema = z
 
 /** One validated employer-authoring question (any of the three variants). */
 export type ScreeningQuestionV2 = z.output<typeof screeningQuestionsV2Schema>[number];
+
+type ChoiceQuestionV2 = Exclude<ScreeningQuestionV2, { type: "open" }>;
+
+/** The answers that are good, none when nobody marked any. */
+export function rightAnswers(question: ScreeningQuestionV2): string[] {
+  return question.type === "single_choice_evaluated" ? [question.correct_option_id, ...(question.other_correct_option_ids ?? [])] : [];
+}
+
+/** The same question with these answers as the good ones, in the order of its options. What is not an option is left out. */
+export function withRightAnswers({ id, prompt, options }: Pick<ChoiceQuestionV2, "id" | "prompt" | "options">, right: readonly string[]): ChoiceQuestionV2 {
+  const [first, ...others] = options.filter((option) => right.includes(option.id)).map((option) => option.id);
+  if (first === undefined) return { id, type: "single_choice_informative", prompt, options };
+  return { id, type: "single_choice_evaluated", prompt, options, correct_option_id: first, ...(others.length > 0 ? { other_correct_option_ids: others } : {}) };
+}
 
 /**
  * Candidate-facing projection: the server allowlist of §6. The **evaluated**
