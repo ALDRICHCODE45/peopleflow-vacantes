@@ -156,3 +156,8 @@ Son cuatro cosas distintas. Lo que se encontró el 2026-12-28 (hay que confirmar
 | Mensajes automáticos por LinkedIn | No. Prohíben automatizarlos, y restringen la cuenta | linkedin.com/legal/user-agreement, linkedin.com/help/linkedin/answer/a1341543 |
 | OCC y Computrabajo | Hay integración comercial, sin documentación pública: hay que pedirla | amipci.occ.com.mx, empresa.mx.computrabajo.com |
 | Google Empleos | Sí, y las vacantes públicas ya llevan los datos que pide | `frontend/src/features/jobs/seo/job-posting.ts` |
+
+**Lo que respondió el mismo día** (todavía nada aprobado para construir):
+
+- Los candados se pueden saltar: quien es responsable escribe por qué y queda en el historial. «si, estoy de acuero con tu recomendacion».
+- PeopleFlow le pide solo al candidato lo que le falta, y no el reclutador: «Si, justamente, lo segundo es lo que lo hace mas valioso».

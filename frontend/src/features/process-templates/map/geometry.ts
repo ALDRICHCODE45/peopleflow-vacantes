@@ -14,24 +14,34 @@ export function measure(width: number, height: number, count: number): Geometry 
   const pitchOf = (tile: number) => Math.min(176, (width - LEFT - RIGHT - tile) / (count - 1)), free = height - DOCK;
   const small = height < 770 || pitchOf(84) < 136, tile = small ? 68 : 84, pitch = pitchOf(tile), off = small ? 124 : 158;
   const base = Math.round(small ? Math.max(318, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
-  return { width, height, small, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off, below: base + off + 4, card: small ? 76 : 128 };
+  return { width, height, small, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off, below: Math.min(base + off + 4, height - DOCK - 48), card: small ? 76 : 128 };
 }
 
 export const xOf = (g: Geometry, index: number) => g.first + index * g.pitch;
 /** Where the client takes part, the path rises a little towards them. */
 export const yOf = (g: Geometry, column: Column) => g.base - (withClient(column) ? 26 : 0);
 export const curve = (x1: number, y1: number, x2: number, y2: number) => { const half = (x2 - x1) / 2; return `M${x1} ${y1}C${x1 + half} ${y1} ${x2 - half} ${y2} ${x2} ${y2}`; };
+/** How far what hangs from a column is from what hangs beside it: never out of the room of its column. */
+const apart = (g: Geometry, count: number) => Math.min(66, (g.pitch - 8) / count);
 /** The places of what hangs from a column, one beside the other. */
-export const spread = (g: Geometry, x: number, count: number) => Array.from({ length: count }, (_, place) => x + (place - (count - 1) / 2) * Math.min(66, (g.pitch / count) * 1.08));
+export const spread = (g: Geometry, x: number, count: number) => Array.from({ length: count }, (_, place) => x + (place - (count - 1) / 2) * apart(g, count));
+/** How big those are, so that they never touch, and whether what they say fits below without writing over each other. */
+export function hung(g: Geometry, texts: readonly string[]): { size: number; words: boolean; close: boolean } {
+  const room = apart(g, texts.length), close = texts.length > 1 && room < 66, [first = 0, second = first] = texts.map(text => text.length).sort((a, b) => b - a);
+  return { size: Math.round(Math.max(24, Math.min(50, room - 5))), words: texts.length < 2 || ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
+}
 
 /** Which place of the path is under the pointer: a column, or the gap before one. */
 export const columnAt = (g: Geometry, x: number) => Math.round((x - g.first) / g.pitch);
 export const gapAt = (g: Geometry, x: number, count: number) => Math.max(1, Math.min(count - 1, Math.floor((x - g.first) / g.pitch) + 1));
 
-export interface Zone { from: number; to: number; left: number; width: number; height: number; approval: number | null; card: number }
+export interface Zone { from: number; to: number; left: number; width: number; height: number; approval: number | null; card: number; /** The middle of the card of the client. */ middle: number }
 export const ZONE_TOP = 14, CARD_TOP = 46;
 
-/** The columns where the client takes part, together when they follow each other. */
+/**
+ * The columns where the client takes part, together when they follow each other. The card of the client has the width that its
+ * words ask for, and not the one of its columns: over a single one it goes out by both sides.
+ */
 export function zones(g: Geometry, columns: Column[]): Zone[] {
   const groups: [number, number][] = [];
   columns.forEach((column, index) => {
@@ -40,7 +50,8 @@ export function zones(g: Geometry, columns: Column[]): Zone[] {
   });
   return groups.map(([from, to]) => {
     const left = xOf(g, from) - g.pitch / 2 + 6, width = g.pitch * (to - from + 1) - 12, approval = columns.findIndex((column, index) => index >= from && index <= to && column.purpose === "client_approval");
-    return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card: Math.min(width - 24, 288) };
+    const card = g.small ? 220 : 288, edge = card / 2 + 14;
+    return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card, middle: Math.max(edge, Math.min(g.width - edge, left + width / 2)) };
   });
 }
 
