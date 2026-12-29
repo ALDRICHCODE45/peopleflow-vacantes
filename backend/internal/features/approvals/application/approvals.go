@@ -77,6 +77,8 @@ type Vacancy interface {
 	Stages() []Stage
 	Lock(ctx context.Context, participation uuid.UUID) (*Person, error)
 	Move(ctx context.Context, person *Person, stage string) error
+	// PutBack undoes a move: it may go over several columns, which Move refuses.
+	PutBack(ctx context.Context, person *Person, stage string) error
 	// Read is what whoever answers sees of somebody locked. Never how to reach them nor what they want to earn (§2.3).
 	Read(ctx context.Context, person *Person) (Candidate, error)
 	// File opens the CV of somebody and records who reads it.

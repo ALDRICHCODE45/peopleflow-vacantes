@@ -213,7 +213,7 @@ func (s *Store) Undo(ctx context.Context, company, actor, id uuid.UUID) (*uuid.U
 			return fmt.Errorf("undo approval: %w", err)
 		}
 		if person.StageID != a.stage {
-			if err := v.Move(ctx, person, a.stage); err != nil {
+			if err := v.PutBack(ctx, person, a.stage); err != nil {
 				return fmt.Errorf("take back candidate: %w", err)
 			}
 		}

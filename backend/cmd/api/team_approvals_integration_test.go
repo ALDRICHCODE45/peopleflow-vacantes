@@ -370,6 +370,20 @@ func TestTeamApproval_Undo(t *testing.T) {
 			}
 		})
 	}
+	// A no may take them back over several columns, and undoing it goes over them again.
+	t.Run("a no that took them back two columns", func(t *testing.T) {
+		w := newApprovalWorld(t)
+		w.asks(t, 2, `"approval":{"mode":"auto","days":2},"on_no":{"to":"`+w.stages[0].ID+`"}`)
+		pid := draftListCandidateSeed(t, w.draftFlowHarness, w.vacancy, w.stages[0].ID)
+		w.move(t, pid, 1)
+		w.move(t, pid, 2)
+		id := w.waiting(t, pid)
+		w.says(t, w.boss, id, no, 204)
+		w.pass(t)
+		w.wantStory(t, pid, "rejected:returned", 0)
+		undo(t, w, id, 200, `"asked_id":"`)
+		w.wantStory(t, pid, "rejected:undone waiting", 2)
+	})
 	t.Run("where nobody is asked any more", func(t *testing.T) {
 		w := newApprovalWorld(t)
 		pid, id := w.came(t)
