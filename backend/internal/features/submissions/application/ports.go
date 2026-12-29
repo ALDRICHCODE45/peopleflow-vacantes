@@ -77,6 +77,8 @@ func (e *Rejected) Error() string { return "some candidates cannot be sent" }
 type Stage struct {
 	ID        string
 	Placement bool
+	// AwaitsClient is a column where people wait for the client: whoever is already there is sent without moving.
+	AwaitsClient bool
 	// ReturnTo is the earlier column where somebody goes when the client says no. Empty: they stay.
 	ReturnTo string
 }

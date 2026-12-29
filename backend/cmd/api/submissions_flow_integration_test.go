@@ -342,6 +342,26 @@ func TestSubmissionsSend_AllOrNothing(t *testing.T) {
 	}
 }
 
+// A column for the client's approval is where they wait for it: sending from there moves nobody, and the others go to their next.
+func TestSubmissionsSend_StaysWhereTheClientIsWaitedFor(t *testing.T) {
+	h, _, actor := sendHarness(t)
+	w := newSendWorld(t, h, actor)
+	if _, err := h.pool.Exec(t.Context(), `INSERT INTO job_draft_process_settings (draft_id,version,settings,template_name) VALUES ($1,1,jsonb_build_object('schema_version',1,'columns',jsonb_build_object($2::text,jsonb_build_object('purpose','client_approval','max_days',null))),'Prueba') ON CONFLICT (draft_id) DO UPDATE SET version=job_draft_process_settings.version+1,settings=job_draft_process_settings.settings||EXCLUDED.settings`, w.vacancy, w.stages[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	there, before := w.seed(t, 1), w.seed(t, 0)
+	awaiting := map[string]any{}
+	for _, sent := range w.mustSend(t, w.body(there, before)) {
+		item := sent.(map[string]any)
+		awaiting[item["participation_id"].(string)] = item["awaiting_stage_id"]
+	}
+	for _, pid := range []string{there, before} {
+		if w.stage(t, pid) != w.stages[1].ID || awaiting[pid] != w.stages[1].ID {
+			t.Errorf("%s is in %s and waits in %v, want %s", pid, w.stage(t, pid), awaiting[pid], w.stages[1].ID)
+		}
+	}
+}
+
 func TestSubmissionsSend_ExplicitStage(t *testing.T) {
 	h, _, actor := sendHarness(t)
 	w := newSendWorld(t, h, actor)

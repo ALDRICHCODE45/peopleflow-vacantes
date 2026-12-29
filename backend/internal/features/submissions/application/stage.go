@@ -1,6 +1,7 @@
 package application
 
-// Target decides where a candidate lands when sent: the stage after its own by default, or the wanted one. It returns
+// Target decides where a candidate lands when sent: the wanted stage or, by default, its own when it
+// is where people wait for the client, and otherwise the one after. It returns
 // the reason when the board would refuse, so the recruiter learns about every candidate at once. The board checks again.
 func Target(stages []Stage, from string, wanted *string) (target, reason string) {
 	current, to := -1, -1
@@ -21,6 +22,9 @@ func Target(stages []Stage, from string, wanted *string) (target, reason string)
 	}
 	if wanted == nil {
 		to = current + 1
+		if stages[current].AwaitsClient {
+			to = current
+		}
 	}
 	switch {
 	case to < 0 || to >= len(stages):

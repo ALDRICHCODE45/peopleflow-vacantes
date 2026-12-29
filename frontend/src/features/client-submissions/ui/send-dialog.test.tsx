@@ -58,6 +58,19 @@ describe("sending to the client", () => {
     expect(bodies()[0]).toMatchObject({ client_id: client.id, contact_ids: [laura.id], target_stage_id: board.stages[2].id, consent_basis: "candidate_informed", share: { cv: true, salary: false, contact: false } });
   });
 
+  it("sends from the column of the client without moving anybody", async () => {
+    const user = userEvent.setup(), waits = item.stage_id, name = board.stages.find(stage => stage.id === waits)!.name;
+    const columns = { [waits]: { purpose: "client_approval", max_days: null } };
+    settingsAction.loadVacancySettingsAction.mockResolvedValue({ ok: true, data: { template: null, settings: { schema_version: 1, columns, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 45, mode: "video", message: null } }, can_change: true } });
+    show();
+    expect(await screen.findByRole("button", { name: new RegExp(`Al enviar, se queda en\\s*${name}`) })).toBeInTheDocument();
+    await screen.findByRole("checkbox", { name: /Laura Méndez/ });
+    await user.click(consent());
+    await user.click(send());
+    await waitFor(() => expect(onSent).toHaveBeenCalled());
+    expect(bodies()[0].target_stage_id).toBe(waits);
+  });
+
   it("says that what they asked for is not available, instead of nothing, when it could not be read", async () => {
     const user = userEvent.setup();
     render(<SendDialog vacancyId="v" title="Logística" board={board} overview={{ items: [], client, sending_enabled: true }} items={[{ ...item, expected_salary: null, unreadable: ["expected_salary"] }]} criteria={[]} marks={[]} agency="Altavista" recruiter="Daniela Ríos" onClose={onClose} onSent={onSent} />);

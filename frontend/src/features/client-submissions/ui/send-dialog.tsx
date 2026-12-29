@@ -48,13 +48,14 @@ export function SendDialog(props: Props) {
   const sending = useRef(false);
   // What the client may see is private: nothing is written nor sent before knowing what this vacancy says.
   const [clientSettings, setClientSettings] = useState<ClientSettings | null>(null);
+  const [awaits, setAwaits] = useState<ReadonlySet<string>>(new Set());
   const [settingsFailed, setSettingsFailed] = useState(false);
   const live = useRef(true);
   const loadSettings = () => {
     setSettingsFailed(false);
     void reach(loadVacancySettingsAction(props.vacancyId)).then(result => {
       if (!live.current) return;
-      if (result.ok) setClientSettings(result.data.settings.client);
+      if (result.ok) { setClientSettings(result.data.settings.client); setAwaits(new Set(Object.entries(result.data.settings.columns).filter(([, column]) => column.purpose === "client_approval").map(([stage]) => stage))); }
       else setSettingsFailed(true);
     });
   };
@@ -71,11 +72,11 @@ export function SendDialog(props: Props) {
       <div className="p-5 lg:p-7"><StateCard icon={Building2} tone="error" title="No pudimos preparar el envío" description="Nos falta saber qué ve tu cliente en esta vacante. No se ha mandado nada."><Button className="h-10 self-start" onClick={loadSettings}>Reintentar</Button></StateCard></div></>;
     if (!clientSettings) return <><Head heading={heading} title="Enviar al cliente" detail={props.title} onClose={props.onClose} />
       <div className="flex flex-1 items-center justify-center"><Spinner className="size-6" aria-label="Preparando el envío" /></div></>;
-    return <Composer {...props} client={props.overview.client} heading={heading} sending={sending} clientSettings={clientSettings} />;
+    return <Composer {...props} client={props.overview.client} heading={heading} sending={sending} clientSettings={clientSettings} awaits={awaits} />;
   };
   return <Dialog open onOpenChange={open => { if (!open && !sending.current) props.onClose(); }}>
     <DialogContent showCloseButton={false} initialFocus={heading}
-      className="flex h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 text-[15px] sm:max-w-none lg:h-[min(52.5rem,calc(100dvh-3rem))] lg:w-[calc(100vw-3rem)] lg:max-w-[67.5rem] lg:rounded-3xl">
+      className="flex h-dvh w-full max-w-none flex-col gap-0 overflow-clip rounded-none p-0 text-[15px] sm:max-w-none lg:h-[min(52.5rem,calc(100dvh-3rem))] lg:w-[calc(100vw-3rem)] lg:max-w-[67.5rem] lg:rounded-3xl">
       {content()}
     </DialogContent>
   </Dialog>;
@@ -98,7 +99,7 @@ function Section({ title, hint, children, id }: { title: string; hint?: string; 
   return <section aria-labelledby={id} className="flex flex-col gap-2.5"><div><h3 id={id} className="text-[15px] font-semibold">{title}</h3>{hint && <p className="text-sm text-pretty text-muted-foreground">{hint}</p>}</div>{children}</section>;
 }
 
-function Composer({ vacancyId, title, board, overview, client, items, criteria, marks, agency, recruiter, onClose, onSent, heading, sending, clientSettings }: Props & { client: NonNullable<Overview["client"]>; heading: React.RefObject<HTMLHeadingElement | null>; sending: React.RefObject<boolean>; clientSettings: ClientSettings }) {
+function Composer({ vacancyId, title, board, overview, client, items, criteria, marks, agency, recruiter, onClose, onSent, heading, sending, clientSettings, awaits }: Props & { client: NonNullable<Overview["client"]>; heading: React.RefObject<HTMLHeadingElement | null>; sending: React.RefObject<boolean>; clientSettings: ClientSettings; /** The columns where the client is waited for. */ awaits: ReadonlySet<string> }) {
   const base = useId();
   const [draft, setDraft] = useState<Draft>(() => newDraft(crypto.randomUUID(), clientSettings));
   const [contacts, setContacts] = useState<Contact[] | null>(null);
@@ -147,7 +148,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
   const chosen = (contacts ?? []).filter(contact => draft.contacts.includes(contact.id));
   const message = draft.message ?? suggestedMessage(chosen, items, title);
   const reader = chosen.length ? givenName(chosen[0].full_name) : "el cliente";
-  const plan = useMemo(() => stagePlan(board, items), [board, items]);
+  const plan = useMemo(() => stagePlan(board, items, awaits), [board, items, awaits]);
   // Somebody written and not saved would be left out without a word.
   const missing = (): Problem[] => writing ? [{ field: "contacts", text: "Guarda a la persona que estás escribiendo, o cancela." }, ...problems(draft, contacts ?? [], items, plan, message).filter(entry => entry.field !== "contacts")] : problems(draft, contacts ?? [], items, plan, message);
   const wrong = checked ? missing() : [];
@@ -241,11 +242,11 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
           <div data-field="stage" className={cn("overflow-hidden rounded-2xl ring-1 ring-border", problem("stage") && "ring-destructive")}>
             {plan.kind === "same"
               ? <><button type="button" aria-expanded={choosingStage} onClick={() => setChoosingStage(value => !value)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-muted focus-visible:pf-focus-outline-inset">
-                  <span className="min-w-0 flex-1"><span className="block text-sm text-muted-foreground">{target === plan.current ? "Al enviar, se quedan en" : many ? "Al enviar, pasan a" : "Al enviar, pasa a"}</span><span className="block font-semibold break-words">{board.stages.find(stage => stage.id === target)?.name ?? "Elige una etapa"}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm text-muted-foreground">{target === plan.current ? many ? "Al enviar, se quedan en" : "Al enviar, se queda en" : many ? "Al enviar, pasan a" : "Al enviar, pasa a"}</span><span className="block font-semibold break-words">{board.stages.find(stage => stage.id === target)?.name ?? "Elige una etapa"}</span></span>
                   <span className="text-sm font-semibold text-primary-text">Cambiar</span><ChevronDown aria-hidden="true" className={cn("size-4 text-primary-text transition-transform motion-reduce:transition-none", choosingStage && "rotate-180")} /></button>
                   {choosingStage && <ChoiceList className="border-t border-border [&_[data-slot=choice-list]]:rounded-none [&_[data-slot=choice-list]]:shadow-none" legend="Etapa al enviar" hideLegend value={target ?? null} onValueChange={value => set({ target: value })}
                     options={plan.choices.map(choice => ({ value: choice.id, title: choice.name, description: choice.detail, disabled: choice.blocked, disabledReason: choice.blocked ? choice.detail : undefined }))} />}</>
-              : <p className="px-4 py-3"><span className="block text-sm text-muted-foreground">Al enviar</span><span className="font-semibold">Cada uno pasa a su siguiente etapa</span><span className="block text-sm text-muted-foreground">Vienen de etapas distintas. Si quieres elegir otra, envíalos por separado.</span></p>}
+              : <p className="px-4 py-3"><span className="block text-sm text-muted-foreground">Al enviar</span><span className="font-semibold">{plan.stays ? `Quien ya está en «${plan.stays}» se queda ahí, y los demás pasan a su siguiente etapa` : "Cada uno pasa a su siguiente etapa"}</span><span className="block text-sm text-muted-foreground">Vienen de etapas distintas. Si quieres elegir otra, envíalos por separado.</span></p>}
             {target !== undefined && <Advance board={board} stage={plan.kind === "same" ? target : null} reader={reader} many={many} autoAdvance={draft.autoAdvance} onToggle={value => set({ autoAdvance: value })} />}
           </div>
           {problem("stage") && <FieldError>{problem("stage")}</FieldError>}
