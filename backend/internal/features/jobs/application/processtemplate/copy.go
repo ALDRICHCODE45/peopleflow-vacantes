@@ -19,6 +19,21 @@ var (
 	ErrPublished = errors.New("vacancy already published")
 )
 
+// Portal is what the client sees of a vacancy (client-portal-v1 §2). A vacancy from before has none, and shows nothing new.
+// People needs Progress.
+type Portal struct {
+	Progress   bool `json:"progress"`
+	People     bool `json:"people"`
+	Agreements bool `json:"agreements"`
+	Documents  bool `json:"documents"`
+	Times      bool `json:"times"`
+}
+
+// DefaultPortal is what a template that says nothing about it means.
+func DefaultPortal() Portal {
+	return Portal{Progress: true, Agreements: true, Documents: true}
+}
+
 // Settings is what a vacancy keeps of how it is worked and had no place before (T4). Columns go by the id of the vacancy's
 // column; one without anything to say is not there.
 type Settings struct {
@@ -72,10 +87,15 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 	for _, stage := range defaults.Stages {
 		system[stage.Kind] = stage.ID
 	}
+	client := d.Client
+	if client.Portal == nil {
+		portal := DefaultPortal()
+		client.Portal = &portal
+	}
 	out := Copy{
 		Pipeline:  pipelineconfig.Configuration{SchemaVersion: 2, Exit: defaults.Exit, Retired: []pipelineconfig.RetiredStage{}},
 		Substates: substatecatalog.Empty(), Checklist: checklist.Empty(), AutoSend: []string{}, Delivery: d.Delivery,
-		Settings: Settings{SchemaVersion: 1, Columns: map[string]ColumnSettings{}, Client: d.Client, Interview: d.Interview},
+		Settings: Settings{SchemaVersion: 1, Columns: map[string]ColumnSettings{}, Client: client, Interview: d.Interview},
 	}
 	for _, c := range d.Columns {
 		id, kind := system[c.Key], c.Key
@@ -134,7 +154,11 @@ type Vacancy struct {
 
 // From is the way back: how a vacancy is worked, without anything of its position (T9).
 func From(v Vacancy) Definition {
-	out := Definition{SchemaVersion: 1, DeliveredIn: "in_process", Substates: []string{}, Checklist: v.Checklist.Criteria, Questions: v.Questions, Client: v.Settings.Client, Interview: v.Settings.Interview}
+	client := v.Settings.Client
+	if client.Portal != nil && *client.Portal == DefaultPortal() {
+		client.Portal = nil
+	}
+	out := Definition{SchemaVersion: 1, DeliveredIn: "in_process", Substates: []string{}, Checklist: v.Checklist.Criteria, Questions: v.Questions, Client: client, Interview: v.Settings.Interview}
 	out.Columns = columnsOf(v)
 	wanted := hasWanted(v.Questions)
 	for i, stage := range v.Pipeline.Stages {

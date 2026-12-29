@@ -586,11 +586,13 @@ func run() error {
 		savedJobsHandler:   jobshttp.NewSavedJobsHandler(savedjobsstore.NewStore(pool)),
 		requesterHandler:   requesterHandler, clientsHandler: clientsHandler, submissionsHandler: newSubmissionsHandler(boardStore, auditRepo, submissionsSwitch.Enabled()),
 		portalHandler:      clientportal.NewHandler(clientportal.NewStore(pool, auditRepo, movementStorage), clientportal.NewLimiter(), draftjson.Decode),
+		portalVacancies:    newPortalVacancies(pool, submissionsSwitch.Enabled()),
 		inboxHandler:       newInboxHandler(pool),
 		automationsHandler: newAutomationsHandler(boardStore),
 		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(draftStore),
+		clientViewHandler:      jobshttp.NewClientViewHandler(draftStore),
 		queries:                queries, pool: poolPinger, readinessTimeout: cfg.ReadinessTimeout,
 		// Task 6.3 (design §8.3): compose the no-op HTTP metrics default —
 		// zero-dependency, no exporter, no metrics endpoint in this change.

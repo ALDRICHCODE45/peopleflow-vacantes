@@ -33,6 +33,28 @@ Other portal routes go behind `Handler.RequireSession` and read `FromContext`. O
 
 Tests: `TestPortal_*` and `TestPortalReview_*` in `cmd/api`, with `make test-integration-ci` and a disposable database in `DRAFT_TEST_DATABASE_URL`.
 
+## What a contact sees of their vacancies
+
+Contract: `docs/contracts/client-portal-v1.md`. `clientportal/vacancies.go` reads, `unnamed.go` says what may be told of somebody the
+client does not know yet, and `cmd/api/client_portal.go` brings what the vacancies and the board know, that the portal does not import.
+
+- **Who sees.** `seenSQL` starts from `vacancy_client_contacts`: nobody sees a vacancy until it is shared with them. A send shares it
+  in its own transaction, also with whoever had been taken out. It must also still be of their client and published.
+- **The path** is `VacancyFact.stopOf`, from the last send to that client and from what the column is. It is the only rule: the
+  numbers of the home, those of the vacancy and the lists of people use it. No name of a column leaves the API.
+- **Names** come from the frozen `disclosed`. Whoever was not presented is only in the number. A contact who did not receive that
+  send gets the name without its ids, because opening it would be a `404`.
+- **Without their data**: only with `people` in the vacancy and `CLIENT_SUBMISSIONS_ENABLED`, from three people on. The skills are the
+  words of the vacancy, never those of the person. `roleOnly` cuts a title where it starts to say an employer; it also shortens
+  «Especialista en Nómina», on purpose.
+- **Times** compare dates of Mexico City, so that «ours» and «yours» always add up to the days it has taken.
+- **Cost**: the home makes the same number of queries for one vacancy as for many, and a test counts them. Do not read per vacancy.
+
+A contact added by hand sees the vacancy the next time they enter, but has no link of their own until an email brings one: today a
+link belongs to a send.
+
+Tests: `TestPortalVacancies_*` in `cmd/api`, and `unnamed_test.go`.
+
 ## Emails
 
 `clientmail.Mailer` (started in `cmd/api/main.go`) sends what is in `client_email_deliveries` and queues the reminders of the day.

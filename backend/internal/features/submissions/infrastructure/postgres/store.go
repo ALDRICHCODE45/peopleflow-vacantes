@@ -316,6 +316,11 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 	if _, err := tx.Exec(ctx, `INSERT INTO client_batch_recipients(batch_id,contact_id) SELECT $1,unnest($2::uuid[])`, batch.ID, batch.ContactIDs); err != nil {
 		return app.Result{}, fmt.Errorf("insert recipients: %w", err)
 	}
+	// Whoever receives candidates sees their vacancy from then on, also when they had been taken out of it (client-portal-v1 P1).
+	if _, err := tx.Exec(ctx, `INSERT INTO vacancy_client_contacts(vacancy_id,contact_id,company_id,added_at) SELECT $1,unnest($2::uuid[]),$3,$4
+ ON CONFLICT (vacancy_id,contact_id) DO UPDATE SET added_by=NULL,added_at=EXCLUDED.added_at,removed_at=NULL WHERE vacancy_client_contacts.removed_at IS NOT NULL`, vacancy, batch.ContactIDs, company, now); err != nil {
+		return app.Result{}, fmt.Errorf("share vacancy with recipients: %w", err)
+	}
 	if err := db.New(tx).EnqueueClientInvitations(ctx, batch.ID); err != nil {
 		return app.Result{}, fmt.Errorf("queue invitations: %w", err)
 	}

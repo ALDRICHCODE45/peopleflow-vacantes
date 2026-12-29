@@ -664,7 +664,7 @@ type JobDraftProcessSetting struct {
 	Settings        []byte      `json:"settings"`
 	TemplateID      pgtype.UUID `json:"template_id"`
 	TemplateVersion pgtype.Int8 `json:"template_version"`
-	TemplateName    string      `json:"template_name"`
+	TemplateName    pgtype.Text `json:"template_name"`
 }
 
 type JobDraftPsychometricProfile struct {
@@ -1061,6 +1061,15 @@ type VacancyAssignmentFunction struct {
 	StartCause   string             `json:"start_cause"`
 	EndedAt      pgtype.Timestamptz `json:"ended_at"`
 	EndCause     pgtype.Text        `json:"end_cause"`
+}
+
+type VacancyClientContact struct {
+	VacancyID uuid.UUID          `json:"vacancy_id"`
+	ContactID uuid.UUID          `json:"contact_id"`
+	CompanyID uuid.UUID          `json:"company_id"`
+	AddedBy   pgtype.UUID        `json:"added_by"`
+	AddedAt   pgtype.Timestamptz `json:"added_at"`
+	RemovedAt pgtype.Timestamptz `json:"removed_at"`
 }
 
 type VacancyCloseTargetChange struct {

@@ -29,18 +29,21 @@ Pains it removes (user's words): «nadie nunca lo mando» (the daily report); «
 - Counts, times, coverage and delivery dates are computed for members only; nothing answers to a client's session.
 - Documents have no «shared with the client»; agreements do not exist, and changes of a published vacancy keep no history of their fields.
 
-## Tasks (after approval)
+## Tasks
 
-- [ ] T1 | S1-S9 | contract
-- [ ] T2 | S1-S3, S6 | API: vacancies of a contact and their path
-- [ ] T3 | S4 | agreements, both sides
-- [ ] T4 | S5 | shared documents
-- [ ] T5 | S7 | what the client sees, in the template and the vacancy
-- [ ] T6 | S1-S6 | pages of the portal
-- [ ] T7 | S8 | the emails
+- [x] T1 | S1-S9 | contract `docs/contracts/client-portal-v1.md`
+- [x] T2 | S1-S3, S6, S7 | API 1: who sees each vacancy, `client.portal`, home and vacancy | commit d49037c0, one slice: the setting and the reading prove each other
+- [ ] T3 | S1-S3, S6, S7 | pages: home, vacancy, and «Lo que ve tu cliente» in the template and the vacancy
+- [ ] T4 | S4 | agreements: API, both pages, inbox and email
+- [ ] T5 | S5 | shared documents, both sides
+- [ ] T6 | S8 | the summary of Mondays
 
 ## Log
 
 - L1 (user, 2026-12-28) «Ahora no puedo hermano me iré a dormir, que puedes hacer mientras duermo??». He was told that the proposal of this delivery would be drawn, and that nothing would be built.
 - L2 (parent) Drawings made: 01 to 07 in `design/client-portal/`. A lawyer still has to read the view without personal data (LFPDPPP art. 2, V) before production.
 - L3 (user, 2026-12-28) «1. me gusta.. [...] por ahora doy el visto bueno de todo, el portal, las automatizaciones, etc..». He did not answer Q2-Q4 one by one, so what was recommended to him stands: the times off by default, people without their data off by default, and the client may upload documents.
+- L4 (parent, 2026-12-28) Contract written. Not in the drawings, to tell the user: a contact sees a vacancy only when somebody shares it with them (a client may have a confidential one); with fewer than 3 people in a stop only the number is said; and an agreement counts until the new one is confirmed.
+- L5 (parent, 2026-12-28) The first draft of T2 by a worker was not kept: it put the setting outside `client`, failed in a vacancy without its own columns, took «Contigo» from the column and not from the send, showed the title that had been sent of people without their data, asked once per vacancy and hid errors. The reading was written again (`clientportal/vacancies.go`) and the setting was corrected by another worker. Found on the way: internal areas are requesters with contacts too, so the portal is also theirs.
+- L6 (parent, 2026-12-28) Open for T3: somebody added by hand has no way in until an email brings them a link (they arrive with T4 and T6). The page must say it, or give the recruiter a link to send.
+- L7 (parent, 2026-12-28) T2 checked by an independent verifier: the eleven rules met. Two conditions had no test (a send that was withdrawn, a guest of another client): added, and each test fails without its condition.
