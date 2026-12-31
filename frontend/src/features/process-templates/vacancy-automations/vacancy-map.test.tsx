@@ -26,7 +26,7 @@ it("draws the vacancy with how many people are in each column, and nothing to ch
   expect(screen.getByText("2").textContent).toBe("2 personas ahora");
   expect(screen.getByText("1").textContent).toBe("1 persona ahora");
   expect(screen.queryByText("0")).toBeNull();
-  expect(screen.getByRole("button", { name: "Editar en esta vacante" })).toHaveAttribute("href", "/empresa/vacantes/v/configuracion/automatizaciones");
+  expect(screen.getByRole("button", { name: "Editar en esta vacante" })).toHaveAttribute("href", "/empresa/vacantes/v/configuracion/proceso");
   expect(screen.queryByRole("button", { name: /Agregar|Guardar/ })).toBeNull();
 });
 it("tells what is touched, closes with Escape, and leaves the focus where it was", async () => {

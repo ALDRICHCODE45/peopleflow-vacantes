@@ -106,7 +106,7 @@ export function JobsSalaryFields({ idPrefix, query, onChange, errors: draftError
         <FieldLabel htmlFor={`${idPrefix}${key}`}>{label}</FieldLabel>
         <Select name={key} items={options} value={values[key] || DEFAULT_SALARY_UNITS[key]} onValueChange={value => edit(key, value ?? DEFAULT_SALARY_UNITS[key])}>
           <SelectTrigger id={`${idPrefix}${key}`} className={`min-h-10 w-full max-lg:min-h-11 ${BRAND_FOCUS}`}><SelectValue /></SelectTrigger>
-          <SelectContent className="min-w-max"><SelectGroup>{options.map(option => <SelectItem key={option.value} value={option.value} className="min-h-10">{"name" in option ? option.name : option.label}</SelectItem>)}</SelectGroup></SelectContent>
+          <SelectContent><SelectGroup>{options.map(option => <SelectItem key={option.value} value={option.value}>{"name" in option ? option.name : option.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
       </Field>)}
     </div>

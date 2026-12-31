@@ -36,6 +36,6 @@ it.each([false, true])("keeps empty checklist discoverable (readOnly=%s)", async
   const heading = await screen.findByRole("heading", { name: "Esta vacante todavía no tiene criterios", level: 3 });
   expect(heading.closest('[data-slot="empty"]')?.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-primary/10");
   expect(screen.getByText(readOnly ? "El proceso finalizó. El checklist está en solo lectura." : "Define qué revisar en cada candidato con un checklist interno. No rechaza ni mueve personas automáticamente.")).toBeVisible();
-  expect(screen.getByRole("link", { name: readOnly ? "Ver checklist" : "Agregar criterio" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/checklist`);
+  expect(screen.getByRole("link", { name: readOnly ? "Ver checklist" : "Agregar criterio" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/evaluacion#checklist`);
   if (readOnly) expect(screen.queryByRole("link", { name: "Agregar criterio" })).not.toBeInTheDocument();
 });

@@ -3,7 +3,7 @@ import { indexOf, loose, withClient } from "../edit";
 import type { Selection } from "../selection";
 
 /** Where everything goes. The whole path always fits: with less room the columns are smaller and closer, and nothing scrolls. */
-export interface Geometry { width: number; height: number; small: boolean; tile: number; pitch: number; first: number; base: number; above: number; below: number; card: number }
+export interface Geometry { width: number; height: number; small: boolean; /** Little room above the path: the card of the client says less. */ low: boolean; tile: number; pitch: number; first: number; base: number; above: number; below: number; card: number }
 
 /** Left of the first column go the names of the two rows; the panel covers the right when it is open. */
 const LEFT = 150, RIGHT = 34, PANEL = 396, DOCK = 96;
@@ -11,10 +11,11 @@ const LEFT = 150, RIGHT = 34, PANEL = 396, DOCK = 96;
 export const NARROW = 900;
 
 export function measure(width: number, height: number, count: number): Geometry {
-  const pitchOf = (tile: number) => Math.min(176, (width - LEFT - RIGHT - tile) / (count - 1)), free = height - DOCK;
-  const small = height < 770 || pitchOf(84) < 136, tile = small ? 68 : 84, pitch = pitchOf(tile), off = small ? 124 : 158;
+  const pitchOf = (tile: number) => Math.min(216, (width - LEFT - RIGHT - tile) / (count - 1)), free = height - DOCK;
+  const small = height < 640 || pitchOf(84) < 136, tile = small ? 68 : 84, pitch = pitchOf(tile), off = small ? 124 : 158;
   const base = Math.round(small ? Math.max(318, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
-  return { width, height, small, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off - (small ? 10 : 0), below: Math.min(base + off + 4, height - DOCK - 48), card: small ? 76 : 128 };
+  const low = small || height < 770;
+  return { width, height, small, low, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off - (small ? 10 : 0), below: Math.min(base + off + 4, height - DOCK - 48), card: low ? 76 : 128 };
 }
 
 export const xOf = (g: Geometry, index: number) => g.first + index * g.pitch;
@@ -71,7 +72,7 @@ export function zones(g: Geometry, columns: Column[]): Zone[] {
   });
   return groups.map(([from, to]) => {
     const left = xOf(g, from) - g.pitch / 2 + 6, width = g.pitch * (to - from + 1) - 12, approval = columns.findIndex((column, index) => index >= from && index <= to && column.purpose === "client_approval");
-    const wide = g.small ? 220 : 288, card = to > from ? Math.min(wide, width - 20) : wide, edge = card / 2 + 14;
+    const wide = g.low ? 220 : 288, card = to > from ? Math.min(wide, width - 20) : wide, edge = card / 2 + 14;
     return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card, middle: Math.max(edge, Math.min(g.width - edge, left + width / 2)) };
   });
 }

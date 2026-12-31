@@ -16,7 +16,7 @@ export function SubstateSelect({ board, item, onChange, disabled, describedBy, c
     <FieldLabel htmlFor={id} className="sr-only">Subestado</FieldLabel>
     <Select items={options} value={item.substate_id ?? NO_SUBSTATE} disabled={disabled} onValueChange={value => { if (value !== null) onChange(item.id, value === NO_SUBSTATE ? null : value); }}>
       <SelectTrigger id={id} aria-label="Subestado" aria-describedby={describedBy} className="min-h-10 w-full"><SelectValue /></SelectTrigger>
-      <SelectContent><SelectGroup>{options.map(option => <SelectItem key={option.value} value={option.value} className="min-h-10">{option.label}</SelectItem>)}</SelectGroup></SelectContent>
+      <SelectContent><SelectGroup>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent>
     </Select>
   </Field></FieldGroup>;
 }

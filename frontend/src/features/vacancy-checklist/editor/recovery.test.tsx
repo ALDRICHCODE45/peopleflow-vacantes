@@ -12,7 +12,7 @@ const otherId = "223e4567-e89b-42d3-a456-426614174000";
 const baseline: Checklist = { version: "1", criteria: [{ id, kind: "manual", params: {}, label: "Disponibilidad", importance: "required" }], reminder_stage_ids: [] };
 const stages = [{ id: otherId, kind: "custom" as const, name: "Entrevista" }];
 function setup(checklist = baseline) { render(<ChecklistEditor draftId={id} checklist={checklist} etag={'"loaded"'} stages={stages} fields={{}} questions={[]} />); }
-function change() { fireEvent.click(screen.getByRole("checkbox", { name: "Entrevista" })); fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" })); }
+function change() { fireEvent.click(screen.getByRole("button", { name: "Deseable" })); fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" })); }
 beforeEach(() => { vi.resetAllMocks(); vi.stubGlobal("PointerEvent", MouseEvent); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("recognizes an uncertain save that actually succeeded, adopts its ETag, and never repeats it", async () => {
@@ -23,7 +23,7 @@ it("recognizes an uncertain save that actually succeeded, adopts its ETag, and n
   setup(); change(); fireEvent.click(await screen.findByRole("button", { name: "Comprobar" }));
   expect(await screen.findByText("Checklist guardado")).toBeVisible();
   expect(saveChecklistAction).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+  expect(screen.queryByRole("region", { name: "Cambios sin guardar" })).not.toBeInTheDocument();
 });
 it("unlocks a safely retryable save only after an unchanged baseline is read", async () => {
   vi.mocked(saveChecklistAction).mockResolvedValue({ ok: false, reason: "no_response", reference: {} });
@@ -34,7 +34,7 @@ it("unlocks a safely retryable save only after an unchanged baseline is read", a
   fireEvent.click(screen.getByRole("button", { name: "Comprobar" }));
   expect(await screen.findByText("No se guardó el checklist")).toBeVisible();
   expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
-  expect(screen.getByRole("checkbox", { name: "Entrevista" })).toBeChecked();
+  expect(screen.getByRole("button", { name: "Deseable" })).toHaveAttribute("aria-pressed", "true");
   expect(saveChecklistAction).toHaveBeenCalledTimes(1);
 });
 it("conflict recovery reads once and replaces local work only on explicit reload", async () => {

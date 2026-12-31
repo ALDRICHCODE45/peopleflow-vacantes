@@ -13,6 +13,7 @@ vi.mock("@/components/company-dashboard/site-header", () => ({
   SiteHeader: (props: { title?: string | null; parent?: { label: string; href: string }; status?: ReactNode }) => <header data-testid="site-header" data-title={String(props.title)} data-has-status={String(props.status !== undefined)}>{props.parent && <a href={props.parent.href}>{props.parent.label}</a>}</header>,
 }));
 vi.mock("@/components/feedback/notify", () => ({ notifyActionResult: vi.fn(), dismissActionResult: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn() })), useSearchParams: vi.fn(() => new URLSearchParams()) }));
 // Only the portal boundary is replaced: the menu content and its callbacks are the product's.
 vi.mock("@/components/ui/dropdown-menu", async () => {
   const React = await import("react");
@@ -40,7 +41,7 @@ it("offers Pipeline, Mapa, Documentos and Configuración as links to the four va
   frame();
   const links = within(tabsNav()).getAllByRole("link");
   expect(links.map(link => link.textContent)).toEqual(["Pipeline", "Mapa", "Documentos", "Configuración"]);
-  expect(links.map(link => link.getAttribute("href"))).toEqual([`/empresa/vacantes/${id}/pipeline`, `/empresa/vacantes/${id}/mapa`, `/empresa/vacantes/${id}/documentos`, `/empresa/vacantes/${id}/configuracion`]);
+  expect(links.map(link => link.getAttribute("href"))).toEqual([`/empresa/vacantes/${id}/pipeline`, `/empresa/vacantes/${id}/mapa`, `/empresa/vacantes/${id}/documentos`, `/empresa/vacantes/${id}/configuracion/proceso`]);
 });
 it.each([["pipeline", "Pipeline"], ["mapa", "Mapa"], ["documentos", "Documentos"], ["configuracion", "Configuración"]] as const)("marks only %s as the current page", (active, label) => {
   frame({ active });

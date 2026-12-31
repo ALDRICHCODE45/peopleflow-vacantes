@@ -1,0 +1,15 @@
+{
+  "title": "Configuración de la vacante",
+  "brief": "De ocho secciones a cuatro, sin menú lateral: el proceso se edita sobre su propio mapa, y cada campo mide lo que mide su dato. En celular, primero la lista y luego una sección a la vez",
+  "feature": "odd/tasks/configurable-processes.md",
+  "artboards": [
+    { "file": "01-proceso.html", "title": "01 · Proceso", "tradeoff": "Junta columnas y automatizaciones. Toca una columna o una pieza de abajo y cámbiala", "width": 1440, "height": 900 },
+    { "file": "02-antes-de-guardar.html", "title": "02 · Antes de guardar", "tradeoff": "Dice a quién toca el cambio, por su nombre, y que nadie más se mueve", "width": 1440, "height": 900 },
+    { "file": "03-entrega-y-plazas.html", "title": "03 · Entrega y plazas", "tradeoff": "Junta Entrega y Solicitud en dos frases que se leen, con las fechas en una línea", "width": 1440, "height": 900 },
+    { "file": "04-evaluacion.html", "title": "04 · Evaluación", "tradeoff": "La checklist y la prueba, juntas. Los días y la columna solo salen con la prueba encendida", "width": 1440, "height": 900 },
+    { "file": "05-personas.html", "title": "05 · Personas", "tradeoff": "Quién la trabaja, quién decide y quién la mira", "width": 1440, "height": 900 },
+    { "file": "06-en-celular.html", "title": "06 · En celular", "tradeoff": "Primero las cuatro, con lo que dicen hoy; una a la vez, sin repetir el menú", "width": 390, "height": 844 },
+    { "file": "07-proceso-en-celular.html", "title": "07 · Proceso en celular", "tradeoff": "El camino va hacia abajo y cada cosa se cambia en un panel al alcance del pulgar", "width": 390, "height": 844 },
+    { "file": "08-en-oscuro.html", "title": "08 · En oscuro", "tradeoff": "Con el panel de una columna abierto", "width": 1440, "height": 900 }
+  ]
+}

@@ -56,7 +56,7 @@ it("renders known completed groups and pending configuration links without inven
   const request = screen.getByRole("region", { name: "Configuración de solicitud" });
   expect(await within(request).findByText("Completa")).toBeVisible();
   expect(screen.getByRole("link", { name: "Completar Objetivo de entrega" })).toHaveAttribute("href", "/empresa/vacantes/draft-id/configuracion/entrega");
-  expect(screen.getByRole("link", { name: "Configurar solicitud y entrega" })).toHaveAttribute("href", "/empresa/vacantes/draft-id/configuracion/solicitud");
+  expect(screen.getByRole("link", { name: "Configurar solicitud y entrega" })).toHaveAttribute("href", "/empresa/vacantes/draft-id/configuracion/entrega");
   for (const name of ["Completar Objetivo de entrega", "Configurar solicitud y entrega"]) {
     expect(screen.getByRole("link", { name })).not.toHaveAttribute("role");
     expect(screen.getByRole("link", { name }).tagName).toBe("A");

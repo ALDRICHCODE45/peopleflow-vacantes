@@ -272,7 +272,7 @@ export function DraftDescriptionEditor({
               if (preset) run(instance => instance.chain().focus().setFontSizePreset(preset).run());
             }}>
               <SelectTrigger className="h-10 w-auto min-w-28 shrink-0" aria-label="Tamaño de letra"><SelectValue placeholder="Tamaño">{activeSizePreset === null ? "Tamaño" : { small: "Pequeño", normal: "Normal", large: "Grande" }[activeSizePreset]}</SelectValue></SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}><SelectGroup>{FONT_SIZE_PRESETS.map(preset => <SelectItem key={preset} value={preset}>{SIZE_LABELS[preset]}</SelectItem>)}</SelectGroup></SelectContent>
+              <SelectContent><SelectGroup>{FONT_SIZE_PRESETS.map(preset => <SelectItem key={preset} value={preset}>{SIZE_LABELS[preset]}</SelectItem>)}</SelectGroup></SelectContent>
             </Select>
             {/* Secondary commands live in a native menu: compact mode stays one
                 row at 280px without shrinking independent touch targets. */}

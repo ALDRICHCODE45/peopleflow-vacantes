@@ -81,7 +81,7 @@ export function MultiSelect({ id, label, options, value, onChange, placeholder =
           const checked = value.includes(item);
           // `stroke-*` on the check, not `text-*`: a highlighted row recolors every descendant.
           // The checkbox replaces the wrapper's trailing check, which is always the last child.
-          return <ComboboxItem key={item} value={item} disabled={full && !checked} className="min-h-10 gap-2.5 rounded-lg pr-2 pl-2 max-lg:min-h-11 [&>span:nth-child(3)]:hidden">
+          return <ComboboxItem key={item} value={item} disabled={full && !checked} className="pr-2.5 data-selected:bg-transparent data-highlighted:bg-accent [&>span:nth-child(3)]:hidden">
             <span aria-hidden="true" className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] border transition-colors", checked ? "border-primary bg-primary" : "border-control-edge bg-background")}>
               <CheckIcon className={cn("size-3 stroke-primary-foreground stroke-3 transition-[opacity,scale] duration-100", checked ? "scale-100 opacity-100" : "scale-50 opacity-0")} />
             </span>

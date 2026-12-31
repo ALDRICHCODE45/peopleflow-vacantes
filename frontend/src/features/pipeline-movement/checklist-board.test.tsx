@@ -102,7 +102,7 @@ it("integrates card fit and stable best-fit ordering in columns", async () => {
   const sort = within(toolbar).getByRole("combobox", { name: "Orden" });
   expect(sort).toHaveTextContent("Orden: Llegada");
   fireEvent.click(sort);
-  fireEvent.click(await screen.findByRole("option", { name: "Mejor ajuste (checklist)" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Mejor ajuste" }));
   expect(sort).toHaveTextContent("Orden: Mejor ajuste");
   expect(within(column).getAllByRole("listitem").map(row => row.textContent)).toEqual([expect.stringContaining("Beatriz"), expect.stringContaining("Ana"), expect.stringContaining("Carlos")]);
 });

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { loadDraftPipelineAction, previewPipelineAction, saveDraftPipelineAction, type DraftPipelineActionFailure, type DraftPipelineActionResult, type PipelinePreviewActionResult } from "@/features/jobs/drafts/pipeline/actions";
+import { loadProcessAction } from "@/features/process-templates/actions";
 import type { PipelineImpactPreview } from "@/features/jobs/drafts/pipeline/client";
 import { canMoveTo, editorFromPipeline, moveStageTo, toPutBody, validateEditor, type PipelineEditorState } from "@/features/jobs/drafts/pipeline/editor-model";
 import { appliedImpactNotice, pipelineFailureNotice } from "@/features/employer-vacancies/stage-config/feedback";
@@ -22,7 +23,7 @@ export function useBoardColumnOrder(vacancyId: string, board: Board | null, disa
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [pending, setPending] = useState<"preview" | "save" | "refresh" | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  const [unavailable, setUnavailable] = useState(false), [allowed, setAllowed] = useState(true);
   const [notice, setNotice] = useState<ColumnNotice | null>(null);
   const mutex = useRef(false);
   const intent = useRef<Confirmation | null>(null);
@@ -36,8 +37,10 @@ export function useBoardColumnOrder(vacancyId: string, board: Board | null, disa
   useEffect(() => {
     alive.current = true;
     let current = true;
-    void readPipeline(vacancyId).then(result => {
+    // The order is part of the process: whoever only looks at it is not offered to change it. If that cannot be known, the API says it.
+    void Promise.all([readPipeline(vacancyId), loadProcessAction(vacancyId).catch(() => null)]).then(([result, process]) => {
       if (!current) return;
+      setAllowed(!process?.ok || process.data.can_edit || process.data.read_only_reason !== "not_responsible");
       if (result.ok) setLoaded(result);
       else setUnavailable(true);
     });
@@ -136,7 +139,7 @@ export function useBoardColumnOrder(vacancyId: string, board: Board | null, disa
     }
     intent.current = null; setConfirmation(null); setPending(null); mutex.current = false;
   }
-  return { board, editor, locked: locked || !!confirmation, confirmation, closeConfirmation, confirmMove, busy, pending,
+  return { allowed, board, editor, locked: locked || !!confirmation, confirmation, closeConfirmation, confirmMove, busy, pending,
     unavailable: unavailable || (!!editor && !!board && !matches && !busy), notice, move, refresh };
 }
 export type BoardColumnOrder = ReturnType<typeof useBoardColumnOrder>;

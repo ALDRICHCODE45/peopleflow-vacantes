@@ -148,10 +148,10 @@ function Between({ g, at: [x, y], top, from, column, rule, hiring, tool, on, aim
 
 function ClientCard({ g, definition, width, at: [x, y], column, on, answering, onOpen }: { g: Geometry; definition: Definition; width: number; at: [number, number]; column: ColumnKey; on: boolean; answering: boolean; onOpen: MapProps["onOpen"] }) {
   return <button type="button" data-open={`client:${column}`} data-on={on} aria-label={`Lo que recibe tu cliente: ${days(definition.client.days)} para responder`} onClick={() => onOpen({ piece: "client", column })}
-    className={cn(css.at, css.lifted, ROUND, "z-3 flex cursor-pointer flex-col items-stretch overflow-hidden rounded-[20px] bg-card text-left", g.small ? "px-3 py-2.5" : "px-3.5 py-3")} style={at(x, y, { width, height: g.card })}>
+    className={cn(css.at, css.lifted, ROUND, "z-3 flex cursor-pointer flex-col items-stretch overflow-hidden rounded-[20px] bg-card text-left", g.low ? "px-3 py-2.5" : "px-3.5 py-3")} style={at(x, y, { width, height: g.card })}>
     <span className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-[13.5px] font-semibold whitespace-nowrap"><Building2 aria-hidden="true" className="size-4 text-primary-text" />Tu cliente</span>{width >= 256 && <span className="text-xs whitespace-nowrap text-muted-foreground">{days(definition.client.days)} para responder</span>}</span>
-    <span className={cn("mt-1.5 text-[12.5px] leading-snug text-muted-foreground", g.small ? "line-clamp-1" : "line-clamp-2")}>{messageOf(definition)}</span>
-    {!g.small && <span aria-hidden="true" className="mt-auto flex gap-1.5 text-xs font-semibold"><span className={cn("rounded-lg bg-primary px-2.5 py-1 text-primary-foreground", answering && "outline-3 outline-brand-selected-edge")}>Me interesa</span><span className="rounded-lg px-2.5 py-1 ring-1 ring-border ring-inset">No por ahora</span></span>}
+    <span className={cn("mt-1.5 text-[12.5px] leading-snug text-muted-foreground", g.low ? "line-clamp-1" : "line-clamp-2")}>{messageOf(definition)}</span>
+    {!g.low && <span aria-hidden="true" className="mt-auto flex gap-1.5 text-xs font-semibold"><span className={cn("rounded-lg bg-primary px-2.5 py-1 text-primary-foreground", answering && "outline-3 outline-brand-selected-edge")}>Me interesa</span><span className="rounded-lg px-2.5 py-1 ring-1 ring-border ring-inset">No por ahora</span></span>}
   </button>;
 }
 

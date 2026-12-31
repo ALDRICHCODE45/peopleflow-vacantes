@@ -4,7 +4,7 @@ import { loadProfileAction } from "../actions";
 import type { Profile, Result } from "../model";
 import { loadDraftPipelineAction, type DraftPipelineActionResult } from "@/features/jobs/drafts/pipeline/actions";
 import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
-import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/columns-module";
+import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/load-reason";
 import { ConfigLifecycleProvider } from "@/features/employer-vacancies/vacancy-config/lifecycle";
 import { ProfileEditor } from "./editor";
 import { ProfileSkeleton } from "./loading";

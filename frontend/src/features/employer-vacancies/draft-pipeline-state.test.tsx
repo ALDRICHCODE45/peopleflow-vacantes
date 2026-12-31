@@ -12,6 +12,7 @@ vi.mock("@/features/pipeline-movement/actions", () => ({ loadBoardAction: vi.fn(
 vi.mock("@/features/jobs/drafts/pipeline/publication-actions", () => ({ loadDraftPublicationAction: vi.fn(), publishDraftAction: vi.fn() }));
 vi.mock("@/features/jobs/drafts/reopen/load", () => ({ loadDraftForEditAction: vi.fn() }));
 vi.mock("@/features/jobs/drafts/pipeline/actions", () => ({ loadDraftPipelineAction: vi.fn(), saveDraftPipelineAction: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn() })), useSearchParams: vi.fn(() => new URLSearchParams()) }));
 // Like the real header: `title={null}` drops the heading (the vacancy frame owns the h1) and nothing but the crumb is passed.
 const headerProps = vi.hoisted(() => ({ calls: [] as { title?: string | null; status?: unknown }[] }));
 vi.mock("@/components/company-dashboard/site-header", () => ({ SiteHeader: ({ title, parent, status }: { title?: React.ReactNode; parent: { label: string; href: string }; status?: React.ReactNode }) => { headerProps.calls.push({ title: title as string | null | undefined, status }); return <header>{title !== null && <h1>{title}</h1>}<a href={parent.href}>{parent.label}</a>{status}</header>; } }));
@@ -66,10 +67,10 @@ it.each([read.fields.title, null])("renders title %s, badge, empty state and con
   const header = container.querySelector('[data-slot="card-header"]')!;
   expect(within(header as HTMLElement).getByText("Vacante en borrador")).toBeVisible();
   const columns = within(header.querySelector('[data-slot="card-action"]') as HTMLElement).getByRole("link", { name: "Configurar columnas" });
-  expect(columns).toHaveAttribute("href", `/empresa/vacantes/${read.id}/configuracion/columnas`);
+  expect(columns).toHaveAttribute("href", `/empresa/vacantes/${read.id}/configuracion/proceso`);
   // Besides the «Configuración» tab (navigation of the frame), the draft card has this one entry point.
   expect(screen.getAllByRole("link", { name: /Configurar/ })).toHaveLength(1);
-  expect(screen.getByRole("link", { name: "Configuración" })).toHaveAttribute("href", `/empresa/vacantes/${read.id}/configuracion`);
+  expect(screen.getByRole("link", { name: "Configuración" })).toHaveAttribute("href", `/empresa/vacantes/${read.id}/configuracion/proceso`);
   expect(screen.queryByRole("link", { name: "Configuración de la vacante" })).not.toBeInTheDocument();
   expect(within(container.querySelector('[data-slot="card-footer"]') as HTMLElement).getByText("Puedes configurar las columnas de tu proceso antes de publicar.")).toBeVisible();
   // Leaving the screen is navigation, outside the card.
@@ -166,7 +167,7 @@ it("S9: the pipeline route renders the vacancy tabs with Pipeline current, and p
     ["Pipeline", `/empresa/vacantes/${read.id}/pipeline`, "page"],
     ["Mapa", `/empresa/vacantes/${read.id}/mapa`, null],
     ["Documentos", `/empresa/vacantes/${read.id}/documentos`, null],
-    ["Configuración", `/empresa/vacantes/${read.id}/configuracion`, null],
+    ["Configuración", `/empresa/vacantes/${read.id}/configuracion/proceso`, null],
   ]);
   expect(headerProps.calls.length).toBeGreaterThan(0);
   for (const call of headerProps.calls) expect(call).toEqual({ title: null, status: undefined });

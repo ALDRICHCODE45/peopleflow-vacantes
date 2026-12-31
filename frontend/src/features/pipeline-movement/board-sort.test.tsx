@@ -60,7 +60,7 @@ async function mount() {
   await screen.findByText("1/1 obligatorios");
 }
 function names(column = "Entrada") { return within(screen.getByRole("region", { name: `Candidatos en ${column}` })).getAllByRole("button", { name: /^Ver detalle de/ }).map(card => card.getAttribute("aria-label")); }
-function chooseFit() { fireEvent.click(screen.getByRole("option", { name: "Mejor ajuste (checklist)" })); }
+function chooseFit() { fireEvent.click(screen.getByRole("option", { name: "Mejor ajuste" })); }
 it("shows the active order, sorts cards locally and restores arrival order", async () => {
   await mount();
   const original = names();

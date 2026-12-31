@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ScanSearch } from "lucide-react";
+import { notifyActionResult } from "@/components/feedback/notify";
 import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-dialog";
 import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
@@ -40,20 +41,25 @@ export function ChecklistBody({ definition, problems, readOnly, onChange }: Colu
   </Body>;
 }
 
-export function SubstatesBody({ definition, problems, readOnly, onChange }: ColumnPanelProps) {
+export function SubstatesBody({ definition, problems, readOnly, vacancy, onChange }: ColumnPanelProps) {
   const { substates } = definition, set = (next: string[]) => onChange({ ...definition, substates: next });
   if (readOnly) return <Body>{substates.length === 0 ? <Note>«En proceso» no tiene pasos.</Note> : <ol className="flex list-inside list-decimal flex-col gap-2 text-[15px]">{substates.map(step => <li key={step}>{step}</li>)}</ol>}</Body>;
   const wrong = problems.find(problem => problem.piece === "substates");
+  const remove = (step: string, index: number) => {
+    // Whoever is in it would be left without a step: it is emptied on the board first.
+    if (vacancy?.stepsInUse.includes(step)) return notifyActionResult({ key: "template-tip", type: "info", title: `Todavía hay alguien en «${step}»`, description: "Cámbialo de paso en el pipeline y luego lo quitas." });
+    set(substates.toSpliced(index, 1));
+  };
   return <Body>
     {/* A step has nothing but its name, so its place is what tells it apart while it is written. */}
     <ListEditor items={substates} idOf={(_, index) => String(index)} nameOf={step => step} numbered limit={MAX_SUBSTATES} empty="Todavía no hay pasos. Escribe el primero, por ejemplo «Oferta»."
-      onChange={set} wrongOf={step => wrong?.id === step.trim() ? wrong.text : undefined} add={{ label: "Otro paso", max: MAX_NAME, make: name => name }}
+      onChange={set} onRemove={remove} wrongOf={step => wrong?.id === step.trim() ? wrong.text : undefined} add={{ label: "Otro paso", max: MAX_NAME, make: name => name }}
       row={(step, index, change) => <Line label={`Paso ${index + 1}`} value={step} max={MAX_NAME} onChange={change} />} />
   </Body>;
 }
 
-export function PsychometricBody() {
-  return <Body><p className="text-[15px] leading-relaxed text-pretty">El candidato recibe un enlace por correo y tú ves el resultado en su tarjeta.</p><Note>Qué se evalúa lo eliges en cada vacante, porque depende del puesto. Hasta entonces no se manda nada.</Note></Body>;
+export function PsychometricBody({ vacancy }: ColumnPanelProps) {
+  return <Body><p className="text-[15px] leading-relaxed text-pretty">El candidato recibe un enlace por correo y tú ves el resultado en su tarjeta.</p><Note>{vacancy ? "Qué se evalúa se elige en Evaluación. Hasta entonces no se manda nada." : "Qué se evalúa lo eliges en cada vacante, porque depende del puesto. Hasta entonces no se manda nada."}</Note></Body>;
 }
 
 export function MaxDaysBody({ definition, column, readOnly, onChange }: ColumnPanelProps) {
@@ -93,9 +99,9 @@ export function DeliveredBody({ definition, readOnly, onChange }: ColumnPanelPro
 }
 
 /** The usual one is not written: a template that says nothing about it keeps being the same document. */
-export function PortalBody({ definition, readOnly, onChange }: ColumnPanelProps) {
+export function PortalBody({ definition, readOnly, vacancy, onChange }: ColumnPanelProps) {
   const { portal, ...client } = definition.client;
-  if (readOnly) return <Body><Fact label="Qué ve">{portalWords(portal ?? USUAL_PORTAL)}</Fact><Note>En cada vacante lo puedes cambiar, y ahí eliges quién la ve.</Note></Body>;
+  if (readOnly) return <Body><Fact label="Qué ve">{portalWords(portal ?? USUAL_PORTAL)}</Fact>{!vacancy && <Note>En cada vacante lo puedes cambiar, y ahí eliges quién la ve.</Note>}</Body>;
   return <Body><WhatTheySee value={portal ?? USUAL_PORTAL} readOnly={false} onChange={next => onChange({ ...definition, client: isSame(next, USUAL_PORTAL) ? client : { ...client, portal: next } })} />
     <Note>Así empieza cada vacante nueva. Ahí eliges también quién la ve.</Note></Body>;
 }

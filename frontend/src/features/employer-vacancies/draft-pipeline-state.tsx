@@ -70,7 +70,7 @@ export function DraftPipelineState({ draftId }: { draftId: string }) {
   // The identity row (title, badges, dates) lives in the vacancy frame: it shows the board's live lifecycle once the board reports it, the seed's before.
   const lifecycle = result?.ok ? boardLifecycle?.id === draftId ? boardLifecycle.value : result.seed.lifecycle : undefined;
   const coverage = boardCoverage?.id === draftId ? boardCoverage.value : undefined;
-  const configHref = `/empresa/vacantes/${draftId}/configuracion/columnas`;
+  const configHref = `/empresa/vacantes/${draftId}/configuracion/proceso`;
   return (
     // The inset shell has 8px above and below it on desktop. Only the live
     // board owns a viewport frame; drafts and mobile retain page scrolling.

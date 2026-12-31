@@ -2,17 +2,17 @@
 
 import { MemberFace } from "@/features/avatars/ui/member-face";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { CircleAlert, Ellipsis, LogOut, RefreshCw, UserRoundCog, UserRoundPlus, Users } from "lucide-react";
-import { plural } from "@/features/employer-vacancies/plural";
+import { ChevronDown, CircleAlert, Ellipsis, LogOut, RefreshCw, UserRoundCog, UserRoundPlus, Users } from "lucide-react";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
-import { ActionStatusSlot, ActionStatus } from "@/components/feedback/action-status";
+import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { StateCard } from "@/components/feedback/state-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FieldGroup } from "@/components/ui/field";
+import { useFactsOf } from "@/features/employer-vacancies/vacancy-config/section-facts";
 import { TeamError, type TeamClient } from "./client";
 import { ChoiceField, PersonField } from "./controls";
 import { TeamHistory } from "./history";
@@ -38,6 +38,8 @@ export function TeamView({ client, writesAvailable = true }: { client: TeamClien
   const [historyFailed, setHistoryFailed] = useState(false);
   const [status, setStatus] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [left, setLeft] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  useFactsOf(loaded ? `${loaded.team.mode} ${loaded.team.members.map(member => `${member.function}:${member.user.id}`).join()}` : undefined);
   const busy = useRef(false);
   useEffect(() => {
     let current = true;
@@ -123,29 +125,25 @@ export function TeamView({ client, writesAvailable = true }: { client: TeamClien
   const { team, company, history } = loaded;
   const can = team.viewer.can;
   const close = () => { if (!pending) setDialog(null); };
+  const sorted = [...team.members].sort((a, b) => a.function === "responsible" ? -1 : b.function === "responsible" ? 1 : 0);
   return <>
-    <section className="flex flex-col gap-1"><h2 className="text-xl font-semibold">Equipo</h2><p className="max-w-prose text-sm text-muted-foreground">Comparte la meta y consulta quién trabajó en esta vacante.</p></section>
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="flex min-w-0 flex-col gap-5">
-        <Card><CardHeader><CardTitle><h3>Modo del equipo</h3></CardTitle><CardDescription>{team.mode === "with_responsible" ? "El responsable recibe el crédito directo; los colaboradores participan." : "El crédito de cada placement es de todo el equipo."}</CardDescription><CardAction><Badge variant="accent">{modeLabel[team.mode]}</Badge></CardAction></CardHeader>{writesAvailable && can.change_mode && <CardFooter><Button type="button" variant="outline" onClick={() => open({ kind: "mode" })}>Cambiar modo</Button></CardFooter>}</Card>
-        <Card id="current-team"><CardHeader className="border-b"><CardTitle><h3>Equipo actual</h3></CardTitle><CardDescription>El trabajo sigue a nombre de quien lo hizo.</CardDescription><CardAction><Badge variant="secondary">{plural(team.members.length, "persona", "personas")}</Badge></CardAction></CardHeader>
-          <CardContent><ul className="flex flex-col gap-5">{team.members.map(member => <li key={member.assignment_id} className="flex min-w-0 items-start gap-3">
-            <MemberFace id={member.user.id} name={member.user.name} className="size-10" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5"><div className="flex flex-wrap items-center gap-2"><p className="break-words text-sm font-medium">{member.user.name}</p><Badge variant={member.function === "responsible" ? "accent" : "secondary"}>{functionLabel[member.function]}</Badge></div><p className="text-xs text-muted-foreground">{member.effective_deadline ? `Plazo ${formatDate(member.effective_deadline)} · ${sourceLabel[member.deadline_source].toLocaleLowerCase("es-MX")}` : "Sin plazo"}</p></div>
-            {writesAvailable && !!memberActions(can).length && <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" className="size-10" aria-label={`Acciones de ${member.user.name}`} aria-describedby={status ? "team-action-status" : undefined} />}><Ellipsis aria-hidden="true" /></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuGroup>{memberActions(can).map(action => <Fragment key={action}>{action === "remove" && <DropdownMenuSeparator />}<DropdownMenuItem className="min-h-10 whitespace-nowrap" variant={action === "remove" ? "destructive" : undefined} onClick={() => open({ kind: action, member })}>{memberActionLabel[action]}</DropdownMenuItem></Fragment>)}</DropdownMenuGroup></DropdownMenuContent></DropdownMenu>}
-          </li>)}</ul></CardContent>
-          {/* Team actions stay together, with only Add primary (reviewed T2b composition). Below sm they stack full width (§15). */}
-          {/* Requested exception to §12: reserve a separate full-width status row so three actions cannot overlap it. */}
-          {writesAvailable && (can.add_member || can.reassign_responsible || can.leave) && <CardFooter><div data-pf-action-bar="" className="flex w-full flex-col items-start gap-3">
-            <div className="w-full min-w-0"><ActionStatusSlot>{resultLine}</ActionStatusSlot></div>
-            <div data-pf-action-bar-actions="" className="flex min-w-0 flex-wrap justify-end gap-2 max-sm:w-full max-sm:flex-col max-sm:[&>*]:w-full">
-            {can.add_member && <Button type="button" className="min-h-10" aria-describedby={status ? "team-action-status" : undefined} onClick={() => open({ kind: "add" })}><UserRoundPlus aria-hidden="true" data-icon="inline-start" />Agregar al equipo</Button>}
-            {can.reassign_responsible && <Button type="button" variant="outline" className="min-h-10" aria-describedby={status ? "team-action-status" : undefined} onClick={() => open({ kind: "reassign" })}><UserRoundCog aria-hidden="true" data-icon="inline-start" />Reasignar responsable</Button>}
-            {can.leave && <Button type="button" variant="ghost" className="min-h-10" aria-describedby={status ? "team-action-status" : undefined} onClick={() => open({ kind: "leave" })}><LogOut aria-hidden="true" data-icon="inline-start" />Salir de la vacante</Button>}
-          </div></div></CardFooter>}
-        </Card>
+    <ul className="flex flex-col gap-5">{sorted.map(member => <li key={member.assignment_id} className="flex min-w-0 items-start gap-3">
+      <MemberFace id={member.user.id} name={member.user.name} className="size-10" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5"><div className="flex flex-wrap items-center gap-2"><p className="break-words text-sm font-medium">{member.user.name}</p><Badge variant={member.function === "responsible" ? "accent" : "secondary"}>{functionLabel[member.function]}</Badge></div><p className="text-xs text-muted-foreground">{member.effective_deadline ? `Plazo ${formatDate(member.effective_deadline)} · ${sourceLabel[member.deadline_source].toLocaleLowerCase("es-MX")}` : "Sin plazo"}</p></div>
+      {writesAvailable && !!memberActions(can).length && <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Acciones de ${member.user.name}`} aria-describedby={status ? "team-action-status" : undefined} />}><Ellipsis aria-hidden="true" /></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuGroup>{memberActions(can).map(action => <Fragment key={action}>{action === "remove" && <DropdownMenuSeparator />}<DropdownMenuItem className="min-h-11" variant={action === "remove" ? "destructive" : undefined} onClick={() => open({ kind: action, member })}>{memberActionLabel[action]}</DropdownMenuItem></Fragment>)}</DropdownMenuGroup></DropdownMenuContent></DropdownMenu>}
+    </li>)}</ul>
+    {writesAvailable && (can.add_member || can.reassign_responsible || can.leave) && <div className="flex flex-col gap-3">
+      {resultLine}
+      <div className="flex min-w-0 flex-wrap gap-2 max-sm:w-full max-sm:flex-col max-sm:[&>*]:w-full">
+        {can.add_member && <Button type="button" className="min-h-11" aria-describedby={status ? "team-action-status" : undefined} onClick={() => open({ kind: "add" })}><UserRoundPlus aria-hidden="true" data-icon="inline-start" />Agregar al equipo</Button>}
+        {can.reassign_responsible && <Button type="button" variant="outline" className="min-h-11" aria-describedby={status ? "team-action-status" : undefined} onClick={() => open({ kind: "reassign" })}><UserRoundCog aria-hidden="true" data-icon="inline-start" />Reasignar responsable</Button>}
+        {can.leave && <Button type="button" variant="ghost" className="min-h-11" aria-describedby={status ? "team-action-status" : undefined} onClick={() => open({ kind: "leave" })}><LogOut aria-hidden="true" data-icon="inline-start" />Salir de la vacante</Button>}
       </div>
-      <div className="flex min-w-0 flex-col gap-4">{historyFailed ? <StateCard icon={RefreshCw} tone="error" title="No pudimos cargar los movimientos" description="El equipo actual sigue disponible. Reintenta esta consulta sin cambiar datos." primaryAction={{ label: "Reintentar movimientos", onClick: () => void readHistory() }} /> : <TeamHistory history={history} pending={morePending} onMore={() => void readHistory(true)} />}</div>
+    </div>}
+    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground"><p><span className="font-medium text-foreground">{modeLabel[team.mode]}.</span> {team.mode === "with_responsible" ? "El responsable recibe el crédito directo." : "El crédito de cada placement es de todo el equipo."}</p>{writesAvailable && can.change_mode && <Button type="button" variant="link" className="h-9 px-0 max-md:h-11" onClick={() => open({ kind: "mode" })}>Cambiar modo</Button>}</div>
+    <div className="-mt-3 flex flex-col gap-4">
+      <Button type="button" variant="ghost" aria-expanded={historyOpen} className="min-h-11 self-start -ml-3" onClick={() => setHistoryOpen(!historyOpen)}><ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", historyOpen && "rotate-180")} />Ver movimientos</Button>
+      {historyOpen && (historyFailed ? <StateCard icon={RefreshCw} tone="error" title="No pudimos cargar los movimientos" description="El equipo actual sigue disponible. Reintenta esta consulta sin cambiar datos." primaryAction={{ label: "Reintentar movimientos", onClick: () => void readHistory() }} /> : <TeamHistory history={history} pending={morePending} onMore={() => void readHistory(true)} />)}
     </div>
     {dialog?.kind === "reassign" && <ReassignDialog team={team} company={company} calendar={client.calendar} commitmentDate={client.commitmentDate ?? null} snapshot={client.snapshot} pending={pending} frozen={retry} onClose={close} onConfirm={body => void write(() => client.reassign(body), "Responsable reasignado")} />}
     {dialog?.kind === "add" && can.add_member && <ConfirmActionDialog open onOpenChange={open => { if (!open) close(); }} onConfirm={() => void write(() => client.addMember({ user_id: target, recruiter_deadline: null }), "Persona agregada al equipo")} icon={UserRoundPlus} title="Agregar al equipo" description="Se abre un nuevo tramo. La persona podrá trabajar en esta vacante y ver sus movimientos." confirmLabel="Agregar" pending={pending} confirmDisabled={!target}><FieldGroup inert={pending || retry}><PersonField id="add-target" label="Persona de la empresa" members={availableMembers(team, company)} value={target} onChange={setTarget} /></FieldGroup><p className="text-sm text-muted-foreground">{client.commitmentDate ? `Sin plazo propio, se usa la fecha compromiso: ${formatDate(client.commitmentDate)}.` : "Sin plazo propio. Esta vacante todavía no tiene fecha compromiso."}</p></ConfirmActionDialog>}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Ellipsis, ExternalLink, FilePenLine } from "lucide-react";
 import { cn } from "cn";
@@ -25,7 +26,8 @@ const TABS: Record<VacancyTab, { label: string; href: (vacancyId: string) => str
   pipeline: { label: "Pipeline", href: vacancyPipelineHref },
   mapa: { label: "Mapa", href: vacancyId => `/empresa/vacantes/${vacancyId}/mapa` },
   documentos: { label: "Documentos", href: vacancyId => `/empresa/vacantes/${vacancyId}/documentos` },
-  configuracion: { label: "Configuración", href: vacancyId => `/empresa/vacantes/${vacancyId}/configuracion` },
+  // Desktop goes straight to /proceso; on phone, onClick overrides to the section list.
+  configuracion: { label: "Configuración", href: vacancyId => `/empresa/vacantes/${vacancyId}/configuracion/proceso` },
 };
 
 /** S11: an employer sees every tab; a stakeholder enters the vacancy and sees only Documentos (read-only, download only). */
@@ -78,7 +80,15 @@ type Props = {
  * menu, the «‹ Vacantes» crumb and the theme toggle. The caller passes what its own read already produced, so the frame reads nothing.
  */
 export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacante", loading = false, lifecycle, publishedAt, coverage, showStatus = true, audience = "employer", vacancy, tabs = vacancyTabsFor(audience), fill = false, children }: Props) {
+  const router = useRouter();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // On phone, the Configuración tab shows the section list instead of jumping to /proceso.
+  const handleConfigClick = useCallback((e: React.MouseEvent) => {
+    if (!window.matchMedia("(min-width: 768px)").matches) {
+      e.preventDefault();
+      router.push(`/empresa/vacantes/${vacancyId}/configuracion`);
+    }
+  }, [router, vacancyId]);
   const status = lifecycle ? publicationStatus(lifecycle.publication, "accent", lifecycle.process)
     : vacancy ? publicationStatus(vacancy.publication, "accent", vacancy.process ?? undefined) : undefined;
   // The way back to the editor, and sharing, belong to a live vacancy; a stakeholder gets neither. A private replacement has no public page.
@@ -107,11 +117,11 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
               {(editable || publicPage) && <VacancyActionsMenu vacancyId={vacancyId} title={title ?? fallbackTitle} editable={editable} publicPage={publicPage} />}
             </div>
           </div>
-          {tabs.length > 0 && <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b max-sm:grid max-sm:border-b-0">
+          {tabs.length > 0 && <div data-pf-vacancy-tabs="" className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b max-sm:grid max-sm:border-b-0">
             <nav aria-label="Secciones de la vacante">
               <ul className="flex gap-7 max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
                 {tabs.map(tab => <li key={tab} className="flex max-sm:min-w-0 max-sm:flex-auto">
-                  <Link href={TABS[tab].href(vacancyId)} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}</Link>
+                  <Link href={TABS[tab].href(vacancyId)} onClick={tab === "configuracion" ? handleConfigClick : undefined} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}</Link>
                 </li>)}
               </ul>
             </nav>

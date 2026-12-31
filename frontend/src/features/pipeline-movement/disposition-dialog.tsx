@@ -86,7 +86,7 @@ export function DispositionDialog({ disposition, board, pending, stale, reading,
           <FieldLabel htmlFor="discard-reason"><ListChecks aria-hidden="true" className="size-3.5" />Motivo</FieldLabel>
           <Select items={options} value={choice} onValueChange={setChoice} disabled={pending}>
             <SelectTrigger id="discard-reason" ref={reasonControl} className="min-h-10 w-full" aria-invalid={attempted && !reason} aria-describedby={attempted && !reason ? "discard-reason-error" : undefined}><SelectValue placeholder="Elige un motivo" /></SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>{discardCatalog.map(group => <SelectGroup key={group.group}><SelectLabel>{group.label}</SelectLabel>{group.reasons.map(reason => <SelectItem className="min-h-10" key={reason.key} value={`${group.group}:${reason.key}`}>{reason.label}</SelectItem>)}</SelectGroup>)}</SelectContent>
+            <SelectContent>{discardCatalog.map(group => <SelectGroup key={group.group}><SelectLabel>{group.label}</SelectLabel>{group.reasons.map(reason => <SelectItem key={reason.key} value={`${group.group}:${reason.key}`}>{reason.label}</SelectItem>)}</SelectGroup>)}</SelectContent>
           </Select>
           {attempted && !reason && <FieldError id="discard-reason-error">Elige un motivo.</FieldError>}
         </Field>
@@ -109,7 +109,7 @@ export function DispositionDialog({ disposition, board, pending, stale, reading,
           <FieldLabel htmlFor="recovery-stage">Columna de regreso</FieldLabel>
           <Select items={returnOptions} value={returnStage} onValueChange={setReturnChoice} disabled={pending} required>
             <SelectTrigger id="recovery-stage" className="min-h-10 w-full" aria-required="true"><SelectValue placeholder="Elige una columna" /></SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}><SelectGroup>{returnOptions.map(option => <SelectItem key={option.value} value={option.value} className="min-h-10">{option.label}</SelectItem>)}</SelectGroup></SelectContent>
+            <SelectContent><SelectGroup>{returnOptions.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent>
           </Select>
         </Field></FieldGroup>
         {feedback}

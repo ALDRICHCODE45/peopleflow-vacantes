@@ -5,6 +5,8 @@ import { ActionStatus } from "@/components/feedback/action-status";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 
 const Context = createContext<{ lifecycle?: Lifecycle; update: (value: Lifecycle) => void } | null>(null);
+/** Whether the section already said that it is only read, so that its parts do not repeat it. */
+export const SectionNoticeContext = createContext(false);
 function latest(...values: (Lifecycle | undefined)[]): Lifecycle | undefined {
   return values.reduce<Lifecycle | undefined>((current, next) => !next ? current : !current || BigInt(next.version) >= BigInt(current.version) ? next : current, undefined);
 }
@@ -30,6 +32,7 @@ export function useConfigLifecycle(initial?: Lifecycle) {
   };
 }
 export function ConfigReadOnlyNotice() {
-  const id = useId();
+  const told = useContext(SectionNoticeContext), id = useId();
+  if (told) return null;
   return <ActionStatus id={id} tone="info" text="El proceso de esta vacante finalizó. La configuración está en solo lectura." />;
 }
