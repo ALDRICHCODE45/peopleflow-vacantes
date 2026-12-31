@@ -73,6 +73,8 @@ type calendarAnswer struct {
 		Vacancy struct{ ID string }
 		Client  *struct{ Name string }
 		Reason  string
+		With    *string
+		Stage   *struct{ ID, Name string }
 		Days    []string `json:"client_days"`
 		Note    *string  `json:"client_note"`
 	} `json:"to_schedule"`

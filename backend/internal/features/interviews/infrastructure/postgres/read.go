@@ -8,6 +8,7 @@ import (
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/interviews/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/columninterview"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -94,23 +95,30 @@ func (c client) value() *app.Client {
 	return &app.Client{ID: *c.id, Kind: *c.kind, Name: *c.name}
 }
 
-// waiting reads who still needs a time (interviews-v1 §2): whoever the client approved and nobody scheduled, and whoever did
-// not come or was left for another day. Nothing is stored. Moving them on takes them out, so an agency that schedules by
-// phone is not told the same thing for ever: after the approval they may change stage once, which is the approval itself.
-func waiting(ctx context.Context, tx pgx.Tx, company, me uuid.UUID, now time.Time) ([]app.Waiting, error) {
-	rows, err := tx.Query(ctx, `SELECT d.id,`+titleSQL+`,rq.id,rq.kind,rq.name,p.id,`+nameSQL+`,w.reason,w.days,w.note,w.since
+// waiting reads who still needs a time (interviews-v1 §2): whoever the client approved and nobody scheduled, whoever did
+// not come or was left for another day, and whoever is in a column that has an interview (column-questions-v1 §3.2). Nothing is
+// stored. Moving them on takes them out, so an agency that schedules by phone is not told the same thing for ever: after the
+// approval they may change stage once, which is the approval itself, and the column counts from the move that brought them.
+func waiting(ctx context.Context, tx pgx.Tx, company, me uuid.UUID, now time.Time, names StageNames) ([]app.Waiting, error) {
+	rows, err := tx.Query(ctx, `SELECT d.id,`+titleSQL+`,rq.id,rq.kind,rq.name,p.id,`+nameSQL+`,w.reason,w.days,w.note,w.since,w.interview_with,w.stage_id,w.pipeline
  FROM process_participations p JOIN job_drafts d ON d.id=p.process_id JOIN vacancy_processes vp ON vp.id=d.id`+requesterSQL+personSQL+`
  LEFT JOIN LATERAL (SELECT i.outcome,i.outcome_at,i.scheduled_by FROM interviews i WHERE i.participation_id=p.id AND i.status='scheduled' ORDER BY i.starts_at DESC,i.id DESC LIMIT 1) last ON true
  JOIN LATERAL (SELECT * FROM (
   SELECT last.outcome AS reason,NULL::date[] AS days,NULL::text AS note,last.outcome_at AS since,last.scheduled_by AS author,0 AS moves,
-   CASE last.outcome WHEN 'no_show' THEN 1 WHEN 'to_reschedule' THEN 2 END AS priority
+   CASE last.outcome WHEN 'no_show' THEN 1 WHEN 'to_reschedule' THEN 2 END AS priority,
+   NULL::text AS interview_with,NULL::text AS stage_id,NULL::bytea AS pipeline
    WHERE last.outcome IN ('no_show','to_reschedule')
   UNION ALL
-  (SELECT 'approved',ARRAY(SELECT x FROM unnest(b.availability_days) x WHERE x>=($3::timestamptz AT TIME ZONE 'America/Mexico_City')::date ORDER BY x),b.client_note,cs.effective_at,b.sent_by,1,3
+  (SELECT 'approved',ARRAY(SELECT x FROM unnest(b.availability_days) x WHERE x>=($3::timestamptz AT TIME ZONE 'America/Mexico_City')::date ORDER BY x),b.client_note,cs.effective_at,b.sent_by,1,3,
+   NULL::text,NULL::text,NULL::bytea
    FROM client_submissions cs JOIN client_batches b ON b.id=cs.batch_id
    WHERE cs.participation_id=p.id AND cs.status='approved' AND cs.outcome IS NOT NULL AND cs.effective_at>=$4
    AND NOT EXISTS (SELECT 1 FROM interviews i WHERE i.participation_id=p.id AND i.status='scheduled' AND i.created_at>=cs.decided_at)
-   ORDER BY cs.effective_at DESC LIMIT 1)) every ORDER BY priority LIMIT 1
+   ORDER BY cs.effective_at DESC LIMIT 1)
+  UNION ALL
+  SELECT 'column',NULL,NULL,due.since,NULL,1,4,due.whom,p.stage_id::text,(SELECT c.configuration FROM job_draft_pipeline_configs c WHERE c.draft_id=p.process_id)
+   FROM `+columninterview.Due+` due
+ ) every ORDER BY priority LIMIT 1
  ) w ON true
  WHERE d.company_id=$1 AND vp.process_status<>'finished' AND vp.status<>'closed' AND p.discarded_at IS NULL AND `+fmt.Sprintf(openSQL, "$2")+`
  AND CASE WHEN `+fmt.Sprintf(openSQL, "w.author")+` THEN w.author=$2 ELSE `+followsSQL+` END
@@ -124,13 +132,21 @@ func waiting(ctx context.Context, tx pgx.Tx, company, me uuid.UUID, now time.Tim
 		w := app.Waiting{Candidate: app.Candidate{Active: true}, ClientDays: []string{}}
 		var client client
 		var days []time.Time
-		if err := row.Scan(&w.Vacancy.ID, &w.Vacancy.Title, &client.id, &client.kind, &client.name, &w.Candidate.ParticipationID, &w.Candidate.FullName, &w.Reason, &days, &w.ClientNote, &w.Since); err != nil {
+		var with, stage *string
+		var pipeline []byte
+		if err := row.Scan(&w.Vacancy.ID, &w.Vacancy.Title, &client.id, &client.kind, &client.name, &w.Candidate.ParticipationID, &w.Candidate.FullName, &w.Reason, &days, &w.ClientNote, &w.Since, &with, &stage, &pipeline); err != nil {
 			return w, err
 		}
 		for _, day := range days {
 			w.ClientDays = append(w.ClientDays, day.Format(time.DateOnly))
 		}
-		w.Client, w.Since = client.value(), w.Since.UTC()
+		w.Client, w.Since, w.With = client.value(), w.Since.UTC(), with
+		if stage != nil {
+			w.Stage = &app.WaitingStage{ID: *stage}
+			if names != nil {
+				w.Stage.Name = names(w.Vacancy.ID, pipeline)[*stage]
+			}
+		}
 		return w, nil
 	})
 	if err != nil {

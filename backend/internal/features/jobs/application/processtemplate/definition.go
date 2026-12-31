@@ -62,6 +62,14 @@ type Approval struct {
 	Off  bool   `json:"off,omitempty"`
 }
 
+// ColumnInterview is the interview that a column asks for (column-questions-v1 §3). Not in placement.
+type ColumnInterview struct {
+	With    string  `json:"with"`
+	Minutes int     `json:"minutes"`
+	Mode    string  `json:"mode"`
+	Message *string `json:"message"`
+}
+
 // Column is named by a key and never by the id of a vacancy's column: each vacancy has its own ids (T1).
 type Column struct {
 	Key          string  `json:"key"`
@@ -71,10 +79,11 @@ type Column struct {
 	Psychometric bool    `json:"psychometric"`
 	MaxDays      *int    `json:"max_days"`
 	// Absent when it does nothing by itself, so that a template without rules is written as before them.
-	Advance  *Advance  `json:"advance,omitempty"`
-	Notice   *Notice   `json:"notice,omitempty"`
-	Approval *Approval `json:"approval,omitempty"`
-	OnNo     *OnNo     `json:"on_no,omitempty"`
+	Advance   *Advance         `json:"advance,omitempty"`
+	Notice    *Notice          `json:"notice,omitempty"`
+	Approval  *Approval        `json:"approval,omitempty"`
+	OnNo      *OnNo            `json:"on_no,omitempty"`
+	Interview *ColumnInterview `json:"interview,omitempty"`
 }
 
 type Delivery struct {
@@ -116,10 +125,11 @@ const (
 )
 
 var (
-	system   = []string{first, "screening", "screening_ok", "in_process", last}
-	owned    = []string{"own_1", "own_2", "own_3"}
-	purposes = []string{"internal_validation", "client_approval", "client_interview", "other"}
-	modes    = []string{"video", "in_person", "phone"}
+	system        = []string{first, "screening", "screening_ok", "in_process", last}
+	owned         = []string{"own_1", "own_2", "own_3"}
+	purposes      = []string{"internal_validation", "client_approval", "client_interview", "other"}
+	modes         = []string{"video", "in_person", "phone"}
+	interviewWith = []string{"recruiter", "client", "both"}
 )
 
 type validator struct {
@@ -204,7 +214,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -253,6 +263,19 @@ func (v *validator) columns(root map[string]any) []Column {
 				to := v.oneOf(onno, path+"on_no.", "to", nil)
 				if to != "" {
 					c.OnNo = &OnNo{To: to}
+				}
+			}
+		}
+		if object["interview"] != nil {
+			if c.Key == last {
+				v.add(path+"interview", "not_applicable")
+			} else if iw, ok := v.object(prefixed(object, path, "interview"), path+"interview", "with", "minutes", "mode", "message"); ok {
+				with := v.oneOf(iw, path+"interview.", "with", interviewWith)
+				minutes := v.number(iw, path+"interview.", "minutes", minMinutes, maxMinutes)
+				mode := v.oneOf(iw, path+"interview.", "mode", modes)
+				msg := v.message(iw, path+"interview.", maxInterviewMessage)
+				if with != "" && mode != "" {
+					c.Interview = &ColumnInterview{With: with, Minutes: minutes, Mode: mode, Message: msg}
 				}
 			}
 		}

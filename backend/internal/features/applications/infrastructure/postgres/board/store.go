@@ -391,6 +391,9 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	if out.ApprovalStageIDs, out.ClientStageIDs, err = askingStages(ctx, tx, id, p); err != nil {
 		return out, err
 	}
+	if err := setInterviewDue(ctx, tx, items...); err != nil {
+		return out, err
+	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
 		order[stage.ID] = i
@@ -585,6 +588,9 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 		return app.Detail{}, err
 	}
 	if err := setApproval(ctx, tx, &item); err != nil {
+		return app.Detail{}, err
+	}
+	if err := setInterviewDue(ctx, tx, &item); err != nil {
 		return app.Detail{}, err
 	}
 	if item.Approval != nil {
