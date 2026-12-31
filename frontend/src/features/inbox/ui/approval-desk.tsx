@@ -21,7 +21,7 @@ import { CandidateProfile } from "@/features/pipeline-movement/candidate-sheet";
 import { evaluateCriterion } from "@/features/vacancy-checklist/evaluate";
 import { accentAvatar } from "@/lib/accent";
 import { useNews } from "@/lib/news";
-import { DetailHead, DetailLoading, SolvedFoot, type DetailProps } from "./inbox-detail";
+import { FOOT_COLUMN, DetailHead, DetailLoading, SolvedFoot, type DetailProps } from "./inbox-detail";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const H3 = "text-[13px] font-medium text-muted-foreground";
@@ -107,7 +107,7 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
   return <section aria-label={`¿Avanza ${name}?`} className="flex min-h-0 min-w-0 flex-1 flex-col bg-card lg:min-w-100">
     <DetailHead heading={heading} item={item} busy={busy} solved={over !== null} onBack={onBack} onSnooze={onSnooze} onBringBack={onBringBack}>{item.vacancy.title}</DetailHead>
     <div className="min-h-0 flex-1 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6">{content()}</div></div>
-    {waiting && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={problem || undefined}>
+    {waiting && <div className={cn("max-lg:sticky max-lg:bottom-0", FOOT_COLUMN)}><SheetActions status={problem || undefined}>
       {no ? <><Button type="button" variant="outline" className="h-10" disabled={saying !== null} onClick={() => { setNo(false); setError(null); }}>Cancelar</Button>
         <Button type="button" className="h-10" disabled={saying !== null || reason === null} aria-busy={saying === "rejected"} onClick={() => void say({ decision: "rejected", reason_code: reason, comment: comment.trim() || null })}>{icon("rejected", X)}No avanza</Button></>
         : <>{!asking && <Button type="button" variant="ghost" className="h-10 max-sm:hidden" disabled={saying !== null} aria-label={`Preguntarle algo a ${whom}`} onClick={ask}><MessageCircleQuestion aria-hidden="true" data-icon="inline-start" />Preguntar</Button>}

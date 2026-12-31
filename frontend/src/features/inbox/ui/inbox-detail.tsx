@@ -160,9 +160,9 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     <div ref={body} className="min-h-0 flex-1 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6">{content()}</div></div>
     {/* A reply is written here; the place exists before the conversation that fills it. */}
     <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-3xl", solved && "hidden")} />
-    {!solved && <div ref={setBar} className="empty:hidden max-lg:sticky max-lg:bottom-0" />}
+    {!solved && <div ref={setBar} className={cn("empty:hidden max-lg:sticky max-lg:bottom-0", FOOT_COLUMN)} />}
     {solved && <SolvedFoot quiet={bySaid && !!settled?.quiet} undo={bySaid ? settled?.undo : undefined} said={bySaid && settled?.said ? settled.said : single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
-    {decides && board && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
+    {decides && board && <div className={cn("max-lg:sticky max-lg:bottom-0", FOOT_COLUMN)}><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
       <Button id={`candidate-disposition-${single.candidate.participation_id}`} type="button" variant="outline" className="h-10 border-status-danger/30 text-status-danger hover:text-status-danger" disabled={lockedFor(single.candidate.participation_id)} onClick={() => state.requestDisposition(single.candidate.participation_id, "discard")}><UserRoundX aria-hidden="true" data-icon="inline-start" />Descartar</Button>
       <CandidateMenu item={single.person!} targets={allowedMoveTargets(board, single.person!)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />
     </SheetActions></div>}
@@ -172,16 +172,19 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   </section>;
 }
 
+/** The title, what it says and the actions share one column, also where there is much more room. */
+export const FOOT_COLUMN = "[&_[data-pf-sheet-actions]>div]:mx-auto [&_[data-pf-sheet-actions]>div]:w-full [&_[data-pf-sheet-actions]>div]:max-w-3xl";
+
 /** What it is about, where, and putting it off. */
 export function DetailHead({ heading, item, busy, solved, onBack, onSnooze, onBringBack, children }: Pick<DetailProps, "item" | "busy" | "onBack" | "onSnooze" | "onBringBack"> & { heading: Ref<HTMLHeadingElement>; solved: boolean; /** The vacancy. */ children: ReactNode }) {
-  return <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-6">
+  return <header className="flex min-h-14 shrink-0 flex-col justify-center border-b border-border px-4 py-2 sm:px-6"><div className="mx-auto flex w-full max-w-3xl items-center gap-2">
     <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 lg:hidden" aria-label="Volver a la bandeja" onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
     <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>
       <p className="text-[13px] break-words text-muted-foreground">{children}{item.client && ` · ${item.client.name}`}</p></div>
     {!item.done && !solved && item.kind !== "waiting" && item.kind !== "approval_waiting" && (item.snoozed_until
       ? <Button type="button" variant="outline" className="h-10 shrink-0" disabled={busy} aria-busy={busy} onClick={() => onBringBack(item)}>{busy ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Undo2 aria-hidden="true" data-icon="inline-start" />}Traer ahora</Button>
       : <SnoozeMenu busy={busy} onChoose={until => onSnooze(item, until)} />)}
-  </header>;
+  </div></header>;
 }
 
 function noteOf(item: InboxItem, candidate: InboxItem["candidates"][number], person: Participation | undefined, board: Board, done: boolean): string {
@@ -250,13 +253,13 @@ export function SolvedFoot({ said, quiet, undo, next, onNext, onBack }: { /** So
   const button = useRef<HTMLButtonElement>(null);
   // Whoever solves things with the keyboard goes straight to the next one.
   useEffect(() => { if (quiet) return; const timer = setTimeout(() => button.current?.focus({ preventScroll: true }), 50); return () => clearTimeout(timer); }, [quiet]);
-  return <footer role="status" className="flex flex-wrap items-center gap-3 border-t border-border bg-card px-4 py-3 max-lg:sticky max-lg:bottom-0 max-lg:pb-[calc(--spacing(3)+env(safe-area-inset-bottom,0px))] sm:px-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+  return <footer role="status" className="border-t border-border bg-card px-4 py-3 max-lg:sticky max-lg:bottom-0 max-lg:pb-[calc(--spacing(3)+env(safe-area-inset-bottom,0px))] sm:px-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"><div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-3">
     <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-status-success/14 text-status-success"><Check className="size-[18px]" /></span>
     <p className="min-w-0 flex-1 text-sm"><strong className="block font-semibold">Resuelto</strong><span className="text-muted-foreground">{said ?? (next ? "Salió de tus pendientes" : "No te falta nada más")}</span></p>
     {undo && <Button type="button" variant="ghost" className="h-10 max-sm:h-11" onClick={undo}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button>}
     {next ? <Button ref={button} id="inbox-solved" type="button" className="h-10 max-sm:h-12 max-sm:w-full" onClick={onNext}>Siguiente pendiente<ArrowRight aria-hidden="true" data-icon="inline-end" /></Button>
       : <Button ref={button} id="inbox-solved" type="button" variant="outline" className="h-10 max-sm:h-12 max-sm:w-full lg:hidden" onClick={onBack}><InboxIcon aria-hidden="true" data-icon="inline-start" />Volver a la bandeja</Button>}
-  </footer>;
+  </div></footer>;
 }
 
 export function DetailLoading() {
