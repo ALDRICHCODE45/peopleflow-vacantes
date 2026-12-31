@@ -90,7 +90,7 @@ it("shows the question and reply form when a question has no reply", () => {
 
 it("reads what was written before and replies below", () => {
   show({ approval: approval({ question: true, messages: [msg("m1", "approver", "Primera"), msg("m2", "recruiter", "Respuesta"), msg("m3", "approver", "Segunda")] }) });
-  expect(screen.getAllByRole("listitem").map(one => one.lastChild!.textContent)).toEqual(["Primera", "Respuesta", "Segunda"]);
+  expect(screen.getAllByRole("listitem").map(one => one.lastChild!.lastChild!.textContent)).toEqual(["Primera", "Respuesta", "Segunda"]);
   // Said once, not twice.
   expect(screen.queryByText("«Segunda»")).toBeNull();
   expect(screen.getByLabelText("Tu respuesta")).toBeVisible();

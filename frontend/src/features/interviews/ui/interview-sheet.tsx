@@ -1,4 +1,5 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { cn } from "cn";
@@ -87,7 +88,7 @@ export function InterviewSheet({ interview, now, onClose, onMove, onEdit, onChan
           {interview.can.outcome && <Button type="button" variant="ghost" className="min-h-11 shrink-0" disabled={busy !== null} onClick={() => void say(null)}>{spin("undo") || <Undo2 aria-hidden="true" />}Corregir</Button>}</div>}
         {tell && <h3 className="mb-1 text-[15px] font-semibold">Quién estaba invitado</h3>}
         <ul>{interview.guests.map(guest => { const { label, icon: Icon, tone } = ANSWER[guest.response]; return <li key={guest.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0 first:pt-1">
-          <Avatar aria-hidden="true" className="size-10"><AvatarFallback className={cn("text-[13px]", accentAvatar)}>{initials(guest.name)}</AvatarFallback></Avatar>
+          {guest.kind === "member" ? <MemberFace id={guest.user_id} name={guest.name} className="size-10" /> : <Avatar aria-hidden="true" className="size-10"><AvatarFallback className={cn("text-[13px]", accentAvatar)}>{initials(guest.name)}</AvatarFallback></Avatar>}
           <span className="min-w-0 flex-1"><span className="block leading-snug font-semibold break-words">{guest.me ? "Tú" : guest.name}</span><span className="block truncate text-sm text-muted-foreground">{roleOf(guest, interview)}</span></span>
           {!over && <span className={cn("flex shrink-0 items-center gap-1 text-sm font-semibold", tone)}><Icon aria-hidden="true" className="size-3.5" strokeWidth={2.6} />{label}</span>}</li>; })}</ul>
         <dl className="mt-2 text-[15px] [&>div]:flex [&>div]:min-h-14 [&>div]:items-center [&>div]:gap-3.5 [&>div]:border-t [&>div]:border-border [&>div]:py-2.5 [&_svg]:size-5 [&_svg]:shrink-0">

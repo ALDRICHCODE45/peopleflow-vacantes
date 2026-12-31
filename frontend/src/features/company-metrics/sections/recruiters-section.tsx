@@ -1,4 +1,5 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import Link from "next/link";
 import { ChevronRight, Users } from "lucide-react";
 import { STACKED_CELL, STACKED_TABLE } from "@/components/data-table/stacked-table";
@@ -9,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { accentAvatar } from "@/lib/accent";
 import { cn } from "@/lib/utils";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { drilldownHref, type Drilldown } from "../drilldown";
 import { Figure } from "../figure";
 import { formatRate, NO_SAMPLE, number, onTimeRate, personName, placementTotal, type RecruiterCard } from "../model";
@@ -96,7 +96,7 @@ function RecruiterRow({ card, detail, href }: { card: RecruiterCard; detail: str
   return <TableRow className="hover:bg-muted/60 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_40px] max-md:items-center max-md:gap-x-3 max-md:py-2">
     <TableCell className="h-14 pr-3 pl-0 max-md:col-start-1 max-md:row-start-1 max-md:block max-md:h-auto max-md:min-w-0 max-md:p-0 max-md:whitespace-normal">
       <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full text-xs font-medium", accentAvatar)}>{initials(name)}</span>
+        <MemberFace id={user} name={name} fallbackClassName={cn("text-xs font-medium", accentAvatar)} />
         {/* Rule 14: below `md` the name wraps rather than give way to the figure beside it. TableCell sets `whitespace-nowrap`, so the name cell resets it (`max-md:whitespace-normal`); the figure cell keeps it and its `auto` column never shrinks below its content. */}
         <span className="min-w-0 md:truncate max-md:break-words">
           <Link href={detail} className="rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring">{name}</Link>

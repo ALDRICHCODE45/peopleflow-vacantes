@@ -35,6 +35,8 @@ describe("single application-facing request path", () => {
       "features/audit-log/client.ts",
       "features/audit-log/export-button.tsx",
       // Bodyless PUT 204 (mark a company message read), server-only to the configured origin.
+      // The picture a member made of themselves (a PNG with a limit), server-only to the configured origin.
+      "features/avatars/client.ts",
       "features/candidate-applications/client.ts",
       "features/candidate-cvs/file-client.ts",
       "features/candidate-cvs/upload.ts",
@@ -490,6 +492,7 @@ describe("single application-facing request path", () => {
       "app/api/catalogs/languages/route.ts",
       "app/api/company/approvals/[approvalId]/cv/route.ts",
       "app/api/company/audit-events/export/route.ts",
+      "app/api/company/avatars/[user]/route.ts",
       "app/api/company/candidates/[kind]/[id]/participations/[participationId]/cv/original/route.ts",
       "app/api/company/candidates/[kind]/[id]/participations/[participationId]/cv/route.ts",
       "app/api/company/dashboard/[kind]/export/route.ts",

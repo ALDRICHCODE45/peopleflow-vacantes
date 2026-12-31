@@ -1,6 +1,8 @@
 node_modules/
 .next/
 out/
+# Copied from node_modules before each build (scripts/avatar-pieces.mjs)
+public/avatares/piezas/
 coverage/
 playwright-report/
 # Captured local login sessions (credentials): never commit

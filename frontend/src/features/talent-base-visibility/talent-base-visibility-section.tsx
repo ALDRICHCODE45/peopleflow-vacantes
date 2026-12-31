@@ -1,10 +1,10 @@
 "use client";
 
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Library, TriangleAlert, X } from "lucide-react";
 import { notifyActionResult } from "@/components/feedback/notify";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceList } from "@/components/ui/choice-list";
@@ -53,7 +53,6 @@ const UNCONFIRMED = "No pudimos confirmar si el cambio se guardó. Inténtalo de
 /** Viewers that are no longer selectable recruiters (offboarded or promoted) drop out of the draft. */
 const viewerIds = (document: TalentBaseVisibility, recruiters: readonly Recruiter[]) =>
   document.viewers.map(viewer => viewer.user_id).filter(id => recruiters.some(recruiter => recruiter.id === id));
-const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join("").toLocaleUpperCase("es-MX");
 /** What the row shows as the current value: the mode, and for a selection how many recruiters (none = only the owner). */
 const summary = (document: TalentBaseVisibility, recruiters: readonly Recruiter[]) => {
   if (document.mode === "all_recruiters") return MODE_COPY.all_recruiters.title;
@@ -210,7 +209,7 @@ export function TalentBaseVisibilityRow() {
               : <ChoiceList multiple legend="Reclutadores con acceso" className={SELECT_ALL_LINE} disabled={disabled} value={selected} onValueChange={choose}
                 options={ready.recruiters.map(recruiter => ({
                   value: recruiter.id, title: recruiter.name, description: recruiter.email, error: rowErrors[recruiter.id],
-                  leading: isMobile ? <Avatar><AvatarFallback className="text-xs font-medium text-foreground">{initials(recruiter.name)}</AvatarFallback></Avatar> : undefined,
+                  leading: isMobile ? <MemberFace id={recruiter.id} name={recruiter.name} fallbackClassName="text-xs font-medium text-foreground" /> : undefined,
                 }))} />)}
             {emptySelection && <p className="flex items-start gap-2 text-sm text-status-review"><TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{EMPTY_WARNING}</p>}
             <div className="flex flex-col gap-1 text-[12.5px] text-muted-foreground">

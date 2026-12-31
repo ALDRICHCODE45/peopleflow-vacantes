@@ -91,6 +91,9 @@ importers:
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
+      pixitoons:
+        specifier: 1.15.0
+        version: 1.15.0
       react:
         specifier: 19.1.9
         version: 19.1.9
@@ -3427,6 +3430,11 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  pixitoons@1.15.0:
+    resolution: {integrity: sha512-UXtpLJxt01alToCvt6QUkWhmTMYegBfHOJIZF9l5/MY1Tcoy9gbw/OMVZ2gi6K67jin5eNqSAejo9WIsXZIJFw==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   pkce-challenge@5.0.1:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
@@ -7435,6 +7443,8 @@ snapshots:
   picomatch@2.3.2: {}
 
   picomatch@4.0.7: {}
+
+  pixitoons@1.15.0: {}
 
   pkce-challenge@5.0.1: {}
 

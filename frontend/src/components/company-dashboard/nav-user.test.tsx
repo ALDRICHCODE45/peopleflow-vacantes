@@ -126,7 +126,7 @@ describe("company dashboard account avatar identity", () => {
 
   it("drops the stock avatar asset from the account plumbing", () => {
     // The stock photo is gone end to end: no field, no image import, no src.
-    expect(source).not.toContain("/avatars");
+    expect(source).not.toMatch(/["'`]\/avatars/);
     expect(source).not.toContain("AvatarImage");
     expect(source).not.toContain("user.avatar");
   });
@@ -162,7 +162,7 @@ describe("company dashboard account avatar identity", () => {
     const avatar = document.querySelector("[data-slot='avatar']");
     expect(avatar).not.toBeNull();
     expect(avatar!.className).toContain("size-8");
-    expect(avatar!.className).toContain("rounded-lg");
+    expect(avatar!.className).toContain("rounded-full");
     // `grayscale` existed to tone the photo down; on initials-only identity it
     // would desaturate the semantic fallback instead, so it goes with the image.
     expect(avatar!.className).not.toContain("grayscale");

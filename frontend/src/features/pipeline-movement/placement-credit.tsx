@@ -1,17 +1,16 @@
 "use client";
 
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { useEffect, useRef, useState } from "react";
 import { Ban, RotateCcw } from "lucide-react";
 import { ActionBar, ActionStatus, ActionStatusSlot } from "@/components/feedback/action-status";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { notifyActionResult } from "@/components/feedback/notify";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { correctPlacementCreditAction, loadParticipationAction, loadPlacementCreditsAction } from "./actions";
 import { MovementDate } from "./board-states";
-import { initials } from "./pipeline-presentation";
 import type { Failure, ParticipationDetail, PlacementCredit } from "./model";
 
 const statusLabel = { active: "Activo", did_not_hold: "No se sostuvo", voided: "Anulado" };
@@ -107,8 +106,7 @@ function CreditSection({ vacancyId, detail, credit, onDetail, onAccessEnded }: P
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-foreground">Crédito del placement</h3><CreditBadge status={shown.status} /></div>
     <p className="text-xs leading-5 text-muted-foreground">Colocado el <MovementDate value={shown.hired_at} /> por {shown.hired_by.name} · {shown.team_mode === "with_responsible" ? "Con responsable" : "Equipo sin responsable"}</p>
     <ul className="flex flex-col gap-3">{[...shown.recipients].sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]).map(recipient => <li key={recipient.user_id} className="flex min-w-0 items-center gap-3">
-      {/* No photo in the frozen credit contract: use the installed Avatar's initials fallback. */}
-      <Avatar><AvatarFallback>{initials(recipient.name)}</AvatarFallback></Avatar>
+      <MemberFace id={recipient.user_id} name={recipient.name} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5"><p className="break-words text-sm font-medium">{recipient.name}</p><p className="text-xs text-muted-foreground">{kindLabel[recipient.kind]}</p></div>
     </li>)}</ul>
     {shown.status !== "active" && shown.exit_reason && <p className="text-xs text-muted-foreground">{shown.exit_reason === "candidate_left" ? "El candidato se fue" : "Se movió por error"}</p>}

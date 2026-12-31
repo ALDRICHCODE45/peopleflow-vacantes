@@ -1,4 +1,7 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
+import { accentAvatar } from "@/lib/accent";
+import { cn } from "cn";
 import { useId, useRef, useState } from "react";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { Button } from "@/components/ui/button";
@@ -16,10 +19,10 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export function Messages({ messages, mySide }: { messages: readonly Message[]; mySide: Message["side"] }) {
   if (messages.length === 0) return null;
   return <ul className="flex flex-col gap-2">{messages.map(msg =>
-    <li key={msg.id} className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${msg.side === mySide ? "bg-brand-selected" : "bg-card ring-1 ring-border"}`}>
+    <li key={msg.id} className="flex items-start gap-2.5"><MemberFace name={msg.author_name} className="mt-0.5 size-9" fallbackClassName={cn("text-xs", accentAvatar)} /><div className={`min-w-0 flex-1 rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${msg.side === mySide ? "bg-brand-selected" : "bg-card ring-1 ring-border"}`}>
       <p className="text-[13px] font-medium text-muted-foreground">{givenName(msg.author_name)} · {when(msg.created_at, zone())}</p>
       <p className="mt-0.5 whitespace-pre-wrap break-words">{msg.body}</p>
-    </li>
+    </div></li>
   )}</ul>;
 }
 

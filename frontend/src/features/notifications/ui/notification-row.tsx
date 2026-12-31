@@ -1,4 +1,6 @@
 "use client";
+import { FaceSign, MemberFace } from "@/features/avatars/ui/member-face";
+import { accentAvatar } from "@/lib/accent";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import {
@@ -37,6 +39,12 @@ const TONES: Record<NotificationTone, string> = {
   muted: "bg-muted text-muted-foreground",
 };
 
+const SIGNS: Record<NotificationTone, string> = {
+  primary: "text-primary", review: "text-status-review", danger: "text-status-danger", info: "text-status-info", success: "text-status-success", muted: "text-muted-foreground",
+};
+/** What only somebody of the team does. A candidate or a client is never given a face. */
+const BY_THE_TEAM: ReadonlySet<NotificationIcon> = new Set<NotificationIcon>(["assignment", "move", "discard", "recover", "approval-yes", "approval-no", "approval-ask", "approval-question", "message"]);
+
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
 
 /**
@@ -60,6 +68,8 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
   const copy = describeNotification(group);
   const target = notificationTarget(group.link);
   const Icon = ICONS[copy.icon];
+  // Who did it, when it was somebody of the team and the row names them; several changes at once are of nobody in particular.
+  const who = group.latest.actor, actor = company && who?.name?.trim() && BY_THE_TEAM.has(copy.icon) && `${copy.title} ${copy.subtitle ?? ""}`.includes(who.name.trim()) ? { user_id: who.user_id, name: who.name } : null;
   const unread = !group.read;
   useEffect(() => {
     if (unread || !marking.current) return;
@@ -70,7 +80,9 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
   const sample = company && jobId && group.count > 1 && group.sample.length > 1 ? group.sample : [];
 
   const content = <>
-    <span aria-hidden="true" className={cn("grid size-9 place-items-center rounded-xl", TONES[copy.tone])}><Icon className="size-[18px]" /></span>
+    {actor
+      ? <MemberFace id={actor.user_id} name={actor.name} className="size-9" fallbackClassName={cn("text-xs font-medium", accentAvatar)}><FaceSign className={SIGNS[copy.tone]}><Icon /></FaceSign></MemberFace>
+      : <span aria-hidden="true" className={cn("grid size-9 place-items-center rounded-xl", TONES[copy.tone])}><Icon className="size-[18px]" /></span>}
     <span className="grid min-w-0 gap-0.5">
       <span id={titleId} className={cn("break-words", unread ? "font-semibold" : "font-medium")}>
         {unread && <span className="sr-only">No leída. </span>}{copy.title}

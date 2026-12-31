@@ -1,4 +1,5 @@
 "use client";
+import { FaceSign, MemberFace } from "@/features/avatars/ui/member-face";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { Check, CircleHelp, FileText, MessageCircleQuestion, ThumbsUp, Undo2, X } from "lucide-react";
@@ -76,14 +77,14 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
     if (!reading) return <DetailLoading />;
     const { candidate, answer } = reading, person = { id: candidate.participation_id, profile: candidate.profile, screening_answers: candidate.screening_answers };
     return <>
-      {answer && <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted/60 p-4">{answer.decision === "approved" ? <ThumbsUp aria-hidden="true" className="size-5 shrink-0 text-status-success" /> : <X aria-hidden="true" className="size-5 shrink-0" />}
+      {answer && <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted/60 p-4"><MemberFace name={answer.by_name} className="size-10"><FaceSign className={cn(answer.decision === "approved" && "text-status-success")}>{answer.decision === "approved" ? <ThumbsUp /> : <X />}</FaceSign></MemberFace>
         <div className="min-w-0 flex-1 basis-48"><p className="text-[15px] font-semibold text-pretty">{givenName(answer.by_name)} {answer.decision === "approved" ? "dio el visto bueno" : "dijo que no avanza"}</p><p className="mt-0.5 text-sm text-pretty break-words text-muted-foreground">{[whyNot(answer.reason_code, answer.comment), when(answer.at, zone())].filter(Boolean).join(" · ")}</p></div>
         {reading.can_undo && !over && <Button type="button" variant="outline" className="h-10 bg-card max-sm:h-11" disabled={saying !== null} aria-busy={saying === "undo"} onClick={() => void undo()}>{saying === "undo" ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Undo2 aria-hidden="true" data-icon="inline-start" />}Deshacer</Button>}
         {!waiting && !over && problem && <div className="w-full">{problem}</div>}</div>}
       <div className="flex flex-wrap items-center gap-3"><Avatar aria-hidden="true" className="size-12"><AvatarFallback className={accentAvatar}>{initials(candidate.full_name)}</AvatarFallback></Avatar>
         <div className="min-w-0 flex-1 basis-48"><p className="text-lg leading-snug font-semibold break-words">{candidate.full_name}</p>{candidate.profile.professional_title && <p className="text-sm break-words text-muted-foreground">{candidate.profile.professional_title}</p>}</div>
         <a href={`/api/company/approvals/${encodeURIComponent(id)}/cv`} download className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-medium outline-none hover:bg-muted focus-visible:pf-focus-outline max-sm:h-11 max-sm:w-full max-sm:justify-center"><FileText aria-hidden="true" className="size-4" />Ver su CV</a></div>
-      {reading.note ? <figure className="rounded-2xl bg-brand-selected px-4 py-3.5"><figcaption className="text-[13px] font-medium text-muted-foreground">{reading.asked_by_name ? `Lo que le vio ${givenName(reading.asked_by_name)}` : "Nota de quien lleva la vacante"}</figcaption><blockquote className="mt-1 text-[15px] leading-relaxed text-pretty whitespace-pre-wrap break-words">{reading.note}</blockquote></figure>
+      {reading.note ? <figure className="rounded-2xl bg-brand-selected px-4 py-3.5"><figcaption className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">{reading.asked_by_name && <MemberFace name={reading.asked_by_name} className="size-7" fallbackClassName={cn("text-[10px]", accentAvatar)} />}{reading.asked_by_name ? `Lo que le vio ${givenName(reading.asked_by_name)}` : "Nota de quien lleva la vacante"}</figcaption><blockquote className="mt-1 text-[15px] leading-relaxed text-pretty whitespace-pre-wrap break-words">{reading.note}</blockquote></figure>
         : <p className="text-sm text-pretty text-muted-foreground">{reading.asked_by_name ? givenName(reading.asked_by_name) : "Quien lleva la vacante"} no dejó una nota.</p>}
       {/* Three answers do not fit in the foot of a phone. */}
       {waiting && !asking && <Button type="button" variant="outline" className="h-11 bg-card sm:hidden" disabled={saying !== null} onClick={ask}><MessageCircleQuestion aria-hidden="true" data-icon="inline-start" />Preguntarle algo a {whom}</Button>}
