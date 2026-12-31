@@ -62,9 +62,13 @@ func TestApprovalNotices_WhoIsAsked(t *testing.T) {
 	for name, who := range map[string]draftFlowActor{"an owner, with somebody chosen": w.owner, "who sends them": w.recruiter, "a colleague": w.colleague, "a stakeholder": w.client, "a recruiter outside the team": w.outside, "another company": w.foreign} {
 		w.wantOnly(t, who, name)
 	}
-	w.came(t)
+	_, second := w.came(t)
 	w.tell(t)
-	w.wantOnly(t, w.boss, "the chosen one", "approval_asked 2 asked inbox")
+	// One each, that leads to each one; the email is one.
+	w.wantOnly(t, w.boss, "the chosen one", "approval_asked 1 asked inbox", "approval_asked 1 asked inbox")
+	if got := w.bellOf(t, w.boss); !strings.Contains(got, `"item_id":"approval:`+second+`"`) {
+		t.Errorf("no way to the second one: %s", got)
+	}
 	if got := w.emails(t, w.boss); !slices.Equal(got, []string{"2 candidatos esperan tu visto bueno"}) {
 		t.Errorf("the chosen one gets %q", got)
 	}
@@ -113,6 +117,10 @@ func TestApprovalNotices_AskingAndReplying(t *testing.T) {
 	w.writes(t, w.colleague, w.path(pid), uuid.NewString(), "Sí, dos años", 201)
 	w.tell(t)
 	w.wantOnly(t, w.boss, "who asked", "approval_asked 1 replied inbox")
+	// Asked and replied about the same person is one item that still leads there; and it goes away when they answer.
+	if got := w.bellOf(t, w.boss); !strings.Contains(got, `"item_id":"approval:`+id+`"`) {
+		t.Errorf("the reply does not lead to who it is about: %s", got)
+	}
 	if got := w.one(t, `SELECT count(*)::text FROM notifications WHERE job_id=$1 AND type='approval_question' AND resolved_at IS NULL`, w.vacancy); got != "0" {
 		t.Errorf("%s questions still open", got)
 	}
@@ -185,4 +193,29 @@ func TestApprovalNotices_LateOnceForAnOwner(t *testing.T) {
 	w.exec(t, `UPDATE team_approvals SET due_at=now()-interval '1 hour' WHERE id=$1`, id)
 	w.schedules(t)
 	w.wantOnly(t, w.owner, "the owner", "approval_late 1 by nobody inbox")
+}
+
+// What the user saw: one is answered, another comes, and the bell asks only for the one that is left.
+func TestApprovalNotices_OnlyWhatIsLeft(t *testing.T) {
+	w := newNoticeWorld(t)
+	defer w.forget(t)
+	pid, first := w.came(t)
+	w.writes(t, w.boss, "approvals/"+first, uuid.NewString(), "¿Viaja?", 201)
+	w.writes(t, w.recruiter, w.path(pid), uuid.NewString(), "Sí", 201)
+	w.tell(t)
+	// Asked and replied: one item, and it leads to them.
+	w.wantOnly(t, w.boss, "the chosen one", "approval_asked 2 replied inbox")
+	if got := w.bellOf(t, w.boss); !strings.Contains(got, `"item_id":"approval:`+first+`"`) {
+		t.Errorf("the reply does not lead to who it is about: %s", got)
+	}
+	w.says(t, w.boss, first, yes, 204)
+	_, second := w.came(t)
+	w.tell(t)
+	unread := string(w.as(t, w.boss, "GET", "notifications?state=unread", "").body)
+	if strings.Contains(unread, first) || !strings.Contains(unread, `"item_id":"approval:`+second+`"`) || !strings.Contains(unread, `"unread_count":1`) {
+		t.Errorf("unread: %s", unread)
+	}
+	if got := w.emails(t, w.boss); !slices.Equal(got, []string{"Te piden el visto bueno"}) {
+		t.Errorf("the emails: %q", got)
+	}
 }

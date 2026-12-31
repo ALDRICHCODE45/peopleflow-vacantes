@@ -130,7 +130,7 @@ team_approval_messages  id, approval_id, author_id, side (approver | recruiter),
 
 | | |
 | --- | --- |
-| `approval_asked` | to whoever has to answer (relation `approver`: the chosen one while they may answer, or the owners), when somebody enters, is asked by hand, or is replied. One item per vacancy and day, and one email each ten minutes. Payload `{ change: asked \| replied }` |
+| `approval_asked` | to whoever has to answer (relation `approver`: the chosen one while they may answer, or the owners), when somebody enters, is asked by hand, or is replied. One item per person and day, so that each one leads to who it is about and goes away when it is answered; and one email per vacancy each ten minutes. Payload `{ change: asked \| replied }` |
 | `approval_question` | to the team of the vacancy, when whoever answers asks something. One item each; one email per vacancy each ten minutes |
 | `approval_late` | to whoever has to answer, and to the owners, once per date, when `due_at` is over (E8) and it is not waiting for a reply. One item each; one email per vacancy each ten minutes |
 

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reach } from "@/features/clients/reach";
-import { bringBackAction, snoozeAction } from "../actions";
+import { bringBackAction, loadInboxAction, snoozeAction } from "../actions";
 import { EMPTY, soon, TYPE_LABEL, VIEW_HELP, VIEW_LABEL } from "../copy";
 import { MAX_SEARCH, TYPES, VIEWS, type InboxItem, type ItemType, type View } from "../model";
 import { useInbox } from "../use-inbox";
@@ -43,6 +43,16 @@ function useWide(): boolean | null {
   return wide;
 }
 
+/** Where something is now: to be done, waiting, put off or done. */
+async function find(id: string): Promise<{ view: View; item: InboxItem } | null> {
+  for (const view of VIEWS) {
+    const result = await reach(loadInboxAction({ view, type: null, client: null, search: "", cursor: null }));
+    const item = result.ok ? result.data.items.find(entry => entry.id === id) : undefined;
+    if (item) return { view, item };
+  }
+  return null;
+}
+
 /** What depends on this recruiter in all their vacancies, and the place to solve it. */
 export function InboxPage() {
   const params = useSearchParams(), pathname = usePathname();
@@ -69,6 +79,7 @@ export function InboxPage() {
   // Beside the list and not as a toast, which would cover the actions of what opens next.
   const { said, say, hush } = useSaid();
   const place = useRef(0);
+  const [looked, setLooked] = useState<string | null>(null), looking = useRef<string | null>(null);
   const pushed = useRef(false);
 
   type Place = { view?: View; type?: ItemType | null; client?: string | null; search?: string; item?: string | null };
@@ -95,9 +106,21 @@ export function InboxPage() {
   // Side by side something is always open; and an address with something that is no longer here opens the list.
   useEffect(() => {
     if (!inbox || wide === null || item) return;
+    // A notice may lead to something that has just come, or that is in another view: it is looked for before opening another one.
+    if (selected && looked !== selected) {
+      if (looking.current === selected) return;
+      looking.current = selected;
+      void find(selected).then(found => {
+        if (looking.current !== selected) return;
+        looking.current = null;
+        if (found) { setKept(found.item); go({ view: found.view, item: selected }); void read(); } else say("Ese pendiente ya no está en tu bandeja");
+        setLooked(selected);
+      });
+      return;
+    }
     const first = wide ? inbox.items[0]?.id ?? null : null;
     if (first !== selected) go({ item: first });
-  }, [inbox, wide, item, selected, go]);
+  }, [inbox, wide, item, selected, looked, go, read, say]);
   const others = items.filter(entry => entry.id !== item?.id);
   const next = others[Math.min(position >= 0 ? position : place.current, others.length - 1)] ?? null;
 

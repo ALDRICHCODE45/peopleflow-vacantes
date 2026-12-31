@@ -440,7 +440,11 @@ func resolve(ctx context.Context, qs *db.Queries, scope Scope, stages StageNames
 		if to, _ := g.payload["to_stage_id"].(string); item.Type == domain.TypeCandidateMoved || item.Type == domain.TypeTeamAnswered {
 			item.Stage = name(stageNames[g.jobID][to], job.canOpen)
 		}
-		item.Link = LinkFor(item.Type, g.jobID, item.Count, g.participation, g.payload, job.canOpen)
+		count := item.Count
+		if item.Type == domain.TypeApprovalAsked {
+			count = 1 // Asked and replied about the same person is still one person.
+		}
+		item.Link = LinkFor(item.Type, g.jobID, count, g.participation, g.payload, job.canOpen)
 		items[i] = item
 	}
 	done(items)

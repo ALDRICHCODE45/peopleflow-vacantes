@@ -131,7 +131,9 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
       {/* What has to be done goes over a list that may be long. */}
       {!single && arrival}
       {item.interview ? null : single
-        ? <PersonLine name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />
+        ? <PersonLine name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })}>
+          {single.person && !item.done && (item.kind === "stalled" || item.kind === "to_move") && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} disabled={finished || lockedFor(single.candidate.participation_id)}
+            why={item.kind === "stalled" ? `Está en ${item.stage?.name ?? "esta etapa"} desde el ${longDay(item.at, Intl.DateTimeFormat().resolvedOptions().timeZone)} y no se ha movido.` : null} />}</PersonLine>
         : <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "stalled" ? "Decide por cada quien" : item.kind === "arrived" ? "Quiénes llegaron" : `${item.candidates_total} candidatos en este envío`}</h3><ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl ring-1 ring-border">{people.map(({ candidate, person, solved: done }) =>
           <PersonRow key={candidate.participation_id} name={candidate.full_name} person={person} board={board} done={done} note={noteOf(item, candidate, person, board, done)} disabled={lockedFor(candidate.participation_id)} pending={state.pending.has(candidate.participation_id)}
             menu={(item.kind === "stalled" || item.kind === "arrived") && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" || item.kind === "arrived" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
@@ -139,10 +141,8 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
       {item.kind === "proposed" && item.proposal && <ProposalMatter key={item.id} item={item} proposal={item.proposal} bar={bar} solved={solved} locked={single ? lockedFor(single.candidate.participation_id) : locked} onSettled={settle} onChanged={() => void state.reload()} onProof={tab => setOpen({ id: item.candidates[0].participation_id, tab })} />}
       {item.done && item.approval && said && <figure className="rounded-2xl bg-muted/60 p-4"><figcaption className="text-[13px] font-medium text-muted-foreground">Lo que dijo {givenName(item.contact_name ?? "el encargado")}</figcaption><blockquote className="mt-1 text-[15px] leading-relaxed text-pretty whitespace-pre-wrap break-words">{said}</blockquote></figure>}
       {item.approval && single?.person && <RequestBlock vacancyId={vacancyId} item={single.person} board={board} locked={!!finished || state.stale || !!item.done} onChanged={() => { void state.reload(); onAgain(); }} titled={item.kind === "approval_question"} onReplied={item.kind === "approval_question" ? () => settle(`Le respondiste a ${givenName(item.contact_name ?? "quien preguntó")}`) : undefined} />}
-      {item.kind === "arrived" && single?.person && !item.done && <Talk key={`talk-${item.id}`} vacancyId={vacancyId} person={single.person} />}
-      {single?.person && !item.done && !finished && (item.kind === "to_move" || item.kind === "stalled") && <CandidateInterview item={single.person} disabled={lockedFor(single.candidate.participation_id)} />}
+      {item.kind === "arrived" && single?.person && !item.done && <div key={`talk-${item.id}`} className="flex flex-wrap gap-2 empty:hidden"><Talk vacancyId={vacancyId} person={single.person} /></div>}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
-      {single?.person && item.kind === "stalled" && !item.done && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} stage={item.stage?.name ?? "esta etapa"} since={item.at} />}
       {item.interview && <InterviewMatter key={item.id} item={item} head={single && <PersonLine bare name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />} meeting={item.interview} person={single?.person} bar={bar} solved={solved} onSettled={settle}
         onReopened={() => { setSettled(null); told.current = null; onAgain(); }}
         // Once it is said how it went, what follows is offered here and never asked for.
@@ -194,11 +194,11 @@ function noteOf(item: InboxItem, candidate: InboxItem["candidates"][number], per
 
 const Face = ({ name }: { name: string }) => <Avatar aria-hidden="true" size="lg"><AvatarFallback className={accentAvatar}>{initials(name)}</AvatarFallback></Avatar>;
 
-function PersonLine({ name, person, board, onOpen, bare }: { /** Inside a box that is already drawn. */ bare?: boolean; name: string; person: Participation | undefined; board: Board; onOpen: () => void }) {
-  return <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-3 p-3", !bare && "rounded-2xl ring-1 ring-border")}><Face name={name} />
+function PersonLine({ name, person, board, onOpen, bare, children }: { /** Inside a box that is already drawn. */ bare?: boolean; name: string; person: Participation | undefined; board: Board; onOpen: () => void; /** What helps to decide about them, in the same box. */ children?: ReactNode }) {
+  return <div className={cn(!bare && "rounded-2xl ring-1 ring-border")}><div className="flex flex-wrap items-center gap-3 p-3 sm:px-4"><Face name={name} />
     <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold break-words">{name}</p>
       <p className="text-[13px] break-words text-muted-foreground">{[person?.profile.professional_title, person ? person.discard ? "Fuera del proceso" : stageName(board, person.stage_id) : "Ya no está en esta vacante"].filter(Boolean).join(" · ")}</p></div>
-    {person && <Button type="button" variant="outline" className="h-10 shrink-0" onClick={onOpen}>Ver ficha</Button>}</div>;
+    {person && <Button type="button" variant="outline" className="h-10 shrink-0" onClick={onOpen}>Ver ficha</Button>}</div>{children}</div>;
 }
 
 function PersonRow({ name, person, board, note, done, disabled, pending, menu, onOpen, onMove, onDisposition }: { name: string; person: Participation | undefined; board: Board; note: string; done: boolean; disabled: boolean; pending: boolean; menu: boolean; onOpen: () => void; onMove: (id: string, stage: string) => void; onDisposition: (id: string, kind: "discard" | "recover") => void }) {
@@ -209,12 +209,12 @@ function PersonRow({ name, person, board, note, done, disabled, pending, menu, o
       : person && <ChevronRight aria-hidden="true" className="mr-2 size-4 shrink-0 text-muted-foreground" />}</li>;
 }
 
-/** What helps to decide about somebody nobody has moved: since when, how they fit and how to reach them. */
-function Standing({ vacancyId, person, stage, since }: { vacancyId: string; person: Participation; stage: string; since: string }) {
-  return <div className="flex flex-col gap-5">
-    <p className="text-[15px] text-pretty">Está en {stage} desde el {longDay(since, Intl.DateTimeFormat().resolvedOptions().timeZone)} y no se ha movido.</p>
-    <ChecklistFit item={person} />
-    <Talk vacancyId={vacancyId} person={person} />
+/** What helps to decide about somebody: since when, how they fit, and how to reach them. */
+function Standing({ vacancyId, person, why, disabled }: { vacancyId: string; person: Participation; why: string | null; disabled: boolean }) {
+  return <div className="flex flex-col gap-4 border-t border-border p-3 empty:hidden sm:p-4">
+    {why && <p className="text-[15px] text-pretty">{why}</p>}
+    {why && <ChecklistFit item={person} />}
+    <div className="flex flex-wrap gap-2 empty:hidden">{!disabled && <CandidateInterview item={person} />}<Talk vacancyId={vacancyId} person={person} /></div>
   </div>;
 }
 
@@ -223,10 +223,8 @@ function Talk({ vacancyId, person }: { vacancyId: string; person: Participation 
   const [contact, setContact] = useState<{ email: string | null; phone: string | null } | null>(null);
   useEffect(() => { let live = true; void loadParticipationAction(vacancyId, person.id).then(result => { if (live && result.ok) setContact(result.data.contact); }, () => {}); return () => { live = false; }; }, [vacancyId, person.id]);
   const name = person.candidate.full_name;
-  if (!contact?.phone && !contact?.email) return null;
-  return <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">Habla con {givenName(name)}</h3>
-    <div className="flex flex-wrap gap-2">{contact.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
-      {contact.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</div></section>;
+  return <>{contact?.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
+    {contact?.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</>;
 }
 
 /** Who has it, and the shortest way to reach them outside PeopleFlow. */

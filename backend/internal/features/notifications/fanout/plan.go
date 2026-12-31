@@ -371,11 +371,18 @@ func (p Planner) row(e Event, spec domain.Spec, reason domain.Relation, user uui
 		// A candidate never receives the acting member's id (D19, D24).
 		n.ActorUserID = nil
 	}
-	n.GroupKey = GroupKey(spec.Group, e.JobID, e.OccurredAt.In(p.Location), n.ID)
+	about := e.JobID
+	if spec.Group == domain.GroupApprovals {
+		// One item per person: what was decided goes away on its own, and each one leads to who it is about.
+		if id, err := uuid.Parse(fmt.Sprint(payload["approval_id"])); err == nil {
+			about = id
+		}
+	}
+	n.GroupKey = GroupKey(spec.Group, about, e.OccurredAt.In(p.Location), n.ID)
 	return n
 }
 
-// GroupKey is the D11 key: `<rule>:<job_id>:<YYYY-MM-DD>` for grouped types
+// GroupKey is the D11 key: `<rule>:<job_id>:<YYYY-MM-DD>` for grouped types (approvals, by the approval)
 // (local is already in America/Mexico_City), `n:<notification_id>` otherwise.
 func GroupKey(rule domain.GroupRule, job uuid.UUID, local time.Time, id uuid.UUID) string {
 	if rule == domain.GroupSingle {

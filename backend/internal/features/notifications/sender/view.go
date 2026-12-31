@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -67,6 +68,10 @@ func (s *Sender) prepare(ctx context.Context, c claimed) (email.View, string, er
 		return email.View{}, SkipRead, nil
 	}
 
+	// What somebody has to do is only what is left: who was already answered for is not counted nor linked.
+	if c.typ == domain.TypeApprovalAsked || c.typ == domain.TypeApprovalQuestion || c.typ == domain.TypeApprovalLate {
+		rows = slices.DeleteFunc(rows, func(r db.ListNotificationEmailDeliveryRowsRow) bool { return r.IsResolved })
+	}
 	latest := rows[len(rows)-1]
 	payload := map[string]any{}
 	if len(latest.Payload) > 0 {

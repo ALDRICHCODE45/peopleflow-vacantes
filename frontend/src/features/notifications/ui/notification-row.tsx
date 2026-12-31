@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { tellNews } from "@/lib/news";
+
 import { Badge } from "@/components/ui/badge";
 import { relativeTime } from "@/features/org-candidates/relative-time";
 import {
@@ -51,7 +53,7 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
   const [open, setOpen] = useState(false);
   const subId = useId();
   const titleId = useId();
-  const follow = () => { onOpen(group); onNavigate(); };
+  const follow = () => { onOpen(group); onNavigate(); tellNews(); };
   // The check button leaves once the group is read; focus moves to the row instead of falling to the body.
   const rowRef = useRef<HTMLElement>(null);
   const marking = useRef(false);

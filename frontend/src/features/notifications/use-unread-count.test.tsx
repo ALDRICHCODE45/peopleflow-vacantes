@@ -67,3 +67,20 @@ it("lets the inbox push a fresher count without waiting for the next poll", asyn
   await act(async () => { await result.current.refresh(); });
   expect(result.current.unread).toBe(9);
 });
+
+it("tells the page when there is something new, also in a group that was already unread, and not when it is only read", async () => {
+  const news = vi.fn();
+  window.addEventListener("pf-news", news);
+  const says = (notifications: number) => vi.mocked(getUnreadCountAction).mockResolvedValue({ ok: true, data: { unread_count: 1, unread_notifications: notifications } });
+  const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS); });
+  says(2); renderHook(() => useUnreadCount()); await flush();
+  expect(news).not.toHaveBeenCalled();
+  says(3); await poll();
+  expect(news).toHaveBeenCalledTimes(1);
+  says(0); await poll();
+  says(0); await poll();
+  expect(news).toHaveBeenCalledTimes(1);
+  says(1); await poll();
+  expect(news).toHaveBeenCalledTimes(2);
+  window.removeEventListener("pf-news", news);
+});

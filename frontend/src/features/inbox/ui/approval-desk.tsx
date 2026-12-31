@@ -20,6 +20,7 @@ import type { Failure, Result } from "@/features/clients/model";
 import { CandidateProfile } from "@/features/pipeline-movement/candidate-sheet";
 import { evaluateCriterion } from "@/features/vacancy-checklist/evaluate";
 import { accentAvatar } from "@/lib/accent";
+import { useNews } from "@/lib/news";
 import { DetailHead, DetailLoading, SolvedFoot, type DetailProps } from "./inbox-detail";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -40,6 +41,8 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
     void reach(loadApprovalAction(id)).then(result => { if (!mine) return; if (result.ok) { setReading(result.data); setFailure(null); } else setFailure(result); });
     return () => { mine = false; };
   }, [id, attempt]);
+  // A reply, or an answer of somebody else, may arrive while it is open.
+  useNews(() => { if (!running.current) setAttempt(count => count + 1); }, true);
   useEffect(() => { if (no || asking) form.current?.scrollIntoView({ block: "nearest" }); }, [no, asking]);
 
   const whom = reading?.asked_by_name ? givenName(reading.asked_by_name) : "quien lleva la vacante", sent = useRef(false), talk = useRef<HTMLElement>(null);

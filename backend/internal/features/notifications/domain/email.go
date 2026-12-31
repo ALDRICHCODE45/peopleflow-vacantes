@@ -19,7 +19,7 @@ func Coalesced(t Type) bool {
 // EmailGroup is what the emails of a type coalesce by: the group of the bell, or the vacancy when the bell has none.
 func EmailGroup(t Type, groupKey string, job uuid.UUID) string {
 	switch t {
-	case TypeTeamAnswered, TypeApprovalQuestion, TypeApprovalLate:
+	case TypeTeamAnswered, TypeApprovalAsked, TypeApprovalQuestion, TypeApprovalLate:
 		return string(t) + ":" + job.String()
 	}
 	return groupKey
