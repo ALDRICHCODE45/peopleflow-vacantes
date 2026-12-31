@@ -1066,6 +1066,16 @@ type User struct {
 	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type UserAvatar struct {
+	UserID     uuid.UUID          `json:"user_id"`
+	Background string             `json:"background"`
+	Face       pgtype.Text        `json:"face"`
+	Recipe     []byte             `json:"recipe"`
+	Picture    []byte             `json:"picture"`
+	Version    pgtype.Text        `json:"version"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type VacancyApprover struct {
 	DraftID  uuid.UUID          `json:"draft_id"`
 	UserID   pgtype.UUID        `json:"user_id"`

@@ -564,6 +564,7 @@ func run() error {
 		notificationsHandler:                    newNotificationsHandler(pool),
 		candidateNotificationsHandler:           newCandidateNotificationsHandler(pool),
 		notificationPreferencesHandler:          newNotificationPreferencesHandler(pool),
+		avatarsHandler:                          newAvatarsHandler(pool),
 		candidateNotificationPreferencesHandler: newCandidateNotificationPreferencesHandler(pool),
 		notificationUnsubscribeHandler:          newNotificationUnsubscribeHandler(pool, notificationUnsubscribeSigner, notificationsunsubscribe.NewLimiter(notificationsunsubscribe.DefaultLimits(), nil)),
 		stakeholderVacanciesHandler:             jobshttp.NewStakeholderVacanciesHandler(draftStore),

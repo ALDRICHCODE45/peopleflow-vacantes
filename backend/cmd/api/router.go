@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	avatarshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/avatars/infrastructure/http"
 	"log/slog"
 	"net/http"
 	"time"
@@ -83,6 +84,8 @@ type routerDeps struct {
 	// notificationPreferencesHandler serves the member preferences (notifications-v2 §Preferences)
 	// behind requireDocumentReader; key = session user + CompanyContext company.
 	notificationPreferencesHandler *notificationspreferences.Handler
+	// avatarsHandler serves the faces of the members (avatars-v1).
+	avatarsHandler *avatarshttp.Handler
 	// candidateNotificationPreferencesHandler serves the candidate preferences behind
 	// requireCandidate; key = the session's candidate account, company NULL.
 	candidateNotificationPreferencesHandler *notificationspreferences.Handler
@@ -414,6 +417,16 @@ func newRouter(d routerDeps) chi.Router {
 		r.Get("/v2/me/company/notifications/facets", d.notificationsHandler.Facets)
 		r.Get("/v2/me/company/notifications/preferences", d.notificationPreferencesHandler.Get)
 		r.Put("/v2/me/company/notifications/preferences", d.notificationPreferencesHandler.Put)
+	})
+
+	// The face of each member (avatars-v1): everybody of the company chooses their own; candidates never have one, nor
+	// are these routes theirs. Not audited: it is a personal taste.
+	r.Group(func(r chi.Router) {
+		r.Use(identityhttp.NoStore, d.requireAuth, d.requireDocumentReader)
+		r.Get("/v2/me/company/avatars", d.avatarsHandler.List)
+		r.Get("/v2/me/company/avatars/{user}/picture", d.avatarsHandler.Picture)
+		r.Put("/v2/me/company/avatar", d.avatarsHandler.Put)
+		r.Delete("/v2/me/company/avatar", d.avatarsHandler.Delete)
 	})
 
 	// Candidate notifications (notifications-v1 D18, N6): the same handlers and shapes behind the

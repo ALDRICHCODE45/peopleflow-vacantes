@@ -28,8 +28,8 @@ func TestTask63A1h_RuntimeHandlerSlogCallCensus(t *testing.T) {
 		t.Fatalf("lifecycle must add zero handler log calls: %+v", calls)
 	}
 	calls := t63A1hProductCensus(t)
-	if len(calls) != 21 {
-		t.Fatalf("slog terminal calls = %d, want 21", len(calls))
+	if len(calls) != 22 {
+		t.Fatalf("slog terminal calls = %d, want 22", len(calls))
 	}
 	manifest := map[string]int{}
 	direct, uninspected := 0, 0
@@ -44,10 +44,11 @@ func TestTask63A1h_RuntimeHandlerSlogCallCensus(t *testing.T) {
 			uninspected++
 		}
 	}
-	if direct != 12 || uninspected != 9 {
-		t.Fatalf("direct/uninspected = %d/%d, want 12/9", direct, uninspected)
+	if direct != 13 || uninspected != 9 {
+		t.Fatalf("direct/uninspected = %d/%d, want 13/9", direct, uninspected)
 	}
 	want := map[string]int{
+		"backend/internal/features/avatars/infrastructure/http/handler.go|Error|" + t63A1hDirect:                        1,
 		"backend/internal/features/applications/infrastructure/http/pool/handler.go|Error|" + t63A1hDirect:              1,
 		"backend/internal/features/geo/infrastructure/http/handler.go|Error|" + t63A1hUninspected:                       1,
 		"backend/internal/features/jobs/infrastructure/http/publicJobsHandler.go|Error|" + t63A1hDirect:                 1,
