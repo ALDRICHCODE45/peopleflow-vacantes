@@ -43,6 +43,8 @@ const mutationParticipationSchema = z.object({
   business_days_in_stage: z.number().int().nonnegative().optional(), stalled: z.boolean().optional(),
   /** Before the column where they waited for the client, once the client answered (column-questions-v1, N7). */
   seen_by_client: z.boolean().optional(),
+  /** Their column has an interview and nobody has put a time to it (column-questions-v1 §3). A word we do not know is still an interview. */
+  interview_due: z.object({ with: z.string() }).optional(),
   unreadable: z.array(z.string()).optional(),
 }).strict();
 export const profileSchema = z.object({
