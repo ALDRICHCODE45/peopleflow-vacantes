@@ -1,17 +1,16 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, UserX } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { StateCard } from "@/components/feedback/state-card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { accentAvatar } from "@/lib/accent";
 import { cn } from "@/lib/utils";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { loadRecruiterAction } from "./actions";
 import { VacancyList } from "./detail-lists";
 import { drilldownHref, recruiterPath } from "./drilldown";
@@ -132,7 +131,7 @@ function RecruiterDetailWorkspace({ userId, role }: { userId: string; role: Role
       </nav>
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 items-center gap-4 max-md:gap-3">
-          {name ? <Avatar className="size-12 max-md:size-10"><AvatarFallback className={cn(accentAvatar, "text-base")}>{initials(name)}</AvatarFallback></Avatar>
+          {name ? <MemberFace id={userId} name={name} className="size-12 max-md:size-10" fallbackClassName={cn(accentAvatar, "text-base")} />
             : <Skeleton className="size-12 rounded-full max-md:size-10" />}
           <div className="flex min-w-0 flex-col gap-2">
             {name ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

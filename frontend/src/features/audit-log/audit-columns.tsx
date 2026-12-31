@@ -1,11 +1,10 @@
 "use client";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { Badge } from "@/components/ui/badge";
 import type { RichColumnDef } from "@/components/data-table/rich-data-table";
 import { TwoLineCell } from "@/components/data-table/truncated-text";
 import { accentAvatar } from "@/lib/accent";
 import { cn } from "@/lib/utils";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { describeActor, describeBrowser, eventLabel, isKnownEventType, isTheVacancy, MX_TIME_ZONE, vacancyTitleLabel, type AuditEvent } from "./model";
 
 const dayFormat = new Intl.DateTimeFormat("es-MX", { timeZone: MX_TIME_ZONE, dateStyle: "medium" });
@@ -27,7 +26,7 @@ function When({ event }: { event: AuditEvent }) {
 function Who({ actor, eventType }: { actor: AuditEvent["actor"]; eventType: string }) {
   const who = describeActor(actor, eventType);
   return <div className="flex min-w-0 items-start gap-3">
-    <Avatar className="shrink-0"><AvatarFallback className={cn("text-xs", accentAvatar)}>{initials(who.name)}</AvatarFallback></Avatar>
+    <MemberFace id={actor.type === "user" ? actor.user_id : ""} name={who.name} fallbackClassName={cn("text-xs", accentAvatar)} />
     <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
       <Clamp text={who.name} title={who.email ? `${who.name} · ${who.email}` : who.name} className="w-full text-sm font-medium text-foreground" />
       {who.former && <Badge variant="neutral">Ex miembro</Badge>}

@@ -1,4 +1,6 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
+import { accentAvatar } from "@/lib/accent";
 import { forwardRef, useRef, useState } from "react";
 import { Check, CircleMinus, History as HistoryIcon, RotateCcw, Undo2, UserRoundX, Zap } from "lucide-react";
 import { cn } from "cn";
@@ -105,7 +107,7 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
               )}
               {entry.actor.kind === "system"
                 ? !isAutomation && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Zap aria-hidden="true" className="size-4 shrink-0 text-primary-text" />{entry.kind === "move" && entry.automation === null ? "Automático" : entry.kind === "move" && entry.team_answer ? `Automático: ${entry.team_answer.by_name} ${entry.team_answer.decision === "approved" ? "dio el visto bueno" : "dijo que no avanza"}` : entry.kind === "move" && entry.client_answer === "rejected" ? "Automático: el cliente dijo que no" : "Automático: el cliente lo aprobó"}</p>
-                : <div className="flex items-center gap-2 text-xs text-muted-foreground"><Avatar className="size-5 shrink-0"><AvatarFallback className="text-[9px]">{initials(entry.actor.full_name)}</AvatarFallback></Avatar><span>{entry.actor.full_name} · {entry.actor.kind === "candidate" ? "Candidato" : "Reclutador"}</span></div>}
+                : <div className="flex items-center gap-2 text-xs text-muted-foreground">{entry.actor.kind === "candidate" ? <Avatar className="size-5 shrink-0"><AvatarFallback className="text-[9px]">{initials(entry.actor.full_name)}</AvatarFallback></Avatar> : <MemberFace name={entry.actor.full_name} className="size-6" fallbackClassName={cn("text-[9px]", accentAvatar)} />}<span>{entry.actor.full_name} · {entry.actor.kind === "candidate" ? "Candidato" : "Reclutador"}</span></div>}
               {entry.kind === "move" && entry.team_answer && whyNot(entry.team_answer.reason_code, entry.team_answer.comment) && <p className="text-sm text-pretty break-words">{whyNot(entry.team_answer.reason_code, entry.team_answer.comment)}</p>}
               <p className="text-xs tabular-nums text-muted-foreground"><MovementDate value={entry.at} withTime /></p>
               {showUndo && (

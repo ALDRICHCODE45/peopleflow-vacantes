@@ -1,14 +1,13 @@
 "use client";
 
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { CircleAlert, Ellipsis, LogOut, RefreshCw, UserRoundCog, UserRoundPlus, Users } from "lucide-react";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { plural } from "@/features/employer-vacancies/plural";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { ActionStatusSlot, ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { StateCard } from "@/components/feedback/state-card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -131,8 +130,7 @@ export function TeamView({ client, writesAvailable = true }: { client: TeamClien
         <Card><CardHeader><CardTitle><h3>Modo del equipo</h3></CardTitle><CardDescription>{team.mode === "with_responsible" ? "El responsable recibe el crédito directo; los colaboradores participan." : "El crédito de cada placement es de todo el equipo."}</CardDescription><CardAction><Badge variant="accent">{modeLabel[team.mode]}</Badge></CardAction></CardHeader>{writesAvailable && can.change_mode && <CardFooter><Button type="button" variant="outline" onClick={() => open({ kind: "mode" })}>Cambiar modo</Button></CardFooter>}</Card>
         <Card id="current-team"><CardHeader className="border-b"><CardTitle><h3>Equipo actual</h3></CardTitle><CardDescription>El trabajo sigue a nombre de quien lo hizo.</CardDescription><CardAction><Badge variant="secondary">{plural(team.members.length, "persona", "personas")}</Badge></CardAction></CardHeader>
           <CardContent><ul className="flex flex-col gap-5">{team.members.map(member => <li key={member.assignment_id} className="flex min-w-0 items-start gap-3">
-            {/* Avatar follows CandidateCard: no photo exists in the contract; always use its initials fallback. */}
-            <Avatar className="size-10 shrink-0"><AvatarFallback>{initials(member.user.name)}</AvatarFallback></Avatar>
+            <MemberFace id={member.user.id} name={member.user.name} className="size-10" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5"><div className="flex flex-wrap items-center gap-2"><p className="break-words text-sm font-medium">{member.user.name}</p><Badge variant={member.function === "responsible" ? "accent" : "secondary"}>{functionLabel[member.function]}</Badge></div><p className="text-xs text-muted-foreground">{member.effective_deadline ? `Plazo ${formatDate(member.effective_deadline)} · ${sourceLabel[member.deadline_source].toLocaleLowerCase("es-MX")}` : "Sin plazo"}</p></div>
             {writesAvailable && !!memberActions(can).length && <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" className="size-10" aria-label={`Acciones de ${member.user.name}`} aria-describedby={status ? "team-action-status" : undefined} />}><Ellipsis aria-hidden="true" /></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuGroup>{memberActions(can).map(action => <Fragment key={action}>{action === "remove" && <DropdownMenuSeparator />}<DropdownMenuItem className="min-h-10 whitespace-nowrap" variant={action === "remove" ? "destructive" : undefined} onClick={() => open({ kind: action, member })}>{memberActionLabel[action]}</DropdownMenuItem></Fragment>)}</DropdownMenuGroup></DropdownMenuContent></DropdownMenu>}
           </li>)}</ul></CardContent>

@@ -1,14 +1,12 @@
 "use client"
 
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import Link from "next/link"
-import { History } from "lucide-react"
+import { History, SmilePlus } from "lucide-react"
+import { useChooseAvatar } from "@/features/avatars/faces"
 import { useIdentity } from "@/features/identity/identity-session"
 import { Spinner } from "@/components/ui/spinner"
 
-import {
-  Avatar,
-  AvatarFallback,
-} from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,19 +43,6 @@ type NavUserIdentity = {
   email: string
   role: string
   company: string
-}
-
-/**
- * Initials come from the account name, never from a fixed label, so the shared
- * component renders any account without a hardcoded identity.
- */
-function accountInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("")
 }
 
 /**
@@ -104,10 +89,11 @@ export function NavUser({
   /** Off for a read-only stakeholder, whose employer account has no vacancy history. */
   showAssignmentHistory?: boolean
 }) {
-  const { isMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar()
   const { result } = useIdentity()
   const historyItem = showAssignmentHistory ? assignmentHistoryMenuItem(result?.ok ? result.data.role : null) : null
-  const initials = accountInitials(user.name)
+  const userId = result?.ok ? result.data.user?.id : null
+  const chooseAvatar = useChooseAvatar()
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -118,13 +104,8 @@ export function NavUser({
               <SidebarMenuButton size="lg" className={showCompany && user.company ? "h-auto min-h-12 aria-expanded:bg-muted" : "aria-expanded:bg-muted"} />
             }
           >
-            <Avatar className="size-8 rounded-lg">
-              {/* Initials-only identity: the stock photo is gone, so the
-                  fallback carries the account mark on semantic tokens. */}
-              <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
+            {/* The face this person chose, or their initials. */}
+            <MemberFace id={userId} name={user.name} className="size-8" fallbackClassName="bg-primary text-primary-foreground" />
             <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:sr-only">
               <span className="truncate font-medium">{user.name}</span>
               {/* Callers can show email instead of the default role summary. */}
@@ -144,11 +125,7 @@ export function NavUser({
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar className="size-8">
-                    <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
+                  <MemberFace id={userId} name={user.name} className="size-9" fallbackClassName="bg-primary text-primary-foreground" />
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
@@ -160,6 +137,8 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              {/* On a phone the drawer closes first: the window comes from below, over the page. */}
+              {chooseAvatar && <DropdownMenuItem className="min-h-10" onClick={() => { setOpenMobile(false); chooseAvatar() }}><SmilePlus aria-hidden="true" />Elegir avatar</DropdownMenuItem>}
               {/* Caller items become real Next links; the default employer set
                   keeps its plain, non-navigating labels. */}
               {menuItems
