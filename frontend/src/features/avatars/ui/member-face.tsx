@@ -22,7 +22,7 @@ export function FacePicture({ src, color, className, lazy, onError }: { src: str
  */
 export function MemberFace({ id, name, size, className, fallbackClassName = accentAvatar, children }: { id?: string | null; name: string; size?: "default" | "sm" | "lg"; className?: string; fallbackClassName?: string; children?: ReactNode }) {
   const known = useMemberLook({ id, name });
-  return <Avatar aria-hidden="true" size={size} className={className}>{known ? <Known key={pictureOf(known.look, known.userId)} {...known} name={name} fallbackClassName={fallbackClassName} /> : <AvatarFallback className={fallbackClassName}>{initialsOf(name)}</AvatarFallback>}{children}</Avatar>;
+  return <Avatar aria-hidden="true" size={size} className={cn("isolate", className)}>{known ? <Known key={pictureOf(known.look, known.userId)} {...known} name={name} fallbackClassName={fallbackClassName} /> : <AvatarFallback className={fallbackClassName}>{initialsOf(name)}</AvatarFallback>}{children}</Avatar>;
 }
 
 /** What happened, over the corner of the face of who did it. */
