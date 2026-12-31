@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { EmployerShell } from "@/components/company-dashboard/employer-shell";
 import { IdentitySessionProvider } from "@/features/identity/identity-session";
 import { EmployerGuard } from "@/features/identity/area-guards";
+import { MemberFacesProvider } from "@/features/avatars/faces";
 import { CompanyMembershipProvider } from "@/features/employer-company/company-membership-context";
 
 /**
@@ -35,9 +36,11 @@ export default async function EmployerLayout({
   return (
     <IdentitySessionProvider>
       <CompanyMembershipProvider>
-        <EmployerShell defaultOpen={defaultOpen}>
-          <EmployerGuard>{children}</EmployerGuard>
-        </EmployerShell>
+        <MemberFacesProvider>
+          <EmployerShell defaultOpen={defaultOpen}>
+            <EmployerGuard>{children}</EmployerGuard>
+          </EmployerShell>
+        </MemberFacesProvider>
       </CompanyMembershipProvider>
     </IdentitySessionProvider>
   );

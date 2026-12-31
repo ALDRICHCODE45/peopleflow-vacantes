@@ -1,13 +1,11 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { useRef, useState, type ReactNode } from "react";
 import { Copy, X } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SheetActions } from "@/components/feedback/sheet-actions";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { accentAvatar } from "@/lib/accent";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { categoryLabel, describeActor, describeBrowser, eventLabel, isKnownEventType, isTheVacancy, MX_TIME_ZONE, vacancyTitleLabel, type AuditEvent } from "./model";
 
 const momentFormat = new Intl.DateTimeFormat("es-MX", { timeZone: MX_TIME_ZONE, dateStyle: "full", timeStyle: "medium" });
@@ -38,7 +36,7 @@ function Detail({ event }: { event: AuditEvent }) {
     <div role="region" aria-label="Detalle del evento" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-text">
     <dl className="flex flex-col">
       <Row label="Quién">{who.system ? <b className="font-medium">Sistema</b> : <div className="flex items-start gap-3">
-        <Avatar className="size-10 shrink-0"><AvatarFallback className={accentAvatar}>{initials(who.name)}</AvatarFallback></Avatar>
+        <MemberFace id={event.actor.type === "user" ? event.actor.user_id : ""} name={who.name} className="size-10" />
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
           <b className={who.name === "Usuario eliminado" ? `font-medium ${MUTED}` : "font-medium"}>{who.name}</b>
           {who.email && <span className={`text-xs ${MUTED}`}>{who.email}</span>}

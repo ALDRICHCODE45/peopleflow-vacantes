@@ -1,8 +1,8 @@
 "use client";
 
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import * as React from "react";
 import { Ellipsis, SearchIcon, SearchX, Users } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +22,6 @@ const GRID = cn("grid grid-cols-1 gap-3 px-4 py-4 sm:px-5 lg:items-center lg:gap
 const HEADER = cn("hidden items-center gap-4 border-b border-border px-5 py-3 text-xs font-semibold text-muted-foreground lg:grid", GRID_COLUMNS);
 const NARROW_LABEL = "text-xs font-semibold text-muted-foreground lg:sr-only";
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase().trim();
-const initials = (name: string) => name.split(/\s+/u).slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase();
 const plural = (count: number, singular: string, pluralForm: string) => `${count} ${count === 1 ? singular : pluralForm}`;
 const dateFormat = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 const workloadCopy = (workload: NonNullable<ReturnType<typeof memberWorkload>>) => workload.ownedVacancies === 0
@@ -101,7 +100,7 @@ export function TeamWorkspace({ members, drafts = [], workloadPending = false, w
             const actions = memberRowActions(member, members, role, userId);
             return <li key={member.id} data-pf-team-row={member.id} className={GRID}>
               <div className="flex min-w-0 items-start gap-3">
-                <Avatar data-pf-team-avatar={member.id} aria-hidden="true" size="lg"><AvatarFallback>{initials(name)}</AvatarFallback></Avatar>
+                <MemberFace id={member.user?.id} name={name} size="lg" />
                 <div className="min-w-0"><p className="break-words text-[14.5px] font-semibold text-foreground">{name}</p>{member.user && <p className={cn(META, "mt-0.5 break-all")}>{member.user.email}</p>}</div>
               </div>
               <div className="min-w-0"><span className={NARROW_LABEL}>Rol</span><div className="mt-0.5 lg:mt-0"><Badge variant={member.role === "owner" ? "accent" : member.role === "stakeholder" ? "outline" : "secondary"}>{COMPANY_MEMBER_ROLE_LABELS[member.role]}</Badge></div></div>

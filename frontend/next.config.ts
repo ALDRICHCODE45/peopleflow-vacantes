@@ -20,10 +20,12 @@ const PUBLIC_BOARD_SOURCES = ["/vacantes", `/vacantes/${VACANCY_ID}`];
 const nextConfig: NextConfig = {
   async headers() {
     const shared = [{ key: "Cache-Control", value: PUBLIC_BOARD_CACHE_CONTROL }];
-    return PUBLIC_BOARD_SOURCES.flatMap(source => [
+    // The pictures of the avatars: the pieces live in a folder of their version, and a face that changes gets another name.
+    const faces = { source: "/avatares/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] };
+    return [faces, ...PUBLIC_BOARD_SOURCES.flatMap(source => [
       { source, missing: [{ type: "header" as const, key: "rsc" }, { type: "query" as const, key: "_rsc" }], headers: shared },
       { source, has: [{ type: "header" as const, key: "rsc", value: "1" }, { type: "query" as const, key: "_rsc" }], headers: shared },
-    ]);
+    ])];
   },
   async redirects() {
     return [

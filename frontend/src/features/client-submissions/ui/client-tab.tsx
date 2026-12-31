@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "cn";
@@ -112,7 +113,7 @@ function Story({ vacancyId, submission, item, board, locked, foot, children }: {
 /** One turn of the conversation, or a line for what happened between two of them. */
 function Said({ step, when }: { step: Step; when: string }) {
   if (step.by) return <li data-question={step.question ? "" : undefined} className="grid scroll-mt-4 scroll-mb-56 grid-cols-[2.25rem_minmax(0,1fr)] gap-3 lg:scroll-mb-4">
-    <span aria-hidden="true" className={cn("grid size-9 place-items-center rounded-full text-xs font-semibold", step.by.ours ? "bg-brand-selected text-brand-selected-foreground" : "bg-muted")}>{initials(step.by.name)}</span>
+    {step.by.ours ? <MemberFace name={step.by.name} className="size-9" fallbackClassName="bg-brand-selected text-xs font-semibold text-brand-selected-foreground" /> : <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-muted text-xs font-semibold">{initials(step.by.name)}</span>}
     <div className="min-w-0"><p className="flex flex-wrap items-baseline gap-x-2 text-sm"><span className="font-semibold break-words">{step.by.name}</span><span className="text-xs text-muted-foreground first-letter:uppercase">{when}</span></p>{step.body}</div>
   </li>;
   const line = <><step.icon aria-hidden="true" className={cn("size-3.5 shrink-0", step.tone === "yes" && "text-status-success", step.tone === "lost" && "text-status-danger", step.tone === "brand" && "text-primary")} /><span className="min-w-0 text-center text-pretty"><span className={cn(step.body && "font-medium text-foreground")}>{step.title}</span>{when && <span className="whitespace-nowrap"> · {when}</span>}</span></>;

@@ -1,4 +1,5 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Briefcase, Search, Users } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { ChoiceList, type ChoiceOption } from "@/components/ui/choice-list";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { accentAvatar } from "@/lib/accent";
 import { cn } from "@/lib/utils";
 import { AuditDateField } from "./audit-date-field";
@@ -26,9 +26,6 @@ function SearchBox({ label, placeholder, value, onChange, onKeyDown }: { label: 
   </InputGroup>;
 }
 const NoMatches = ({ query }: { query: string }) => <p className="px-4 py-5 text-center text-sm text-muted-foreground">{`Sin coincidencias para «${query.trim()}».`}</p>;
-
-/** An initials circle like the artboard's person rows (decorative: the row is named by the person). */
-const InitialsAvatar = ({ name }: { name: string }) => <Avatar><AvatarFallback className={cn("text-xs font-medium", accentAvatar)}>{initials(name)}</AvatarFallback></Avatar>;
 
 /**
  * Single choice (person, vacancy): a click commits and closes, but the arrow keys only move the selection (a radio group selects as it
@@ -86,7 +83,7 @@ export function PersonPanel({ actors, selectedId, onPick }: { actors: AuditActor
     ...(q ? [] : [{ value: ANY, title: "Todas las personas", leading: <Avatar><AvatarFallback className="bg-muted text-muted-foreground"><Users aria-hidden="true" className="size-4" /></AvatarFallback></Avatar> }]),
     ...(orphan && !q ? [{ value: selectedId, title: "Persona seleccionada" }] : []),
     ...shown.map(actor => ({ value: actor.user_id, title: actorName(actor), description: actor.email && actor.email !== actorName(actor) ? actor.email : undefined,
-      leading: <InitialsAvatar name={actorName(actor)} />,
+      leading: <MemberFace id={actor.user_id} name={actorName(actor)} fallbackClassName={cn("text-xs font-medium", accentAvatar)} />,
       meta: actor.is_current_member ? undefined : <Badge variant="neutral">Ex miembro</Badge> })),
   ];
   return <SingleChoicePanel query={query} onQuery={setQuery} searchLabel="Buscar persona" placeholder="Buscar por nombre o correo" legend="Personas"

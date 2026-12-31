@@ -1,4 +1,5 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -182,7 +183,7 @@ function Invited({ interview, asked }: { interview: Interview; asked: Guest[] })
   return <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">Quién está invitado</h3>
     <ul className="flex flex-col divide-y divide-border rounded-2xl ring-1 ring-border">{interview.guests.map(guest => {
       const { label, icon: Icon, tone } = ANSWER[guest.response], way = !asked.includes(guest) || guest.me ? null : guest.kind === "candidate" ? ways.candidate : guest.kind === "contact" ? ways[guest.contact_id ?? ""] : { email: guest.email, phone: null };
-      return <li key={guest.id} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3 py-2.5"><Avatar aria-hidden="true" size="lg"><AvatarFallback className={accentAvatar}>{initials(guest.name)}</AvatarFallback></Avatar>
+      return <li key={guest.id} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3 py-2.5">{guest.kind === "member" ? <MemberFace id={guest.user_id} name={guest.name} className="size-10" /> : <Avatar aria-hidden="true" size="lg"><AvatarFallback className={accentAvatar}>{initials(guest.name)}</AvatarFallback></Avatar>}
         <div className="min-w-0 flex-1 basis-40"><p className="text-[15px] font-semibold break-words">{guest.me ? "Tú" : guest.name}</p><p className={cn("flex items-center gap-1 text-[13px] font-medium", guest.me && guest.response === "pending" ? "text-muted-foreground" : tone)}>{guest.me && guest.response === "pending" ? "La organizas" : <><Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.6} />{label}</>}</p></div>
         {way && (way.phone || way.email) && <div className="flex gap-2">{way.phone && <Reach href={`tel:${way.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${guest.name}`}><Phone aria-hidden="true" data-icon="inline-start" />Llamar</Reach>}
           {way.email && <Reach href={`mailto:${encodeURIComponent(way.email)}`} label={`Escribir un correo a ${guest.name}`}><Mail aria-hidden="true" data-icon="inline-start" />Correo</Reach>}</div>}</li>;

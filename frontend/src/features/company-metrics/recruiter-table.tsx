@@ -1,16 +1,14 @@
 "use client";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { accentAvatar } from "@/lib/accent";
 import { cn } from "@/lib/utils";
-import { initials } from "@/features/pipeline-movement/pipeline-presentation";
 import { CellView, COLUMNS } from "./recruiter-columns";
 import type { Drill } from "./recruiter-detail/parts";
 import { COLUMN_GROUPS, COLUMN_IDS, type ColumnId } from "./recruiter-view";
@@ -49,7 +47,7 @@ const NAME_LINK = "rounded-sm text-sm leading-5 font-medium text-foreground unde
 function Person({ card, href }: { card: RecruiterCard; href: string }) {
   const name = personName(card);
   return <div className="flex min-w-0 items-start gap-3">
-    <Avatar className="size-10 shrink-0"><AvatarFallback className={accentAvatar}>{initials(name)}</AvatarFallback></Avatar>
+    <MemberFace id={card.user_id} name={name} className="size-10" />
     <div className="grid min-w-0 flex-1 justify-items-start gap-0.5">
       <Link href={href} className={NAME_LINK}>{name}</Link>
       {card.former_member ? <Badge variant="neutral" title="Ya no pertenece a la empresa; su historial se conserva">Ex miembro</Badge>

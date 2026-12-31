@@ -1,4 +1,5 @@
 "use client";
+import { FaceSign, MemberFace } from "@/features/avatars/ui/member-face";
 import { useEffect, useId, useState } from "react";
 import { cn } from "cn";
 import { Check, ChevronDown, Clock3, MessageCircleQuestion, PencilLine, UserStar, X } from "lucide-react";
@@ -33,7 +34,7 @@ export function RequestBlock({ vacancyId, item, board, locked, titled = false, o
     return () => { live = false; };
   }, [key, vacancyId, item.id, attempt]);
   if (item.discard) return null;
-  if (!approval && item.team_declined) return <section aria-label="Visto bueno" className="flex gap-3 rounded-2xl bg-muted/60 p-4"><X aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary-text" />
+  if (!approval && item.team_declined) return <section aria-label="Visto bueno" className="flex gap-3 rounded-2xl bg-muted/60 p-4"><MemberFace name={item.team_declined.by_name} className="size-9"><FaceSign><X /></FaceSign></MemberFace>
     <div className="min-w-0"><p className="text-[15px] leading-snug font-semibold text-pretty break-words">{givenName(item.team_declined.by_name)} dijo que no avanza</p><p className="mt-0.5 text-sm leading-snug text-pretty break-words text-muted-foreground">{whyNot(item.team_declined.reason_code, item.team_declined.comment) || "No dijo el motivo."}</p></div></section>;
   if (!approval && !asks) return null;
   const waiting = approval?.status === "waiting", again = !waiting, who = answererOf(item), name = givenName(item.candidate.full_name);
@@ -49,6 +50,8 @@ export function RequestBlock({ vacancyId, item, board, locked, titled = false, o
 
   const messages = known ?? (read?.key === key ? read?.messages : undefined), asked = waiting && !!approval.question, last = messages?.at(-1), question = asked && last?.side === "approver" ? last : null;
   const Icon = !approval ? UserStar : asked ? MessageCircleQuestion : waiting ? Clock3 : approval.status === "approved" ? Check : X;
+  // Not twice: what they wrote to each other already carries their faces.
+  const face = !approval || question && messages!.length > 1 ? null : asked ? question?.author_name ?? approval.answerer_name : waiting ? approval.answerer_name : approval.answered_by_name;
   const title = !approval ? "Todavía no le pides el visto bueno a nadie"
     : asked ? question || approval.answerer_name ? `${question ? givenName(question.author_name) : who} pregunta por ${name}` : `Te preguntan por ${name}`
     : waiting ? `Espera el visto bueno de ${who}`
@@ -58,7 +61,8 @@ export function RequestBlock({ vacancyId, item, board, locked, titled = false, o
     : waiting ? approval.late ? "Ya se pasó de tiempo. También le aparece al dueño." : `Tiene hasta el ${longDay(approval.due_at, zone())}.`
     : approval.status === "approved" ? approval.settled ? "Te toca moverlo." : "Pasa solo en unos segundos." : whyNot(approval.reason_code, approval.comment) || "No dijo el motivo.";
   return <section aria-label="Visto bueno" className="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4">
-    <div className="flex gap-3"><Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0 text-primary-text", approval?.status === "approved" && "text-status-success", approval?.late && waiting && "text-status-review")} />
+    <div className="flex gap-3">{face ? <MemberFace name={face} className="size-9"><FaceSign className={cn(approval?.status === "approved" && "text-status-success", approval?.late && waiting && "text-status-review")}><Icon /></FaceSign></MemberFace>
+      : <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0 text-primary-text", approval?.late && waiting && "text-status-review")} />}
       <div className="min-w-0">{!(asked && titled) && <p className="text-[15px] leading-snug font-semibold text-pretty break-words">{title}</p>}<p className={cn("text-pretty break-words whitespace-pre-wrap", asked && titled ? "text-[15px] leading-relaxed" : "mt-0.5 text-sm leading-snug text-muted-foreground")}>{detail}</p></div></div>
     {question && messages!.length > 1 && <Messages messages={messages!} mySide="recruiter" />}
     {question && !locked && <MessageForm label="Tu respuesta" submitLabel="Responder" onSend={(body, message) => sendParticipationMessageAction(vacancyId, item.id, message, body)} onSent={() => { onChanged(); onReplied?.(); }} />}

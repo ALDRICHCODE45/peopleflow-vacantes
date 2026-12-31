@@ -7,8 +7,8 @@
   },
   "packageManager": "pnpm@10.34.5",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/avatar-pieces.mjs && next dev",
+    "build": "node scripts/avatar-pieces.mjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -44,6 +44,7 @@
     "next-auth": "4.24.15",
     "ogl": "1.0.11",
     "pdfjs-dist": "6.5.438",
+    "pixitoons": "1.15.0",
     "react": "19.1.9",
     "react-day-picker": "10.0.1",
     "react-dom": "19.1.9",

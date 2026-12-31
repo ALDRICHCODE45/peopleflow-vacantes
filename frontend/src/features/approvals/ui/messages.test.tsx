@@ -19,8 +19,8 @@ it("shows a conversation with two sides told apart by background", () => {
   expect(items[0]).toHaveTextContent("¿Puede viajar?");
   expect(items[0]).toHaveTextContent("Olga");
   // Theirs: bg-card ring-1; mine: bg-brand-selected
-  expect(items[0].className).toContain("bg-card");
-  expect(items[1].className).toContain("bg-brand-selected");
+  expect(items[0].lastElementChild!.className).toContain("bg-card");
+  expect(items[1].lastElementChild!.className).toContain("bg-brand-selected");
 });
 
 it("shows nothing when there are no messages", () => {
