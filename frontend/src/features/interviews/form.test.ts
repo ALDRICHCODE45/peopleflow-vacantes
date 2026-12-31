@@ -33,6 +33,34 @@ describe("a new interview", () => {
   });
 });
 
+describe("a column interview (I9)", () => {
+  it("marks whoever schedules as a guest when with is recruiter", () => {
+    const w = waiting({ reason: "column", with: "recruiter" });
+    const subject = ofWaiting(w), draft = draftOf(subject, now);
+    expect(draft.me).toBe(true);
+    expect(draft.contacts).toEqual([]);
+  });
+
+  it("does not mark me for client interview", () => {
+    const w = waiting({ reason: "column", with: "client" });
+    const subject = ofWaiting(w), draft = draftOf(subject, now);
+    expect(draft.me).toBe(false);
+  });
+
+  it("marks me and keeps contacts for both", () => {
+    const w = waiting({ reason: "column", with: "both" });
+    const subject = ofWaiting(w), draft = draftOf(subject, now);
+    expect(draft.me).toBe(true);
+  });
+
+  it("uses column interview settings for duration and mode", () => {
+    const settings = { minutes: 20, mode: "phone" as const, message: "Llama puntual" };
+    const w = waiting({ reason: "column", with: "recruiter" });
+    const subject = ofWaiting(w), draft = draftOf(subject, now, settings);
+    expect(draft).toMatchObject({ minutes: 20, mode: "phone", message: "Llama puntual" });
+  });
+});
+
 describe("an interview that changes", () => {
   const current = interview(1, { message: "Trae tu portafolio", guests: [guest("candidate", "Paola Garza Ruiz"), guest("contact", "Laura Méndez"), guest("other", "Óscar Leal"), guest("member", "Raúl Ibarra")] });
   const subject = ofInterview(current), draft = draftOf(subject, now);

@@ -270,6 +270,45 @@ describe("putting a time", () => {
     expect(screen.getByRole("textbox", { name: /Algo que deban saber/ })).toHaveValue("Pregunta por Laura");
   });
 
+  describe("what the column says (column-questions-v1 §3)", () => {
+    const STAGE = "00000000-0000-4000-8000-000000000055";
+    const says = (own: object) => settingsAction.loadVacancySettingsAction.mockResolvedValue(ok({ template: null, settings: { schema_version: 1, columns: { [STAGE]: { purpose: null, max_days: null, interview: own } }, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 90, mode: "in_person", message: "Lo de todas" } }, can_change: true }));
+    const her = (more: object = {}) => ({ to_schedule: [waiting({ reason: "column", client_days: [], stage: { id: STAGE, name: "Screening" }, with: "recruiter", ...more })] });
+    const on = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+    it("starts with its length, its way and its message, and with whoever schedules when the recruiter does it", async () => {
+      says({ with: "recruiter", minutes: 20, mode: "phone", message: "Te llamo yo" });
+      await open([], her());
+      expect(screen.getByText("En «Screening» le toca entrevista contigo")).toBeInTheDocument();
+      press(/Ana Sofía Beltrán Ruiz/);
+      expect(await screen.findByDisplayValue("Te llamo yo")).toBeInTheDocument();
+      expect([on("Por teléfono"), on("Tú")]).toEqual(["true", "true"]);
+      await waitFor(() => expect(on("Laura Méndez")).toBe("false"));
+    });
+    it("invites the client, or both", async () => {
+      says({ with: "both", minutes: 45, mode: "video", message: null });
+      await open([], her({ with: "both" }));
+      press(/Ana Sofía Beltrán Ruiz/);
+      await waitFor(() => expect([on("Tú"), on("Laura Méndez")]).toEqual(["true", "true"]));
+      cleanup();
+      says({ with: "client", minutes: 45, mode: "video", message: null });
+      await open([], her({ with: "client" }));
+      press(/Ana Sofía Beltrán Ruiz/);
+      await waitFor(() => expect([on("Tú"), on("Laura Méndez")]).toEqual(["false", "true"]));
+    });
+    it("never undoes who was already chosen by hand", async () => {
+      let resolve!: (value: unknown) => void;
+      settingsAction.loadVacancySettingsAction.mockReturnValue(new Promise(done => { resolve = done; }));
+      await open([], her({ with: "client" }));
+      press(/Ana Sofía Beltrán Ruiz/);
+      await waitFor(() => expect(on("Laura Méndez")).toBe("true"));
+      press("Laura Méndez"); press("Tú");
+      resolve(ok({ template: null, settings: { schema_version: 1, columns: { [STAGE]: { purpose: null, max_days: null, interview: { with: "client", minutes: 20, mode: "phone", message: null } } }, client: { cv: true, requirements: true, days: 7, auto_advance: true, message: null }, interview: { minutes: 90, mode: "in_person", message: null } }, can_change: true }));
+      await waitFor(() => expect(on("Por teléfono")).toBe("true"));
+      expect([on("Tú"), on("Laura Méndez")]).toEqual(["true", "false"]);
+    });
+  });
+
   it("keeps a touched field when settings arrive", async () => {
     let resolve!: (v: unknown) => void;
     settingsAction.loadVacancySettingsAction.mockReturnValue(new Promise(r => { resolve = r; }));

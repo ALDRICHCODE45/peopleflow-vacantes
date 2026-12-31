@@ -5,9 +5,9 @@ import { REASON_TEXT, type Submission } from "@/features/client-submissions/mode
 import type { Board, Participation } from "./model";
 
 export type Turn = {
-  kind: "answer" | "send" | "move" | "undelivered" | "declined" | "late" | "stale";
+  kind: "answer" | "send" | "move" | "undelivered" | "declined" | "late" | "stale" | "schedule";
   /** What is asked of the recruiter, and why. */
-  text: string; detail: string; action: "Responder" | "Enviar" | "Mover" | "Revisar";
+  text: string; detail: string; action: "Responder" | "Enviar" | "Mover" | "Revisar" | "Agendar";
 };
 
 const DAY = 86_400_000;
@@ -37,6 +37,9 @@ export function turnOf(item: Participation, board: Board, submission: Submission
   // In the column of the client, and the client does not know it yet; what they answered before they came back does not count.
   if (board.client_stage_ids?.includes(item.stage_id) && submission?.outcome?.reason !== "undone" && !(submission && submission.status !== "withdrawn" && Date.parse(submission.decided_at ?? submission.effective_at ?? "") >= Date.parse(item.moved_at)))
     return { kind: "send", text: "Falta enviarlo al cliente", detail: "Todavía no lo ve", action: "Enviar" };
+  // The interview of the column goes before the approval: it is what whoever is in charge will want to know. A question, or an answer already given, goes first.
+  if (item.interview_due && !(item.approval && (item.approval.question || item.approval.status !== "waiting" && item.approval.settled)))
+    return { kind: "schedule", text: "Falta agendar su entrevista", detail: { recruiter: "Contigo", client: "Con tu cliente", both: "Contigo y con tu cliente" }[item.interview_due.with] ?? "Todavía no tiene hora", action: "Agendar" };
   // Whoever is in charge has it; once they answer and nobody moved them, it is the recruiter's again.
   if (item.approval) {
     const { status, settled, answerer_name, answered_by_name, reason_code, comment, question } = item.approval, who = givenName(answered_by_name ?? "El encargado");

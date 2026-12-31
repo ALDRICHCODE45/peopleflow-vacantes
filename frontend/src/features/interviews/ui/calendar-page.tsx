@@ -166,6 +166,6 @@ export function CalendarPage() {
     {/* On a phone the month opens from the title. Choosing a month is only a step towards a day, which closes it. */}
     <Sheet open={jumping && !wide} onOpenChange={setJumping}><SheetContent side="bottom" className="gap-0 pb-[max(1rem,env(safe-area-inset-bottom))]"><SheetHeader className="pb-1"><SheetTitle>Ir a otra fecha</SheetTitle></SheetHeader>
       <div className="px-4"><MiniMonth day={day} today={today} interviews={interviews} onDay={(target, exact) => { show(target); if (exact) setJumping(false); }} /></div></SheetContent></Sheet>
-    {choosing && <ChooseDialog waiting={waiting} onClose={() => setChoosing(false)} onWaiting={entry => pick(ofWaiting(entry))} onPerson={person => pick(ofPerson(person))} />}
+    {choosing && <ChooseDialog waiting={waiting} onClose={() => setChoosing(false)} onWaiting={entry => pick(ofWaiting(entry))} onPerson={person => { const entry = waiting.find(one => one.candidate.participation_id === person.candidate.participation_id); pick(entry ? ofWaiting(entry) : ofPerson(person)); }} />}
   </div>;
 }

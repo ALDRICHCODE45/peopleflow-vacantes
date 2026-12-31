@@ -57,8 +57,9 @@ describe("the path", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByText(/Toca la columna/)).toBeNull();
     await user.click(button("Entrevista"));
-    await user.click(button("Agregar una columna antes de Placement"));
-    expect(path().at(-2)).toBe("Entrevista");
+    expect(screen.getByRole("status")).toHaveTextContent("Toca la columna donde va «Entrevista»");
+    await user.click(button("En proceso"));
+    expect(within(panel()).getByRole("heading", { level: 2 })).toHaveTextContent("Entrevista en «En proceso»");
   });
 
   it("has three columns of its own at most", async () => {

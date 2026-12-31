@@ -188,11 +188,11 @@ Refused with `columns[i].interview`: `not_applicable` in `placement`; `.with`, `
 | I7 | Whoever is in a column with an interview, without one scheduled since they entered, waits in «Por agendar» with the new reason `column`. Scheduling, moving or discarding them takes them out. The approval of the client goes first when both are true: it carries their days |
 | I8 | `to_schedule[]` gains `with` and `stage` (`{id, name}`), null for the other reasons. Whose it is follows E14, without an author: the active responsible, else the owners |
 | I9 | The form starts with the length, way and message of the column. `recruiter`: with whoever schedules, and no contact. `client`: the contacts, as today. `both`: both |
-| I10 | The card says «Falta agendar» with its button, and the interview when there is one. The board gains `interview_stages: [{id, with}]` |
+| I10 | The board, and the detail of one person, say `interview_due: { with }` while that person lacks it by the rule of I7 (absent otherwise). The card then says «Falta agendar su entrevista», with its button, before the approval that waits and after a question. Not a list of columns: that would ask again for one that already took place |
 | I11 | «¿Cómo fue?» works as today. With the rule on, it moves or proposes ten seconds later |
 
 ### 3.3 Order of building
 
-1. The pages read `with`, `stage` and `interview_stages`, absent or not (strict schemas), and ignore what they do not use.
+1. The pages read `with`, `stage` and `interview_due`, absent or not (strict schemas), and ignore what they do not use.
 2. The API: definition, copy, settings, rule, «Por agendar», board.
 3. The pages: the piece «Entrevista» goes on a column, its panel, the map, the walk, the card and the form.

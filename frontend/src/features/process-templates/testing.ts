@@ -13,6 +13,11 @@ export const approval: Definition = {
   columns: system.toSpliced(3, 0, column("own_1", "Validación interna", "internal_validation"), column("own_2", "Visto bueno del cliente", "client_approval"), column("own_3", "Entrevista con el cliente", "client_interview")),
 };
 
+export const withColumnInterview: Definition = {
+  ...direct,
+  columns: system.map(c => c.key === "screening" ? { ...c, interview: { with: "recruiter" as const, minutes: 20, mode: "phone" as const, message: null } } : c),
+};
+
 export const template = (id: number, over: Partial<Template> = {}): Template => ({
   id: `aaaaaaaa-0000-4000-8000-${String(id).padStart(12, "0")}`, name: `Plantilla ${id}`, version: 1, definition: direct, updated_at: "2026-12-28T12:00:00Z", company_default: false, clients: [], ...over,
 });

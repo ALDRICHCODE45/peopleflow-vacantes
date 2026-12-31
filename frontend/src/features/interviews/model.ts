@@ -27,6 +27,10 @@ export type Interview = z.infer<typeof interviewSchema>;
 export const waitingSchema = z.object({
   vacancy: z.object({ id, title: z.string() }), client: client.nullable(), candidate: z.object({ participation_id: id, full_name: z.string(), active: z.boolean().optional() }),
   reason: z.string(), client_days: z.array(z.string()), client_note: z.string().nullable(), since: instant,
+  /** Who the interview is with, for reason `column` (column-questions-v1 §3). */
+  with: z.enum(["recruiter", "client", "both"]).nullable().optional().catch(null),
+  /** The column that asks for it. */
+  stage: z.object({ id, name: z.string() }).nullable().optional(),
 });
 export type Waiting = z.infer<typeof waitingSchema>;
 

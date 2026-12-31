@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { definitionSchema, type Definition } from "../definition";
 import { problemsOf, tidy } from "../edit";
 import type { Selection } from "../selection";
-import { approval, direct } from "../testing";
+import { approval, direct, withColumnInterview } from "../testing";
 import { TemplatePanel } from "./template-panel";
 
 vi.mock("@/features/vacancy-checklist/editor/criterion-dialog", () => ({ CriterionFields: ({ draft }: { draft: { kind: string } }) => <p>Campos de {draft.kind}</p> }));
@@ -73,7 +73,8 @@ describe("a column", () => {
 
   it("does not offer in the first and the last what they cannot have", () => {
     show(direct, { piece: "column", column: "new" });
-    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    expect(screen.getAllByRole("switch").map(one => one.getAttribute("aria-label") ?? one.closest("label")?.textContent ?? "")).toHaveLength(3);
+    expect(screen.getByRole("switch", { name: "Entrevista" })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Revisar la checklist" })).toBeNull();
     cleanup();
     show(direct, { piece: "column", column: "placement" });
@@ -262,6 +263,32 @@ describe("the client and the interview", () => {
     await act.clear(length); await act.type(length, "50");
     await act.click(button("Por teléfono"));
     expect(now.definition.interview).toEqual({ minutes: 50, mode: "phone", message: null });
+  });
+
+  it("shows who interviews in a column interview panel", async () => {
+    const now = show(withColumnInterview, { piece: "interview", column: "screening" }), act = user();
+    expect(screen.getByText("Quién entrevista")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Entrevista en «Screening»");
+    await act.click(button("Tu cliente"));
+    expect(now.definition.columns[1].interview?.with).toBe("client");
+    await act.click(button("Los dos"));
+    expect(now.definition.columns[1].interview?.with).toBe("both");
+  });
+
+  it("does not offer twice what is only with the client, and takes it off a template from before", async () => {
+    const now = show(approval, { piece: "column", column: "own_3" }), act = user();
+    expect(screen.getAllByRole("button", { name: /Tu cliente, videollamada, 45 minutos/i })).toHaveLength(1);
+    await act.click(screen.getByRole("switch", { name: "Entrevista" }));
+    expect(now.definition.columns[5].purpose).toBe("other");
+    expect(screen.queryByRole("button", { name: "Entrevista con el cliente" })).toBeNull();
+  });
+
+  it("adds an interview to a column from its toggle and removes it", async () => {
+    const now = show(direct, { piece: "column", column: "screening" }), act = user();
+    await act.click(screen.getByRole("switch", { name: "Entrevista" }));
+    expect(now.definition.columns[1].interview).toEqual({ with: "recruiter", minutes: 20, mode: "phone", message: null });
+    await act.click(screen.getByRole("switch", { name: "Entrevista" }));
+    expect(now.definition.columns[1].interview).toBeUndefined();
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Advance, Approval, Column, ColumnKey, Definition, Notice, When } from "./definition";
+import { hasInterview, type Advance, type Approval, type Column, type ColumnKey, type Definition, type Notice, type When } from "./definition";
 
 /** What a column does by itself (automations-v1): when somebody leaves it alone, and whom it tells when somebody arrives. */
 export type Rule = { when: When | "client_approved" | "team_approved"; mode: Advance["mode"] };
@@ -36,7 +36,7 @@ const WAITS: { when: When; has: (column: Column, definition: Definition) => bool
   { when: "answers_wanted", has: (column, { questions }) => column.key === "new" && questions.some(question => question.type === "single_choice_evaluated") },
   { when: "checklist_done", has: column => column.checklist },
   { when: "test_finished", has: column => column.psychometric },
-  { when: "interview_done", has: column => column.purpose === "client_interview" },
+  { when: "interview_done", has: (column, definition) => hasInterview(column, definition) !== null },
 ];
 
 /** What a column may wait for, with what it has today. */

@@ -5,12 +5,19 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
 import { answersIn, asks, backOf, beforeHiring, drop, dropApproval, MODES, nextOf, RECIPIENTS, ruleOf, setApproval, setNotice, setRule, WHENS, whensOf } from "../automations";
-import { PURPOSES, type Column } from "../definition";
-import { canMove, columnOf, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
+import { hasInterview, PURPOSES, type Column, type Definition } from "../definition";
+import { canMove, columnOf, dropInterview, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
 import type { PanelProps } from "../selection";
 import { days, duration, many, MODE_NAMES } from "../walk";
+
 import { Body, Chip, Fact, FIELD, Foot, Go, Group, Note, Stepper, TakeAway, Toggle, Wrong } from "./parts";
+
+/** «El reclutador, por teléfono, 20 minutos». */
+function interviewSummary(column: Column, definition: Definition): string {
+  const own = hasInterview(column, definition);
+  return own ? [{ recruiter: "El reclutador", client: "Tu cliente", both: "Los dos" }[own.with], MODE_NAMES[own.mode].toLocaleLowerCase("es-MX"), duration(own.minutes)].join(", ") : "";
+}
 
 export type ColumnPanelProps = PanelProps & { column: Column };
 
@@ -19,13 +26,12 @@ export function ColumnBody(props: ColumnPanelProps) {
   const at = column.key, last = at === "placement", first = at === "new", delivered = definition.delivered_in === at;
   const give_ = (piece: "checklist" | "psychometric" | "max_days") => (on: boolean) => onChange(on ? give(definition, piece, at) : takeAway(definition, piece, at));
   const open = (piece: "approval" | "notice" | "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
-  const { questions, checklist, substates, delivery, client, interview } = definition;
+  const { questions, checklist, substates, delivery, client } = definition;
   const goal = delivery ? `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}` : "Se dice en cada vacante";
 
   const links = <>
     {first && <Go icon={PIECE_ICONS.questions} label="Preguntas al postularse" value={questions.length ? many(questions.length, "pregunta", "preguntas") : "Ninguna"} onClick={open("questions")} />}
     {column.purpose === "client_approval" && <Go icon={PIECE_ICONS.client} label="Lo que recibe tu cliente" value={`${days(client.days)} para responder`} onClick={open("client")} />}
-    {column.purpose === "client_interview" && <Go icon={PIECE_ICONS.interview} label="Cómo son las entrevistas" value={`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}`} onClick={open("interview")} />}
     {at === "in_process" && <Go icon={PIECE_ICONS.substates} label="Pasos" value={substates.length ? substates.join(", ") : "Ninguno"} onClick={open("substates")} />}
   </>;
   const review = <Go icon={PIECE_ICONS.checklist} label="Ver la checklist" value={checklist.length ? many(checklist.length, "requisito", "requisitos") : "Todavía sin requisitos"} onClick={open("checklist")} />;
@@ -36,6 +42,7 @@ export function ColumnBody(props: ColumnPanelProps) {
     {column.purpose && <Fact label="Para qué es">{PURPOSE_NAMES[column.purpose]}</Fact>}
     {last && <Note>Quien llega aquí cubre una plaza.</Note>}
     {asks(column) && <Fact label="Visto bueno">Lo da el encargado de cada vacante, en {days(column.approval.days, true)}.</Fact>}
+    {hasInterview(column, definition) !== null && <Go icon={PIECE_ICONS.interview} label="Entrevista" value={interviewSummary(column, definition)} onClick={open("interview")} />}
     {column.psychometric && <Fact label="Lo hace PeopleFlow">Manda la prueba psicométrica {first ? "al postularse" : "cuando alguien llega aquí"}.</Fact>}
     {column.max_days !== null && <Fact label="Tiempo máximo">Después de {days(column.max_days, true)} aparece en la bandeja.</Fact>}
     {rule && <Fact label="Avanza solo">{WHENS[rule.when].title}: {rule.mode === "auto" ? "pasa solo" : "lo propone en la bandeja"}</Fact>}
@@ -46,13 +53,15 @@ export function ColumnBody(props: ColumnPanelProps) {
   return <Body>
     <Name {...props} />
     {isOwn(column) && <Group title="Para qué es"><div className="flex flex-wrap gap-2">
-      {PURPOSES.map(purpose => <Chip key={purpose} icon={PURPOSE_ICONS[purpose]} on={column.purpose === purpose} onClick={() => onChange(setPurpose(definition, at, purpose))}>{PURPOSE_NAMES[purpose]}</Chip>)}
+      {PURPOSES.filter(purpose => purpose !== "client_interview" || column.purpose === purpose).map(purpose => <Chip key={purpose} icon={PURPOSE_ICONS[purpose]} on={column.purpose === purpose} onClick={() => onChange(setPurpose(definition, at, purpose))}>{PURPOSE_NAMES[purpose]}</Chip>)}
     </div></Group>}
     {!last && <div className="flex flex-col gap-2.5 empty:hidden">{links}</div>}
     {last ? <Note>Quien llega aquí cubre una plaza.</Note> : <>
       <Group title="Lo hace PeopleFlow">
         {column.purpose === "internal_validation" && <Toggle label="Pedir el visto bueno" detail="Alguien de tu equipo dice si avanza" checked={asks(column)} onChange={on => onChange(on ? setApproval(definition, at) : dropApproval(definition, at))}>
           {asks(column) && <Go icon={PIECE_ICONS.approval} label="El encargado" value={`${days(column.approval.days, true)} para responder`} onClick={open("approval")} />}</Toggle>}
+        <Toggle label="Entrevista" detail="Aparece en «Por agendar» de tu calendario" checked={hasInterview(column, definition) !== null} onChange={on => onChange(on ? give(definition, "interview", at) : dropInterview(definition, at))}>
+          {hasInterview(column, definition) !== null && <Go icon={PIECE_ICONS.interview} label="Quién y cómo" value={interviewSummary(column, definition)} onClick={open("interview")} />}</Toggle>
         <Toggle label="Mandar la prueba psicométrica" detail={first ? "Al postularse" : "Cuando alguien llega aquí"} checked={column.psychometric} onChange={give_("psychometric")} />
         {!first && <Toggle label="Avisar" detail="Cuando alguien llega aquí" checked={column.notice !== undefined} onChange={on => onChange(on ? setNotice(definition, at) : drop(definition, "notice", at))}>
           {column.notice && <Go icon={PIECE_ICONS.notice} label={RECIPIENTS[column.notice.to]} value={column.notice.text || "Escribe qué le toca hacer"} onClick={open("notice")} />}</Toggle>}

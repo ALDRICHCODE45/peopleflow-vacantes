@@ -91,3 +91,19 @@ it("counts days on the calendar", () => {
   expect(daysSince(new Date(2027, 0, 19, 23, 50).toISOString(), new Date(2027, 0, 20, 0, 10))).toBe(1);
   expect([0, 1, 5].map(stayText)).toEqual(["Hoy", "1 día", "5 días"]);
 });
+
+describe("an interview that the column asks for", () => {
+  const due = { ...item, stalled: true, interview_due: { with: "both" } }, falta = { kind: "schedule", text: "Falta agendar su entrevista", detail: "Contigo y con tu cliente", action: "Agendar" };
+  const approval = { id: "a", status: "waiting" as const, answerer_name: "Carlos Ruiz", note: null, asked_at: ago(1), due_at: ago(-1), late: false, settled: false, answered_by_name: null, reason_code: null, comment: null };
+  it("goes before saying that nobody moved them, and before the approval that waits", () => {
+    expect(turnOf(due, board, undefined, now)).toEqual(falta);
+    expect(turnOf({ ...due, approval }, board, undefined, now)).toEqual(falta);
+    expect(turnOf({ ...due, interview_due: { with: "panel" } }, board, undefined, now)).toMatchObject({ kind: "schedule", detail: "Todavía no tiene hora" });
+  });
+  it("waits behind a question, an answer that is ready, and what the client has", () => {
+    expect(turnOf({ ...due, approval: { ...approval, question: true } }, board, undefined, now)).toMatchObject({ kind: "answer" });
+    expect(turnOf({ ...due, approval: { ...approval, status: "approved", settled: true, answered_by_name: "Carlos Ruiz" } }, board, undefined, now)).toMatchObject({ kind: "move" });
+    expect(turnOf(due, board, sent({ due_at: ago(-2) }), now)).toBeNull();
+    expect(turnOf({ ...due, discard: { reason: "other", discarded_at: ago(0), previous_stage_id: item.stage_id, recovery_stage_id: item.stage_id } as never }, board, undefined, now)).toBeNull();
+  });
+});

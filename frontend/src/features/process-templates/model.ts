@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { INTERVIEW_WITH } from "./definition";
 
 const columnSettingsSchema = z.object({
   purpose: z.string().nullable(),
   max_days: z.number().int().nullable(),
+  /** What an interview scheduled from here starts with (column-questions-v1 §3). What we cannot read is as if it said nothing. */
+  interview: z.object({ with: z.enum(INTERVIEW_WITH), minutes: z.number().int().min(5).max(720), mode: z.enum(["video", "in_person", "phone"]), message: z.string().nullable() }).optional().catch(undefined),
 });
 
 export const portalSchema = z.object({
