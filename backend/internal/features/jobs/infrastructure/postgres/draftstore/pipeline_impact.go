@@ -46,66 +46,7 @@ func (s *Store) PreviewPipeline(ctx context.Context, company, actor, id uuid.UUI
 
 func pipelineImpact(ctx context.Context, tx pgx.Tx, id uuid.UUID, previous, next pc.Configuration) (pc.Impact, error) {
 	empty := pc.EmptyImpact()
-	people := []pc.Participation{}
-	// Lock every participation in id order after draft and process. All supported
-	// mutations and intake share the draft lock, including before this read.
-	// Every participation counts: organic ones point at users, company-added
-	// (manual) ones at company_candidates with a NULL candidate_id. Identity and
-	// display name mirror the board projection (corrected name for organic).
-	rows, err := tx.Query(ctx, `SELECT p.id::text,COALESCE(cc.id,u.id)::text,CASE WHEN o.corrections ? 'full_name' THEN o.corrections->>'full_name' ELSE COALESCE(cc.full_name,u.full_name) END,p.stage_id::text,COALESCE(p.previous_stage_id::text,'')
- FROM process_participations p
- JOIN vacancy_processes vp ON vp.id=p.process_id
- LEFT JOIN users u ON u.id=p.candidate_id
- LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=vp.company_id
- LEFT JOIN company_candidate_corrections o ON p.company_candidate_id IS NULL AND o.user_id=p.candidate_id AND o.company_id=vp.company_id
- WHERE p.process_id=$1 ORDER BY p.id FOR UPDATE OF p`, id)
-	if err != nil {
-		return empty, err
-	}
-	for rows.Next() {
-		var p pc.Participation
-		err = rows.Scan(&p.ID, &p.Candidate.ID, &p.Candidate.FullName, &p.StageID, &p.PreviousStageID)
-		if err != nil {
-			rows.Close()
-			return empty, err
-		}
-		p.Reached = map[string]bool{}
-		p.Marked = map[string]bool{}
-		people = append(people, p)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return empty, err
-	}
-	history, err := tx.Query(ctx, `SELECT h.participation_id::text,h.stage_id::text,h.event_kind FROM participation_stage_history h JOIN process_participations p ON p.id=h.participation_id WHERE p.process_id=$1 AND h.event_kind IN ('intake','move','recovery','not_applicable')`, id)
-	if err != nil {
-		return empty, err
-	}
-	byID := map[string]int{}
-	for i, p := range people {
-		byID[p.ID] = i
-	}
-	for history.Next() {
-		var pid, stage, kind string
-		if err = history.Scan(&pid, &stage, &kind); err != nil {
-			history.Close()
-			return empty, err
-		}
-		index, known := byID[pid]
-		if !known {
-			history.Close()
-			return empty, errors.New("pipeline impact: history for participation outside the locked set")
-		}
-		p := &people[index]
-		if kind == "not_applicable" {
-			p.Marked[stage] = true
-		} else {
-			p.Reached[stage] = true
-		}
-	}
-	err = history.Err()
-	history.Close()
+	people, err := lockedParticipations(ctx, tx, id)
 	if err != nil {
 		return empty, err
 	}
@@ -130,6 +71,74 @@ func pipelineImpact(ctx context.Context, tx pgx.Tx, id uuid.UUID, previous, next
 		}
 	}
 	return impact, nil
+}
+
+// lockedParticipations is everybody in the process, with where they have been.
+func lockedParticipations(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]pc.Participation, error) {
+	people := []pc.Participation{}
+	// Lock every participation in id order after draft and process. All supported
+	// mutations and intake share the draft lock, including before this read.
+	// Every participation counts: organic ones point at users, company-added
+	// (manual) ones at company_candidates with a NULL candidate_id. Identity and
+	// display name mirror the board projection (corrected name for organic).
+	rows, err := tx.Query(ctx, `SELECT p.id::text,COALESCE(cc.id,u.id)::text,CASE WHEN o.corrections ? 'full_name' THEN o.corrections->>'full_name' ELSE COALESCE(cc.full_name,u.full_name) END,p.stage_id::text,COALESCE(p.previous_stage_id::text,'')
+ FROM process_participations p
+ JOIN vacancy_processes vp ON vp.id=p.process_id
+ LEFT JOIN users u ON u.id=p.candidate_id
+ LEFT JOIN company_candidates cc ON cc.id=p.company_candidate_id AND cc.company_id=vp.company_id
+ LEFT JOIN company_candidate_corrections o ON p.company_candidate_id IS NULL AND o.user_id=p.candidate_id AND o.company_id=vp.company_id
+ WHERE p.process_id=$1 ORDER BY p.id FOR UPDATE OF p`, id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var p pc.Participation
+		err = rows.Scan(&p.ID, &p.Candidate.ID, &p.Candidate.FullName, &p.StageID, &p.PreviousStageID)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		p.Reached = map[string]bool{}
+		p.Marked = map[string]bool{}
+		people = append(people, p)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	history, err := tx.Query(ctx, `SELECT h.participation_id::text,h.stage_id::text,h.event_kind FROM participation_stage_history h JOIN process_participations p ON p.id=h.participation_id WHERE p.process_id=$1 AND h.event_kind IN ('intake','move','recovery','not_applicable')`, id)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]int{}
+	for i, p := range people {
+		byID[p.ID] = i
+	}
+	for history.Next() {
+		var pid, stage, kind string
+		if err = history.Scan(&pid, &stage, &kind); err != nil {
+			history.Close()
+			return nil, err
+		}
+		index, known := byID[pid]
+		if !known {
+			history.Close()
+			return nil, errors.New("pipeline impact: history for participation outside the locked set")
+		}
+		p := &people[index]
+		if kind == "not_applicable" {
+			p.Marked[stage] = true
+		} else {
+			p.Reached[stage] = true
+		}
+	}
+	err = history.Err()
+	history.Close()
+	if err != nil {
+		return nil, err
+	}
+	return people, nil
 }
 
 func (s *Store) writePipelineImpact(ctx context.Context, tx pgx.Tx, actor uuid.UUID, impact pc.Impact) error {

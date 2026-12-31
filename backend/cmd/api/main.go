@@ -458,6 +458,7 @@ func run() error {
 	// adapter is a thin transport over drafts.Store.
 	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{draftStore}, movementStorage, draftjson.Decode).WithStageEntryHook(entered{newPsychometricStageEntryHook(draftStore)})
 	boardStore.WithCalendar(businesscalendar.IsBusinessDay)
+	draftStore.WithColumnMover(boardStore.MoveOutOfColumn)
 	// client-approval-v1 §2: what a client answered takes effect ten minutes later, every 5 s in every instance. Stopped, and
 	// waited for, on shutdown before the pool is closed.
 	stopClientAnswers := startNotificationFanOut(ctx, newClientAnswers(pool, boardStore, auditRepo))
@@ -596,6 +597,7 @@ func run() error {
 		interviewsHandler:  newInterviewsHandler(pool, boardStore, auditRepo), interviewGuestHandler: interviewGuestHandler,
 		processTemplateHandler: newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler: jobshttp.NewVacancyTemplateHandler(draftStore),
+		vacancyProcessHandler:  jobshttp.NewVacancyProcessHandler(draftStore),
 		approverHandler:        jobshttp.NewApproverHandler(draftStore),
 		approvalsHandler:       newApprovalsHandler(pool, boardStore, auditRepo),
 		clientViewHandler:      jobshttp.NewClientViewHandler(draftStore),

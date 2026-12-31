@@ -302,6 +302,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 	metrics := newMetricsService(pool, auditRepo)
 	boardStore := movementpostgres.NewStore(pool, auditRepo, movementContext{store}, files, draftjson.Decode).WithStageEntryHook(entered{newPsychometricStageEntryHook(store)})
 	boardStore.WithCalendar(businesscalendar.IsBusinessDay)
+	store.WithColumnMover(boardStore.MoveOutOfColumn)
 	router := newRouter(routerDeps{
 		metricsHandler:                 newMetricsHandler(metrics),
 		notificationsHandler:           newNotificationsHandler(pool),
@@ -309,6 +310,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		avatarsHandler:                 newAvatarsHandler(pool),
 		processTemplateHandler:         newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler:         jobshttp.NewVacancyTemplateHandler(store),
+		vacancyProcessHandler:          jobshttp.NewVacancyProcessHandler(store),
 		approverHandler:                jobshttp.NewApproverHandler(store),
 		approvalsHandler:               newApprovalsHandler(pool, boardStore, auditRepo),
 		clientViewHandler:              jobshttp.NewClientViewHandler(store),

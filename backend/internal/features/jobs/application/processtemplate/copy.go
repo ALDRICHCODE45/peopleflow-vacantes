@@ -218,6 +218,20 @@ func From(v Vacancy) Definition {
 	return out
 }
 
+// ColumnIDs says which column of a vacancy each key of its definition is. The own ones are numbered by their order.
+func ColumnIDs(pipeline pipelineconfig.Configuration) map[string]string {
+	ids, mine := make(map[string]string, len(pipeline.Stages)), 0
+	for _, stage := range pipeline.Stages {
+		key := stage.Kind
+		if key == "custom" {
+			key = owned[mine]
+			mine++
+		}
+		ids[key] = stage.ID
+	}
+	return ids
+}
+
 // columnsOf are the columns of a vacancy as those of a template, without what they do by themselves.
 func columnsOf(v Vacancy) []Column {
 	out, mine := make([]Column, 0, len(v.Pipeline.Stages)), 0

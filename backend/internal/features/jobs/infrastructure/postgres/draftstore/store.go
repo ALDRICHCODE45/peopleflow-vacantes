@@ -62,6 +62,7 @@ type Store struct {
 	stageEntry          StageEntryHook
 	// marked is told, in the same transaction, that somebody was marked as meeting a criterion. Optional.
 	marked              func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error
+	moveOut             ColumnMover
 	psychometricDefault func() ([]byte, error)
 }
 
