@@ -20,23 +20,24 @@ import { ShareSubmenu } from "@/features/jobs/components/share-menu";
 import { hasPublicPage, isEditablePublication, vacancyEditorHref, vacancyPipelineHref, vacancyPublicHref } from "./model";
 import { VacancyTabRowContext } from "./vacancy-frame-slot";
 
-export type VacancyTab = "pipeline" | "documentos" | "configuracion";
+export type VacancyTab = "pipeline" | "mapa" | "documentos" | "configuracion";
 const TABS: Record<VacancyTab, { label: string; href: (vacancyId: string) => string }> = {
   pipeline: { label: "Pipeline", href: vacancyPipelineHref },
+  mapa: { label: "Mapa", href: vacancyId => `/empresa/vacantes/${vacancyId}/mapa` },
   documentos: { label: "Documentos", href: vacancyId => `/empresa/vacantes/${vacancyId}/documentos` },
   configuracion: { label: "Configuración", href: vacancyId => `/empresa/vacantes/${vacancyId}/configuracion` },
 };
 
 /** S11: an employer sees every tab; a stakeholder enters the vacancy and sees only Documentos (read-only, download only). */
 export function vacancyTabsFor(audience: "employer" | "stakeholder"): readonly VacancyTab[] {
-  return audience === "stakeholder" ? ["documentos"] : ["pipeline", "documentos", "configuracion"];
+  return audience === "stakeholder" ? ["documentos"] : ["pipeline", "mapa", "documentos", "configuracion"];
 }
 
 const TAB_CLASS = cn(
-  "-mb-px flex min-h-10 items-center justify-center rounded-sm border-b-2 border-transparent px-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors sm:min-h-11",
+  "-mb-px flex min-h-10 items-center justify-center border-b-2 border-transparent px-0.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors sm:min-h-11",
   "hover:text-foreground focus-visible:pf-focus-outline aria-[current=page]:border-primary-text aria-[current=page]:text-foreground",
   // Phones: the artboard's segmented control, the current segment raised on a muted track.
-  "max-sm:mb-0 max-sm:rounded-[10px] max-sm:border-b-0 max-sm:px-2 max-sm:aria-[current=page]:bg-background max-sm:aria-[current=page]:shadow-sm dark:max-sm:aria-[current=page]:bg-foreground/10 dark:max-sm:aria-[current=page]:shadow-none",
+  "max-sm:mb-0 max-sm:rounded-[10px] max-sm:border-b-0 max-sm:px-1.5 max-sm:text-[13px] max-sm:aria-[current=page]:bg-background max-sm:aria-[current=page]:shadow-sm dark:max-sm:aria-[current=page]:bg-foreground/10 dark:max-sm:aria-[current=page]:shadow-none",
 );
 
 type Props = {
@@ -108,8 +109,8 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
           </div>
           {tabs.length > 0 && <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b max-sm:grid max-sm:border-b-0">
             <nav aria-label="Secciones de la vacante">
-              <ul className="flex gap-7 max-sm:grid max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
-                {tabs.map(tab => <li key={tab} className="flex max-sm:min-w-0">
+              <ul className="flex gap-7 max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
+                {tabs.map(tab => <li key={tab} className="flex max-sm:min-w-0 max-sm:flex-auto">
                   <Link href={TABS[tab].href(vacancyId)} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}</Link>
                 </li>)}
               </ul>

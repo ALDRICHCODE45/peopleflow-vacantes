@@ -36,13 +36,13 @@ const lifecycle = (extra: Partial<Lifecycle> = {}): Lifecycle => ({ ...boardFixt
 const frame = (props: Partial<Parameters<typeof VacancyFrame>[0]> = {}) => render(<VacancyFrame vacancyId={id} active="pipeline" title="Supervisor(a) de Almacén" lifecycle={lifecycle()} {...props}><p>Contenido de la pestaña</p></VacancyFrame>);
 const tabsNav = () => screen.getByRole("navigation", { name: "Secciones de la vacante" });
 
-it("offers Pipeline, Documentos and Configuración as links to the three vacancy routes, in that order", () => {
+it("offers Pipeline, Mapa, Documentos and Configuración as links to the four vacancy routes, in that order", () => {
   frame();
   const links = within(tabsNav()).getAllByRole("link");
-  expect(links.map(link => link.textContent)).toEqual(["Pipeline", "Documentos", "Configuración"]);
-  expect(links.map(link => link.getAttribute("href"))).toEqual([`/empresa/vacantes/${id}/pipeline`, `/empresa/vacantes/${id}/documentos`, `/empresa/vacantes/${id}/configuracion`]);
+  expect(links.map(link => link.textContent)).toEqual(["Pipeline", "Mapa", "Documentos", "Configuración"]);
+  expect(links.map(link => link.getAttribute("href"))).toEqual([`/empresa/vacantes/${id}/pipeline`, `/empresa/vacantes/${id}/mapa`, `/empresa/vacantes/${id}/documentos`, `/empresa/vacantes/${id}/configuracion`]);
 });
-it.each([["pipeline", "Pipeline"], ["documentos", "Documentos"], ["configuracion", "Configuración"]] as const)("marks only %s as the current page", (active, label) => {
+it.each([["pipeline", "Pipeline"], ["mapa", "Mapa"], ["documentos", "Documentos"], ["configuracion", "Configuración"]] as const)("marks only %s as the current page", (active, label) => {
   frame({ active });
   const links = within(tabsNav()).getAllByRole("link");
   expect(links.filter(link => link.hasAttribute("aria-current")).map(link => link.textContent)).toEqual([label]);
@@ -56,9 +56,9 @@ it("keeps tabs as plain keyboard-reachable links (no tab roles, no negative tabi
     expect(link).toHaveClass("min-h-10");
   }
 });
-it("is a segmented control on phones: three equal columns on a muted track, the current tab raised", () => {
+it("is a segmented control on phones: as wide as their words on a muted track, so that four fit, the current tab raised", () => {
   frame();
-  expect(within(tabsNav()).getByRole("list")).toHaveClass("max-sm:grid", "max-sm:grid-flow-col", "max-sm:auto-cols-fr", "max-sm:bg-muted");
+  expect(within(tabsNav()).getByRole("list")).toHaveClass("max-sm:gap-0.5", "max-sm:bg-muted");
   expect(screen.getByRole("link", { name: "Pipeline" })).toHaveClass("max-sm:aria-[current=page]:bg-background");
 });
 it("keeps the shared SiteHeader to the back crumb: it gets title={null} and no status", () => {
@@ -115,7 +115,7 @@ it("with no title (a failed read) shows the fallback name visibly", () => {
 it("S11: a stakeholder sees only the Documentos tab (no Pipeline, no Configuración)", () => {
   const tabs = vacancyTabsFor("stakeholder");
   expect(tabs).toEqual<VacancyTab[]>(["documentos"]);
-  expect(vacancyTabsFor("employer")).toEqual<VacancyTab[]>(["pipeline", "documentos", "configuracion"]);
+  expect(vacancyTabsFor("employer")).toEqual<VacancyTab[]>(["pipeline", "mapa", "documentos", "configuracion"]);
   frame({ active: "documentos", tabs });
   expect(within(tabsNav()).getAllByRole("link").map(link => link.textContent)).toEqual(["Documentos"]);
   expect(screen.queryByRole("link", { name: "Pipeline" })).not.toBeInTheDocument();
@@ -162,9 +162,9 @@ it("D20: the stakeholder gets a visible «Volver a Vacantes» link to their list
   frame({ active: "pipeline" });
   expect(screen.queryByRole("link", { name: "Volver a Vacantes" })).toBeNull();
 });
-it("keeps the employer audience as it was: three tabs and the portfolio crumb", () => {
+it("keeps the employer audience as it was: its four tabs and the portfolio crumb", () => {
   frame({ audience: "employer" });
-  expect(within(tabsNav()).getAllByRole("link")).toHaveLength(3);
+  expect(within(tabsNav()).getAllByRole("link")).toHaveLength(4);
   expect(within(screen.getByTestId("site-header")).getByRole("link", { name: "Vacantes" })).toHaveAttribute("href", "/empresa/vacantes");
 });
 it("builds the identity row from the overview header: state, «Reemplazo» and «Privada», no lifecycle dates", () => {
