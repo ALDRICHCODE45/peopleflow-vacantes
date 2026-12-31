@@ -306,6 +306,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		metricsHandler:                 newMetricsHandler(metrics),
 		notificationsHandler:           newNotificationsHandler(pool),
 		notificationPreferencesHandler: newNotificationPreferencesHandler(pool),
+		avatarsHandler:                 newAvatarsHandler(pool),
 		processTemplateHandler:         newProcessTemplateHandler(pool, auditRepo),
 		vacancyTemplateHandler:         jobshttp.NewVacancyTemplateHandler(store),
 		approverHandler:                jobshttp.NewApproverHandler(store),

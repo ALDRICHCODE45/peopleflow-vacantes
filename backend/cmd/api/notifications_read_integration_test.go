@@ -170,6 +170,7 @@ func newNotifServer(t *testing.T, pool *pgxpool.Pool, signer *draftFlowSigner) *
 		notificationsHandler:                    newNotificationsHandler(pool),
 		candidateNotificationsHandler:           newCandidateNotificationsHandler(pool),
 		notificationPreferencesHandler:          newNotificationPreferencesHandler(pool),
+		avatarsHandler:                          newAvatarsHandler(pool),
 		candidateNotificationPreferencesHandler: newCandidateNotificationPreferencesHandler(pool),
 		queries:                                 queries,
 		pool:                                    pool,

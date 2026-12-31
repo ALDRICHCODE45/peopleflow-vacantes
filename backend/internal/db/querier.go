@@ -176,6 +176,7 @@ type Querier interface {
 	// the next batch or run.
 	DeleteExpiredNotifications(ctx context.Context, batchSize int32) (int64, error)
 	DeleteInboxSnooze(ctx context.Context, arg DeleteInboxSnoozeParams) error
+	DeleteUserAvatar(ctx context.Context, userID uuid.UUID) error
 	// Returns the client_id when the row was actually disabled (not already disabled).
 	DisableClientContact(ctx context.Context, arg DisableClientContactParams) (uuid.UUID, error)
 	// Emails to the people of a client (client-approval-v1 §8).
@@ -231,6 +232,7 @@ type Querier interface {
 	GetClientContactForClient(ctx context.Context, arg GetClientContactForClientParams) (GetClientContactForClientRow, error)
 	// Everything an email says, as it is now. Names of candidates are never read here.
 	GetClientLetter(ctx context.Context, arg GetClientLetterParams) (GetClientLetterRow, error)
+	GetCompanyAvatarPicture(ctx context.Context, arg GetCompanyAvatarPictureParams) (GetCompanyAvatarPictureRow, error)
 	GetCompanyByID(ctx context.Context, id uuid.UUID) (Company, error)
 	GetCompanyPublishedSiteSlug(ctx context.Context, companyID uuid.UUID) (pgtype.Text, error)
 	// Public detail endpoint. Same visibility rule as SearchJobs (published,
@@ -325,6 +327,7 @@ type Querier interface {
 	// yield one member.
 	GetStakeholderInvitationByTokenForUpdate(ctx context.Context, tokenSha256 []byte) (GetStakeholderInvitationByTokenForUpdateRow, error)
 	GetUnavailableVacancy(ctx context.Context, id uuid.UUID) (GetUnavailableVacancyRow, error)
+	GetUserAvatar(ctx context.Context, userID uuid.UUID) (GetUserAvatarRow, error)
 	GetUserByCognitoSub(ctx context.Context, cognitoSub string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetWaitingApproval(ctx context.Context, arg GetWaitingApprovalParams) (uuid.UUID, error)
@@ -440,6 +443,9 @@ type Querier interface {
 	// Includes requesters that have no clients row yet (count = 0).
 	// Keyset pagination on (name_key COLLATE "C", id).
 	ListClients(ctx context.Context, arg ListClientsParams) ([]ListClientsRow, error)
+	// The faces of who works in the company now; whoever left, or chose none, is not here. `namesake` tells that somebody
+	// else of the company has the same name, so the name alone does not say who it is.
+	ListCompanyAvatars(ctx context.Context, companyID uuid.UUID) ([]ListCompanyAvatarsRow, error)
 	// Every fallen (did_not_hold) credit of the chain rooted at `root_process_id`, whether or
 	// not a replacement took it (replaced_by_process_id), with the hired candidate and the
 	// departure time (the same views as ListStartableCreditDetails). Voided and active credits
@@ -885,6 +891,7 @@ type Querier interface {
 	// (all or nothing). Mandatory types are refused before (and by the table
 	// CHECK). Not audited (D5): source + updated_at are the support trace.
 	UpsertNotificationPreference(ctx context.Context, arg UpsertNotificationPreferenceParams) error
+	UpsertUserAvatar(ctx context.Context, arg UpsertUserAvatarParams) error
 	UpsertVacancyPublicProjection(ctx context.Context, arg UpsertVacancyPublicProjectionParams) error
 	VacancyLocationRead(ctx context.Context, arg VacancyLocationReadParams) ([]byte, error)
 	VacancyRemoteCountriesRead(ctx context.Context, countries []string) ([]byte, error)
