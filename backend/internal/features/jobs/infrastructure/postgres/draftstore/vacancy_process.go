@@ -100,6 +100,15 @@ func processPermission(ctx context.Context, tx pgx.Tx, company, actor, id uuid.U
 	return false, &reason, nil
 }
 
+// requireProcessEditor is P3 for every way of changing the process, also those from before it was saved at once.
+func requireProcessEditor(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID) error {
+	can, _, err := processPermission(ctx, tx, company, actor, id)
+	if err == nil && !can {
+		return vacancyprocess.ErrForbidden
+	}
+	return err
+}
+
 func isFinished(ctx context.Context, tx pgx.Tx, id uuid.UUID) (bool, error) {
 	view, _, err := readLifecycle(ctx, tx, id)
 	if err != nil {

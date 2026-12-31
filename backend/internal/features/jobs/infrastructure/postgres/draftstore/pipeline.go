@@ -59,6 +59,9 @@ func (s *Store) PutPipeline(ctx context.Context, companyID, actorID, id uuid.UUI
 	if err := requireActiveProcess(ctx, tx, id); err != nil {
 		return drafts.Result{}, err
 	}
+	if err := requireProcessEditor(ctx, tx, companyID, actorID, id); err != nil {
+		return drafts.Result{}, err
+	}
 	if _, err := lockDeliveryProcess(ctx, tx, id); err != nil {
 		return drafts.Result{}, err
 	}

@@ -410,3 +410,66 @@ func TestVacancyProcessSave_WhatDoesNotHold(t *testing.T) {
 		t.Errorf("%s %+v", c.read.Definition.Questions, c.read.Definition.Delivery)
 	}
 }
+
+// The addresses from before change the same process, so they ask for the same permission (S3): a colleague of the team only reads.
+func TestVacancyProcessSave_TheOldAddressesAskForTheSame(t *testing.T) {
+	c := newProcessCase(t)
+	c.addTeamMember(t, c.id, c.recruiterID, "collaborator")
+	base := "/v2/me/company/job-drafts/" + c.id
+	pipeline := c.do(t, "GET", base+"/pipeline", "", c.recruiter.token, nil)
+	substates := c.do(t, "GET", base+"/pipeline/substates", "", c.recruiter.token, nil)
+	if pipeline.status != 200 || substates.status != 200 {
+		t.Fatalf("a colleague reads them: %d %d", pipeline.status, substates.status)
+	}
+	columns := `{"stages":[{"name":"Una"}],"exit":{"name":"Fuera"}}`
+	for _, one := range []struct{ method, path, body, tag string }{
+		{"PUT", "/pipeline", columns, pipeline.header.Get("ETag")},
+		{"POST", "/pipeline/preview", columns, ""},
+		{"PUT", "/pipeline/substates", `{"substates":[]}`, substates.header.Get("ETag")},
+		{"PUT", "/automations/" + c.read.IDs["own_2"] + "/advance", `{"version":1,"enabled":false}`, ""},
+	} {
+		headers := map[string]string{"Content-Type": "application/json"}
+		if one.tag != "" {
+			headers["If-Match"] = one.tag
+		}
+		c.want(t, c.do(t, one.method, base+one.path, one.body, c.recruiter.token, headers), 403, "process_edit_forbidden")
+	}
+	// What is not the process stays as it was for them.
+	if r := c.do(t, "GET", base+"/pipeline/delivery", "", c.recruiter.token, nil); r.status != 200 {
+		t.Errorf("delivery: %d", r.status)
+	}
+	var template string
+	if err := c.pool.QueryRow(context.Background(), `SELECT id::text FROM process_templates WHERE company_id=$1 AND archived_at IS NULL LIMIT 1`, c.company).Scan(&template); err != nil {
+		t.Fatal(err)
+	}
+	draft := c.draft(t)
+	c.addTeamMember(t, draft, c.recruiterID, "collaborator")
+	c.want(t, c.do(t, "PUT", "/v2/me/company/job-drafts/"+draft+"/process-template", `{"template_id":"`+template+`"}`, c.recruiter.token, map[string]string{"Content-Type": "application/json"}), 403, "process_edit_forbidden")
+}
+
+// Somebody added further on never went through the columns before, and that is not something that an edit does to them.
+func TestVacancyProcessSave_OnlyWhatTheEditPutsBehindThem(t *testing.T) {
+	c := newProcessCase(t)
+	person := c.addPerson(t, c.id, c.read.IDs["own_1"])
+	marks := `SELECT count(*) FROM participation_stage_history WHERE participation_id=$1 AND event_kind='not_applicable'`
+	c.column("screening").Name = "Filtro"
+	if impact := c.preview(t, nil); impact.TouchesPeople || len(impact.NotApplicable) != 0 {
+		t.Errorf("a new name touches nobody: %+v", impact)
+	}
+	if r := c.save(t, nil); r.status != 200 || c.count(t, marks, person) != 0 {
+		t.Errorf("%d %s", r.status, r.body)
+	}
+	c.reload(t)
+	// The column that comes before them now does not apply, and only that one.
+	columns := c.read.Definition.Columns
+	from, to := slices.IndexFunc(columns, func(one processtemplate.Column) bool { return one.Key == "own_3" }), slices.IndexFunc(columns, func(one processtemplate.Column) bool { return one.Key == "own_1" })
+	moved := columns[from]
+	c.read.Definition.Columns = slices.Insert(slices.Delete(columns, from, from+1), to, moved)
+	impact := c.preview(t, nil)
+	if !impact.TouchesPeople || len(impact.NotApplicable) != 1 || impact.NotApplicable[0].Column != "own_3" || impact.NotApplicable[0].People[0].ParticipationID != person.String() {
+		t.Errorf("%+v", impact)
+	}
+	if r := c.save(t, map[string]any{"confirm_impact": true}); r.status != 200 || c.count(t, marks, person) != 1 {
+		t.Errorf("%d %s", r.status, r.body)
+	}
+}
