@@ -63,7 +63,7 @@ export function AdvanceBody(props: ColumnPanelProps) {
   const { definition, column, readOnly, onChange } = props;
   if (asks(column)) return <ApprovalBody {...props} />;
   const whens = whensOf(definition, column), rule = ruleOf(definition, column) ?? { when: whens[0], mode: "propose" as const };
-  if (whens.length === 0) return <Body><Note>En «{column.name}» ya no hay qué esperar. Agrégale una checklist o una prueba para que avance solo.</Note></Body>;
+  if (whens.length === 0) return <Body><Note>En «{column.name}» ya no hay qué esperar. Agrégale una entrevista, una checklist o una prueba para que avance solo.</Note></Body>;
   const set = (next: Partial<Rule>) => onChange(setRule(definition, column.key, next));
   // With the client there is nothing to wait for but their answer: what follows each one.
   if (column.purpose === "client_approval") return <Body>

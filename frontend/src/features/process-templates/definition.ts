@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { screeningQuestionsV2Schema } from "@/features/jobs/drafts/screening-v2/model";
 import { criteriaSchema } from "@/features/vacancy-checklist/model";
-import { clientSettingsSchema, interviewSettingsSchema } from "./model";
+import { clientSettingsSchema, columnInterviewSchema, interviewSettingsSchema, type ColumnInterview } from "./model";
+
+export { INTERVIEW_WITH, type ColumnInterview, type InterviewWith } from "./model";
 
 /** What a template holds: how a vacancy is worked, and nothing of its position (process-templates-v1 §2). */
 export const OWN_KEYS = ["own_1", "own_2", "own_3"] as const;
@@ -21,12 +23,6 @@ export type Notice = z.infer<typeof noticeSchema>;
 /** Whoever is in charge says yes or no about each person (column-questions-v1 §2). Who it is belongs to each vacancy. */
 const approvalSchema = z.object({ mode: z.enum(["auto", "propose"]), days: z.number().int().min(1).max(60) });
 export type Approval = z.infer<typeof approvalSchema>;
-
-/** An interview in this column (column-questions-v1 §3). One per column; each with its own length, way and message. */
-export const INTERVIEW_WITH = ["recruiter", "client", "both"] as const;
-export type InterviewWith = (typeof INTERVIEW_WITH)[number];
-const columnInterviewSchema = z.object({ with: z.enum(INTERVIEW_WITH), minutes: z.number().int().min(5).max(720), mode: z.enum(["video", "in_person", "phone"]), message: z.string().nullable() });
-export type ColumnInterview = z.infer<typeof columnInterviewSchema>;
 
 /** Whether a column has an interview, by its own field or by the old purpose. I3: `client_interview` without `interview` means «with the client». */
 export const hasInterview = (column: Column, definition: Definition): ColumnInterview | null => column.interview ?? (column.purpose === "client_interview" ? { with: "client" as const, ...definition.interview } : null);

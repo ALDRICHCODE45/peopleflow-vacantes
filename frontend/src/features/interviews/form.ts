@@ -25,7 +25,7 @@ export interface Draft {
 }
 
 export const HOURS = Array.from({ length: 18 }, (_, index) => 9 * 60 + index * 30);
-export const LENGTHS = [30, 45, 60, 90, 120];
+export const LENGTHS = [20, 30, 45, 60, 90, 120];
 
 export function draftOf(subject: Subject, now: Date, settings?: InterviewSettings): Draft {
   const { changing } = subject, today = dayOf(now), places: Draft["places"] = { video: "", in_person: "", phone: "" };

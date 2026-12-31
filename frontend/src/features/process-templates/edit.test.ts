@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { definitionSchema, type Definition } from "./definition";
 import { canMove, dropInterview, fits, give, hanging, hasInterview, insertColumn, isSame, loose, moveColumn, problemsOf, removeColumn, renameColumn, setInterview, setPurpose, takeAway } from "./edit";
 import { approval, direct, withColumnInterview } from "./testing";
@@ -152,4 +152,8 @@ describe("the walk", () => {
   it("says how long in words", () => {
     expect([5, 45, 60, 61, 90, 120, 720].map(duration)).toEqual(["5 minutos", "45 minutos", "1 hora", "1 hora 1 minuto", "1 hora 30 minutos", "2 horas", "12 horas"]);
   });
+});
+
+it("opens whichever of its files a page asks for first", async () => {
+  for (const load of [() => import("./definition"), () => import("./model"), () => import("./walk"), () => import("./edit")]) { vi.resetModules(); await expect(load()).resolves.toBeTruthy(); }
 });

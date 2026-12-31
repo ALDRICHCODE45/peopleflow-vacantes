@@ -1,11 +1,16 @@
 import { z } from "zod";
-import { INTERVIEW_WITH } from "./definition";
+
+/** An interview in a column (column-questions-v1 §3). One per column, each with its own length, way and message. */
+export const INTERVIEW_WITH = ["recruiter", "client", "both"] as const;
+export type InterviewWith = (typeof INTERVIEW_WITH)[number];
+export const columnInterviewSchema = z.object({ with: z.enum(INTERVIEW_WITH), minutes: z.number().int().min(5).max(720), mode: z.enum(["video", "in_person", "phone"]), message: z.string().nullable() });
+export type ColumnInterview = z.infer<typeof columnInterviewSchema>;
 
 const columnSettingsSchema = z.object({
   purpose: z.string().nullable(),
   max_days: z.number().int().nullable(),
   /** What an interview scheduled from here starts with (column-questions-v1 §3). What we cannot read is as if it said nothing. */
-  interview: z.object({ with: z.enum(INTERVIEW_WITH), minutes: z.number().int().min(5).max(720), mode: z.enum(["video", "in_person", "phone"]), message: z.string().nullable() }).optional().catch(undefined),
+  interview: columnInterviewSchema.optional().catch(undefined),
 });
 
 export const portalSchema = z.object({

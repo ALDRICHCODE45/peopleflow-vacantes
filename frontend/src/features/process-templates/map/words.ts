@@ -29,7 +29,7 @@ export const FULL = "Ya tienes tus 3 columnas. Quita una para agregar otra";
 export const HIRING = "Contratar siempre lo confirmas tú: nadie llega solo hasta aquí";
 export function refused(tool: Tool, column: Column, definition: Definition): string {
   if (tool === "substates") return "Los pasos solo van en «En proceso»";
-  if (tool === "advance") return column.key === "placement" || beforeHiring(definition, column.key) ? HIRING : column.key === "new" ? "Para que avance solo desde «Nuevos», marca la respuesta que buscas en alguna pregunta" : `En «${column.name}» todavía no hay qué esperar. Agrégale una checklist o una prueba`;
+  if (tool === "advance") return column.key === "placement" || beforeHiring(definition, column.key) ? HIRING : column.key === "new" ? "Para que avance solo desde «Nuevos», marca la respuesta que buscas en alguna pregunta" : `En «${column.name}» todavía no hay qué esperar. Agrégale una entrevista, una checklist o una prueba`;
   if (tool === "interview") return hasInterview(column, definition) ? `«${column.name}» ya tiene su entrevista` : "A «Placement» llega quien ya se contrató";
   return `«${column.name}» ya lo tiene, o ahí no aplica`;
 }

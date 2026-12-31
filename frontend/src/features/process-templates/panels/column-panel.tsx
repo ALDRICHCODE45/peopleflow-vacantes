@@ -89,7 +89,7 @@ function Leaves({ definition, column, onChange, onSelect }: ColumnPanelProps) {
   }
   if (can) return <Toggle label="Avanza solo" detail={rule ? "Quien no cumple se queda aquí" : "Hoy lo mueves tú"} checked={rule !== null} onChange={on => onChange(on ? setRule(definition, column.key) : drop(definition, "advance", column.key))}>{go}</Toggle>;
   if (beforeHiring(definition, column.key)) return <Note>Contratar siempre lo confirmas tú.</Note>;
-  return <Note>{column.key === "new" ? "Para que avance solo, marca la respuesta que buscas en alguna pregunta." : "Para que avance solo, agrégale la checklist o la prueba."}</Note>;
+  return <Note>{column.key === "new" ? "Para que avance solo, marca la respuesta que buscas en alguna pregunta." : "Para que avance solo, agrégale la entrevista, la checklist o la prueba."}</Note>;
 }
 
 function Name({ definition, column, problems, selection, onChange }: ColumnPanelProps) {

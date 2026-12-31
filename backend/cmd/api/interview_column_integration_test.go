@@ -213,6 +213,7 @@ func TestInterviewColumn_AsTemplateRoundTrip(t *testing.T) {
 	template := w.templateWith(t, "Con entrevista RT", func(d map[string]any) {
 		columns := d["columns"].([]any)
 		columns[1].(map[string]any)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "phone", "message": nil}
+		columns[1].(map[string]any)["advance"] = map[string]any{"when": "interview_done", "mode": "auto"}
 	})
 	id := w.vacancyFrom(t, template)
 
@@ -222,7 +223,7 @@ func TestInterviewColumn_AsTemplateRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(r.body, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(out.Definition), `"recruiter"`) || !strings.Contains(string(out.Definition), `"interview"`) {
+	if !strings.Contains(string(out.Definition), `"recruiter"`) || !strings.Contains(string(out.Definition), `"interview"`) || !strings.Contains(string(out.Definition), `"interview_done"`) {
 		t.Errorf("as-template lost interview: %s", out.Definition)
 	}
 	// Save it again as a new template
@@ -260,7 +261,7 @@ func TestInterviewColumn_InterviewDoneApplies(t *testing.T) {
 
 	id := w.vacancyFrom(t, template)
 	_, said := w.automations(t, w.recruiter, id)
-	if !strings.Contains(said, "interview_done:auto") {
+	if !strings.Contains(said, "interview_done:auto") || strings.Contains(said, ":no") {
 		t.Errorf("interview_done should be listed and apply: %s", said)
 	}
 }
@@ -275,7 +276,7 @@ func TestInterviewColumn_InterviewDoneOldPurpose(t *testing.T) {
 	})
 	id := w.vacancyFrom(t, template)
 	_, said := w.automations(t, w.recruiter, id)
-	if !strings.Contains(said, "interview_done:auto") {
+	if !strings.Contains(said, "interview_done:auto") || strings.Contains(said, ":no") {
 		t.Errorf("interview_done should apply to old client_interview: %s", said)
 	}
 }

@@ -25,7 +25,7 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
     case "delivered": return ["Tu entrega", `Cuenta al llegar a «${columnOf(definition, definition.delivered_in)?.name}»`];
     case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
     case "portal": return ["Lo que ve tu cliente", "En su portal, cuando quiera entrar"];
-    case "interview": return hasInterview(column, definition) ? [`Entrevista en «${column.name}»`, "Con lo que se abre en esta columna"] : ["Cómo son las entrevistas", "Con lo que se abre cada una"];
+    case "interview": return hasInterview(column, definition) ? [`Entrevista en «${column.name}»`, "Así empieza cada una que agendes desde aquí"] : ["Cómo son las entrevistas", "Con lo que se abre cada una"];
     case "advance": return [column.purpose === "client_approval" ? "Lo que diga tu cliente" : asks(column) ? "Lo que diga el encargado" : "Avanza solo", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
     case "notice": return ["Avisar", `Cuando alguien llega a «${column.name}»`];
   }

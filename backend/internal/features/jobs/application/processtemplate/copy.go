@@ -208,7 +208,6 @@ func From(v Vacancy) Definition {
 				}
 			}
 		}
-		out.Columns[i].Interview = settings.Interview
 	}
 	for _, substate := range v.Substates.Substates {
 		out.Substates = append(out.Substates, substate.Name)
@@ -224,7 +223,7 @@ func columnsOf(v Vacancy) []Column {
 	out, mine := make([]Column, 0, len(v.Pipeline.Stages)), 0
 	for _, stage := range v.Pipeline.Stages {
 		settings := v.Settings.Columns[stage.ID]
-		c := Column{Key: stage.Kind, Name: stage.Name, MaxDays: settings.MaxDays, Psychometric: stage.Kind != last && slices.Contains(v.AutoSend, stage.ID),
+		c := Column{Key: stage.Kind, Name: stage.Name, MaxDays: settings.MaxDays, Interview: settings.Interview, Psychometric: stage.Kind != last && slices.Contains(v.AutoSend, stage.ID),
 			Checklist: stage.Kind != first && stage.Kind != last && slices.Contains(v.Checklist.ReminderStageIDs, stage.ID)}
 		if stage.Kind == "custom" {
 			c.Key, c.Purpose = owned[mine], settings.Purpose

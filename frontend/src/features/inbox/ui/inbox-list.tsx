@@ -39,7 +39,7 @@ function Row({ item, zone, current, onSelect }: { item: InboxItem; zone: string;
   // Only where somebody of the team asks or answers is the name of a colleague; anywhere else it is of a candidate or a client.
   const member = !!item.approval && who === item.contact_name;
   return <li className={cn("relative flex gap-3.5 border-b border-border/70 px-5 py-3 transition-colors hover:bg-muted/50 max-md:px-4", current && "bg-brand-selected/60 hover:bg-brand-selected/60 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary")}>
-    <span aria-hidden="true" className="relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{member ? <MemberFace name={who} className="size-9" fallbackClassName="bg-muted text-xs font-semibold text-foreground" /> : face}
+    <span aria-hidden="true" className="relative isolate mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{member ? <MemberFace name={who} className="size-9" fallbackClassName="bg-muted text-xs font-semibold text-foreground" /> : face}
       <span className="absolute -right-2 -bottom-2 z-10 rounded-full bg-card p-0.5"><span className={cn("grid size-[18px] place-items-center rounded-full", className)}><Icon className="size-2.5" strokeWidth={2.75} /></span></span></span>
     <div className="min-w-0 flex-1">
       <button type="button" id={rowId(item.id)} aria-current={current ? "true" : undefined} onClick={() => onSelect(item)}
