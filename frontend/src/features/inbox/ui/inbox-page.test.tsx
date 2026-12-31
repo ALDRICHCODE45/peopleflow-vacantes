@@ -210,3 +210,22 @@ it("counts what it could not read, with the rest or alone, and never says that e
   await show();
   expect(document.querySelector('[data-slot="empty"]')).not.toBeNull(); expect(screen.queryByText(/^Faltan? /)).toBeNull();
 });
+
+it("opens what a notice leads to: something that has just come, or that is in another view", async () => {
+  await show();
+  const late = entry(5, "Diego Salinas"), waits = entry(6, "Eva Ruiz");
+  load.mockImplementation(async ({ view }: { view: string }) => ({ ok: true, data: inboxOf(view === "todo" ? [...three, late] : view === "waiting" ? [waits] : []) }));
+  await act(async () => { window.history.pushState(null, "", `/empresa/bandeja?pendiente=${encodeURIComponent(late.id)}`); });
+  await waitFor(() => expect(opened()).toHaveTextContent(late.id));
+  expect(window.location.search).not.toContain("vista");
+  await act(async () => { window.history.pushState(null, "", `/empresa/bandeja?pendiente=${encodeURIComponent(waits.id)}`); });
+  await waitFor(() => expect(opened()).toHaveTextContent(waits.id));
+  expect(window.location.search).toContain("vista=waiting");
+});
+
+it("says that it is no longer there, and then opens the first one", async () => {
+  await show();
+  await act(async () => { window.history.pushState(null, "", `/empresa/bandeja?pendiente=${encodeURIComponent(entry(7, "x").id)}`); });
+  await waitFor(() => expect(screen.getByText("Ese pendiente ya no está en tu bandeja")).toBeVisible());
+  expect(opened()).toHaveTextContent(three[0].id);
+});

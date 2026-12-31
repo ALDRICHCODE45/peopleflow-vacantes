@@ -4,6 +4,7 @@ import type { Failure, Result } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
 import { loadInboxAction } from "./actions";
 import type { Asked, Inbox, InboxItem } from "./model";
+import { useNews } from "@/lib/news";
 import { tellCount } from "./use-inbox-count";
 
 export const INBOX_REFRESH_MS = 60_000;
@@ -50,6 +51,8 @@ export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) 
     const readings = generation;
     return () => { readings.current++; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [read]);
+
+  useNews(() => void read());
 
   async function more() {
     const cursor = state.inbox?.next_cursor;

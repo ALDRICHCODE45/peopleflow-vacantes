@@ -1,4 +1,5 @@
 "use client";
+import { useNews } from "@/lib/news";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { loadDeliveryStatusAction } from "@/features/jobs/drafts/pipeline/delivery-actions";
@@ -76,6 +77,14 @@ export function useMovementBoard(vacancyId: string) {
     readBusy.current = false; setReading(false);
     return result.ok;
   }
+  /** What changed somewhere else, without stopping whoever is working here. Whatever they do meanwhile wins. */
+  async function follow() {
+    const before = snapshot.current;
+    if (!before || readBusy.current || mustRead.current || locks.current.size || confirmation || disposition || substateConfirmation || departure || columns.busy) return;
+    const result = await readBoard(vacancyId);
+    if (alive.current && result.ok && snapshot.current === before && !readBusy.current && !locks.current.size) adopt(result.data);
+  }
+  useNews(() => void follow(), true);
   function updateLifecycle(lifecycle: Lifecycle) {
     const current = snapshot.current;
     if (!current || BigInt(lifecycle.version) < BigInt(current.lifecycle.version)) return;

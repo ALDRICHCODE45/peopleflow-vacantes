@@ -2,10 +2,12 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import {
-  Bell, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, ClockAlert, Hourglass, MessageSquare, Route, UserCheck, UserPlus, Users, X,
+  ArrowRight, Bell, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, ClockAlert, Hourglass, MessageCircleQuestion, MessageSquare, Route, ThumbsDown, ThumbsUp, Undo2, UserCheck, UserPlus, UserRoundX, UserStar, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
+
+import { tellNews } from "@/lib/news";
 
 import { Badge } from "@/components/ui/badge";
 import { relativeTime } from "@/features/org-candidates/relative-time";
@@ -21,6 +23,8 @@ const ICONS: Record<NotificationIcon, LucideIcon> = {
   // Candidate types (design 04 `c_estado`, `c_mensaje`, `c_prueba`).
   status: Route, message: MessageSquare, test: ClipboardCheck,
   "client-yes": Check, "client-no": X, "client-question": MessageSquare,
+  move: ArrowRight, discard: UserRoundX, recover: Undo2, "approval-yes": ThumbsUp, "approval-no": ThumbsDown,
+  "approval-ask": UserStar, "approval-question": MessageCircleQuestion, "approval-late": ClockAlert,
   generic: Bell,
 };
 /** Icon tile tones of design 07 (`tone-pr|rv|dg|in|ok|mu`): token text on an 11 % wash of itself. */
@@ -49,7 +53,7 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
   const [open, setOpen] = useState(false);
   const subId = useId();
   const titleId = useId();
-  const follow = () => { onOpen(group); onNavigate(); };
+  const follow = () => { onOpen(group); onNavigate(); tellNews(); };
   // The check button leaves once the group is read; focus moves to the row instead of falling to the body.
   const rowRef = useRef<HTMLElement>(null);
   const marking = useRef(false);

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tellNews } from "@/lib/news";
 import type { NotificationScope, UnreadCountResult } from "./model";
 import { notificationActions } from "./ui/scope";
 
@@ -16,6 +17,7 @@ export function useUnreadCount(scope: NotificationScope = "company") {
   const [unread, setUnread] = useState<number | null>(null);
   const generation = useRef(0);
   const stopped = useRef(false);
+  const known = useRef<number | null>(null);
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
@@ -24,7 +26,13 @@ export function useUnreadCount(scope: NotificationScope = "company") {
     let result: UnreadCountResult;
     try { result = await notificationActions(scope).unreadCount(); } catch { result = noResponse; }
     if (mine !== generation.current || !mounted.current) return;
-    if (result.ok) setUnread(result.data.unread_count);
+    if (result.ok) {
+      setUnread(result.data.unread_count);
+      // Notices and not groups: one more in a group that was already unread is new too.
+      const before = known.current;
+      known.current = result.data.unread_notifications;
+      if (before !== null && known.current > before) tellNews();
+    }
     else if (result.reason === "unauthenticated" || result.reason === "forbidden") stopped.current = true;
   }, [scope]);
 

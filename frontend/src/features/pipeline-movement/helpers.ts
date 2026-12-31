@@ -25,6 +25,7 @@ export function applyParticipationToBoard(board: Board, move: Move): Board {
   const item: Participation = { ...updated, profile: previous.profile, screening_answers: previous.screening_answers, expected_salary: previous.expected_salary };
   // What is asked to the team belongs to a stay: it goes on while they do not move.
   if (previous.approval && previous.stage_id === item.stage_id && previous.moved_at === item.moved_at) item.approval = previous.approval;
+  if (previous.team_declined && previous.stage_id === item.stage_id && previous.moved_at === item.moved_at) item.team_declined = previous.team_declined;
   const unreadable = [...new Set([...(previous.unreadable ?? []).filter(field => field !== "corrected_fields"), ...(updated.unreadable ?? [])])];
   if (unreadable.length) item.unreadable = unreadable; else delete item.unreadable;
   const order = new Map([...board.stages, board.exit].map((stage, index) => [stage.id, index]));

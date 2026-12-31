@@ -344,13 +344,15 @@ describe("bell and summary", () => {
   it("labels the sample toggle", () => {
     expect(sampleToggleLabel({ count: 2, shown: 2 }, false)).toBe("Ver los 2");
     expect(sampleToggleLabel({ count: 5, shown: 3 }, false)).toBe("Ver los últimos 3");
+    // Three notices about two people: they are the two there are.
+    expect(sampleToggleLabel({ count: 3, shown: 2 }, false)).toBe("Ver los 2");
     expect(sampleToggleLabel({ count: 5, shown: 3 }, true)).toBe("Ocultar");
   });
 });
 
 describe("filters (T3.5, design 07)", () => {
   it("maps the four type groups to the backend types", () => {
-    expect(FILTER_GROUPS.map(g => g.label)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas", "Clientes"]);
+    expect(FILTER_GROUPS.map(g => g.label)).toEqual(["Postulaciones", "Entregas", "Vacantes y equipo", "Pruebas", "Clientes", "Candidatos"]);
     expect(filterTypes(["deliveries"])).toEqual(["delivery_due_soon", "delivery_overdue", "assignment_deadline_due_soon", "assignment_deadline_overdue"]);
     expect(filterTypes(["applications", "tests"])).toEqual(["application_received", "psychometric_completed", "psychometric_pending"]);
     expect(filterTypes(["team"])).toEqual(["vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added"]);
@@ -402,5 +404,48 @@ describe("filters (T3.5, design 07)", () => {
   it("reports a read-all", () => {
     expect(markedAllStatus(1)).toBe("1 marcada como leída");
     expect(markedAllStatus(7)).toBe("7 marcadas como leídas");
+  });
+});
+
+describe("what the recruiters of a vacancy are told", () => {
+  const ana = { sample: [{ participation_id: anaParticipation, name: "Ana López" }], stage_name: "Screening" };
+  const said = (type: string, payload: Record<string, unknown>, over: Partial<NotificationGroup> = {}) => { const { title, subtitle } = copy(single(type, payload, { ...ana, ...over })); return [title, subtitle]; };
+  const system = { latest: { id: "n1", created_at: "2026-11-26T18:00:00Z", actor: null, payload: { change: "moved" } } };
+
+  it("who moved, discarded or recovered somebody, and to where", () => {
+    expect(said("candidate_moved", { change: "moved" })).toEqual(["Olga Owner movió a Ana López a Screening", "Analista de nómina"]);
+    expect(said("candidate_moved", {}, system)).toEqual(["PeopleFlow movió a Ana López a Screening", "Analista de nómina"]);
+    expect(said("candidate_moved", { change: "discarded" }, { stage_name: undefined })).toEqual(["Olga Owner descartó a Ana López", "Analista de nómina"]);
+    expect(said("candidate_moved", { change: "recovered" })).toEqual(["Olga Owner recuperó a Ana López", "Volvió a Screening en Analista de nómina"]);
+    // A column that is gone is not named, and somebody who left the company is not «PeopleFlow».
+    expect(said("candidate_moved", { change: "moved" }, { stage_name: undefined, latest: { ...system.latest, actor: { user_id: olgaId, name: null } } })).toEqual(["Alguien movió a Ana López", "Analista de nómina"]);
+    expect(said("candidate_moved", { change: "moved" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["3 cambios en Analista de nómina", "Ana López y Candidato"]);
+    // The same person three times is one person; and beyond the names that come nobody is counted.
+    expect(said("candidate_moved", { change: "moved" }, { count: 3 })).toEqual(["3 cambios en Analista de nómina", "Ana López"]);
+    expect(said("candidate_moved", { change: "moved" }, { count: 9, sample: ["Ana", "Luis", "Eva"].map(name => ({ participation_id: name, name })) })).toEqual(["9 cambios en Analista de nómina", "Ana, Luis, Eva y más"]);
+  });
+
+  it.each([
+    [{ decision: "rejected", outcome: "returned", reason_code: "location_availability" }, "Olga Owner dice que Ana López no avanza", "Regresó a Screening en Analista de nómina. Motivo: por ubicación o disponibilidad"],
+    [{ decision: "rejected", outcome: "stayed", reason_code: "other" }, "Olga Owner dice que Ana López no avanza", "Te toca decidir qué sigue en Analista de nómina"],
+    [{ decision: "rejected", outcome: "left" }, "Olga Owner dice que Ana López no avanza", "Analista de nómina"],
+    [{ decision: "approved", outcome: "moved" }, "Olga Owner dio el visto bueno a Ana López", "Pasó a Screening en Analista de nómina"],
+    [{ decision: "approved", outcome: "proposed" }, "Olga Owner dio el visto bueno a Ana López", "Te toca moverlo de columna en Analista de nómina"],
+  ])("what whoever is in charge said: %o", (payload, title, subtitle) => { expect(said("team_answered", payload)).toEqual([title, subtitle]); });
+
+  it("approval_asked: who asks and for whom", () => {
+    expect(said("approval_asked", { change: "asked" })).toEqual(["Olga Owner te pide el visto bueno de Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "asked" }, { latest: { ...system.latest, actor: null, payload: { change: "asked" } } })).toEqual(["Te piden el visto bueno de Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "replied" })).toEqual(["Olga Owner respondió tu pregunta sobre Ana López", "Analista de nómina"]);
+    expect(said("approval_asked", { change: "replied" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: "Luis" }] })).toEqual(["Olga Owner respondió tu pregunta sobre Ana López", "También te piden otros vistos buenos en Analista de nómina"]);
+    expect(said("approval_asked", { change: "asked" }, { count: 3, sample: [{ participation_id: anaParticipation, name: "Ana López" }, { participation_id: luisParticipation, name: null }] })).toEqual(["Te piden el visto bueno en Analista de nómina", "Ana López y Candidato"]);
+  });
+
+  it("approval_question: who asks", () => {
+    expect(said("approval_question", {})).toEqual(["Olga Owner pregunta por Ana López", "Analista de nómina"]);
+  });
+
+  it("approval_late: whose time is up", () => {
+    expect(said("approval_late", {})).toEqual(["Se pasó el tiempo del visto bueno de Ana López", "Analista de nómina"]);
   });
 });
