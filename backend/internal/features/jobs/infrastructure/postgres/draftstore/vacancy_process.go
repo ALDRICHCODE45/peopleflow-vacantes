@@ -85,15 +85,15 @@ func processPermission(ctx context.Context, tx pgx.Tx, company, actor, id uuid.U
 		return false, &reason, nil
 	}
 
-	var isOwner bool
-	err = tx.QueryRow(ctx, `SELECT role='owner' FROM company_members WHERE user_id=$1 AND company_id=$2`, actor, company).Scan(&isOwner)
+	var isOwner, isRecruiter bool
+	err = tx.QueryRow(ctx, `SELECT role='owner',role='recruiter' FROM company_members WHERE user_id=$1 AND company_id=$2`, actor, company).Scan(&isOwner, &isRecruiter)
 	if err != nil {
 		return false, nil, fmt.Errorf("read actor role: %w", err)
 	}
 	if isOwner {
 		return true, nil, nil
 	}
-	if mode == "shared" || responsible == actor {
+	if isRecruiter && (mode == "shared" || responsible == actor) {
 		return true, nil, nil
 	}
 	reason := "not_responsible"

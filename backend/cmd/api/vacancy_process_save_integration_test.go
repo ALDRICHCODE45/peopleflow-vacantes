@@ -32,7 +32,7 @@ func newProcessCase(t *testing.T) *processCase {
 	c := &processCase{processWorld: w, id: w.draftWithTemplate(t, w.createTemplate(t))}
 	w.publish(t, c.id)
 	t.Cleanup(func() {
-		for _, table := range []string{"team_approvals", "participation_stage_history"} {
+		for _, table := range []string{"psychometric_invitations", "team_approvals", "participation_stage_history"} {
 			_, _ = w.pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE participation_id IN (SELECT id FROM process_participations WHERE process_id=$1)`, c.id)
 		}
 		_, _ = w.pool.Exec(context.Background(), `DELETE FROM process_participations WHERE process_id=$1`, c.id)
@@ -144,6 +144,15 @@ func (c *processCase) preview(t *testing.T, more map[string]any) impactAnswer {
 	return out
 }
 
+func sentProfile(t *testing.T) []byte {
+	t.Helper()
+	profile, err := emptyPsychometricProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return profile
+}
+
 func TestVacancyProcessSave_TheSameChangesNothing(t *testing.T) {
 	c := newProcessCase(t)
 	before := c.read.Version
@@ -209,6 +218,15 @@ func TestVacancyProcessSave_AColumnWithPeople(t *testing.T) {
 		c.want(t, c.save(t, move(to)), 422, "invalid_move")
 	}
 	c.want(t, c.save(t, map[string]any{"confirm_impact": true, "moves": []map[string]string{{"from": gone, "to": "new"}, {"from": c.read.IDs["screening"], "to": "new"}}}), 422, "invalid_move")
+	// The column they are sent to sends the test to whoever arrives, and it is on.
+	if _, err := c.pool.Exec(context.Background(), `INSERT INTO job_draft_psychometric_profiles(draft_id,version,profile) VALUES($1,1,jsonb_set(jsonb_set($2::jsonb,'{enabled}','true'),'{auto_send_stage_ids}',to_jsonb(ARRAY[$3::text])))`, c.id, sentProfile(t), c.read.IDs["in_process"]); err != nil {
+		t.Fatal(err)
+	}
+	c.reload(t)
+	c.without("own_1")
+	if !c.column("in_process").Psychometric {
+		t.Fatal("the column does not send the test")
+	}
 	mails := c.count(t, `SELECT count(*) FROM psychometric_invitations`)
 	// Further than one column: the one they were in is not there any more.
 	c.want(t, c.save(t, move("in_process")), 200, "")
@@ -383,6 +401,7 @@ func TestVacancyProcessSave_WhatDoesNotHold(t *testing.T) {
 	c.want(t, c.save(t, nil), 400, "invalid_request")
 	c.reload(t)
 	c.want(t, c.save(t, map[string]any{"otra": 1}), 400, "invalid_request")
+	c.want(t, c.save(t, map[string]any{"version": nil}), 400, "invalid_request")
 	// What the vacancy asks and requires is changed elsewhere, whatever comes here.
 	c.read.Definition.Questions, c.read.Definition.Delivery = json.RawMessage(`[{"id":"`+uuid.NewString()+`","type":"open","prompt":"¿?"}]`), nil
 	c.want(t, c.save(t, nil), 200, "")

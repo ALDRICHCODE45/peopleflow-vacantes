@@ -44,7 +44,7 @@ func stepIDs(cat substatecatalog.Catalog) map[string]string {
 
 func requestBody(t *testing.T, def json.RawMessage, ids, sids map[string]string, moves []Move, confirm bool) []byte {
 	t.Helper()
-	body := map[string]any{"definition": json.RawMessage(def), "ids": ids, "step_ids": sids}
+	body := map[string]any{"version": "v1", "definition": json.RawMessage(def), "ids": ids, "step_ids": sids}
 	if moves != nil {
 		mv := make([]map[string]any, len(moves))
 		for i, m := range moves {

@@ -12,7 +12,7 @@ import (
 
 // Request is the validated body of PUT …/process (contract §4).
 type Request struct {
-	Version       string // the one that was read; empty in a preview that does not say it
+	Version       string // the one that was read
 	Definition    json.RawMessage
 	IDs           map[string]string // column key → column id
 	StepIDs       map[string]string // step name → step id
@@ -45,10 +45,8 @@ func Decode(body []byte) (Request, error) {
 		}
 	}
 	var req Request
-	if value, present := root["version"]; present {
-		if req.Version, ok = value.(string); !ok {
-			return Request{}, drafts.ErrInvalidRequest
-		}
+	if req.Version, ok = root["version"].(string); !ok || req.Version == "" {
+		return Request{}, drafts.ErrInvalidRequest
 	}
 	req.Definition, err = extractDefinition(root)
 	if err != nil {
