@@ -131,18 +131,18 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
       {/* What has to be done goes over a list that may be long. */}
       {!single && arrival}
       {item.interview ? null : single
-        ? <PersonLine name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />
+        ? <PersonLine name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })}>
+          {single.person && !item.done && (item.kind === "stalled" || item.kind === "to_move") && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} disabled={finished || lockedFor(single.candidate.participation_id)}
+            why={item.kind === "stalled" ? `Está en ${item.stage?.name ?? "esta etapa"} desde el ${longDay(item.at, Intl.DateTimeFormat().resolvedOptions().timeZone)} y no se ha movido.` : null} />}</PersonLine>
         : <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "stalled" ? "Decide por cada quien" : item.kind === "arrived" ? "Quiénes llegaron" : `${item.candidates_total} candidatos en este envío`}</h3><ul className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl ring-1 ring-border">{people.map(({ candidate, person, solved: done }) =>
           <PersonRow key={candidate.participation_id} name={candidate.full_name} person={person} board={board} done={done} note={noteOf(item, candidate, person, board, done)} disabled={lockedFor(candidate.participation_id)} pending={state.pending.has(candidate.participation_id)}
             menu={(item.kind === "stalled" || item.kind === "arrived") && !item.done} onOpen={() => setOpen({ id: candidate.participation_id, tab: item.kind === "stalled" || item.kind === "arrived" ? undefined : "client" })} onMove={state.requestMove} onDisposition={state.requestDisposition} />)}</ul></section>}
       {single && arrival}
       {item.kind === "proposed" && item.proposal && <ProposalMatter key={item.id} item={item} proposal={item.proposal} bar={bar} solved={solved} locked={single ? lockedFor(single.candidate.participation_id) : locked} onSettled={settle} onChanged={() => void state.reload()} onProof={tab => setOpen({ id: item.candidates[0].participation_id, tab })} />}
       {item.done && item.approval && said && <figure className="rounded-2xl bg-muted/60 p-4"><figcaption className="text-[13px] font-medium text-muted-foreground">Lo que dijo {givenName(item.contact_name ?? "el encargado")}</figcaption><blockquote className="mt-1 text-[15px] leading-relaxed text-pretty whitespace-pre-wrap break-words">{said}</blockquote></figure>}
-      {item.approval && single?.person && <RequestBlock vacancyId={vacancyId} item={single.person} board={board} locked={!!finished || state.stale || !!item.done} onChanged={() => { void state.reload(); onAgain(); }} />}
-      {item.kind === "arrived" && single?.person && !item.done && <Talk key={`talk-${item.id}`} vacancyId={vacancyId} person={single.person} />}
-      {single?.person && !item.done && !finished && (item.kind === "to_move" || item.kind === "stalled") && <CandidateInterview item={single.person} disabled={lockedFor(single.candidate.participation_id)} />}
+      {item.approval && single?.person && <RequestBlock vacancyId={vacancyId} item={single.person} board={board} locked={!!finished || state.stale || !!item.done} onChanged={() => { void state.reload(); onAgain(); }} titled={item.kind === "approval_question"} onReplied={item.kind === "approval_question" ? () => settle(`Le respondiste a ${givenName(item.contact_name ?? "quien preguntó")}`) : undefined} />}
+      {item.kind === "arrived" && single?.person && !item.done && <div key={`talk-${item.id}`} className="flex flex-wrap gap-2 empty:hidden"><Talk vacancyId={vacancyId} person={single.person} /></div>}
       {item.candidates_total > item.candidates.length && <p className="text-sm text-muted-foreground">Aquí están los {item.candidates.length} que más llevan esperando, de {item.candidates_total}. Al resolverlos aparecen los demás.</p>}
-      {single?.person && item.kind === "stalled" && !item.done && <Standing key={`why-${item.id}`} vacancyId={vacancyId} person={single.person} stage={item.stage?.name ?? "esta etapa"} since={item.at} />}
       {item.interview && <InterviewMatter key={item.id} item={item} head={single && <PersonLine bare name={single.candidate.full_name} person={single.person} board={board} onOpen={() => setOpen({ id: single.candidate.participation_id })} />} meeting={item.interview} person={single?.person} bar={bar} solved={solved} onSettled={settle}
         onReopened={() => { setSettled(null); told.current = null; onAgain(); }}
         // Once it is said how it went, what follows is offered here and never asked for.
@@ -160,9 +160,9 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
     <div ref={body} className="min-h-0 flex-1 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain"><div className="mx-auto flex w-full max-w-3xl flex-col gap-6">{content()}</div></div>
     {/* A reply is written here; the place exists before the conversation that fills it. */}
     <div ref={setFoot} className={cn("empty:hidden border-t border-border bg-card px-4 py-3 sm:px-6 max-lg:sticky max-lg:bottom-0 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-3xl", solved && "hidden")} />
-    {!solved && <div ref={setBar} className="empty:hidden max-lg:sticky max-lg:bottom-0" />}
+    {!solved && <div ref={setBar} className={cn("empty:hidden max-lg:sticky max-lg:bottom-0", FOOT_COLUMN)} />}
     {solved && <SolvedFoot quiet={bySaid && !!settled?.quiet} undo={bySaid ? settled?.undo : undefined} said={bySaid && settled?.said ? settled.said : single && state.notices[single.candidate.participation_id]?.tone === "success" ? state.notices[single.candidate.participation_id].text : null} next={next} onNext={onNext} onBack={onBack} />}
-    {decides && board && <div className="max-lg:sticky max-lg:bottom-0"><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
+    {decides && board && <div className={cn("max-lg:sticky max-lg:bottom-0", FOOT_COLUMN)}><SheetActions status={state.notices[single.candidate.participation_id]?.tone === "error" ? <ActionStatus id="inbox-action-status" tone="error" text={state.notices[single.candidate.participation_id].text} /> : undefined}>
       <Button id={`candidate-disposition-${single.candidate.participation_id}`} type="button" variant="outline" className="h-10 border-status-danger/30 text-status-danger hover:text-status-danger" disabled={lockedFor(single.candidate.participation_id)} onClick={() => state.requestDisposition(single.candidate.participation_id, "discard")}><UserRoundX aria-hidden="true" data-icon="inline-start" />Descartar</Button>
       <CandidateMenu item={single.person!} targets={allowedMoveTargets(board, single.person!)} isBackward={stage => isBackwardMove(board, single.person!, stage)} full disabled={lockedFor(single.candidate.participation_id)} pending={state.pending.has(single.candidate.participation_id)} onMove={state.requestMove} onDetail={() => {}} onDisposition={state.requestDisposition} />
     </SheetActions></div>}
@@ -172,16 +172,19 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
   </section>;
 }
 
+/** The title, what it says and the actions share one column, also where there is much more room. */
+export const FOOT_COLUMN = "[&_[data-pf-sheet-actions]>div]:mx-auto [&_[data-pf-sheet-actions]>div]:w-full [&_[data-pf-sheet-actions]>div]:max-w-3xl";
+
 /** What it is about, where, and putting it off. */
 export function DetailHead({ heading, item, busy, solved, onBack, onSnooze, onBringBack, children }: Pick<DetailProps, "item" | "busy" | "onBack" | "onSnooze" | "onBringBack"> & { heading: Ref<HTMLHeadingElement>; solved: boolean; /** The vacancy. */ children: ReactNode }) {
-  return <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-4 py-2 sm:px-6">
+  return <header className="flex min-h-14 shrink-0 flex-col justify-center border-b border-border px-4 py-2 sm:px-6"><div className="mx-auto flex w-full max-w-3xl items-center gap-2">
     <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10 shrink-0 lg:hidden" aria-label="Volver a la bandeja" onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
     <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="text-[17px] leading-snug font-semibold text-balance break-words outline-none">{titleOf(item)}</h2>
       <p className="text-[13px] break-words text-muted-foreground">{children}{item.client && ` · ${item.client.name}`}</p></div>
     {!item.done && !solved && item.kind !== "waiting" && item.kind !== "approval_waiting" && (item.snoozed_until
       ? <Button type="button" variant="outline" className="h-10 shrink-0" disabled={busy} aria-busy={busy} onClick={() => onBringBack(item)}>{busy ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Undo2 aria-hidden="true" data-icon="inline-start" />}Traer ahora</Button>
       : <SnoozeMenu busy={busy} onChoose={until => onSnooze(item, until)} />)}
-  </header>;
+  </div></header>;
 }
 
 function noteOf(item: InboxItem, candidate: InboxItem["candidates"][number], person: Participation | undefined, board: Board, done: boolean): string {
@@ -194,11 +197,11 @@ function noteOf(item: InboxItem, candidate: InboxItem["candidates"][number], per
 
 const Face = ({ name }: { name: string }) => <Avatar aria-hidden="true" size="lg"><AvatarFallback className={accentAvatar}>{initials(name)}</AvatarFallback></Avatar>;
 
-function PersonLine({ name, person, board, onOpen, bare }: { /** Inside a box that is already drawn. */ bare?: boolean; name: string; person: Participation | undefined; board: Board; onOpen: () => void }) {
-  return <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-3 p-3", !bare && "rounded-2xl ring-1 ring-border")}><Face name={name} />
+function PersonLine({ name, person, board, onOpen, bare, children }: { /** Inside a box that is already drawn. */ bare?: boolean; name: string; person: Participation | undefined; board: Board; onOpen: () => void; /** What helps to decide about them, in the same box. */ children?: ReactNode }) {
+  return <div className={cn(!bare && "rounded-2xl ring-1 ring-border")}><div className="flex flex-wrap items-center gap-3 p-3 sm:px-4"><Face name={name} />
     <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold break-words">{name}</p>
       <p className="text-[13px] break-words text-muted-foreground">{[person?.profile.professional_title, person ? person.discard ? "Fuera del proceso" : stageName(board, person.stage_id) : "Ya no está en esta vacante"].filter(Boolean).join(" · ")}</p></div>
-    {person && <Button type="button" variant="outline" className="h-10 shrink-0" onClick={onOpen}>Ver ficha</Button>}</div>;
+    {person && <Button type="button" variant="outline" className="h-10 shrink-0" onClick={onOpen}>Ver ficha</Button>}</div>{children}</div>;
 }
 
 function PersonRow({ name, person, board, note, done, disabled, pending, menu, onOpen, onMove, onDisposition }: { name: string; person: Participation | undefined; board: Board; note: string; done: boolean; disabled: boolean; pending: boolean; menu: boolean; onOpen: () => void; onMove: (id: string, stage: string) => void; onDisposition: (id: string, kind: "discard" | "recover") => void }) {
@@ -209,12 +212,12 @@ function PersonRow({ name, person, board, note, done, disabled, pending, menu, o
       : person && <ChevronRight aria-hidden="true" className="mr-2 size-4 shrink-0 text-muted-foreground" />}</li>;
 }
 
-/** What helps to decide about somebody nobody has moved: since when, how they fit and how to reach them. */
-function Standing({ vacancyId, person, stage, since }: { vacancyId: string; person: Participation; stage: string; since: string }) {
-  return <div className="flex flex-col gap-5">
-    <p className="text-[15px] text-pretty">Está en {stage} desde el {longDay(since, Intl.DateTimeFormat().resolvedOptions().timeZone)} y no se ha movido.</p>
-    <ChecklistFit item={person} />
-    <Talk vacancyId={vacancyId} person={person} />
+/** What helps to decide about somebody: since when, how they fit, and how to reach them. */
+function Standing({ vacancyId, person, why, disabled }: { vacancyId: string; person: Participation; why: string | null; disabled: boolean }) {
+  return <div className="flex flex-col gap-4 border-t border-border p-3 empty:hidden sm:p-4">
+    {why && <p className="text-[15px] text-pretty">{why}</p>}
+    {why && <ChecklistFit item={person} />}
+    <div className="flex flex-wrap gap-2 empty:hidden">{!disabled && <CandidateInterview item={person} />}<Talk vacancyId={vacancyId} person={person} /></div>
   </div>;
 }
 
@@ -223,10 +226,8 @@ function Talk({ vacancyId, person }: { vacancyId: string; person: Participation 
   const [contact, setContact] = useState<{ email: string | null; phone: string | null } | null>(null);
   useEffect(() => { let live = true; void loadParticipationAction(vacancyId, person.id).then(result => { if (live && result.ok) setContact(result.data.contact); }, () => {}); return () => { live = false; }; }, [vacancyId, person.id]);
   const name = person.candidate.full_name;
-  if (!contact?.phone && !contact?.email) return null;
-  return <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">Habla con {givenName(name)}</h3>
-    <div className="flex flex-wrap gap-2">{contact.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
-      {contact.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</div></section>;
+  return <>{contact?.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
+    {contact?.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</>;
 }
 
 /** Who has it, and the shortest way to reach them outside PeopleFlow. */
@@ -252,13 +253,13 @@ export function SolvedFoot({ said, quiet, undo, next, onNext, onBack }: { /** So
   const button = useRef<HTMLButtonElement>(null);
   // Whoever solves things with the keyboard goes straight to the next one.
   useEffect(() => { if (quiet) return; const timer = setTimeout(() => button.current?.focus({ preventScroll: true }), 50); return () => clearTimeout(timer); }, [quiet]);
-  return <footer role="status" className="flex flex-wrap items-center gap-3 border-t border-border bg-card px-4 py-3 max-lg:sticky max-lg:bottom-0 max-lg:pb-[calc(--spacing(3)+env(safe-area-inset-bottom,0px))] sm:px-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+  return <footer role="status" className="border-t border-border bg-card px-4 py-3 max-lg:sticky max-lg:bottom-0 max-lg:pb-[calc(--spacing(3)+env(safe-area-inset-bottom,0px))] sm:px-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"><div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-3">
     <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-status-success/14 text-status-success"><Check className="size-[18px]" /></span>
     <p className="min-w-0 flex-1 text-sm"><strong className="block font-semibold">Resuelto</strong><span className="text-muted-foreground">{said ?? (next ? "Salió de tus pendientes" : "No te falta nada más")}</span></p>
     {undo && <Button type="button" variant="ghost" className="h-10 max-sm:h-11" onClick={undo}><Undo2 aria-hidden="true" data-icon="inline-start" />Deshacer</Button>}
     {next ? <Button ref={button} id="inbox-solved" type="button" className="h-10 max-sm:h-12 max-sm:w-full" onClick={onNext}>Siguiente pendiente<ArrowRight aria-hidden="true" data-icon="inline-end" /></Button>
       : <Button ref={button} id="inbox-solved" type="button" variant="outline" className="h-10 max-sm:h-12 max-sm:w-full lg:hidden" onClick={onBack}><InboxIcon aria-hidden="true" data-icon="inline-start" />Volver a la bandeja</Button>}
-  </footer>;
+  </div></footer>;
 }
 
 export function DetailLoading() {

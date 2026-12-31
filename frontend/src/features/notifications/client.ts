@@ -190,7 +190,7 @@ export async function getFacets(input: Scoped & { token: string; state: Notifica
 
 /*
  * Personal preferences (contract notifications-v2, E2 / L21): `GET …/preferences` → the caller's full catalog;
- * `PUT …/preferences` with `{preferences: [{type, channel, enabled}]}` (1–28, atomic, idempotent) → the full catalog.
+ * `PUT …/preferences` with `{preferences: [{type, channel, enabled}]}` (1–40, atomic, idempotent) → the full catalog.
  */
 
 /** PUT body checks in the backend's order and names; each entry is rebuilt from the three contract keys only. */

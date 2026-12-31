@@ -6,6 +6,7 @@ import { givenName } from "@/features/client-portal/model";
 import { loadOverviewAction, undoAdvanceAction } from "./actions";
 import { latestByCandidate } from "./compose";
 import type { Overview, Submission } from "./model";
+import { useNews } from "@/lib/news";
 import { reach } from "@/features/clients/reach";
 
 const REFRESH_MS = 60_000;
@@ -44,6 +45,7 @@ function useSubmissionsState(vacancyId: string) {
     document.addEventListener("visibilitychange", onVisible);
     return () => { live.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [refresh]);
+  useNews(() => void refresh());
   // An answer may move its candidate when its ten minutes end: look then, not up to a minute later.
   const due = overview?.items.filter(item => item.outcome === null && item.effective_at !== null && item.status !== "withdrawn").map(item => new Date(item.effective_at as string).getTime()).sort((a, b) => a - b)[0];
   useEffect(() => {

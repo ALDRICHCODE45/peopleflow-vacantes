@@ -96,6 +96,7 @@ export function titleOf(item: InboxItem): string {
   switch (item.kind) {
     case "question": return `${who} pregunta por ${name}`;
     case "to_move": case "team_approved": return `Te toca mover a ${name}`;
+    case "approval_question": return `${who} pregunta por ${name}`;
     case "approval": return `¿Avanza ${name}?`;
     case "approval_waiting": return `${answerer(item)} contestado por ${name}`;
     case "team_declined": return `${who} dice que ${name} no avanza`;
@@ -135,7 +136,8 @@ export function detailOf(item: InboxItem): string {
     case "to_move": return `Le interesa a ${givenName(item.contact_name ?? "el cliente")}.`;
     case "team_approved": return `${givenName(item.contact_name ?? "El encargado")} dio el visto bueno.`;
     case "team_declined": return teamWhyNot(item.reason_code, item.text) || "No dijo el motivo.";
-    case "approval": return item.text ? `«${item.text}»` : `Tienes hasta ${until(item.due_at) ?? "que cambie de columna"}.`;
+    case "approval_question": return item.text ? `«${item.text}»` : "";
+    case "approval": return item.approval?.asked ? "Preguntaste algo y todavía no te responden." : item.text ? `«${item.text}»` : `Tienes hasta ${until(item.due_at) ?? "que cambie de columna"}.`;
     case "approval_waiting": return item.late ? "Ya se pasó de tiempo. También le aparece al dueño." : `Tiene${item.contact_name ? "" : "n"} hasta ${until(item.due_at) ?? "que cambie de columna"}.`;
     case "declined": return whyNot(item) || "No dijo el motivo.";
     case "undelivered": return `Enviaste a ${whom(item)}. Confirma su correo.`;
@@ -181,7 +183,8 @@ export function rowOf(item: InboxItem): { who: string; subject: string; words: s
   }
   const writer = item.contact_name ?? "El cliente";
   switch (item.kind) {
-    case "approval": return { who: item.contact_name ?? item.candidates[0].full_name, subject: `Te pide el visto bueno de ${name}`, words };
+    case "approval_question": return { who: writer, subject: `Pregunta por ${name}`, words };
+    case "approval": return { who: item.contact_name ?? item.candidates[0].full_name, subject: item.approval?.asked ? `No ha respondido sobre ${name}` : `Te pide el visto bueno de ${name}`, words };
     case "approval_waiting": return { who: item.contact_name ?? "Los dueños", subject: `${item.contact_name ? "No ha" : "No han"} contestado por ${name}`, words };
     case "team_declined": return { who: item.contact_name ?? "El encargado", subject: `Dice que ${name} no avanza`, words };
     case "team_approved": return { who: item.contact_name ?? "El encargado", subject: `Aprobó a ${name}. Te toca a ti`, words };

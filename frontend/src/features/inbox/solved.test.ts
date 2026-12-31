@@ -48,6 +48,7 @@ it("closes a proposal once anything happens to them, and an arrival when they le
 
 it.each([
   ["approval_waiting", { status: "waiting" }, false], ["approval_waiting", { status: "approved" }, true], ["approval_waiting", { status: "waiting", id: "other" }, true], ["approval_waiting", null, true],
+  ["approval_question", { status: "waiting", question: true }, false], ["approval_question", { status: "waiting", question: false }, true], ["approval_question", { status: "waiting", question: true, id: "other" }, true],
   ["team_declined", { status: "rejected" }, false], ["team_declined", null, true], ["team_approved", { status: "approved" }, false], ["team_approved", { status: "waiting", id: "other" }, true],
 ] as const)("%s with %o is over: %s", (kind, asked, solved) => {
   const shown = approvalItem(kind, { at: AT, candidates: [candidate] }), [board, latest] = world(asked ? { approval: { id: shown.approval!.id, ...asked } } : {});

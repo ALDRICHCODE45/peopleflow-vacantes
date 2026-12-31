@@ -129,6 +129,8 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["TeamApprovalAsked", "pipeline", "Pidió el visto bueno del encargado"],
   ["TeamApprovalAnswered", "pipeline", "Contestó si un candidato avanza"],
   ["TeamApprovalUndone", "pipeline", "Deshizo su respuesta sobre un candidato"],
+  ["TeamApprovalTookEffect", "pipeline", "Se aplicó la respuesta del encargado"],
+  ["TeamApprovalQuestionSent", "pipeline", "Envió una pregunta sobre un candidato"],
   ["VacancyTeamCreated", "team", "Creó el equipo de una vacante"],
   ["VacancyTeamModeChanged", "team", "Cambió el modo del equipo de una vacante"],
   ["VacancyTeamMemberAdded", "team", "Agregó a una persona al equipo de una vacante"],

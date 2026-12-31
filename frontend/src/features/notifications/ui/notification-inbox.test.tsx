@@ -107,7 +107,7 @@ it("keeps a row without link as plain text", async () => {
 it("expands a group's sample with links to each candidate", async () => {
   const { user, dialog } = await openInbox();
   await loaded(dialog);
-  const toggle = within(dialog).getByRole("button", { name: "Ver los últimos 2" });
+  const toggle = within(dialog).getByRole("button", { name: "Ver los 2" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");

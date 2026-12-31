@@ -116,10 +116,10 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
       {isInProcess(board, item) && item.substate_id !== null && <Badge variant="secondary" className="max-w-full" title={substateName(board, item.substate_id)}><span className="truncate">{substateName(board, item.substate_id)}</span></Badge>}
       {item.discard && (unsustained ? <div className="flex min-w-0 flex-col items-start gap-1.5"><Badge variant="review" dot>No se sostuvo</Badge><p>se fue el <MovementDate value={credit?.leftAt ?? fallen?.leftAt ?? item.discard.discarded_at} compact /></p></div> : <div className="flex min-w-0 flex-col items-start gap-1.5"><Badge variant="danger" className="h-auto whitespace-normal">{discardReasonLabel(item.discard.reason)}</Badge><p>{discardGroupLabel(item.discard.reason)}</p></div>)}
     </CardContent>
-    {turn && <CardFooter className="justify-between gap-2 px-0"><span className="min-w-0 text-xs text-pretty text-muted-foreground">{turn.detail}</span>
+    {turn && <CardFooter className="justify-between gap-2 px-0"><span title={turn.detail} className="line-clamp-3 min-w-0 text-xs text-pretty break-words text-muted-foreground">{turn.detail}</span>
       {turn.action === "Mover" && targets.length > 0
         ? <CandidateMenu item={item} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} full="card" disabled={disabled} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} />
-        : <Button type="button" className="h-9 shrink-0 pointer-coarse:h-11" disabled={pending} aria-label={`${turn.action} a ${name}`} onClick={() => turn.kind === "send" ? submissions?.compose([item.id]) : onDetail(item.id, turn.kind === "stale" || item.approval ? undefined : "client")}>{turn.action === "Mover" ? "Revisar" : turn.action}</Button>}</CardFooter>}
+        : <Button type="button" className="h-9 shrink-0 pointer-coarse:h-11" disabled={pending} aria-label={`${turn.action} a ${name}`} onClick={() => turn.kind === "send" ? submissions?.compose([item.id]) : onDetail(item.id, turn.kind === "stale" || item.approval || item.team_declined ? undefined : "client")}>{turn.action === "Mover" ? "Revisar" : turn.action}</Button>}</CardFooter>}
     {error && <div className="pf-card-error"><ActionStatus id={`move-status-${item.id}`} tone={error.tone} text={error.text} /></div>}
   </Card>;
 }

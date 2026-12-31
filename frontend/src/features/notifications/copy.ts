@@ -1,3 +1,4 @@
+import { REASONS as REASONS_OF_A_NO } from "@/features/approvals/model";
 import type { NotificationChannel, NotificationGroup, NotificationLink, NotificationScope, NotificationState, NotificationType, PreferenceItem } from "./model";
 
 /**
@@ -9,7 +10,8 @@ import type { NotificationChannel, NotificationGroup, NotificationLink, Notifica
 export type NotificationTone = "primary" | "review" | "danger" | "info" | "success" | "muted";
 export type NotificationIcon =
   | "application" | "due-soon" | "overdue" | "assignment" | "team" | "psychometric-done" | "psychometric-pending"
-  | "status" | "message" | "test" | "client-yes" | "client-no" | "client-question" | "generic";
+  | "status" | "message" | "test" | "client-yes" | "client-no" | "client-question"
+  | "move" | "discard" | "recover" | "approval-yes" | "approval-no" | "approval-ask" | "approval-question" | "approval-late" | "generic";
 export type NotificationUrgency = { label: string; variant: "danger" | "review" };
 /** Application status badge of a candidate row (design 04, T4.3); same words and paint as the applications list. */
 export type NotificationStatusBadge = { label: string; variant: "info" | "review" | "neutral" };
@@ -87,10 +89,13 @@ const lookup = (table: Record<string, string>, value: unknown) => typeof value =
 const known = (name: string | null | undefined) => name?.trim() ? name.trim() : null;
 
 /** «A», «A y B», «A, B y C», or the first two plus «y N más» when the sample does not cover the group. */
-function namesLine(group: NotificationGroup): string | null {
+const SAMPLE = 3;
+/** Who it is about. Where the same person may come more than once, `count` is not how many people there are: they are all in a sample that is not full. */
+function namesLine(group: NotificationGroup, oncePerPerson = true): string | null {
   const names = group.sample.map(s => known(s.name) ?? "Candidato");
   if (names.length === 0) return null;
-  if (group.count <= names.length) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+  if (!oncePerPerson && names.length === SAMPLE && group.count > SAMPLE) return `${names.join(", ")} y más`;
+  if (group.count <= names.length || !oncePerPerson) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
   const shown = names.slice(0, 2);
   return `${shown.join(", ")} y ${group.count - shown.length} más`;
 }
@@ -216,6 +221,35 @@ function body(group: NotificationGroup, now: Date): Body {
     }
     case "client_question":
       return { title: `${contact} te hizo una pregunta`, subtitle: [known(group.sample[0]?.name), known(group.job?.title)].filter(Boolean).join(" · ") || null, icon: "client-question", tone: "primary" };
+    case "candidate_moved": {
+      // Nobody of the company did it: a rule, or the client's answer.
+      const who = known(group.latest.actor?.name) ?? (group.latest.actor ? "Alguien" : "PeopleFlow"), to = known(group.stage_name);
+      if (many) return { title: `${group.count} cambios en ${vacancy}`, subtitle: namesLine(group, false), icon: "move", tone: "info" };
+      if (payload.change === "discarded") return { title: `${who} descartó a ${firstName}`, subtitle: vacancy, icon: "discard", tone: "muted" };
+      if (payload.change === "recovered") return { title: `${who} recuperó a ${firstName}`, subtitle: to ? `Volvió a ${to} en ${vacancy}` : vacancy, icon: "recover", tone: "info" };
+      return { title: `${who} movió a ${firstName}${to ? ` a ${to}` : ""}`, subtitle: vacancy, icon: "move", tone: "info" };
+    }
+    case "team_answered": {
+      const yes = payload.decision === "approved", to = known(group.stage_name), why = payload.reason_code === "other" ? null : REASONS_OF_A_NO.find(one => one.value === payload.reason_code)?.title;
+      const next = payload.outcome === "moved" ? to ? `Pasó a ${to}` : "Cambió de columna" : payload.outcome === "returned" ? to ? `Regresó a ${to}` : "Regresó a otra columna"
+        : payload.outcome === "proposed" ? "Te toca moverlo de columna" : payload.outcome === "stayed" && !yes ? "Te toca decidir qué sigue" : null;
+      return {
+        title: yes ? `${actor} dio el visto bueno a ${firstName}` : `${actor} dice que ${firstName} no avanza`,
+        subtitle: [next ? `${next} en ${vacancy}` : vacancy, !yes && why && `Motivo: ${why.charAt(0).toLowerCase()}${why.slice(1)}`].filter(Boolean).join(". "),
+        icon: yes ? "approval-yes" : "approval-no", tone: yes ? "success" : "muted",
+      };
+    }
+    case "approval_asked": {
+      const who = known(group.latest.actor?.name);
+      // The reply is what is new, also when others are waiting too.
+      if (payload.change === "replied") return { title: `${who ?? "Alguien"} respondió tu pregunta sobre ${firstName}`, subtitle: group.sample.length > 1 ? `También te piden otros vistos buenos en ${vacancy}` : vacancy, icon: "message", tone: "primary" };
+      if (many) return { title: `Te piden el visto bueno en ${vacancy}`, subtitle: namesLine(group, false), icon: "approval-ask", tone: "primary" };
+      return { title: `${who ? `${who} te pide` : "Te piden"} el visto bueno de ${firstName}`, subtitle: vacancy, icon: "approval-ask", tone: "primary" };
+    }
+    case "approval_question":
+      return { title: `${actor} pregunta por ${firstName}`, subtitle: vacancy, icon: "approval-question", tone: "primary" };
+    case "approval_late":
+      return { title: `Se pasó el tiempo del visto bueno de ${firstName}`, subtitle: vacancy, icon: "approval-late", tone: "review" };
     default:
       return generic;
   }
@@ -247,6 +281,9 @@ export function notificationTarget(link: NotificationLink | null): NotificationT
       return { href: `/candidato/postulaciones?postulacion=${encodeURIComponent(link.participation_id)}`, destination: "Postulación" };
     case "assessment":
       return { href: `/candidato/evaluaciones/${link.invitation_id}`, destination: "Evaluación" };
+    case "inbox":
+      if (link.item_id) return { href: `/empresa/bandeja?pendiente=${encodeURIComponent(link.item_id)}`, destination: "Bandeja" };
+      return { href: "/empresa/bandeja", destination: "Bandeja" };
   }
 }
 
@@ -274,7 +311,7 @@ export function inboxSummary({ loading, unread, attention }: { loading: boolean;
 /** «Ver los N» when the sample is the whole group, «Ver los últimos N» when it is only the newest ones. */
 export function sampleToggleLabel({ count, shown }: { count: number; shown: number }, open: boolean): string {
   if (open) return "Ocultar";
-  return count > shown ? `Ver los últimos ${shown}` : `Ver los ${shown}`;
+  return count > shown && shown === SAMPLE ? `Ver los últimos ${shown}` : `Ver los ${shown}`;
 }
 
 /** Type groups of the «Filtrar» popover (design 07); an empty selection means every type («Todos»). */
@@ -284,6 +321,7 @@ export const FILTER_GROUPS = [
   { key: "team", label: "Vacantes y equipo", types: ["vacancy_assigned", "vacancy_reassigned", "vacancy_unassigned", "vacancy_team_added"] },
   { key: "tests", label: "Pruebas", types: ["psychometric_completed", "psychometric_pending"] },
   { key: "clients", label: "Clientes", types: ["client_answered", "client_question"] },
+  { key: "candidates", label: "Candidatos", types: ["candidate_moved", "team_answered", "approval_asked", "approval_question", "approval_late"] },
 ] as const satisfies readonly { key: string; label: string; types: readonly NotificationType[] }[];
 export type FilterGroupKey = (typeof FILTER_GROUPS)[number]["key"];
 export type FilterJob = { id: string; title: string | null };
@@ -354,6 +392,11 @@ const PREFERENCE_COPY: Readonly<Record<NotificationType, PreferenceCopy>> = {
   candidate_test_pending: { title: "Pruebas pendientes", description: "Cuando una empresa te envía una prueba psicométrica." },
   client_answered: { title: "Respuesta del cliente", description: "Cuando responde por los candidatos que le enviaste. Un solo aviso por todo el grupo." },
   client_question: { title: "Pregunta del cliente", description: "Cuando te pregunta algo sobre un candidato." },
+  candidate_moved: { title: "Cambio de un candidato", description: "Cuando alguien del equipo, una regla o el cliente mueve, descarta o recupera a alguien. Se agrupan por vacante." },
+  team_answered: { title: "Visto bueno del encargado", description: "Cuando el encargado dice si un candidato avanza o no. Por correo se agrupan por vacante." },
+  approval_asked: { title: "Te piden el visto bueno", description: "Cuando te envían candidatos para que decidas. Se agrupan por vacante y día." },
+  approval_question: { title: "Pregunta del encargado", description: "Cuando el encargado te pregunta algo sobre un candidato." },
+  approval_late: { title: "Visto bueno pasado de tiempo", description: "Cuando se pasa el tiempo para decidir sobre un candidato." },
 };
 const isKnownType = (type: string): type is NotificationType => Object.hasOwn(PREFERENCE_COPY, type);
 

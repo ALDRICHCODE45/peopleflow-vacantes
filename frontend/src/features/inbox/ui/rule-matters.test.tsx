@@ -110,5 +110,5 @@ it("lists those who arrived with what to do, and is done for everybody at once",
 it("also lets the only one who arrived be called and moved from here", async () => {
   await show(arrivedItem({ stage: here, candidates: [ana] }));
   expect(button("Mover a…")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Habla con Ana" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Escribir un correo a Ana/ })).toBeInTheDocument();
 });

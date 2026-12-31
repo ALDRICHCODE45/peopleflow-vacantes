@@ -81,7 +81,7 @@ describe("PUT preferences (L21)", () => {
     expect(body).toEqual({ preferences: entries });
   });
 
-  it("drops keys outside the contract from each entry and accepts 28 entries", async () => {
+  it("drops keys outside the contract from each entry and accepts all of the largest tree", async () => {
     fetchMock.mockImplementation(async () => Response.json(candidatePreferences()));
     await updateCandidatePreferencesAction([{ ...entry("candidate_test_pending", "email", false), scope: "company" } as PreferenceEntry]);
     expect(requested(0).url.pathname).toBe("/v2/me/notifications/preferences");
@@ -94,7 +94,7 @@ describe("PUT preferences (L21)", () => {
     const cases: [unknown, { field: string; code: string }[]][] = [
       [undefined, [{ field: "preferences", code: "required" }]],
       [[], [{ field: "preferences", code: "empty" }]],
-      [Array.from({ length: 29 }, (_, i) => entry(`type_${i}`, "email", true)), [{ field: "preferences", code: "too_many" }]],
+      [Array.from({ length: 41 }, (_, i) => entry(`type_${i}`, "email", true)), [{ field: "preferences", code: "too_many" }]],
       [[{ channel: "email", enabled: true }], [{ field: "preferences[0].type", code: "required" }]],
       [[entry("Not A Type", "email", true)], [{ field: "preferences[0].type", code: "invalid" }]],
       [[entry("application_received", "sms" as "email", true)], [{ field: "preferences[0].channel", code: "invalid" }]],
