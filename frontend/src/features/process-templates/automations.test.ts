@@ -3,7 +3,7 @@ import { answersIn, asks, backOf, backsOf, beforeHiring, drop, dropApproval, set
 import type { ColumnKey, Definition } from "./definition";
 import { columnOf, fits, give, moveColumn, problemsOf, takeAway, tidy } from "./edit";
 import { whatText } from "./list/texts";
-import { approval, direct } from "./testing";
+import { approval, direct, withColumnInterview } from "./testing";
 import { walk } from "./walk";
 
 const of = (definition: Definition, key: ColumnKey) => columnOf(definition, key)!;
@@ -18,6 +18,7 @@ describe("when somebody leaves a column alone", () => {
     expect(whens(direct, "new")).toEqual([]);
     expect(whens({ ...direct, questions: evaluated }, "new")).toEqual(["answers_wanted"]);
     expect([whens(approval, "own_2"), whens(approval, "own_3")]).toEqual([["client_approved"], ["interview_done"]]);
+    expect(whens(withColumnInterview, "screening")).toEqual(["interview_done"]);
   });
 
   it("never hires anybody", () => {

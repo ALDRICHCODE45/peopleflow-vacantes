@@ -51,7 +51,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
   const [draft, setDraft] = useState<Draft>(() => start ? { ...original, ...start, freeHour: !HOURS.includes(start.minute) } : original);
   /** What the vacancy says never replaces what somebody has already chosen here. */
   const touched = useRef(new Set<string>());
-  const [settingsFailed, setSettingsFailed] = useState(false);
+  const [settingsFailed, setSettingsFailed] = useState(false), [withWhom, setWho] = useState(subject.with ?? null);
   const [contacts, setContacts] = useState<Contact[] | null>(subject.client ? null : []), [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [written, setWritten] = useState<Other | null>(null), [wrongOther, setWrongOther] = useState<string | null>(null);
@@ -64,6 +64,8 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
     if ("minutes" in next || "freeLength" in next) touched.current.add("minutes");
     if ("mode" in next) touched.current.add("mode");
     if ("message" in next) touched.current.add("message");
+    if ("me" in next) touched.current.add("me");
+    if ("contacts" in next) touched.current.add("contacts");
     setDraft(old => ({ ...old, ...next })); setProblem(null); setError(null);
   };
 
@@ -75,9 +77,12 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
     void reach(loadVacancySettingsAction(subject.vacancy.id)).then(result => {
       if (!here) return;
       if (!result.ok) return setSettingsFailed(true);
-      const s = result.data.settings.interview;
+      // The column where they are goes first; where it says nothing, what the vacancy says of all of them.
+      const own = subject.stage ? result.data.settings.columns[subject.stage]?.interview : undefined, s = own ?? result.data.settings.interview;
+      if (own) setWho(own.with);
       setDraft(old => {
         const next = { ...old };
+        if (own && !touched.current.has("me")) next.me = own.with !== "client";
         if (!touched.current.has("minutes")) { next.minutes = s.minutes; next.freeLength = !LENGTHS.includes(s.minutes); }
         if (!touched.current.has("mode")) next.mode = s.mode;
         if (!touched.current.has("message")) next.message = s.message ?? "";
@@ -88,7 +93,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
       if (!touched.current.has("message")) original.message = s.message ?? "";
     });
     return () => { here = false; };
-  }, [changing, subject.like, subject.vacancy.id, original, settingsAttempt]);
+  }, [changing, subject.like, subject.vacancy.id, subject.stage, original, settingsAttempt]);
   useEffect(() => {
     if (!clientId) return;
     let here = true;
@@ -98,11 +103,16 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
       if (!result.ok) return setFailed(true);
       const active = result.data.filter(contact => !contact.disabled_at);
       setContacts(active);
-      // With one person there, it is them; with several, nobody is invited by mistake.
-      if (!changing && !subject.like && active.length === 1) { setDraft(old => old.contacts.length ? old : { ...old, contacts: [active[0].id] }); original.contacts = [active[0].id]; }
     });
     return () => { here = false; };
-  }, [clientId, changing, subject.like, original, attempt]);
+  }, [clientId, attempt]);
+  // With one person there, it is them; with several, nobody is invited by mistake. When the recruiter does it, nobody of the client.
+  const only = contacts?.length === 1 ? contacts[0].id : null;
+  useEffect(() => {
+    if (changing || subject.like || touched.current.has("contacts")) return;
+    const invited = only && withWhom !== "recruiter" ? [only] : [];
+    setDraft(old => ({ ...old, contacts: invited })); original.contacts = invited;
+  }, [only, withWhom, changing, subject.like, original]);
 
   const people = [...(contacts ?? []), ...((changing ?? subject.like)?.guests.flatMap(guest => guest.contact_id && !contacts?.some(contact => contact.id === guest.contact_id) ? [{ id: guest.contact_id, full_name: guest.name } as Contact] : []) ?? [])];
   // Whoever is written counts as invited, whether or not «Agregar» was pressed: saving never throws away what is on screen.

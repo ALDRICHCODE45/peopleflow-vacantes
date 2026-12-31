@@ -3,7 +3,7 @@ import { MemberFace } from "@/features/avatars/ui/member-face";
 import { accentAvatar } from "@/lib/accent";
 import type { RefObject } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowRight, CircleX, Clock3, GripVertical, History, MailWarning, MessageSquare, type LucideIcon, Send } from "lucide-react";
+import { CalendarPlus, ArrowRight, CircleX, Clock3, GripVertical, History, MailWarning, MessageSquare, type LucideIcon, Send } from "lucide-react";
 import { cn } from "cn";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -32,7 +32,7 @@ import { candidateHint, Hint, initials } from "./pipeline-presentation";
 import { isInProcess, substateName } from "./substates";
 import { daysSince, stayText, turnOf, type Turn } from "./turn";
 
-const ICONS: Readonly<Record<Turn["kind"], LucideIcon>> = { answer: MessageSquare, move: ArrowRight, undelivered: MailWarning, declined: CircleX, late: Clock3, send: Send, stale: Clock3 };
+const ICONS: Readonly<Record<Turn["kind"], LucideIcon>> = { answer: MessageSquare, move: ArrowRight, undelivered: MailWarning, declined: CircleX, late: Clock3, send: Send, stale: Clock3, schedule: CalendarPlus };
 
 /**
  * One candidate on the board (`design/board-card/02-te-toca-a-ti.html`). What needs the recruiter is big, says why and
@@ -50,7 +50,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
   const submission = submissions?.latest.get(item.id);
   const asked = turnOf(item, board, submission), interviews = useVacancyInterviews();
   // Somebody with an interview pending is not waiting for nobody.
-  const turn = asked?.kind === "stale" && interviews?.nextOf(item.id) || asked?.kind === "send" && !submissions?.enabled ? null : asked;
+  const turn = (asked?.kind === "stale" || asked?.kind === "schedule") && interviews?.nextOf(item.id) || asked?.kind === "schedule" && !interviews || asked?.kind === "send" && !submissions?.enabled ? null : asked;
   const error = notice && notice.tone !== "success" ? notice : undefined;
   const statusId = error ? `move-status-${item.id}` : undefined;
   // Replacement entry points: a hire in Placement can be marked «No se sostuvo» (even on a finished board);
@@ -121,7 +121,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
     {turn && <CardFooter className="justify-between gap-2 px-0"><span title={turn.detail} className="line-clamp-3 min-w-0 text-xs text-pretty break-words text-muted-foreground">{turn.detail}</span>
       {turn.action === "Mover" && targets.length > 0
         ? <CandidateMenu item={item} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} full="card" disabled={disabled} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} />
-        : <Button type="button" className="h-9 shrink-0 pointer-coarse:h-11" disabled={pending} aria-label={`${turn.action} a ${name}`} onClick={() => turn.kind === "send" ? submissions?.compose([item.id]) : onDetail(item.id, turn.kind === "stale" || item.approval || item.team_declined ? undefined : "client")}>{turn.action === "Mover" ? "Revisar" : turn.action}</Button>}</CardFooter>}
+        : <Button type="button" className="h-9 shrink-0 pointer-coarse:h-11" disabled={pending} aria-label={`${turn.action} a ${name}`} onClick={() => turn.kind === "send" ? submissions?.compose([item.id]) : turn.kind === "schedule" ? void interviews?.schedule(item) : onDetail(item.id, turn.kind === "stale" || item.approval || item.team_declined ? undefined : "client")}>{turn.action === "Mover" ? "Revisar" : turn.action}</Button>}</CardFooter>}
     {error && <div className="pf-card-error"><ActionStatus id={`move-status-${item.id}`} tone={error.tone} text={error.text} /></div>}
   </Card>;
 }

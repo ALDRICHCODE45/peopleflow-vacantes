@@ -57,8 +57,9 @@ describe("the path", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByText(/Toca la columna/)).toBeNull();
     await user.click(button("Entrevista"));
-    await user.click(button("Agregar una columna antes de Placement"));
-    expect(path().at(-2)).toBe("Entrevista");
+    expect(screen.getByRole("status")).toHaveTextContent("Toca la columna donde va «Entrevista»");
+    await user.click(button("En proceso"));
+    expect(within(panel()).getByRole("heading", { level: 2 })).toHaveTextContent("Entrevista en «En proceso»");
   });
 
   it("has three columns of its own at most", async () => {
@@ -227,7 +228,7 @@ describe("what happens alone", () => {
     const onSave = show({ definition: direct }), user = userEvent.setup();
     const put = async (place: string) => { await user.click(button("Avanza solo")); await user.click(button(place)); };
     await put("Que avance solo de Screening a Screening OK");
-    expect(tipped().title).toBe("En «Screening» todavía no hay qué esperar. Agrégale una checklist o una prueba");
+    expect(tipped().title).toBe("En «Screening» todavía no hay qué esperar. Agrégale una entrevista, una checklist o una prueba");
     await put("Que avance solo de En proceso a Placement");
     expect(tipped().title).toBe("Contratar siempre lo confirmas tú: nadie llega solo hasta aquí");
     await put("Que avance solo de Nuevos a Screening");
@@ -283,7 +284,7 @@ describe("what happens alone", () => {
     const user = userEvent.setup();
     await user.click(button("Screening"));
     expect(within(panel()).queryByRole("switch", { name: "Avanza solo" })).toBeNull();
-    expect(within(panel()).getByText("Para que avance solo, agrégale la checklist o la prueba.")).toBeInTheDocument();
+    expect(within(panel()).getByText("Para que avance solo, agrégale la entrevista, la checklist o la prueba.")).toBeInTheDocument();
     await user.click(within(panel()).getByRole("switch", { name: "Mandar la prueba psicométrica" }));
     await user.click(within(panel()).getByRole("switch", { name: "Avanza solo" }));
     await user.click(within(panel()).getByRole("button", { name: /^Termina la prueba/ }));

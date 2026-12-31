@@ -6,8 +6,9 @@ import { starts } from "./state";
 import { capital, clock, dayOf, instant, minuteOf, nearDay, longDay, daysBetween } from "./time";
 
 /** Who the interview is for, and what is known before asking anything. */
-export interface Subject { participation: string; name: string; vacancy: { id: string; title: string }; client: { id: string; name: string; kind: string } | null; days: string[]; changing: Interview | null; /** The one that did not happen: the new one starts as it was. */ like?: Interview }
-export const ofWaiting = (waiting: Waiting): Subject => ({ participation: waiting.candidate.participation_id, name: waiting.candidate.full_name, vacancy: waiting.vacancy, client: waiting.client, days: waiting.client_days, changing: null });
+export interface Subject { participation: string; name: string; vacancy: { id: string; title: string }; client: { id: string; name: string; kind: string } | null; days: string[]; changing: Interview | null; /** The one that did not happen: the new one starts as it was. */ like?: Interview; /** Where they are: its column may say how long, how and with whom (column-questions-v1 §3). */ stage?: string | null; with?: With | null }
+export type With = "recruiter" | "client" | "both";
+export const ofWaiting = (waiting: Waiting): Subject => ({ participation: waiting.candidate.participation_id, name: waiting.candidate.full_name, vacancy: waiting.vacancy, client: waiting.client, days: waiting.client_days, changing: null, stage: waiting.stage?.id ?? null, with: waiting.with ?? null });
 export const ofPerson = (person: Person): Subject => ({ participation: person.candidate.participation_id, name: person.candidate.full_name, vacancy: person.vacancy, client: person.client, days: [], changing: null });
 export const ofInterview = (interview: Interview): Subject => ({ participation: interview.candidate.participation_id, name: interview.candidate.full_name, vacancy: interview.vacancy, client: interview.client, days: declinedDays(interview), changing: interview });
 /** Another date for one that did not happen: a new interview, with the same people and place. */
@@ -24,7 +25,7 @@ export interface Draft {
 }
 
 export const HOURS = Array.from({ length: 18 }, (_, index) => 9 * 60 + index * 30);
-export const LENGTHS = [30, 45, 60, 90, 120];
+export const LENGTHS = [20, 30, 45, 60, 90, 120];
 
 export function draftOf(subject: Subject, now: Date, settings?: InterviewSettings): Draft {
   const { changing } = subject, today = dayOf(now), places: Draft["places"] = { video: "", in_person: "", phone: "" };
@@ -33,7 +34,8 @@ export function draftOf(subject: Subject, now: Date, settings?: InterviewSetting
     const minutes = settings?.minutes ?? 45;
     const mode: Mode = settings?.mode ?? "video";
     const message = settings?.message ?? "";
-    return { day: subject.days.find(day => day >= today) ?? workingDays(today, 1)[0], minute: null, minutes, freeHour: false, freeLength: !LENGTHS.includes(minutes), mode, places, message, contacts: [], me: false, others: [] };
+    const me = subject.with === "recruiter" || subject.with === "both";
+    return { day: subject.days.find(day => day >= today) ?? workingDays(today, 1)[0], minute: null, minutes, freeHour: false, freeLength: !LENGTHS.includes(minutes), mode, places, message, contacts: [], me, others: [] };
   }
   const mode: Mode = before.mode === "in_person" || before.mode === "phone" ? before.mode : "video", at = starts(before), minute = minuteOf(at), gone = at <= now;
   places[mode] = before.place ?? "";

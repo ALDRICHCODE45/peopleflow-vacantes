@@ -8,7 +8,7 @@ import type { Step } from "../walk";
 import css from "./map.module.css";
 import { FULL, TOOLS } from "./words";
 
-export const TOOL_ICONS: Record<Tool, LucideIcon> = { column: Columns3, client_approval: PURPOSE_ICONS.client_approval, client_interview: PURPOSE_ICONS.client_interview, checklist: PIECE_ICONS.checklist, psychometric: PIECE_ICONS.psychometric, max_days: Clock, substates: PIECE_ICONS.substates, delivered: PIECE_ICONS.delivered, advance: PIECE_ICONS.advance, notice: PIECE_ICONS.notice };
+export const TOOL_ICONS: Record<Tool, LucideIcon> = { column: Columns3, client_approval: PURPOSE_ICONS.client_approval, client_interview: PURPOSE_ICONS.client_interview, interview: PIECE_ICONS.interview, checklist: PIECE_ICONS.checklist, psychometric: PIECE_ICONS.psychometric, max_days: Clock, substates: PIECE_ICONS.substates, delivered: PIECE_ICONS.delivered, advance: PIECE_ICONS.advance, notice: PIECE_ICONS.notice };
 const HOLD = "absolute inset-x-3 bottom-4 z-6 mx-auto w-fit max-w-full rounded-[22px] bg-card";
 /** On a phone it is the foot of the page, where the thumb is. */
 const FOOT = "sticky bottom-0 z-6 flex w-full gap-2.5 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]";

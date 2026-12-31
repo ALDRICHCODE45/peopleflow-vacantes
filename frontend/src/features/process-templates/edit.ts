@@ -1,6 +1,6 @@
 import { normalizeStageName, stageNameKey } from "@/features/jobs/drafts/pipeline/editor-model";
 import { asks, ruleOf, setNotice, setRule, whensOf } from "./automations";
-import { OWN_KEYS, type Column, type ColumnKey, type Definition, type Purpose } from "./definition";
+import { hasInterview, OWN_KEYS, type Column, type ColumnInterview, type ColumnKey, type Definition, type Purpose } from "./definition";
 
 /** The rules for changing a template on the screen. Every function answers another definition; the API repeats them all. */
 export { MAX_NAME, problemsOf, tidy, type Problem } from "./problems";
@@ -13,8 +13,12 @@ export const PURPOSE_NAMES: Record<Purpose, string> = { internal_validation: "Va
 const GIVEN_NAMES: Record<Purpose, string> = { ...PURPOSE_NAMES, client_approval: "Visto bueno", client_interview: "Entrevista", other: "Columna nueva" };
 const GIVEN = new RegExp(`^(${[...new Set([...Object.values(GIVEN_NAMES), ...Object.values(PURPOSE_NAMES)])].join("|")})( \\d)?$`);
 
+export { hasInterview } from "./definition";
+const USUAL_INTERVIEW: ColumnInterview = { with: "recruiter", minutes: 20, mode: "phone", message: null };
+
 export const isOwn = (column: Column) => column.purpose !== null;
-export const withClient = (column: Column) => column.purpose === "client_approval" || column.purpose === "client_interview";
+/** What happens there is with the client: they answer, or they interview. */
+export const withClient = (column: Column) => column.purpose === "client_approval" || (column.interview ? column.interview.with !== "recruiter" : column.purpose === "client_interview");
 const isEdge = (key: ColumnKey) => key === "new" || key === "placement";
 export const indexOf = (definition: Definition, key: ColumnKey) => definition.columns.findIndex(column => column.key === key);
 export const columnOf = (definition: Definition, key: ColumnKey) => definition.columns.find(column => column.key === key);
@@ -80,7 +84,7 @@ export function setPurpose(definition: Definition, key: ColumnKey, purpose: Purp
 /** What hangs from a column. */
 export type Piece = "approval" | "questions" | "psychometric" | "interview" | "notice" | "checklist" | "max_days" | "substates" | "delivered";
 /** What is dragged to the path: a new column between two, or something for one of them. */
-export type Tool = "column" | "client_approval" | "client_interview" | "checklist" | "psychometric" | "max_days" | "substates" | "delivered" | "advance" | "notice";
+export type Tool = "column" | "client_approval" | "client_interview" | "interview" | "checklist" | "psychometric" | "max_days" | "substates" | "delivered" | "advance" | "notice";
 export const goesBetween = (tool: Tool): tool is "column" | "client_approval" | "client_interview" => tool === "column" || tool === "client_approval" || tool === "client_interview";
 /** It goes to the line that leaves a column. */
 export const goesOnLine = (tool: Tool) => goesBetween(tool) || tool === "advance";
@@ -94,6 +98,7 @@ export function fits(definition: Definition, tool: Tool, column: Column): boolea
     case "delivered": return column.key !== "new" && definition.delivered_in !== column.key;
     case "notice": return column.key !== "new" && !column.notice;
     case "advance": return whensOf(definition, column).length > 0;
+    case "interview": return column.key !== "placement" && hasInterview(column, definition) === null;
     default: return false;
   }
 }
@@ -106,17 +111,33 @@ export function give(definition: Definition, tool: Tool, key: ColumnKey): Defini
   if (tool === "notice") return setNotice(definition, key);
   if (tool === "advance") return ruleOf(definition, column) ? definition : setRule(definition, key);
   if (tool === "max_days") return change(definition, key, { max_days: DEFAULT_MAX_DAYS });
+  if (tool === "interview") return change(definition, key, { interview: USUAL_INTERVIEW });
   return tool === "checklist" || tool === "psychometric" ? change(definition, key, { [tool]: true }) : definition;
 }
 export const takeAway = (definition: Definition, piece: "checklist" | "psychometric" | "max_days", key: ColumnKey) =>
   change(definition, key, piece === "max_days" ? { max_days: null } : { [piece]: false });
 export const setMaxDays = (definition: Definition, key: ColumnKey, days: number) => change(definition, key, { max_days: days });
+export const setInterview = (definition: Definition, key: ColumnKey, next: Partial<ColumnInterview> = {}): Definition => {
+  const column = columnOf(definition, key);
+  if (!column) return definition;
+  const current = hasInterview(column, definition) ?? USUAL_INTERVIEW;
+  return change(definition, key, { interview: { ...current, ...next } });
+};
+/** Without it, a column that was only for that is one more of their own. */
+export function dropInterview(definition: Definition, key: ColumnKey): Definition {
+  const column = columnOf(definition, key);
+  if (!column) return definition;
+  const rest = { ...column };
+  delete rest.interview;
+  if (rest.purpose === "client_interview") rest.purpose = "other";
+  return { ...definition, columns: definition.columns.with(indexOf(definition, key), rest) };
+}
 
 /** Above the path, what PeopleFlow does; below it, what the recruiter looks after. */
 export function hanging(definition: Definition, column: Column): { above: Piece[]; below: Piece[] } {
   const only = (pieces: (Piece | false)[]) => pieces.filter((piece): piece is Piece => piece !== false);
   return {
-    above: only([column.key === "new" && definition.questions.length > 0 && "questions", column.psychometric && "psychometric", asks(column) && "approval", column.purpose === "client_interview" && "interview", column.notice !== undefined && column.key !== "new" && "notice"]),
+    above: only([column.key === "new" && definition.questions.length > 0 && "questions", column.psychometric && "psychometric", asks(column) && "approval", hasInterview(column, definition) !== null && "interview", column.notice !== undefined && column.key !== "new" && "notice"]),
     below: only([column.checklist && "checklist", column.max_days !== null && "max_days", column.key === "in_process" && definition.substates.length > 0 && "substates", definition.delivered_in === column.key && "delivered"]),
   };
 }
@@ -124,7 +145,7 @@ export function hanging(definition: Definition, column: Column): { above: Piece[
 /** What a send and an interview start with matters in every vacancy, also when no column is about them. */
 export const loose = (definition: Definition) => ({
   client: !definition.columns.some(column => column.purpose === "client_approval"),
-  interview: !definition.columns.some(column => column.purpose === "client_interview"),
+  interview: !definition.columns.some(column => hasInterview(column, definition) !== null),
 });
 
 /** Two definitions that say the same, whatever the order of their keys. */

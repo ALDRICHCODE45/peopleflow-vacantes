@@ -5,7 +5,8 @@ import { givenName, listNames } from "@/features/client-portal/model";
 import { reach } from "@/features/clients/reach";
 import type { Participation } from "@/features/pipeline-movement/model";
 import { cancelAction, findPeopleAction, loadCalendarAction, loadOfVacancyAction, takeBackAction } from "../actions";
-import { ofInterview, ofPerson, ofRepeat, ofWaiting, type Subject } from "../form";
+import { tellNews } from "@/lib/news";
+import { ofInterview, ofPerson, ofRepeat, ofWaiting, type Subject, type With } from "../form";
 import type { Interview } from "../model";
 import { isOver, starts } from "../state";
 import { addDays, clock, dayOf, instant, minuteOf, nearDay } from "../time";
@@ -13,6 +14,7 @@ import { InterviewSheet } from "../ui/interview-sheet";
 import { ScheduleForm } from "../ui/schedule-form";
 import { useNow } from "../use-calendar";
 
+const withOf = (word: string): With | null => word === "recruiter" || word === "client" || word === "both" ? word : null;
 const REFRESH_MS = 60_000;
 /** What the API reads at once is 45 days: enough to warn about what overlaps. */
 const DAYS = 42;
@@ -65,16 +67,17 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
     setOpen(null);
     setForm({ subject: subjectOf(waiting && ofWaiting(waiting), person && ofPerson(person)), interviews: calendar.data.items, me: calendar.data.me });
   }
-  const schedule = (item: Participation) => prepare(item.id, (waiting, person) => waiting ?? person ?? { participation: item.id, name: item.candidate.full_name, vacancy: { id: vacancyId, title: "Esta vacante" }, client: null, days: [], changing: null }, item.candidate.full_name);
+  const schedule = (item: Participation) => prepare(item.id, (waiting, person) => ({ ...waiting ?? person ?? { participation: item.id, name: item.candidate.full_name, vacancy: { id: vacancyId, title: "Esta vacante" }, client: null, days: [], changing: null }, stage: item.stage_id, with: item.interview_due ? withOf(item.interview_due.with) : waiting?.with }), item.candidate.full_name);
   const edit = (interview: Interview, subject = ofInterview(interview)) => prepare(interview.candidate.participation_id, () => subject);
 
   function landed(next: Interview, told: boolean) {
     const changing = form?.subject.changing, person = next.candidate.full_name, who = givenName(person), when = `${nearDay(dayOf(starts(next)))} a las ${clock(minuteOf(starts(next)))}`;
-    setForm(null); put(next);
+    // The board says who lacks an interview: it reads again.
+    setForm(null); put(next); tellNews();
     if (changing) return next.sequence !== changing.sequence ? say("Entrevista cambiada", `${who}, ${when}.`, person) : say("Cambios guardados", `La entrevista de ${who} sigue a la misma hora.`, person);
     say("Entrevista agendada", `${who}, ${when}.${told ? " Los correos salen en 1 minuto." : ""}`, person, () => reach(takeBackAction(next.vacancy.id, next.id)).then(result => {
       if (!result.ok) return refuse("Ya no se puede deshacer", "La invitación ya salió. Si no va, cancélala y les avisamos.", person);
-      setItems(old => (old ?? []).filter(item => item.id !== next.id)); void read(); say("Deshecho", "Nadie recibió nada.", person);
+      setItems(old => (old ?? []).filter(item => item.id !== next.id)); void read(); tellNews(); say("Deshecho", "Nadie recibió nada.", person);
     }));
   }
 

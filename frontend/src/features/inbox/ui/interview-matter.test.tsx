@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { boardFixture } from "@/features/pipeline-movement/board-fixture";
+import type { Participation } from "@/features/pipeline-movement/model";
 import type { Interview } from "@/features/interviews/model";
 import { guest, interview } from "@/features/interviews/testing";
 import type { InboxItem } from "../model";
@@ -24,8 +26,8 @@ const base = (over: Partial<Interview> = {}) => interview(1, { ...over });
 const read = (...items: Interview[]) => calendar.mockResolvedValue({ ok: true, data: { items, to_schedule: [], now: "2027-01-07T18:00:00Z", me: guest("member", "x").user_id } });
 const itemOf = (kind: InboxItem["kind"], from: Interview): InboxItem => interviewItem(kind, { id: from.id, starts_at: from.starts_at, mode: from.mode, place: from.place, guests: from.guests.map(entry => invited(entry.name, entry.kind, entry.response, { note: entry.note })) });
 
-function Host({ item, solved }: { item: InboxItem; solved: boolean }) {
-  return <InterviewMatter item={item} meeting={item.interview!} person={undefined} head={null} bar={document.getElementById("bar")} solved={solved} decide={<button>Mover a…</button>} onSettled={settled} onReopened={reopened} />;
+function Host({ item, solved, person }: { item: InboxItem; solved: boolean; person?: Participation }) {
+  return <InterviewMatter item={item} meeting={item.interview!} person={person} head={null} bar={document.getElementById("bar")} solved={solved} decide={<button>Mover a…</button>} onSettled={settled} onReopened={reopened} />;
 }
 async function show(kind: InboxItem["kind"], from: Interview) {
   read(from);
@@ -165,6 +167,20 @@ it("says that the vacancy closed, and not that somebody left, when that is why",
   await act(async () => {});
   expect(screen.getByText(/El proceso de esta vacante finalizó\. Al cancelar la entrevista avisamos/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cancelar la entrevista" })).toBeEnabled();
+});
+
+it("says that they are already out once the rule moved them", async () => {
+  const from = base(), item = itemOf("interview_how", from), rule = { stage_id: item.stage!.id, stage_name: "Screening", kind: "advance", when: "interview_done", mode: "auto", enabled: true, applies: true, next_name: "En proceso" };
+  rules.mockResolvedValue({ ok: true, data: { automations: [rule] } });
+  record.mockResolvedValue({ ok: true, data: { ...from, outcome: "took_place" } });
+  read(from);
+  const at = (stage: string) => <Host item={item} solved={false} person={{ ...boardFixture().participations[0], stage_id: stage }} />;
+  const view = render(at(rule.stage_id), { container: document.body.appendChild(document.createElement("div")) });
+  await act(async () => {});
+  await press(/^Se hizo/);
+  expect(screen.getByText(/^En unos segundos pasa en automático/)).toBeInTheDocument();
+  view.rerender(at("another"));
+  expect(screen.getByText("Ya salió de «Screening». Queda en su historial, y ahí lo puedes deshacer.")).toBeInTheDocument();
 });
 
 it("says what a rule of the vacancy does next, instead of asking to be reminded", async () => {

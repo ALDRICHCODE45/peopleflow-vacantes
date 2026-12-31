@@ -4,8 +4,8 @@ import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-d
 import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
 import { asks, drop } from "../automations";
-import type { Definition } from "../definition";
-import { isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setMaxDays, takeAway } from "../edit";
+import { hasInterview, INTERVIEW_WITH, type ColumnInterview, type Definition, type InterviewWith } from "../definition";
+import { dropInterview, isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setInterview, setMaxDays, takeAway } from "../edit";
 import { PIECE_ICONS } from "../icons";
 import { USUAL_PORTAL } from "../model";
 import { clientSees, days, duration, many, MODE_NAMES, portalWords } from "../walk";
@@ -72,6 +72,7 @@ export function PieceFoot(props: ColumnPanelProps) {
     if (piece === "advance" && (column.purpose === "client_approval" || !column.advance)) return null;
     return <Foot><TakeAway onClick={() => { onChange(drop(definition, piece, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot>;
   }
+  if (piece === "interview" && hasInterview(column, definition)) return <Foot><TakeAway onClick={() => { onChange(dropInterview(definition, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot>;
   if (piece !== "checklist" && piece !== "psychometric" && piece !== "max_days") return null;
   const has = piece === "max_days" ? column.max_days !== null : column[piece];
   return has ? <Foot><TakeAway onClick={() => { onChange(takeAway(definition, piece, column.key)); onClose(); }}>Quitar de esta columna</TakeAway></Foot> : null;
@@ -118,22 +119,39 @@ export function ClientBody(props: ColumnPanelProps) {
   </Body>;
 }
 
-const LENGTHS = [30, 45, 60], MODES = ["video", "in_person", "phone"] as const;
-export function InterviewBody({ definition, readOnly, onChange }: ColumnPanelProps) {
-  const { interview } = definition, set = (next: Partial<Definition["interview"]>) => onChange({ ...definition, interview: { ...interview, ...next } });
-  const [free, setFree] = useState(!LENGTHS.includes(interview.minutes));
+const LENGTHS = [20, 30, 45, 60], MODES = ["video", "in_person", "phone"] as const;
+const WITH_NAMES: Record<InterviewWith, string> = { recruiter: "El reclutador", client: "Tu cliente", both: "Los dos" };
+
+/** Common interview fields: duration, mode, message. Used by both the loose and the column interview. */
+function InterviewFields({ value, free, setFree, readOnly, onChange }: { value: { minutes: number; mode: string; message: string | null }; free: boolean; setFree: (on: boolean) => void; readOnly: boolean; onChange: (next: Partial<{ minutes: number; mode: "video" | "in_person" | "phone"; message: string | null }>) => void }) {
   const invites = <Note>PeopleFlow manda la invitación, y recuerda un día y media hora antes.</Note>;
-  if (readOnly) return <Body><Fact label="Cuánto duran">{duration(interview.minutes)}</Fact><Fact label="Cómo">{MODE_NAMES[interview.mode]}</Fact>{interview.message && <Fact label="Lo que se le dice al candidato">{interview.message}</Fact>}{invites}</Body>;
-  return <Body>
-    <Group title="Cuánto duran">
+  if (readOnly) return <><Fact label="Cuánto dura">{duration(value.minutes)}</Fact><Fact label="Cómo">{MODE_NAMES[value.mode as keyof typeof MODE_NAMES] ?? value.mode}</Fact>{value.message && <Fact label="Lo que se le dice al candidato">{value.message}</Fact>}{invites}</>;
+  return <>
+    <Group title="Cuánto dura">
       <div className="flex flex-wrap gap-2">
-        {LENGTHS.map(minutes => <Chip key={minutes} on={!free && interview.minutes === minutes} onClick={() => { setFree(false); set({ minutes }); }}>{minutes === 60 ? "1 hora" : `${minutes} min`}</Chip>)}
+        {LENGTHS.map(minutes => <Chip key={minutes} on={!free && value.minutes === minutes} onClick={() => { setFree(false); onChange({ minutes }); }}>{minutes === 60 ? "1 hora" : `${minutes} min`}</Chip>)}
         <Chip on={free} onClick={() => setFree(true)}>Otra duración</Chip>
       </div>
-      {free && <Stepper label="Duración" value={interview.minutes} min={5} max={720} unit={["minuto", "minutos"]} onChange={minutes => set({ minutes })} />}
+      {free && <Stepper label="Duración" value={value.minutes} min={5} max={720} unit={["minuto", "minutos"]} onChange={minutes => onChange({ minutes })} />}
     </Group>
-    <Group title="Cómo"><div className="flex flex-wrap gap-2">{MODES.map(mode => <Chip key={mode} on={interview.mode === mode} onClick={() => set({ mode })}>{MODE_NAMES[mode]}</Chip>)}</div></Group>
-    <Message label="Algo que deba saber el candidato" rows={3} value={interview.message} max={MAX_INTERVIEW_MESSAGE} placeholder="Conéctate 5 minutos antes y ten tu CV a la mano." onChange={message => set({ message })} />
+    <Group title="Cómo"><div className="flex flex-wrap gap-2">{MODES.map(mode => <Chip key={mode} on={value.mode === mode} onClick={() => onChange({ mode })}>{MODE_NAMES[mode]}</Chip>)}</div></Group>
+    <Message label="Algo que deba saber el candidato" rows={3} value={value.message} max={MAX_INTERVIEW_MESSAGE} placeholder="Conéctate 5 minutos antes y ten tu CV a la mano." onChange={message => onChange({ message })} />
     {invites}
-  </Body>;
+  </>;
+}
+
+export function InterviewBody({ definition, column, readOnly, onChange }: ColumnPanelProps) {
+  const ci = hasInterview(column, definition);
+  const [free, setFree] = useState(!LENGTHS.includes(ci?.minutes ?? definition.interview.minutes));
+  // Changing one of before writes it in its column; the others keep what the template says of all of them.
+  if (ci) {
+    const set = (next: Partial<ColumnInterview>) => onChange(setInterview(definition, column.key, next));
+    if (readOnly) return <Body><Fact label="Quién entrevista">{WITH_NAMES[ci.with]}</Fact><InterviewFields value={ci} free={free} setFree={setFree} readOnly onChange={() => {}} /></Body>;
+    return <Body>
+      <Group title="Quién entrevista"><div className="flex flex-wrap gap-2">{INTERVIEW_WITH.map(w => <Chip key={w} on={ci.with === w} onClick={() => set({ with: w })}>{WITH_NAMES[w]}</Chip>)}</div></Group>
+      <InterviewFields value={ci} free={free} setFree={setFree} readOnly={false} onChange={set} />
+    </Body>;
+  }
+  const { interview } = definition, set = (next: Partial<Definition["interview"]>) => onChange({ ...definition, interview: { ...interview, ...next } });
+  return <Body><InterviewFields value={interview} free={free} setFree={setFree} readOnly={readOnly} onChange={set} /></Body>;
 }

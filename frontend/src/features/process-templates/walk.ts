@@ -1,5 +1,5 @@
 import { asks, backOf, beforeHiring, ruleOf, WHENS } from "./automations";
-import type { Column, Definition } from "./definition";
+import { hasInterview, type Column, type ColumnKey, type Definition } from "./definition";
 import type { Portal } from "./model";
 
 /** «Ver el recorrido»: what happens to somebody from beginning to end, told with what the template says today. */
@@ -45,15 +45,29 @@ export function walk(definition: Definition): Step[] {
   });
 }
 
+const WITH_WHOM = { recruiter: "contigo", client: "con tu cliente", both: "contigo y con tu cliente" };
+/** The interview of a column goes before whatever else happens there: with it, somebody decides. */
 function stepsOf(definition: Definition, column: Column, index: number, at: { column: number }, rest: string): Step[] {
-  const { client, interview, questions, substates, columns } = definition, back = backOf(definition, column);
+  const own = hasInterview(column, definition);
+  if (!own) return usual(definition, column, index, at, rest);
+  const detail = `${MODE_NAMES[own.mode]}, ${duration(own.minutes)}. PeopleFlow invita a todos y les recuerda`;
+  const alone = !asks(column) && column.purpose !== "client_approval" && !(ONLY.has(column.key)), step = (more: string): Step => ({ ...at, title: `Agendas su entrevista ${WITH_WHOM[own.with]}`, detail: sentences([detail, more]) });
+  if (alone) return [step(rest)];
+  const others = usual(definition, column, index, at, rest);
+  // «Se postula» is always the first thing.
+  return column.key === "new" ? [...others, step("")] : [step(""), ...others];
+}
+/** Where something of its own happens besides the interview. */
+const ONLY = new Set<ColumnKey>(["new", "in_process", "placement"]);
+
+function usual(definition: Definition, column: Column, index: number, at: { column: number }, rest: string): Step[] {
+  const { client, questions, substates, columns } = definition, back = backOf(definition, column);
   if (column.key === "new") return [{ ...at, title: `${WHO} se postula`, detail: sentences([questions.length > 0 && `Contesta ${many(questions.length, "pregunta", "preguntas")}`, rest]) || "Entra a tu tablero" }];
   if (column.key === "placement") return [{ ...at, title: "¡Contratada!", detail: "La plaza queda cubierta" }];
   if (column.purpose === "client_approval") return [
     { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, back && `Si dice que no, regresa a «${back.name}»`, rest]) },
     { ...at, client: true, title: "Tu cliente dice que le interesa", detail: beforeHiring(definition, column.key) ? "Te avisa, y tú confirmas la contratación" : client.auto_advance ? `${WHO} avanza sola a «${columns[index + 1].name}». Lo puedes deshacer` : `Te propone en tu bandeja pasarla a «${columns[index + 1].name}»` },
   ];
-  if (column.purpose === "client_interview") return [{ ...at, title: "Agendas su entrevista", detail: sentences([`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}. PeopleFlow invita a todos y les recuerda`, rest]) }];
   if (column.key === "in_process") return [{ ...at, title: "Cierras los detalles", detail: sentences([substates.length > 0 && substates.join(", "), rest]) || "La mueves cuando quieras" }];
   if (asks(column)) return [{ ...at, title: "La revisa el encargado", detail: sentences([`Lee tu nota, y tiene ${days(column.approval.days, true)} para responder`, back && `Si dice que no, regresa a «${back.name}»`, beforeHiring(definition, column.key) && "Si dice que sí, tú confirmas la contratación", rest]) }];
   const title = column.key === "screening" ? "Revisas su perfil" : column.key === "screening_ok" ? "Pasa tu primer filtro" : `Llega a «${column.name}»`;

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { definitionSchema, type Definition } from "./definition";
-import { canMove, fits, give, hanging, insertColumn, isSame, loose, moveColumn, problemsOf, removeColumn, renameColumn, setPurpose, takeAway } from "./edit";
-import { approval, direct } from "./testing";
+import { canMove, dropInterview, fits, give, hanging, hasInterview, insertColumn, isSame, loose, moveColumn, problemsOf, removeColumn, renameColumn, setInterview, setPurpose, takeAway } from "./edit";
+import { approval, direct, withColumnInterview } from "./testing";
 import { duration, walk } from "./walk";
 
 const keys = (definition: Definition) => definition.columns.map(column => column.key).join(" ");
@@ -69,6 +69,47 @@ describe("what a column has", () => {
 
   it("keeps the send and the interview at hand when no column is about them", () => {
     expect([loose(direct), loose(approval)]).toEqual([{ client: true, interview: true }, { client: false, interview: false }]);
+    expect(loose(withColumnInterview)).toEqual({ client: true, interview: false });
+  });
+
+  it("puts an interview on a column, not on placement (I1)", () => {
+    const where = (tool: Parameters<typeof fits>[1]) => direct.columns.filter(column => fits(direct, tool, column)).map(column => column.key).join(" ");
+    expect(where("interview")).toBe("new screening screening_ok in_process");
+    const on = give(direct, "interview", "screening");
+    expect(on.columns[1].interview).toEqual({ with: "recruiter", minutes: 20, mode: "phone", message: null });
+    expect(hanging(on, on.columns[1]).above).toContain("interview");
+    expect(fits(on, "interview", on.columns[1])).toBe(false);
+  });
+
+  it("reads a client_interview column without interview as an interview with the client (I3)", () => {
+    const ci = hasInterview(approval.columns[5], approval);
+    expect(ci).toEqual({ with: "client", minutes: 45, mode: "video", message: null });
+    expect(hasInterview(approval.columns[1], approval)).toBeNull();
+  });
+
+  it("changes and removes the one of a template from before, without touching the others (I3)", () => {
+    const changed = setInterview(approval, "own_3", { with: "both" });
+    expect(changed.columns[5].interview).toEqual({ with: "both", minutes: 45, mode: "video", message: null });
+    expect(changed.interview).toEqual(approval.interview);
+    const off = dropInterview(approval, "own_3");
+    expect(off.columns[5]).toMatchObject({ purpose: "other", name: "Entrevista con el cliente" });
+    expect(hasInterview(off.columns[5], off)).toBeNull();
+    expect(off.columns.toSpliced(5, 1)).toEqual(approval.columns.toSpliced(5, 1));
+  });
+
+  it("tells both things in a column with an interview and the approval of the team", () => {
+    const both = give({ ...approval, columns: approval.columns.map((one, index) => index === 3 ? { ...one, approval: { mode: "auto" as const, days: 2 } } : one) }, "interview", "own_1");
+    expect(walk(both).filter(step => step.column === 3).map(step => step.title)).toEqual(["Agendas su entrevista contigo", "La revisa el encargado"]);
+    expect(walk(give(direct, "interview", "new")).filter(step => step.column === 0).map(step => step.title)).toEqual(["Renata se postula", "Agendas su entrevista contigo"]);
+  });
+
+  it("changes and removes a column interview", () => {
+    const on = give(direct, "interview", "screening");
+    const changed = setInterview(on, "screening", { with: "both", minutes: 30 });
+    expect(changed.columns[1].interview).toEqual({ with: "both", minutes: 30, mode: "phone", message: null });
+    const off = dropInterview(changed, "screening");
+    expect(off.columns[1].interview).toBeUndefined();
+    expect(hasInterview(off.columns[1], off)).toBeNull();
   });
 });
 
@@ -93,7 +134,7 @@ describe("what is wrong before saving", () => {
 describe("the walk", () => {
   it("tells what the template says", () => {
     const steps = walk(give(give(approval, "max_days", "screening"), "checklist", "own_1"));
-    expect(steps.map(step => step.title)).toEqual(["Renata se postula", "Revisas su perfil", "Pasa tu primer filtro", "Llega a «Validación interna»", "Se la presentas a tu cliente", "Tu cliente dice que le interesa", "Agendas su entrevista", "Cierras los detalles", "¡Contratada!"]);
+    expect(steps.map(step => step.title)).toEqual(["Renata se postula", "Revisas su perfil", "Pasa tu primer filtro", "Llega a «Validación interna»", "Se la presentas a tu cliente", "Tu cliente dice que le interesa", "Agendas su entrevista con tu cliente", "Cierras los detalles", "¡Contratada!"]);
     expect(steps[1].detail).toBe("Si pasa 3 días hábiles aquí, aparece en tu bandeja");
     expect(steps[4].detail).toBe("Ve su CV y qué requisitos cumple, y tiene 3 días para responder. Ya cuenta como entregada: 1 de 3");
     expect(steps[5]).toMatchObject({ column: 4, client: true, detail: "Renata avanza sola a «Entrevista con el cliente». Lo puedes deshacer" });
@@ -101,7 +142,18 @@ describe("the walk", () => {
     expect(walk(direct).map(step => step.detail)).toEqual(["Entra a tu tablero", "La mueves cuando quieras", "La mueves cuando quieras", "La mueves cuando quieras. Ya cuenta como entregada", "La plaza queda cubierta"]);
   });
 
+  it("describes a column interview in the walk", () => {
+    const steps = walk(withColumnInterview);
+    expect(steps[1].title).toBe("Agendas su entrevista contigo");
+    const both = { ...withColumnInterview, columns: withColumnInterview.columns.map(c => c.key === "screening" ? { ...c, interview: { with: "both" as const, minutes: 45, mode: "video" as const, message: null } } : c) };
+    expect(walk(both)[1].title).toBe("Agendas su entrevista contigo y con tu cliente");
+  });
+
   it("says how long in words", () => {
     expect([5, 45, 60, 61, 90, 120, 720].map(duration)).toEqual(["5 minutos", "45 minutos", "1 hora", "1 hora 1 minuto", "1 hora 30 minutos", "2 horas", "12 horas"]);
   });
+});
+
+it("opens whichever of its files a page asks for first", async () => {
+  for (const load of [() => import("./definition"), () => import("./model"), () => import("./walk"), () => import("./edit")]) { vi.resetModules(); await expect(load()).resolves.toBeTruthy(); }
 });

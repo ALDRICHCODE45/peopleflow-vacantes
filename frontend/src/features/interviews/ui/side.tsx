@@ -66,10 +66,13 @@ function Days({ day, today, interviews, onDay }: { day: string; today: string; i
   </table>;
 }
 
+const COLUMN_WITH = { recruiter: " contigo", client: " con tu cliente", both: " contigo y con tu cliente" };
+
 /** «Laura puede jueves 7 o viernes 8», or why they are here. */
 export function whyWaiting(waiting: Waiting): { text: string; good: boolean } {
   if (waiting.reason === "no_show") return { text: "No llegó a su entrevista", good: false };
   if (waiting.reason === "to_reschedule") return { text: "Hay que ponerle otra fecha", good: false };
+  if (waiting.reason === "column") return { text: `${waiting.stage ? `En «${waiting.stage.name}» le` : "Le"} toca entrevista${waiting.with ? COLUMN_WITH[waiting.with] : ""}`, good: true };
   const days = waiting.client_days.map(nearDay), who = waiting.client ? givenName(waiting.client.name) && waiting.client.name : "El cliente";
   if (days.length === 0) return { text: waiting.client ? `${who} dijo que sí` : "Ya dijeron que sí", good: true };
   return { text: `Puede ${days.length > 3 ? `${days.slice(0, 2).join(", ")} y ${days.length - 2} días más` : listNames(days).replace(" y ", " o ").replace(" e ", " o ")}`, good: true };
