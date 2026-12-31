@@ -1,0 +1,10 @@
+{
+  "title": "Avatares del equipo",
+  "brief": "Quien no quiere subir su foto elige una cara entre cuarenta y su color. Solo para el equipo: los candidatos siempre llevan sus iniciales",
+  "artboards": [
+    { "file": "01-elige-tu-avatar.html", "title": "01 · Elige tu avatar", "tradeoff": "Se abre desde tu nombre, abajo a la izquierda. Pruébalo: elige, cambia el color y guarda. Tus iniciales son la primera opción", "width": 1440, "height": 900 },
+    { "file": "02-donde-se-ve.html", "title": "02 · Dónde se ve", "tradeoff": "Compara «Hoy» con «Con avatares» en la campana, las preguntas, el equipo y el tablero", "width": 1440, "height": 600 },
+    { "file": "03-en-celular.html", "title": "03 · En celular", "tradeoff": "Sube desde abajo, con todo al alcance del pulgar", "width": 390, "height": 844 },
+    { "file": "04-en-oscuro.html", "title": "04 · En oscuro", "tradeoff": "Los mismos colores pastel sobre el tema oscuro", "width": 1440, "height": 900 }
+  ]
+}
