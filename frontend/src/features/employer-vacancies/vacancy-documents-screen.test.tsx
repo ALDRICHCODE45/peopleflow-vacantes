@@ -151,12 +151,12 @@ it("S11: if the overview header cannot be read the frame falls back to «Documen
   expect(screen.queryByText("Activa")).toBeNull();
   expect(loadDraftForEditAction).not.toHaveBeenCalled();
 });
-it.each(["owner", "recruiter"] as const)("keeps today's screen for a %s: draft and publication reads, three tabs, portfolio crumb", async role => {
+it.each(["owner", "recruiter"] as const)("keeps today's screen for a %s: draft and publication reads, four tabs, portfolio crumb", async role => {
   asRole(role);
   render(<VacancyDocumentsScreen vacancyId={read.id} />);
   expect(await screen.findByRole("heading", { level: 1, name: read.fields.title! })).toBeVisible();
   await screen.findByRole("table");
-  expect(within(screen.getByRole("navigation", { name: "Secciones de la vacante" })).getAllByRole("link")).toHaveLength(3);
+  expect(within(screen.getByRole("navigation", { name: "Secciones de la vacante" })).getAllByRole("link")).toHaveLength(4);
   expect(screen.getByRole("link", { name: "Vacantes" })).toHaveAttribute("href", "/empresa/vacantes");
   expect(loadDraftForEditAction).toHaveBeenCalledExactlyOnceWith(read.id);
   expect(loadDraftPublicationAction).toHaveBeenCalledExactlyOnceWith(read.id);

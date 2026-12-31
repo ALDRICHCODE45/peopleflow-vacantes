@@ -44,6 +44,7 @@ it("S9: Configuración is the current tab of the vacancy tabs, and its module na
   const tabs = await screen.findByRole("navigation", { name: "Secciones de la vacante" });
   expect(within(tabs).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
     ["Pipeline", `/empresa/vacantes/${read.id}/pipeline`, null],
+    ["Mapa", `/empresa/vacantes/${read.id}/mapa`, null],
     ["Documentos", `/empresa/vacantes/${read.id}/documentos`, null],
     ["Configuración", `/empresa/vacantes/${read.id}/configuracion`, "page"],
   ]);

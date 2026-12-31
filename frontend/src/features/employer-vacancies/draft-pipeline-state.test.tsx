@@ -164,6 +164,7 @@ it("S9: the pipeline route renders the vacancy tabs with Pipeline current, and p
   const tabs = within(screen.getByRole("navigation", { name: "Secciones de la vacante" })).getAllByRole("link");
   expect(tabs.map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
     ["Pipeline", `/empresa/vacantes/${read.id}/pipeline`, "page"],
+    ["Mapa", `/empresa/vacantes/${read.id}/mapa`, null],
     ["Documentos", `/empresa/vacantes/${read.id}/documentos`, null],
     ["Configuración", `/empresa/vacantes/${read.id}/configuracion`, null],
   ]);
