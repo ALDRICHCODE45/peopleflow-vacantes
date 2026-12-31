@@ -91,15 +91,24 @@ func (i Interview) Allow(opens bool, now time.Time) Can {
 	}
 }
 
+// WaitingStage is the column that asks for the interview (I8).
+type WaitingStage struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Waiting is a candidate who still needs a time.
 type Waiting struct {
-	Vacancy    Vacancy   `json:"vacancy"`
-	Client     *Client   `json:"client"`
-	Candidate  Candidate `json:"candidate"`
-	Reason     string    `json:"reason"`
-	ClientDays []string  `json:"client_days"`
-	ClientNote *string   `json:"client_note"`
-	Since      time.Time `json:"since"`
+	// With and Stage only for the reason `column`: with whom it is, and the column that asks for it.
+	Vacancy    Vacancy       `json:"vacancy"`
+	Client     *Client       `json:"client"`
+	Candidate  Candidate     `json:"candidate"`
+	Reason     string        `json:"reason"`
+	With       *string       `json:"with"`
+	Stage      *WaitingStage `json:"stage"`
+	ClientDays []string      `json:"client_days"`
+	ClientNote *string       `json:"client_note"`
+	Since      time.Time     `json:"since"`
 }
 
 // Person is an active candidate who can be invited: in a vacancy that whoever asks may open.
