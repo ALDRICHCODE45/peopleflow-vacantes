@@ -23,6 +23,9 @@ func (s *Store) PreviewPipeline(ctx context.Context, company, actor, id uuid.UUI
 	if err = requireActiveProcess(ctx, tx, id); err != nil {
 		return pc.Preview{}, err
 	}
+	if err = requireProcessEditor(ctx, tx, company, actor, id); err != nil {
+		return pc.Preview{}, err
+	}
 	if _, err = lockDeliveryProcess(ctx, tx, id); err != nil {
 		return pc.Preview{}, err
 	}

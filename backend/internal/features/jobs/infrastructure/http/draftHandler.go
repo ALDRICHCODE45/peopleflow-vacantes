@@ -43,6 +43,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/processtemplate"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/vacancygeo"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/vacancyprocess"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/vacancyteam"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
 	"github.com/go-chi/chi/v5"
@@ -303,6 +304,8 @@ func classifyDraftError(err error) httpjson.Definition {
 		return httpjson.Resolve(httpjson.CodeTeamAccessEnded)
 	case errors.Is(err, drafts.ErrNotFound):
 		return httpjson.Resolve(httpjson.CodeNotFound)
+	case errors.Is(err, vacancyprocess.ErrForbidden):
+		return httpjson.Resolve(httpjson.CodeProcessEditForbidden)
 	case errors.Is(err, processtemplate.ErrNotAvailable):
 		return httpjson.Resolve(httpjson.CodeProcessTemplateNotAvailable)
 	case errors.Is(err, processtemplate.ErrNoAutomation):

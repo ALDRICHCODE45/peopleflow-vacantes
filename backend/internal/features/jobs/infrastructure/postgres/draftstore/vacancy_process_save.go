@@ -124,16 +124,13 @@ func (s *Store) changeProcess(ctx context.Context, tx pgx.Tx, company, actor, id
 	if err := requireActiveProcess(ctx, tx, id); err != nil {
 		return out, err
 	}
-	can, _, err := processPermission(ctx, tx, company, actor, id)
-	if err != nil {
+	if err := requireProcessEditor(ctx, tx, company, actor, id); err != nil {
 		return out, err
-	}
-	if !can {
-		return out, vacancyprocess.ErrForbidden
 	}
 	if _, err := lockDeliveryProcess(ctx, tx, id); err != nil {
 		return out, err
 	}
+	var err error
 	if out.request, err = vacancyprocess.Decode(body); err != nil {
 		return out, err
 	}

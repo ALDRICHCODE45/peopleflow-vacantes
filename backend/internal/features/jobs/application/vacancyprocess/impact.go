@@ -94,13 +94,48 @@ func Impact(current pipelineconfig.Configuration, next Next, people []pipelineco
 	if err != nil {
 		return result, err
 	}
-	result.NotApplicable = impact.NotApplicable
+	// Only what this edit puts behind them: a column that somebody skipped before says nothing about it.
+	behind := map[[2]string]bool{}
+	for _, p := range people {
+		for _, id := range columnsBehind(current, p) {
+			behind[[2]string{p.ID, id}] = true
+		}
+	}
+	for _, mark := range impact.NotApplicable {
+		if !behind[[2]string{mark.ParticipationID, mark.StageID}] {
+			result.NotApplicable = append(result.NotApplicable, mark)
+		}
+	}
 	result.Recovery = impact.RecoveryReassigned
 	result.TouchesPeople = len(result.Moves)+len(result.NotApplicable)+len(result.Recovery) > 0
 	if len(occupiedWithout) > 0 {
 		return result, &pipelineconfig.Occupied{StageIDs: occupiedWithout}
 	}
 	return result, nil
+}
+
+// columnsBehind are the columns before the one where somebody is, or where they were when they left.
+func columnsBehind(current pipelineconfig.Configuration, p pipelineconfig.Participation) []string {
+	at, position := p.StageID, -1
+	if p.PreviousStageID != "" {
+		at = p.PreviousStageID
+		for _, r := range current.Retired {
+			if r.ID == at {
+				position = r.Position
+			}
+		}
+	}
+	var out []string
+	for i, s := range current.Stages {
+		if s.ID == at || i == position {
+			return out
+		}
+		out = append(out, s.ID)
+	}
+	if position < 0 {
+		return nil
+	}
+	return out
 }
 
 func availableTargets(next Next) []string {

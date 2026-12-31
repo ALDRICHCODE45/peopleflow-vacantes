@@ -54,6 +54,9 @@ func (s *Store) PutSubstates(ctx context.Context, companyID, actorID, id uuid.UU
 	if err := requireActiveProcess(ctx, tx, id); err != nil {
 		return drafts.Result{}, err
 	}
+	if err := requireProcessEditor(ctx, tx, companyID, actorID, id); err != nil {
+		return drafts.Result{}, err
+	}
 	previous, version, err := readSubstates(ctx, tx, id)
 	if err != nil {
 		return drafts.Result{}, err

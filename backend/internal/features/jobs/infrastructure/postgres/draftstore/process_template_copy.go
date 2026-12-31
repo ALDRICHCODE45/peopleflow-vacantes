@@ -61,6 +61,9 @@ func (s *Store) AdjustAutomation(ctx context.Context, company, actor, id, stage 
 		if err := requireActiveProcess(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := requireProcessEditor(ctx, tx, company, actor, id); err != nil {
+			return err
+		}
 		before, err := describeVacancyTemplate(ctx, tx, id)
 		if err != nil {
 			return err
@@ -109,6 +112,9 @@ func (s *Store) ChangeVacancyTemplate(ctx context.Context, company, actor, id, t
 		}
 		if !before.CanChange {
 			return processtemplate.ErrPublished
+		}
+		if err := requireProcessEditor(ctx, tx, company, actor, id); err != nil {
+			return err
 		}
 		origin, definition, err := chosenTemplate(ctx, tx, company, template)
 		if err != nil {
