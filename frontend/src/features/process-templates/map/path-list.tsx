@@ -14,7 +14,7 @@ const TOUCH = "outline-none focus-visible:pf-focus-outline";
 const PILL = cn(TOUCH, "inline-flex min-h-11 items-center gap-2 rounded-2xl bg-card pr-3.5 pl-2 text-sm font-medium ring-1 ring-border");
 
 /** On a phone the path goes down, and each thing is beside its column. It is adjusted by tapping. */
-export function PathList({ definition, step, readOnly, wrong, onOpen, onGap }: Omit<MapProps, "selection" | "placing">) {
+export function PathList({ definition, step, readOnly, wrong, people, onOpen, onGap }: Omit<MapProps, "selection" | "placing">) {
   const { columns, client, interview } = definition, now = step?.column ?? -1, root = useRef<HTMLOListElement>(null), free = loose(definition);
   useEffect(() => {
     if (now >= 0) root.current?.children[now]?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -29,6 +29,7 @@ export function PathList({ definition, step, readOnly, wrong, onOpen, onGap }: O
           <Icon aria-hidden="true" strokeWidth={1.6} className="size-6.25" />
           {now === index && <span aria-hidden="true" className="absolute -top-2.5 -right-2.5 grid size-8 place-items-center rounded-full bg-foreground text-xs font-bold text-background ring-3 ring-background">RÍ</span>}
           {bad && <span aria-hidden="true" className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-status-danger text-sm font-bold text-background">!</span>}
+          {!!people?.[index] && <span className="absolute -top-2 -right-2 grid h-6.5 min-w-6.5 place-items-center rounded-full bg-foreground px-1.5 text-[13px] font-bold text-background tabular-nums ring-3 ring-background">{people[index]}<span className="sr-only">{people[index] === 1 ? " persona ahora" : " personas ahora"}</span></span>}
         </button>
         <div className="min-w-0">
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={open} className="flex min-h-15 w-full items-center text-left text-base leading-tight font-semibold wrap-anywhere">{column.name || "Sin nombre"}</button>
@@ -48,7 +49,7 @@ export function PathList({ definition, step, readOnly, wrong, onOpen, onGap }: O
       </li>;
     })}</ol>
     {!readOnly && step === null && ownLeft(definition) > 0 && <Button type="button" variant="outline" className="h-12 w-full rounded-2xl text-[15px]" onClick={() => onGap(columns.length - 1)}><Plus aria-hidden="true" />Agregar columna</Button>}
-    {(free.client || free.interview) && <section aria-labelledby="every-vacancy" className="mt-7 flex flex-col gap-2.5"><h2 id="every-vacancy" className="text-[15px] font-semibold">En todas tus vacantes</h2>
+    {(free.client || free.interview) && <section aria-labelledby="every-vacancy" className="mt-7 flex flex-col gap-2.5"><h2 id="every-vacancy" className="text-[15px] font-semibold">{people ? "En toda la vacante" : "En todas tus vacantes"}</h2>
       {free.client && <Everywhere icon={Building2} title="Envíos a tu cliente" detail={`${days(client.days)} para responder`} open="client" onOpen={onOpen} />}
       {free.interview && <Everywhere icon={CalendarDays} title="Entrevistas" detail={`${MODE_NAMES[interview.mode]}, ${duration(interview.minutes)}`} open="interview" onOpen={onOpen} />}
     </section>}

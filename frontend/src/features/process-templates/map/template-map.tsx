@@ -18,6 +18,8 @@ export type MapProps = {
   definition: Definition; selection: Selection | null; placing: Tool | null; step: Step | null; readOnly: boolean;
   /** The columns that have something to finish before saving. */
   wrong: ReadonlySet<ColumnKey>;
+  /** Of one vacancy: how many people are in each column now. */
+  people?: readonly number[];
   onOpen: (selection: Selection) => void; onGap: (index: number) => void;
 };
 
@@ -26,7 +28,7 @@ const line = (d: string) => ({ d, style: { d: `path("${d}")` } as CSSProperties 
 const ROUND = "outline-none focus-visible:pf-focus-outline";
 
 export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size: { width: number; height: number }; drag: Drag | null; onGrab: (event: PointerEvent, column: ColumnKey) => void }) {
-  const { definition, selection, placing, step, readOnly, wrong, onOpen, onGap } = props, { columns } = definition;
+  const { definition, selection, placing, step, readOnly, wrong, people, onOpen, onGap } = props, { columns } = definition;
   const g = measure(size.width, size.height, columns.length), half = g.tile / 2, tool = drag && "tool" in drag ? drag.tool : placing;
   const carried = drag && "column" in drag ? drag : null, x = (index: number) => carried?.column === columns[index].key ? carried.x : xOf(g, index), y = (index: number) => yOf(g, columns[index]);
   const seen = camera_(g, definition, selection), now = step?.column ?? -1, zone = zones(g, columns), free = loose(definition);
@@ -77,7 +79,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
       <Row icon={<Zap aria-hidden="true" className="size-4.5 text-primary-text" />} y={g.above}>Lo hace<br />PeopleFlow</Row>
       <Row icon={<UserRound aria-hidden="true" className="size-4.5" />} y={g.below}>Lo cuidas<br />tú</Row>
 
-      {(free.client || free.interview) && <Loose g={g} definition={definition} selection={selection} onOpen={onOpen} />}
+      {(free.client || free.interview) && <Loose g={g} definition={definition} selection={selection} onOpen={onOpen} where={people ? "En toda la vacante" : "En todas tus vacantes"} />}
 
       {columns.map((column, index) => {
         const { above, below } = hanging(definition, column), { lit, gone, aim, dim } = stateOf(column, index), cx = x(index), cy = y(index), Icon = columnIcon(column), chosen = selection?.column === column.key;
@@ -91,6 +93,7 @@ export function TemplateMap({ size, drag, onGrab, ...props }: MapProps & { size:
               aim && css.aim, dim && "opacity-35", lit && css.lit, carried?.column === column.key && cn(css.carried, "z-9"))} style={at(cx, cy)}>
             <Icon aria-hidden="true" strokeWidth={1.6} className={g.small ? "size-6.75" : "size-8"} />
             {wrong.has(column.key) && <span aria-hidden="true" className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-status-danger text-sm font-bold text-background">!</span>}
+            {!!people?.[index] && <span className="absolute -right-2.5 -bottom-2.5 grid h-6.5 min-w-6.5 place-items-center rounded-full bg-foreground px-1.5 text-[13px] font-bold text-background tabular-nums ring-3 ring-background">{people[index]}<span className="sr-only">{people[index] === 1 ? " persona ahora" : " personas ahora"}</span></span>}
           </button>
           <span aria-hidden="true" className={cn(css.at, "pointer-events-none z-3 line-clamp-2 text-center leading-tight font-semibold text-balance hyphens-auto wrap-anywhere", g.small ? "min-h-8 text-[13px]" : "min-h-9 text-sm", dim && "opacity-35")} style={at(cx, cy + half + (g.small ? 24 : 28), { width: g.pitch - 12 })}>{column.name || "Sin nombre"}</span>
           {[...above, ...below].map(piece => {
@@ -153,13 +156,13 @@ function ClientCard({ g, definition, width, at: [x, y], column, on, answering, o
 }
 
 /** Sends and interviews start with something in every vacancy, also when no column is about them. */
-function Loose({ g, definition, selection, onOpen }: { g: Geometry; definition: Definition; selection: Selection | null; onOpen: MapProps["onOpen"] }) {
+function Loose({ g, definition, selection, onOpen, where }: { g: Geometry; definition: Definition; selection: Selection | null; onOpen: MapProps["onOpen"]; where: string }) {
   const free = loose(definition), width = (Number(free.client) + Number(free.interview)) * 200 - 10, side = looseSide(g, definition), { client, interview } = definition;
   const card = (piece: "client" | "interview", Icon: typeof Building2, title: string, detail: string) =>
     <button type="button" data-open={`${piece}:in_process`} data-on={selection?.piece === piece || piece === "client" && selection?.piece === "portal"} onClick={() => onOpen({ piece, column: "in_process" })} className={cn(css.lifted, ROUND, "flex h-14 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[18px] bg-card px-3 text-left")}>
       <Icon aria-hidden="true" className="size-5 shrink-0 text-primary-text" /><span className="min-w-0"><span className="block text-[13px] font-semibold">{title}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span></button>;
-  return <div role="group" aria-label="En todas tus vacantes" className={cn(css.at, "z-3 flex flex-col gap-1.5")} style={at(side === "left" ? 150 + width / 2 : g.width - 34 - width / 2, 54, { width })}>
-    <span aria-hidden="true" className="text-[13px] font-semibold text-muted-foreground">En todas tus vacantes</span>
+  return <div role="group" aria-label={where} className={cn(css.at, "z-3 flex flex-col gap-1.5")} style={at(side === "left" ? 150 + width / 2 : g.width - 34 - width / 2, 54, { width })}>
+    <span aria-hidden="true" className="text-[13px] font-semibold text-muted-foreground">{where}</span>
     <div className="flex gap-2.5">{free.client && card("client", Building2, "Envíos a tu cliente", `${days(client.days)} para responder`)}{free.interview && card("interview", CalendarDays, "Entrevistas", `${MODE_NAMES[interview.mode]}, ${interview.minutes < 60 ? `${interview.minutes} min` : duration(interview.minutes)}`)}</div>
   </div>;
 }
