@@ -12,6 +12,7 @@ import { loadCompanyStateAction } from "@/features/employer-company/actions";
 import { loadChecklistAction, loadChecklistMarksAction } from "../actions";
 import { buildComparison, type Comparison, type StageNames } from "./model";
 import { ComparisonReport, ComparisonSkeleton } from "./report";
+import { together } from "@/lib/reads/together";
 
 type Loaded = { model: Comparison; stages: StageNames; stageKinds: Readonly<Record<string, string>>; title: string; company: string; date: string };
 type State = { kind: "loading" } | { kind: "failed"; reason: string } | { kind: "ready"; data: Loaded };
@@ -24,9 +25,9 @@ export function ComparisonPage({ jobId, ids }: { jobId: string; ids: string }) {
     async function load() {
       try {
         const [board, checklist, marks, draft, company] = await Promise.all([
-          loadBoardAction(jobId), loadChecklistAction(jobId), loadChecklistMarksAction(jobId), loadDraftForEditAction(jobId),
+          together(loadBoardAction, jobId), together(loadChecklistAction, jobId), together(loadChecklistMarksAction, jobId), together(loadDraftForEditAction, jobId),
           // Company branding is optional; never block the comparison if unavailable.
-          loadCompanyStateAction().catch(() => null),
+          together(loadCompanyStateAction).catch(() => null),
         ]);
         if (!current) return;
         if (!board.ok || !checklist.ok || !marks.ok || !draft.ok) {

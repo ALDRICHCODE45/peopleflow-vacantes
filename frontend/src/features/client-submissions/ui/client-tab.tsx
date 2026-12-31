@@ -22,6 +22,7 @@ import { stageName } from "./board-pieces";
 import { REASON_TEXT, type Message, type Submission } from "../model";
 import { useSubmissions } from "../state";
 import { reach } from "@/features/clients/reach";
+import { together } from "@/lib/reads/together";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -48,7 +49,7 @@ function Story({ vacancyId, submission, item, board, locked, foot, children }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const result = await reach(loadMessagesAction(vacancyId, submission.id));
+    const result = await reach(together(loadMessagesAction, vacancyId, submission.id));
     if (result.ok) setMessages(result.data);
     setFailed(!result.ok);
   }, [vacancyId, submission.id]);

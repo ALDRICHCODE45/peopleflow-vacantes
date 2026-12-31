@@ -20,6 +20,7 @@ import { useStartReplacementRequest } from "./use-start-replacement-request";
 import { replacementSource, type ReplacementSource } from "./replacement-source";
 import { StartReplacementHost } from "./start-replacement-host";
 import { VacancyFrame } from "./vacancy-frame";
+import { together } from "@/lib/reads/together";
 
 /** Reads readiness alongside the draft; published processes load their real board independently. */
 export function DraftPipelineState({ draftId }: { draftId: string }) {
@@ -42,7 +43,7 @@ export function DraftPipelineState({ draftId }: { draftId: string }) {
     let current = true;
     async function load() {
       try {
-        const [result, publication] = await Promise.all([loadDraftForEditAction(draftId), loadDraftPublicationAction(draftId)]);
+        const [result, publication] = await Promise.all([together(loadDraftForEditAction, draftId), together(loadDraftPublicationAction, draftId)]);
         if (!current) return;
         if (!result.ok) { setLoaded({ id: draftId, result }); return; }
         if (!publication.ok) { setLoaded({ id: draftId, result: { ok: false, reason: "unrecognized_response" } }); return; }
@@ -56,7 +57,7 @@ export function DraftPipelineState({ draftId }: { draftId: string }) {
   // Publishing a private replacement creates its listing: the publication read now has the listing's own date, which the board header shows beside «Proceso iniciado».
   const refreshPublication = useCallback(async () => {
     try {
-      const publication = await loadDraftPublicationAction(draftId);
+      const publication = await together(loadDraftPublicationAction, draftId);
       if (publication.ok) setLoaded(current => current?.id === draftId && current.result.ok ? { ...current, publication: publication.publication } : current);
     } catch { /* The date line stays as it was; the next load fixes it. */ }
   }, [draftId]);

@@ -6,6 +6,7 @@ import {
   markReadAction, markUnreadAction,
 } from "../actions";
 import type { NotificationScope } from "../model";
+import { together } from "@/lib/reads/together";
 
 /** Which inbox the bell, sheet and hooks below it read and write; the company one unless a provider says otherwise. */
 export const NotificationScopeContext = createContext<NotificationScope>("company");
@@ -26,20 +27,20 @@ export type NotificationActions = {
  * test exercises.
  */
 const COMPANY: NotificationActions = {
-  list: input => listNotificationsAction(input),
-  unreadCount: () => getUnreadCountAction(),
+  list: input => together(listNotificationsAction, input),
+  unreadCount: () => together(getUnreadCountAction),
   markRead: target => markReadAction(target),
   markUnread: target => markUnreadAction(target),
   markAllRead: input => markAllReadAction(input),
-  facets: state => getFacetsAction(state),
+  facets: state => together(getFacetsAction, state),
 };
 const CANDIDATE: NotificationActions = {
-  list: input => listCandidateNotificationsAction(input),
-  unreadCount: () => getCandidateUnreadCountAction(),
+  list: input => together(listCandidateNotificationsAction, input),
+  unreadCount: () => together(getCandidateUnreadCountAction),
   markRead: target => markCandidateReadAction(target),
   markUnread: target => markCandidateUnreadAction(target),
   markAllRead: input => markAllCandidateReadAction(input),
-  facets: state => getCandidateFacetsAction(state),
+  facets: state => together(getCandidateFacetsAction, state),
 };
 
 export const notificationActions = (scope: NotificationScope): NotificationActions => scope === "candidate" ? CANDIDATE : COMPANY;

@@ -17,6 +17,7 @@ import { CreateInvitationDialog } from "./create-invitation-dialog";
 import { formatDay, formatInstant, formatRemaining } from "./format";
 import { InviteLinkDialog } from "./invite-link-dialog";
 import { MAX_PENDING_INVITATIONS, creatorName, invitationRole, invitationUrl, roleLabel, type CreatedInvitation, type InvitationRole, type InvitationFailure, type ListInvitationsResult, type PendingInvitation } from "./model";
+import { together } from "@/lib/reads/together";
 
 type Member = { user: { id: string; full_name: string } | null };
 type Props = { members: readonly Member[]; stakeholderCount: number };
@@ -58,7 +59,7 @@ export function StakeholderInvitationsCard({ members, stakeholderCount }: Props)
 
   const refresh = React.useCallback(async () => {
     const request = ++sequence.current;
-    const result = await listStakeholderInvitationsAction().catch((): ListInvitationsResult => ({ ok: false, reason: "no_response", reference: {} }));
+    const result = await together(listStakeholderInvitationsAction).catch((): ListInvitationsResult => ({ ok: false, reason: "no_response", reference: {} }));
     if (active.current && sequence.current === request) setList(result);
   }, []);
   React.useEffect(() => {

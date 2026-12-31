@@ -47,6 +47,7 @@ import { InterviewMatter, type Settle } from "./interview-matter";
 import { Reach } from "./reach";
 import { ArrivalMatter, ProposalMatter } from "./rule-matters";
 import { SnoozeMenu } from "./snooze-menu";
+import { together } from "@/lib/reads/together";
 
 export type DetailProps = {
   item: InboxItem; busy: boolean; /** What comes after this one; null when nothing is left. */ next: InboxItem | null;
@@ -224,7 +225,7 @@ function Standing({ vacancyId, person, why, disabled }: { vacancyId: string; per
 /** The shortest way to talk to the candidate. Nothing when it could not be read: it is also in their sheet. */
 function Talk({ vacancyId, person }: { vacancyId: string; person: Participation }) {
   const [contact, setContact] = useState<{ email: string | null; phone: string | null } | null>(null);
-  useEffect(() => { let live = true; void loadParticipationAction(vacancyId, person.id).then(result => { if (live && result.ok) setContact(result.data.contact); }, () => {}); return () => { live = false; }; }, [vacancyId, person.id]);
+  useEffect(() => { let live = true; void together(loadParticipationAction, vacancyId, person.id).then(result => { if (live && result.ok) setContact(result.data.contact); }, () => {}); return () => { live = false; }; }, [vacancyId, person.id]);
   const name = person.candidate.full_name;
   return <>{contact?.phone && <Reach href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} label={`Llamar a ${name}`}><Phone aria-hidden="true" data-icon="inline-start" />{contact.phone}</Reach>}
     {contact?.email && <Reach href={`mailto:${encodeURIComponent(contact.email)}`} label={`Escribir un correo a ${name}`}><Mail aria-hidden="true" data-icon="inline-start" /><span className="truncate">{contact.email}</span></Reach>}</>;
@@ -234,7 +235,7 @@ function Talk({ vacancyId, person }: { vacancyId: string; person: Participation 
 function Reviewers({ item }: { item: InboxItem }) {
   const [book, setBook] = useState<Contact[] | null>(null);
   const client = item.client!.id;
-  useEffect(() => { let live = true; void reach(loadContactsAction(client)).then(result => { if (live && result.ok) setBook(result.data); }); return () => { live = false; }; }, [client]);
+  useEffect(() => { let live = true; void reach(together(loadContactsAction, client)).then(result => { if (live && result.ok) setBook(result.data); }); return () => { live = false; }; }, [client]);
   if (item.contacts.length === 0) return null;
   return <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">{item.kind === "undelivered" ? "Confirma su correo" : item.contacts.length === 1 ? "Quién lo tiene" : "Quiénes lo tienen"}</h3>
     <ul className="flex flex-col divide-y divide-border rounded-2xl ring-1 ring-border">{item.contacts.map(contact => {

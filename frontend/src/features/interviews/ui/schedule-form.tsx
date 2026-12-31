@@ -23,6 +23,7 @@ import { consequence, draftOf, failureOf, HOURS, isSame, LENGTHS, offeredDays, o
 import { interviewSchema, MAX_MESSAGE, MAX_MINUTES, MAX_PLACE, type Interview, type Mode } from "../model";
 import { clash, ends, hoursOf, OFFICE, place, starts } from "../state";
 import { capital, clock, dayNumber, dayOf, duration, instant, longDay, minuteOf, nearDay, shortWeekday } from "../time";
+import { together } from "@/lib/reads/together";
 
 const WAYS: readonly { mode: Mode; label: string; icon: typeof Video; field: typeof Video; hint: string }[] = [
   { mode: "video", label: "Videollamada", icon: Video, field: Link2, hint: "Pega el enlace de Meet, Zoom o Teams" }, { mode: "in_person", label: "En persona", icon: MapPin, field: MapPin, hint: "Calle, número y ciudad" }, { mode: "phone", label: "Por teléfono", icon: Phone, field: Phone, hint: "Número al que se marca" },
@@ -74,7 +75,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
     if (changing || subject.like) return;
     let here = true;
     setSettingsFailed(false);
-    void reach(loadVacancySettingsAction(subject.vacancy.id)).then(result => {
+    void reach(together(loadVacancySettingsAction, subject.vacancy.id)).then(result => {
       if (!here) return;
       if (!result.ok) return setSettingsFailed(true);
       // The column where they are goes first; where it says nothing, what the vacancy says of all of them.
@@ -98,7 +99,7 @@ export function ScheduleForm({ subject, start, interviews, me, now, onClose, onD
     if (!clientId) return;
     let here = true;
     setFailed(false);
-    void reach(loadContactsAction(clientId)).then(result => {
+    void reach(together(loadContactsAction, clientId)).then(result => {
       if (!here) return;
       if (!result.ok) return setFailed(true);
       const active = result.data.filter(contact => !contact.disabled_at);

@@ -16,13 +16,14 @@ import {
   NOTIFICATION_CHANNELS, type NotificationChannel, type NotificationFailure, type NotificationPreferences as Catalog,
   type NotificationScope, type PreferenceEntry, type PreferenceItem,
 } from "../model";
+import { together } from "@/lib/reads/together";
 
 /** An action rejects when this device has no connection: then it is one more failure, and nothing stays waiting. */
 const reach = <T,>(call: Promise<T>) => call.catch((): NotificationFailure => ({ ok: false, reason: "no_response", reference: {} }));
 /** Fixed action pair per scope; bindings are read at call time so a test mock only needs the scope it exercises. */
 const ACTIONS = {
-  company: { get: () => reach(getPreferencesAction()), update: (entries: PreferenceEntry[], catalog: Catalog) => reach(updatePreferencesAction(entries, catalog)) },
-  candidate: { get: () => reach(getCandidatePreferencesAction()), update: (entries: PreferenceEntry[], catalog: Catalog) => reach(updateCandidatePreferencesAction(entries, catalog)) },
+  company: { get: () => reach(together(getPreferencesAction)), update: (entries: PreferenceEntry[], catalog: Catalog) => reach(updatePreferencesAction(entries, catalog)) },
+  candidate: { get: () => reach(together(getCandidatePreferencesAction)), update: (entries: PreferenceEntry[], catalog: Catalog) => reach(updateCandidatePreferencesAction(entries, catalog)) },
 } as const;
 
 type Draft = Record<string, boolean>;

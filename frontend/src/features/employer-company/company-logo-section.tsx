@@ -30,6 +30,7 @@ import type { CompanyLogo } from "./api/logo-client";
 import { CandidatePreviews, LogoAlert, LogoRequirements, LogoStage, LogoSteps, stageTag } from "./company-logo-parts";
 import { loadSitePublishedAction, removeCompanyLogoAction, setCompanyLogoAction, type RemoveCompanyLogoState, type SetCompanyLogoState } from "./logo-actions";
 import { LOGO_ACCEPT, checkLogoDimensions, checkLogoFile, logoIssueText, readLogoImage, uploadLogo, type LogoIssue } from "./logo-upload";
+import { together } from "@/lib/reads/together";
 
 /** The anchor the editor's publication checklist links to (`/empresa/configuracion#logo`). */
 export const COMPANY_LOGO_ANCHOR = "logo";
@@ -142,7 +143,7 @@ export function CompanyLogoSection({ company, readOnly, onSaved, onRemoved }: { 
     if (next.kind === "manage") {
       setPublished(null);
       const current = run.current;
-      void loadSitePublishedAction().then(value => { if (alive.current && run.current === current) setPublished(value); }).catch(() => {});
+      void together(loadSitePublishedAction).then(value => { if (alive.current && run.current === current) setPublished(value); }).catch(() => {});
     }
   }
   function close() {

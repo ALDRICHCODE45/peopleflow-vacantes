@@ -11,6 +11,7 @@ import { getLifecycleAction } from "../actions";
 import { isReplacementAware } from "../replacement-state";
 import type { CloseCoverage, Lifecycle } from "../model";
 import { LifecycleActionDialog, LIFECYCLE_ACTION_UI, type LifecycleSnapshot, type TransitionAction } from "./lifecycle-action-dialog";
+import { together } from "@/lib/reads/together";
 
 /**
  * No local role/transition table: every opening gets the current actor's allowed_actions.
@@ -33,7 +34,7 @@ export function LifecycleActionsMenu({ draftId, title, onChanged, children, onPu
     const current = ++generation.current;
     setSnapshot(null); setMessage(null); setPending(true);
     try {
-      const result = await getLifecycleAction(draftId);
+      const result = await together(getLifecycleAction, draftId);
       if (current !== generation.current) return;
       if (result.ok) { setSnapshot(result); onChanged(result.data); }
       else {

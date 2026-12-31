@@ -41,6 +41,7 @@ import { useCountryGate } from "./country-gate";
 import { cn } from "@/lib/utils";
 import { EMPTY_SALARY, readSalary, salaryFromProfile, type SalaryDraft, type SalaryErrors } from "@/lib/expected-salary";
 import { SalaryField } from "./salary-field";
+import { together } from "@/lib/reads/together";
 
 type Job = ApplicationJob;
 type Step = "Datos" | "CV" | "Preguntas" | "Resumen";
@@ -123,7 +124,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     const title = root.current?.querySelector<HTMLElement>('[data-pf-application-result] [role="heading"]');
     if (title) { title.tabIndex = -1; title.focus(); }
   });
-  useEffect(() => { let active = true; void loadMeAction().catch(() => noResponse).then(result => { if (active) setIdentity(result); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void together(loadMeAction).catch(() => noResponse).then(result => { if (active) setIdentity(result); }); return () => { active = false; }; }, []);
   // Candidate-only reads are never made for company accounts or anonymous visitors.
   const candidate = identity?.ok && identity.data.role === "candidate" ? identity.data.user : null;
   // Pre-check (S2): an applied candidate sees the result before step 1 instead of the 409 at submit. The skeleton stays
@@ -138,7 +139,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
   useEffect(() => {
     if (!candidate) return;
     let active = true;
-    void Promise.all([loadScreeningAction(job.id), loadCvsAction()]).then(([form, cvs]) => {
+    void Promise.all([together(loadScreeningAction, job.id), together(loadCvsAction)]).then(([form, cvs]) => {
       if (!active) return;
       if (form.ok) setScreening(form.data); else setFailure(form);
       if (cvs.ok) setLibrary(cvs.data); else { setLibraryError(cvs); if (form.ok && cvs.reason !== "storage_unavailable") setFailure(libraryFailure(cvs)); }
@@ -185,7 +186,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     loadingQuestions.current = screening?.questions ?? [];
     go("Preguntas"); setEditing(false);
     setLoading(true); setScreening(undefined); setAnswers({}); setErrors({}); setNotice(message);
-    const result = await loadScreeningAction(job.id).catch((): Result<Screening> => noResponse);
+    const result = await together(loadScreeningAction, job.id).catch((): Result<Screening> => noResponse);
     setLoading(false);
     if (result.ok) { setScreening(result.data); go(result.data.questions.length ? "Preguntas" : "Resumen"); }
     else setFailure(result);
@@ -194,7 +195,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     if (locked.current) return;
     locked.current = true; setLoading(true);
     try {
-      const result = await loadCvsAction().catch(() => noResponse);
+      const result = await together(loadCvsAction).catch(() => noResponse);
       if (result.ok) { setLibrary(result.data); setLibraryError(undefined); }
       else { setLibraryError(result); if (result.reason !== "storage_unavailable") setFailure(libraryFailure(result)); }
       notifyActionResult(result.ok ? { key: "application-cvs-load", type: "success", title: "Biblioteca actualizada", description: "Ya puedes continuar con tu postulación." } : { key: "application-cvs-load", type: "error", ...cvFailureCopy(result), reference: { ...result.reference, at: new Date().toISOString() } });
@@ -205,13 +206,13 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
     locked.current = true; setLoading(true);
     try {
       if (!candidate) {
-        const me = await loadMeAction(); setIdentity(me); setFailure(undefined);
+        const me = await together(loadMeAction); setIdentity(me); setFailure(undefined);
         // Loading is not a completed action: a success clears the earlier error toast instead of adding its own.
         if (me.ok) dismissActionResult("application-load"); else notifyActionResult({ key: "application-load", type: "error", title: "No pudimos cargar tu cuenta", description: "Puedes reintentar sin enviar una postulación.", reference: { ...me.reference, at: new Date().toISOString() } });
         return;
       }
       {
-        const [form, cvs] = await Promise.all([loadScreeningAction(job.id), loadCvsAction()]);
+        const [form, cvs] = await Promise.all([together(loadScreeningAction, job.id), together(loadCvsAction)]);
         if (form.ok) { setScreening(form.data); if (step === "Preguntas") go(form.data.questions.length ? "Preguntas" : "Resumen"); }
         if (cvs.ok) { setLibrary(cvs.data); setLibraryError(undefined); } else setLibraryError(cvs);
         const error = !form.ok ? form : !cvs.ok && cvs.reason !== "storage_unavailable" ? libraryFailure(cvs) : undefined;
@@ -277,7 +278,7 @@ export function CandidateApplicationWizard({ job, channel }: { job: Job; channel
         }
       } else if (result.reason === "cv_unavailable") {
         setSelected(""); setCvError("Ese CV ya no está en tu biblioteca. Elige otro."); setEditing(false); go("CV");
-        const cvs = await loadCvsAction().catch(() => noResponse); if (cvs.ok) { setLibrary(cvs.data); setLibraryError(undefined); } else setLibraryError(cvs);
+        const cvs = await together(loadCvsAction).catch(() => noResponse); if (cvs.ok) { setLibrary(cvs.data); setLibraryError(undefined); } else setLibraryError(cvs);
       }
     } finally { locked.current = false; setPending(false); }
   }

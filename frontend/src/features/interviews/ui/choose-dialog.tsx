@@ -12,6 +12,7 @@ import { accentAvatar } from "@/lib/accent";
 import { findPeopleAction } from "../actions";
 import { MAX_SEARCH, type Person, type Waiting } from "../model";
 import { WaitingList } from "./side";
+import { together } from "@/lib/reads/together";
 
 const SEARCH_MS = 250;
 const TITLE = "mt-5 mb-2 px-1 text-sm font-semibold text-muted-foreground";
@@ -22,7 +23,7 @@ export function ChooseDialog({ waiting, onClose, onWaiting, onPerson }: { waitin
   const search = typed.trim();
   useEffect(() => {
     const mine = ++generation.current;
-    const timer = setTimeout(() => void reach(findPeopleAction(search)).then(result => {
+    const timer = setTimeout(() => void reach(together(findPeopleAction, search)).then(result => {
       // Only the last thing written counts: a slow answer never replaces a newer one.
       if (mine !== generation.current) return;
       setFailed(!result.ok);

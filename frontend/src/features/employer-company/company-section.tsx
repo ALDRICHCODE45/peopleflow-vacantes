@@ -28,6 +28,7 @@ import { CompanyLogoSection } from "./company-logo-section";
 import type { CompanyLogo } from "./api/logo-client";
 import type { Company, CompanyEditor, Membership } from "./api/company-client";
 import { cn } from "@/lib/utils";
+import { together } from "@/lib/reads/together";
 
 const STATUS = {
   active: { label: "Activa", variant: "success" },
@@ -158,7 +159,7 @@ export function CompanySection({ children }: { children?: (membership: { role: M
   useEffect(() => {
     let active = true;
     const at = new Date().toISOString();
-    loadCompanyStateAction().then(next => {
+    together(loadCompanyStateAction).then(next => {
       if (!active) return;
       setState(next);
       if ("reference" in next) notifyCompanyFailure(next, true, at);
@@ -177,7 +178,7 @@ export function CompanySection({ children }: { children?: (membership: { role: M
     const at = new Date().toISOString();
     dismissActionResult("company");
     try {
-      const next = await loadCompanyStateAction();
+      const next = await together(loadCompanyStateAction);
       if ("reference" in next) notifyCompanyFailure(next, true, at);
       // Keep entered fields and require reconciliation before another uncertain create.
       if (state.kind === "none" && "reference" in next) setResult(next);
@@ -233,7 +234,7 @@ export function CompanySection({ children }: { children?: (membership: { role: M
       delete company.logo_url;
       return { ...current, company };
     });
-    void loadCompanyStateAction().then(next => {
+    void together(loadCompanyStateAction).then(next => {
       if (next.kind === "exists" && next.company.id === id) setState(current => current.kind === "exists" && current.company.id === id ? { ...current, company: next.company } : current);
     }).catch(() => {});
   };

@@ -5,6 +5,7 @@ import { loadReplacementSummaryAction } from "@/features/vacancy-replacement/act
 import type { ChainSummary } from "@/features/vacancy-replacement/model";
 import { leftPlacement } from "./departure";
 import type { Board, Participation } from "./model";
+import { together } from "@/lib/reads/together";
 
 /** What the card needs of a «No se sostuvo»: the credit to start a replacement with, and when the hire left, if the backend says. */
 export type DepartureCredit = ChainSummary["credits"][number];
@@ -33,7 +34,7 @@ export function useReplacementSummary(vacancyId: string, board: Board | null) {
     let current = true;
     void (async () => {
       let summary: ChainSummary | null = null;
-      try { const result = await loadReplacementSummaryAction(vacancyId); if (result?.ok) summary = result.data; } catch { /* Unknown stays unknown. */ }
+      try { const result = await together(loadReplacementSummaryAction, vacancyId); if (result?.ok) summary = result.data; } catch { /* Unknown stays unknown. */ }
       if (current) setRead({ vacancyId, summary });
     })();
     return () => { current = false; };

@@ -43,6 +43,7 @@ import { InterviewHost, VacancyInterviewsProvider } from "@/features/interviews/
 import { SubmissionsProvider } from "@/features/client-submissions/state";
 import { SendBar, SendToolbarButton } from "@/features/client-submissions/ui/board-pieces";
 import { SendHost } from "@/features/client-submissions/ui/send-host";
+import { together } from "@/lib/reads/together";
 
 /** A keyed session prevents reads/writes from a previous vacancy reaching this one. */
 type Props = {
@@ -200,7 +201,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
       {intake && <ManualIntakeSheet vacancyId={vacancyId} stages={board.stages} disabled={readOnly || stale} onClose={() => setIntake(false)} onSuccess={value => { state.addCandidate(value); setFilters({}); setQuery(""); }} onViewExisting={async id => {
         const known = board.participations.find(item => item.id === id);
         if (known) { setSelected(id); setIntake(false); return; }
-        const result = await loadParticipationAction(vacancyId, id);
+        const result = await together(loadParticipationAction, vacancyId, id);
         if (result.ok) { setExternalItem(result.data); setSelected(id); setIntake(false); }
       }} />}
       {!readOnly && <><SendBar /><SendHost vacancyId={vacancyId} title={vacancyTitle ?? "la vacante"} board={board} onMoved={() => void state.reload()} /></>}

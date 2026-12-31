@@ -23,6 +23,7 @@ import { evaluateCriterion } from "@/features/vacancy-checklist/evaluate";
 import { accentAvatar } from "@/lib/accent";
 import { useNews } from "@/lib/news";
 import { FOOT_COLUMN, DetailHead, DetailLoading, SolvedFoot, type DetailProps } from "./inbox-detail";
+import { together } from "@/lib/reads/together";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const H3 = "text-[13px] font-medium text-muted-foreground";
@@ -39,7 +40,7 @@ export function ApprovalDesk({ item, busy, next, onBack, onNext, onSolved, onSno
   useEffect(() => { live.current = true; if (window.matchMedia("(max-width: 1023px)").matches) heading.current?.focus({ preventScroll: true }); return () => { live.current = false; }; }, []);
   useEffect(() => {
     let mine = true;
-    void reach(loadApprovalAction(id)).then(result => { if (!mine) return; if (result.ok) { setReading(result.data); setFailure(null); } else setFailure(result); });
+    void reach(together(loadApprovalAction, id)).then(result => { if (!mine) return; if (result.ok) { setReading(result.data); setFailure(null); } else setFailure(result); });
     return () => { mine = false; };
   }, [id, attempt]);
   // A reply, or an answer of somebody else, may arrive while it is open.

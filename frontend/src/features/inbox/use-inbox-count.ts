@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { reach } from "@/features/clients/reach";
 import { countInboxAction } from "./actions";
 import type { NextInterview } from "./model";
+import { together } from "@/lib/reads/together";
 
 export const COUNT_REFRESH_MS = 60_000;
 const CHANGED = "pf:inbox-count";
@@ -18,7 +19,7 @@ export function useInboxCount(enabled: boolean): { todo: number | null; next: Ne
   const refresh = useCallback(async () => {
     if (stopped.current || document.visibilityState !== "visible") return;
     const mine = ++generation.current;
-    const result = await reach(countInboxAction());
+    const result = await reach(together(countInboxAction));
     if (mine !== generation.current) return;
     if (result.ok) { setTodo(result.data.todo); setNext(result.data.next_interview); }
     else if (result.code === "unauthenticated" || result.code === "forbidden") stopped.current = true;

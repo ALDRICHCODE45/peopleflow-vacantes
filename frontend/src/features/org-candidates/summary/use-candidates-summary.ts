@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCandidatesSummaryAction } from "./summary-actions";
 import type { CandidatesSummary, CandidatesSummaryFailure, CandidatesSummaryResult } from "./summary-model";
+import { together } from "@/lib/reads/together";
 
 export function useCandidatesSummary() {
   const [data, setData] = useState<CandidatesSummary | null>(null);
@@ -19,7 +20,7 @@ export function useCandidatesSummary() {
     setFailure(null);
     // Share the initial read across StrictMode effect replay, not across explicit refreshes.
     const request = reuseInFlight && inFlight.current ? inFlight.current : (async (): Promise<CandidatesSummaryResult> => {
-      try { return await getCandidatesSummaryAction(); }
+      try { return await together(getCandidatesSummaryAction); }
       catch { return { ok: false, reason: "no_response", reference: {} }; }
     })();
     inFlight.current = request;

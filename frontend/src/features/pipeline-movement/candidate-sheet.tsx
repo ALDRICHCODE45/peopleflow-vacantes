@@ -49,6 +49,7 @@ import { RequestBlock } from "@/features/approvals/ui/request-block";
 import { CandidateInterview } from "@/features/interviews/board/pieces";
 import { ClientTab } from "@/features/client-submissions/ui/client-tab";
 import { Unavailable, isUnreadable } from "@/components/feedback/unreadable";
+import { together } from "@/lib/reads/together";
 
 type Props = { vacancyId: string; vacancyTitle?: string; item: Participation; board: Board; onClose: () => void; onSubstate?: (id: string, substateId: string | null) => void; onMove?: (id: string, target: string) => void; onDisposition?: (id: string, kind: "discard" | "recover") => void; /** Reads the board again: without it nothing automatic is taken back here. */ onReload?: () => unknown; locked?: boolean; notice?: Notice; tabRequest?: { tab: string }; children?: ReactNode };
 export function CandidateSheet(props: Props) {
@@ -93,7 +94,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       setReading(true);
       let result;
       try {
-        const [detail, history] = await Promise.all([loadParticipationAction(vacancyId, item.id), loadHistoryAction(vacancyId, item.id)]);
+        const [detail, history] = await Promise.all([together(loadParticipationAction, vacancyId, item.id), together(loadHistoryAction, vacancyId, item.id)]);
         result = !detail.ok ? detail : !history.ok ? history : { ok: true, data: { detail: detail.data, history: history.data } } as const;
       } catch { result = { ok: false, reason: "no_response", reference: {} } as const; }
       if (!current) return;

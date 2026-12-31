@@ -37,6 +37,7 @@ import type { Contact, Known, Overview } from "../model";
 import { ContactsField } from "./contacts-field";
 import { ClientPreview, type Shown } from "./preview";
 import { reach } from "@/features/clients/reach";
+import { together } from "@/lib/reads/together";
 
 type Props = {
   vacancyId: string; title: string; board: Board; overview: Overview; items: Participation[]; criteria: readonly Criterion[]; marks: readonly Mark[];
@@ -53,7 +54,7 @@ export function SendDialog(props: Props) {
   const live = useRef(true);
   const loadSettings = () => {
     setSettingsFailed(false);
-    void reach(loadVacancySettingsAction(props.vacancyId)).then(result => {
+    void reach(together(loadVacancySettingsAction, props.vacancyId)).then(result => {
       if (!live.current) return;
       if (result.ok) { setClientSettings(result.data.settings.client); setAwaits(new Set(Object.entries(result.data.settings.columns).filter(([, column]) => column.purpose === "client_approval").map(([stage]) => stage))); }
       else setSettingsFailed(true);
@@ -119,7 +120,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
 
   const loadContacts = () => {
     setContactsFailed(false);
-    void reach(loadContactsAction(client.id)).then(result => {
+    void reach(together(loadContactsAction, client.id)).then(result => {
       if (!result.ok) return setContactsFailed(true);
       setContacts(result.data);
       // With one contact there is nothing to choose.
@@ -130,7 +131,7 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
   const [previewFailed, setPreviewFailed] = useState(false), [readingPreview, setReadingPreview] = useState(false);
   const loadPreview = () => {
     setReadingPreview(true);
-    void reach(loadPreviewAction(vacancyId, ids.split(","))).then(result => {
+    void reach(together(loadPreviewAction, vacancyId, ids.split(","))).then(result => {
       if (!live.current) return;
       setReadingPreview(false); setPreviewFailed(!result.ok);
       if (result.ok) setKnown(result.data);

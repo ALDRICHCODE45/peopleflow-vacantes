@@ -21,6 +21,7 @@ import { ExportDashboardButton } from "./export-button";
 import type { DashboardDetailPage as DetailPage } from "./model";
 import { boardHref, detailHref, FACET_PARAM, ORGANIC_CHANNELS, parseDashboardDetail, SORTS, withParams, type DashboardDetailState } from "./query";
 import { detailTitle, figureTitle, filterChips, freshnessLine, STATE_LABEL, STATUS_LABEL, summaryLine } from "./titles";
+import { together } from "@/lib/reads/together";
 
 const CHANGED = "employer-dashboard-detail-url-change";
 function subscribe(listener: () => void) {
@@ -42,10 +43,10 @@ function useDetailUrl() {
 function loadPage(state: DashboardDetailState, cursor?: string): Promise<MetricsResult<DetailPage>> {
   const input = { window: state.window, query: state.params, ...(cursor ? { cursor } : {}) };
   switch (state.kind) {
-    case "candidates": return listDashboardCandidatesAction(input);
-    case "deliveries": return listDashboardDeliveriesAction(input);
-    case "vacancies": return listDashboardVacanciesAction(input);
-    case "applications": return listDashboardApplicationsAction(input);
+    case "candidates": return together(listDashboardCandidatesAction, input);
+    case "deliveries": return together(listDashboardDeliveriesAction, input);
+    case "vacancies": return together(listDashboardVacanciesAction, input);
+    case "applications": return together(listDashboardApplicationsAction, input);
   }
 }
 

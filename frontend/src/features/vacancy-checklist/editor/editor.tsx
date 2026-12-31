@@ -26,6 +26,7 @@ import { DraftLeaveGuard } from "@/features/jobs/drafts/ui/draft-leave-guard";
 import { CriterionFields, KIND_LABELS } from "./criterion-dialog";
 import { CriteriaRows, CriterionMenu, applyCriterionAction } from "./rows";
 import { failureNotice, fieldErrors, type Notice } from "./feedback";
+import { together } from "@/lib/reads/together";
 export type ChecklistEditorProps = { draftId: string; checklist: Checklist; etag: string; stages: DraftPipelineStage[]; fields: SuggestionFields; questions: ScreeningQuestionV2[]; lifecycle?: Lifecycle; languageName?: (code: string) => string };
 const bodyOf = (checklist: Checklist): ChecklistBody => ({ criteria: checklist.criteria, reminder_stage_ids: checklist.reminder_stage_ids });
 /** Normalize schema key order/scalars: GET and PUT can have different object insertion order. */
@@ -119,7 +120,7 @@ export function ChecklistEditor({ draftId, checklist, etag: initialEtag, stages,
   async function recover() {
     if (busy.current || readOnly || !recovery) return;
     busy.current = true; setPending(true);
-    const result = await loadChecklistAction(draftId).catch(noResponse);
+    const result = await together(loadChecklistAction, draftId).catch(noResponse);
     if (!mounted.current) return;
     if (!result?.ok || !result.etag) report({ tone: "error", title: "No pudimos cargar la versión guardada", description: "Tus cambios siguen aquí. Vuelve a comprobar; no se enviará otro guardado." }, result && !result.ok ? result.reference : undefined);
     else {

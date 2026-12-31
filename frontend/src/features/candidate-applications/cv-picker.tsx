@@ -18,6 +18,7 @@ import { FileTile } from "@/features/candidate/cvs/library";
 import { formatSize, formatWord, SHORT_DATE } from "@/features/candidate/cvs/format";
 import { CvStorageUnavailable } from "@/features/candidate-cvs/storage-unavailable";
 import { failureCopy, failureStatus, uncertain } from "@/features/candidate-cvs/feedback";
+import { together } from "@/lib/reads/together";
 export function CvPicker({ library, selected, onSelect, onLibrary, error, onBusy, onWrongRole }: {
   library: CvLibrary; selected: string; onSelect: (id: string) => void; onLibrary: (library: CvLibrary) => void; error?: string; onBusy: (busy: boolean) => void; onWrongRole: (failure: CvFailure) => void;
 }) {
@@ -61,7 +62,7 @@ export function CvPicker({ library, selected, onSelect, onLibrary, error, onBusy
   async function checkLibrary() {
     if (locked.current) return;
     locked.current = true; setBusy(true); onBusy(true);
-    const result = await loadCvsAction().catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const);
+    const result = await together(loadCvsAction).catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const);
     locked.current = false; setBusy(false); onBusy(false);
     if (result.ok) {
       onLibrary(result.data); setFile(null); setNeedsCheck(false); setFileError(undefined); setStorageUnavailable(false);

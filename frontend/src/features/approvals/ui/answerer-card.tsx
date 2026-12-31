@@ -11,6 +11,7 @@ import { reach } from "@/features/clients/reach";
 import { useRefreshFacts } from "@/features/employer-vacancies/vacancy-config/section-facts";
 import { chooseAnswererAction, loadAnswererAction } from "../actions";
 import type { Answerer } from "../model";
+import { together } from "@/lib/reads/together";
 
 const OWNERS = "owners";
 
@@ -19,7 +20,7 @@ export function AnswererCard({ vacancyId, readOnly }: { vacancyId: string; readO
   const [data, setData] = useState<Answerer | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0), [saving, setSaving] = useState<string | null>(null), refresh = useRefreshFacts();
   useEffect(() => {
     let live = true;
-    void reach(loadAnswererAction(vacancyId)).then(result => { if (!live) return; setFailed(!result.ok); if (result.ok) setData(result.data); });
+    void reach(together(loadAnswererAction, vacancyId)).then(result => { if (!live) return; setFailed(!result.ok); if (result.ok) setData(result.data); });
     return () => { live = false; };
   }, [vacancyId, attempt]);
 

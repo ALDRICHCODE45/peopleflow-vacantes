@@ -9,6 +9,7 @@ import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
 import { loadDraftPipelineAction, type DraftPipelineActionResult } from "@/features/jobs/drafts/pipeline/actions";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
 import { pipelineLoadReason } from "./load-reason";
+import { together } from "@/lib/reads/together";
 /** Same mounted-client loading boundary as Columns, Delivery and Management. */
 export function VacancyChecklistModule({ draftId }: { draftId: string }) {
   const languages = useLanguageCatalog();
@@ -18,9 +19,9 @@ export function VacancyChecklistModule({ draftId }: { draftId: string }) {
   useEffect(() => {
     let current = true;
     Promise.all([
-      loadChecklistAction(draftId).catch((): Result<Checklist> => ({ ok: false, reason: "no_response", reference: {} })),
-      loadDraftForEditAction(draftId).catch((): DraftEditResult => ({ ok: false, reason: "no_response" })),
-      loadDraftPipelineAction(draftId).catch((): DraftPipelineActionResult => ({ ok: false, reason: "no_response", reference: {} })),
+      together(loadChecklistAction, draftId).catch((): Result<Checklist> => ({ ok: false, reason: "no_response", reference: {} })),
+      together(loadDraftForEditAction, draftId).catch((): DraftEditResult => ({ ok: false, reason: "no_response" })),
+      together(loadDraftPipelineAction, draftId).catch((): DraftPipelineActionResult => ({ ok: false, reason: "no_response", reference: {} })),
     ]).then(([checklist, draft, pipeline]) => { if (current) setLoaded({ id: draftId, checklist, draft, pipeline }); });
     return () => { current = false; };
   }, [draftId, attempt]);

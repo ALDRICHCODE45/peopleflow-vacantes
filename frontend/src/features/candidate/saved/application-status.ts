@@ -4,6 +4,7 @@ import { loadApplicationsAction } from "@/features/candidate-applications/action
 import type { ApplicationsPage, Result } from "@/features/candidate-applications/model";
 import type { Identity } from "@/features/identity/model";
 import { savedJobsQueryClient } from "@/features/saved-vacancies/queries";
+import { together } from "@/lib/reads/together";
 
 export type Application = ApplicationsPage["items"][number];
 export type ApplicationBadge = { label: string; variant: "neutral" | "info" | "review" };
@@ -25,7 +26,7 @@ async function scanApplications(match: (item: Application) => boolean, enough: (
   const found: Application[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const result: Result<ApplicationsPage> | null = await loadApplicationsAction(cursor ? { limit: PAGE, cursor } : { limit: PAGE }).catch(() => null);
+    const result: Result<ApplicationsPage> | null = await together(loadApplicationsAction, cursor ? { limit: PAGE, cursor } : { limit: PAGE }).catch(() => null);
     if (!result?.ok) { if (found.length === 0) throw new Error("applications unavailable"); break; }
     for (const item of result.data.items) if (match(item)) found.push(item);
     cursor = result.data.next_cursor;

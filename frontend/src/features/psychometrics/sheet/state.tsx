@@ -4,6 +4,7 @@ import { createComparisonAction, loadInvitationsAction, loadProfileAction, loadR
 import { notifyActionResult } from "@/components/feedback/notify";
 import { failureTitle, readConsequence } from "./feedback";
 import type { AssessmentResult, Invitation, Profile, Result } from "../model";
+import { together } from "@/lib/reads/together";
 
 const unavailable = { ok: false, reason: "no_response", reference: {} } as const;
 const Context = createContext<{ items: Invitation[]; failed: boolean; reading: boolean; retry: () => void; adopt: (invitation: Invitation) => void } | null>(null);
@@ -25,7 +26,7 @@ export function InvitationsProvider({ vacancyId, movementKey, children }: { vaca
     previousMovement.current = movementKey;
     if (!request.current || request.current.attempt !== attempt) {
       setReading(true);
-      request.current = { attempt, promise: loadInvitationsAction(vacancyId).catch(() => unavailable) };
+      request.current = { attempt, promise: together(loadInvitationsAction, vacancyId).catch(() => unavailable) };
     }
     const startedAt = revision.current;
     void request.current.promise.then(value => {
@@ -53,7 +54,7 @@ export function useInvitationProfile(vacancyId: string, needed: boolean) {
   useEffect(() => {
     if (!needed) return;
     let live = true;
-    request.current ??= loadProfileAction(vacancyId).catch(() => unavailable);
+    request.current ??= together(loadProfileAction, vacancyId).catch(() => unavailable);
     void request.current.then(value => { if (live) setProfile(value); });
     return () => { live = false; };
   }, [vacancyId, needed]);
@@ -79,8 +80,8 @@ export function useSheetResult(vacancyId: string, invitation: Invitation | undef
     let live = true;
     if (!request.current || request.current.attempt !== attempt) {
       request.current = { attempt,
-        result: loadResultAction({ vacancyId, invitationId: invitation.id }).catch(() => unavailable),
-        profile: loadProfileAction(vacancyId).catch(() => unavailable) };
+        result: together(loadResultAction, { vacancyId, invitationId: invitation.id }).catch(() => unavailable),
+        profile: together(loadProfileAction, vacancyId).catch(() => unavailable) };
     }
     void request.current.result.then(next => { if (live) setValue(next); });
     void request.current.profile.then(next => { if (live) setProfile(next); });

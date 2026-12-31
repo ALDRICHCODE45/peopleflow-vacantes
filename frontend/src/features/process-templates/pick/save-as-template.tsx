@@ -22,6 +22,7 @@ import { failureText, whatText } from "../list/texts";
 import { useTemplates } from "../list/use-templates";
 import type { VacancyTemplate } from "../model";
 import type { Requester } from "./vacancy-template";
+import { together } from "@/lib/reads/together";
 
 type Props = { vacancy: string; title: string; client: Requester };
 /** Where the two things go, when it is not one beside the other. */
@@ -32,7 +33,7 @@ export function VacancyOrigin({ vacancy, title, client, place }: Props & { place
   const { data } = useTemplates(), [now, setNow] = useState<VacancyTemplate | null>(null), [open, setOpen] = useState(false), button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let here = true;
-    void reach(loadVacancySettingsAction(vacancy)).then(result => { if (here && result.ok) setNow(result.data); });
+    void reach(together(loadVacancySettingsAction, vacancy)).then(result => { if (here && result.ok) setNow(result.data); });
     return () => { here = false; };
   }, [vacancy]);
   // Only a template that is still there can be opened; the vacancy keeps its own copy whatever happens to it.
@@ -59,7 +60,7 @@ function Form({ vacancy, title, client, busy, onClose }: Props & { busy: React.R
   useEffect(() => {
     let here = true;
     setFailed(false);
-    void reach(loadAsTemplateAction(vacancy)).then(result => { if (!here) return; if (result.ok) setDefinition(result.data.definition); else setFailed(true); });
+    void reach(together(loadAsTemplateAction, vacancy)).then(result => { if (!here) return; if (result.ok) setDefinition(result.data.definition); else setFailed(true); });
     return () => { here = false; };
   }, [vacancy, attempt]);
   const refuse = (text: string) => { setWrong(text); input.current?.focus(); };

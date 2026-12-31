@@ -5,6 +5,7 @@ import { FolderOpen } from "lucide-react";
 import { loadDocumentOverviewAction } from "../actions";
 import { isId } from "../paths";
 import { chooseCandidate, NO_FILTERS, type Filters } from "./rows";
+import { together } from "@/lib/reads/together";
 
 /** The vacancy's Documentos tab narrowed to one candidate (`?candidato=<participation id>`). */
 export const candidateDocumentsHref = (vacancyId: string, participationId: string) => `/empresa/vacantes/${vacancyId}/documentos?candidato=${participationId}`;
@@ -21,7 +22,7 @@ export function CandidateDocuments({ vacancyId, participationId }: { vacancyId: 
   useEffect(() => {
     let current = true;
     setCount(null);
-    Promise.resolve(loadDocumentOverviewAction(vacancyId, participationId)).then(result => {
+    Promise.resolve(together(loadDocumentOverviewAction, vacancyId, participationId)).then(result => {
       if (current && result?.ok) setCount(result.data.items.filter(item => item.participation_id === participationId).length);
     }, () => {});
     return () => { current = false; };

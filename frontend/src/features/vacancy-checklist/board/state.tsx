@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { notifyActionResult } from "@/components/feedback/notify";
 import { clearChecklistMarkAction, loadChecklistAction, loadChecklistMarksAction, setChecklistMarkAction } from "../actions";
 import type { Checklist, Mark, MarkBody } from "../model";
+import { together } from "@/lib/reads/together";
 
 function useChecklist(vacancyId: string, readOnly: boolean) {
   const [checklist, setChecklist] = useState<Checklist | null>(null);
@@ -24,7 +25,7 @@ function useChecklist(vacancyId: string, readOnly: boolean) {
     setReading(true);
     async function load() {
       try {
-        const [list, allMarks] = await Promise.all([loadChecklistAction(vacancyId), loadChecklistMarksAction(vacancyId)]);
+        const [list, allMarks] = await Promise.all([together(loadChecklistAction, vacancyId), together(loadChecklistMarksAction, vacancyId)]);
         if (!current) return;
         if (!list.ok || !allMarks.ok) { setFailed(true); return; }
         setChecklist(list.data); setMarks(allMarks.data.items); marksRef.current = allMarks.data.items; setFailed(false);

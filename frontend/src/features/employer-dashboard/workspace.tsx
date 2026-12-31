@@ -17,6 +17,7 @@ import { FollowUpSection } from "./sections/follow-up-section";
 import { SummarySection } from "./sections/summary-section";
 import { VacanciesSection } from "./sections/vacancies-section";
 import { useDashboardWindow } from "./use-dashboard-window";
+import { together } from "@/lib/reads/together";
 
 /** The metrics section hook keyed by the window: the dashboard has no other filter. */
 const NO_FILTERS: MetricsFilters = {};
@@ -44,12 +45,12 @@ export function DashboardWorkspace() {
   const { result } = useIdentity();
   const name = result?.ok ? result.data.user?.full_name : null;
   const key = String(window);
-  const summary = useDashboardSection(() => loadSummaryAction(window), key);
-  const attention = useDashboardSection(() => loadAttentionAction(), NOW);
-  const pipeline = useDashboardSection(() => loadPipelineAction(), NOW);
-  const vacancies = useDashboardSection(() => loadVacanciesAction(), NOW, true);
-  const recent = useDashboardSection(() => loadRecentAction(), NOW, true);
-  const origin = useDashboardSection(() => loadOriginAction(window), key, true);
+  const summary = useDashboardSection(() => together(loadSummaryAction, window), key);
+  const attention = useDashboardSection(() => together(loadAttentionAction), NOW);
+  const pipeline = useDashboardSection(() => together(loadPipelineAction), NOW);
+  const vacancies = useDashboardSection(() => together(loadVacanciesAction), NOW, true);
+  const recent = useDashboardSection(() => together(loadRecentAction), NOW, true);
+  const origin = useDashboardSection(() => together(loadOriginAction, window), key, true);
   const drill = drillFor(window);
   // Only what the API says about the session or the role replaces the board: a 404 (`not_found`) is a section that did not
   // load and keeps its own failure with «Reintentar»; a non-member gets 403 from the API (audit M3, README #3).

@@ -6,6 +6,7 @@ import { loadMeAction } from "./actions";
 import { clearRoleHint, writeRoleHint } from "./role-hint";
 import type { Identity, IdentityResult } from "./model";
 import { notifyActionResult } from "@/components/feedback/notify";
+import { together } from "@/lib/reads/together";
 
 export type IdentityState = {
   status: "loading" | "unauthenticated" | "ready";
@@ -32,7 +33,7 @@ function IdentityLoader({ children, session }: { children: React.ReactNode; sess
   React.useEffect(() => {
     if (key === null) return;
     let active = true;
-    void loadMeAction().catch((): IdentityResult => ({ ok: false, reason: "no_response", reference: {} })).then(result => {
+    void together(loadMeAction).catch((): IdentityResult => ({ ok: false, reason: "no_response", reference: {} })).then(result => {
       if (!active) return;
       setLoaded({ key, result });
       // Normal navigation never emits a toast. Only an explicit read retry does.

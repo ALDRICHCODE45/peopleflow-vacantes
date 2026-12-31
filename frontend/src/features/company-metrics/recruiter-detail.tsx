@@ -29,6 +29,7 @@ import { MetricsSection } from "./section";
 import { useMetricsUrl } from "./use-metrics-url";
 import { useSection } from "./use-section";
 import { effectivePeriod, serializeFilters, type MetricsFilters } from "./url-state";
+import { together } from "@/lib/reads/together";
 
 type Role = "owner" | "stakeholder";
 /** How far below the viewport the vacancy list starts loading (rule 17), as the board's lazy sections. */
@@ -88,7 +89,7 @@ function RecruiterDetailWorkspace({ userId, role }: { userId: string; role: Role
   // The page reads the period and the process filter only; the board's other filters do not narrow one person's numbers.
   const process = filters.process_kind ? { process_kind: filters.process_kind } : {};
   const periodFilters: MetricsFilters = { ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}), ...process };
-  const load = useCallback((next: MetricsFilters) => loadRecruiterAction({ userId, filters: next }), [userId]);
+  const load = useCallback((next: MetricsFilters) => together(loadRecruiterAction, { userId, filters: next }), [userId]);
   const state = useSection(load, periodFilters, `${userId}?${serializeFilters(periodFilters)}`);
   const period = effectivePeriod(filters, today);
   // Back keeps the board window and the process filter only, never this person as a filter (L47); replace, so the browser's Back skips it.

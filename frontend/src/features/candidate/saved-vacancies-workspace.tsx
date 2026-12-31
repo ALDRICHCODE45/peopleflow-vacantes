@@ -26,6 +26,7 @@ import { CARD, ClosedRow, EmptySaved, LoadingSavedJobs, QueueRow, VacancyPreview
 import { rank, reasons, SORT_KEYS, SORTS, summary, type SortKey } from "./saved/ranking";
 import { useNarrow } from "./saved/use-narrow";
 import motion from "./saved/saved.module.css";
+import { together } from "@/lib/reads/together";
 
 const plural = (n: number, singular: string, multiple: string) => `${n} ${n === 1 ? singular : multiple}`;
 const noResponse: SavedJobsFailure = { ok: false, reason: "no_response", reference: {} };
@@ -41,7 +42,7 @@ export function SavedVacanciesWorkspace() {
 function CandidateSavedJobs({ identity }: { identity: Identity }) {
   const client = savedJobsQueryClient(identity);
   const list = useQuery({ queryKey: savedJobsKey, queryFn: async () => {
-    const result = await loadSavedJobsAction().catch(() => noResponse);
+    const result = await together(loadSavedJobsAction).catch(() => noResponse);
     if (!result.ok) throw result;
     return result.data;
   } }, client);

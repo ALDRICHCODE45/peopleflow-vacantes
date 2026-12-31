@@ -6,6 +6,7 @@ import { loadDraftPublicationAction } from "@/features/jobs/drafts/pipeline/publ
 import type { DraftPublication } from "@/features/jobs/drafts/pipeline/publication-client";
 import { listDraftsAction } from "@/features/jobs/drafts/list/actions";
 import type { CloseCoverage } from "@/features/vacancy-lifecycle/model";
+import { together } from "@/lib/reads/together";
 
 /**
  * The live coverage the identity row needs to word a «filled» close («Cubierta» vs «Cubierta al cierre»). Only the pipeline's board
@@ -18,7 +19,7 @@ export async function readClosedCoverage(vacancyId: string, result: DraftEditRes
   const { lifecycle } = result.seed;
   if (lifecycle.publication !== "closed" || lifecycle.close_reason !== "filled" || !lifecycle.root_process_id) return undefined;
   try {
-    const rows = await listDraftsAction({ limit: 50, rootProcessId: lifecycle.root_process_id });
+    const rows = await together(listDraftsAction, { limit: 50, rootProcessId: lifecycle.root_process_id });
     const coverage = rows.ok ? rows.items.find(row => row.id === vacancyId)?.coverage : undefined;
     return coverage ?? undefined;
   } catch { return undefined; }
@@ -34,8 +35,8 @@ export function useVacancyIdentity(vacancyId: string) {
   useEffect(() => {
     let current = true;
     Promise.all([
-      loadDraftForEditAction(vacancyId).catch((): DraftEditResult => ({ ok: false, reason: "no_response" })),
-      loadDraftPublicationAction(vacancyId).catch(() => null),
+      together(loadDraftForEditAction, vacancyId).catch((): DraftEditResult => ({ ok: false, reason: "no_response" })),
+      together(loadDraftPublicationAction, vacancyId).catch(() => null),
     ]).then(async ([result, publication]) => {
       const coverage = await readClosedCoverage(vacancyId, result);
       if (current) setLoaded({ id: vacancyId, result, publication: publication?.ok ? publication.publication : null, ...(coverage ? { coverage } : {}) });

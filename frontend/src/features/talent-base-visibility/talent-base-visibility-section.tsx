@@ -19,6 +19,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { loadTalentBaseVisibilityAction, saveTalentBaseVisibilityAction } from "./actions";
 import { TALENT_BASE_MODES, type TalentBaseFailure, type TalentBaseMode, type TalentBaseVisibility } from "./model";
+import { together } from "@/lib/reads/together";
 
 type Recruiter = { id: string; name: string; email: string };
 type Notice = { lines: string[]; reload?: boolean; login?: boolean };
@@ -110,7 +111,7 @@ export function TalentBaseVisibilityRow() {
     // A failed read takes the editor away, so an open sheet and its question go with it.
     const adopt = (next: State) => { if (isActive()) { setState(next); if (next.kind === "error") { setOpen(false); setConfirmDiscard(false); } } };
     try {
-      const [document, team] = await Promise.all([loadTalentBaseVisibilityAction(), listTeamMembersAction()]);
+      const [document, team] = await Promise.all([together(loadTalentBaseVisibilityAction), together(listTeamMembersAction)]);
       if (!document.ok || !team.ok) return adopt({ kind: "error" });
       const recruiters = team.members.flatMap(member => member.role === "recruiter" && member.user ? [{ id: member.user.id, name: member.user.full_name, email: member.user.email }] : []);
       if (!isActive()) return;

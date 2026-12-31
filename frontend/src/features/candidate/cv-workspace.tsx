@@ -22,6 +22,7 @@ import { acceptedFormats, maxMegabytes } from "./cvs/format";
 import { CapacityBar, CvInlineDetail, CvPreviewPanel, CvRow, DropRow, EmptyCvs, FILE_ERROR_ID, LIMIT_REASON_ID, LoadingCvs, UPLOAD_DESCRIPTION_ID, type EditMode } from "./cvs/library";
 import { CARD } from "./saved/queue";
 import motion from "./cvs/cvs.module.css";
+import { together } from "@/lib/reads/together";
 
 type Status = { tone: "success" | "error"; text: string; failure?: CvFailure };
 type Entrance = "idle" | "rise" | "fade" | "off";
@@ -58,7 +59,7 @@ export function CvWorkspace() {
   useEffect(() => {
     let active = true;
     const started = performance.now();
-    void loadCvsAction().catch(() => noResponse).then(result => {
+    void together(loadCvsAction).catch(() => noResponse).then(result => {
       if (!active) return;
       if (result.ok) { setLibrary(result.data); setEntrance(performance.now() - started > 600 ? "fade" : "rise"); }
       else setStatus({ tone: "error", text: failureStatus(result, failureCopy(result)), failure: result });
@@ -84,7 +85,7 @@ export function CvWorkspace() {
     if (refreshing) return false;
     setRefreshing(true);
     try {
-      const result = await loadCvsAction();
+      const result = await together(loadCvsAction);
       if (!result.ok) {
         const copy = failureCopy(result);
         setStatus({ tone: "error", text: failureStatus(result, copy), failure: result });

@@ -15,6 +15,7 @@ import { commitmentBodySchema, commitmentNoteLength, commitmentNoteMessage, comm
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { BusinessDateField, formatCommitmentDate } from "./date-field";
 import { deliveryFailureNotice, recoveryLabels, type PipelineNotice } from "./feedback";
+import { together } from "@/lib/reads/together";
 
 type Saved = Extract<DraftDeliveryActionResult, { ok: true }>;
 type Intent = Parameters<typeof renegotiateDraftCommitmentAction>[0];
@@ -88,7 +89,7 @@ export function CommitmentDialog({ draftId, state, etag, finalFocus, onClose, on
   async function reload() {
     if (lock.current) return;
     setBusy(true);
-    const result = await loadDraftDeliveryAction(draftId).catch(noResponse);
+    const result = await together(loadDraftDeliveryAction, draftId).catch(noResponse);
     if (!alive.current) return;
     setBusy(false);
     if (!result.ok) { report(result); setStale(true); setRetry(false); return; }

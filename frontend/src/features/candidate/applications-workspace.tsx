@@ -21,6 +21,7 @@ import { ApplicationDetail, ApplicationRow, ApplicationsSkeleton, FirstApplicati
 import { isUnread } from "@/features/candidate/dashboard/insights";
 import { CARD } from "@/features/candidate/saved/queue";
 import motion from "@/features/candidate/saved/saved.module.css";
+import { together } from "@/lib/reads/together";
 type Filter = "all" | "attention" | "process" | "closed";
 /** Case- and accent-insensitive comparison key (same rule as the former prototype search). */
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase().trim();
@@ -96,7 +97,7 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
   }
   useEffect(() => {
     let active = true;
-    void loadApplicationsAction().catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const).then(result => {
+    void together(loadApplicationsAction).catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const).then(result => {
       if (!active) return;
       if (result.ok) setData(result.data); else setFailure(result);
     });
@@ -105,7 +106,7 @@ export function ApplicationsWorkspace({ initialApplicationId }: { initialApplica
   async function loadMore() {
     if (locked.current) return;
     locked.current = true; setPending(true);
-    const result = await loadApplicationsAction(data?.next_cursor ? { cursor: data.next_cursor } : {}).catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const);
+    const result = await together(loadApplicationsAction, data?.next_cursor ? { cursor: data.next_cursor } : {}).catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const);
     locked.current = false; setPending(false);
     if (result.ok) {
       setFailure(undefined); setLoaded(true);

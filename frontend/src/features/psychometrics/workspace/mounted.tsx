@@ -8,13 +8,14 @@ import { Spinner } from "@/components/ui/spinner";
 import type { AccountAssessments, Result } from "../model";
 import { answerable, PendingAssessments } from "./assessments";
 import { loadWorkspaceAssessmentsAction } from "./load";
+import { together } from "@/lib/reads/together";
 
 export function useWorkspaceAssessments() {
   const [result, setResult] = useState<Result<AccountAssessments>>();
   const request = useRef<Promise<Result<AccountAssessments>> | null>(null);
   useEffect(() => {
     let active = true;
-    request.current ??= loadWorkspaceAssessmentsAction().catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const);
+    request.current ??= together(loadWorkspaceAssessmentsAction).catch(() => ({ ok: false, reason: "no_response", reference: {} }) as const);
     void request.current.then(value => { if (active) setResult(value); });
     return () => { active = false; };
   }, []);

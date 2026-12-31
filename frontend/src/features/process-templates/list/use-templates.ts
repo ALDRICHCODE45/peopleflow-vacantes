@@ -5,6 +5,7 @@ import type { Failure } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
 import { loadTemplatesAction } from "../actions";
 import type { TemplateList } from "../definition";
+import { together } from "@/lib/reads/together";
 
 export function useTemplates() {
   const [data, setData] = useState<TemplateList | null>(null);
@@ -14,7 +15,7 @@ export function useTemplates() {
 
   const load = useCallback(async () => {
     setFailure(null);
-    const result = await reach(loadTemplatesAction());
+    const result = await reach(together(loadTemplatesAction));
     if (!here.current) return;
     if (result.ok) setData(result.data);
     else { setData(null); setFailure(result); }

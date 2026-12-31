@@ -18,12 +18,13 @@ import { boardSuccessCopy, type BoardWrite } from "./board-toast-copy";
 import { recoverySelection } from "./recovery";
 import { departureBody, isActiveHire } from "./departure";
 import { isReplacementAware } from "@/features/vacancy-lifecycle/replacement-state";
+import { together } from "@/lib/reads/together";
 export type Disposition = { kind: "discard" | "recover"; item: Participation; placementConfirmation: boolean; recoveryRequired?: boolean };
 
 type Confirmation = { item: Participation; target: string; placementExit: boolean; exitReason?: PlacementExitReason; note?: string; /** They are already there, and the note could not be saved. */ unsent?: string };
 const noResponse: Failure = { ok: false, reason: "no_response", reference: {} };
 async function readBoard(vacancyId: string): Promise<Result<Board>> {
-  try { return await loadBoardAction(vacancyId); } catch { return noResponse; }
+  try { return await together(loadBoardAction, vacancyId); } catch { return noResponse; }
 }
 
 /** Each item has a synchronous mutex. Reconciliation waits for in-flight writes,
@@ -39,7 +40,7 @@ export function useMovementBoard(vacancyId: string) {
   const refreshDelivery = useCallback(async (announce = false) => {
     const sequence = ++statusSequence.current;
     let details: DeliveryStatus | null = null;
-    try { const result = await loadDeliveryStatusAction(vacancyId); if (result.ok) details = result.status; } catch { /* Keep the server-confirmed summary without inventing details. */ }
+    try { const result = await together(loadDeliveryStatusAction, vacancyId); if (result.ok) details = result.status; } catch { /* Keep the server-confirmed summary without inventing details. */ }
     if (!alive.current) return;
     if (sequence === statusSequence.current) setDeliveryStatus(details);
     if (announce) notifyActionResult({ key: "pipeline-delivery", type: "success", title: "Entrega cumplida", description: fulfillmentToast(details?.state === "fulfilled" ? details.fulfillment : null) });

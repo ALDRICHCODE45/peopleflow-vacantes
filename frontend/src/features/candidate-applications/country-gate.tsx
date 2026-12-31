@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Failure } from "./model";
 import { cn } from "@/lib/utils";
+import { together } from "@/lib/reads/together";
 
 export type CountryScope = { work_mode?: string | null; remote_scope?: RemoteScopeRead };
 export function useCountryGate(job: CountryScope, candidate: boolean, failure?: Failure) {
@@ -17,7 +18,7 @@ export function useCountryGate(job: CountryScope, candidate: boolean, failure?: 
   useEffect(() => {
     if (!candidate) return;
     let active = true;
-    void loadProfileAction().catch(() => ({ ok: false, reason: "no_response", reference: {} } as const)).then(result => { if (active) setProfile(result); });
+    void together(loadProfileAction).catch(() => ({ ok: false, reason: "no_response", reference: {} } as const)).then(result => { if (active) setProfile(result); });
     return () => { active = false; };
   }, [candidate, attempt]);
   const scope = job.work_mode === "remote" && job.remote_scope?.kind === "countries" ? job.remote_scope.countries : undefined;

@@ -16,6 +16,7 @@ import type { Company, CompanyEditor } from "./api/company-client";
 import { loadCompanyStateAction, updateCompanyLocationAction, type UpdateCompanyLocationState } from "./actions";
 import { OptionalLocationField } from "@/features/geo/optional-location-field";
 import { cn } from "@/lib/utils";
+import { together } from "@/lib/reads/together";
 
 const conflictMessage = "La ubicación cambió. Mostramos la versión actual; revísala antes de guardar.";
 const uncertain = (kind?: string) => kind === "server_error" || kind === "no_response" || kind === "unrecognized_response";
@@ -67,7 +68,7 @@ export function CompanyLocationDialog({ company, onAdopt }: { company: Company; 
     if (busy.current) return;
     busy.current = true; setPending(true);
     try {
-      const current = await loadCompanyStateAction();
+      const current = await together(loadCompanyStateAction);
       if (current.kind === "exists" && current.company.id === company.id && current.role === "owner") {
         adopt(current.company); setResult(null); dismissActionResult("company-location");
       } else failure({ kind: "unrecognized_response", reference: {} });

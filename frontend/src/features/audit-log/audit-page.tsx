@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { loadCompanyStateAction, type CompanyState } from "@/features/employer-company/actions";
 import { AuditRestricted } from "./audit-restricted";
 import { AuditWorkspace } from "./audit-workspace";
+import { together } from "@/lib/reads/together";
 
 /**
  * «Auditoría»: the owner reads the company's audit log. The membership is resolved before anything else, so a
@@ -18,7 +19,7 @@ export function AuditPage() {
   useEffect(() => {
     let active = true;
     setState(null);
-    void loadCompanyStateAction().catch((): CompanyState => ({ kind: "no_response", reference: {} })).then(next => { if (active) setState(next); });
+    void together(loadCompanyStateAction).catch((): CompanyState => ({ kind: "no_response", reference: {} })).then(next => { if (active) setState(next); });
     return () => { active = false; };
   }, [attempt]);
 

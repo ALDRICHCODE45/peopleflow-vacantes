@@ -21,6 +21,7 @@ import { BLOCK_LIBRARY_V2 as BLOCK_LIBRARY } from "../defaults";
 import { validateSlug } from "../slug";
 import { canPublish, RECRUITER_PUBLISH_REASON } from "../permissions";
 import { COMPANY_LOGO_SETTINGS_HREF, COMPANY_SETTINGS_HREF } from "./site-settings";
+import { together } from "@/lib/reads/together";
 
 export type PublicationTarget = { tab: "sections" | "settings"; blockId?: string; library?: boolean };
 type Props = { controller: AutosaveController; role: string; companyKnown?: boolean; company: { name: string; logo_url: string | null }; published: SiteState["published"]; onState: (state: SiteState) => void; onNavigate: (target: PublicationTarget) => void; onConflict: (current: SiteState) => void };
@@ -167,7 +168,7 @@ export function SitePublication({ controller, role, company, companyKnown = true
     if (busy.current || !uncertain) return;
     busy.current = true; setPending(true);
     try {
-      const result = await loadSiteAction();
+      const result = await together(loadSiteAction);
       if (!alive.current) return;
       if (result.kind !== "success") {
         report("error", "No pudimos comprobar el estado", "No repetimos la operación. Puedes volver a comprobar sin modificar el sitio.");

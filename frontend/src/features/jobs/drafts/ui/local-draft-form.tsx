@@ -114,6 +114,7 @@ import { loadDraftPublicationAction } from "../pipeline/publication-actions";
 import type { ScreeningQuestionV2 } from "../screening-v2/model";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { useFocusClearOfSaveBar } from "./use-focus-clear-of-save-bar";
+import { together } from "@/lib/reads/together";
 
 /**
  * Complete local private-draft editor over the accepted 17-field model, shown
@@ -457,7 +458,7 @@ export function LocalDraftForm({
   React.useEffect(() => {
     if (!savedDraftId) return;
     let current = true;
-    void loadDraftPublicationAction(savedDraftId).then(result => {
+    void together(loadDraftPublicationAction, savedDraftId).then(result => {
       if (current && result.ok) {
         setPublished(initialLifecycle?.publication != null || result.publication.status === "published");
         setServerMissing(result.publication.missing);

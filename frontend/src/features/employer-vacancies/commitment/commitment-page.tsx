@@ -30,6 +30,7 @@ import { useFactsOf } from "../vacancy-config/section-facts";
 import { businessDaysTo } from "./dates";
 import { Stepper } from "./stepper";
 import { Timeline } from "./timeline";
+import { together } from "@/lib/reads/together";
 
 const NONE = "undefined", LEAVE = { title: "¿Salir sin guardar?", description: "Lo que cambiaste en la entrega y las plazas se perderá.", cancelLabel: "Seguir aquí", confirmLabel: "Salir sin guardar" };
 export type CommitmentProps = { draftId: string; delivery: Delivery; deliveryEtag: string; stages: { id: string; name: string }[]; management: Management; managementEtag: string; lifecycle?: Lifecycle;
@@ -42,7 +43,7 @@ export function CommitmentPage({ draftId, delivery, deliveryEtag, stages, manage
   // How many were delivered is only known by whoever counts them, and only of a published vacancy.
   useEffect(() => {
     let live = true;
-    if (d.published && !d.done) void Promise.resolve(loadDeliveryStatusAction(draftId)).then(result => { if (live) setStatus(result?.ok ? result.status : null); }, () => {});
+    if (d.published && !d.done) void Promise.resolve(together(loadDeliveryStatusAction, draftId)).then(result => { if (live) setStatus(result?.ok ? result.status : null); }, () => {});
     return () => { live = false; };
   }, [draftId, d.published, d.done, d.etag]);
   // The card of the section says the delivery: whatever saved it, also a new date.

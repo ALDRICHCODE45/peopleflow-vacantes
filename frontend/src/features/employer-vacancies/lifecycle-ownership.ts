@@ -5,6 +5,7 @@ import { useIdentity } from "@/features/identity/identity-session";
 import type { Identity } from "@/features/identity/model";
 import { getLifecycleAction, type LifecycleActionResult } from "@/features/vacancy-lifecycle/actions";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
+import { together } from "@/lib/reads/together";
 
 export type LifecycleSnapshot = Extract<LifecycleActionResult, { ok: true }>;
 
@@ -44,7 +45,7 @@ const ownershipKey = (jobId: string) => ["vacancy-ownership", jobId] as const;
 /** Only a 200 grants anything; a failure or a thrown action reads as «not yours», never as an error on a public page. */
 async function readOwnership(jobId: string): Promise<LifecycleSnapshot | null> {
   try {
-    const result = await getLifecycleAction(jobId);
+    const result = await together(getLifecycleAction, jobId);
     return result.ok ? result : null;
   } catch {
     return null;

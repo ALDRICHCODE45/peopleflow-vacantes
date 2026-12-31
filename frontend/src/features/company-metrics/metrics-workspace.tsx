@@ -22,6 +22,7 @@ import { SummaryStrip } from "./sections/summary-strip";
 import { useMetricsUrl } from "./use-metrics-url";
 import { useSection } from "./use-section";
 import { effectivePeriod, NO_REQUESTER, type MetricsFilters } from "./url-state";
+import { together } from "@/lib/reads/together";
 
 export function MetricsHeading({ title, description, version, computedAt }: { title: string; description: ReactNode; version?: string; computedAt?: Date }) {
   return <header className="flex flex-wrap items-end justify-between gap-3">
@@ -82,13 +83,13 @@ function useRememberedOptions(summary: MetricsSummary | null, cards: RecruiterCa
 export function MetricsWorkspace({ details }: { details?: (filters: MetricsFilters) => ReactNode }) {
   const { filters, key, update } = useMetricsUrl();
   const [today] = useState(mexicoToday);
-  const summary = useSection(loadSummaryAction, filters, key);
-  const closures = useSection(loadClosuresAction, filters, key, { lazy: true });
-  const compliance = useSection(loadComplianceAction, filters, key, { lazy: true });
-  const pipeline = useSection(loadPipelineAction, filters, key, { lazy: true });
-  const delays = useSection(loadDelaysAction, filters, key, { lazy: true });
-  const recruiters = useSection(loadRecruitersAction, filters, key, { lazy: true });
-  const origin = useSection(loadOriginAction, filters, key, { lazy: true });
+  const summary = useSection(input => together(loadSummaryAction, input), filters, key);
+  const closures = useSection(input => together(loadClosuresAction, input), filters, key, { lazy: true });
+  const compliance = useSection(input => together(loadComplianceAction, input), filters, key, { lazy: true });
+  const pipeline = useSection(input => together(loadPipelineAction, input), filters, key, { lazy: true });
+  const delays = useSection(input => together(loadDelaysAction, input), filters, key, { lazy: true });
+  const recruiters = useSection(input => together(loadRecruitersAction, input), filters, key, { lazy: true });
+  const origin = useSection(input => together(loadOriginAction, input), filters, key, { lazy: true });
   const options = useRememberedOptions(summary.data, recruiters.data);
   const period = effectivePeriod(filters, today);
   // The widest shortcut, while it is not the one that turned out empty.

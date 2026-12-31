@@ -8,13 +8,14 @@ import { canMoveTo, editorFromPipeline, moveStageTo, toPutBody, validateEditor, 
 import { appliedImpactNotice, pipelineFailureNotice } from "@/features/employer-vacancies/stage-config/feedback";
 import type { Board } from "./model";
 import type { Notice } from "./board-feedback";
+import { together } from "@/lib/reads/together";
 
 type Loaded = Extract<DraftPipelineActionResult, { ok: true }>;
 type Confirmation = { key: string; name: string; position: string; next: PipelineEditorState; etag: string; preview: PipelineImpactPreview };
 type ColumnNotice = Notice & { link?: { href: string; title: string } };
 const noResponse = { ok: false, reason: "no_response", reference: {} } as const;
 async function readPipeline(id: string): Promise<DraftPipelineActionResult> {
-  try { return await loadDraftPipelineAction(id) ?? noResponse; } catch { return noResponse; }
+  try { return await together(loadDraftPipelineAction, id) ?? noResponse; } catch { return noResponse; }
 }
 
 /** Preview and confirmation share one immutable proposal/ETag. Neither changes the
@@ -38,7 +39,7 @@ export function useBoardColumnOrder(vacancyId: string, board: Board | null, disa
     alive.current = true;
     let current = true;
     // The order is part of the process: whoever only looks at it is not offered to change it. If that cannot be known, the API says it.
-    void Promise.all([readPipeline(vacancyId), loadProcessAction(vacancyId).catch(() => null)]).then(([result, process]) => {
+    void Promise.all([readPipeline(vacancyId), together(loadProcessAction, vacancyId).catch(() => null)]).then(([result, process]) => {
       if (!current) return;
       setAllowed(!process?.ok || process.data.can_edit || process.data.read_only_reason !== "not_responsible");
       if (result.ok) setLoaded(result);

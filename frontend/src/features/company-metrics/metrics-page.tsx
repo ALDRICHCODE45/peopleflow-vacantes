@@ -8,6 +8,7 @@ import { ForbiddenCard } from "@/features/identity/forbidden-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadMetricsAccessAction } from "./actions";
 import type { MetricsAccess } from "./model";
+import { together } from "@/lib/reads/together";
 
 /**
  * Metrics are for the owner and stakeholders (D2): explained once, never retried. Same pattern as the restricted audit.
@@ -29,7 +30,7 @@ export function MetricsAccessGate({ label, children }: { label: string; children
   useEffect(() => {
     let active = true;
     setAccess(null);
-    void loadMetricsAccessAction().catch((): MetricsAccess => ({ ok: false, reason: "no_response", reference: {} })).then(next => { if (active) setAccess(next); });
+    void together(loadMetricsAccessAction).catch((): MetricsAccess => ({ ok: false, reason: "no_response", reference: {} })).then(next => { if (active) setAccess(next); });
     return () => { active = false; };
   }, [attempt]);
 

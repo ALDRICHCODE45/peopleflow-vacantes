@@ -6,6 +6,7 @@ import { loadInboxAction } from "./actions";
 import type { Asked, Inbox, InboxItem } from "./model";
 import { useNews } from "@/lib/news";
 import { tellCount } from "./use-inbox-count";
+import { together } from "@/lib/reads/together";
 
 export const INBOX_REFRESH_MS = 60_000;
 
@@ -28,7 +29,7 @@ export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) 
     // As many pages as are on screen, so that a refresh never shortens the list.
     for (let page = 0; page < pages.current; page++) {
       const cursor: string | null = last?.next_cursor ?? null;
-      const result: Result<Inbox> = await reach(loadInboxAction({ view, type, client, search, cursor }));
+      const result: Result<Inbox> = await reach(together(loadInboxAction, { view, type, client, search, cursor }));
       if (mine !== generation.current) return;
       if (!result.ok) return setState(old => old.asked === asked && old.inbox && result.code !== "unauthenticated" ? old : { asked, inbox: null, failure: result });
       items = joined(items, result.data.items);
@@ -59,7 +60,7 @@ export function useInbox({ view, type, client, search }: Omit<Asked, "cursor">) 
     if (!cursor || loadingMore) return;
     const mine = ++generation.current;
     setLoadingMore(true); setMoreFailed(false);
-    const result = await reach(loadInboxAction({ view, type, client, search, cursor }));
+    const result = await reach(together(loadInboxAction, { view, type, client, search, cursor }));
     setLoadingMore(false);
     if (mine !== generation.current) return;
     if (!result.ok) return setMoreFailed(true);

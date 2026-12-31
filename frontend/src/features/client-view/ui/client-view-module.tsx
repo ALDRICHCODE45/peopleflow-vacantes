@@ -21,6 +21,7 @@ import { loadClientViewAction, setContactSeesAction, changeClientViewAction } fr
 import type { ClientView, ContactView } from "../model";
 import { WhatTheySee } from "./what-they-see";
 import { ClientViewSkeleton } from "./loading";
+import { together } from "@/lib/reads/together";
 
 const NOTHING: Portal = { progress: false, people: false, agreements: false, documents: false, times: false };
 const notice = { key: "client-view" };
@@ -30,7 +31,7 @@ export function ClientViewModule({ draftId }: { draftId: string }) {
   const [loaded, setLoaded] = useState<{ id: string; data?: ClientView; error?: string } | null>(null);
   useEffect(() => {
     let current = true;
-    void reach(loadClientViewAction(draftId)).then(result => { if (current) setLoaded({ id: draftId, ...(result.ok ? { data: result.data } : { error: result.code === "uncertain" ? "no_response" : result.code }) }); });
+    void reach(together(loadClientViewAction, draftId)).then(result => { if (current) setLoaded({ id: draftId, ...(result.ok ? { data: result.data } : { error: result.code === "uncertain" ? "no_response" : result.code }) }); });
     return () => { current = false; };
   }, [draftId, attempt]);
 
@@ -59,7 +60,7 @@ function Content({ draftId, start, readOnly }: { draftId: string; start: ClientV
       const result = await save();
       if (result.ok) done?.();
       else if (result.code === "process_settings_changed" || result.code === "not_found") {
-        const fresh = await reach(loadClientViewAction(draftId));
+        const fresh = await reach(together(loadClientViewAction, draftId));
         if (fresh.ok) put(fresh.data);
         notifyActionResult({ ...notice, type: "warning", title: "Alguien la cambió antes", description: "Así está ahora. Si todavía hace falta, cámbiala otra vez." });
       } else notifyActionResult({ ...notice, type: "error", title: "No se guardó el cambio", description: result.code === "forbidden" ? "No tienes permiso para configurar esta vacante." : "Sigue como estaba. Vuelve a intentar.", reference: result.reference });
