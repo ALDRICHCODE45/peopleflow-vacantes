@@ -310,6 +310,8 @@ func newRouter(d routerDeps) chi.Router {
 				r.Put("/v2/me/company/job-drafts/{id}/automations/{stage_id}/{kind}", d.vacancyTemplateHandler.Adjust)
 				r.Get("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Get)
 				r.Put("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Put)
+				// Whoever works the vacancy sees its map; only the owner makes a template of it.
+				r.Get("/v2/me/company/job-drafts/{id}/as-template", d.vacancyTemplateHandler.AsTemplate)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireOwner)
@@ -317,7 +319,6 @@ func newRouter(d routerDeps) chi.Router {
 				r.Put("/v2/me/company/process-templates/{id}", d.processTemplateHandler.Change)
 				r.Post("/v2/me/company/process-templates/{id}/archive", d.processTemplateHandler.Archive)
 				r.Put("/v2/me/company/process-template-uses", d.processTemplateHandler.Assign)
-				r.Get("/v2/me/company/job-drafts/{id}/as-template", d.vacancyTemplateHandler.AsTemplate)
 			})
 		})
 	}

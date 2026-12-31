@@ -244,7 +244,16 @@ func TestVacancyTemplate_AVacancyAsATemplate(t *testing.T) {
 		t.Errorf("\n%s\n%s", out.Definition, w.named(t, "Volumen").Definition)
 	}
 	w.want(t, w.ask(t, w.owner, "POST", "process-templates", written(uuid.NewString(), "De una vacante", string(out.Definition))), 201)
-	w.want(t, w.ask(t, w.recruiter, "GET", "job-drafts/"+id+"/as-template", ""), 403)
+	// Whoever works it reads the same, for its map; nobody else of the company, and making a template is still of the owner.
+	mine := w.ask(t, w.recruiter, "GET", "job-drafts/"+id+"/as-template", "")
+	w.want(t, mine, 200)
+	if string(mine.body) != string(r.body) {
+		t.Errorf("the recruiter reads something else: %s", mine.body)
+	}
+	w.want(t, w.ask(t, w.recruiter, "POST", "process-templates", written(uuid.NewString(), "Del reclutador", string(out.Definition))), 403)
+	w.want(t, w.ask(t, w.stakeholder, "GET", "job-drafts/"+id+"/as-template", ""), 403)
+	theirs := w.made(t, w.vacancy(t, w.owner, "?process_template="+template, "", form(t, w, "Volumen")))
+	w.want(t, w.ask(t, w.recruiter, "GET", "job-drafts/"+theirs+"/as-template", ""), 404)
 	// One from before templates, which nobody configured, is «Directo».
 	if _, err := w.pool.Exec(context.Background(), `DELETE FROM job_draft_process_settings WHERE draft_id=$1`, id); err != nil {
 		t.Fatal(err)
