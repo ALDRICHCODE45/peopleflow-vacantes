@@ -30,7 +30,7 @@ it.each([["draft","Editar borrador",true],["vacancy","Editar vacante",false]] as
   expect(await screen.findByText(title)).toHaveAttribute("aria-current","page");
   expect(screen.queryByRole("heading",{level:1})).not.toBeInTheDocument();
   const link = screen.queryByRole("link", {name:"Configurar columnas"});
-  if (columns) { expect(link).toHaveAttribute("href", `/empresa/vacantes/${id}/configuracion/columnas`); expect(link!.compareDocumentPosition(screen.getByTestId("draft-loader")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); }
+  if (columns) { expect(link).toHaveAttribute("href", `/empresa/vacantes/${id}/configuracion/proceso`); expect(link!.compareDocumentPosition(screen.getByTestId("draft-loader")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); }
   else expect(link).not.toBeInTheDocument();
 });
 it.each(["bad","../nuevo",""])("notFound for invalid UUID %j before mounting the client loader", async draftId => {

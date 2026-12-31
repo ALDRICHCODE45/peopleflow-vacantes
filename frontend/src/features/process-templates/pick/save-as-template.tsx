@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { cn } from "cn";
 import { Copy } from "lucide-react";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,11 @@ import type { VacancyTemplate } from "../model";
 import type { Requester } from "./vacancy-template";
 
 type Props = { vacancy: string; title: string; client: Requester };
+/** Where the two things go, when it is not one beside the other. */
+export type OriginParts = (origin: ReactNode, save: ReactNode) => ReactNode;
 
 /** Where a vacancy came from, and the shortest way of making a template: saving one that already works well. */
-export function VacancyOrigin({ vacancy, title, client }: Props) {
+export function VacancyOrigin({ vacancy, title, client, place }: Props & { place?: OriginParts }) {
   const { data } = useTemplates(), [now, setNow] = useState<VacancyTemplate | null>(null), [open, setOpen] = useState(false), button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let here = true;
@@ -33,13 +36,13 @@ export function VacancyOrigin({ vacancy, title, client }: Props) {
     return () => { here = false; };
   }, [vacancy]);
   // Only a template that is still there can be opened; the vacancy keeps its own copy whatever happens to it.
-  const origin = data?.items.find(({ id }) => id === now?.template?.id), LINK = "inline-flex min-h-10 items-center rounded-md font-semibold text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline";
-  if (!now?.template && !data?.can_edit) return null;
-  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-    {now?.template && <p className="min-w-0 text-sm text-muted-foreground">Empezó con {origin ? <Link href={`/empresa/plantillas/${origin.id}`} className={LINK}>«{now.template.name}»</Link> : <span className="font-semibold text-foreground">«{now.template.name}»</span>}{origin && now.template.version !== null && origin.version > now.template.version && ", que cambió después"}{now.can_change && <>. <Link href={`/empresa/vacantes/borradores/${vacancy}#draft-template`} className={LINK}>Cambiar</Link></>}</p>}
-    {data?.can_edit && <Button ref={button} type="button" variant="outline" className="h-10 rounded-xl px-3.5" onClick={() => setOpen(true)}><Copy aria-hidden="true" data-icon="inline-start" />Guardar como plantilla</Button>}
-    <SaveAsTemplate open={open} vacancy={vacancy} title={title} client={client} onClose={() => setOpen(false)} finalFocus={button} />
-  </div>;
+  const origin = data?.items.find(({ id }) => id === now?.template?.id), LINK = cn("rounded-md font-semibold text-primary-text underline-offset-4 outline-none hover:underline focus-visible:pf-focus-outline", !place && "inline-flex min-h-10 items-center");
+  const from = now?.template && <>Empezó con {origin ? <Link href={`/empresa/plantillas/${origin.id}`} className={LINK}>«{now.template.name}»</Link> : <span className="font-semibold text-foreground">«{now.template.name}»</span>}{origin && now.template.version !== null && origin.version > now.template.version && ", que cambió después"}{now.can_change && <>. <Link href={`/empresa/vacantes/borradores/${vacancy}#draft-template`} className={LINK}>Cambiar</Link></>}</>;
+  const save = data?.can_edit && <Button ref={button} type="button" variant="outline" className="h-10 rounded-xl px-3.5" onClick={() => setOpen(true)}><Copy aria-hidden="true" data-icon="inline-start" />Guardar como plantilla</Button>;
+  const dialog = <SaveAsTemplate open={open} vacancy={vacancy} title={title} client={client} onClose={() => setOpen(false)} finalFocus={button} />;
+  if (place) return <>{place(from, save)}{dialog}</>;
+  if (!from && !save) return null;
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{from && <p className="min-w-0 text-sm text-muted-foreground">{from}</p>}{save}{dialog}</div>;
 }
 
 function SaveAsTemplate({ open, onClose, finalFocus, ...props }: Props & { open: boolean; onClose: () => void; finalFocus: React.RefObject<HTMLButtonElement | null> }) {

@@ -38,7 +38,7 @@ const columnSchema = z.object({
   /** Where somebody goes back to when the client, or whoever is in charge, says no (column-questions-v1 §1). Absent: they stay, and it asks. */
   on_no: z.object({ to: keySchema }).optional(),
 });
-export type Column = z.infer<typeof columnSchema>;
+export type Column = z.infer<typeof columnSchema> & { /** Only on the screen, and only in a vacancy: which of its columns this one is. A new one has none. */ id?: string };
 
 export const definitionSchema = z.object({
   schema_version: z.literal(1),
@@ -51,13 +51,13 @@ export const definitionSchema = z.object({
   client: clientSettingsSchema,
   interview: interviewSettingsSchema,
 });
-export type Definition = z.infer<typeof definitionSchema>;
+export type Definition = Omit<z.infer<typeof definitionSchema>, "columns"> & { columns: Column[] };
 
 export const templateSchema = z.object({
   id: z.string().uuid(), name: z.string(), version: z.number().int(), definition: definitionSchema, updated_at: z.string(),
   company_default: z.boolean(), clients: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
-export type Template = z.infer<typeof templateSchema>;
+export type Template = Omit<z.infer<typeof templateSchema>, "definition"> & { definition: Definition };
 
 export const templateListSchema = z.object({ items: z.array(templateSchema), recommended_id: z.string().uuid().nullable(), can_edit: z.boolean() });
-export type TemplateList = z.infer<typeof templateListSchema>;
+export type TemplateList = Omit<z.infer<typeof templateListSchema>, "items"> & { items: Template[] };

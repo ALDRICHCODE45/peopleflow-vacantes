@@ -52,21 +52,15 @@ it.each(["2026-11-30", null])("uses the api commitment date, not the snapshot, i
   fireEvent.change(screen.getByLabelText("Nuevo responsable"), { target: { value: "user-luis" } });
   expect(screen.getByText(copy)).toBeVisible();
 });
-it("reserves a full-width status row above the three team actions", async () => {
+it("says how it went above the actions of the team, and nothing before", async () => {
   const fixture = createFixtureClient("owner");
   const team = await fixture.getTeam(); team.viewer.can.leave = true;
   render(<TeamView client={{ ...fixture, persisted: true, getTeam: async () => team, changeMode: async () => team }} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Cambiar modo" }));
+  const change = await screen.findByRole("button", { name: "Cambiar modo" }); expect(screen.queryByRole("status")).not.toBeInTheDocument(); fireEvent.click(change);
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cambiar modo" }));
   const status = await screen.findByText("Modo del equipo cambiado.");
-  const footer = document.querySelector('#current-team [data-slot="card-footer"]')!;
-  const bar = footer.querySelector('[data-pf-action-bar]')!;
-  expect(bar).toHaveClass("flex-col");
-  const row = footer.querySelector('[data-pf-action-status-slot]')!.parentElement!;
-  expect(row).toContainElement(status);
-  expect(row).toHaveClass("w-full");
-  expect(row).not.toContainElement(screen.getByRole("button", { name: "Agregar al equipo" }));
-  expect(bar.querySelector('[data-pf-action-bar-actions]')).toHaveClass("max-sm:flex-col", "max-sm:w-full");
+  expect(status.compareDocumentPosition(screen.getByRole("button", { name: "Agregar al equipo" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const name of ["Reasignar responsable", "Salir de la vacante"]) expect(screen.getByRole("button", { name })).toBeEnabled();
 });
 const errors = [
   [409, "responsible_cannot_leave", "El dueño debe asignar un reemplazo antes de tu salida."],

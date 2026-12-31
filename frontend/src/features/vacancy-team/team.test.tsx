@@ -30,8 +30,8 @@ afterEach(cleanup);
 it("hides every write entry point with the single reads-only switch without changing capabilities", async () => {
   const client = createFixtureClient("owner"); const before = await client.getTeam();
   render(<TeamView client={client} writesAvailable={false} />);
-  await screen.findByRole("heading", { name: "Equipo actual" });
-  for (const name of ["Cambiar modo", "Agregar al equipo", "Reasignar responsable", "Salir de la vacante", /Acciones de/]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  await screen.findByText("Ana López");
+  for (const name of ["Cambiar", "Agregar al equipo", "Reasignar responsable", "Salir de la vacante", /Acciones de/]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   expect(await client.getTeam()).toEqual(before);
 });
 it("shows ended access without exposing vacancy data", async () => {
@@ -46,21 +46,23 @@ it("recovers invalid_cursor from the first page without writes", async () => {
   const client = createFixtureClient("long-history");
   const getHistory = vi.fn(async (cursor?: string) => { if (cursor) throw new TeamError("invalid_cursor", 400); return client.getHistory(); });
   render(<TeamView client={{ ...client, getHistory }} writesAvailable={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ver movimientos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver todos los movimientos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver más" }));
   expect(await screen.findByRole("heading", { name: "No pudimos cargar los movimientos" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar movimientos" }));
   await waitFor(() => expect(getHistory).toHaveBeenLastCalledWith(undefined));
-  expect(await screen.findByRole("heading", { name: "Equipo actual" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Ver movimientos" })).toBeVisible();
 });
 it("replaces the team when access ends during history pagination", async () => {
   const client = createFixtureClient("long-history");
   const getHistory = async (cursor?: string) => { if (cursor) throw new TeamError("team_access_ended", 404); return client.getHistory(); };
   render(<TeamView client={{ ...client, getHistory }} writesAvailable={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ver movimientos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver todos los movimientos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver más" }));
   expect(await screen.findByRole("heading", { name: "Ya no formas parte del equipo de esta vacante" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Equipo actual" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Ana López")).not.toBeInTheDocument();
 });
 it.each([[401, "Tu sesión expiró"], [404, "No encontramos esta vacante"]] as const)("uses existing configuration handling for %s", async (status, heading) => {
   const client = createFixtureClient("owner");
@@ -74,76 +76,64 @@ it("omits the reassign summary without a fixture snapshot", async () => {
   expect(screen.queryByText(/^Hoy:/)).not.toBeInTheDocument();
 });
 
-it("shows owner capabilities and preserves mode → team → history order", async () => {
+it("shows owner capabilities with mode line, members and collapsed history", async () => {
   const { container } = render(<TeamView client={createFixtureClient("owner")} />);
   expect(await screen.findByRole("button", { name: "Reasignar responsable" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Cambiar modo" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Agregar al equipo" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Salir de la vacante" })).not.toBeInTheDocument();
   expect(container.querySelectorAll('[data-slot="avatar-fallback"]')).toHaveLength(2);
-  expect(screen.getAllByRole("heading", { level: 3 }).slice(0, 3).map(element => element.textContent)).toEqual(["Modo del equipo", "Equipo actual", "Movimientos del equipo"]);
   expect(screen.getByRole("button", { name: "Acciones de Ana López" })).toHaveAttribute("aria-haspopup", "menu");
   expect(screen.getByText("Plazo 20 nov 2026 · propio")).toBeVisible();
   expect(screen.getByText("Plazo 30 nov 2026 · fecha compromiso")).toBeVisible();
-  expect(screen.queryByText(/^Desde /)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Ver movimientos" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Movimientos del equipo" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Ver movimientos" }));
+  expect(screen.getByRole("heading", { name: "Movimientos del equipo" })).toBeVisible();
 });
 it("collaborator only sees fixture can actions; changing is_owner never grants permissions", async () => {
   const client = createFixtureClient("collaborator");
   const team = await client.getTeam(); team.viewer.is_owner = true;
   render(<TeamView client={{ ...client, getTeam: async () => team }} />);
   expect(await screen.findByRole("button", { name: "Salir de la vacante" })).toBeVisible();
-  for (const name of ["Agregar al equipo", "Cambiar modo", "Reasignar responsable", "Acciones de Ana López"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  for (const name of ["Agregar al equipo", "Cambiar", "Reasignar responsable", "Acciones de Ana López"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
 });
 it.each([
   [true, false, false], [false, true, false], [false, false, true],
   [true, true, true], [false, false, false],
-])("groups only granted team actions in the footer (%s, %s, %s)", async (add, reassign, leave) => {
+])("shows only granted team actions (%s, %s, %s)", async (add, reassign, leave) => {
   const client = createFixtureClient("owner");
   const team = await client.getTeam();
   team.viewer.can = { ...team.viewer.can, add_member: add, reassign_responsible: reassign, leave };
-  const { container } = render(<TeamView client={{ ...client, getTeam: async () => team }} />);
-  await screen.findByRole("heading", { name: "Equipo actual" });
-  const card = container.querySelector("#current-team")!;
-  const footer = card.querySelector('[data-slot="card-footer"]');
-  expect(!!footer).toBe(add || reassign || leave);
-  for (const [label, allowed, style] of [["Agregar al equipo", add, "bg-primary"], ["Reasignar responsable", reassign, "border-border"], ["Salir de la vacante", leave, "hover:bg-muted"]] as const) {
-    const button = screen.queryByRole("button", { name: label });
-    expect(!!button).toBe(allowed);
-    if (button) {
-      expect(button.closest('[data-slot="card-footer"]')).toBe(footer);
-      expect(button).toHaveClass(style);
-    }
+  render(<TeamView client={{ ...client, getTeam: async () => team }} />);
+  await screen.findByText("Ana López");
+  for (const [label, allowed] of [["Agregar al equipo", add], ["Reasignar responsable", reassign], ["Salir de la vacante", leave]] as const) {
+    expect(!!screen.queryByRole("button", { name: label })).toBe(allowed);
   }
-  if (footer) expect(footer.querySelectorAll('[data-pf-action-bar-actions]')).toHaveLength(1);
 });
 it.each([
-  ["owner", "El responsable recibe el crédito directo; los colaboradores participan."],
+  ["owner", "El responsable recibe el crédito directo."],
   ["shared", "El crédito de cada placement es de todo el equipo."],
-] as const)("shows one mode explanation for %s and gives the team more desktop width", async (fixture, sentence) => {
-  const { container } = render(<TeamView client={createFixtureClient(fixture)} />);
-  await screen.findByRole("heading", { name: "Equipo actual" });
+] as const)("shows the mode explanation as a line for %s", async (fixture, sentence) => {
+  render(<TeamView client={createFixtureClient(fixture)} />);
+  await screen.findByText("Ana López");
   expect(screen.getByText(sentence)).toBeVisible();
-  expect(screen.queryByText("Cómo se atribuyen los próximos placements.")).not.toBeInTheDocument();
-  expect(container.querySelector("#current-team")!.parentElement!.parentElement).toHaveClass("lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]");
 });
-it("renders an actionable empty history", async () => {
+it("renders an actionable empty history when expanded", async () => {
   render(<TeamView client={createFixtureClient("empty-history")} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ver movimientos" }));
   expect(await screen.findByRole("heading", { name: "Aún no hay cambios en el equipo" })).toBeVisible();
 });
-it("skeleton preserves the owner card composition slots", async () => {
-  const slots = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-slot]')).map(element => element.getAttribute("data-slot")).filter(slot => /^card(?:-|$)/.test(slot ?? ""));
-  const skeleton = render(<TeamSkeleton />);
-  const expected = slots(skeleton.container);
-  skeleton.unmount();
-  const view = render(<TeamView client={createFixtureClient("owner")} />);
-  await screen.findByRole("heading", { name: "Equipo actual" });
-  // Keep the approved loading state; the compact mode card no longer needs a content slot.
-  expect(slots(view.container.querySelector("#current-team")!)).toEqual(expected.slice(8, 14));
+it("skeleton renders a loading state", () => {
+  const { container } = render(<TeamSkeleton />);
+  expect(screen.getByRole("status")).toHaveTextContent("Cargando equipo y movimientos");
+  expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
 });
 it("refreshes paginated history from page one after its own write and reports an in-memory result", async () => {
   const client = createFixtureClient("long-history");
   const getHistory = vi.spyOn(client, "getHistory");
   render(<TeamView client={client} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ver movimientos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver todos los movimientos" }));
   fireEvent.click(await screen.findByRole("button", { name: "Ver más" }));
   await waitFor(() => expect(getHistory).toHaveBeenLastCalledWith("page:20"));

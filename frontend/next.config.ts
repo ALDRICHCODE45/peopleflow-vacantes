@@ -28,12 +28,16 @@ const nextConfig: NextConfig = {
     ])];
   },
   async redirects() {
+    const cfg = `/empresa/vacantes/${VACANCY_ID}/configuracion`;
     return [
-      // The Configuración tab opens at its first module. This is an HTTP redirect, not a page-level `redirect()`: a page-level one
-      // reaches an in-flight client navigation as a redirect error that `RedirectBoundary` turns into a second `router.replace`
-      // after the render, which races a Link click on another tab («Rendered more hooks than during the previous render»). An HTTP
-      // redirect is resolved inside the single router action, so there is nothing left to race.
-      { source: `/empresa/vacantes/${VACANCY_ID}/configuracion`, destination: "/empresa/vacantes/:jobId/configuracion/columnas", permanent: false },
+      // Old module slugs → new sections. The backend still links to old ones, so the redirects stay.
+      { source: `${cfg}/columnas`, destination: "/empresa/vacantes/:jobId/configuracion/proceso", permanent: false },
+      { source: `${cfg}/automatizaciones`, destination: "/empresa/vacantes/:jobId/configuracion/proceso", permanent: false },
+      { source: `${cfg}/solicitud`, destination: "/empresa/vacantes/:jobId/configuracion/entrega", permanent: false },
+      { source: `${cfg}/checklist`, destination: "/empresa/vacantes/:jobId/configuracion/evaluacion#checklist", permanent: false },
+      { source: `${cfg}/psicometria`, destination: "/empresa/vacantes/:jobId/configuracion/evaluacion#prueba", permanent: false },
+      { source: `${cfg}/equipo`, destination: "/empresa/vacantes/:jobId/configuracion/personas", permanent: false },
+      { source: `${cfg}/cliente`, destination: "/empresa/vacantes/:jobId/configuracion/personas#cliente", permanent: false },
     ];
   },
 };

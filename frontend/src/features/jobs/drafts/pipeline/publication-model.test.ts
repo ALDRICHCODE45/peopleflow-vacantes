@@ -10,7 +10,7 @@ it("maps all sixteen server codes and routes by owning module", () => {
  expect(MISSING_ITEMS.title_missing.label).toBe("Título");
  expect(MISSING_ITEMS.commitment_date_past.label).toBe("La fecha compromiso ya pasó");
  expect(MISSING_ITEMS.title_missing.href("id")).toBe("/empresa/vacantes/borradores/id");
- expect(MISSING_ITEMS.request_date_missing.href("id")).toBe("/empresa/vacantes/id/configuracion/solicitud");
+ expect(MISSING_ITEMS.request_date_missing.href("id")).toBe("/empresa/vacantes/id/configuracion/entrega");
  expect(MISSING_ITEMS.delivery_target_missing.href("id")).toBe("/empresa/vacantes/id/configuracion/entrega");
 });
 it("uses consistent delivery labels and formats published save rejections in server order", () => {

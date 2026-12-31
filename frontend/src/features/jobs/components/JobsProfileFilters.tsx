@@ -61,7 +61,7 @@ export function JobsProfileFields({ idPrefix, query, onChange, languages, errors
         <FieldLabel htmlFor={`${idPrefix}education_level`}>Tu nivel de estudios</FieldLabel>
         <Select name="education_level" items={education} value={query.education_level || null} onValueChange={value => onChange({ education_level: value ?? "" })}>
           <SelectTrigger id={`${idPrefix}education_level`} className={`min-h-10 w-full max-lg:min-h-11 ${BRAND_FOCUS}`} aria-describedby={`${idPrefix}education-help`}><SelectValue placeholder="Todos los niveles" /></SelectTrigger>
-          <SelectContent className="min-w-max"><SelectGroup>{education.map(item => <SelectItem key={item.label} value={item.value} className="min-h-10">{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+          <SelectContent><SelectGroup>{education.map(item => <SelectItem key={item.label} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
         <FieldDescription id={`${idPrefix}education-help`}>Vacantes cuyo mínimo de estudios cumples o que no piden un mínimo.</FieldDescription>
       </Field>

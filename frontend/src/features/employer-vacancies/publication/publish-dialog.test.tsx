@@ -115,7 +115,7 @@ it("groups checklist links by owner with unknown-code fallback and no publish", 
   expect(heading.closest('section')?.querySelector('[data-slot="item-group"]')).not.toBeNull();
  }
  expect(screen.getByText("Otro requisito pendiente", { selector: '[data-slot="item-title"]' })).toBeVisible(); expect(screen.getByText("La fecha compromiso ya pasó", { selector: '[data-slot="item-title"]' })).toBeVisible();
- expect(screen.getAllByRole("link", { name: /Completar/ }).map(link => link.getAttribute("href"))).toEqual([`/empresa/vacantes/borradores/${draft.id}`, `/empresa/vacantes/borradores/${draft.id}`, `/empresa/vacantes/${draft.id}/configuracion/solicitud`, `/empresa/vacantes/${draft.id}/configuracion/entrega`]);
+ expect(screen.getAllByRole("link", { name: /Completar/ }).map(link => link.getAttribute("href"))).toEqual([`/empresa/vacantes/borradores/${draft.id}`, `/empresa/vacantes/borradores/${draft.id}`, `/empresa/vacantes/${draft.id}/configuracion/entrega`, `/empresa/vacantes/${draft.id}/configuracion/entrega`]);
  expect(screen.queryByRole("button", { name: "Publicar vacante" })).not.toBeInTheDocument();
 });
 it("links geography missing items to their editor fields and closes the checklist", async () => {

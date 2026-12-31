@@ -134,7 +134,7 @@ it("S9: the board has no «Pipeline» h2 and no «Configuración de la vacante»
   expect(screen.queryByRole("heading", { level: 2, name: "Pipeline" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Configuración de la vacante" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Configuración de la vacante" })).not.toBeInTheDocument();
-  expect(document.querySelector('a[href$="/configuracion/columnas"]')).toBeNull();
+  expect(document.querySelector('a[href$="/configuracion/proceso"]')).toBeNull();
 });
 it("S9: one toolbar reads Filtros → (Orden, Comparar) → Acciones → Agregar candidato, with no bordered card around the filters", async () => {
   const board = boardFixture(); board.lifecycle.allowed_actions = ["pause"];
@@ -926,7 +926,7 @@ it("with no substates configured the card menu and the sheet lead to Configuraci
   expect(within(menu()).getByRole("menuitem", { name: "Configurar subestados…" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }));
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
-  expect(within(sheet).getByRole("link", { name: "Configurar subestados…" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/columnas`);
+  expect(within(sheet).getByRole("link", { name: "Configurar subestados…" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/proceso`);
 });
 it("with substates configured there is no configuration shortcut", async () => {
   const board = inProcessWithoutSubstates();

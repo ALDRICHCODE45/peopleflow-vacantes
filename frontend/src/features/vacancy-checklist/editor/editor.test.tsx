@@ -45,7 +45,7 @@ it("shows the nothing-selected detail beside the unchanged empty list", () => {
   expect(within(detail).getByText("Agrega un criterio en la lista para empezar. Sus datos aparecerán en este panel.")).toBeVisible();
   expect(detail.querySelector('[data-slot="empty-icon"]')).toHaveClass("bg-primary/10");
   expect(within(detail).queryByRole("button")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Guardar cambios" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Agregar criterio" }));
   expect(within(detail).getByLabelText("Etiqueta")).toHaveValue("");
   expect(screen.queryByText("Selecciona un criterio para verlo aquí")).not.toBeInTheDocument();
@@ -57,7 +57,7 @@ it("selects rows into an inline detail and updates importance badges and counts"
   expect(within(detail).getByLabelText("Etiqueta")).toHaveValue("Otro");
   fireEvent.click(within(detail).getByRole("button", { name: "Deseable" }));
   expect(within(screen.getByRole("button", { name: "Seleccionar Otro" })).getByText("Deseable")).toBeVisible();
-  expect(screen.getAllByText("1 obligatorios · 1 deseables")).toHaveLength(2);
+  expect(screen.getAllByText("1 obligatorio · 1 deseable")).toHaveLength(1);
 });
 it("adds a selected inline draft and focuses client-invalid detail without writing", async () => {
   editor({ ...empty, version: "1", criteria: [manual] });
@@ -77,49 +77,45 @@ it("resolves automatic language labels without changing custom stored labels", (
   fireEvent.click(screen.getByRole("button", { name: "Seleccionar Inglés para ventas" }));
   expect(screen.getByLabelText("Etiqueta")).toHaveValue("Inglés para ventas");
 });
-it("counts reminder stages in its own card", () => {
-  editor();
-  const reminders = screen.getByRole("region", { name: "Recordatorio al mover" });
-  expect(within(reminders).getByText("1 etapa")).toBeVisible();
-  fireEvent.click(within(reminders).getByRole("checkbox", { name: "Nuevos" }));
-  expect(within(reminders).getByText("2 etapas")).toBeVisible();
+it("shows the reminder sentence from baseline stages", () => {
+  editor({ ...empty, version: "1", reminder_stage_ids: [nextId] });
+  expect(screen.getByText(/Se revisa al mover.*«Entrevista»/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Proceso" })).toHaveAttribute("href", `/empresa/vacantes/${id}/configuracion/proceso`);
 });
-it("explains the internal empty state, suggests criteria and preselects reminders only for version zero", async () => {
+it("shows the empty-reminder sentence when there are none", () => {
+  editor({ ...empty, version: "1" });
+  expect(screen.getByText(/Hoy no se recuerda en ninguna columna/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Proceso" })).toBeVisible();
+});
+it("explains the internal empty state and suggests criteria", async () => {
   editor();
   expect(screen.getByText(/interno.*nunca.*público.*automáticamente/i)).toBeVisible();
-  expect(document.querySelectorAll('[data-slot="card"]')).toHaveLength(4);
+  expect(document.querySelectorAll('[data-slot="card"]')).toHaveLength(2);
   expect(screen.getByRole("button", { name: "Agregar criterio" }).closest('[data-slot="empty-content"]')).not.toBeNull();
-  expect(screen.getByRole("checkbox", { name: "Nuevos" })).not.toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Entrevista" })).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Entrevista" }).closest('[data-slot="choice-list"]')).not.toBeNull();
-  expect(screen.getByRole("group", { name: "Etapas con recordatorio" })).toContainElement(screen.getByRole("checkbox", { name: "Nuevos" }));
   expect(screen.getByRole("button", { name: "Sugerir desde la vacante" }).parentElement).toHaveClass("flex-col", "sm:flex-row");
   fireEvent.click(screen.getByRole("button", { name: "Sugerir desde la vacante" }));
   expect(screen.getByRole("button", { name: "Seleccionar Al menos 3 años de experiencia" })).toBeVisible();
   expect(screen.getByText("Habilidad: SQL")).toBeVisible();
   expect(screen.getByText("¿Viajas?")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
-  await waitFor(() => expect(saveChecklistAction).toHaveBeenCalledWith(expect.objectContaining({ vacancyId: id, ifMatch: '"loaded"', body: expect.objectContaining({ reminder_stage_ids: [nextId] }) })));
+  await waitFor(() => expect(saveChecklistAction).toHaveBeenCalledWith(expect.objectContaining({ vacancyId: id, ifMatch: '"loaded"', body: expect.objectContaining({ reminder_stage_ids: [] }) })));
 });
-it("a never-saved checklist does not look saved: the preselected reminders are pending, with honest first-setup copy", async () => {
+it("a never-saved checklist with no criteria has nothing to save", () => {
   editor();
-  expect(screen.getByText("Revisa y guarda la configuración inicial")).toBeVisible();
-  expect(screen.queryByText("No hay cambios pendientes.")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Nuevos" }));
-  expect(screen.getByText("Cambios sin guardar")).toBeVisible();
-  expect(screen.queryByText("Revisa y guarda la configuración inicial")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Nuevos" }));
-  expect(screen.getByText("Revisa y guarda la configuración inicial")).toBeVisible();
+  expect(screen.queryByText(/sin guardar/)).not.toBeInTheDocument();
+});
+it("saving sends baseline reminder_stage_ids unchanged", async () => {
+  editor({ ...empty, version: "1", criteria: [manual], reminder_stage_ids: [nextId] });
+  fireEvent.change(screen.getByLabelText("Etiqueta"), { target: { value: "Puntual" } });
   fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
   await waitFor(() => expect(saveChecklistAction).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ reminder_stage_ids: [nextId] }) })));
 });
-it("a saved checklist loads clean with the neutral status", () => {
+it("a saved checklist with no changes hides the save bar", () => {
   editor({ ...empty, version: "1" });
-  expect(screen.getByText("No hay cambios pendientes.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Guardar cambios" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/sin guardar/)).not.toBeInTheDocument();
 });
-it("does not preselect stages for an already saved empty checklist", () => { editor({ ...empty, version: "1" }); expect(screen.getByRole("checkbox", { name: "Entrevista" })).not.toBeChecked(); });
+
 it.each([
   ["Años de experiencia", "min_years_experience"], ["Seniority", "seniority"], ["Estudios", "education"], ["Idioma", "language"], ["Habilidad", "skill"], ["Ubicación", "location"], ["Respuesta de filtro", "screening_answer"], ["Manual", "manual"],
 ])("adds %s through inline detail and sends its validated params", async (name, kind) => {
@@ -211,7 +207,6 @@ it.each([
   ["criteria[0].params.question_id", "La pregunta ya no existe; quítala o cámbiala"],
   ["criteria[0].params.accepted_option_ids[0]", "La respuesta ya no existe; quítala o cámbiala"],
   ["criteria[0].label", "Revisa este criterio"],
-  ["reminder_stage_ids[0]", "La etapa ya no existe; actualiza las columnas"],
 ])("maps validation field %s to its row or reminder group", async (field, message) => {
   vi.mocked(saveChecklistAction).mockResolvedValue({ ok: false, reason: "validation_error", fields: [{ field, code: "invalid" }], reference: {} });
   editor(); fireEvent.click(screen.getByRole("button", { name: "Sugerir desde la vacante" })); fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));

@@ -26,7 +26,7 @@ it("loads checklist, employer draft and current pipeline only when mounted", asy
   vi.mocked(loadDraftForEditAction).mockResolvedValue({ ok: true, seed, identity: { draftId: read.id, etag: '"draft"' } });
   const { container } = render(<VacancyChecklistModule draftId={read.id} />);
   expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
-  expect(await screen.findByRole("heading", { name: "Checklist" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Criterios" })).toBeVisible();
   expect(loadChecklistAction).toHaveBeenCalledWith(read.id); expect(loadDraftPipelineAction).toHaveBeenCalledWith(read.id);
   fireEvent.click(screen.getByRole("button", { name: "Sugerir desde la vacante" }));
   // The selected criterion is also the detail heading (list and detail, R9); assert the suggested list itself.
@@ -40,5 +40,5 @@ it("uses the shared full-section error and explicitly retries all reads", async 
   expect(await screen.findByRole("heading", { name: "No hubo respuesta del servidor" })).toBeVisible();
   expect(saveChecklistAction).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  expect(await screen.findByRole("heading", { name: "Checklist" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Criterios" })).toBeVisible();
 });

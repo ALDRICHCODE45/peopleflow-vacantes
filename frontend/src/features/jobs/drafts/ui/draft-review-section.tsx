@@ -53,7 +53,7 @@ export function DraftReviewSection({ state, readiness, draftId, published, quest
         {!readiness.serverKnown && <p id="draft-review-unknown" className="text-sm text-muted-foreground">{draftId ? "Aún no pudimos comprobar solicitud y entrega. Revisa la configuración o vuelve a preparar la publicación." : "La lista de solicitud y entrega aparece después del primer guardado."}</p>}
       </CardContent>
       <CardFooter>{draftId ?
-        <Link className={cn(buttonVariants({ variant: "outline" }), "min-h-10 whitespace-normal")} href={`/empresa/vacantes/${draftId}/configuracion/solicitud`}><Settings2 aria-hidden="true" data-icon="inline-start" />Configurar solicitud y entrega</Link> :
+        <Link className={cn(buttonVariants({ variant: "outline" }), "min-h-10 whitespace-normal")} href={`/empresa/vacantes/${draftId}/configuracion/entrega`}><Settings2 aria-hidden="true" data-icon="inline-start" />Configurar solicitud y entrega</Link> :
         <Button type="button" variant="outline" className="min-h-10 whitespace-normal" disabled aria-describedby="draft-review-unknown"><Settings2 aria-hidden="true" data-icon="inline-start" />Configurar solicitud y entrega</Button>}
       </CardFooter>
     </Card>

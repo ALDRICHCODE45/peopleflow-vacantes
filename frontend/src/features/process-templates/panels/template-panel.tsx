@@ -8,6 +8,7 @@ import { columnIcon, PIECE_ICONS } from "../icons";
 import type { PanelProps, Selection } from "../selection";
 import { AdvanceBody, ApprovalBody, NoticeBody } from "./automation-panels";
 import { ColumnBody, ColumnFoot } from "./column-panel";
+import { Elsewhere, isElsewhere } from "./elsewhere";
 import { ChecklistBody, ClientBody, PortalBody, DeliveredBody, InterviewBody, MaxDaysBody, PieceFoot, PsychometricBody, SubstatesBody } from "./piece-panels";
 import { QuestionsBody } from "./questions-panel";
 
@@ -32,7 +33,7 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
 }
 
 export function TemplatePanel(props: PanelProps) {
-  const { definition, selection, readOnly, onClose } = props, { piece, fresh } = selection;
+  const { definition, selection, readOnly, vacancy, onClose } = props, { piece, fresh } = selection, elsewhere = vacancy !== undefined && isElsewhere(piece);
   const heading = useRef<HTMLHeadingElement>(null), column = columnOf(definition, selection.column);
   useEffect(() => { if (!fresh) heading.current?.focus({ preventScroll: true }); }, [piece, selection.column, fresh]);
   if (!column) return null;
@@ -44,7 +45,7 @@ export function TemplatePanel(props: PanelProps) {
       <Button type="button" variant="ghost" aria-label="Cerrar" onClick={onClose} className="size-10 rounded-xl pointer-coarse:size-11"><X aria-hidden="true" className="size-5" /></Button>
     </header>
     {/* Each thing opens from its beginning, and keeps nothing of the one before. */}
-    <div key={`${piece}:${column.key}`} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"><Content {...props} column={column} /></div>
+    <div key={`${piece}:${column.key}`} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"><Content {...props} readOnly={readOnly || elsewhere} column={column} />{elsewhere && <Elsewhere piece={piece} vacancy={vacancy.id} />}</div>
     {!readOnly && (piece === "column" ? <ColumnFoot {...props} column={column} /> : <PieceFoot {...props} column={column} />)}
   </>;
 }

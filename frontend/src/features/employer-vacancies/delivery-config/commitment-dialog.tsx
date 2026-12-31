@@ -105,7 +105,7 @@ export function CommitmentDialog({ draftId, state, etag, finalFocus, onClose, on
         <FieldLabel htmlFor="commitment-reason">Motivo</FieldLabel>
         <Select items={commitmentReasons} value={reason} disabled={frozen} onValueChange={value => { setReason(value); setErrors({}); }}>
           <SelectTrigger id="commitment-reason" className="min-h-10 w-full" aria-required="true"><SelectValue placeholder="Elige un motivo" /></SelectTrigger>
-          <SelectContent><SelectGroup>{commitmentReasons.map(item => <SelectItem key={item.value} value={item.value} className="min-h-10">{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+          <SelectContent><SelectGroup>{commitmentReasons.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
       </Field>
       <Field data-invalid={!!errors.note} data-disabled={frozen}>

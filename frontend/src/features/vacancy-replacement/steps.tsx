@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, type ReactNode, type Ref } from "react";
-import { History, Info, Minus, Plus } from "lucide-react";
+import { History, Info, Minus, Plus, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { MemberFace } from "@/features/avatars/ui/member-face";
 import { BusinessDateField } from "@/features/employer-vacancies/delivery-config/date-field";
 import { groupMissing } from "@/features/jobs/drafts/pipeline/publication-model";
 import { discardReasonLabel } from "@/features/pipeline-movement/discard-text";
@@ -95,7 +96,7 @@ export function ConditionsStep({ headingRef, ctx, responsible, onResponsible, ta
       <FieldLabel htmlFor="replacement-responsible">Responsable</FieldLabel>
       <Select items={items} value={responsible} onValueChange={next => { if (next) onResponsible(next); }}>
         <SelectTrigger id="replacement-responsible" className="min-h-10 w-full" disabled={pending} aria-invalid={!!errors.responsible || undefined} aria-describedby={`replacement-responsible-help${errors.responsible ? " replacement-responsible-error" : ""}`}><SelectValue placeholder="Elige a una persona" /></SelectTrigger>
-        <SelectContent><SelectGroup>{items.map(item => <SelectItem key={item.value} value={item.value} className="min-h-10">{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+        <SelectContent><SelectGroup>{items.map(({ value, label }) => <SelectItem key={value} value={value} lead={value === RESPONSIBLE_ME ? <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound /></span> : <MemberFace id={value} name={label} className="size-7 shrink-0" />}>{label}</SelectItem>)}</SelectGroup></SelectContent>
       </Select>
       <FieldDescription id="replacement-responsible-help">El reemplazo abre con su propio equipo: nadie del equipo original pasa automáticamente.</FieldDescription>
       {errors.responsible && <FieldError id="replacement-responsible-error">{errors.responsible}</FieldError>}
@@ -169,7 +170,7 @@ export function CandidatesStep({ headingRef, candidates, truncated, stages, chos
               <span id={`${base}-stage-label`} className="text-xs font-medium text-muted-foreground">Empieza en</span>
               <Select items={options} value={chosen[key] ?? null} onValueChange={next => { if (next) onStage(key, next); }}>
                 <SelectTrigger className="min-h-10 w-full" disabled={pending} aria-labelledby={`${base}-stage-label ${base}-name`} aria-invalid={!!errors[key] || undefined}><SelectValue placeholder="Elige una etapa" /></SelectTrigger>
-                <SelectContent><SelectGroup>{options.map(option => <SelectItem key={option.value} value={option.value} className="min-h-10">{option.label}</SelectItem>)}</SelectGroup></SelectContent>
+                <SelectContent><SelectGroup>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent>
               </Select>
             </div>
           </li>;

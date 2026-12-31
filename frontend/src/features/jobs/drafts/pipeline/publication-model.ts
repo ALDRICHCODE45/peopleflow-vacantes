@@ -4,7 +4,7 @@ import { deriveDraftDescriptionPlain } from "../rich/plain";
 export type MissingGroup = "editor" | "solicitud" | "entrega";
 export type MissingItem = { label: string; group: MissingGroup; href: (draftId: string) => string };
 const editor = (label: string, anchor = ""): MissingItem => ({ label, group: "editor", href: id => `/empresa/vacantes/borradores/${id}${anchor}` });
-const solicitud = (label: string): MissingItem => ({ label, group: "solicitud", href: id => `/empresa/vacantes/${id}/configuracion/solicitud` });
+const solicitud = (label: string): MissingItem => ({ label, group: "solicitud", href: id => `/empresa/vacantes/${id}/configuracion/entrega` });
 const entrega = (label: string): MissingItem => ({ label, group: "entrega", href: id => `/empresa/vacantes/${id}/configuracion/entrega` });
 export const MISSING_ITEMS = {
   title_missing: editor("Título"), description_missing: editor("Descripción"),

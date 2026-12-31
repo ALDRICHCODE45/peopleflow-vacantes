@@ -3,6 +3,7 @@ import { z } from "zod";
 import { call, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
 import { definitionSchema, templateListSchema, templateSchema, type Definition, type Template, type TemplateList } from "./definition";
+import { impactSchema, processSchema, type Impact, type ProcessBody, type VacancyProcess } from "./vacancy-process/model";
 import { vacancyTemplateSchema, type VacancyAutomation, type VacancyTemplate } from "./model";
 
 export const getTemplates = (token: string): Promise<Result<TemplateList>> =>
@@ -34,3 +35,12 @@ export const getAsTemplate = (token: string, vacancy: string): Promise<Result<{ 
 /** Only in that vacancy. The answer is what it has from now on. */
 export const adjustAutomation = (token: string, vacancy: string, stageId: string, kind: VacancyAutomation["kind"], body: { version: number; enabled: boolean; mode?: "auto" | "propose" }): Promise<Result<VacancyTemplate>> =>
   call(token, `job-drafts/${vacancy}/automations/${stageId}/${kind}`, [vacancy, stageId], vacancyTemplateSchema, { method: "PUT", body, status: 200 });
+
+/** The whole process of a vacancy (vacancy-process-v1). */
+export const getProcess = (token: string, vacancy: string): Promise<Result<VacancyProcess>> =>
+  call(token, `job-drafts/${vacancy}/process`, [vacancy], processSchema);
+/** Whom it would touch. It writes nothing. */
+export const previewProcess = (token: string, vacancy: string, body: ProcessBody): Promise<Result<Impact>> =>
+  call(token, `job-drafts/${vacancy}/process/preview`, [vacancy], impactSchema, { body, status: 200 });
+export const saveProcess = (token: string, vacancy: string, body: ProcessBody): Promise<Result<VacancyProcess>> =>
+  call(token, `job-drafts/${vacancy}/process`, [vacancy], processSchema, { method: "PUT", body, status: 200 });

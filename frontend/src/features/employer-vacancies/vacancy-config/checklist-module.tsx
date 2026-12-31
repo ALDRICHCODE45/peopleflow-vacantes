@@ -8,7 +8,7 @@ import { loadDraftForEditAction, type DraftEditResult } from "@/features/jobs/dr
 import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
 import { loadDraftPipelineAction, type DraftPipelineActionResult } from "@/features/jobs/drafts/pipeline/actions";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
-import { pipelineLoadReason } from "./columns-module";
+import { pipelineLoadReason } from "./load-reason";
 /** Same mounted-client loading boundary as Columns, Delivery and Management. */
 export function VacancyChecklistModule({ draftId }: { draftId: string }) {
   const languages = useLanguageCatalog();

@@ -21,6 +21,7 @@ vi.mock("@/features/vacancy-documents/actions", () => ({ loadDocumentOverviewAct
 vi.mock("@/components/ui/combobox", async () => (await import("@/features/vacancy-documents/ui/test-support")).comboboxDouble());
 vi.mock("@/components/ui/dropdown-menu", async () => (await import("@/features/vacancy-documents/ui/test-support")).dropdownMenuDouble());
 vi.mock("@/components/company-dashboard/site-header", () => ({ SiteHeader: ({ parent }: { parent: { label: string; href: string }; status?: ReactNode }) => <header><a href={parent.href}>{parent.label}</a></header> }));
+vi.mock("next/navigation", () => ({ useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn() })), useSearchParams: vi.fn(() => new URLSearchParams()) }));
 const read = filledDraftRead();
 const success = { ok: true, seed: { ...draftEditSeedFromRead(read), lifecycle: { ...read.lifecycle, publication: "published", process: "active", published_at: "2026-10-16T12:00:00Z" } }, identity: { draftId: read.id, etag: '"etag"' } } as const;
 beforeEach(() => {

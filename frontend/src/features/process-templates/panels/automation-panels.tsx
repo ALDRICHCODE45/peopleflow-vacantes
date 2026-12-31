@@ -42,10 +42,10 @@ const YES: Record<Advance["mode"], { title: string; detail: string }> = { auto: 
 
 /** Somebody of the company says yes or no before they go on. One panel for everything about it, wherever it is opened from. */
 export function ApprovalBody(props: ColumnPanelProps) {
-  const { definition, column, readOnly, onChange } = props;
+  const { definition, column, readOnly, vacancy, onChange } = props;
   if (!asks(column)) return null;
   const { approval } = column, hiring = beforeHiring(definition, column.key), late = <Note>Si se tarda más, también le aparece al dueño. El silencio nunca cuenta como un sí.</Note>;
-  const who = <p className="flex gap-2.5 rounded-2xl bg-muted px-3.5 py-3 text-sm leading-relaxed text-pretty"><ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-status-success" />Quién es lo eliges en cada vacante. Solo ve a las personas que le mandas. Si no hay nadie, contesta el dueño.</p>;
+  const who = <p className="flex gap-2.5 rounded-2xl bg-muted px-3.5 py-3 text-sm leading-relaxed text-pretty"><ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-status-success" />{vacancy ? "Quién es se elige en Personas." : "Quién es lo eliges en cada vacante."} Solo ve a las personas que le mandas. Si no hay nadie, contesta el dueño.</p>;
   if (readOnly) return <Body>{who}<Fact label="Para responder tiene">{days(approval.days, true)}</Fact><Fact label="Si dice que sí">{hiring ? "Confirmas la contratación" : MODES[approval.mode].title}</Fact><SaysNo {...props} /></Body>;
   return <Body>
     {who}

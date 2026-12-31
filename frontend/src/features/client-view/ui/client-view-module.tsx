@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import type { Result } from "@/features/clients/model";
 import { reach } from "@/features/clients/reach";
-import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/columns-module";
+import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/load-reason";
 import { ConfigReadOnlyNotice, useConfigLifecycle } from "@/features/employer-vacancies/vacancy-config/lifecycle";
 import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
 import { initials } from "@/lib/initials";
@@ -91,18 +91,18 @@ function Content({ draftId, start, readOnly }: { draftId: string; start: ClientV
     {contacts.length > 0
       ? <ContactsSection contacts={contacts} readOnly={readOnly} onToggle={toggleContact} />
       : <div className="flex flex-col gap-1">
-          <h3 className="font-heading text-base font-semibold">Quién la ve</h3>
+          <h4 className="text-[15px] font-semibold">Quién la ve</h4>
           <p className="text-sm text-pretty text-muted-foreground">Cada persona ve solo las vacantes que le compartes.</p>
           <SectionEmpty icon={Users} tone="empty" title="Todavía no hay a quién mostrársela" description="Agrega a los contactos de este cliente y elige quién ve esta vacante." primaryAction={{ label: "Ir a Clientes", href: "/empresa/clientes" }} className="mt-2" />
         </div>}
 
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h3 id="client-view-heading" className="font-heading text-base font-semibold">Qué se ve</h3>
+        <h4 id="client-view-heading" className="text-[15px] font-semibold">Qué se ve</h4>
         <p className="text-sm text-pretty text-muted-foreground">Lo que cambies aquí es solo para esta vacante. La plantilla se queda igual.</p>
       </div>
       {now.view === null && <ActionStatus id={infoId} tone="info" text="Esta vacante es de antes de este portal, así que tu cliente todavía no ve cómo va. Enciende lo que quieras mostrarle." />}
-      <WhatTheySee value={view} readOnly={readOnly} onChange={changeView} />
+      <WhatTheySee flat value={view} readOnly={readOnly} onChange={changeView} />
     </div>
   </section>;
 }
@@ -110,21 +110,19 @@ function Content({ draftId, start, readOnly }: { draftId: string; start: ClientV
 function ContactsSection({ contacts, readOnly, onToggle }: { contacts: ContactView[]; readOnly: boolean; onToggle: (c: ContactView) => void }) {
   return <div className="flex flex-col gap-4">
     <div className="flex flex-col gap-1">
-      <h3 className="font-heading text-base font-semibold">Quién la ve</h3>
+      <h4 className="text-[15px] font-semibold">Quién la ve</h4>
       <p className="text-sm text-pretty text-muted-foreground">Cada persona ve solo las vacantes que le compartes.</p>
     </div>
-    <Card className="gap-0 py-0">
-      <ul className="divide-y divide-border">
+    <ul className="divide-y divide-border border-y border-border">
         {contacts.map(contact => <ContactRow key={contact.id} contact={contact} readOnly={readOnly} onToggle={() => onToggle(contact)} />)}
-      </ul>
-    </Card>
+    </ul>
   </div>;
 }
 
 function ContactRow({ contact, readOnly, onToggle }: { contact: ContactView; readOnly: boolean; onToggle: () => void }) {
   const role = contact.can_decide ? "Puede responder" : "Solo mira";
   const entry = contact.last_seen_at ? `Entró el ${formatDate(contact.last_seen_at)}` : "Todavía no entra";
-  return <li className="flex items-center gap-x-4 px-5 py-4 max-sm:px-4">
+  return <li className="flex items-center gap-x-4 py-3.5">
     <Avatar>
       <AvatarFallback>{initials(contact.full_name)}</AvatarFallback>
     </Avatar>

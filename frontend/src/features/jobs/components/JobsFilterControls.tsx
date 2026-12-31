@@ -124,8 +124,8 @@ export function JobsSortSelect({ value, onChange }: { value: JobsSort; onChange:
         <span aria-hidden="true" className="text-muted-foreground"><span className="md:hidden">Orden:</span><span className="max-md:hidden">Ordenar:</span></span>
         <SelectValue className="font-semibold" />
       </SelectTrigger>
-      <SelectContent className="min-w-max"><SelectGroup>
-        {SORT_ITEMS.map(item => <SelectItem key={item.value} value={item.value} className="min-h-10">{item.label}</SelectItem>)}
+      <SelectContent><SelectGroup>
+        {SORT_ITEMS.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
       </SelectGroup></SelectContent>
     </Select>
   </div>;

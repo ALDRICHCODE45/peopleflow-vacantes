@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reach } from "@/features/clients/reach";
-import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/columns-module";
+import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config/load-reason";
 import { DraftEditErrorState } from "@/features/jobs/drafts/reopen/error-state";
 import { loadBoardAction } from "@/features/pipeline-movement/actions";
 import { useNews } from "@/lib/news";
 import { loadAsTemplateAction } from "../actions";
 import type { ColumnKey, Definition } from "../definition";
 import { NARROW } from "../map/geometry";
+import { BigMap, GrowButton, useBigMap } from "../map/big-map";
 import css from "../map/map.module.css";
 import { PathList } from "../map/path-list";
 import { TemplateMap } from "../map/template-map";
@@ -40,16 +41,19 @@ export function VacancyMap({ vacancyId }: { vacancyId: string }) {
   return <Canvas definition={loaded.definition} people={people} vacancyId={vacancyId} />;
 }
 
+/** With less, what hangs below a column goes over its name. */
+const HEIGHT = "h-[clamp(34.5rem,calc(100dvh-19rem),46rem)]";
+
 function Canvas({ definition, people, vacancyId }: { definition: Definition; people: readonly number[]; vacancyId: string }) {
-  const canvas = useRef<HTMLDivElement>(null), size = useContainerSize(canvas), narrow = size.width > 0 && size.width <= NARROW, [selection, setSelection] = useState<Selection | null>(null);
+  const map = useBigMap(), canvas = useRef<HTMLDivElement>(null), size = useContainerSize(canvas), narrow = size.width > 0 && size.width <= NARROW, [selection, setSelection] = useState<Selection | null>(null);
   const shut = () => {
     const back = selection && `${selection.piece}:${selection.column}`;
     setSelection(null);
     requestAnimationFrame(() => { if (back) canvas.current?.querySelector<HTMLElement>(`[data-open="${back}"]`)?.focus(); });
   };
   useEffect(() => {
-    if (!selection || narrow) return;
-    const leave = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) shut(); };
+    if (narrow || !selection && !map.big) return;
+    const leave = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { if (selection) shut(); else map.shrink(); } };
     window.addEventListener("keydown", leave);
     return () => window.removeEventListener("keydown", leave);
   });
@@ -60,13 +64,16 @@ function Canvas({ definition, people, vacancyId }: { definition: Definition; peo
       <h2 id="vacancy-map" className="font-heading text-lg font-semibold">Así avanza esta vacante</h2>
       <p className="text-sm text-pretty text-muted-foreground">Con lo que se cambió solo en ella. Los números dicen cuántas personas hay ahora; lo que está apagado no sale.</p></div>
       {/* Always to what this vacancy has: it works with its own copy, whatever happens to the template it started with. */}
-      <Button variant="outline" nativeButton={false} render={<Link href={`/empresa/vacantes/${vacancyId}/configuracion/automatizaciones`} />} className="h-10 max-sm:h-11 max-sm:w-full"><PencilLine aria-hidden="true" data-icon="inline-start" />Editar en esta vacante</Button>
+      <Button variant="outline" nativeButton={false} render={<Link href={`/empresa/vacantes/${vacancyId}/configuracion/proceso`} />} className="h-10 max-sm:h-11 max-sm:w-full"><PencilLine aria-hidden="true" data-icon="inline-start" />Editar en esta vacante</Button>
     </div>
-    <div ref={canvas} data-pf-vacancy-map="" className={cn(css.map, "relative rounded-3xl ring-1 ring-border", !narrow && "h-[clamp(32rem,calc(100dvh-19rem),46rem)] overflow-clip")}
+    <BigMap map={map} label="Así avanza esta vacante" className="contents" height={HEIGHT}>
+    <div ref={canvas} data-pf-vacancy-map="" className={cn(css.map, "relative", map.big ? "min-h-0 flex-1 overflow-clip" : cn("rounded-3xl ring-1 ring-border", !narrow && `${HEIGHT} overflow-clip`))}
       onClick={event => { if (selection && !narrow && event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest("button, aside")) shut(); }}>
+      {!narrow && size.width > 0 && <GrowButton map={map} panel={selection !== null} />}
       {size.width > 0 && (narrow ? <PathList {...shared} /> : <TemplateMap {...shared} size={size} selection={selection} placing={null} drag={null} onGrab={nothing} />)}
       {!narrow && <aside aria-label="Lo que estás viendo" inert={!selection} data-open={selection !== null} className={cn(css.panel, css.raised, "absolute top-3 right-3 bottom-3 z-7 flex w-93 flex-col overflow-hidden rounded-[22px] bg-card", !selection && "invisible translate-x-[calc(100%+1.5rem)]")}>{panel}</aside>}
     </div>
+    </BigMap>
     {narrow && <Sheet open={selection !== null} onOpenChange={next => { if (!next) shut(); }}><SheetContent side="bottom" showCloseButton={false} className="flex max-h-[86dvh] flex-col gap-0 p-0">
       <SheetTitle className="sr-only">Lo que estás viendo</SheetTitle><SheetDescription className="sr-only">Así está en esta vacante.</SheetDescription>{panel}</SheetContent></Sheet>}
   </section>;

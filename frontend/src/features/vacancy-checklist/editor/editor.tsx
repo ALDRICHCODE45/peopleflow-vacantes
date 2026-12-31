@@ -1,17 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, ListChecks, Plus } from "lucide-react";
+import Link from "next/link";
+import { Check, ListChecks, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChoiceList } from "@/components/ui/choice-list";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { SectionEmpty } from "@/components/feedback/state-card";
-import { ActionBar, ActionStatus } from "@/components/feedback/action-status";
+import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { ConfigReadOnlyNotice, useConfigLifecycle } from "@/features/employer-vacancies/vacancy-config/lifecycle";
 import type { DraftPipelineStage } from "@/features/jobs/drafts/pipeline/client";
@@ -20,6 +19,10 @@ import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { loadChecklistAction, saveChecklistAction } from "../actions";
 import { checklistBodySchema, criterionSchema, updateCriterionIdentity, type Checklist, type ChecklistBody, type Criterion, type Result } from "../model";
 import { suggestCriteria, type SuggestionFields } from "../suggest";
+import { plural } from "@/features/employer-vacancies/plural";
+import { ChangeBar } from "@/features/employer-vacancies/vacancy-config/change-bar";
+import { useFactsOf } from "@/features/employer-vacancies/vacancy-config/section-facts";
+import { DraftLeaveGuard } from "@/features/jobs/drafts/ui/draft-leave-guard";
 import { CriterionFields, KIND_LABELS } from "./criterion-dialog";
 import { CriteriaRows, CriterionMenu, applyCriterionAction } from "./rows";
 import { failureNotice, fieldErrors, type Notice } from "./feedback";
@@ -32,15 +35,15 @@ const equal = (a: ChecklistBody, b: ChecklistBody) => {
   return left.success && right.success && JSON.stringify(left.data) === JSON.stringify(right.data);
 };
 const noResponse = (): Result<Checklist> => ({ ok: false, reason: "no_response", reference: {} });
+const LEAVE = { title: "¿Salir sin guardar?", description: "Lo que cambiaste en la checklist se perderá.", cancelLabel: "Seguir aquí", confirmLabel: "Salir sin guardar" };
+
 /** Independent full-replacement save with opaque ETag, explicit read-only recovery, never PUT replay. */
 export function ChecklistEditor({ draftId, checklist, etag: initialEtag, stages, fields, questions, lifecycle, languageName }: ChecklistEditorProps) {
   const { readOnly: lifecycleReadOnly } = useConfigLifecycle(lifecycle);
   const [finished, setFinished] = useState(false);
   const readOnly = lifecycleReadOnly || finished;
-  // A checklist never saved (version 0) opens with the reminders preselected, but the server stores nothing for it: the defaults stay unsaved changes (baseline = what the server has) so the form never looks saved.
-  const [initialBody] = useState<ChecklistBody>(() => ({ criteria: checklist.criteria, reminder_stage_ids: checklist.version === "0" ? stages.filter(stage => stage.kind !== "new").map(stage => stage.id) : checklist.reminder_stage_ids }));
   const [baseline, setBaseline] = useState<ChecklistBody>(() => bodyOf(checklist));
-  const [body, setBody] = useState<ChecklistBody>(initialBody);
+  const [body, setBody] = useState<ChecklistBody>(() => bodyOf(checklist));
   const [etag, setEtag] = useState(initialEtag);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [errors, setErrors] = useState<{ rows: Record<number, string>; reminders?: string }>({ rows: {} });
@@ -61,7 +64,7 @@ export function ChecklistEditor({ draftId, checklist, etag: initialEtag, stages,
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const dirty = !equal(body, baseline);
-  const firstSetup = checklist.version === "0" && equal(baseline, bodyOf(checklist)) && equal(body, initialBody);
+  useFactsOf(etag);
   function report(next: Notice, reference?: { status?: number; code?: string }) {
     setNotice(next);
     notifyActionResult({ key: "checklist-save", type: next.tone, title: next.title, description: next.description, ...(next.tone === "error" ? { reference: { ...reference, at: new Date().toISOString() } } : {}) });
@@ -136,20 +139,19 @@ export function ChecklistEditor({ draftId, checklist, etag: initialEtag, stages,
   const criteria = body.criteria.map(displayCriterion);
   const criterion = criteria[index];
   const required = criteria.filter(item => item.importance === "required").length;
-  const summary = `${required} obligatorios · ${criteria.length - required} deseables`;
+  const summary = `${plural(required, "obligatorio", "obligatorios")} · ${plural(criteria.length - required, "deseable", "deseables")}`;
   const detailErrors: Record<string, string> = {};
   if (criterion && errors.rows[index]) {
     const parsed = criterionSchema.safeParse(criterion);
     if (!parsed.success) for (const issue of parsed.error.issues) detailErrors[String(issue.path.at(-1))] = "Revisa este dato";
   }
+  const reminderNames = stages.filter(stage => baseline.reminder_stage_ids.includes(stage.id)).map(stage => stage.name);
+  const procesoHref = `/empresa/vacantes/${draftId}/configuracion/proceso`;
   return <div ref={root} className="flex min-w-0 flex-col gap-5 [&_[data-slot=button]]:min-h-10">
-    <header className="flex items-start justify-between gap-3"><div><h3 id="checklist-heading" className="text-xl font-semibold">Checklist</h3><p className="text-sm text-muted-foreground">Define lo obligatorio y lo deseable. Solo lo ve tu equipo; nunca rechaza ni mueve candidatos.</p></div><Badge variant="neutral">{criteria.length} criterios</Badge></header>
     {readOnly && <ConfigReadOnlyNotice />}
-    <Card role="region" aria-labelledby="checklist-reminders-title">
-      <CardHeader className="border-b"><CardTitle><h4 id="checklist-reminders-title" className="flex items-center gap-2"><Bell aria-hidden="true" className="size-4" />Recordatorio al mover</h4></CardTitle><CardDescription>Te recordaremos los criterios obligatorios sin evaluar al mover a estas etapas. Puedes continuar sin marcarlos.</CardDescription><CardAction><Badge variant="neutral">{body.reminder_stage_ids.length} {body.reminder_stage_ids.length === 1 ? "etapa" : "etapas"}</Badge></CardAction></CardHeader>
-      <CardContent><ChoiceList multiple hideLegend legend="Etapas con recordatorio" disabled={disabled} value={body.reminder_stage_ids} error={errors.reminders}
-        options={stages.map(stage => ({ value: stage.id, title: stage.name }))} onValueChange={reminder_stage_ids => edit({ ...body, reminder_stage_ids })} /></CardContent>
-    </Card>
+    <p className="text-sm text-pretty text-muted-foreground">{reminderNames.length > 0
+      ? <>Se revisa al mover a alguien a {reminderNames.length === 1 ? <>«{reminderNames[0]}»</> : <>{reminderNames.slice(0, -1).map(n => `«${n}»`).join(", ")} y «{reminderNames[reminderNames.length - 1]}»</>}. Eso se cambia en <Link href={procesoHref} className="font-medium text-foreground underline underline-offset-2">Proceso</Link>.</>
+      : <>Hoy no se recuerda en ninguna columna. Eso se cambia en <Link href={procesoHref} className="font-medium text-foreground underline underline-offset-2">Proceso</Link>.</>}</p>
     <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(20rem,1fr)_minmax(0,1.2fr)]">
     <Card aria-labelledby="checklist-master-title">
       <CardHeader className="border-b"><CardTitle><h4 id="checklist-master-title" className="flex items-center gap-2"><ListChecks aria-hidden="true" className="size-4" />Criterios</h4></CardTitle><CardDescription>{summary}</CardDescription><CardAction><Button type="button" variant="outline" disabled={disabled || criteria.length >= 50} onClick={add}><Plus aria-hidden="true" />Agregar</Button></CardAction></CardHeader>
@@ -173,9 +175,9 @@ export function ChecklistEditor({ draftId, checklist, etag: initialEtag, stages,
     </> : <><CardHeader className="border-b"><CardTitle><h4>Detalle del criterio</h4></CardTitle></CardHeader><CardContent><SectionEmpty icon={ListChecks} tone="info" title="Selecciona un criterio para verlo aquí" description="Agrega un criterio en la lista para empezar. Sus datos aparecerán en este panel." /></CardContent></>}
     </Card>
     </div>
-    <Card role="region" aria-label="Guardar checklist" size="sm" className="sticky bottom-3 z-10"><CardContent className="[&_[data-pf-action-bar]]:max-sm:flex-wrap [&_[data-pf-action-bar-actions]]:max-sm:w-full [&_[data-pf-action-bar]>div:last-child]:max-sm:basis-full"><ActionBar status={<div className="flex flex-col gap-2"><p className="text-sm font-medium">{summary}</p>{notice ? <ActionStatus id="checklist-save-status" tone={notice.tone} text={notice.title} action={recovery && <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={() => void recover()}>{recovery === "reload" ? "Cargar versión actual" : "Comprobar"}</Button>} /> : <span className="text-xs text-muted-foreground max-sm:sr-only">{dirty ? (firstSetup ? "Revisa y guarda la configuración inicial" : "Cambios sin guardar") : "No hay cambios pendientes."}</span>}</div>}> 
-        <Button type="button" variant="ghost" className="min-h-10" disabled={!dirty || disabled} onClick={() => edit(baseline)}>Descartar cambios</Button>
-        <Button type="button" className="min-h-10" disabled={!dirty || disabled} aria-describedby={notice ? "checklist-save-status" : undefined} aria-busy={pending} onClick={() => void persist()}>{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{pending ? "Guardando…" : "Guardar cambios"}</Button>
-      </ActionBar></CardContent></Card>
+    {notice && <ActionStatus id="checklist-save-status" tone={notice.tone} text={notice.title} action={recovery && <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={() => void recover()}>{recovery === "reload" ? "Cargar versión actual" : "Comprobar"}</Button>} />}
+    {!readOnly && <ChangeBar count={dirty ? 1 : 0} saving={pending} busy={disabled} save="Guardar cambios" describedBy={notice ? "checklist-save-status" : undefined} onDiscard={() => edit(baseline)} onSave={() => void persist()} />}
+    {dirty && !readOnly && <div aria-hidden="true" className="h-16 md:hidden" />}
+    {!readOnly && <DraftLeaveGuard dirty={dirty && !pending} prompt={LEAVE} />}
   </div>;
 }

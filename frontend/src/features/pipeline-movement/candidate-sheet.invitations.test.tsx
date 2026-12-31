@@ -134,7 +134,7 @@ it.each(["already_finished", "participation_inactive", "process_finished", "prof
   fireEvent.click(screen.getByRole("button", { name: "Invitar a evaluación" })); await confirm("Crear invitación");
   expect(await screen.findByText("No se creó la invitación")).toBeVisible();
   expect(screen.getByText("Aún no hay evaluación")).toBeVisible();
-  if (reason === "profile_disabled") expect(screen.getByRole("link", { name: "Configurar psicometría" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/psicometria`);
+  if (reason === "profile_disabled") expect(screen.getByRole("link", { name: "Configurar psicometría" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/evaluacion#prueba`);
   expect(actions.mintLinkAction).not.toHaveBeenCalled();
   expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ type: "error", reference: expect.objectContaining({ status: 409, code: reason }) }));
 });

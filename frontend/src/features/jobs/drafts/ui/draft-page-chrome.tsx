@@ -33,7 +33,7 @@ export function DraftPageHeader() {
 /** The pipeline columns are set up while it is a draft; a published vacancy configures them from its own Configuración tab. */
 export function DraftColumnsLink({ draftId }: { draftId: string }) {
   if (useContext(Current) !== "draft") return null;
-  return <Button nativeButton={false} role="link" variant="outline" className="min-h-10 self-start" render={<Link href={`/empresa/vacantes/${draftId}/configuracion/columnas`} />}>
+  return <Button nativeButton={false} role="link" variant="outline" className="min-h-10 self-start" render={<Link href={`/empresa/vacantes/${draftId}/configuracion/proceso`} />}>
     <GitBranch aria-hidden="true" data-icon="inline-start" />Configurar columnas
   </Button>;
 }

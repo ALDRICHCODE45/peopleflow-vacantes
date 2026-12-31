@@ -43,7 +43,9 @@ export function insertColumn(definition: Definition, index: number, purpose: Pur
   if (!key) return null;
   const at = Math.max(1, Math.min(definition.columns.length - 1, index));
   const column: Column = { key, name: freeName(definition, GIVEN_NAMES[purpose]), purpose, checklist: false, psychometric: false, max_days: null };
-  return { definition: { ...definition, columns: definition.columns.toSpliced(at, 0, column) }, key };
+  // The key may have been of one that went away: whoever went back to that one does not go to this.
+  const others = definition.columns.map(one => { if (one.on_no?.to !== key) return one; const rest = { ...one }; delete rest.on_no; return rest; });
+  return { definition: { ...definition, columns: others.toSpliced(at, 0, column) }, key };
 }
 
 /** The same definition when it cannot move there. */
