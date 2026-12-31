@@ -158,3 +158,41 @@ Every change of a candidate reaches the team of the vacancy (relation `team`: ac
 2. The request, its answer, its effects and its undo (§2.3), and where it is seen (§2.4).
 3. Questions and emails (§2.5).
 4. Pages. Nothing is offered in the template until they are there.
+
+## 3. An interview in any column
+
+«Al principio se hacía una entrevista con el candidato [...] no era con el cliente, era con el reclutador, y ahí el reclutador decidía» (S3). Today an interview is a purpose of an own column, always with the client, and one way of doing it for the whole process.
+
+### 3.1 In a template and in a vacancy
+
+```jsonc
+// a column of a definition, and settings.columns[stage id] of a vacancy
+{ "key": "screening", "interview": { "with": "recruiter", "minutes": 20, "mode": "phone", "message": null } }
+```
+
+| # | Rule |
+| --- | --- |
+| I1 | Any column except `placement`. One per column; several columns may have one, each with its own length, way and message (the ranges of `definition.interview`) |
+| I2 | `with`: `recruiter`, `client` or `both`. It only prepares the form: whoever schedules may invite anybody else, as today |
+| I3 | It lives together with the checklist, the test, the approval and the steps of a column. It is not a purpose any more, but a column with purpose `client_interview` and without `interview` still means «with the client», as `definition.interview` says: nothing saved before changes |
+| I4 | `definition.interview` stays as what an interview scheduled by hand in a column without one starts with |
+| I5 | `advance` with `interview_done` applies to every column with an interview, with the limits of any rule (never into Placement, never beside an approval) |
+| I6 | An answer of an interview never discards nor hires anybody (E12) |
+
+Refused with `columns[i].interview`: `not_applicable` in `placement`; `.with`, `.minutes`, `.mode`, `.message` as `definition.interview`.
+
+### 3.2 What happens to the person
+
+| # | Rule |
+| --- | --- |
+| I7 | Whoever is in a column with an interview, without one scheduled since they entered, waits in «Por agendar» with the new reason `column`. Scheduling, moving or discarding them takes them out. The approval of the client goes first when both are true: it carries their days |
+| I8 | `to_schedule[]` gains `with` and `stage` (`{id, name}`), null for the other reasons. Whose it is follows E14, without an author: the active responsible, else the owners |
+| I9 | The form starts with the length, way and message of the column. `recruiter`: with whoever schedules, and no contact. `client`: the contacts, as today. `both`: both |
+| I10 | The card says «Falta agendar» with its button, and the interview when there is one. The board gains `interview_stages: [{id, with}]` |
+| I11 | «¿Cómo fue?» works as today. With the rule on, it moves or proposes ten seconds later |
+
+### 3.3 Order of building
+
+1. The pages read `with`, `stage` and `interview_stages`, absent or not (strict schemas), and ignore what they do not use.
+2. The API: definition, copy, settings, rule, «Por agendar», board.
+3. The pages: the piece «Entrevista» goes on a column, its panel, the map, the walk, the card and the form.
