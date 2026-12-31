@@ -18,8 +18,8 @@ import (
 )
 
 // newApprovals is the background step that does what the answers of the team say (column-questions-v1, E6).
-func newApprovals(pool *pgxpool.Pool, board *boardstore.Store) *approvalsstore.Effects {
-	return approvalsstore.NewEffects(pool, approvalsBoard{board})
+func newApprovals(pool *pgxpool.Pool, board *boardstore.Store, events auditport.AuditEventRepository) *approvalsstore.Effects {
+	return approvalsstore.NewEffects(pool, approvalsBoard{board}, events)
 }
 
 func newApprovalsHandler(pool *pgxpool.Pool, board *boardstore.Store, events auditport.AuditEventRepository) *approvalshttp.Handler {

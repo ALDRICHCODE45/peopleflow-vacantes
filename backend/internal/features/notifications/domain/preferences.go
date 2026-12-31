@@ -48,7 +48,8 @@ func KindDefault(k Kind, c Channel) (ChannelDefault, bool) {
 // DefaultPreference returns the default of (type, channel): the kind default,
 // except the candidate types, whose email is on by default (Q1, D2), and what
 // a client answers or asks: somebody outside is waiting for the recruiter
-// (client-approval-v1 §8). ok is false for an unknown type or channel.
+// (client-approval-v1 §8), and what happens to the candidates of a vacancy,
+// which its recruiters always know (column-questions-v1 §2.6). ok is false for an unknown type or channel.
 func DefaultPreference(t Type, c Channel) (ChannelDefault, bool) {
 	spec, ok := Lookup(t)
 	if !ok {
@@ -58,7 +59,8 @@ func DefaultPreference(t Type, c Channel) (ChannelDefault, bool) {
 	if !ok {
 		return ChannelDefault{}, false
 	}
-	if c == ChannelEmail && (spec.RecipientKind == RecipientCandidate || spec.Relation == RelationSender) && spec.Kind != KindMandatory {
+	if c == ChannelEmail && spec.Kind != KindMandatory && (spec.RecipientKind == RecipientCandidate || spec.Relation == RelationSender ||
+		t == TypeCandidateMoved || t == TypeTeamAnswered || t == TypeApprovalAsked || t == TypeApprovalQuestion || t == TypeApprovalLate) {
 		d.Enabled = true
 	}
 	return d, true

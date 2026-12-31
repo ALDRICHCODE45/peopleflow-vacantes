@@ -19,6 +19,7 @@ import (
 type Result struct {
 	DeliveryCreated   int
 	AssignmentCreated int
+	ApprovalCreated   int
 	Resolved          int
 }
 
@@ -65,6 +66,8 @@ type scheduled struct {
 	reason                  domain.Relation
 	date                    time.Time
 	payload                 map[string]any
+	// participation is who it is about, when it is about somebody.
+	participation *uuid.UUID
 }
 
 // RunOnce evaluates the date rule against today in America/Mexico_City (Q8:
@@ -86,6 +89,10 @@ func (r *Runner) RunOnce(ctx context.Context) (Result, error) {
 	assignments, err := q.ListScheduledAssignmentDeadlines(ctx, until)
 	if err != nil {
 		return Result{}, stepErr(stepAssignment, err)
+	}
+	approvals, err := q.ListLateApprovals(ctx)
+	if err != nil {
+		return Result{}, stepErr(stepApproval, err)
 	}
 	var due []scheduled
 	for _, d := range deliveries {
@@ -110,6 +117,16 @@ func (r *Runner) RunOnce(ctx context.Context) (Result, error) {
 		due = append(due, scheduled{recipient: a.UserID, company: a.CompanyID, job: a.JobID, typ: w.AssignmentType(), reason: domain.RelationAssignee,
 			date: date, payload: payload})
 	}
+	for _, a := range approvals {
+		who, err := q.ListNotificationApproverRecipients(ctx, db.ListNotificationApproverRecipientsParams{CompanyID: a.CompanyID, JobID: a.JobID, WithOwners: true})
+		if err != nil {
+			return Result{}, stepErr(stepApproval, err)
+		}
+		for _, user := range who {
+			due = append(due, scheduled{recipient: user, company: a.CompanyID, job: a.JobID, typ: domain.TypeApprovalLate, reason: domain.RelationApprover,
+				date: civil(a.DueDate.Time), payload: map[string]any{"approval_id": a.ID.String()}, participation: &a.ParticipationID})
+		}
+	}
 	inApp, err := inAppOverrides(ctx, q, due)
 	if err != nil {
 		return Result{}, stepErr(stepPreferences, err)
@@ -121,9 +138,12 @@ func (r *Runner) RunOnce(ctx context.Context) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		if item.reason == domain.RelationAssignee {
+		switch item.reason {
+		case domain.RelationAssignee:
 			res.AssignmentCreated += n
-		} else {
+		case domain.RelationApprover:
+			res.ApprovalCreated += n
+		default:
 			res.DeliveryCreated += n
 		}
 		if n == 1 {
@@ -195,6 +215,10 @@ func insert(ctx context.Context, q *db.Queries, s scheduled, inApp bool) (uuid.U
 	if err != nil {
 		return uuid.Nil, 0, stepErr(stepInsert, err)
 	}
+	var participation pgtype.UUID
+	if s.participation != nil {
+		participation = pgtype.UUID{Bytes: *s.participation, Valid: true}
+	}
 	n, err := q.InsertScheduledNotification(ctx, db.InsertScheduledNotificationParams{
 		ID:              id,
 		RecipientUserID: s.recipient,
@@ -203,6 +227,7 @@ func insert(ctx context.Context, q *db.Queries, s scheduled, inApp bool) (uuid.U
 		Type:            string(s.typ),
 		GroupKey:        groupKey(id),
 		JobID:           s.job,
+		ParticipationID: participation,
 		CommitmentDate:  pgtype.Date{Time: s.date, Valid: true},
 		Payload:         payload,
 		InApp:           inApp,

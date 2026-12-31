@@ -222,9 +222,10 @@ inserts one `notification_events` row; the fan-out later derives the notificatio
 | `PsychometricInvitationCreated` | `metadata.vacancy_id` | `metadata.participation_id` | — | `{invitation_id: entity_id}` | `psychometric_pending` (team) + `candidate_test_pending` (candidate) |
 | `SubmissionAnswersNotified` | `metadata.vacancy_id` | `metadata.participation_id` (only when it covers one) | `recipient_user_id` | `{batch_id, contact_id, approved, rejected}` | `client_answered` |
 | `SubmissionMessageSent`, only by a `client_contact` | `metadata.vacancy_id` | `metadata.participation_id` | `recipient_user_id` | `{contact_id}` | `client_question` |
-| `ParticipationMoved` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id}` | `candidate_status_changed` (candidate) if the visible status changes (D7) |
-| `ParticipationRecovered` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id}` | `candidate_status_changed` (candidate), always (closed → submitted/in_process) |
-| `ParticipationDiscarded` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id, has_message}` | `has_message` → `candidate_message_received`, else `candidate_status_changed` (candidate) (D8) |
+| `ParticipationMoved` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id}` | `candidate_status_changed` (candidate) if the visible status changes (D7); `candidate_moved` (team) always, unless caused by team_approvals (§2.6) |
+| `ParticipationRecovered` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id}` | `candidate_status_changed` (candidate); `candidate_moved` (team) change=recovered |
+| `ParticipationDiscarded` | `metadata.vacancy_id` | `entity_id` | — | `{from_stage_id, to_stage_id, has_message}` | `has_message` → `candidate_message_received`, else `candidate_status_changed` (candidate) (D8); `candidate_moved` (team) change=discarded |
+| `TeamApprovalTookEffect` | `metadata.vacancy_id` | `entity_id` | `answered_by` | `{approval_id, decision, outcome, reason_code, stage_id, to_stage_id}` | `team_answered` (team) |
 
 - `actor_user_id` = the audit `actor_id` (NULL for system). `has_message` = `SELECT candidate_message IS NOT NULL FROM
   process_participations WHERE id = entity_id` inside the tx (D3).
@@ -255,6 +256,8 @@ The resolver runs at fan-out over current data, per notification type:
 | `assignment_deadline_due_soon`, `assignment_deadline_overdue` (scheduler) | `assignee` | the user of the active assignment that holds the `recruiter_deadline` |
 | `candidate_status_changed`, `candidate_message_received`, `candidate_test_pending` | `candidate` | `process_participations.candidate_id` of `participation_id`; skipped when NULL (manual candidate, no account) |
 | `client_answered`, `client_question` | `sender` | who sent the candidates (`recipient_user_id` of the audit event) while they are the owner or hold an active assignment on the vacancy; otherwise its active responsible; otherwise nobody |
+| `candidate_moved` | `team` | same as above; for a client-answer cause, the batch sender is excluded |
+| `team_answered` | `team` | same as above; `answered_by` = subject of the event |
 
 Filters applied to every recipient: the **actor is excluded**; a `member` recipient must have a `company_members` row
 in `company_id` (and the company not deleted) at fan-out; **stakeholders never** (they hold no assignments, and no
@@ -297,6 +300,8 @@ changing capture, fan-out or the API (D5). Recipients are de-duplicated per noti
 | `candidate_message_received` | operational | normal | candidate |
 | `candidate_test_pending` | operational | normal | candidate |
 | `client_answered`, `client_question` | operational | normal | member |
+| `candidate_moved` | operational | normal | member |
+| `team_answered` | operational | normal | member |
 
 No `informative` type in stage 1; the enum value exists for stage 2/3.
 

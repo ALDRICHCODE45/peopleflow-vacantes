@@ -29,6 +29,11 @@ func TestDefaultPreferencesMatchContract(t *testing.T) {
 		{TypeCandidateTestPending, true, true, false, RecipientCandidate},
 		{TypeClientAnswered, true, true, false, RecipientMember},
 		{TypeClientQuestion, true, true, false, RecipientMember},
+		{TypeCandidateMoved, true, true, false, RecipientMember},
+		{TypeTeamAnswered, true, true, false, RecipientMember},
+		{TypeApprovalAsked, true, true, false, RecipientMember},
+		{TypeApprovalQuestion, true, true, false, RecipientMember},
+		{TypeApprovalLate, true, true, false, RecipientMember},
 	}
 	if got := len(Types()); got != len(want) {
 		t.Fatalf("types = %d, want %d", got, len(want))
@@ -149,7 +154,7 @@ func TestOverridableTypes(t *testing.T) {
 		}
 	}
 	got := OverridableTypes()
-	if len(got) != len(want) || len(got) != 10 {
+	if len(got) != len(want) || len(got) != 15 {
 		t.Fatalf("OverridableTypes() = %v, want %v", got, want)
 	}
 	for i := range want {

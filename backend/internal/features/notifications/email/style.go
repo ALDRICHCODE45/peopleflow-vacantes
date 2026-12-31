@@ -53,6 +53,7 @@ const (
 	eyebrowAssignment   = "Asignación"
 	eyebrowTeam         = "Equipo"
 	eyebrowClient       = "Cliente"
+	eyebrowCandidates   = "Candidatos"
 	urgencyOverdue      = "Vencida"
 	urgencyDueSoon      = "Vence pronto"
 	labelMandatory      = "Obligatorio"
@@ -121,6 +122,18 @@ var templateStyles = map[string]templateStyle{
 	"client_answered.mixed":        {toneSuccess, "✓", eyebrowClient, "", "**{{.interested}}** para **{{.job_title}}** y {{.rejected}} no."},
 	"client_answered.no":           {toneInfo, "→", eyebrowClient, "", "**{{.not_interested}}** para **{{.job_title}}**."},
 	"client_question":              {tonePrimary, "?", eyebrowClient, "", "Es sobre un candidato de **{{.job_title}}**. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow."},
+	"candidate_moved.one":          {toneInfo, "→", eyebrowCandidates, "", "Fue en **{{.job_title}}**. Por privacidad no decimos quién: míralo en PeopleFlow."},
+	"candidate_moved.many":         {toneInfo, glyphCount, eyebrowCandidates, "", "Son de **{{.job_title}}**. Por privacidad no decimos quiénes: míralos en PeopleFlow."},
+	"team_answered.yes":            {toneSuccess, "✓", eyebrowCandidates, "", "Dio el visto bueno a **{{.approved}}** de **{{.job_title}}**."},
+	"team_answered.mixed":          {toneSuccess, "✓", eyebrowCandidates, "", "Dio el visto bueno a **{{.approved}}** de **{{.job_title}}**, y **{{.refused}}**."},
+	"team_answered.no":             {toneInfo, "→", eyebrowCandidates, "", "Dice que **{{.refused}}** en **{{.job_title}}**."},
+	"approval_asked.one":           {tonePrimary, "?", eyebrowCandidates, "", "Es de un candidato de **{{.job_title}}**. Por privacidad no decimos quién: míralo en PeopleFlow."},
+	"approval_asked.many":          {tonePrimary, glyphCount, eyebrowCandidates, "", "Son de **{{.job_title}}**. Por privacidad no decimos quiénes: míralos en PeopleFlow."},
+	"approval_asked.replied":       {toneSuccess, "✓", eyebrowCandidates, "", "Es sobre un candidato de **{{.job_title}}**. Lee la respuesta y decide en PeopleFlow."},
+	"approval_question.one":        {tonePrimary, "?", eyebrowCandidates, "", "Es sobre un candidato de **{{.job_title}}**. Por privacidad no la incluimos aquí: léela y contéstala en PeopleFlow."},
+	"approval_question.many":       {tonePrimary, glyphCount, eyebrowCandidates, "", "Son sobre candidatos de **{{.job_title}}**. Por privacidad no las incluimos aquí: léelas y contéstalas en PeopleFlow."},
+	"approval_late.one":            {toneReview, "!", eyebrowCandidates, "", "Un candidato de **{{.job_title}}** sigue esperando un sí o un no."},
+	"approval_late.many":           {toneReview, glyphCount, eyebrowCandidates, "", "Los candidatos de **{{.job_title}}** siguen esperando un sí o un no."},
 }
 
 // Emphasis sentinels: control characters, which clean() removes from every

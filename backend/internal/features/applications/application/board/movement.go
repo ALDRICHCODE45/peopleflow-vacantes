@@ -146,6 +146,8 @@ type Item struct {
 	Stalled             bool `json:"stalled"`
 	// column-questions-v1 N7. The answer to a write says it only when it is so.
 	SeenByClient bool `json:"seen_by_client"`
+	// TeamDeclined is the no that brought them back to this column, while nobody did anything else. Absent otherwise.
+	TeamDeclined *ItemDeclined `json:"team_declined,omitempty"`
 	// column-questions-v1 §2.4. Absent when nothing is asked of the team in this stay; the answer to a write has none.
 	Approval *ItemApproval `json:"approval,omitempty"`
 }
@@ -165,6 +167,27 @@ type ItemApproval struct {
 	AnsweredBy *string `json:"answered_by_name"`
 	ReasonCode *string `json:"reason_code"`
 	Comment    *string `json:"comment"`
+	// Question is true while the approver asked something and nobody replied yet (§2.5).
+	Question bool `json:"question,omitempty"`
+	// Messages are the questions and replies (§2.5), only in the detail, where they are always a list.
+	Messages []ApprovalMessage `json:"messages,omitzero"`
+}
+
+// ApprovalMessage is one question or reply, as the detail shows it.
+type ApprovalMessage struct {
+	ID        uuid.UUID `json:"id"`
+	Side      string    `json:"side"`
+	Author    string    `json:"author_name"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ItemDeclined is who of the team said no, and why.
+type ItemDeclined struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	By         string    `json:"by_name"`
+	Reason     *string   `json:"reason_code"`
+	Comment    *string   `json:"comment"`
 }
 
 // TeamAnswer is whose yes or no moved somebody.

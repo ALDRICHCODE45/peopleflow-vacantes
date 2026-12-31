@@ -25,6 +25,9 @@ const (
 	varInterested     = "interested"
 	varNotInterested  = "not_interested"
 	varRejected       = "rejected"
+	varHappened       = "happened"
+	varApproved       = "approved"
+	varRefused        = "refused"
 )
 
 // form is the template form of a type: grouped types have .one / .many.
@@ -38,6 +41,8 @@ const (
 	formYes
 	formMixed
 	formNo
+	// Approval asked: they replied instead of asked.
+	formReplied
 )
 
 type templateSpec struct {
@@ -95,6 +100,32 @@ var templateSpecs = []templateSpec{
 		"{{.contact}} respondió por {{.answered}} de {{.job_title}}", "{{.contact}} ya respondió", "{{.not_interested}} para {{.job_title}}.", "Abrir el pipeline"},
 	{"client_question", domain.TypeClientQuestion, formSingle, []string{varContact},
 		"{{.contact}} tiene una pregunta sobre {{.job_title}}", "{{.contact}} te hizo una pregunta", "Es sobre un candidato de {{.job_title}}. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow.", "Responder"},
+	// What happens to the candidates of a vacancy (column-questions-v1 §2.6): how many, never who.
+	{"candidate_moved.one", domain.TypeCandidateMoved, formOne, []string{varHappened},
+		"{{.happened}} en {{.job_title}}", "{{.happened}}", "Fue en {{.job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver candidato"},
+	{"candidate_moved.many", domain.TypeCandidateMoved, formMany, []string{varCount},
+		"{{.count}} cambios en {{.job_title}}", "{{.count}} cambios entre tus candidatos", "Son de {{.job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow.", "Abrir el pipeline"},
+	{"team_answered.yes", domain.TypeTeamAnswered, formYes, []string{varAnswered, varApproved},
+		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado dio el visto bueno", "Dio el visto bueno a {{.approved}} de {{.job_title}}.", "Ver en el pipeline"},
+	{"team_answered.mixed", domain.TypeTeamAnswered, formMixed, []string{varAnswered, varApproved, varRefused},
+		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado ya respondió", "Dio el visto bueno a {{.approved}} de {{.job_title}}, y {{.refused}}.", "Ver en el pipeline"},
+	{"team_answered.no", domain.TypeTeamAnswered, formNo, []string{varAnswered, varRefused},
+		"El encargado respondió por {{.answered}} de {{.job_title}}", "El encargado ya respondió", "Dice que {{.refused}} en {{.job_title}}.", "Ver en el pipeline"},
+	// §2.5: approval_asked, approval_question, approval_late.
+	{"approval_asked.one", domain.TypeApprovalAsked, formOne, nil,
+		"Te piden el visto bueno en {{.job_title}}", "Te piden el visto bueno", "Es de un candidato de {{.job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow.", "Ver y contestar"},
+	{"approval_asked.many", domain.TypeApprovalAsked, formMany, []string{varCount},
+		"{{.count}} candidatos esperan tu visto bueno en {{.job_title}}", "{{.count}} candidatos esperan tu visto bueno", "Son de {{.job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow.", "Ver y contestar"},
+	{"approval_asked.replied", domain.TypeApprovalAsked, formReplied, nil,
+		"Ya te respondieron en {{.job_title}}", "Ya te respondieron", "Es sobre un candidato de {{.job_title}}. Lee la respuesta y decide en PeopleFlow.", "Leer y contestar"},
+	{"approval_question.one", domain.TypeApprovalQuestion, formOne, nil,
+		"Te preguntan por un candidato de {{.job_title}}", "Tienes una pregunta", "Es sobre un candidato de {{.job_title}}. Por privacidad no la incluimos aquí: léela y contéstala en PeopleFlow.", "Responder"},
+	{"approval_question.many", domain.TypeApprovalQuestion, formMany, []string{varCount},
+		"{{.count}} preguntas sobre candidatos de {{.job_title}}", "Tienes {{.count}} preguntas", "Son sobre candidatos de {{.job_title}}. Por privacidad no las incluimos aquí: léelas y contéstalas en PeopleFlow.", "Responder"},
+	{"approval_late.one", domain.TypeApprovalLate, formOne, nil,
+		"Se pasó el tiempo de un visto bueno en {{.job_title}}", "Se pasó el tiempo de un visto bueno", "Un candidato de {{.job_title}} sigue esperando un sí o un no.", "Ver y contestar"},
+	{"approval_late.many", domain.TypeApprovalLate, formMany, []string{varCount},
+		"{{.count}} vistos buenos pasados de tiempo en {{.job_title}}", "{{.count}} vistos buenos se pasaron de tiempo", "Los candidatos de {{.job_title}} siguen esperando un sí o un no.", "Ver y contestar"},
 }
 
 // Footers F1 / F2 (§Footers, verbatim).
@@ -120,6 +151,7 @@ var (
 		"workload": "carga de trabajo", "recruiter_departure": "salida del reclutador", "performance": "desempeño",
 		"client_request": "solicitud del cliente", "other": "otro motivo",
 	}
+	changeLabels = map[string]string{"moved": "Un candidato cambió de columna", "discarded": "Descartaron a un candidato", "recovered": "Recuperaron a un candidato"}
 	statusLabels = map[string]string{"submitted": "Enviada", "in_process": "En proceso", "closed": "Cerrada"}
 )
 

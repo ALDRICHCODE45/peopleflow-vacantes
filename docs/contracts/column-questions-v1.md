@@ -103,13 +103,56 @@ Anybody else gets 404. Contact data and expected salary are not in it.
 - **Inbox of who follows the vacancy**: `approval_waiting:<id>` in «Esperando», with who has to answer in `contact_name` (null: the owners); `team_declined:<id>` and `team_approved:<id>` in «Por decidir», when a no left them there or a yes only proposed it, until somebody does something. In «Hecho», `advanced` or `returned`. Whoever follows it and also answers has only `approval`.
 - Those items have `approval: { id }`. While it is asked, or its answer waits for a decision, nobody is `stalled`.
 - **Board and detail**: `approval: { id, status, answerer_name, note, asked_at, due_at, late, settled, answered_by_name, reason_code, comment }` of their stay of now; `settled` once the answer took effect. The board says in `approval_stage_ids` which columns ask, and in `client_stage_ids` where people wait for the client; each absent when there is none. Absent when there is none, and in the answer to a write.
+- **Whoever came back because of a no**: `team_declined: { approval_id, by_name, reason_code, comment }` in the board and the detail, until they are moved or discarded.
 - **History**: a move by an answer has `team_answer: { decision, by_name, reason_code, comment }`, also after it was undone. Absent in any other.
 
 ### 2.5 Questions and emails
 
-Whoever answers may ask the recruiter something before deciding, and the recruiter replies; the request keeps waiting. An email when it is asked (all those of two minutes together) and the reminder of E8, both with a link and without data of the candidate.
+Whoever answers may ask something before deciding, and the request keeps waiting.
 
-### 2.6 Order of building
+| | |
+| --- | --- |
+| E11 | Only while it waits, and only whoever may answer it (the chosen one or an owner). A question decides nothing and moves nobody. |
+| E12 | It is replied by whoever follows the vacancy (its team, or an owner). Any of them: the first reply is enough, and more can be written by both sides until it is answered. |
+| E13 | Time spent waiting for a reply is not theirs: while the last message is a question, the request is not `late`, and the reply gives them the days again from that moment. |
+| E14 | The messages stay with the request after it is answered or closed, to be read, and go away with the participation. An undo that asks again (§2.3) starts without them, with its note. |
+
+```text
+team_approval_messages  id, approval_id, author_id, side (approver | recruiter), body (1 to 1000), created_at
+```
+
+- `POST /approvals/{id}/messages` `{ "id", "body" }` by whoever answers, and `POST /job-drafts/{id}/participations/{pid}/approval/messages` `{ "id", "body" }` by whoever follows it. The `id` comes from the page, so the same one twice is written once. 201; 409 `approval_already_answered` or `approval_closed`; anybody else, 404.
+- `GET /approvals/{id}` and the `approval` of the detail (never the board) have `messages: [ { id, side, author_name, body, created_at } ]`. The board says only `question: true` while a question has no reply.
+- **Inbox**: `approval_question:<approval id>` in «Por hacer» of who follows the vacancy, with the question in `text`, until it is replied. For whoever asked, the same `approval:<id>` goes to «Esperando» meanwhile, and comes back when they reply. While there is a question, `approval_waiting` is not there: it is not them who is awaited. Who asks is in `contact_name`. Theirs has `approval: { id, asked: true }`.
+- Audit `TeamApprovalQuestionSent`, by ids: never the text.
+
+**Notices.** Three types for members, `operational`, `normal`, on in the bell and by email, and each one can turn them off. As in §2.6: never to who did it, how many and in which vacancy, never who; the text of a question is only read in PeopleFlow.
+
+| | |
+| --- | --- |
+| `approval_asked` | to whoever has to answer (relation `approver`: the chosen one while they may answer, or the owners), when somebody enters, is asked by hand, or is replied. One item per person and day, so that each one leads to who it is about and goes away when it is answered; and one email per vacancy each ten minutes. Payload `{ change: asked \| replied }` |
+| `approval_question` | to the team of the vacancy, when whoever answers asks something. One item each; one email per vacancy each ten minutes |
+| `approval_late` | to whoever has to answer, and to the owners, once per date, when `due_at` is over (E8) and it is not waiting for a reply. One item each; one email per vacancy each ten minutes |
+
+What was answered, or closed, before the email leaves is not told: its item is resolved.
+
+### 2.6 The recruiters of the vacancy know
+
+Every change of a candidate reaches the team of the vacancy (relation `team`: active assignments, never a stakeholder), and never whoever made it. Two notification types for members, `operational`, urgency `normal`, on in the bell. Their email is on too, and each one can turn it off: how many and in which vacancy, never who (`notifications-v2`, T22 to T26). Those of the same vacancy within ten minutes are one email, also the answers, which the bell tells one by one; and nothing is sent about what was already read in the bell.
+
+| | |
+| --- | --- |
+| `candidate_moved` | somebody was moved, discarded or recovered, by a colleague, by a rule or by the client's answer. Grouped by vacancy and day (group rule `moves`), as the applications. Payload `{ change: moved \| discarded \| recovered, to_stage_id }` |
+| `team_answered` | whoever is in charge said yes or no. One item each (`n`). Payload `{ decision, outcome: moved \| proposed \| returned \| stayed \| left, reason_code?, to_stage_id? }`, with whoever answered as the actor. The comment is never copied: it is read in the candidate |
+
+- **One fact, one notice.** A move that the system makes because whoever is in charge answered gives only `team_answered`. One that it makes because the client answered gives `candidate_moved` to the team except whoever sent them, who already gets `client_answered`.
+- `team_answered` is told when the answer takes effect, in its same transaction, and not when it is given: an answer undone before that tells nothing. The new audit event `TeamApprovalTookEffect` (`approval_id`, `vacancy_id`, `decision`, `outcome`, `reason_code`, `stage_id`, `to_stage_id`) is what is captured; its actor is whoever answered. An answer that found the person already elsewhere is still told, with `left`: nobody has anything to decide. With `stayed` a no asks the recruiter.
+- The payload has ids and closed values only; the names of people and columns are resolved when it is read, as today; the column comes in `stage_name` of the item. A column that is gone is said without its name.
+- Links: `participation` when it is about one person; `vacancy_candidates` for a group.
+- The candidate's own notices do not change: the same event may tell the candidate and the team, each with its type.
+- Words of the bell: «Olga dice que Diego no avanza» / «Regresó a Screening. Motivo: por ubicación o disponibilidad», «Olga dio el visto bueno a Mariana» / «Pasó a Visto bueno del cliente» or «Te toca moverla de columna» when it is only proposed, «Rafa movió a Diego a En proceso», «PeopleFlow movió a …» without an actor, «3 cambios en Jefe de Almacén» with the names for a group.
+
+### 2.7 Order of building
 
 1. Template, copy, vacancy and who it is (§2.1, §2.2). Nothing acts yet.
 2. The request, its answer, its effects and its undo (§2.3), and where it is seen (§2.4).

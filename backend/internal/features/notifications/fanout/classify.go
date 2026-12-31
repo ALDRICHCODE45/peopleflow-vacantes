@@ -12,6 +12,7 @@ type step string
 
 const (
 	stepBegin       step = "begin"
+	stepResolve     step = "resolve"
 	stepClaim       step = "claim"
 	stepDecode      step = "decode"
 	stepPlan        step = "plan"

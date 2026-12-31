@@ -122,7 +122,7 @@ func (s *Store) world(ctx context.Context, company, user uuid.UUID, now time.Tim
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 	r := reader{tx: tx, company: company, user: user, now: now}
-	out := &app.World{Now: now, Calendar: s.calendar, Snoozes: map[string]app.Snooze{}}
+	out := &app.World{Now: now, Calendar: s.calendar, UserID: user, Snoozes: map[string]app.Snooze{}}
 	if err := r.vacancies(ctx, s.stages); err != nil || len(r.byID) == 0 {
 		return out, err
 	}

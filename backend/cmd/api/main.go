@@ -466,7 +466,7 @@ func run() error {
 	stopAutomations := startNotificationFanOut(ctx, newAutomations(pool, boardStore))
 	defer stopAutomations()
 	// column-questions-v1 §2.3: what the team answers takes effect ten seconds later too.
-	stopApprovals := startNotificationFanOut(ctx, newApprovals(pool, boardStore))
+	stopApprovals := startNotificationFanOut(ctx, newApprovals(pool, boardStore, auditRepo))
 	defer stopApprovals()
 	stopClientMailer := startNotificationFanOut(ctx, clientMailer)
 	defer stopClientMailer()

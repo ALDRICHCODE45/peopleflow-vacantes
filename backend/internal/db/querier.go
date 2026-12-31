@@ -294,6 +294,9 @@ type Querier interface {
 	// delivery's company and the company not soft-deleted (candidates: true). No
 	// row = the user is gone.
 	GetNotificationEmailRecipient(ctx context.Context, arg GetNotificationEmailRecipientParams) (GetNotificationEmailRecipientRow, error)
+	// Why the system moved somebody (column-questions-v1 §2.6): the move of the event is the last one that it made of them to
+	// that column until then, and the answer that caused it, if any, points to it.
+	GetNotificationMoveCause(ctx context.Context, arg GetNotificationMoveCauseParams) (GetNotificationMoveCauseRow, error)
 	// Relation candidate: the account behind an organic participation of the job;
 	// NULL for a manual candidate (no account).
 	GetNotificationParticipationCandidate(ctx context.Context, arg GetNotificationParticipationCandidateParams) (pgtype.UUID, error)
@@ -324,6 +327,7 @@ type Querier interface {
 	GetUnavailableVacancy(ctx context.Context, id uuid.UUID) (GetUnavailableVacancyRow, error)
 	GetUserByCognitoSub(ctx context.Context, cognitoSub string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetWaitingApproval(ctx context.Context, arg GetWaitingApprovalParams) (uuid.UUID, error)
 	// Append-only INSERT (the audit_events slice has NO read / update / delete
 	// surface). occurred_at is deliberately OMITTED so the DB DEFAULT now()
 	// (transaction time) applies; the emitting write path does not supply a
@@ -359,7 +363,7 @@ type Querier interface {
 	InsertNotificationEvent(ctx context.Context, arg InsertNotificationEventParams) error
 	InsertPortalSession(ctx context.Context, arg InsertPortalSessionParams) (pgtype.Timestamptz, error)
 	// Scheduled notification (D21): each (recipient, type, job, date) fires at
-	// most once; a renegotiated date is a new key. No actor, no source event.
+	// most once, and each approval on its own; a renegotiated date is a new key. No actor, no source event.
 	// in_app as in InsertNotification (v2 D6, D7); affected rows feed v2 D8.
 	InsertScheduledNotification(ctx context.Context, arg InsertScheduledNotificationParams) (int64, error)
 	// Atomic liveness probe for the RequireCompanyRole middleware
@@ -444,6 +448,8 @@ type Querier interface {
 	// What a person postponed in their inbox (recruiter-inbox-v1 C7, C8).
 	// What to do after an interview exists only because somebody asked to be told, so its date is kept once it passes.
 	ListInboxSnoozes(ctx context.Context, arg ListInboxSnoozesParams) ([]ListInboxSnoozesRow, error)
+	// Scheduler: what waits for a yes or a no after its date, unless it is whoever answers who waits for a reply (E13).
+	ListLateApprovals(ctx context.Context) ([]ListLateApprovalsRow, error)
 	// Group sample (§Grouping): per group, the newest distinct participations
 	// (at most sample_limit) of the caller's member-scope rows.
 	ListMemberNotificationSamples(ctx context.Context, arg ListMemberNotificationSamplesParams) ([]ListMemberNotificationSamplesRow, error)
@@ -454,6 +460,9 @@ type Querier interface {
 	//
 	// Hard cap 100 (no pagination in this slice).
 	ListMyApplications(ctx context.Context, candidateID uuid.UUID) ([]ListMyApplicationsRow, error)
+	// Relation approver (column-questions-v1 §2.5): the one chosen in the vacancy while they are an owner or a recruiter of the
+	// company, or the owners when there is none; with_owners adds the owners also when somebody is chosen (what is late is theirs too).
+	ListNotificationApproverRecipients(ctx context.Context, arg ListNotificationApproverRecipientsParams) ([]uuid.UUID, error)
 	// Read and mark queries below run in the caller's scope (notifications-v1
 	// §Data model, D18): recipient_user_id = the session user and either
 	// recipient_kind 'member' with company_id = the gate's company (members) or
@@ -471,7 +480,8 @@ type Querier interface {
 	// Read-time candidate names (D19): the name the company currently sees for
 	// each participation of one of its processes (company correction, else the
 	// manual candidate or account name; '' when unknown). The caller gates it by
-	// vacancy access.
+	// vacancy access, or by is_asked: whoever answers for them, who does not open
+	// the vacancy, reads only who was sent to them (column-questions-v1 E4).
 	ListNotificationCandidateNames(ctx context.Context, arg ListNotificationCandidateNamesParams) ([]ListNotificationCandidateNamesRow, error)
 	// Read-time names of a client's people (client-approval-v1 C3, C5): never stored in a payload, like every other name.
 	ListNotificationContactNames(ctx context.Context, arg ListNotificationContactNamesParams) ([]ListNotificationContactNamesRow, error)
@@ -508,6 +518,8 @@ type Querier interface {
 	// an active assignment on it). Jobs of other companies or gone are absent;
 	// has_title is false when the draft has no title.
 	ListNotificationJobs(ctx context.Context, arg ListNotificationJobsParams) ([]ListNotificationJobsRow, error)
+	// The columns of each vacancy, to say where somebody went with the name that they have now. None with the usual ones.
+	ListNotificationPipelineConfigs(ctx context.Context, jobIds []uuid.UUID) ([]ListNotificationPipelineConfigsRow, error)
 	// Creation-time preferences (notifications-v2 D6, D7): the override rows of
 	// one channel for a batch of recipients, read in the inserting tx, one query
 	// per fan-out event / scheduler run. Arrays over-fetch at most their cross
@@ -598,6 +610,8 @@ type Querier interface {
 	// Same-company guard (design D7) — see UpdateMemberRole for rationale.
 	// HARD DELETE (design D2) frees `user_id` for re-assignment.
 	RemoveCompanyMember(ctx context.Context, arg RemoveCompanyMemberParams) (int64, error)
+	// What nobody has to do any more: it was answered or closed, the question has its reply, or there are days again.
+	ResolveApprovalNotifications(ctx context.Context) (int64, error)
 	// Resolution (D20, §Scheduler): an open deadline item stops being true when
 	// the process is no longer active published/paused (closed with any process
 	// value, finished, gone) or has a fulfillment row; a delivery item when the

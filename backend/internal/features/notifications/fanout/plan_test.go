@@ -45,6 +45,18 @@ func (d fakeDirectory) Sender(_ context.Context, _, _, subject uuid.UUID) (*uuid
 	return nil, d.err
 }
 
+func (d fakeDirectory) WaitingApproval(context.Context, uuid.UUID, uuid.UUID) (*uuid.UUID, error) {
+	return nil, nil
+}
+
+func (d fakeDirectory) MoveCause(context.Context, uuid.UUID, uuid.UUID, time.Time) (MoveCause, error) {
+	return MoveCause{}, nil
+}
+
+func (d fakeDirectory) Approver(_ context.Context, _, _ uuid.UUID) ([]uuid.UUID, error) {
+	return nil, d.err
+}
+
 // initialStatus mirrors CandidateStatus: the initial stage is "submitted".
 type initialStatus struct{ initial uuid.UUID }
 

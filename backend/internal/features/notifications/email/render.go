@@ -53,8 +53,10 @@ type View struct {
 	// Contact is the first name of the client's person (client_answered,
 	// client_question), read at send time; blank → «El cliente».
 	Contact string
-	// Approved and Rejected are what a client_answered covers.
+	// Approved and Rejected are what a client_answered or a team_answered covers.
 	Approved, Rejected int
+	// Change is what happened to somebody (candidate_moved of one).
+	Change string
 }
 
 // Settings are the renderer's configuration (§Config keys).
@@ -204,9 +206,19 @@ func (r *Renderer) Render(v View) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	if v.Type == domain.TypeClientAnswered {
+	if v.Type == domain.TypeClientAnswered || v.Type == domain.TypeTeamAnswered {
 		if f, err = answeredForm(v.Approved, v.Rejected); err != nil {
 			return Message{}, err
+		}
+	}
+	if v.Type == domain.TypeApprovalAsked {
+		f = approvalAskedForm(v.Count, v.Change)
+	}
+	if v.Type == domain.TypeApprovalQuestion || v.Type == domain.TypeApprovalLate {
+		if v.Count == 1 {
+			f = formOne
+		} else {
+			f = formMany
 		}
 	}
 	cc, ok := compiledSpecs[specKey{v.Type, f}]
@@ -335,6 +347,11 @@ var linkRules = map[domain.Type]linkRule{
 	domain.TypeCandidateTestPending:      {kinds: []LinkKind{LinkAssessment}, nullPath: PathCandidateFallback},
 	domain.TypeClientAnswered:            {kinds: []LinkKind{LinkClient, LinkVacancyCandidates}},
 	domain.TypeClientQuestion:            {kinds: []LinkKind{LinkClient, LinkVacancyCandidates}},
+	domain.TypeCandidateMoved:            {kinds: []LinkKind{LinkParticipation, LinkVacancyCandidates}},
+	domain.TypeTeamAnswered:              {kinds: []LinkKind{LinkParticipation, LinkVacancyCandidates}},
+	domain.TypeApprovalAsked:             {kinds: []LinkKind{LinkInbox}},
+	domain.TypeApprovalQuestion:          {kinds: []LinkKind{LinkInbox}},
+	domain.TypeApprovalLate:              {kinds: []LinkKind{LinkInbox}},
 }
 
 // resolveLink returns the template form and the app_url path. Grouped types
@@ -403,6 +420,12 @@ func variable(name string, v View) (string, error) {
 		return plural(v.Approved, "Le interesa ", "Le interesan ") + people(v.Approved), nil
 	case varNotInterested:
 		return plural(v.Rejected, "No le interesa ", "No le interesan ") + people(v.Rejected), nil
+	case varHappened:
+		return label(changeLabels, v.Change, name)
+	case varApproved:
+		return people(v.Approved), nil
+	case varRefused:
+		return people(v.Rejected) + plural(v.Rejected, " no avanza", " no avanzan"), nil
 	case varRejected:
 		return strconv.Itoa(v.Rejected), nil
 	}
@@ -440,6 +463,16 @@ func clean(s string) string {
 }
 
 func people(n int) string { return strconv.Itoa(n) + plural(n, " candidato", " candidatos") }
+
+func approvalAskedForm(count int, change string) form {
+	if count == 1 && change == "replied" {
+		return formReplied
+	}
+	if count == 1 {
+		return formOne
+	}
+	return formMany
+}
 
 func answeredForm(approved, rejected int) (form, error) {
 	switch {

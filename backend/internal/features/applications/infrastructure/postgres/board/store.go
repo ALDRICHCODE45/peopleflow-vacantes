@@ -587,6 +587,11 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	if err := setApproval(ctx, tx, &item); err != nil {
 		return app.Detail{}, err
 	}
+	if item.Approval != nil {
+		if err := setApprovalMessages(ctx, tx, item.Approval); err != nil {
+			return app.Detail{}, err
+		}
+	}
 	if err := setRecoveryStage(&item, p); err != nil {
 		return app.Detail{}, err
 	}

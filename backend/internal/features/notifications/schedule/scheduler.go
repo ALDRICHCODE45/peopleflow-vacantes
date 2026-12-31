@@ -107,7 +107,7 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 	case !ran:
 		logger.Info("notification schedule skipped", "reason", "lock_held")
 	default:
-		logger.Info("notification schedule finished", "delivery_created", res.DeliveryCreated, "assignment_created", res.AssignmentCreated,
+		logger.Info("notification schedule finished", "delivery_created", res.DeliveryCreated, "assignment_created", res.AssignmentCreated, "approval_created", res.ApprovalCreated,
 			"resolved", res.Resolved, "duration_ms", time.Since(started).Milliseconds())
 	}
 }

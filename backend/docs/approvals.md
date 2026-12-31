@@ -16,3 +16,4 @@ Somebody of the company says yes or no about each person of a column. The rules 
 - **They read only while there is something to decide**: once closed, 409. Contact data and expected salary are never in it. The CV may have them, as for a client.
 - **Undoing asks again**: the move back enters the column, which asks by itself, and then the note is carried to the new one.
 - `history_id` is how it knows that nothing else happened, as in the automations.
+- **Questions (§2.5 E11–E14)**: `team_approval_messages` holds what the approver asks and what the recruiter replies. `SendMessage` in `store.go` writes under the same row lock as answering. A recruiter's reply resets `due_at` (E13). While the last message is from the approver, the request is not late anywhere (board, inbox, detail). An undo that asks again starts without messages (E14: the new approval is a new row). `authorizeFollower` lets whoever follows the vacancy reply.

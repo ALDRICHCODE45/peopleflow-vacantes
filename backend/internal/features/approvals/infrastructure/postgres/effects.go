@@ -9,6 +9,8 @@ import (
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/application"
+	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
+	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,11 +28,12 @@ const (
 type Effects struct {
 	pool    *pgxpool.Pool
 	board   app.Board
+	audit   auditport.AuditEventRepository
 	waiting map[uuid.UUID]time.Time
 }
 
-func NewEffects(pool *pgxpool.Pool, board app.Board) *Effects {
-	return &Effects{pool: pool, board: board, waiting: map[uuid.UUID]time.Time{}}
+func NewEffects(pool *pgxpool.Pool, board app.Board, events auditport.AuditEventRepository) *Effects {
+	return &Effects{pool: pool, board: board, audit: events, waiting: map[uuid.UUID]time.Time{}}
 }
 
 // Run works until ctx ends. Nothing escapes a round, not an error and not a panic.
@@ -100,16 +103,17 @@ func (e *Effects) Tick(ctx context.Context) (int, error) {
 func (e *Effects) apply(ctx context.Context, id, company, vacancy uuid.UUID) error {
 	return e.board.AsSystem(ctx, company, vacancy, func(ctx context.Context, v app.Vacancy, finished bool) error {
 		tx := v.Tx()
-		var participation uuid.UUID
+		var participation, answeredBy uuid.UUID
 		var stage, decision string
-		err := tx.QueryRow(ctx, `SELECT participation_id,stage_id::text,status FROM team_approvals WHERE id=$1 AND outcome IS NULL AND acts_at<=clock_timestamp() FOR UPDATE`, id).Scan(&participation, &stage, &decision)
+		var reason *string
+		err := tx.QueryRow(ctx, `SELECT participation_id,stage_id::text,status,answered_by,reason_code FROM team_approvals WHERE id=$1 AND outcome IS NULL AND acts_at<=clock_timestamp() FOR UPDATE`, id).Scan(&participation, &stage, &decision, &answeredBy, &reason)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // Undone, or done by another instance, while this waited its turn.
 		}
 		if err != nil {
 			return fmt.Errorf("lock approval: %w", err)
 		}
-		outcome, err := act(ctx, v, vacancy, participation, stage, decision, finished)
+		outcome, target, gone, err := act(ctx, v, vacancy, participation, stage, decision, finished)
 		if err != nil {
 			return err
 		}
@@ -120,29 +124,45 @@ func (e *Effects) apply(ctx context.Context, id, company, vacancy uuid.UUID) err
 		if _, err := tx.Exec(ctx, `UPDATE team_approvals SET outcome=$2,history_id=$3 WHERE id=$1`, id, outcome, history); err != nil {
 			return fmt.Errorf("write approval outcome: %w", err)
 		}
+		// Told now and not when it was said, because until now it could be undone.
+		metadata := map[string]any{"approval_id": id.String(), "vacancy_id": vacancy.String(), "decision": decision, "outcome": outcome, "stage_id": stage}
+		if outcome == app.Stayed && gone {
+			metadata["outcome"] = "left" // Nothing is left to decide: somebody had already moved them.
+		}
+		if reason != nil {
+			metadata["reason_code"] = *reason
+		}
+		if target != "" {
+			metadata["to_stage_id"] = target
+		}
+		if err := e.audit.Append(ctx, tx, audit.AuditEvent{ID: uuid.Must(uuid.NewV7()), ActorType: audit.ActorTypeUser, ActorID: &answeredBy, EventType: audit.EventTeamApprovalTookEffect, EntityType: "process_participation", EntityID: participation,
+			CompanyID: &company, VacancyID: &vacancy, StructuredMetadata: metadata}); err != nil {
+			return fmt.Errorf("audit approval effect: %w", err)
+		}
 		return nil
 	})
 }
 
-// act looks at everything again before moving anybody: whoever is no longer there stays where they are.
-func act(ctx context.Context, v app.Vacancy, vacancy, participation uuid.UUID, stage, decision string, finished bool) (string, error) {
+// act looks at everything again before moving anybody: whoever is no longer there stays where they are. It says what happened
+// and to which column they went, if they did; gone, that somebody else had moved them before.
+func act(ctx context.Context, v app.Vacancy, vacancy, participation uuid.UUID, stage, decision string, finished bool) (outcome, target string, gone bool, err error) {
 	person, err := v.Lock(ctx, participation)
 	if err != nil {
-		return "", err
+		return "", "", false, err
 	}
 	if finished || person.Discarded || person.StageID != stage {
-		return app.Stayed, nil
+		return app.Stayed, "", true, nil
 	}
 	column, err := columnOf(ctx, v.Tx(), vacancy, stage)
 	if err != nil {
-		return "", err
+		return "", "", false, err
 	}
-	outcome, target := app.Outcome(decision, column, v.Stages(), stage)
+	outcome, target = app.Outcome(decision, column, v.Stages(), stage)
 	if target == "" {
-		return outcome, nil
+		return outcome, "", false, nil
 	}
 	if err := v.Move(ctx, person, target); err != nil {
-		return "", fmt.Errorf("move answered candidate: %w", err)
+		return "", "", false, fmt.Errorf("move answered candidate: %w", err)
 	}
-	return outcome, nil
+	return outcome, target, false, nil
 }

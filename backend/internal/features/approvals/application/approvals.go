@@ -29,6 +29,9 @@ const (
 	ModeAuto = "auto"
 
 	MaxText = 1000
+
+	SideApprover  = "approver"
+	SideRecruiter = "recruiter"
 )
 
 // Reasons are the ones that a client may give: both answers are read together.
@@ -47,6 +50,7 @@ var (
 	ErrNotAsked           = errors.New("nobody approves in that column")
 	ErrClosed             = errors.New("approval is closed")
 	ErrCannotUndo         = errors.New("approval cannot be undone")
+	ErrMessageConflict    = errors.New("message id already used")
 )
 
 // ProcessFinished carries how the vacancy ended, as the board says it.
@@ -129,7 +133,17 @@ type Reading struct {
 		// Outcome is what it did; null until it takes effect.
 		Outcome *string `json:"outcome"`
 	} `json:"answer"`
-	CanUndo bool `json:"can_undo"`
+	CanUndo  bool             `json:"can_undo"`
+	Messages []ReadingMessage `json:"messages"`
+}
+
+// ReadingMessage is one question or reply, as whoever reads it sees it.
+type ReadingMessage struct {
+	ID        uuid.UUID `json:"id"`
+	Side      string    `json:"side"`
+	Author    string    `json:"author_name"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Board interface {
@@ -160,6 +174,15 @@ type Answer struct {
 	Decision string  `json:"decision"`
 	Reason   *string `json:"reason_code"`
 	Comment  *string `json:"comment"`
+}
+
+// Body is a required text, trimmed. Empty or over the limit is not ok.
+func Body(raw string) (string, bool) {
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return "", false
+	}
+	return clean, utf8.ValidString(clean) && !strings.ContainsRune(clean, 0) && utf8.RuneCountInString(clean) <= MaxText
 }
 
 // Text is what a person wrote, trimmed. Nothing but spaces is nothing.

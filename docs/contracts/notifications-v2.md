@@ -220,6 +220,8 @@ Per type (member tree: 11 types; candidate tree: 3 types; order = `types.go:90-1
 | `candidate_message_received` | operational | candidate | on | on (Q1) |
 | `candidate_test_pending` | operational | candidate | on | on (Q1) |
 | `client_answered`, `client_question` | operational | member | on | on: somebody outside is waiting (client-approval-v1 §8) |
+| `candidate_moved` | operational | member | on | off |
+| `team_answered` | operational | member | on | off |
 
 **Effective preference** of `(user, company, type, channel)` = the override row's `enabled` if one exists, else the
 default above; a locked pair is always on (no row can exist, D2).
@@ -277,7 +279,7 @@ Body: a partial list; only the listed pairs change.
 }
 ```
 
-- 1–28 entries; each `(type, channel)` at most once; `enabled` is required (boolean).
+- 1–40 entries; each `(type, channel)` at most once; `enabled` is required (boolean).
 - Atomic: validation runs over the whole list first; any error writes nothing.
 - Each entry upserts `(user, company, type, channel)` with `source = 'settings'`, `updated_at = now()` — even when
   `enabled` equals the default (D4). Idempotent: the same body twice leaves the same state.
@@ -618,6 +620,18 @@ HTML-escaped in the HTML part. The HTML part follows §Design (S11); the copy is
 | T19 | `client_answered` | `client_answered.no` | `contact`, `answered`, `not_interested`, `job_title` | F1 | as T18 |
 | T20 | `client_answered` | `client_answered.yes` | `contact`, `answered`, `interested`, `job_title` | F1 | as T18 |
 | T21 | `client_question` | `client_question`, single | `contact`, `job_title` | F1 | as T18 |
+| T22 | `candidate_moved` | `candidate_moved.one` | `happened` (by `change`), `job_title` | F1 | `participation`, as T1 |
+| T23 | `candidate_moved` | `candidate_moved.many` | `count`, `job_title` | F1 | `vacancy_candidates`, as T2 |
+| T24 | `team_answered` | `team_answered.yes`: a yes to everybody | `answered`, `approved`, `job_title` | F1 | T22 for one, T23 for several |
+| T25 | `team_answered` | `team_answered.mixed` | `answered`, `approved`, `refused`, `job_title` | F1 | as T23 |
+| T26 | `team_answered` | `team_answered.no` | `answered`, `refused`, `job_title` | F1 | as T24 |
+| T27 | `approval_asked` | `approval_asked.one` | `job_title` | F1 | `inbox` with `item_id` |
+| T28 | `approval_asked` | `approval_asked.many` | `count`, `job_title` | F1 | `inbox` |
+| T29 | `approval_asked` | `approval_asked.replied` | `job_title` | F1 | `inbox` with `item_id` |
+| T30 | `approval_question` | `approval_question.one` | `job_title` | F1 | `inbox` with `item_id` |
+| T31 | `approval_question` | `approval_question.many` | `count`, `job_title` | F1 | `inbox` with `item_id` |
+| T32 | `approval_late` | `approval_late.one` | `job_title` | F1 | `inbox` with `item_id` |
+| T33 | `approval_late` | `approval_late.many` | `count`, `job_title` | F1 | `inbox` |
 | F1 | `footer.optional` | non-mandatory footer | `preferences_url`, `unsubscribe_url` | — | — |
 | F2 | `footer.mandatory` | mandatory footer | `preferences_url` | — | — |
 
@@ -666,6 +680,18 @@ All paths are appended to `APP_BASE_URL`; one code table with a test.
 | T19 | as T18 | as T18 | {{not_interested}} para {{job_title}}. | Abrir el pipeline |
 | T20 | as T18 | as T18 | {{interested}} para {{job_title}}. | Abrir el pipeline |
 | T21 | {{contact}} tiene una pregunta sobre {{job_title}} | {{contact}} te hizo una pregunta | Es sobre un candidato de {{job_title}}. Por privacidad no la incluimos aquí: léela y contéstale en PeopleFlow. | Responder |
+| T22 | {{happened}} en {{job_title}} | {{happened}} | Fue en {{job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow. | Ver candidato |
+| T23 | {{count}} cambios en {{job_title}} | {{count}} cambios entre tus candidatos | Son de {{job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow. | Abrir el pipeline |
+| T24 | El encargado respondió por {{answered}} de {{job_title}} | El encargado dio el visto bueno | Dio el visto bueno a {{approved}} de {{job_title}}. | Ver en el pipeline |
+| T25 | as T24 | El encargado ya respondió | Dio el visto bueno a {{approved}} de {{job_title}}, y {{refused}}. | Ver en el pipeline |
+| T26 | as T24 | as T25 | Dice que {{refused}} en {{job_title}}. | Ver en el pipeline |
+| T27 | Te piden el visto bueno en {{job_title}} | Te piden el visto bueno | Es de un candidato de {{job_title}}. Por privacidad no decimos quién: míralo en PeopleFlow. | Ver y contestar |
+| T28 | {{count}} candidatos esperan tu visto bueno en {{job_title}} | {{count}} candidatos esperan tu visto bueno | Son de {{job_title}}. Por privacidad no decimos quiénes: míralos en PeopleFlow. | Ver y contestar |
+| T29 | Ya te respondieron en {{job_title}} | Ya te respondieron | Es sobre un candidato de {{job_title}}. Lee la respuesta y decide en PeopleFlow. | Leer y contestar |
+| T30 | Te preguntan por un candidato de {{job_title}} | Tienes una pregunta | Es sobre un candidato de {{job_title}}. Por privacidad no la incluimos aquí: léela y contéstala en PeopleFlow. | Responder |
+| T31 | {{count}} preguntas sobre candidatos de {{job_title}} | Tienes {{count}} preguntas | Son sobre candidatos de {{job_title}}. Por privacidad no las incluimos aquí: léelas y contéstalas en PeopleFlow. | Responder |
+| T32 | Se pasó el tiempo de un visto bueno en {{job_title}} | Se pasó el tiempo de un visto bueno | Un candidato de {{job_title}} sigue esperando un sí o un no. | Ver y contestar |
+| T33 | {{count}} vistos buenos pasados de tiempo en {{job_title}} | {{count}} vistos buenos se pasaron de tiempo | Los candidatos de {{job_title}} siguen esperando un sí o un no. | Ver y contestar |
 
 `contact` is the first name of the client's person, read when the email is written; it is the only name an email may carry (D14).
 `answered` is «1 candidato» or «N candidatos»; `interested` «Le interesa 1 candidato» or «Le interesan N candidatos», and

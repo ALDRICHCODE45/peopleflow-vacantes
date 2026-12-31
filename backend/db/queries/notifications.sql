@@ -117,6 +117,57 @@ WHERE cm.company_id = sqlc.arg('company_id')::uuid AND cm.role <> 'stakeholder'
 ORDER BY (cm.user_id = sqlc.arg('subject_user_id')::uuid) DESC, cm.user_id
 LIMIT 1;
 
+-- name: GetNotificationMoveCause :one
+-- Why the system moved somebody (column-questions-v1 §2.6): the move of the event is the last one that it made of them to
+-- that column until then, and the answer that caused it, if any, points to it.
+SELECT EXISTS (SELECT 1 FROM team_approvals t WHERE t.participation_id = h.participation_id AND t.history_id = h.id) AS team, b.sent_by
+FROM participation_stage_history h
+LEFT JOIN client_submissions s ON s.participation_id = h.participation_id AND s.outcome->>'history_id' = h.id::text
+LEFT JOIN client_batches b ON b.id = s.batch_id
+WHERE h.participation_id = sqlc.arg('participation_id')::uuid AND h.actor_kind = 'system' AND h.stage_id = sqlc.arg('stage_id')::uuid
+  AND h.created_at <= sqlc.arg('occurred_at')::timestamptz + interval '1 second'
+ORDER BY h.created_at DESC, h.id DESC LIMIT 1;
+
+-- name: ListNotificationApproverRecipients :many
+-- Relation approver (column-questions-v1 §2.5): the one chosen in the vacancy while they are an owner or a recruiter of the
+-- company, or the owners when there is none; with_owners adds the owners also when somebody is chosen (what is late is theirs too).
+WITH chosen AS (
+    SELECT va.user_id FROM vacancy_approvers va
+    JOIN company_members m ON m.user_id = va.user_id AND m.company_id = sqlc.arg('company_id')::uuid AND m.role IN ('owner','recruiter')
+    WHERE va.draft_id = sqlc.arg('job_id')::uuid
+)
+SELECT m.user_id FROM company_members m
+JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+JOIN companies c ON c.id = m.company_id AND c.deleted_at IS NULL
+WHERE m.company_id = sqlc.arg('company_id')::uuid
+  AND (m.user_id IN (SELECT user_id FROM chosen)
+    OR m.role = 'owner' AND (sqlc.arg('with_owners')::boolean OR NOT EXISTS (SELECT 1 FROM chosen)));
+
+-- name: GetWaitingApproval :one
+SELECT id FROM team_approvals
+WHERE participation_id = sqlc.arg('participation_id')::uuid AND stage_id = sqlc.arg('stage_id')::uuid AND status = 'waiting';
+
+-- name: ListLateApprovals :many
+-- Scheduler: what waits for a yes or a no after its date, unless it is whoever answers who waits for a reply (E13).
+SELECT t.id, t.process_id AS job_id, t.company_id, t.participation_id, (t.due_at AT TIME ZONE 'America/Mexico_City')::date AS due_date
+FROM team_approvals t
+JOIN vacancy_processes vp ON vp.id = t.process_id AND vp.process_status = 'active' AND vp.status IN ('published','paused')
+WHERE t.status = 'waiting' AND t.due_at <= now()
+  AND 'approver' IS DISTINCT FROM (SELECT m.side FROM team_approval_messages m WHERE m.approval_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+ORDER BY t.due_at, t.id;
+
+-- name: ResolveApprovalNotifications :execrows
+-- What nobody has to do any more: it was answered or closed, the question has its reply, or there are days again.
+UPDATE notifications n SET resolved_at = now()
+WHERE n.resolved_at IS NULL AND n.type IN ('approval_asked','approval_question','approval_late')
+  AND NOT EXISTS (
+    SELECT 1 FROM team_approvals t
+    WHERE t.id = (n.payload->>'approval_id')::uuid AND t.status = 'waiting'
+      AND CASE n.type
+            WHEN 'approval_question' THEN 'approver' = (SELECT m.side FROM team_approval_messages m WHERE m.approval_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1)
+            WHEN 'approval_late' THEN t.due_at <= now()
+            ELSE true END);
+
 -- name: InsertNotification :execrows
 -- Immediate notification (D21): a re-processed event inserts nothing twice.
 -- created_at is the event's occurred_at, so a delayed fan-out keeps the group's
@@ -381,9 +432,9 @@ ORDER BY vp.id, va.user_id;
 
 -- name: InsertScheduledNotification :execrows
 -- Scheduled notification (D21): each (recipient, type, job, date) fires at
--- most once; a renegotiated date is a new key. No actor, no source event.
+-- most once, and each approval on its own; a renegotiated date is a new key. No actor, no source event.
 -- in_app as in InsertNotification (v2 D6, D7); affected rows feed v2 D8.
-INSERT INTO notifications (id, recipient_user_id, recipient_kind, recipient_reason, company_id, type, group_key, job_id, commitment_date, payload, in_app)
+INSERT INTO notifications (id, recipient_user_id, recipient_kind, recipient_reason, company_id, type, group_key, job_id, participation_id, commitment_date, payload, in_app)
 VALUES (
     sqlc.arg('id')::uuid,
     sqlc.arg('recipient_user_id')::uuid,
@@ -393,11 +444,12 @@ VALUES (
     sqlc.arg('type')::text,
     sqlc.arg('group_key')::text,
     sqlc.arg('job_id')::uuid,
+    sqlc.narg('participation_id')::uuid,
     sqlc.arg('commitment_date')::date,
     sqlc.arg('payload')::jsonb,
     sqlc.arg('in_app')::boolean
 )
-ON CONFLICT (recipient_user_id, type, job_id, commitment_date) WHERE commitment_date IS NOT NULL DO NOTHING;
+ON CONFLICT (recipient_user_id, type, job_id, commitment_date, (COALESCE(payload->>'approval_id',''))) WHERE commitment_date IS NOT NULL DO NOTHING;
 
 -- name: ResolveStaleScheduledNotifications :execrows
 -- Resolution (D20, §Scheduler): an open deadline item stops being true when
@@ -546,12 +598,21 @@ FROM job_drafts d
 WHERE d.company_id = sqlc.arg('company_id')::uuid
   AND d.id = ANY (sqlc.arg('job_ids')::uuid[]);
 
+-- name: ListNotificationPipelineConfigs :many
+-- The columns of each vacancy, to say where somebody went with the name that they have now. None with the usual ones.
+SELECT draft_id, configuration FROM job_draft_pipeline_configs
+WHERE draft_id = ANY (sqlc.arg('job_ids')::uuid[]);
+
 -- name: ListNotificationCandidateNames :many
 -- Read-time candidate names (D19): the name the company currently sees for
 -- each participation of one of its processes (company correction, else the
 -- manual candidate or account name; '' when unknown). The caller gates it by
--- vacancy access.
+-- vacancy access, or by is_asked: whoever answers for them, who does not open
+-- the vacancy, reads only who was sent to them (column-questions-v1 E4).
 SELECT p.id, p.process_id,
+       (EXISTS (SELECT 1 FROM vacancy_approvers a JOIN company_members m ON m.user_id = a.user_id AND m.company_id = vp.company_id AND m.role IN ('owner','recruiter')
+                WHERE a.draft_id = p.process_id AND a.user_id = sqlc.arg('user_id')::uuid)
+        AND EXISTS (SELECT 1 FROM team_approvals t WHERE t.participation_id = p.id))::boolean AS is_asked,
        COALESCE(CASE WHEN o.corrections ? 'full_name' THEN o.corrections ->> 'full_name'
                      ELSE COALESCE(cc.full_name, u.full_name) END, '')::text AS name
 FROM process_participations p

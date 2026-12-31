@@ -384,6 +384,8 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `TeamApprovalAsked` | pipeline | Pidió el visto bueno del encargado |
 | `TeamApprovalAnswered` | pipeline | Contestó si un candidato avanza |
 | `TeamApprovalUndone` | pipeline | Deshizo su respuesta sobre un candidato |
+| `TeamApprovalTookEffect` | pipeline | Se aplicó la respuesta del encargado |
+| `TeamApprovalQuestionSent` | pipeline | Envió una pregunta sobre un candidato |
 | `VacancyTeamCreated` | team | Creó el equipo de una vacante |
 | `VacancyTeamModeChanged` | team | Cambió el modo del equipo de una vacante |
 | `VacancyTeamMemberAdded` | team | Agregó a una persona al equipo de una vacante |
@@ -430,7 +432,7 @@ accumulating the day it merges, which is the point of doing it early («lo no re
 | `ClientVacancyUnshared` | clients | Se dejó de compartir una vacante con un contacto |
 | `ClientViewChanged` | clients | Se cambió lo que el cliente ve de una vacante |
 
-The annex lists every catalog type (110) in catalog order; a test fails when a catalog type has no row.
+The annex lists every catalog type (111) in catalog order; a test fails when a catalog type has no row.
 
 ## Decisions (approved 2026-11-04)
 

@@ -50,6 +50,12 @@ var prefMemberTable = []prefRow{
 	// Somebody outside is waiting: their emails are on (client-approval-v1 §8).
 	{"client_answered", "operational", true, true},
 	{"client_question", "operational", true, true},
+	// The recruiters of a vacancy always know (column-questions-v1 §2.6).
+	{"candidate_moved", "operational", true, true},
+	{"team_answered", "operational", true, true},
+	{"approval_asked", "operational", true, true},
+	{"approval_question", "operational", true, true},
+	{"approval_late", "operational", true, true},
 }
 
 var prefCandidateTable = []prefRow{
@@ -301,8 +307,8 @@ func TestNotificationsPreferences_ValidationErrors(t *testing.T) {
 		return `{"error":"validation failed","code":"validation_error","fields":[` + strings.Join(out, ",") + `]}`
 	}
 	const invalidRequest = `{"error":"invalid request","code":"invalid_request"}`
-	many := make([]string, 0, 29)
-	for i := 0; i < 29; i++ {
+	many := make([]string, 0, 41)
+	for i := 0; i < 41; i++ {
 		many = append(many, entry("application_received", "email", "true"))
 	}
 	for _, tc := range []struct {
@@ -313,7 +319,7 @@ func TestNotificationsPreferences_ValidationErrors(t *testing.T) {
 		{"missing preferences", notifPrefsMemberPath, `{}`, 400, validation("preferences=required")},
 		{"null preferences", notifPrefsMemberPath, `{"preferences":null}`, 400, validation("preferences=required")},
 		{"empty preferences", notifPrefsMemberPath, `{"preferences":[]}`, 400, validation("preferences=empty")},
-		{"over 28 entries", notifPrefsMemberPath, list(many...), 400, validation("preferences=too_many")},
+		{"over 40 entries", notifPrefsMemberPath, list(many...), 400, validation("preferences=too_many")},
 		{"unknown type", notifPrefsMemberPath, list(entry("team_added", "email", "true")), 400, validation("preferences[0].type=invalid")},
 		{"candidate type on member tree", notifPrefsMemberPath, list(entry("application_received", "email", "true"), entry("candidate_status_changed", "email", "true")), 400, validation("preferences[1].type=invalid")},
 		{"member type on candidate tree", notifPrefsCandidatePath, list(entry("application_received", "email", "true")), 400, validation("preferences[0].type=invalid")},

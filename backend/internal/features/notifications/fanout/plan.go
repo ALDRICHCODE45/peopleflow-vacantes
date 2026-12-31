@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	_ "time/tzdata" // America/Mexico_City must resolve in minimal containers
 
@@ -67,6 +68,21 @@ type Directory interface {
 	// Sender returns the batch sender (subject_user_id) when they can still
 	// open the vacancy, or the active responsible as fallback, or nil.
 	Sender(ctx context.Context, company, job, subject uuid.UUID) (*uuid.UUID, error)
+	// MoveCause says whose answer made the system move somebody (column-questions-v1 §2.6): whoever is in charge, or the
+	// client, with who had sent them. Neither: a rule.
+	MoveCause(ctx context.Context, participation, to uuid.UUID, at time.Time) (MoveCause, error)
+	// Approver returns the chosen one of the vacancy while they are an active owner or recruiter, or every active owner
+	// when nobody is chosen (§2.5).
+	Approver(ctx context.Context, company, job uuid.UUID) ([]uuid.UUID, error)
+	// WaitingApproval is what waits for a yes or a no about somebody in a column; nil, nothing.
+	WaitingApproval(ctx context.Context, participation, stage uuid.UUID) (*uuid.UUID, error)
+}
+
+// MoveCause is why the system moved somebody.
+type MoveCause struct {
+	Team bool
+	// SentBy is who sent them to the client that answered; nil when it was not the client.
+	SentBy *uuid.UUID
 }
 
 // VisibleStatus is the candidate-visible status (`submitted | in_process |
@@ -118,7 +134,7 @@ func NewPlanner(status VisibleStatus) Planner {
 // per type (the first rule gives the reason). A non-notifiable event or one
 // without recipients yields nothing.
 func (p Planner) Plan(ctx context.Context, dir Directory, e Event) ([]Notification, error) {
-	yields, err := p.yields(e)
+	yields, err := p.yields(ctx, dir, e)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +154,7 @@ func (p Planner) Plan(ctx context.Context, dir Directory, e Event) ([]Notificati
 				return nil, fmt.Errorf("resolve %s/%s: %w", rule.Type, rule.Relation, err)
 			}
 			for _, u := range users {
-				if seen[u] || (e.ActorUserID != nil && *e.ActorUserID == u) {
+				if seen[u] || (e.ActorUserID != nil && *e.ActorUserID == u) || slices.Contains(y.exclude, u) {
 					continue
 				}
 				seen[u] = true
@@ -152,11 +168,12 @@ func (p Planner) Plan(ctx context.Context, dir Directory, e Event) ([]Notificati
 type yield struct {
 	typ     domain.Type
 	payload map[string]any
+	exclude []uuid.UUID // skipped beyond the actor
 }
 
 // yields maps the event to its notification types and their payloads
 // (§Capture, §GET payload per type): ids/enums only.
-func (p Planner) yields(e Event) ([]yield, error) {
+func (p Planner) yields(ctx context.Context, dir Directory, e Event) ([]yield, error) {
 	str := func(k string) (string, bool) { v, ok := e.Payload[k].(string); return v, ok && v != "" }
 	pick := func(keys ...string) map[string]any {
 		out := map[string]any{}
@@ -169,54 +186,122 @@ func (p Planner) yields(e Event) ([]yield, error) {
 	}
 	switch e.EventType {
 	case audit.EventVacancyApplicationSubmitted:
-		return []yield{{domain.TypeApplicationReceived, map[string]any{}}}, nil
+		return []yield{{typ: domain.TypeApplicationReceived, payload: map[string]any{}}}, nil
 	case audit.EventVacancyTeamCreated:
-		return []yield{{domain.TypeVacancyAssigned, map[string]any{}}}, nil
+		return []yield{{typ: domain.TypeVacancyAssigned, payload: map[string]any{}}}, nil
 	case audit.EventVacancyTeamMemberAdded:
-		return []yield{{domain.TypeVacancyTeamAdded, pick("function")}}, nil
+		return []yield{{typ: domain.TypeVacancyTeamAdded, payload: pick("function")}}, nil
 	case audit.EventVacancyResponsibleReassigned:
 		unassigned := pick("reason")
 		if e.SubjectUserID != nil {
 			unassigned["to_user_id"] = e.SubjectUserID.String()
 		}
-		return []yield{{domain.TypeVacancyReassigned, pick("from_user_id", "reason")}, {domain.TypeVacancyUnassigned, unassigned}}, nil
+		return []yield{{typ: domain.TypeVacancyReassigned, payload: pick("from_user_id", "reason")}, {typ: domain.TypeVacancyUnassigned, payload: unassigned}}, nil
 	case audit.EventPsychometricAssessmentFinished:
-		return []yield{{domain.TypePsychometricCompleted, pick("invitation_id")}}, nil
+		return []yield{{typ: domain.TypePsychometricCompleted, payload: pick("invitation_id")}}, nil
 	case audit.EventPsychometricInvitationCreated:
-		return []yield{{domain.TypePsychometricPending, pick("invitation_id")}, {domain.TypeCandidateTestPending, pick("invitation_id")}}, nil
+		return []yield{{typ: domain.TypePsychometricPending, payload: pick("invitation_id")}, {typ: domain.TypeCandidateTestPending, payload: pick("invitation_id")}}, nil
 	case audit.EventParticipationDiscarded:
 		// D8: one bell item; the message text stays in the application read model.
+		var candidateYield yield
 		if has, _ := e.Payload["has_message"].(bool); has {
-			return []yield{{domain.TypeCandidateMessageReceived, map[string]any{"status": "closed"}}}, nil
+			candidateYield = yield{typ: domain.TypeCandidateMessageReceived, payload: map[string]any{"status": "closed"}}
+		} else {
+			candidateYield = yield{typ: domain.TypeCandidateStatusChanged, payload: map[string]any{"status": "closed"}}
 		}
-		return []yield{{domain.TypeCandidateStatusChanged, map[string]any{"status": "closed"}}}, nil
+		return []yield{candidateYield, {typ: domain.TypeCandidateMoved, payload: map[string]any{"change": "discarded"}}}, nil
 	case audit.EventParticipationRecovered:
 		to, err := p.stage(e, "to_stage_id")
 		if err != nil {
 			return nil, err
 		}
-		return []yield{{domain.TypeCandidateStatusChanged, map[string]any{"status": p.Status.Status(e.JobID, to, false)}}}, nil
+		return p.asks(ctx, dir, e, to, []yield{{typ: domain.TypeCandidateStatusChanged, payload: map[string]any{"status": p.Status.Status(e.JobID, to, false)}}},
+			&yield{typ: domain.TypeCandidateMoved, payload: map[string]any{"change": "recovered", "to_stage_id": to.String()}})
 	case audit.EventParticipationMoved:
-		// D7: only a candidate-visible status change notifies.
-		from, err := p.stage(e, "from_stage_id")
-		if err != nil {
-			return nil, err
-		}
-		to, err := p.stage(e, "to_stage_id")
-		if err != nil {
-			return nil, err
-		}
-		before, after := p.Status.Status(e.JobID, from, false), p.Status.Status(e.JobID, to, false)
-		if before == after {
-			return nil, nil
-		}
-		return []yield{{domain.TypeCandidateStatusChanged, map[string]any{"status": after}}}, nil
+		return p.yieldsMoved(ctx, dir, e)
 	case audit.EventSubmissionAnswersNotified:
-		return []yield{{domain.TypeClientAnswered, pick("batch_id", "contact_id", "approved", "rejected")}}, nil
+		return []yield{{typ: domain.TypeClientAnswered, payload: pick("batch_id", "contact_id", "approved", "rejected")}}, nil
 	case audit.EventSubmissionMessageSent:
-		return []yield{{domain.TypeClientQuestion, pick("contact_id")}}, nil
+		return []yield{{typ: domain.TypeClientQuestion, payload: pick("contact_id")}}, nil
+	case audit.EventTeamApprovalTookEffect:
+		return []yield{{typ: domain.TypeTeamAnswered, payload: pick("decision", "outcome", "reason_code", "to_stage_id")}}, nil
+	case audit.EventTeamApprovalAsked:
+		return []yield{{typ: domain.TypeApprovalAsked, payload: map[string]any{"change": "asked", "approval_id": pick("approval_id")["approval_id"]}}}, nil
+	case audit.EventTeamApprovalQuestionSent:
+		side, _ := str("side")
+		id := pick("approval_id")
+		if side == "recruiter" {
+			return []yield{{typ: domain.TypeApprovalAsked, payload: map[string]any{"change": "replied", "approval_id": id["approval_id"]}}}, nil
+		}
+		return []yield{{typ: domain.TypeApprovalQuestion, payload: map[string]any{"approval_id": id["approval_id"]}}}, nil
 	}
 	return nil, nil
+}
+
+// yieldsMoved handles ParticipationMoved: candidate_status_changed for the
+// candidate (only when visible status changes) and candidate_moved for the
+// team (always, unless caused by team_approvals).
+func (p Planner) yieldsMoved(ctx context.Context, dir Directory, e Event) ([]yield, error) {
+	from, err := p.stage(e, "from_stage_id")
+	if err != nil {
+		return nil, err
+	}
+	to, err := p.stage(e, "to_stage_id")
+	if err != nil {
+		return nil, err
+	}
+	var out []yield
+	before, after := p.Status.Status(e.JobID, from, false), p.Status.Status(e.JobID, to, false)
+	if before != after {
+		out = append(out, yield{typ: domain.TypeCandidateStatusChanged, payload: map[string]any{"status": after}})
+	}
+	moved := yield{typ: domain.TypeCandidateMoved, payload: map[string]any{"change": "moved", "to_stage_id": to.String()}}
+	// One fact, one notice: what an answer did is already told by the answer.
+	if e.ActorUserID == nil && e.ParticipationID != nil {
+		cause, err := dir.MoveCause(ctx, *e.ParticipationID, to, e.OccurredAt)
+		if err != nil {
+			return nil, fmt.Errorf("read who moved them: %w", err)
+		}
+		if cause.Team {
+			return p.asks(ctx, dir, e, to, out, nil)
+		}
+		if cause.SentBy != nil {
+			// The same person that client_answered tells: who sent them, or the responsible when that one is gone.
+			sender, err := dir.Sender(ctx, e.CompanyID, e.JobID, *cause.SentBy)
+			if err != nil {
+				return nil, err
+			}
+			if sender != nil {
+				moved.exclude = []uuid.UUID{*sender}
+			}
+		}
+	}
+	return p.asks(ctx, dir, e, to, out, &moved)
+}
+
+// asks adds that somebody has to say yes or no to whoever has just come to a column that asks for it. They are told that, and
+// not also that somebody moved: it is the same fact.
+func (p Planner) asks(ctx context.Context, dir Directory, e Event, to uuid.UUID, out []yield, moved *yield) ([]yield, error) {
+	if e.ParticipationID != nil {
+		approval, err := dir.WaitingApproval(ctx, *e.ParticipationID, to)
+		if err != nil {
+			return nil, fmt.Errorf("read what is asked about them: %w", err)
+		}
+		if approval != nil {
+			out = append(out, yield{typ: domain.TypeApprovalAsked, payload: map[string]any{"change": "asked", "approval_id": approval.String()}})
+			if moved != nil {
+				who, err := dir.Approver(ctx, e.CompanyID, e.JobID)
+				if err != nil {
+					return nil, fmt.Errorf("read who answers: %w", err)
+				}
+				moved.exclude = append(moved.exclude, who...)
+			}
+		}
+	}
+	if moved != nil {
+		out = append(out, *moved)
+	}
+	return out, nil
 }
 
 func (p Planner) stage(e Event, key string) (uuid.UUID, error) {
@@ -270,6 +355,8 @@ func (p Planner) resolve(ctx context.Context, dir Directory, rule Rule, e Event)
 			return nil, err
 		}
 		return []uuid.UUID{*c}, nil
+	case domain.RelationApprover:
+		return dir.Approver(ctx, e.CompanyID, e.JobID)
 	}
 	return nil, fmt.Errorf("%w: %s", ErrRelationNotEnabled, rule.Relation)
 }
@@ -284,11 +371,18 @@ func (p Planner) row(e Event, spec domain.Spec, reason domain.Relation, user uui
 		// A candidate never receives the acting member's id (D19, D24).
 		n.ActorUserID = nil
 	}
-	n.GroupKey = GroupKey(spec.Group, e.JobID, e.OccurredAt.In(p.Location), n.ID)
+	about := e.JobID
+	if spec.Group == domain.GroupApprovals {
+		// One item per person: what was decided goes away on its own, and each one leads to who it is about.
+		if id, err := uuid.Parse(fmt.Sprint(payload["approval_id"])); err == nil {
+			about = id
+		}
+	}
+	n.GroupKey = GroupKey(spec.Group, about, e.OccurredAt.In(p.Location), n.ID)
 	return n
 }
 
-// GroupKey is the D11 key: `<rule>:<job_id>:<YYYY-MM-DD>` for grouped types
+// GroupKey is the D11 key: `<rule>:<job_id>:<YYYY-MM-DD>` for grouped types (approvals, by the approval)
 // (local is already in America/Mexico_City), `n:<notification_id>` otherwise.
 func GroupKey(rule domain.GroupRule, job uuid.UUID, local time.Time, id uuid.UUID) string {
 	if rule == domain.GroupSingle {

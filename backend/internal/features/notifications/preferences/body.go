@@ -13,9 +13,9 @@ import (
 
 // Limits of the PUT body (§Limits).
 const (
-	// MaxEntries is the contract's 28; the largest tree, the member one, has 13 types × 2 channels.
-	MaxEntries = 28
-	// MaxBodyBytes caps the PUT body; 28 entries fit many times over.
+	// MaxEntries is the contract's 40; the largest tree, the member one, has 15 types × 2 channels.
+	MaxEntries = 40
+	// MaxBodyBytes caps the PUT body; 40 entries fit many times over.
 	MaxBodyBytes = 16 << 10
 )
 
@@ -43,7 +43,7 @@ type Entry struct {
 	Enabled bool
 }
 
-// ParsePut validates a PUT body for the tree of kind (§PUT): 1–28 entries,
+// ParsePut validates a PUT body for the tree of kind (§PUT): 1–40 entries,
 // each a type of this tree, a known channel and a boolean enabled, each pair
 // at most once. Every validation failure of the whole list is reported
 // together (InvalidBody); only a fully valid list is checked for locked

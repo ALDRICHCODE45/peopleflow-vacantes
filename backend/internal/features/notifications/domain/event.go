@@ -101,6 +101,12 @@ func source(event audit.AuditEvent, from string) (string, bool) {
 		}
 		return event.EntityID.String(), true
 	}
+	if from == SourceVacancyID {
+		if event.VacancyID == nil || *event.VacancyID == uuid.Nil {
+			return "", false
+		}
+		return event.VacancyID.String(), true
+	}
 	var v string
 	if event.StructuredMetadata != nil {
 		v, _ = event.StructuredMetadata[from].(string)
