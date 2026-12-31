@@ -157,6 +157,7 @@ type routerDeps struct {
 	interviewGuestHandler  *guest.Handler                   // the page of whoever is invited (interviews-v1 §3)
 	processTemplateHandler *jobshttp.ProcessTemplateHandler // process templates (process-templates-v1 §3)
 	vacancyTemplateHandler *jobshttp.VacancyTemplateHandler // what a vacancy has of a template (§4)
+	vacancyProcessHandler  *jobshttp.VacancyProcessHandler  // the process of a vacancy (vacancy-process-v1 §2)
 	approverHandler        *jobshttp.ApproverHandler        // who approves candidates (column-questions-v1 §2.2)
 	approvalsHandler       *approvalshttp.Handler           // team approval requests (column-questions-v1 §2.3)
 	clientViewHandler      *jobshttp.ClientViewHandler      // client portal config (client-portal-v1 §6)
@@ -312,6 +313,9 @@ func newRouter(d routerDeps) chi.Router {
 				r.Put("/v2/me/company/job-drafts/{id}/approver", d.approverHandler.Put)
 				// Whoever works the vacancy sees its map; only the owner makes a template of it.
 				r.Get("/v2/me/company/job-drafts/{id}/as-template", d.vacancyTemplateHandler.AsTemplate)
+				r.Get("/v2/me/company/job-drafts/{id}/process", d.vacancyProcessHandler.Get)
+				r.Put("/v2/me/company/job-drafts/{id}/process", d.vacancyProcessHandler.Put)
+				r.Post("/v2/me/company/job-drafts/{id}/process/preview", d.vacancyProcessHandler.Preview)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(d.requireOwner)

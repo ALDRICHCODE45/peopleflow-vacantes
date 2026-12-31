@@ -15,6 +15,7 @@ func TestCatalogRegistersProcessTemplateTypes(t *testing.T) {
 		EventProcessTemplateArchived:   {CategoryCompany, []string{"template_id"}},
 		EventProcessTemplateAssigned:   {CategoryCompany, []string{"client_id", "template_id"}},
 		EventVacancyAutomationAdjusted: {CategoryVacancy, []string{"stage_id", "kind", "enabled"}},
+		EventVacancyProcessChanged:     {CategoryVacancy, []string{"columns_added", "columns_removed", "people_moved"}},
 	} {
 		spec, ok := LookupEvent(eventType)
 		if !ok {

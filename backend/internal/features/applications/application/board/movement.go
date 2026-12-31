@@ -242,6 +242,8 @@ type Move struct {
 	PlacementExitReason string
 	// PutsBack is an undo: they return to the column they were taken from, however far it is. No request can say it.
 	PutsBack bool
+	// Configured: their column stopped being in the process, and somebody chose this one for them (vacancy-process-v1 P5).
+	Configured bool
 }
 type Moved struct {
 	Delivery Delivery `json:"delivery"`
@@ -383,6 +385,12 @@ func ValidateMove(stages []Stage, from string, m Move) (hire, departure bool, er
 	}
 	if current >= 0 && (stages[current].Kind != "placement" || current == target) && m.PlacementExitReason != "" {
 		return false, false, ErrInvalidRequest
+	}
+	if m.Configured {
+		if current >= 0 || target < 0 || stages[target].Kind == "placement" {
+			return false, false, ErrValidation
+		}
+		return false, false, nil
 	}
 	if current < 0 || target < 0 || current == target {
 		return false, false, ErrValidation

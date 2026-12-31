@@ -499,7 +499,12 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 	if err = s.recordPlacementCredit(ctx, tx, company, actor, id, pid, historyID, at, hire, departure, request.PlacementExitReason); err != nil {
 		return app.Coverage{}, err
 	}
-	if err = s.stageEntered(ctx, tx, id, pid, request.ToStageID, "move"); err != nil {
+	// What the column asks of the team happens as with any other. The candidate is sent nothing: they did not move forward.
+	kind := "move"
+	if request.Configured {
+		kind = "configured"
+	}
+	if err = s.stageEntered(ctx, tx, id, pid, request.ToStageID, kind); err != nil {
 		return app.Coverage{}, err
 	}
 	next, err := coverage(ctx, tx, id, p)

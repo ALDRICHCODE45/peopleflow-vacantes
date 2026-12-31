@@ -85,6 +85,7 @@ const (
 	EventJobDraftDeliveryConfigured            = "JobDraftDeliveryConfigured"
 	EventJobDraftChecklistConfigured           = "JobDraftChecklistConfigured"
 	EventVacancyAutomationAdjusted             = "VacancyAutomationAdjusted"
+	EventVacancyProcessChanged                 = "VacancyProcessChanged"
 	EventJobDraftPsychometricProfileConfigured = "JobDraftPsychometricProfileConfigured"
 	EventVacancyPublished                      = "VacancyPublished"
 	EventVacancyPaused                         = "VacancyPaused"
@@ -269,6 +270,7 @@ var catalog = []EventSpec{
 	spec(EventJobDraftDeliveryConfigured, CategoryVacancy, "version", "previous", "new"),
 	spec(EventJobDraftChecklistConfigured, CategoryVacancy, "version", "previous", "new"),
 	spec(EventVacancyAutomationAdjusted, CategoryVacancy, "stage_id", "kind", "enabled"),
+	spec(EventVacancyProcessChanged, CategoryVacancy, "columns_added", "columns_removed", "people_moved"),
 	spec(EventVacancyApproverChanged, CategoryVacancy, "previous_user_id", "user_id"),
 	spec(EventJobDraftPsychometricProfileConfigured, CategoryVacancy, "version", "previous", "new"),
 	spec(EventVacancyPublished, CategoryVacancy, "version", "publishedAt", "snapshot"),

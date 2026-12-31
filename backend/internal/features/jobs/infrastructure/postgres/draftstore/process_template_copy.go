@@ -146,41 +146,47 @@ func describeVacancyTemplate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Vaca
 func (s *Store) AsTemplate(ctx context.Context, company, actor, id uuid.UUID) (processtemplate.Definition, error) {
 	var out processtemplate.Definition
 	err := s.withinDraft(ctx, company, actor, id, false, func(tx pgx.Tx) error {
-		v, created, err := readWorkedVacancy(ctx, tx, id)
+		v, err := readWholeVacancy(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		delivery, _, err := readDelivery(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		v.Cutoff = delivery.CutoffStageID
-		if delivery.TargetQuantity != nil && delivery.CommitmentDate != nil {
-			candidates := int(*delivery.TargetQuantity)
-			until, err := time.Parse(time.DateOnly, *delivery.CommitmentDate)
-			if err != nil {
-				return fmt.Errorf("decode commitment date: %w", err)
-			}
-			from, err := deliveryDay(created)
-			if err != nil {
-				return err
-			}
-			v.Candidates = &candidates
-			for day := from.AddDate(0, 0, 1); !day.After(until); day = day.AddDate(0, 0, 1) {
-				if businesscalendar.IsBusinessDay(day) {
-					v.BusinessDays++
-				}
-			}
-		}
-		current, err := readVacancyTemplate(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		v.Settings = current.Settings
 		out = processtemplate.From(v)
 		return nil
 	})
 	return out, err
+}
+
+// readWholeVacancy is everything a definition says of a vacancy, with its settings and its delivery.
+func readWholeVacancy(ctx context.Context, tx pgx.Tx, id uuid.UUID) (processtemplate.Vacancy, error) {
+	v, created, err := readWorkedVacancy(ctx, tx, id)
+	if err != nil {
+		return v, err
+	}
+	delivery, _, err := readDelivery(ctx, tx, id)
+	if err != nil {
+		return v, err
+	}
+	v.Cutoff = delivery.CutoffStageID
+	if delivery.TargetQuantity != nil && delivery.CommitmentDate != nil {
+		candidates := int(*delivery.TargetQuantity)
+		until, err := time.Parse(time.DateOnly, *delivery.CommitmentDate)
+		if err != nil {
+			return v, fmt.Errorf("decode commitment date: %w", err)
+		}
+		from, err := deliveryDay(created)
+		if err != nil {
+			return v, err
+		}
+		v.Candidates = &candidates
+		for day := from.AddDate(0, 0, 1); !day.After(until); day = day.AddDate(0, 0, 1) {
+			if businesscalendar.IsBusinessDay(day) {
+				v.BusinessDays++
+			}
+		}
+	}
+	current, err := readVacancyTemplate(ctx, tx, id)
+	v.Settings = current.Settings
+	return v, err
 }
 
 // readWorkedVacancy is what a vacancy has configured of its columns, without its settings nor its delivery.

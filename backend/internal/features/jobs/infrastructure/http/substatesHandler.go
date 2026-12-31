@@ -61,15 +61,19 @@ func (h *SubstatesHandler) putSubstates(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		var used *substatecatalog.InUseError
 		if errors.As(err, &used) {
-			details := make([]httpjson.SubstateDetail, len(used.IDs))
-			for i, id := range used.IDs {
-				details[i] = httpjson.SubstateDetail{SubstateID: id}
-			}
-			httpjson.WriteSubstateError(w, httpjson.Resolve(httpjson.CodeSubstateInUse), details)
+			writeSubstatesInUse(w, used)
 			return
 		}
 		writeDraftError(w, err)
 		return
 	}
 	writeDraftResult(w, http.StatusOK, result, nil)
+}
+
+func writeSubstatesInUse(w http.ResponseWriter, used *substatecatalog.InUseError) {
+	details := make([]httpjson.SubstateDetail, len(used.IDs))
+	for i, id := range used.IDs {
+		details[i] = httpjson.SubstateDetail{SubstateID: id}
+	}
+	httpjson.WriteSubstateError(w, httpjson.Resolve(httpjson.CodeSubstateInUse), details)
 }

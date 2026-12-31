@@ -161,3 +161,18 @@ func (m *Mutation) Details(ctx context.Context, item app.Item) (Details, error) 
 	out.Contact, err = poolapp.CorrectedContact(out.Contact, values)
 	return out, err
 }
+
+// MoveOutOfColumn takes one person from a column that the vacancy has just stopped having to the one chosen for them. It
+// writes in the transaction of whoever changes the process, that already holds its locks.
+func (s *Store) MoveOutOfColumn(ctx context.Context, tx pgx.Tx, company, actor, process, participation uuid.UUID, to string) error {
+	pipeline, err := s.vacancy.Load(ctx, tx, company, actor, process)
+	if err != nil {
+		return err
+	}
+	item, version, err := readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2 FOR UPDATE OF p`, process, participation))
+	if err != nil {
+		return err
+	}
+	_, err = s.move(ctx, tx, pipeline, company, actor, process, &item, version, app.Move{ToStageID: to, Configured: true})
+	return err
+}

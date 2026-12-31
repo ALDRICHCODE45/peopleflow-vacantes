@@ -198,6 +198,9 @@ func Resolve(code Code) Definition {
 		if def, ok := resolveInterviewError(code); ok {
 			return def
 		}
+		if def, ok := resolveVacancyProcessError(code); ok {
+			return def
+		}
 		if def, ok := resolveProcessTemplateError(code); ok {
 			return def
 		}
