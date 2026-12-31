@@ -7,6 +7,13 @@ import { board, id, lifecycle, moved } from "./test-fixtures";
 const added = { visibility: "public", kind: "original", sequence: null, replacement_of: null, root_process_id: id(40), closed_covered: true, can_start_replacement: true, start_replacement_blocker: null, startable_credits_count: 1, active_replacement_id: null };
 const finished = { ...lifecycle, publication: "closed" as const, process: "finished" as const };
 
+it("reads that somebody lacks the interview of their column, also with a word it does not know", () => {
+  const due = (value?: object) => boardSchema.parse({ ...board, participations: board.participations.map(item => value ? { ...item, interview_due: value } : item) }).participations[0].interview_due;
+  expect(due()).toBeUndefined();
+  expect(due({ with: "recruiter" })).toEqual({ with: "recruiter" });
+  expect(due({ with: "panel" })).toEqual({ with: "panel" });
+});
+
 describe("replacement keys in the movement schemas", () => {
   it("parses the board lifecycle with and without the new keys", () => {
     expect(boardSchema.parse(board)).toEqual(board);
