@@ -12,6 +12,7 @@ import { useTemplates } from "../list/use-templates";
 import type { VacancyTemplate } from "../model";
 import { TemplateCard, TemplateCardLoading, TemplateChooser } from "./template-choice";
 import { whichTemplate, type Which } from "./which";
+import { together } from "@/lib/reads/together";
 
 export type Requester = { id: string; name: string } | null;
 const ASK = "¿Cómo van a trabajar esta vacante?", LATER = "Después puedes ajustar lo que quieras, solo para esta vacante.";
@@ -41,7 +42,7 @@ export function DraftTemplate({ vacancy, client, onChanged }: { vacancy: string;
   const here = useRef(false);
   const load = useCallback(async () => {
     setFailed(false);
-    const result = await reach(loadVacancySettingsAction(vacancy));
+    const result = await reach(together(loadVacancySettingsAction, vacancy));
     if (!here.current) return;
     if (result.ok) setNow(result.data); else setFailed(true);
   }, [vacancy]);

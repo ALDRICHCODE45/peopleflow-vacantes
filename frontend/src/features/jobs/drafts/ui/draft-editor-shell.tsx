@@ -17,6 +17,7 @@ import { loadCompanyStateAction } from "@/features/employer-company/actions";
 import type { PublicJobDetail } from "../../types";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { publicationStatus } from "@/features/vacancy-lifecycle/publication-status";
+import { together } from "@/lib/reads/together";
 
 export const DraftPreviewContext = createContext<MouseEventHandler<HTMLButtonElement> | undefined>(undefined);
 
@@ -67,7 +68,7 @@ export function DraftEditorShell({ state, published, publication = published ===
     setCompanyLoading(true);
     const request = ++companyRequest.current;
     // One read per explicit opening, never on render, focus, reconnect or automatic retry.
-    void loadCompanyStateAction().then(result => {
+    void together(loadCompanyStateAction).then(result => {
       if (request !== companyRequest.current) return;
       // The /me/company decoder currently exposes no logo. Use the real name's avatar fallback.
       setCompany(result.kind === "exists" && result.company.name.trim()

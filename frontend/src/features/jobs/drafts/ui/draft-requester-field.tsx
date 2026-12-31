@@ -17,6 +17,7 @@ import type { Requester } from "../requesters/client";
 import type { DraftRequesterKind, DraftRequesterState } from "./draft-form-state";
 import { REQUESTER_CREATE_WARNING } from "./draft-messages";
 import { REQUESTER_KIND_OPTIONS } from "./draft-labels";
+import { together } from "@/lib/reads/together";
 
 export type DraftRequesterFieldProps = {
   requester: DraftRequesterState;
@@ -90,7 +91,7 @@ export function DraftRequesterField({ requester, error, publicationRequired = fa
     setLoading(false);
     const timer = setTimeout(async () => {
       setLoading(true);
-      const result = await searchRequestersAction({ kind, q: query }).catch(disconnected);
+      const result = await together(searchRequestersAction, { kind, q: query }).catch(disconnected);
       if (generation.current !== current) return;
       setLoading(false);
       if (result.ok) {
@@ -110,7 +111,7 @@ export function DraftRequesterField({ requester, error, publicationRequired = fa
     if (!cursor || loading) return;
     const current = generation.current;
     setLoading(true);
-    const result = await searchRequestersAction({ kind, q: query, cursor }).catch(disconnected);
+    const result = await together(searchRequestersAction, { kind, q: query, cursor }).catch(disconnected);
     if (current !== generation.current) return;
     setLoading(false);
     if (result.ok) {

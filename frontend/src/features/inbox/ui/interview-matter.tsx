@@ -32,6 +32,7 @@ import type { InboxItem } from "../model";
 import { useInterview } from "../use-interview";
 import { Reach } from "./reach";
 import { SnoozeMenu } from "./snooze-menu";
+import { together } from "@/lib/reads/together";
 
 /** What was done, for the foot of the panel; `quiet` when something is open over it, and the focus stays there; `follows` when a rule acts because of it. */
 export type Settle = (said: string | null, how?: { quiet?: boolean; undo?: () => void; follows?: boolean }) => void;
@@ -72,7 +73,7 @@ export function InterviewMatter({ item, meeting, person, bar, solved, head, deci
   useEffect(() => {
     if (kind !== "interview_how" || item.done) return;
     let live = true;
-    void reach(loadVacancySettingsAction(vacancy)).then(result => { if (live && result.ok) setRule(result.data.automations.find(one => one.stage_id === stage && one.when === "interview_done" && one.enabled && one.applies) ?? null); });
+    void reach(together(loadVacancySettingsAction, vacancy)).then(result => { if (live && result.ok) setRule(result.data.automations.find(one => one.stage_id === stage && one.when === "interview_done" && one.enabled && one.applies) ?? null); });
     return () => { live = false; };
   }, [kind, item.done, stage, vacancy]);
 
@@ -176,8 +177,8 @@ function Invited({ interview, asked }: { interview: Interview; asked: Guest[] })
   const client = asked.some(guest => guest.kind === "contact") ? interview.client?.id : undefined, candidate = asked.some(guest => guest.kind === "candidate") ? interview.candidate.participation_id : undefined;
   useEffect(() => {
     let live = true;
-    if (client) void reach(loadContactsAction(client)).then(result => { if (live && result.ok) setWays(old => ({ ...old, ...Object.fromEntries(result.data.map(contact => [contact.id, { email: contact.email, phone: contact.phone ?? null }])) })); });
-    if (candidate) void loadParticipationAction(interview.vacancy.id, candidate).then(result => { if (live && result.ok) setWays(old => ({ ...old, candidate: { email: result.data.contact?.email ?? null, phone: result.data.contact?.phone ?? null } })); }, () => {});
+    if (client) void reach(together(loadContactsAction, client)).then(result => { if (live && result.ok) setWays(old => ({ ...old, ...Object.fromEntries(result.data.map(contact => [contact.id, { email: contact.email, phone: contact.phone ?? null }])) })); });
+    if (candidate) void together(loadParticipationAction, interview.vacancy.id, candidate).then(result => { if (live && result.ok) setWays(old => ({ ...old, candidate: { email: result.data.contact?.email ?? null, phone: result.data.contact?.phone ?? null } })); }, () => {});
     return () => { live = false; };
   }, [client, candidate, interview.vacancy.id]);
   return <section className="flex flex-col gap-2.5"><h3 className="text-[13px] font-medium text-muted-foreground">Quién está invitado</h3>

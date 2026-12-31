@@ -8,6 +8,7 @@ import { LocalDraftForm } from "../ui/local-draft-form";
 import { DraftEditErrorState } from "./error-state";
 import { takeOver, type DraftHandover } from "./handover";
 import { loadDraftForEditAction, type DraftEditResult } from "./load";
+import { together } from "@/lib/reads/together";
 
 /** Skeleton exception: mirror the first section's three topic Cards. */
 function DraftEditorSkeleton() {
@@ -61,7 +62,7 @@ export function DraftEditLoader({draftId}:{draftId:string}) {
     async function load() {
       let result: DraftEditResult;
       try {
-        result = await loadDraftForEditAction(draftId);
+        result = await together(loadDraftForEditAction, draftId);
       } catch {
         result = {ok:false,reason:"no_response"};
       }

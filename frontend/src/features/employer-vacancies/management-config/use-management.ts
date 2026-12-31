@@ -8,6 +8,7 @@ import { adoptSaved, fromManagement, isDirty, reconcileUncertainSave, setHeadcou
 import type { Outcome } from "../delivery-config/use-delivery";
 import { useConfigLifecycle } from "../vacancy-config/lifecycle";
 import { conflictNotice, managementFailureNotice, invalidNotice, recoveryLabels, savedNotice, type PipelineNotice } from "./feedback";
+import { together } from "@/lib/reads/together";
 
 type Session = { editor: ManagementState; etag: string };
 const noResponse = (): DraftManagementActionResult => ({ ok: false, reason: "no_response", reference: {} });
@@ -89,7 +90,7 @@ export function useManagement({ draftId, management, etag, lifecycle }: { draftI
     if (readOnly || busy.current || !mounted.current) return;
     busy.current = true; setPending(mode);
     const snapshot = current.current;
-    const result = await loadDraftManagementAction(draftId).catch(noResponse);
+    const result = await together(loadDraftManagementAction, draftId).catch(noResponse);
     if (!mounted.current) return;
     if (!result.ok) {
       report({ ...managementFailureNotice(result), description: "No pudimos cargar la versión guardada. Tus cambios siguen aquí. Puedes volver a comprobarla; no se enviará otro guardado.", text: "No se pudo cargar · tus cambios siguen aquí", recovery: mode }, result.reference);

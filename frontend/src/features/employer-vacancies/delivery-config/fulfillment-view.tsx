@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { loadDeliveryStatusAction } from "@/features/jobs/drafts/pipeline/delivery-actions";
 import { fulfillmentCopy, type DeliveryPreview, type Fulfillment } from "@/features/jobs/drafts/pipeline/fulfillment-model";
 import { MovementDate } from "@/features/pipeline-movement/board-states";
+import { together } from "@/lib/reads/together";
 /** A business commitment is a civil date, not an instant in the viewer's zone. */
 export function DeliveryCommitmentDate({ value }: { value: string | null }) {
   if (!value) return <>Sin definir</>;
@@ -26,7 +27,7 @@ export function FulfilledDelivery({ draftId, message }: { draftId: string; messa
   const [loaded, setLoaded] = useState<{ fulfillment: Fulfillment | null; failed: boolean } | null>(null);
   useEffect(() => {
     let current = true;
-    void loadDeliveryStatusAction(draftId).then(result => { if (current) setLoaded({ fulfillment: result.ok ? result.status.fulfillment : null, failed: !result.ok || !result.status.fulfillment }); })
+    void together(loadDeliveryStatusAction, draftId).then(result => { if (current) setLoaded({ fulfillment: result.ok ? result.status.fulfillment : null, failed: !result.ok || !result.status.fulfillment }); })
       .catch(() => { if (current) setLoaded({ fulfillment: null, failed: true }); });
     return () => { current = false; };
   }, [draftId, attempt]);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loadDocumentOverviewAction } from "../actions";
 import { mapDocumentFailure, type DocumentFailure } from "../failure";
 import type { DocumentOverview } from "../model";
+import { together } from "@/lib/reads/together";
 
 export type OverviewState =
   | { status: "loading" }
@@ -22,7 +23,7 @@ export function useDocumentOverview(draftId: string, participationId: string | n
   useEffect(() => {
     let current = true;
     setState(previous => previous.status === "ready" ? { ...previous, refreshing: true } : { status: "loading" });
-    loadDocumentOverviewAction(draftId, participationId ?? undefined)
+    together(loadDocumentOverviewAction, draftId, participationId ?? undefined)
       .catch(() => mapDocumentFailure({ error: { kind: "network" } }))
       .then(result => {
         if (!current) return;

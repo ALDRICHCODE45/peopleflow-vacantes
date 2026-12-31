@@ -14,6 +14,7 @@ import { countriesSchema, statesSchema, municipalitiesSchema } from "@/features/
 import { listDraftsAction } from "@/features/jobs/drafts/list/actions";
 import type { LanguageCatalog } from "@/features/languages/model";
 import { repeatableKeys, type CandidateFilters } from "../url-state";
+import { together } from "@/lib/reads/together";
 type Option = { value: string; label: string };
 const none = { value: "none", label: "Sin dato" };
 const yearsOptions = [{ value: "0_1", label: "Menos de 1 año" }, { value: "1_3", label: "1 a 3 años" }, { value: "3_5", label: "3 a 5 años" }, { value: "5_plus", label: "5 años o más" }, none];
@@ -53,7 +54,7 @@ export function CandidateFiltersBar({ filters, onChange, onClear, languages, sea
       const options: Option[] = []; const cursors = new Set<string>(); let cursor: string | undefined;
       try {
         do {
-          const result = await listDraftsAction({ limit: 50, ...(cursor ? { cursor } : {}) });
+          const result = await together(listDraftsAction, { limit: 50, ...(cursor ? { cursor } : {}) });
           if (!current) return;
           if (!result?.ok) { setVacancyStatus("error"); return; }
           options.push(...result.items.map(item => ({ value: item.id, label: item.title ?? "Vacante sin título" })));

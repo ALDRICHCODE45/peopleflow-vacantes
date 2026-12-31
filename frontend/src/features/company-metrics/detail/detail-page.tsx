@@ -18,6 +18,7 @@ import { DetailHeading, FacetSwitch, facetOptions, FilterChipList, Pager, Record
 import { ExportDetailButton } from "./export-button";
 import { boardHref, defaultOrder, detailHref, FACET_PARAM, isListKind, parseDetail, SORTS, withParams, type DetailState, type ListKind } from "./query";
 import { detailTitle, figureTitle, filterChips, HELD_LABEL, isConversion, RESULT_LABEL, summaryLine, windowContext, type WindowContext } from "./titles";
+import { together } from "@/lib/reads/together";
 
 type Role = "owner" | "stakeholder";
 const CHANGED = "company-metrics-detail-url-change";
@@ -41,7 +42,7 @@ const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey &
 /** One server page of the list at a time (`useCursorPages`); the cursor is page state and never enters the URL. */
 function useDetailList(state: DetailState & { kind: ListKind }) {
   const { kind, params } = state;
-  return useCursorPages(detailHref(state), cursor => loadDetailAction({ kind, query: params, ...(cursor ? { cursor } : {}) }));
+  return useCursorPages(detailHref(state), cursor => together(loadDetailAction, { kind, query: params, ...(cursor ? { cursor } : {}) }));
 }
 
 /**
@@ -58,7 +59,7 @@ function useClosedTotal(state: DetailState & { kind: ListKind }): number | null 
   useEffect(() => {
     if (!query) return;
     let active = true;
-    void loadDetailAction({ kind: "vacancies", query }).then(result => { if (active && result.ok) setCounted([asked, result.data.page.total]); }, () => {});
+    void together(loadDetailAction, { kind: "vacancies", query }).then(result => { if (active && result.ok) setCounted([asked, result.data.page.total]); }, () => {});
     return () => { active = false; };
   }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
   return query && counted && counted[0] === asked ? counted[1] : null;

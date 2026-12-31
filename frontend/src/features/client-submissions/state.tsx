@@ -8,6 +8,7 @@ import { latestByCandidate } from "./compose";
 import type { Overview, Submission } from "./model";
 import { useNews } from "@/lib/news";
 import { reach } from "@/features/clients/reach";
+import { together } from "@/lib/reads/together";
 
 const REFRESH_MS = 60_000;
 /** The step that carries out an answer runs every 5 s; asking a little later finds it done. */
@@ -29,7 +30,7 @@ function useSubmissionsState(vacancyId: string) {
     if (reading.current) return;
     reading.current = true;
     try {
-      const result = await reach(loadOverviewAction(vacancyId));
+      const result = await reach(together(loadOverviewAction, vacancyId));
       if (!live.current) return;
       // A failed refresh keeps what is on screen: an older answer is better than an empty board.
       if (result.ok) setOverview(result.data);

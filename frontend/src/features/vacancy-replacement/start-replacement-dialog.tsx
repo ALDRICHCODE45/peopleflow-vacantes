@@ -12,6 +12,7 @@ import { loadStartContextAction, startReplacementAction } from "./actions";
 import type { StartFailure } from "./failure";
 import { BLOCKER_COPY, MAX_CARRIED, candidateKey, defaultStartingStage, startBodySchema, startingStages, type CarryCandidate, type SourceStage, type StartBody, type StartContext, type UnavailableHire } from "./model";
 import { BajasStep, CandidatesStep, ConditionsStep, NO_BAJAS_HINT_ID, RESPONSIBLE_ME, countBajas, countCandidates, type CandidateFilter } from "./steps";
+import { together } from "@/lib/reads/together";
 
 export type StartReplacementDialogProps = {
   /** The SOURCE vacancy: the latest process of its chain, closed. */
@@ -57,7 +58,7 @@ function Session(props: StartReplacementDialogProps) {
   const alive = useRef(true);
   const title = useRef<HTMLHeadingElement>(null);
   const refresh = useCallback(async () => {
-    const result = await loadStartContextAction(draftId);
+    const result = await together(loadStartContextAction, draftId);
     if (!alive.current) return result;
     setLoad(result.ok ? { status: "ready", ctx: result.data } : { status: "error", message: result.message });
     return result;

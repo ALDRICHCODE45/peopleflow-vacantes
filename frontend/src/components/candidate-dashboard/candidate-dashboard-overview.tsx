@@ -27,8 +27,9 @@ import { loadCvsAction } from "@/features/candidate-cvs/actions";
 import { loadProfileAction } from "@/features/candidate/profile-actions";
 import { loadSavedJobsAction } from "@/features/saved-vacancies/actions";
 import { cn } from "@/lib/utils";
+import { together } from "@/lib/reads/together";
 
-const loadApplications = () => loadApplicationsAction({ limit: 50 });
+const loadApplications = () => together(loadApplicationsAction, { limit: 50 });
 type Profile = { profile: ProfileRead | null; languages: ProfileLanguages };
 export type CandidateDashboardOverviewProps = { assessments: AssessmentResult };
 const RECENT = 5;

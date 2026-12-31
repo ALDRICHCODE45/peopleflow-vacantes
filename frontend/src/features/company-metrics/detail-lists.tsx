@@ -22,6 +22,7 @@ import {
 import { DELIVERY_TONE } from "./palette";
 import { usePagedList, type PagedList } from "./use-paged-list";
 import type { MetricsFilters } from "./url-state";
+import { together } from "@/lib/reads/together";
 
 /** A figure's drill-down link (window and «back» already applied); null for a 0. */
 type Drill = (target: Drilldown, count: number) => string | null;
@@ -94,7 +95,7 @@ function ListBody<T>({ list, render, empty }: { list: PagedList<T>; render: (ite
 export function VacancyList({ filters, person, drill, vacancyHref }: {
   filters: MetricsFilters; person: string; drill: Drill; vacancyHref: (row: VacancyRow) => string;
 }) {
-  const list = usePagedList(listVacanciesAction, filters);
+  const list = usePagedList(input => together(listVacanciesAction, input), filters);
   const [target, setTarget] = useState<AuditedTarget | null>(null);
   return <>
     <ListBody list={list} empty={<SectionEmpty icon={BriefcaseBusiness} tone="empty" title="No hay vacantes en este periodo" description="Ninguna vacante publicada tuvo asignación, cierre o entrega en el periodo elegido." />}

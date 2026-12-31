@@ -18,6 +18,7 @@ import { TemplatePanel } from "../panels/template-panel";
 import { bodyOf, changesOf, opened, type Impact, type Move, type VacancyProcess as Process } from "./model";
 import { ReviewDialog } from "./review-dialog";
 import { ProcessSkeleton } from "./skeleton";
+import { together } from "@/lib/reads/together";
 
 const TOLD = "vacancy-process";
 const WRONG: Record<string, string> = {
@@ -33,7 +34,7 @@ export function VacancyProcess({ vacancyId }: { vacancyId: string }) {
   const head = (actions: ReactNode) => <ProcessOrigin place={(origin, save) => <SectionHead title="Proceso" description={<>{origin}{origin && ". "}Lo que cambies aquí es solo de esta vacante.</>} backHref={`/empresa/vacantes/${vacancyId}/configuracion`} actions={actions || save} />} />;
   useEffect(() => {
     let live = true;
-    void reach(loadProcessAction(vacancyId)).then(result => { if (live) setLoaded({ id: vacancyId, attempt, ...(result.ok ? { process: result.data } : { error: result.code === "uncertain" ? "no_response" : result.code }) }); });
+    void reach(together(loadProcessAction, vacancyId)).then(result => { if (live) setLoaded({ id: vacancyId, attempt, ...(result.ok ? { process: result.data } : { error: result.code === "uncertain" ? "no_response" : result.code }) }); });
     return () => { live = false; };
   }, [vacancyId, attempt]);
   const again = () => setAttempt(count => count + 1);

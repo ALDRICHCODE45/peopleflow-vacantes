@@ -31,6 +31,7 @@ import { ProfileSkeleton } from "./profile/skeleton";
 import { PANEL_ID, ProfileTabs, tabId } from "./profile/tabs";
 import { PROFILE_VISIBILITY, sectionVisibility, type VisibilityField } from "./profile/visibility";
 import styles from "./profile/profile.module.css";
+import { together } from "@/lib/reads/together";
 
 const PARTIAL = "Guardamos tu perfil, pero no los idiomas. Revisa y vuelve a guardar.";
 const UNCERTAIN = "No pudimos confirmar si se guardó";
@@ -95,7 +96,7 @@ function ProfileLoader({ identity }: { identity: CandidateIdentity }) {
   const [attempt, setAttempt] = React.useState(0);
   React.useEffect(() => {
     let active = true;
-    loadProfileAction().catch((): ProfileFailure => ({ ok: false, reason: "no_response", reference: {} })).then(result => {
+    together(loadProfileAction).catch((): ProfileFailure => ({ ok: false, reason: "no_response", reference: {} })).then(result => {
       if (!active) return;
       setState(result.ok ? { baseline: editorBaseline(result.data.profile, result.data.languages), isNew: result.data.profile === null } : result);
     });
@@ -198,7 +199,7 @@ function ProfileEditor({ identity, initial, initiallyNew }: { identity: Candidat
     if (busy.current) return;
     busy.current = true; setPending(true);
     try {
-      const result = await loadProfileAction();
+      const result = await together(loadProfileAction);
       if (!result.ok) { announce(UNCERTAIN, "error", result); return; }
       const next = editorBaseline(result.data.profile, result.data.languages);
       setIsNew(result.data.profile === null);

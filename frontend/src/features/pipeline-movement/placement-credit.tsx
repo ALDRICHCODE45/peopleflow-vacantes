@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { correctPlacementCreditAction, loadParticipationAction, loadPlacementCreditsAction } from "./actions";
 import { MovementDate } from "./board-states";
 import type { Failure, ParticipationDetail, PlacementCredit } from "./model";
+import { together } from "@/lib/reads/together";
 
 const statusLabel = { active: "Activo", did_not_hold: "No se sostuvo", voided: "Anulado" };
 const statusTone = { active: "success", did_not_hold: "review", voided: "neutral" } as const;
@@ -50,7 +51,7 @@ function CreditSection({ vacancyId, detail, credit, onDetail, onAccessEnded }: P
   useEffect(() => {
     let current = true;
     setListFailed(false);
-    void loadPlacementCreditsAction(vacancyId, detail.id).then(result => {
+    void together(loadPlacementCreditsAction, vacancyId, detail.id).then(result => {
       if (!current) return;
       if (result.ok) setCredits(result.data.items);
       else { setListFailed(true); if (result.reason === "team_access_ended") onAccessEnded(result); }
@@ -59,7 +60,7 @@ function CreditSection({ vacancyId, detail, credit, onDetail, onAccessEnded }: P
   }, [vacancyId, detail.id, credit.id, credit.status, listAttempt, onAccessEnded]);
   async function refresh() {
     let result;
-    try { result = await loadParticipationAction(vacancyId, detail.id); }
+    try { result = await together(loadParticipationAction, vacancyId, detail.id); }
     catch { result = { ok: false, reason: "no_response", reference: {} } as const; }
     if (!mounted.current) return false;
     if (result.ok) {

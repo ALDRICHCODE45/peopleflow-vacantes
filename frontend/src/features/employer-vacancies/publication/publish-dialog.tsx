@@ -23,6 +23,7 @@ import type { DraftPipelineActionFailure } from "@/features/jobs/drafts/pipeline
 import type { DraftPublication } from "@/features/jobs/drafts/pipeline/publication-client";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { formatPublicationDate, groupMissing, MISSING_GROUP_LABELS } from "@/features/jobs/drafts/pipeline/publication-model";
+import { together } from "@/lib/reads/together";
 
 type Props = { draftId: string; open: boolean; onOpenChange: (open: boolean) => void; onPublished: (publishedAt: string) => void; unsavedChanges?: boolean };
 /** `later`: a private replacement being published after the fact (contract D4): its delivery clock has been running since it started and does not restart. */
@@ -84,7 +85,7 @@ function PublicationSession({ draftId, onOpenChange, onPublished, unsavedChanges
     async function load() {
       try {
         const [draft, publication, delivery, pipeline] = await Promise.all([
-          loadDraftForEditAction(draftId), loadDraftPublicationAction(draftId), loadDraftDeliveryAction(draftId), loadDraftPipelineAction(draftId),
+          together(loadDraftForEditAction, draftId), together(loadDraftPublicationAction, draftId), together(loadDraftDeliveryAction, draftId), together(loadDraftPipelineAction, draftId),
         ]);
         if (!current) return;
         if (!draft.ok || !publication.ok || !delivery.ok || !pipeline.ok) {
@@ -122,7 +123,7 @@ function PublicationSession({ draftId, onOpenChange, onPublished, unsavedChanges
     if (busy.current) return;
     busy.current = true; setPending(true);
     try {
-      const result = await loadDraftPublicationAction(draftId);
+      const result = await together(loadDraftPublicationAction, draftId);
       if (!alive.current) return;
       if (result.ok && result.publication.status === "published" && result.publication.publishedAt) { complete(result.publication.publishedAt, already); return; }
       if (result.ok && !already) {

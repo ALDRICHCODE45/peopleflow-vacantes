@@ -15,6 +15,7 @@ import { checkFile, dateLabel, FORMAT_LABEL, sizeLabel } from "./format";
 import { participationIdOf } from "./overview-state";
 import { versionHref } from "./row-actions";
 import { replaceDocumentFile } from "./upload-client";
+import { together } from "@/lib/reads/together";
 
 type History = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; history: VersionHistory };
 
@@ -36,7 +37,7 @@ export function VersionsSheet({ draftId, item, limits, onClose, onReplaced, onRe
   useEffect(() => {
     let current = true;
     setHistory({ status: "loading" });
-    listDocumentVersionsAction({ draftId, ...(participationId ? { participationId } : {}), documentId: item.id })
+    together(listDocumentVersionsAction, { draftId, ...(participationId ? { participationId } : {}), documentId: item.id })
       .catch(() => mapDocumentFailure({ error: { kind: "network" } }))
       .then(result => { if (current) setHistory(result.ok ? { status: "ready", history: result.data } : { status: "error", message: result.message }); });
     return () => { current = false; };

@@ -5,6 +5,7 @@ import { QueryClient, useQuery } from "@tanstack/react-query";
 import { useIdentity } from "@/features/identity/identity-session";
 import type { Identity } from "@/features/identity/model";
 import { loadVacancyPermissionsAction } from "./vacancy-permissions-actions";
+import { together } from "@/lib/reads/together";
 
 const BATCH = 50;
 const CANONICAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -37,7 +38,7 @@ function permissionsClient(identity: Identity | null): QueryClient {
 /** Every batch must answer: a 401/403/any error (or a thrown action) shows no shortcut at all. */
 async function readPermissions(batches: string[][]): Promise<ReadonlySet<string>> {
   try {
-    const results = await Promise.all(batches.map(batch => loadVacancyPermissionsAction(batch)));
+    const results = await Promise.all(batches.map(batch => together(loadVacancyPermissionsAction, batch)));
     return new Set(results.every(result => result.ok) ? results.flatMap(result => (result.ok ? result.ids : [])) : []);
   } catch {
     return new Set();

@@ -4,6 +4,7 @@ import { listCandidatesAction } from "../actions";
 import type { CandidateFailure, CandidatePage, CandidateResult } from "../model";
 import type { OrgCandidateDetail } from "../detail/detail-model";
 import { parseUrlState, serializeFilters, serializeUrlState, toListQuery, type UrlState } from "../url-state";
+import { together } from "@/lib/reads/together";
 const changed = "org-candidates-url-change";
 function subscribe(listener: () => void) {
   window.addEventListener("popstate", listener); window.addEventListener(changed, listener);
@@ -48,7 +49,7 @@ export function useCandidates() {
     setPending(true); setFailure(null);
     async function load() {
       let result: CandidateResult;
-      try { result = await listCandidatesAction(toListQuery(requestState)); }
+      try { result = await together(listCandidatesAction, toListQuery(requestState)); }
       catch { result = { ok: false, reason: "no_response", reference: {} }; }
       if (!current) return;
       if (!result.ok && result.reason === "invalid_cursor" && requestState.cursor) {

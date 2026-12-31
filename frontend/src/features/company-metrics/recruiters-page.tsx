@@ -25,6 +25,7 @@ import { sortLabel, sortRecruiters, nextSort, type SortKey } from "./sorting";
 import { effectivePeriod, serializeFilters, type MetricsFilters } from "./url-state";
 import { useMetricsUrl } from "./use-metrics-url";
 import { useSection } from "./use-section";
+import { together } from "@/lib/reads/together";
 
 /** Params a period or filter change keeps: the table's own view. */
 const VIEW_PARAMS = ["sort", "hide"];
@@ -65,7 +66,7 @@ function RecruitersWorkspace({ role }: { role: "owner" | "stakeholder" }) {
   const { filters, key, search, update, write } = useMetricsUrl(VIEW_PARAMS);
   const [today] = useState(mexicoToday);
   const view = useMemo(() => parseTableView(new URLSearchParams(search)), [search]);
-  const state = useSection(loadRecruiterListAction, filters, key);
+  const state = useSection(input => together(loadRecruiterListAction, input), filters, key);
   const period = effectivePeriod(filters, today);
   const scope: MetricsFilters = { ...filters, ...period };
   const known = useRef(new Map<string, RecruiterOption>());

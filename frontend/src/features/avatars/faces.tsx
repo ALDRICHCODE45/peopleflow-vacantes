@@ -6,6 +6,7 @@ import { useCompanyMembershipState } from "@/features/employer-company/company-m
 import { loadFacesAction } from "./actions";
 import type { Faces, Look, Mine } from "./model";
 import type { Draft } from "./ui/avatar-dialog";
+import { together } from "@/lib/reads/together";
 
 const AvatarDialog = dynamic(() => import("./ui/avatar-dialog").then(module => module.AvatarDialog), { ssr: false });
 
@@ -25,7 +26,7 @@ export function MemberFacesProvider({ children }: { children: ReactNode }) {
   useEffect(() => { latest.current = userId; draft.current = null; setOpen(false); }, [userId]);
   const load = useCallback(async () => {
     if (!userId) return;
-    const answer = await loadFacesAction().catch(() => null);
+    const answer = await together(loadFacesAction).catch(() => null);
     if (answer?.ok && latest.current === userId) setRead({ userId, faces: answer.data });
   }, [userId]);
   useEffect(() => { if (member) void load(); }, [member, load]);

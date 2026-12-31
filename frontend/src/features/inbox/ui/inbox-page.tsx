@@ -19,6 +19,7 @@ import { InboxDetail } from "./inbox-detail";
 import { InboxList, rowId } from "./inbox-list";
 import { ListHandle, useListWidth } from "./list-width";
 import { InboxFilters, InboxViews, VIEW_ICON } from "./inbox-nav";
+import { together } from "@/lib/reads/together";
 
 const EMPTY_ICON = { ...VIEW_ICON, todo: ListChecks } as const;
 const HIDDEN = "peopleflow.inbox.views";
@@ -46,7 +47,7 @@ function useWide(): boolean | null {
 /** Where something is now: to be done, waiting, put off or done. */
 async function find(id: string): Promise<{ view: View; item: InboxItem } | null> {
   for (const view of VIEWS) {
-    const result = await reach(loadInboxAction({ view, type: null, client: null, search: "", cursor: null }));
+    const result = await reach(together(loadInboxAction, { view, type: null, client: null, search: "", cursor: null }));
     const item = result.ok ? result.data.items.find(entry => entry.id === id) : undefined;
     if (item) return { view, item };
   }

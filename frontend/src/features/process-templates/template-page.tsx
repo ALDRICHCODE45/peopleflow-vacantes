@@ -13,6 +13,7 @@ import { failureText } from "./list/texts";
 import { useTemplates } from "./list/use-templates";
 import { TemplateEditor } from "./map/template-editor";
 import { TemplatePanel } from "./panels/template-panel";
+import { together } from "@/lib/reads/together";
 
 const LIST = "/empresa/plantillas";
 const told = "template-saved";
@@ -37,7 +38,7 @@ export function TemplatePage({ id }: { id: string }) {
     }
     if (result.code === "process_template_name_taken") return { name: failureText(result) };
     if (result.code === "process_template_changed") {
-      const now = await reach(loadTemplatesAction()), theirs = now.ok ? now.data.items.find(one => one.id === id) : undefined;
+      const now = await reach(together(loadTemplatesAction)), theirs = now.ok ? now.data.items.find(one => one.id === id) : undefined;
       if (theirs) {
         const mine = await new Promise<boolean>(decide => setConflict({ decide }));
         setConflict(null);

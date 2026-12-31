@@ -24,6 +24,7 @@ import { VACANCY_CONFIG_SECTIONS, SECTION_ICONS } from "./sections";
 import type { VacancyConfigSectionSlug } from "./sections";
 import { useSectionFactsLoader, SectionFactsProvider } from "./section-facts";
 import { VacancyOriginContext } from "./process-origin";
+import { together } from "@/lib/reads/together";
 
 const requesterOf = ({ fields, requesterName }: DraftModel) => fields.requester?.id ? { id: fields.requester.id, name: requesterName ?? "este cliente" } : null;
 
@@ -60,14 +61,14 @@ export function VacancyConfigShell({ draftId, children, teamEnabled = false }: {
   useEffect(() => {
     let current = true;
     Promise.all([
-      loadDraftForEditAction(draftId).catch((): DraftEditResult => ({ ok: false, reason: "no_response" })),
-      loadDraftPublicationAction(draftId).catch(() => null),
+      together(loadDraftForEditAction, draftId).catch((): DraftEditResult => ({ ok: false, reason: "no_response" })),
+      together(loadDraftPublicationAction, draftId).catch(() => null),
     ]).then(async ([result, publication]) => {
       let accessEnded = false;
       if (teamEnabled && !result.ok && result.reason === "not_found") {
         try {
           const { loadTeamAction } = await import("@/features/vacancy-team/actions");
-          const team = await loadTeamAction(draftId);
+          const team = await together(loadTeamAction, draftId);
           accessEnded = !team.ok && team.code === "team_access_ended";
         } catch { /* Preserve the configuration layout's existing failure handling. */ }
       }

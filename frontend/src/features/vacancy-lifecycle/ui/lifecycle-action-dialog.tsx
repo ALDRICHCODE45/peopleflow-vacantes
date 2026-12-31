@@ -17,6 +17,7 @@ import { getLifecycleAction, transitionLifecycleAction, type LifecycleActionResu
 import { closeBodySchema, closeNoteLength, closeCoverageMessage, closeReasonLabel, type CloseReason, type CloseCoverage, type Lifecycle, type LifecycleAction } from "../model";
 import { Textarea } from "@/components/ui/textarea";
 import type { LifecycleActionFailure } from "../failure";
+import { together } from "@/lib/reads/together";
 
 export type TransitionAction = Exclude<LifecycleAction, "publish">;
 export type LifecycleSnapshot = Extract<LifecycleActionResult, { ok: true }>;
@@ -73,7 +74,7 @@ function ActionSession({ draftId, title, action, snapshot, coverage, onOpenChang
     if (lock.current) return;
     lock.current = true; setPending(true);
     try {
-      const result = await getLifecycleAction(draftId);
+      const result = await together(getLifecycleAction, draftId);
       if (!alive.current) return;
       if (result.ok) {
         onChanged(result.data);
@@ -111,7 +112,7 @@ function ActionSession({ draftId, title, action, snapshot, coverage, onOpenChang
         } else report(result);
         if (result.lifecycle) onChanged(result.lifecycle);
         if (result.reload) {
-          const latest = await getLifecycleAction(draftId);
+          const latest = await together(getLifecycleAction, draftId);
           if (alive.current) { if (latest.ok) { setFreshSnapshot(latest); onChanged(latest.data); } else report(latest); }
         }
       }

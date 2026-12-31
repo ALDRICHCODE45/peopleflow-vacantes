@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { loadCompanyStateAction, type CompanyState } from "./actions";
 import { useCompanyMembershipState } from "./company-membership-context";
+import { together } from "@/lib/reads/together";
 
 type ExistingCompany = Extract<CompanyState, { kind: "exists" }>;
 
@@ -18,7 +19,7 @@ export function useCompanyMembership(userId: string | null): ExistingCompany | n
   useEffect(() => {
     if (ownUserId === null) return;
     let active = true;
-    void loadCompanyStateAction().catch((): CompanyState => ({ kind: "no_response", reference: {} })).then(state => {
+    void together(loadCompanyStateAction).catch((): CompanyState => ({ kind: "no_response", reference: {} })).then(state => {
       if (active) setLoaded({ userId: ownUserId, state });
     });
     return () => { active = false; };

@@ -8,6 +8,7 @@ import { pipelineLoadReason } from "@/features/employer-vacancies/vacancy-config
 import { ConfigLifecycleProvider } from "@/features/employer-vacancies/vacancy-config/lifecycle";
 import { ProfileEditor } from "./editor";
 import { ProfileSkeleton } from "./loading";
+import { together } from "@/lib/reads/together";
 
 /** The pipeline's stages collection contains only current progression stages; exit/retired are separate. */
 export function VacancyPsychometricsModule({ draftId }: { draftId: string }) {
@@ -17,8 +18,8 @@ export function VacancyPsychometricsModule({ draftId }: { draftId: string }) {
   useEffect(() => {
     let current = true;
     Promise.all([
-      loadProfileAction(draftId).catch((): Result<Profile> => ({ ok: false, reason: "no_response", reference: {} })),
-      loadDraftPipelineAction(draftId).catch((): DraftPipelineActionResult => ({ ok: false, reason: "no_response", reference: {} })),
+      together(loadProfileAction, draftId).catch((): Result<Profile> => ({ ok: false, reason: "no_response", reference: {} })),
+      together(loadDraftPipelineAction, draftId).catch((): DraftPipelineActionResult => ({ ok: false, reason: "no_response", reference: {} })),
     ]).then(([profile, pipeline]) => { if (current) setLoaded({ id: draftId, profile, pipeline }); });
     return () => { current = false; };
   }, [draftId, attempt]);

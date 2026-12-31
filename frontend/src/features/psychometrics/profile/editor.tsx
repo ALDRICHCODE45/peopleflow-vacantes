@@ -24,6 +24,7 @@ import { competencyLabels } from "../labels";
 import { CompetencyHelp, HelpProvider, ProfileFieldHelp } from "../help/info-popover";
 
 import { requirementErrors, textLength } from "./requirements";
+import { together } from "@/lib/reads/together";
 
 const importance = [{ value: "importance.clave", label: "Clave" }, { value: "importance.importante", label: "Importante" }, { value: "importance.no_relevante", label: "No relevante" }];
 const bands = [{ value: "band.low", label: "Bajo" }, { value: "band.medium", label: "Medio" }, { value: "band.high", label: "Alto" }];
@@ -107,7 +108,7 @@ export function ProfileEditor({ draftId, profile, etag: initialEtag, stages }: {
   async function recover() {
     if (busy.current || !recovery) return;
     busy.current = true; setPending(true);
-    const result = await loadProfileAction(draftId).catch(noResponse);
+    const result = await together(loadProfileAction, draftId).catch(noResponse);
     if (result.ok && result.etag) {
       if (recovery === "reload" || JSON.stringify(bodyOf(result.data)) === JSON.stringify(body)) { adopt(result.data, result.etag); report({ tone: "info", title: "Versión actual cargada" }); }
       else if (JSON.stringify(bodyOf(result.data)) === JSON.stringify(baseline) && result.etag === etag) { setRecovery(null); report({ tone: "info", title: "No se guardó el perfil", description: "Tus cambios siguen aquí. Puedes guardar de nuevo; es seguro." }); }

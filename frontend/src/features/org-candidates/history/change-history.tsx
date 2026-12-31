@@ -14,6 +14,7 @@ import { loadOrgCandidateHistoryAction } from "./history-actions";
 import type { HistoryEntry, HistoryResult, OrgCandidateHistory } from "./history-model";
 import { historyChangeText, historyDate } from "./history-presentation";
 import { isTalentBaseRestricted, TALENT_BASE_RESTRICTED } from "../restricted";
+import { together } from "@/lib/reads/together";
 
 type Props = { candidate: OrgCandidateIdentity; refreshKey: number; onViewSummary?: () => void };
 /** Cursor-backed timeline. A candidate switch owns a fresh read session. */
@@ -33,7 +34,7 @@ function HistorySession({ candidate: { kind, id }, refreshKey, onViewSummary }: 
     setPending(true);
     setFailure(null);
     let result: HistoryResult;
-    try { result = await loadOrgCandidateHistoryAction({ kind, id }, cursor); }
+    try { result = await together(loadOrgCandidateHistoryAction, { kind, id }, cursor); }
     catch { result = { ok: false, reason: "no_response", reference: {} }; }
     if (request !== sequence.current) return;
     if (result.ok) {

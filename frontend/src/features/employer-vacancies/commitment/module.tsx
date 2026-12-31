@@ -9,6 +9,7 @@ import { pipelineLoadReason } from "../vacancy-config/load-reason";
 import { SectionHead } from "../vacancy-config/section-head";
 import { CommitmentPage } from "./commitment-page";
 import { CommitmentSkeleton } from "./skeleton";
+import { together } from "@/lib/reads/together";
 
 const lost = { ok: false, reason: "no_response", reference: {} } as const;
 
@@ -18,7 +19,7 @@ export function VacancyCommitmentModule({ draftId }: { draftId: string }) {
   const [attempt, setAttempt] = useState(0), [loaded, setLoaded] = useState<{ id: string; pipeline: DraftPipelineActionResult; delivery: DraftDeliveryActionResult; management: DraftManagementActionResult } | null>(null);
   useEffect(() => {
     let live = true;
-    void Promise.all([loadDraftPipelineAction(draftId).catch((): DraftPipelineActionResult => lost), loadDraftDeliveryAction(draftId).catch((): DraftDeliveryActionResult => lost), loadDraftManagementAction(draftId).catch((): DraftManagementActionResult => lost)])
+    void Promise.all([together(loadDraftPipelineAction, draftId).catch((): DraftPipelineActionResult => lost), together(loadDraftDeliveryAction, draftId).catch((): DraftDeliveryActionResult => lost), together(loadDraftManagementAction, draftId).catch((): DraftManagementActionResult => lost)])
       .then(([pipeline, delivery, management]) => { if (live) setLoaded({ id: draftId, pipeline, delivery, management }); });
     return () => { live = false; };
   }, [draftId, attempt]);

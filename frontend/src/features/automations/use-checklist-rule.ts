@@ -11,6 +11,7 @@ import { useBoardChecklist } from "@/features/vacancy-checklist/board/state";
 import { summarize } from "@/features/vacancy-checklist/evaluate";
 import { acceptRunAction, undoRunAction } from "./actions";
 import { HAPPENED, refusalText, RULE_MS } from "./model";
+import { together } from "@/lib/reads/together";
 
 const TRIES = 3, AGAIN_MS = 5_000;
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -43,7 +44,7 @@ export function useChecklistRule(vacancyId: string, state: { board: Board | null
     }
 
     async function follow(person: Participation, current: () => boolean) {
-      const settings = await reach(loadVacancySettingsAction(vacancyId));
+      const settings = await reach(together(loadVacancySettingsAction, vacancyId));
       const rule = settings.ok && settings.data.automations.find(one => one.stage_id === person.stage_id && one.when === "checklist_done" && one.enabled && one.applies);
       if (!rule) return;
       await wait(RULE_MS);
@@ -61,7 +62,7 @@ export function useChecklistRule(vacancyId: string, state: { board: Board | null
         if (here.current) { await now.current.reload(); now.current.onActed?.(); }
       };
       if (rule.mode === "auto") {
-        const history = await loadHistoryAction(vacancyId, person.id).catch(() => null);
+        const history = await together(loadHistoryAction, vacancyId, person.id).catch(() => null);
         if (!current() || !history?.ok) return;
         const last = history.data.items.reduce((one, other) => Date.parse(other.at) >= Date.parse(one.at) ? other : one, history.data.items[0]);
         // The move that took them out of where they were, and not the one that brought them.
@@ -70,7 +71,7 @@ export function useChecklistRule(vacancyId: string, state: { board: Board | null
         return notifyActionResult({ key, type: "success", person: full_name, title: `${name} pasó en automático a «${rule.next_name}»`, description: HAPPENED[trigger], ...(can_undo ? { action: { title: "Deshacer", onClick: () => answer(undoRunAction, run_id, `${name} volvió a «${rule.stage_name}»`) } } : {}) });
       }
       // It is asked where they are, and stays in the inbox for whoever has to answer.
-      const inbox = await reach(loadInboxAction({ view: "todo", type: "decide", client: null, search: full_name }));
+      const inbox = await reach(together(loadInboxAction, { view: "todo", type: "decide", client: null, search: full_name }));
       const run = current() && inbox.ok && inbox.data.items.find(item => item.kind === "proposed" && item.candidates.some(one => one.participation_id === person.id))?.proposal?.run_id;
       if (run) notifyActionResult({ key, type: "info", person: full_name, title: `¿Pasas a ${name} a «${rule.next_name}»?`, description: `${HAPPENED.checklist_done}. También está en tu bandeja.`, action: { title: "Sí, pasar", onClick: () => answer(acceptRunAction, run, title) } });
     }

@@ -5,6 +5,7 @@ import { listDraftsAction, type DraftListActionFailure } from "@/features/jobs/d
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import type { DraftListRow } from "@/features/jobs/drafts/list/client";
 import { dismissActionResult, notifyActionResult } from "@/components/feedback/notify";
+import { together } from "@/lib/reads/together";
 
 export const DRAFT_LIST_MESSAGES: Record<DraftListActionFailure["reason"], string> = {
   unauthenticated: "Tu sesión expiró. Inicia sesión para ver tus borradores.",
@@ -33,7 +34,7 @@ export function usePortfolioDrafts() {
       let cursor: string | undefined;
       try {
         for (let page = 0; page < 10; page++) {
-          const result = await listDraftsAction({ limit: 50, ...(cursor !== undefined ? { cursor } : {}) });
+          const result = await together(listDraftsAction, { limit: 50, ...(cursor !== undefined ? { cursor } : {}) });
           if (!current) return;
           if (!result.ok) {
             // Preserve the last complete snapshot rather than imply partial counts are complete.

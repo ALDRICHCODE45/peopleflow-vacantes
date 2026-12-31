@@ -13,6 +13,7 @@ import { mapDocumentFailure } from "../failure";
 import type { DocumentOverview, DocumentSources, LinkWrite } from "../model";
 import { FormatBadge } from "./format-badge";
 import { FORMAT_LABEL, originLabel, plural, sizeLabel } from "./format";
+import { together } from "@/lib/reads/together";
 
 type Sources = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; sources: DocumentSources };
 type Destination = { participationId: string | null; label: string };
@@ -50,7 +51,7 @@ export function LinkSheet({ draftId, overview, chosenParticipationId, onClose, o
   useEffect(() => {
     let current = true;
     setSources({ status: "loading" });
-    listDocumentSourcesAction({ draftId, ...(destination ? { participationId: destination } : {}) })
+    together(listDocumentSourcesAction, { draftId, ...(destination ? { participationId: destination } : {}) })
       .catch(() => mapDocumentFailure({ error: { kind: "network" } }))
       .then(result => { if (current) setSources(result.ok ? { status: "ready", sources: result.data } : { status: "error", message: result.message }); });
     return () => { current = false; };

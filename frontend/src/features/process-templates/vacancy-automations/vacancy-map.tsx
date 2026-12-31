@@ -21,6 +21,7 @@ import { TemplateMap } from "../map/template-map";
 import { useContainerSize } from "../map/use-container-size";
 import { TemplatePanel } from "../panels/template-panel";
 import type { Selection } from "../selection";
+import { together } from "@/lib/reads/together";
 
 const nothing = () => {};
 const NO_PROBLEM: ReadonlySet<ColumnKey> = new Set();
@@ -30,9 +31,9 @@ export function VacancyMap({ vacancyId }: { vacancyId: string }) {
   const [attempt, setAttempt] = useState(0), [loaded, setLoaded] = useState<{ id: string; definition?: Definition; error?: string } | null>(null), [people, setPeople] = useState<readonly number[]>([]);
   useEffect(() => {
     let live = true;
-    void reach(loadAsTemplateAction(vacancyId)).then(result => { if (live) setLoaded({ id: vacancyId, ...(result.ok ? { definition: result.data.definition } : { error: result.code === "uncertain" ? "no_response" : result.code }) }); });
+    void reach(together(loadAsTemplateAction, vacancyId)).then(result => { if (live) setLoaded({ id: vacancyId, ...(result.ok ? { definition: result.data.definition } : { error: result.code === "uncertain" ? "no_response" : result.code }) }); });
     // How many there are only adds to the map: without them it is the same map.
-    void loadBoardAction(vacancyId).then(result => { if (live && result.ok) setPeople(result.data.stages.map(stage => stage.count)); }, nothing);
+    void together(loadBoardAction, vacancyId).then(result => { if (live && result.ok) setPeople(result.data.stages.map(stage => stage.count)); }, nothing);
     return () => { live = false; };
   }, [vacancyId, attempt]);
   useNews(() => setAttempt(count => count + 1), true);

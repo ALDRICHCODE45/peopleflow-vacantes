@@ -18,6 +18,7 @@ import { type SavedJobsFailure } from "./model";
 import { SavedJobReturnIntent } from "./return-intent";
 import { navigateSavedJob } from "./navigate";
 import { VisitorSavePrompt } from "./visitor/save-prompt";
+import { together } from "@/lib/reads/together";
 
 type Props = { jobId: string; title: string; placement?: "card" | "detail" | "bar"; children?: ReactNode;
   /** Optional host override for the visitor prompt. */
@@ -89,7 +90,7 @@ export function CandidateControl(props: Props & { identity: Identity; returnInte
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const [line, setLine] = useState<ResultLine>();
   const ids = useQuery({ queryKey: savedJobIdsKey, queryFn: async () => {
-    const result = await loadSavedJobIdsAction();
+    const result = await together(loadSavedJobIdsAction);
     if (!result.ok) throw result;
     return result.data;
   } }, client);

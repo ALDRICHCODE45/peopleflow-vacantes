@@ -15,6 +15,7 @@ import { ReplacementTags } from "@/features/vacancy-lifecycle/ui/replacement-bad
 import { cn } from "@/lib/utils";
 import { loadStakeholderVacanciesAction, type StakeholderVacanciesFailureReason } from "./actions";
 import { STATUS_FILTERS, statusFilterOf, statusLabelOf, type StakeholderVacancy, type StatusCounts, type StatusFilter } from "./model";
+import { together } from "@/lib/reads/together";
 
 const MESSAGES: Record<StakeholderVacanciesFailureReason, string> = {
   unauthenticated: "Tu sesión expiró. Inicia sesión para ver las vacantes.",
@@ -32,7 +33,7 @@ const initials = (title: string) => title.split(/\s+/u).slice(0, 2).map(word => 
 type Loaded = { status: "ready"; items: StakeholderVacancy[]; nextCursor: string | null; totals: StatusCounts | null };
 type State = { status: "loading" } | { status: "error"; reason: StakeholderVacanciesFailureReason } | Loaded;
 /** The result of an action that rejects is the same «no response» the action itself reports. */
-const safe = (cursor?: string) => (cursor === undefined ? loadStakeholderVacanciesAction() : loadStakeholderVacanciesAction({ cursor })).catch(() => ({ ok: false as const, reason: "no_response" as const, reference: {} }));
+const safe = (cursor?: string) => (cursor === undefined ? together(loadStakeholderVacanciesAction) : together(loadStakeholderVacanciesAction, { cursor })).catch(() => ({ ok: false as const, reason: "no_response" as const, reference: {} }));
 
 /** First page on mount, next pages by keyset cursor; a later page that fails keeps what is loaded and can be retried. */
 function useStakeholderVacancies() {

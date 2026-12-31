@@ -5,6 +5,7 @@ import { notifyActionResult } from "@/components/feedback/notify";
 import { loadBoardAction } from "@/features/pipeline-movement/actions";
 import { replacementSource, type ReplacementSource } from "./replacement-source";
 import { StartReplacementHost } from "./start-replacement-host";
+import { together } from "@/lib/reads/together";
 
 const FAILURE_TITLE = "No pudimos abrir el reemplazo";
 
@@ -21,7 +22,7 @@ export function PortfolioStartReplacement({ draftId, title, onClose }: { draftId
       notifyActionResult({ key: `replacement-source-${draftId}`, type: "error", title: FAILURE_TITLE, description: "No se modificó la vacante. Vuelve a intentarlo.", reference: { ...reference, at: new Date().toISOString() } });
       onClose();
     };
-    loadBoardAction(draftId).then(result => {
+    together(loadBoardAction, draftId).then(result => {
       if (!current) return;
       if (result.ok) setSource(replacementSource(result.data)); else fail(result.reference);
     }).catch(() => { if (current) fail({}); });

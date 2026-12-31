@@ -10,6 +10,7 @@ import type { Definition } from "@/features/process-templates/definition";
 import { loadTeamAction } from "@/features/vacancy-team/actions";
 import { useNews } from "@/lib/news";
 import type { VacancyConfigSectionSlug } from "./sections";
+import { together } from "@/lib/reads/together";
 
 export type SectionFacts = Partial<Record<VacancyConfigSectionSlug, string>>;
 
@@ -42,7 +43,7 @@ export function useSectionFactsLoader(vacancyId: string, enabled: boolean, secti
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void Promise.all([loadAsTemplateAction(vacancyId).catch(lost), loadDraftDeliveryAction(vacancyId).catch(lost), loadTeamAction(vacancyId).catch(lost), loadAnswererAction(vacancyId).catch(lost)]).then(([template, delivery, team, answerer]) => {
+    void Promise.all([together(loadAsTemplateAction, vacancyId).catch(lost), together(loadDraftDeliveryAction, vacancyId).catch(lost), together(loadTeamAction, vacancyId).catch(lost), together(loadAnswererAction, vacancyId).catch(lost)]).then(([template, delivery, team, answerer]) => {
       if (live) setFacts({ ...factsOfProcess(template?.ok ? template.data.definition : null), entrega: delivery?.ok ? factOfDelivery(delivery.delivery) : undefined,
         personas: team?.ok ? factOfTeam(team.data, template?.ok && template.data.definition.columns.some(column => column.approval) && answerer?.ok ? answerer.data.approver?.full_name : undefined) : undefined });
     });

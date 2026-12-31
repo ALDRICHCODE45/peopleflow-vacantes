@@ -20,6 +20,7 @@ import { KIND, type Client, type Contact } from "../model";
 import { reach } from "../reach";
 import { ContactPanel } from "./contact-form";
 import { ClientTemplate } from "@/features/process-templates/pick/client-template";
+import { together } from "@/lib/reads/together";
 
 /** Where the keyboard goes when the sheet closes: the row may have lost the button that opened it. */
 export const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-client="${CSS.escape(id)}"]`);
@@ -45,7 +46,7 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
   const title = useRef<HTMLHeadingElement>(null);
   const load = useCallback(async () => {
     setFailed(false);
-    const result = await reach(loadContactsAction(client.id));
+    const result = await reach(together(loadContactsAction, client.id));
     if (result.ok) { setContacts(result.data); onCount(client.id, result.data.length); } else setFailed(true);
   }, [client.id, onCount]);
   useEffect(() => { void load(); }, [load]);

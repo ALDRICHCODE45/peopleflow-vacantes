@@ -13,6 +13,7 @@ import { addDays, clock, dayOf, instant, minuteOf, nearDay } from "../time";
 import { InterviewSheet } from "../ui/interview-sheet";
 import { ScheduleForm } from "../ui/schedule-form";
 import { useNow } from "../use-calendar";
+import { together } from "@/lib/reads/together";
 
 const withOf = (word: string): With | null => word === "recruiter" || word === "client" || word === "both" ? word : null;
 const REFRESH_MS = 60_000;
@@ -26,7 +27,7 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
   const [form, setForm] = useState<Form | null>(null), [open, setOpen] = useState<Interview | null>(null), [preparing, setPreparing] = useState<string | null>(null);
   const live = useRef(true), generation = useRef(0), dropping = useRef(new Map<string, Interview[]>()), now = useNow();
   const read = useCallback(async () => {
-    const mine = ++generation.current, result = await reach(loadOfVacancyAction(vacancyId));
+    const mine = ++generation.current, result = await reach(together(loadOfVacancyAction, vacancyId));
     // A failed reading keeps what is on screen: without it the board still works, and an interview can be scheduled.
     if (live.current && mine === generation.current && result.ok) setItems(result.data.items);
   }, [vacancyId]);
@@ -59,7 +60,7 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
     if (preparing) return;
     setPreparing(id);
     const today = dayOf(new Date());
-    const [calendar, people] = await Promise.all([reach(loadCalendarAction(instant(today, 0).toISOString(), instant(addDays(today, DAYS), 0).toISOString())), name ? reach(findPeopleAction(name)) : null]);
+    const [calendar, people] = await Promise.all([reach(loadCalendarAction(instant(today, 0).toISOString(), instant(addDays(today, DAYS), 0).toISOString())), name ? reach(together(findPeopleAction, name)) : null]);
     if (!live.current) return;
     setPreparing(null);
     if (!calendar.ok) return refuse("No se pudo abrir el formulario", calendar.code === "unauthenticated" ? "Tu sesión expiró. Vuelve a entrar." : "Revisa tu conexión y vuelve a intentar.");

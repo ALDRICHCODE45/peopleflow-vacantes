@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { listAuditEventsAction, loadAuditOptionsAction } from "./actions";
 import type { AuditEvent, AuditFailure, AuditListResult, AuditOptions } from "./model";
 import { parseUrlState, serializeFilters, serializeUrlState, type AuditFilters } from "./url-state";
+import { together } from "@/lib/reads/together";
 
 const CHANGED = "audit-log-url-change";
 function subscribe(listener: () => void) {
@@ -41,7 +42,7 @@ export function useAuditEvents() {
     setLoaded(null); setFailure(null); setPageFailure(null); setPaging(false);
     void (async () => {
       let result: AuditListResult;
-      try { result = await listAuditEventsAction({ filters: filtersRef.current, limit: pageSize }); } catch { result = noResponse; }
+      try { result = await together(listAuditEventsAction, { filters: filtersRef.current, limit: pageSize }); } catch { result = noResponse; }
       if (mine !== generation.current) return;
       if (result.ok) setLoaded({ items: result.data.items, total: result.data.total, nextCursor: result.data.next_cursor, cursors: [] });
       else setFailure(result);
@@ -64,7 +65,7 @@ export function useAuditEvents() {
     setPaging(true); setPageFailure(null); setNotice(null);
     const cursor = cursors.at(-1);
     let result: AuditListResult;
-    try { result = await listAuditEventsAction({ filters: filtersRef.current, limit: pageSize, ...(cursor === undefined ? {} : { cursor }) }); } catch { result = noResponse; }
+    try { result = await together(listAuditEventsAction, { filters: filtersRef.current, limit: pageSize, ...(cursor === undefined ? {} : { cursor }) }); } catch { result = noResponse; }
     if (mine !== generation.current) return;
     pagingRef.current = false;
     setPaging(false);
@@ -100,7 +101,7 @@ export function useAuditOptions() {
     setState({ status: "loading" });
     void (async () => {
       let result: Awaited<ReturnType<typeof loadAuditOptionsAction>>;
-      try { result = await loadAuditOptionsAction(); } catch { result = noResponse; }
+      try { result = await together(loadAuditOptionsAction); } catch { result = noResponse; }
       if (!current) return;
       setState(result.ok ? { status: "ready", options: { types: result.types, actors: result.actors, vacancies: result.vacancies } } : { status: "error" });
     })();

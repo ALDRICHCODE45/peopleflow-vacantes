@@ -15,6 +15,7 @@ import type { Board, Participation } from "@/features/pipeline-movement/model";
 import { askApprovalAction, sendParticipationMessageAction } from "../actions";
 import { MAX_TEXT, refusal, whyNot, type Message } from "../model";
 import { Messages, MessageForm } from "./messages";
+import { together } from "@/lib/reads/together";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const answererOf = (item: Participation) => item.approval?.answerer_name ? givenName(item.approval.answerer_name) : "los dueños";
@@ -30,7 +31,7 @@ export function RequestBlock({ vacancyId, item, board, locked, titled = false, o
     if (!key) return;
     let live = true;
     const done = (messages: Message[] | null) => { if (live) setRead({ key, messages }); };
-    void loadParticipationAction(vacancyId, item.id).then(result => done(result.ok ? result.data.approval?.messages ?? [] : null), () => done(null));
+    void together(loadParticipationAction, vacancyId, item.id).then(result => done(result.ok ? result.data.approval?.messages ?? [] : null), () => done(null));
     return () => { live = false; };
   }, [key, vacancyId, item.id, attempt]);
   if (item.discard) return null;

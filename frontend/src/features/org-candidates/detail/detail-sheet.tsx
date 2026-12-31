@@ -28,6 +28,7 @@ import type { DetailResult, OrgCandidateDetail, OrgCandidateIdentity, OrgCandida
 import { CvConfirmationDialog, ParticipationCv, type CvConfirmation } from "../cv/participation-cv";
 import { isTalentBaseRestricted, TALENT_BASE_RESTRICTED } from "../restricted";
 import { Unavailable, UnreadableNotice, isUnreadable } from "@/components/feedback/unreadable";
+import { together } from "@/lib/reads/together";
 
 type Props = { candidate: OrgCandidateIdentity | null; onOpenChange: (open: boolean) => void; onCandidateUpdated?: (detail: OrgCandidateDetail) => void };
 type DetailSessionHandle = { requestClose: () => boolean };
@@ -72,7 +73,7 @@ const DetailSession = forwardRef<DetailSessionHandle, { candidate: OrgCandidateI
   }
   async function refreshConflict() {
     const request = ++conflictRead.current;
-    const fresh = await loadOrgCandidateDetailAction({ kind, id });
+    const fresh = await together(loadOrgCandidateDetailAction, { kind, id });
     if (!alive.current || request !== conflictRead.current) return;
     if (!fresh.ok) throw new Error("No se pudo actualizar la ficha");
     // Never clear the current detail: the mounted editor rebases its own draft.
@@ -94,7 +95,7 @@ const DetailSession = forwardRef<DetailSessionHandle, { candidate: OrgCandidateI
     let current = true;
     async function load() {
       let next: DetailResult;
-      try { next = await loadOrgCandidateDetailAction({ kind, id }); }
+      try { next = await together(loadOrgCandidateDetailAction, { kind, id }); }
       catch { next = { ok: false, reason: "no_response", reference: {} }; }
       if (current) setResult(next);
     }

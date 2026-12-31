@@ -11,6 +11,7 @@ import { AddClientDialog } from "./add-client-dialog";
 import { ClientList, type Shown } from "./client-list";
 import { ClientSheet, rowOf } from "./client-sheet";
 import { FirstClient, Intro, Loading, Summary } from "./overview";
+import { together } from "@/lib/reads/together";
 
 const FAILURES: Readonly<Record<string, { title: string; description: string }>> = {
   unauthenticated: { title: "Tu sesión expiró", description: "Inicia sesión para ver a tus clientes." },
@@ -28,7 +29,7 @@ export function ClientsPage() {
   const [creating, setCreating] = useState<{ kind: ClientKind; open: boolean }>({ kind: "client", open: false });
   const load = useCallback(async () => {
     setFailure(null);
-    const result = await reach(loadClientsAction());
+    const result = await reach(together(loadClientsAction));
     if (result.ok) setClients([...result.data].sort(byName)); else setFailure(result);
   }, []);
   useEffect(() => { void load(); }, [load]);

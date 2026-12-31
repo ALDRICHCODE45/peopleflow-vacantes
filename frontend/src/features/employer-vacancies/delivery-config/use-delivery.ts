@@ -8,6 +8,7 @@ import { loadDraftDeliveryAction, saveDraftDeliveryAction, previewDraftDeliveryA
 import { adoptSaved, adoptCommitment, fromDelivery, isDirty, reconcileUncertainSave, setCommitmentDate, setCutoffStageId, setTargetText, toPutBody, validate, type Delivery, type DeliveryState } from "@/features/jobs/drafts/pipeline/delivery-model";
 import { useConfigLifecycle } from "../vacancy-config/lifecycle";
 import { conflictNotice, deliveryFailureNotice, invalidNotice, recoveryLabels, savedNotice, type PipelineNotice } from "./feedback";
+import { together } from "@/lib/reads/together";
 
 type Session = { editor: DeliveryState; etag: string };
 /** How a saving ended. `told`: it was saved, and it already said so; `asking`: it waits for a yes. */
@@ -133,7 +134,7 @@ export function useDelivery({ draftId, delivery, etag, stages, lifecycle }: { dr
   }
   async function reloadFulfilled() {
     setFrozen(true);
-    const result = await loadDraftDeliveryAction(draftId).catch(noResponse);
+    const result = await together(loadDraftDeliveryAction, draftId).catch(noResponse);
     if (!mounted.current) return;
     if (result.ok) adopt(result, current.current.editor);
     report({ tone: "info", title: "La entrega ya se cumplió", text: "La entrega ya se cumplió; no se guardaron tus cambios.", description: "La configuración quedó bloqueada. Revisa el resultado de la entrega." });
@@ -142,7 +143,7 @@ export function useDelivery({ draftId, delivery, etag, stages, lifecycle }: { dr
     if (readOnly || busy.current || !mounted.current) return;
     busy.current = true; setPending(mode);
     const snapshot = current.current;
-    const result = await loadDraftDeliveryAction(draftId).catch(noResponse);
+    const result = await together(loadDraftDeliveryAction, draftId).catch(noResponse);
     if (!mounted.current) return;
     if (!result.ok) {
       report({ ...deliveryFailureNotice(result), description: "No pudimos cargar la versión guardada. Tus cambios siguen aquí. Puedes volver a comprobarla; no se enviará otro guardado.", text: "No se pudo cargar · tus cambios siguen aquí", recovery: mode }, result.reference);

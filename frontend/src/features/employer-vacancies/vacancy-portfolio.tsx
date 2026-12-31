@@ -29,6 +29,7 @@ import { PortfolioStartReplacement } from "./portfolio-start-replacement";
 import { portfolioRowActions } from "./model";
 import { DRAFT_LIST_MESSAGES, usePortfolioDrafts } from "./use-portfolio-drafts";
 import { plural } from "./plural";
+import { together } from "@/lib/reads/together";
 
 type StatusFilter = "all" | "draft" | EmployerVacancyState;
 const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
@@ -134,7 +135,7 @@ function ReplacementGroup({ id, root, loaded }: { id: string; root: string; load
   const [state, setState] = React.useState<{ rows: DraftListRow[] | null; failed: boolean }>({ rows: null, failed: false });
   React.useEffect(() => {
     let current = true;
-    listDraftsAction({ rootProcessId: root, limit: 50 }).then(result => {
+    together(listDraftsAction, { rootProcessId: root, limit: 50 }).then(result => {
       if (!current) return;
       setState(result.ok ? { rows: result.items.filter(item => item.kind === "replacement").sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)), failed: false } : { rows: null, failed: true });
     }).catch(() => { if (current) setState({ rows: null, failed: true }); });

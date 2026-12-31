@@ -185,3 +185,16 @@ describe("server-action access token resolution", () => {
     await expect(resolveActionAccessToken(d)).resolves.toBeNull();
   });
 });
+
+describe("withOneSession", () => {
+  it("resolves the session once for whatever runs inside, and again outside", async () => {
+    vi.resetModules();
+    const headers = vi.fn(async () => new Headers());
+    vi.doMock("next/headers", () => ({ headers, cookies: async () => ({ set() {} }) })); vi.doMock("next-auth", () => ({ default: () => vi.fn() })); vi.doMock("./options", () => ({ authOptions: {} })); vi.doMock("./env", () => ({ validateAuthEnv: () => ({ siteUrl: "http://localhost" }) }));
+    const { getActionAccessToken, withOneSession } = await import("./action-session");
+    await withOneSession(() => Promise.all([getActionAccessToken(), getActionAccessToken(), getActionAccessToken()])); expect(headers).toHaveBeenCalledTimes(1);
+    await withOneSession(() => getActionAccessToken()); await withOneSession(() => getActionAccessToken()); expect(headers).toHaveBeenCalledTimes(3);
+    await getActionAccessToken(); await getActionAccessToken(); expect(headers).toHaveBeenCalledTimes(5);
+    vi.doUnmock("next/headers"); vi.doUnmock("next-auth"); vi.doUnmock("./options"); vi.doUnmock("./env");
+  });
+});
