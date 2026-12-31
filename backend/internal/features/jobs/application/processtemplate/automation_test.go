@@ -37,6 +37,24 @@ func automated(t *testing.T) Definition {
 	return d
 }
 
+func TestDecode_InterviewInAColumn(t *testing.T) {
+	d, err := Decode(document(t, func(r map[string]any) {
+		column(r, 4)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "phone", "message": nil}
+		column(r, 4)["advance"] = rule("interview_done")
+	}), places{})
+	if err != nil {
+		var invalid *Invalid
+		errors.As(err, &invalid)
+		t.Fatal(err, invalid)
+	}
+	if d.Columns[4].Interview == nil || d.Columns[4].Interview.With != "recruiter" || d.Columns[4].Interview.Minutes != 20 {
+		t.Errorf("%+v", d.Columns[4])
+	}
+	if d.Columns[4].Advance == nil || d.Columns[4].Advance.When != "interview_done" {
+		t.Errorf("advance should be allowed: %+v", d.Columns[4].Advance)
+	}
+}
+
 func TestDecode_Automations(t *testing.T) {
 	d := automated(t)
 	if d.Columns[3].Notice.Text != "Revisa su perfil" || *d.Columns[1].Advance != (Advance{When: "checklist_done", Mode: "auto"}) {
@@ -184,5 +202,35 @@ func TestFrom_KeepsTheAutomations(t *testing.T) {
 	d := automated(t)
 	if back := From(worked(d)); !reflect.DeepEqual(back.Columns, d.Columns) {
 		t.Errorf("\n%+v\n%+v", back.Columns, d.Columns)
+	}
+}
+
+func TestFrom_KeepsColumnInterviews(t *testing.T) {
+	d, err := Decode(document(t, func(r map[string]any) {
+		column(r, 1)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "phone", "message": nil}
+		column(r, 5)["interview"] = map[string]any{"with": "client", "minutes": 45, "mode": "video", "message": "Te comparto."}
+	}), places{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := From(worked(d))
+	if back.Columns[1].Interview == nil || back.Columns[1].Interview.With != "recruiter" || back.Columns[1].Interview.Minutes != 20 {
+		t.Errorf("screening: %+v", back.Columns[1].Interview)
+	}
+	if back.Columns[5].Interview == nil || back.Columns[5].Interview.With != "client" || *back.Columns[5].Interview.Message != "Te comparto." {
+		t.Errorf("interview column: %+v", back.Columns[5].Interview)
+	}
+}
+
+func TestFrom_OldClientInterviewHasNoInterviewKey(t *testing.T) {
+	d, err := Decode(document(t, nil), places{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := From(worked(d))
+	for i, c := range back.Columns {
+		if c.Interview != nil {
+			t.Errorf("column %d has interview but should not: %+v", i, c.Interview)
+		}
 	}
 }

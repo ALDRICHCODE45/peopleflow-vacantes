@@ -44,12 +44,13 @@ type Settings struct {
 }
 
 type ColumnSettings struct {
-	Purpose  *string   `json:"purpose"`
-	MaxDays  *int      `json:"max_days"`
-	Advance  *Advance  `json:"advance,omitempty"`
-	Notice   *Notice   `json:"notice,omitempty"`
-	Approval *Approval `json:"approval,omitempty"`
-	OnNo     *OnNo     `json:"on_no,omitempty"`
+	Purpose   *string          `json:"purpose"`
+	MaxDays   *int             `json:"max_days"`
+	Advance   *Advance         `json:"advance,omitempty"`
+	Notice    *Notice          `json:"notice,omitempty"`
+	Approval  *Approval        `json:"approval,omitempty"`
+	OnNo      *OnNo            `json:"on_no,omitempty"`
+	Interview *ColumnInterview `json:"interview,omitempty"`
 }
 
 // DefaultSettings are those of a vacancy that never had a template.
@@ -134,8 +135,8 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 			a := *c.Approval
 			approval = &a
 		}
-		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview}
 		}
 	}
 	for _, name := range d.Substates {
@@ -207,6 +208,7 @@ func From(v Vacancy) Definition {
 				}
 			}
 		}
+		out.Columns[i].Interview = settings.Interview
 	}
 	for _, substate := range v.Substates.Substates {
 		out.Substates = append(out.Substates, substate.Name)

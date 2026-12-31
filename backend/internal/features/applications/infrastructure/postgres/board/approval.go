@@ -8,6 +8,7 @@ import (
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/columninterview"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -95,6 +96,31 @@ func askingStages(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, p app.Pipel
 		}
 	}
 	return team, client, nil
+}
+
+// setInterviewDue marks who lacks the interview of their column (column-questions-v1 §3.2, I10), by the rule of the calendar.
+func setInterviewDue(ctx context.Context, tx pgx.Tx, items ...*app.Item) error {
+	byID, ids := map[uuid.UUID]*app.Item{}, make([]uuid.UUID, 0, len(items))
+	for _, item := range items {
+		byID[item.ID], ids = item, append(ids, item.ID)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT p.id,due.whom FROM process_participations p,`+columninterview.Due+` due WHERE p.id=ANY($1)`, ids)
+	if err != nil {
+		return fmt.Errorf("read who lacks an interview: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var due app.InterviewDue
+		if err := rows.Scan(&id, &due.With); err != nil {
+			return fmt.Errorf("read who lacks an interview: %w", err)
+		}
+		byID[id].InterviewDue = &due
+	}
+	return rows.Err()
 }
 
 // setApprovalMessages loads the messages of an approval for the detail view.

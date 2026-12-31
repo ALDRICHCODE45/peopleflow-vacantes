@@ -33,7 +33,7 @@ Two optional keys in each column. Absent means nothing: a template without rules
 | `answers_wanted` | `new`, with some question that has a wanted answer | somebody applies, and all of those are answered with any of their wanted answers |
 | `checklist_done` | any with `checklist` | a person marks a criterion, and every required one is met |
 | `test_finished` | any with `psychometric` | the test finishes |
-| `interview_done` | `purpose: client_interview` | «¿Cómo fue?» is answered «Sí se hizo» |
+| `interview_done` | an interview in the column (column-questions-v1 §3), or `purpose: client_interview` of before | «¿Cómo fue?» is answered «Sí se hizo» |
 
 - `advance`: never in `placement`, nor in a column followed by `placement`. In a `client_approval` column it is refused (A9).
 - `notice`: any column but `new`. `text`: 1 to 120.

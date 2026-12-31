@@ -82,7 +82,8 @@ A discarded candidate is refused with `409 candidate_discarded`; the interview t
 
 - `approved`: the client approved them in the last 30 days, no interview was scheduled since (a cancelled one does not count), and they changed stage at most once since: the approval's own move,
   or the one the recruiter made because of it. `client_days` are the batch's `availability_days` still to come; or
-- `no_show`, `to_reschedule`: that is how their last interview went, and nobody moved them since.
+- `no_show`, `to_reschedule`: that is how their last interview went, and nobody moved them since; or
+- `column`: the column where they are has an interview and they do not have it (column-questions-v1 §3.2). Then `with` (`recruiter`, `client`, `both`) and `stage` (`{id, name}`) say which; both are null for the other reasons.
 
 Whose it is follows E14, with the sender of the batch or whoever scheduled as its author. Nothing is stored: moving the candidate on takes them out, so an agency that schedules by phone is not told for ever.
 

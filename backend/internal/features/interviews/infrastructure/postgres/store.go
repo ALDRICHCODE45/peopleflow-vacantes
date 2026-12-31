@@ -23,7 +23,11 @@ type Store struct {
 	audit auditport.AuditEventRepository
 	// tookPlace is told, in the same transaction, that somebody was interviewed. Optional.
 	tookPlace func(ctx context.Context, tx pgx.Tx, participation uuid.UUID) error
+	names     StageNames
 }
+
+// StageNames are the columns of a vacancy by id, from what it has saved, if anything.
+type StageNames func(vacancy uuid.UUID, saved []byte) map[string]string
 
 var _ app.Desk = (*Store)(nil)
 
@@ -36,6 +40,9 @@ func (s *Store) WhenTookPlace(tell func(ctx context.Context, tx pgx.Tx, particip
 	s.tookPlace = tell
 	return s
 }
+
+// WithStageNames lets the calendar say which column asks for an interview.
+func (s *Store) WithStageNames(names StageNames) *Store { s.names = names; return s }
 
 // Schedule writes the interview and its guests, or nothing. The same request again gives the same answer.
 func (s *Store) Schedule(ctx context.Context, company, actor, vacancy uuid.UUID, in app.New, now time.Time) (app.Interview, error) {
@@ -242,7 +249,7 @@ func (s *Store) Calendar(ctx context.Context, company, actor uuid.UUID, from, to
 	if err != nil {
 		return app.Page{}, err
 	}
-	if out.ToSchedule, err = waiting(ctx, tx, company, actor, now); err != nil {
+	if out.ToSchedule, err = waiting(ctx, tx, company, actor, now, s.names); err != nil {
 		return app.Page{}, err
 	}
 	return out, nil

@@ -36,7 +36,7 @@ How an agency works, said once. A new vacancy receives a copy. Specification: `o
 }
 ```
 
-- `name`: 1 to 40, unique among the columns, as in the pipeline. `purpose` only in `own_*`, never null there: `internal_validation`, `client_approval`, `client_interview`, `other`.
+- `name`: 1 to 40, unique among the columns, as in the pipeline. `interview` in any column but `placement` (column-questions-v1 §3). `purpose` only in `own_*`, never null there: `internal_validation`, `client_approval`, `client_interview`, `other`.
 - `max_days`: 1 to 60 business days, or null for the 7 of always. Never in `placement`. `checklist`: neither in `new` nor in `placement`. `psychometric`: not in `placement`.
 - `substates`: up to 50 of 1 to 40, unique. `checklist`: up to 50, the rules of `checklist.Replace`. `questions`: the rules of the draft v2. A `screening_answer` criterion points to a question of the same definition.
 - `delivery`: 1 to 999 candidates, 1 to 60 days. `client.days`: 1 to 60. `client.message`: up to 2,000. `interview`: 5 to 720 minutes; `video`, `in_person` or `phone`; message up to 1,000.
