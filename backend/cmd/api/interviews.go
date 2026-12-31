@@ -18,7 +18,7 @@ import (
 )
 
 func newInterviewsHandler(pool *pgxpool.Pool, board *boardstore.Store, events auditport.AuditEventRepository) *interviewshttp.Handler {
-	return interviewshttp.NewHandler(interviewsstore.NewStore(pool, interviewsBoard{store: board}, events).WhenTookPlace(happened(automations.InterviewDone)), draftjson.Decode)
+	return interviewshttp.NewHandler(interviewsstore.NewStore(pool, interviewsBoard{store: board}, events).WhenTookPlace(happened(automations.InterviewDone)).WithStageNames(notificationStageNames), draftjson.Decode)
 }
 
 // interviewsBoard lets interviews use the board's authorization without importing it.

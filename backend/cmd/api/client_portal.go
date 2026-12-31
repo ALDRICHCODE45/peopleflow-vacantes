@@ -59,11 +59,13 @@ func portalFacts(ctx context.Context, tx pgx.Tx, company uuid.UUID, ids []uuid.U
 			if err != nil {
 				return fmt.Errorf("column of %s: %w", id, err)
 			}
-			purpose := settings.Columns[column.ID].Purpose
+			own := settings.Columns[column.ID]
+			// An interview with the client is already going forward; one of the recruiter is still a review.
+			theirs := own.Interview != nil && own.Interview.With != "recruiter" || own.Interview == nil && own.Purpose != nil && *own.Purpose == "client_interview"
 			switch {
 			case column.Kind == "placement":
 				fact.Stops[stage] = clientportal.Hired
-			case column.Kind == "in_process" || purpose != nil && *purpose == "client_interview":
+			case column.Kind == "in_process" || theirs:
 				fact.Stops[stage] = clientportal.Advancing
 			case column.Kind == "new":
 				fact.Stops[stage] = clientportal.Searching

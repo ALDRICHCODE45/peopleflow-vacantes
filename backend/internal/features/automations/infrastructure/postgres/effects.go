@@ -10,6 +10,7 @@ import (
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/columninterview"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -182,8 +183,9 @@ func (e *Effects) met(ctx context.Context, v app.Vacancy, vacancy uuid.UUID, per
 	case app.TestFinished:
 		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM psychometric_invitations WHERE participation_id=$1 AND finished_at IS NOT NULL)`, participation).Scan(&met)
 	case app.InterviewDone:
-		// The answer may have changed: the last interview is the one that says it.
-		err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT outcome='took_place' FROM interviews WHERE participation_id=$1 AND status='scheduled' ORDER BY starts_at DESC,id DESC LIMIT 1),FALSE)`, participation).Scan(&met)
+		// The answer may have changed: the last interview is the one that says it. One of a column before does not take them out of this one.
+		err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT i.outcome='took_place' AND `+columninterview.OfThisColumn+` FROM interviews i JOIN process_participations p ON p.id=i.participation_id
+ WHERE i.participation_id=$1 AND i.status='scheduled' ORDER BY i.starts_at DESC,i.id DESC LIMIT 1),FALSE)`, participation).Scan(&met)
 	default:
 		return false, fmt.Errorf("nobody knows how to look at %q", trigger)
 	}

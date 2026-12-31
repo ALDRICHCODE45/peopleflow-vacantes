@@ -94,6 +94,16 @@ func TestDecode_TakesTheLimits(t *testing.T) {
 			part(r, "interview")["minutes"] = 720
 			part(r, "interview")["mode"] = "in_person"
 		},
+		"an interview in a column": func(r map[string]any) {
+			column(r, 1)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "phone", "message": nil}
+		},
+		"two columns with interviews": func(r map[string]any) {
+			column(r, 1)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "phone", "message": nil}
+			column(r, 5)["interview"] = map[string]any{"with": "client", "minutes": 45, "mode": "video", "message": "Te comparto."}
+		},
+		"both in an own column": func(r map[string]any) {
+			column(r, 3)["interview"] = map[string]any{"with": "both", "minutes": 60, "mode": "in_person", "message": nil}
+		},
 		"questions and what they must answer": func(r map[string]any) { r["questions"] = choice(); r["checklist"] = asks(option, question) },
 		"a portal in the client": func(r map[string]any) {
 			part(r, "client")["portal"] = map[string]any{"progress": true, "people": false, "agreements": true, "documents": true, "times": false}
@@ -153,6 +163,21 @@ func TestDecode_SaysWhatIsWrongAndWhere(t *testing.T) {
 		}, "client.portal.chat not_allowed"},
 		"a portal that is not an object": {func(r map[string]any) { part(r, "client")["portal"] = true }, "client.portal invalid"},
 		"a portal missing a field":       {func(r map[string]any) { part(r, "client")["portal"] = map[string]any{"progress": true} }, "client.portal.people required"},
+		"interview in placement": {func(r map[string]any) {
+			column(r, 7)["interview"] = map[string]any{"with": "client", "minutes": 45, "mode": "video", "message": nil}
+		}, "columns[7].interview not_applicable"},
+		"interview with nobody": {func(r map[string]any) {
+			column(r, 1)["interview"] = map[string]any{"with": "nobody", "minutes": 20, "mode": "phone", "message": nil}
+		}, "columns[1].interview.with invalid"},
+		"interview too short": {func(r map[string]any) {
+			column(r, 1)["interview"] = map[string]any{"with": "recruiter", "minutes": 4, "mode": "phone", "message": nil}
+		}, "columns[1].interview.minutes invalid"},
+		"interview bad mode": {func(r map[string]any) {
+			column(r, 1)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "telegram", "message": nil}
+		}, "columns[1].interview.mode invalid"},
+		"interview message too long": {func(r map[string]any) {
+			column(r, 1)["interview"] = map[string]any{"with": "recruiter", "minutes": 20, "mode": "phone", "message": text(1001)}
+		}, "columns[1].interview.message too_long"},
 		"a question with one option": {func(r map[string]any) {
 			q := choice()
 			q[0].(map[string]any)["options"] = q[0].(map[string]any)["options"].([]any)[:1]

@@ -113,7 +113,7 @@ func applies(columns []Column, i int, when string, wanted bool) bool {
 	case WhenTestFinished:
 		return c.Psychometric
 	case WhenInterviewDone:
-		return purpose == "client_interview"
+		return purpose == "client_interview" || c.Interview != nil
 	case WhenClientApproved:
 		return purpose == "client_approval"
 	}

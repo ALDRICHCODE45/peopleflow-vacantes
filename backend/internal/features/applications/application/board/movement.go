@@ -150,6 +150,13 @@ type Item struct {
 	TeamDeclined *ItemDeclined `json:"team_declined,omitempty"`
 	// column-questions-v1 §2.4. Absent when nothing is asked of the team in this stay; the answer to a write has none.
 	Approval *ItemApproval `json:"approval,omitempty"`
+	// column-questions-v1 §3.2. Absent when their column has no interview or they already have it; the answer to a write has none.
+	InterviewDue *InterviewDue `json:"interview_due,omitempty"`
+}
+
+// InterviewDue is the interview that the column asks for and nobody has put a time to.
+type InterviewDue struct {
+	With string `json:"with"`
 }
 
 // ItemApproval is what is asked to the team about somebody, or what was answered.
