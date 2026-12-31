@@ -37,6 +37,16 @@ it("reloads on demand, showing loading instead of the previous membership", asyn
   expect(loadCompanyStateAction).toHaveBeenCalledTimes(2);
 });
 
+it("reads the company while the account is being read, and tells nobody until it is known to be of a recruiter", async () => {
+  vi.mocked(loadCompanyStateAction).mockResolvedValue(exists("owner"));
+  const pending: IdentityState = { status: "loading", email: "a@example.test", retry() {}, update() {} }, frame = (value: IdentityState) => <IdentityContext.Provider value={value}><CompanyMembershipProvider><Probe /></CompanyMembershipProvider></IdentityContext.Provider>;
+  const { rerender } = render(frame(pending));
+  await act(async () => {});
+  expect(loadCompanyStateAction).toHaveBeenCalledTimes(1); expect(screen.getByText("loading:none")).toBeInTheDocument();
+  rerender(frame({ ...identity("candidate"), email: "a@example.test" })); expect(screen.getByText("loading:none")).toBeInTheDocument();
+  rerender(frame({ ...identity("recruiter"), email: "a@example.test" })); await screen.findByText("exists:owner");
+});
+
 it("reads nothing for a candidate account", () => {
   render(<IdentityContext.Provider value={identity("candidate")}><CompanyMembershipProvider><Probe /></CompanyMembershipProvider></IdentityContext.Provider>);
   expect(screen.getByText("loading:none")).toBeInTheDocument();

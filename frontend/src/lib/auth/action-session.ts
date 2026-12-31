@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { NextAuthOptions } from "next-auth";
 import type { NextResponse } from "next/server";
 import { resolveBackendSession } from "./backend-session";
@@ -159,8 +160,22 @@ export async function runSessionApiHandler(handler: NextAuthApiHandler, request:
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers });
 }
 
-/** Runtime wiring for Server Actions: request headers, cookie store and NextAuth. */
+const shared = new AsyncLocalStorage<{ token?: Promise<string | null> }>();
+
+/**
+ * Whatever runs inside resolves the session once: many readings in one request would otherwise refresh an expired token each,
+ * at the same time. It lives only as long as that request.
+ */
+export const withOneSession = <T>(run: () => Promise<T>): Promise<T> => shared.run({}, run);
+
+/** The access token of whoever calls a Server Action, or null. */
 export async function getActionAccessToken(): Promise<string | null> {
+  const request = shared.getStore();
+  return request ? (request.token ??= readAccessToken()) : readAccessToken();
+}
+
+/** Runtime wiring for Server Actions: request headers, cookie store and NextAuth. */
+async function readAccessToken(): Promise<string | null> {
   try {
     const [{ headers, cookies }, { default: NextAuth }, { authOptions }, { validateAuthEnv }] =
       await Promise.all([
