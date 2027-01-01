@@ -9,7 +9,8 @@ export { INTERVIEW_WITH, type ColumnInterview, type InterviewWith } from "./mode
 export const OWN_KEYS = ["own_1", "own_2", "own_3"] as const;
 export const PURPOSES = ["internal_validation", "client_approval", "client_interview", "other"] as const;
 export type Purpose = (typeof PURPOSES)[number];
-const keySchema = z.enum(["new", "screening", "screening_ok", "in_process", "placement", ...OWN_KEYS]);
+/** The API may soon answer with twelve own columns (column-questions-v1 §4); here three are still made. */
+const keySchema = z.enum(["new", "screening", "screening_ok", "in_process", "placement", ...OWN_KEYS, "own_4", "own_5", "own_6", "own_7", "own_8", "own_9", "own_10", "own_11", "own_12"]);
 export type ColumnKey = z.infer<typeof keySchema>;
 
 export const WHENS = ["answers_wanted", "checklist_done", "test_finished", "interview_done"] as const;
@@ -40,9 +41,15 @@ const columnSchema = z.object({
 });
 export type Column = z.infer<typeof columnSchema> & { /** Only on the screen, and only in a vacancy: which of its columns this one is. A new one has none. */ id?: string };
 
+function withoutSteps<T extends { steps?: string[] }>(column: T): Omit<T, "steps"> {
+  const rest = { ...column };
+  delete rest.steps;
+  return rest;
+}
+
 export const definitionSchema = z.object({
   schema_version: z.literal(1),
-  columns: z.array(columnSchema).min(5).max(8),
+  columns: z.array(columnSchema.extend({ steps: z.array(z.string()).optional() })).min(5).max(17),
   delivered_in: keySchema,
   substates: z.array(z.string()),
   checklist: criteriaSchema,
@@ -50,7 +57,10 @@ export const definitionSchema = z.object({
   delivery: z.object({ candidates: z.number().int(), business_days: z.number().int() }).nullable(),
   client: clientSettingsSchema,
   interview: interviewSettingsSchema,
-});
+}).transform(({ columns, substates, ...rest }) => ({
+  // The steps of a column, read as the list of before: only «En proceso» has any here.
+  ...rest, substates: substates.length ? substates : columns.find(({ key }) => key === "in_process")?.steps ?? [], columns: columns.map(withoutSteps),
+}));
 export type Definition = Omit<z.infer<typeof definitionSchema>, "columns"> & { columns: Column[] };
 
 export const templateSchema = z.object({

@@ -196,3 +196,41 @@ Refused with `columns[i].interview`: `not_applicable` in `placement`; `.with`, `
 1. The pages read `with`, `stage` and `interview_due`, absent or not (strict schemas), and ignore what they do not use.
 2. The API: definition, copy, settings, rule, «Por agendar», board.
 3. The pages: the piece «Entrevista» goes on a column, its panel, the map, the walk, the card and the form.
+
+## 4. Steps in any column, and long processes
+
+«Pasos en cualquier columna» (approved 2026-12-31). A step says where somebody is inside a column, without making another one. Until now only `in_process` had them.
+
+### 4.1 In a template and in a vacancy
+
+```jsonc
+// a column of a definition
+{ "key": "own_2", "steps": ["Lo está pensando", "Lo quiere más adelante"], "on_no": { "step": "Lo quiere más adelante" }, "space": 120 }
+```
+
+| # | Rule |
+| --- | --- |
+| ST1 | `steps`: names in the order they are shown, absent when there are none. Any column except `placement`. At most 50 in the whole process, 40 characters each. A name is not repeated inside a column, and may be in two different ones |
+| ST2 | `substates`, the list of a definition from before, are the steps of `in_process`. It is still accepted there, never beside `steps` of that column, and always answered empty. Nothing stored is rewritten: it is read that way |
+| ST3 | A step belongs to its column. Taking a column away takes its steps with it; a step with somebody in it is not taken away on its own (409 `substate_in_use`) |
+| ST4 | Whoever changes column, leaves or comes back starts without a step. The history keeps the ones they went through |
+| ST5 | `on_no: { "step": name }`, only in `client_approval` and never beside `to`: when the client says no, the person stays in the column and goes to that step, once the answer takes effect (N2) and only if they are still there. It is a change of step made by the system. There is nothing to undo: the step is changed by hand. What waits in the inbox is the same as when nobody moves |
+| ST6 | The step of a person is chosen among those of their column: another one is 409 `step_of_another_column`, also for somebody discarded |
+| LN1 | Up to 12 own columns, `own_1` to `own_12`: 17 in all. It is the same number for every company until there are plans |
+| LN2 | `space`: 10 to 400, how much more room there is on the map before that column. Absent when there is none; never in the first one. It changes nothing else, and everybody sees it |
+
+Refused: `columns[i].steps` `not_allowed` in `placement`, `too_long`; `columns[i].steps[j]` as any name, `duplicate`; `columns[i].on_no` `invalid` with both or none, `columns[i].on_no.step` `invalid` when it is not one of its steps; `columns[i].space` `not_allowed` in `new`; `substates` `invalid` beside the steps of `in_process`.
+
+In a vacancy the catalog keeps `{id, name, stage_id}`; without `stage_id` it is of `in_process`. `settings.columns[id]` keeps `space` and `on_no: { "step": id }`.
+
+### 4.2 Where it is read
+
+- `GET …/process`: `step_ids` and `steps_in_use` go by column: `{ "own_2": { "Lo está pensando": "uuid" } }` and `{ "own_2": ["Lo está pensando"] }`. When saving, a `step_ids` whose value is a string is a step of `in_process`, as before.
+- The board: each of `substates[]` says its `stage_id`.
+
+### 4.3 Order of building
+
+1. The pages read both shapes and up to 17 columns, and go on writing the one of before.
+2. The API.
+3. The pages: steps in every column, the map with room, the board that folds what is empty.
+

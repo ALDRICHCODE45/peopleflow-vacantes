@@ -10,6 +10,7 @@ const codes: Record<string, { status: number; reason: FailureReason }> = {
   placement_reentry_confirmation_required: { status: 409, reason: "placement_reentry_confirmation_required" },
   recovery_stage_required: { status: 409, reason: "recovery_stage_required" },
   substate_requires_in_process: { status: 409, reason: "substate_requires_in_process" },
+  step_of_another_column: { status: 409, reason: "substate_requires_in_process" },
   validation_error: { status: 400, reason: "validation_error" }, invalid_request: { status: 400, reason: "invalid_request" },
   cv_storage_unavailable: { status: 503, reason: "cv_storage_unavailable" }, company_inactive: { status: 403, reason: "company_inactive" },
   company_not_active: { status: 409, reason: "company_not_active" }, unauthenticated: { status: 401, reason: "unauthenticated" },
