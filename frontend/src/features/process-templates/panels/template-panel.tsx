@@ -22,7 +22,7 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
     case "checklist": return ["Checklist", "La misma en todas las columnas que la revisan"];
     case "psychometric": return ["Prueba psicométrica", column.key === "new" ? "Se manda al postularse" : `Se manda al llegar a «${column.name}»`];
     case "max_days": return ["Tiempo máximo", `En «${column.name}»`];
-    case "substates": return [`Pasos de «${column.name}»`, "Para no perder el detalle al final"];
+    case "substates": return [`Pasos de «${column.name}»`, "Para saber en qué va cada quien"];
     case "delivered": return ["Tu entrega", `Cuenta al llegar a «${columnOf(definition, definition.delivered_in)?.name}»`];
     case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
     case "portal": return ["Lo que ve tu cliente", "En su portal, cuando quiera entrar"];

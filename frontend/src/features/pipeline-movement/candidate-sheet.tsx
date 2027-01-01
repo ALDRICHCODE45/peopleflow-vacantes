@@ -25,7 +25,7 @@ import { substateConfigHref } from "./substates";
 import { CandidateDocuments } from "@/features/vacancy-documents/ui/candidate-documents";
 import { CandidateHistory, DiscardNotes } from "./candidate-history";
 import { discardGroupLabel, discardReasonLabel } from "./discard-text";
-import { allowedMoveTargets, isBackwardMove } from "./helpers";
+import { allowedMoveTargets, isBackwardMove, sinceOf } from "./helpers";
 import { participationCvHref } from "./cv-href";
 import { filePresentation, Hint, initials, stageClass } from "./pipeline-presentation";
 import type { Notice } from "./board-feedback";
@@ -172,7 +172,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
               <section className="flex flex-col gap-5"><SectionTitle>{manual ? "Información del ingreso" : "Información de la postulación"}</SectionTitle>
                 <dl className="grid grid-cols-2 items-center gap-x-4 gap-y-5">
                   <dt className="flex items-center gap-2 text-xs text-muted-foreground"><ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />Etapa actual</dt><dd className="break-words text-sm font-medium">{stageName(item.stage_id)}</dd>
-                  <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 aria-hidden="true" className="size-4 shrink-0" />En la etapa desde</dt><dd className="text-sm font-medium tabular-nums"><MovementDate value={item.moved_at} /></dd>
+                  <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 aria-hidden="true" className="size-4 shrink-0" />En la etapa desde</dt><dd className="text-sm font-medium tabular-nums"><MovementDate value={sinceOf(item)} /></dd>
                   <dt className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-4 shrink-0" />{manual ? "Ingreso" : "Postulación"}</dt><dd className="text-sm font-medium tabular-nums"><MovementDate value={detail.applied_at} /></dd>
                   <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Globe2 aria-hidden="true" className="size-4 shrink-0" />Fuente</dt><dd className="text-sm font-medium">{manual ? "Ingreso manual" : "Orgánica"}</dd>
                 </dl>

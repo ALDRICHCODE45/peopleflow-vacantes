@@ -76,6 +76,16 @@ export const setNotice = (definition: Definition, key: ColumnKey, next: Partial<
 export const backsOf = (definition: Definition, column: Column): Column[] => column.purpose === "client_approval" || asks(column) ? definition.columns.slice(0, at(definition, column.key)) : [];
 /** Where they go back to while it applies: the column may have been taken away, or be after now. */
 export const backOf = (definition: Definition, column: Column): Column | null => backsOf(definition, column).find(({ key }) => key === column.on_no?.to) ?? null;
+/** The step where they stay when the client says no, while it is one of that column. */
+export const noStepOf = (column: Column): string | null => column.purpose === "client_approval" && column.on_no?.step !== undefined && column.steps?.includes(column.on_no.step) ? column.on_no.step : null;
+const USUAL_STEP = "Lo quiere más adelante";
+/** Without any, it is given one: it can be written another way. */
+export function setNoStep(definition: Definition, key: ColumnKey, step?: string): Definition {
+  return change(definition, key, column => {
+    const steps = column.steps?.length ? column.steps : [USUAL_STEP];
+    return column.purpose === "client_approval" ? { ...column, steps, on_no: { step: step !== undefined && steps.includes(step) ? step : steps.at(-1)! } } : column;
+  });
+}
 /** The usual place to look for somebody else again, or the one right before. */
 const usualBack = (definition: Definition, column: Column) => { const backs = backsOf(definition, column); return backs.find(({ key }) => key === "screening") ?? backs.at(-1); };
 export function setBack(definition: Definition, key: ColumnKey, to?: ColumnKey): Definition {
@@ -94,7 +104,7 @@ export function tidyRules(definition: Definition): Definition {
   return definition.columns.reduce((all, column) => {
     // Hiring is always confirmed: before Placement a yes only proposes it.
     const out = column.approval && !asks(column) ? drop(all, "approval", column.key) : asks(column) && column.approval.mode === "auto" && beforeHiring(definition, column.key) ? setApproval(all, column.key, { mode: "propose" }) : all;
-    const awake = column.on_no && !backOf(definition, column) ? drop(out, "on_no", column.key) : out;
+    const awake = column.on_no && !backOf(definition, column) && noStepOf(column) === null ? drop(out, "on_no", column.key) : out;
     const rested = sleeps(definition, column) || column.purpose === "client_approval" && column.advance ? drop(awake, "advance", column.key) : awake;
     return column.notice ? column.key === "new" ? drop(rested, "notice", column.key) : setNotice(rested, column.key, { text: column.notice.text.trim() }) : rested;
   }, definition);

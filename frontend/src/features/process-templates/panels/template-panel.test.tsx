@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { definitionSchema, type Definition } from "../definition";
-import { problemsOf, tidy } from "../edit";
+import { problemsOf, setSteps, tidy } from "../edit";
 import type { Selection } from "../selection";
 import { approval, direct, withColumnInterview } from "../testing";
 import { TemplatePanel } from "./template-panel";
@@ -92,10 +92,11 @@ describe("a column", () => {
     expect(now.removed).toBe("own_1");
   });
 
-  it("opens the first question and the first step, also when there are none", async () => {
-    const now = show(direct, { piece: "column", column: "in_process" });
-    await user().click(button("Pasos Ninguno"));
-    expect(now.selection?.piece).toBe("substates");
+  it("writes the first step in the column itself, whichever it is", async () => {
+    const now = show(direct, { piece: "column", column: "screening" }), act = user();
+    expect(screen.getByText(/^Todavía no hay pasos/)).toBeVisible();
+    await act.type(field("Otro paso"), "No contesta{Enter}");
+    expect(now.definition.columns[1].steps).toEqual(["No contesta"]);
   });
 });
 
@@ -104,11 +105,11 @@ describe("what is written is never lost", () => {
     const now = show(direct, { piece: "substates", column: "in_process" }), act = user();
     await act.type(field("Otro paso"), "Oferta");
     await act.click(button("Afuera"));
-    expect(now.definition.substates).toEqual(["Oferta"]);
+    expect(now.definition.columns[3].steps).toEqual(["Oferta"]);
     await act.type(field("Otro paso"), "Examen médico{Enter}");
     await act.type(field("Otro paso"), "Primer día");
     await act.click(button("Cerrar"));
-    expect(now.definition.substates).toEqual(["Oferta", "Examen médico", "Primer día"]);
+    expect(now.definition.columns[3].steps).toEqual(["Oferta", "Examen médico", "Primer día"]);
   });
 
   it("adds once with the button, and waits for the next", async () => {
@@ -123,9 +124,9 @@ describe("what is written is never lost", () => {
 
 describe("the lists", () => {
   it("keeps the focus in the row that moves, and gives it to the next one that stays", async () => {
-    const now = show({ ...direct, substates: ["Uno", "Dos", "Tres"] }, { piece: "substates", column: "in_process" }), act = user();
+    const now = show(setSteps(direct, "in_process", ["Uno", "Dos", "Tres"]), { piece: "substates", column: "in_process" }), act = user();
     await act.click(button("Bajar Uno"));
-    expect(now.definition.substates).toEqual(["Dos", "Uno", "Tres"]);
+    expect(now.definition.columns[3].steps).toEqual(["Dos", "Uno", "Tres"]);
     expect(button("Bajar Uno")).toHaveFocus();
     await act.click(button("Bajar Uno"));
     expect(button("Subir Uno")).toHaveFocus();
@@ -203,7 +204,7 @@ describe("the lists", () => {
   });
 
   it("says in its row what has to be finished", () => {
-    show({ ...direct, substates: ["Oferta", "oferta"] }, { piece: "substates", column: "in_process" }, { tried: true });
+    show(setSteps(direct, "in_process", ["Oferta", "oferta"]), { piece: "substates", column: "in_process" }, { tried: true });
     expect(screen.getByRole("alert")).toHaveTextContent("«oferta» está dos veces.");
   });
 });

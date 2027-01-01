@@ -56,14 +56,14 @@ export function useBigMap(): Big {
 }
 
 /** `className`: how the map is in its page. `actions`: what has to be at hand while it floats, beside the way back. */
-export function BigMap({ map: { big, shrink, slot, card, host }, label, detail, actions, className, height, children }: { map: Big; label: string; detail?: ReactNode; actions?: ReactNode; className?: string; /** What its place keeps in the page while it floats. */ height?: string; children: ReactNode }) {
+export function BigMap({ map: { big, shrink, slot, card, host }, label, detail, tools, actions, className, height, children }: { map: Big; label: string; detail?: ReactNode; /** To look at it closer. */ tools?: ReactNode; actions?: ReactNode; className?: string; /** What its place keeps in the page while it floats. */ height?: string; children: ReactNode }) {
   return <>
     <div ref={slot} className={cn("min-w-0", big ? height : "contents")} />
     {host && createPortal(<div className={big ? "fixed inset-0 z-50 grid bg-black/30 p-2 supports-backdrop-filter:backdrop-blur-sm lg:p-4" : "contents"} onPointerDown={event => { if (big && event.target === event.currentTarget) shrink(); }}>
       <div ref={card} role={big ? "dialog" : undefined} aria-modal={big || undefined} aria-label={big ? label : undefined} className={cn(css.map, "origin-top-left", big ? "flex min-h-0 min-w-0 flex-col overflow-clip rounded-3xl bg-card shadow-xl ring-1 ring-foreground/10" : className)}>
         {big && <div className="flex min-h-14 flex-none items-center gap-3 border-b border-border py-2 pr-2 pl-5">
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground"><b className="font-heading text-base font-semibold text-foreground">{label}</b>{detail && <span className="ml-3 max-lg:hidden">{detail}</span>}</p>
-          {actions}
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground"><b className="font-heading text-base font-semibold text-foreground">{label}</b>{detail && <span className="ml-3 max-xl:hidden">{detail}</span>}</p>
+          {tools}{actions}
           <Button type="button" variant="outline" data-big-map="" className="h-10 rounded-xl" onClick={shrink}><Minimize2 aria-hidden="true" data-icon="inline-start" />Reducir</Button>
         </div>}
         {children}

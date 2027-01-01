@@ -2,23 +2,63 @@ import type { Column, Definition } from "../definition";
 import { indexOf, loose, withClient } from "../edit";
 import type { Selection } from "../selection";
 
-/** Where everything goes. The whole path always fits: with less room the columns are smaller and closer, and nothing scrolls. */
-export interface Geometry { width: number; height: number; small: boolean; /** Little room above the path: the card of the client says less. */ low: boolean; tile: number; pitch: number; first: number; base: number; above: number; below: number; card: number }
+/**
+ * Where everything goes, in the pixels of the screen. The whole path fits while it can, with the columns smaller and closer; then it
+ * is looked at by parts, closer or moved to a side. Words keep their size: only the distances grow.
+ */
+export interface Geometry {
+  width: number; height: number; /** What a panel leaves free. */ room: number; /** Where the path starts and ends: outside of what is seen when it does not fit. */ from: number; to: number; /** It goes on at some side. */ moves: boolean;
+  zoom: number; /** Small tiles. */ small: boolean; /** So close that only the icons fit. */ far: boolean; /** Little room above the path: the card of the client says less. */ low: boolean;
+  tile: number; /** Between two columns with nothing more between them. */ pitch: number; xs: readonly number[]; base: number; above: number; below: number; card: number;
+}
+/** How it is looked at. `zoom` null: whole. `x`: how far it was moved. `panel`: what an open panel takes at the right. */
+export interface View { zoom: number | null; x: number; panel?: number }
+export const WHOLE: View = { zoom: null, x: 0 };
 
 /** Left of the first column go the names of the two rows; the panel covers the right when it is open. */
-const LEFT = 150, RIGHT = 34, PANEL = 396, DOCK = 96;
+const LEFT = 150, RIGHT = 34, DOCK = 96;
+export const PANEL = 396;
 /** Below this width the path goes down instead. */
 export const NARROW = 900;
+/** From a column to the next one at 100 %. `LEAST`: closer than that their names are not read. */
+const UNIT = 176, WIDEST = 216 / UNIT, LEAST = 72 / UNIT, FITS = 68 / UNIT, CLOSEST = 1.5;
+const TILES = [84, 68, 56, 48];
+const tileOf = (zoom: number, height: number) => { const pitch = UNIT * zoom; return pitch < 92 ? 48 : pitch < 118 ? 56 : height < 640 || pitch < 136 ? 68 : 84; };
 
-export function measure(width: number, height: number, count: number): Geometry {
-  const pitchOf = (tile: number) => Math.min(216, (width - LEFT - RIGHT - tile) / (count - 1)), free = height - DOCK;
-  const small = height < 640 || pitchOf(84) < 136, tile = small ? 68 : 84, pitch = pitchOf(tile), off = small ? 124 : 158;
-  const base = Math.round(small ? Math.max(318, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
-  const low = small || height < 770;
-  return { width, height, small, low, tile, pitch, first: LEFT + tile / 2 + (width - LEFT - RIGHT - tile - pitch * (count - 1)) / 2, base, above: base - off - (small ? 10 : 0), below: Math.min(base + off + 4, height - DOCK - 48), card: low ? 76 : 128 };
+const lengthOf = (spaces: readonly number[]) => UNIT * (spaces.length - 1) + spaces.slice(1).reduce((sum, space) => sum + space, 0);
+function wholeOf(width: number, height: number, spaces: readonly number[]): number {
+  let zoom = LEAST;
+  for (const tile of TILES) { zoom = Math.min(WIDEST, (width - LEFT - RIGHT - tile) / lengthOf(spaces)); if (tileOf(zoom, height) >= tile) break; }
+  // One that almost fits is fitted: nothing is left cut at the edge for a few points.
+  return zoom >= FITS ? zoom : Math.max(LEAST, zoom);
+}
+export const limitsOf = (width: number, height: number, spaces: readonly number[]) => { const whole = wholeOf(width, height, spaces); return { least: whole, most: Math.max(CLOSEST, whole) }; };
+
+/** `columns`: how many there are, or how much more room each one has before it. */
+export function measure(width: number, height: number, columns: number | readonly number[], view: View = WHOLE): Geometry {
+  const spaces = typeof columns === "number" ? Array<number>(columns).fill(0) : columns, room = width - (view.panel ?? 0), { least, most } = limitsOf(width, height, spaces);
+  const zoom = Math.min(most, Math.max(least, view.zoom ?? least)), tile = tileOf(zoom, height), pitch = UNIT * zoom, small = tile < 84, far = tile < 68, low = small || height < 770, path = lengthOf(spaces) * zoom, free = height - DOCK;
+  const world = LEFT + tile + path + RIGHT, moves = world > room + 0.5, from = moves ? Math.min(0, Math.max(room - world, view.x)) : 0, start = from + LEFT + tile / 2 + (moves ? 0 : (width - world) / 2);
+  const off = small ? 124 : 158, base = Math.round(small ? Math.max(318, Math.min(free * 0.6, 400)) : Math.min(free * 0.61, 490));
+  let along = 0;
+  const xs = spaces.map((space, index) => start + (along += index ? (UNIT + space) * zoom : 0));
+  return { width, height, room, from, to: moves ? from + world : width, moves, zoom, small, far, low, tile, pitch, xs, base, above: base - off - (small ? 10 : 0), below: Math.min(base + off + 4, height - DOCK - 48), card: far ? 42 : low ? 76 : 128 };
 }
 
-export const xOf = (g: Geometry, index: number) => g.first + index * g.pitch;
+export const xOf = (g: Geometry, index: number) => g.xs[index];
+/** Closer or farther without moving what is at `at`, which is where the pointer is. */
+export function zoomed(g: Geometry, spaces: readonly number[], zoom: number, at: number, panel = 0): View {
+  const { least, most } = limitsOf(g.width, g.height, spaces), next = Math.min(most, Math.max(least, zoom));
+  if (next <= least + 0.001) return WHOLE;
+  return { zoom: next, x: at - (at - g.xs[0]) / g.zoom * next - LEFT - tileOf(next, g.height) / 2, panel };
+}
+/** With a panel open, what is being changed goes to the middle of what the panel leaves free, close enough to be read. */
+export function focused(g: Geometry, definition: Definition, { piece, column }: Selection): View {
+  const spaces = definition.columns.map(({ space = 0 }) => space), zoom = Math.max(g.zoom, 1), near = measure(g.width, g.height, spaces, { zoom, x: 0, panel: PANEL }), free = loose(definition);
+  const away = (piece === "client" || piece === "portal") ? free.client : piece === "interview" && free.interview;
+  const middle = away ? (looseSide(near, definition) === "left" ? near.from : near.to) : xOf(near, indexOf(definition, column));
+  return { zoom, x: (g.width - PANEL) / 2 - middle, panel: PANEL };
+}
 /** Where the client takes part, the path rises a little towards them. */
 export const yOf = (g: Geometry, column: Column) => g.base - (withClient(column) ? 26 : 0);
 export const curve = (x1: number, y1: number, x2: number, y2: number) => { const half = (x2 - x1) / 2; return `M${x1} ${y1}C${x1 + half} ${y1} ${x2 - half} ${y2} ${x2} ${y2}`; };
@@ -29,7 +69,7 @@ export const spread = (g: Geometry, x: number, count: number) => Array.from({ le
 /** How big those are, so that they never touch, and whether what they say fits below without writing over each other. */
 export function hung(g: Geometry, texts: readonly string[]): { size: number; words: boolean; close: boolean } {
   const room = apart(g, texts.length), close = texts.length > 1 && room < 66, [first = 0, second = first] = texts.map(text => text.length).sort((a, b) => b - a);
-  return { size: Math.round(Math.max(24, Math.min(50, room - 5))), words: texts.length < 2 || ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
+  return { size: Math.round(Math.max(Math.min(24, room - 2), Math.min(g.far ? 36 : 50, room - 5))), words: texts.length < 2 ? first * 6.8 <= g.pitch * 1.25 : ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
 }
 
 /** One way back, and how high its two columns are. Its words go in the gap before the column that it leaves. */
@@ -54,8 +94,8 @@ export function waysBack(g: Geometry, ways: readonly Way[]): WayBack[] {
 }
 
 /** Which place of the path is under the pointer: a column, or the gap before one. */
-export const columnAt = (g: Geometry, x: number) => Math.round((x - g.first) / g.pitch);
-export const gapAt = (g: Geometry, x: number, count: number) => Math.max(1, Math.min(count - 1, Math.floor((x - g.first) / g.pitch) + 1));
+export const columnAt = (g: Geometry, x: number) => g.xs.reduce((best, at, index) => Math.abs(at - x) < Math.abs(g.xs[best] - x) ? index : best, 0);
+export const gapAt = (g: Geometry, x: number, count: number) => Math.max(1, Math.min(count - 1, g.xs.filter(at => at <= x).length));
 
 export interface Zone { from: number; to: number; left: number; width: number; height: number; approval: number | null; card: number; /** The middle of the card of the client. */ middle: number }
 export const ZONE_TOP = 14, CARD_TOP = 46;
@@ -71,16 +111,16 @@ export function zones(g: Geometry, columns: Column[]): Zone[] {
     if (withClient(column)) { if (last?.[1] === index - 1) last[1] = index; else groups.push([index, index]); }
   });
   return groups.map(([from, to]) => {
-    const left = xOf(g, from) - g.pitch / 2 + 6, width = g.pitch * (to - from + 1) - 12, approval = columns.findIndex((column, index) => index >= from && index <= to && column.purpose === "client_approval");
-    const wide = g.low ? 220 : 288, card = to > from ? Math.min(wide, width - 20) : wide, edge = card / 2 + 14;
-    return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card, middle: Math.max(edge, Math.min(g.width - edge, left + width / 2)) };
+    const left = xOf(g, from) - g.pitch / 2 + 6, width = xOf(g, to) + g.pitch / 2 - 6 - left, approval = columns.findIndex((column, index) => index >= from && index <= to && column.purpose === "client_approval");
+    const wide = g.far ? 124 : g.low ? 220 : 288, card = to > from ? Math.min(wide, width - 20) : wide, edge = card / 2 + 14;
+    return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card, middle: Math.max(g.from + edge, Math.min(g.to - edge, left + width / 2)) };
   });
 }
 
 /** What is for every vacancy goes above the path, on the side where the client's zone is not. */
 export function looseSide(g: Geometry, definition: Definition): "left" | "right" {
   const zone = zones(g, definition.columns)[0];
-  return zone && zone.left + zone.width / 2 > g.width / 2 ? "left" : "right";
+  return zone && zone.left + zone.width / 2 > (g.from + g.to) / 2 ? "left" : "right";
 }
 
 /** With a panel open, what is being changed comes closer, and to the middle of what the panel leaves free. */

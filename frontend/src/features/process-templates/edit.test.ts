@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { definitionSchema, type Definition } from "./definition";
-import { canMove, dropInterview, fits, give, hanging, hasInterview, insertColumn, isSame, loose, moveColumn, problemsOf, removeColumn, renameColumn, setInterview, setPurpose, takeAway } from "./edit";
+import { setNoStep } from "./automations";
+import { definitionSchema, toWire, type Definition } from "./definition";
+import { canMove, columnOf, dropInterview, fits, give, hanging, hasInterview, insertColumn, isSame, loose, moveColumn, ownLeft, problemsOf, removeColumn, renameColumn, setInterview, setPurpose, setSpace, setSteps, takeAway, tidy } from "./edit";
 import { approval, direct, withColumnInterview } from "./testing";
 import { duration, walk } from "./walk";
 
@@ -12,13 +13,12 @@ describe("the columns of a template", () => {
     for (const one of [direct, approval]) expect(definitionSchema.parse(one)).toEqual(one);
   });
 
-  it("adds up to three, never first nor last, each with a name of its own", () => {
+  it("adds them never first nor last, each with a name of its own", () => {
     const first = insertColumn(direct, 0, "client_interview")!;
     expect([first.key, keys(first.definition)]).toEqual(["own_1", "new own_1 screening screening_ok in_process placement"]);
     const second = insertColumn(first.definition, 99, "client_interview")!;
     expect(names(second.definition)).toEqual(["Nuevos", "Entrevista", "Screening", "Screening OK", "En proceso", "Entrevista 2", "Placement"]);
     const third = insertColumn(second.definition, 3, "other")!;
-    expect(insertColumn(third.definition, 3, "other")).toBeNull();
     // A key that was freed is used again.
     expect(insertColumn(removeColumn(third.definition, "own_1").definition, 1, "other")?.key).toBe("own_1");
     expect(names(direct)).toEqual(["Nuevos", "Screening", "Screening OK", "En proceso", "Placement"]);
@@ -54,7 +54,7 @@ describe("what a column has", () => {
     expect(where("checklist")).toBe("screening screening_ok in_process");
     expect(where("psychometric")).toBe("new screening screening_ok in_process");
     expect(where("max_days")).toBe("new screening screening_ok in_process");
-    expect(where("substates")).toBe("in_process");
+    expect(where("substates")).toBe("new screening screening_ok in_process");
     expect(where("delivered")).toBe("screening screening_ok placement");
     expect(where("column")).toBe("");
   });
@@ -158,11 +158,42 @@ it("opens whichever of its files a page asks for first", async () => {
   for (const load of [() => import("./definition"), () => import("./model"), () => import("./walk"), () => import("./edit")]) { vi.resetModules(); await expect(load()).resolves.toBeTruthy(); }
 });
 
-describe("what the API will answer", () => {
-  it("reads up to twelve own columns, and the steps of a column as the list of before", () => {
-    const [first, screening, ok, working, last] = direct.columns, mine = Array.from({ length: 12 }, (_, i) => ({ ...screening, key: `own_${i + 1}`, name: `Propia ${i + 1}`, purpose: "other" }));
-    const read = definitionSchema.parse({ ...direct, columns: [first, screening, ok, { ...working, steps: ["Oferta", "Primer día"] }, ...mine, last], substates: [] });
-    expect(read.columns).toHaveLength(17); expect(read.substates).toEqual(["Oferta", "Primer día"]); expect(read.columns.some(column => "steps" in column)).toBe(false);
-    expect(definitionSchema.parse({ ...direct, substates: ["Oferta"] }).substates).toEqual(["Oferta"]);
+describe("steps", () => {
+  const approving = insertColumn(direct, 3, "client_approval")!, mine = approving.key, of = (definition: Definition, key = mine) => columnOf(definition, key)!;
+  it("go in any column but the last, and one from before is read as the steps of «En proceso»", () => {
+    expect(direct.columns.map(column => fits(direct, "substates", column))).toEqual([true, true, true, true, false]);
+    const [first, screening, ok, working, last] = direct.columns, own = Array.from({ length: 12 }, (_, i) => ({ ...screening, key: `own_${i + 1}`, name: `Propia ${i + 1}`, purpose: "other" }));
+    const read = definitionSchema.parse({ ...direct, columns: [first, { ...screening, steps: ["No contesta"], space: 120 }, ok, working, ...own, last], substates: ["Oferta"] });
+    expect(read.columns).toHaveLength(17); expect(read).not.toHaveProperty("substates"); expect(read.columns[3].steps).toEqual(["Oferta"]); expect(read.columns[1]).toMatchObject({ steps: ["No contesta"], space: 120 });
+    expect(toWire(read).substates).toEqual([]);
+  });
+  it("the client's no may leave them in one: it follows its new name, and goes away with it", () => {
+    const one = setNoStep(setSteps(approving.definition, mine, ["Lo piensa", "Después"]), mine, "Lo piensa");
+    expect(of(one).on_no).toEqual({ step: "Lo piensa" });
+    expect(of(setSteps(one, mine, ["Lo está pensando", "Después"])).on_no).toEqual({ step: "Lo está pensando" });
+    expect(of(setSteps(one, mine, ["Después", "Lo piensa"])).on_no).toEqual({ step: "Lo piensa" });
+    expect(of(setSteps(one, mine, ["Después"]))).not.toHaveProperty("on_no"); expect(of(setSteps(one, mine, []))).not.toHaveProperty("steps");
+    // Without any it is given one, and only the client's no has it.
+    expect(of(setNoStep(approving.definition, mine))).toMatchObject({ steps: ["Lo quiere más adelante"], on_no: { step: "Lo quiere más adelante" } });
+    expect(setNoStep(direct, "screening").columns).toEqual(direct.columns);
+  });
+  it("are saved clean, and the no with them", () => {
+    const written = setNoStep(setSteps(approving.definition, mine, ["  Lo   piensa ", ""]), mine, "  Lo   piensa ");
+    expect(of(tidy(written))).toMatchObject({ steps: ["Lo piensa"], on_no: { step: "Lo piensa" } });
+    expect(of(tidy(setPurpose(written, mine, "other")))).not.toHaveProperty("on_no");
+    expect(problemsOf("a", setSteps(direct, "screening", ["Uno", "UNO"]))).toMatchObject([{ column: "screening", piece: "substates", id: "UNO" }]);
+    // The same name in two columns is two steps.
+    expect(problemsOf("a", setSteps(setSteps(direct, "screening", ["Uno"]), "in_process", ["Uno"]))).toEqual([]);
+  });
+});
+
+describe("the room between two columns", () => {
+  it("goes in tens up to its limit, never before the first, and none is not written", () => {
+    const wide = setSpace(direct, "screening", 123); expect(columnOf(wide, "screening")!.space).toBe(120); expect(columnOf(setSpace(wide, "screening", 9999), "screening")!.space).toBe(400);
+    expect(setSpace(wide, "screening", 3)).toEqual(direct); expect(setSpace(direct, "new", 50)).toBe(direct);
+  });
+  it("up to twelve own columns", () => {
+    let all = direct; for (let i = 0; i < 12; i++) all = insertColumn(all, 2, "other")!.definition;
+    expect([all.columns.length, ownLeft(all), insertColumn(all, 2, "other")]).toEqual([17, 0, null]);
   });
 });

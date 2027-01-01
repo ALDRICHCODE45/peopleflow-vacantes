@@ -26,10 +26,11 @@ import { CandidateMenu } from "./candidate-menu";
 import { departureOffer, isActiveHire, leftPlacement, type LateActions } from "./departure";
 import { DepartureConfirm } from "./departure-confirm";
 import { discardGroupLabel, discardReasonLabel } from "./discard-text";
-import { isBackwardMove } from "./helpers";
+import { isBackwardMove, sinceOf } from "./helpers";
 import type { Board, Participation } from "./model";
 import { candidateHint, Hint, initials } from "./pipeline-presentation";
-import { isInProcess, substateName } from "./substates";
+import { StepChip } from "./step-chip";
+import { stepsFor } from "./substates";
 import { daysSince, stayText, turnOf, type Turn } from "./turn";
 
 const ICONS: Readonly<Record<Turn["kind"], LucideIcon>> = { answer: MessageSquare, move: ArrowRight, undelivered: MailWarning, declined: CircleX, late: Clock3, send: Send, stale: Clock3, schedule: CalendarPlus };
@@ -38,10 +39,10 @@ const ICONS: Readonly<Record<Turn["kind"], LucideIcon>> = { answer: MessageSquar
  * One candidate on the board (`design/board-card/02-te-toca-a-ti.html`). What needs the recruiter is big, says why and
  * has its one button; what waits for somebody else is a quiet line. Draggable board-card exception (§14.3).
  */
-export function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDetail, onDisposition, onSubstate, board, suppressClick, late, configHref }: {
+export function CandidateCard({ item, targets, disabled, pending, notice, onMove, onDetail, onDisposition, onSubstate, board, suppressClick, late }: {
   item: Participation; targets: Board["stages"]; disabled: boolean; pending: boolean; notice?: Notice; late?: LateActions;
   onMove: (id: string, target: string) => void; onDetail: (id: string, tab?: string) => void; onDisposition: (id: string, kind: "discard" | "recover") => void;
-  onSubstate?: (id: string, substateId: string | null) => void; board: Board; suppressClick: RefObject<boolean>; configHref?: string;
+  onSubstate?: (id: string, substateId: string | null) => void; board: Board; suppressClick: RefObject<boolean>;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: item.id, disabled: disabled || !!item.discard, attributes: { roleDescription: "Tarjeta de candidato" },
@@ -71,11 +72,11 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
   const menuDisabled = lateOnly ? !!late?.lateLocked || pending : disabled;
   const confirming = late?.confirming?.id === item.id ? late.confirming : null;
 
-  const name = item.candidate.full_name;
+  const name = item.candidate.full_name, steps = stepsFor(board, item);
   // Frozen at application (T13).
   const title = item.profile.professional_title || null;
   const titleId = title ? `candidate-title-${item.id}` : undefined;
-  const stay = stayText(daysSince(item.moved_at));
+  const stay = stayText(daysSince(sinceOf(item)));
   const quiet = submission && submission.status !== "withdrawn" && !item.discard && !item.seen_by_client;
   const face = <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="bg-secondary text-xs font-medium text-muted-foreground">{initials(name)}</AvatarFallback></Avatar>;
   const TurnIcon = turn && ICONS[turn.kind];
@@ -105,7 +106,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
             : <p className="truncate text-xs leading-4 text-muted-foreground"><span title="En esta etapa">{stay}</span>{title && <> · <span id={titleId} data-candidate-title="" title={title}>{title}</span></>}</p>}
         </div>
       </div>
-      <CardAction className="row-span-1 -my-1 -mr-1.5 flex items-center gap-1"><ChecklistSelection item={item} /><SendSelection item={item} board={board} /><span className="relative flex"><CandidateMenu item={item} board={board} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} disabled={menuDisabled} pending={pending} describedBy={statusId} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} onSubstate={isInProcess(board, item) ? onSubstate : undefined} substates={board.substates} configHref={configHref} finished={lateOnly} leave={leave} start={start} />
+      <CardAction className="row-span-1 -my-1 -mr-1.5 flex items-center gap-1"><ChecklistSelection item={item} /><SendSelection item={item} board={board} /><span className="relative flex"><CandidateMenu item={item} board={board} targets={targets} isBackward={stage => isBackwardMove(board, item, stage)} disabled={menuDisabled} pending={pending} describedBy={statusId} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} finished={lateOnly} leave={leave} start={start} />
         {confirming && <DepartureConfirm item={item} board={board} pending={confirming.pending} onConfirm={confirming.confirm} onCancel={confirming.cancel} />}</span></CardAction>
     </CardHeader>
     <CardContent className="flex flex-col gap-2 px-0 text-xs text-muted-foreground empty:hidden">
@@ -115,7 +116,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
       {!item.discard && <CardInterview item={item} />}
       <ChecklistFit item={item} bare={!turn} />
       <PsychometricCardStatus participationId={item.id} />
-      {isInProcess(board, item) && item.substate_id !== null && <Badge variant="secondary" className="max-w-full" title={substateName(board, item.substate_id)}><span className="truncate">{substateName(board, item.substate_id)}</span></Badge>}
+      {steps.length > 0 && <StepChip item={item} steps={steps} disabled={disabled} onChange={finished ? undefined : onSubstate} />}
       {item.discard && (unsustained ? <div className="flex min-w-0 flex-col items-start gap-1.5"><Badge variant="review" dot>No se sostuvo</Badge><p>se fue el <MovementDate value={credit?.leftAt ?? fallen?.leftAt ?? item.discard.discarded_at} compact /></p></div> : <div className="flex min-w-0 flex-col items-start gap-1.5"><Badge variant="danger" className="h-auto whitespace-normal">{discardReasonLabel(item.discard.reason)}</Badge><p>{discardGroupLabel(item.discard.reason)}</p></div>)}
     </CardContent>
     {turn && <CardFooter className="justify-between gap-2 px-0"><span title={turn.detail} className="line-clamp-3 min-w-0 text-xs text-pretty break-words text-muted-foreground">{turn.detail}</span>

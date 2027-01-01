@@ -31,7 +31,7 @@ export function boardFilterDimensions(board: Board, languages: LanguageCatalog["
     match: (item, selected) => selected.has(item.stage_id),
   }, ...(board.substates.length ? [{
     ...substateDimension(board),
-    presentation: { section: process, label: "Subestado", placeholder: "Todos los subestados", helper: "Solo aplica a candidatos en «En proceso».", singular: "subestado", plural: "subestados" },
+    presentation: { section: process, label: "Paso", placeholder: "Todos los pasos", helper: "Solo aplica a las columnas que tienen pasos.", singular: "paso", plural: "pasos" },
   }] : []), {
     key: "discard", label: "Motivo de descarte",
     presentation: { section: discarded, label: "Motivo de descarte", placeholder: "Todos los motivos", helper: "Agrupados por decisión de la empresa o del candidato.", singular: "motivo", plural: "motivos" },

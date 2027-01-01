@@ -19,6 +19,8 @@ import css from "../map/map.module.css";
 import { PathList } from "../map/path-list";
 import { TemplateMap } from "../map/template-map";
 import { useContainerSize } from "../map/use-container-size";
+import { useMapView } from "../map/use-map-view";
+import { MapEdges, MapTools, MapZoom } from "../map/zoom";
 import { TemplatePanel } from "../panels/template-panel";
 import type { Selection } from "../selection";
 import { together } from "@/lib/reads/together";
@@ -47,6 +49,7 @@ const HEIGHT = "h-[clamp(34.5rem,calc(100dvh-19rem),46rem)]";
 
 function Canvas({ definition, people, vacancyId }: { definition: Definition; people: readonly number[]; vacancyId: string }) {
   const map = useBigMap(), canvas = useRef<HTMLDivElement>(null), size = useContainerSize(canvas), narrow = size.width > 0 && size.width <= NARROW, [selection, setSelection] = useState<Selection | null>(null);
+  const view = useMapView({ canvas, size, definition, selection: narrow ? null : selection, inPage: !map.big });
   const shut = () => {
     const back = selection && `${selection.piece}:${selection.column}`;
     setSelection(null);
@@ -67,11 +70,12 @@ function Canvas({ definition, people, vacancyId }: { definition: Definition; peo
       {/* Always to what this vacancy has: it works with its own copy, whatever happens to the template it started with. */}
       <Button variant="outline" nativeButton={false} render={<Link href={`/empresa/vacantes/${vacancyId}/configuracion/proceso`} />} className="h-10 max-sm:h-11 max-sm:w-full"><PencilLine aria-hidden="true" data-icon="inline-start" />Editar en esta vacante</Button>
     </div>
-    <BigMap map={map} label="Así avanza esta vacante" className="contents" height={HEIGHT}>
+    <BigMap map={map} label="Así avanza esta vacante" tools={!narrow && <MapTools view={view} />} className="contents" height={HEIGHT}>
     <div ref={canvas} data-pf-vacancy-map="" className={cn(css.map, "relative", map.big ? "min-h-0 flex-1 overflow-clip" : cn("rounded-3xl ring-1 ring-border", !narrow && `${HEIGHT} overflow-clip`))}
-      onClick={event => { if (selection && !narrow && event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest("button, aside")) shut(); }}>
+      onClick={event => { if (selection && !narrow && !view.moved() && event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest("button, aside")) shut(); }}>
       {!narrow && size.width > 0 && <GrowButton map={map} panel={selection !== null} />}
-      {size.width > 0 && (narrow ? <PathList {...shared} /> : <TemplateMap {...shared} size={size} selection={selection} placing={null} drag={null} onGrab={nothing} />)}
+      {!narrow && size.width > 0 && <><MapEdges view={view} />{!map.big && <MapZoom view={view} below={map.canGrow} hidden={selection !== null || !view.long} />}</>}
+      {size.width > 0 && (narrow ? <PathList {...shared} /> : <TemplateMap {...shared} view={view} selection={selection} placing={null} drag={null} onGrab={nothing} />)}
       {!narrow && <aside aria-label="Lo que estás viendo" inert={!selection} data-open={selection !== null} className={cn(css.panel, css.raised, "absolute top-3 right-3 bottom-3 z-7 flex w-93 flex-col overflow-hidden rounded-[22px] bg-card", !selection && "invisible translate-x-[calc(100%+1.5rem)]")}>{panel}</aside>}
     </div>
     </BigMap>

@@ -147,7 +147,7 @@ it("compact reference anatomy hides options until opened and agrees singular cou
   expect(within(sheet).getByText("CANDIDATOS DESCARTADOS")).toBeVisible();
   expect(within(sheet).getByRole("button", { name: "Etapa del pipeline" })).toHaveTextContent("Todas las etapas");
   expect(within(sheet).getByRole("button", { name: "Motivo de descarte" })).toHaveTextContent("Todos los motivos");
-  expect(within(sheet).queryByRole("button", { name: "Subestado" })).not.toBeInTheDocument();
+  expect(within(sheet).queryByRole("button", { name: "Paso" })).not.toBeInTheDocument();
   expect(sheet.querySelectorAll('[data-slot="popover-trigger"]')).toHaveLength(9);
   expect(within(sheet).queryByRole("region", { name: "PREGUNTAS DE FILTRO" })).not.toBeInTheDocument();
   expect(within(sheet).getByRole("region", { name: "PERFIL DEL CANDIDATO" })).toBeVisible();
@@ -162,7 +162,7 @@ it("searchable multiselect applies live, keeps quiet zero counts, clears chips a
   const { trigger, sheet } = await openBoard(true);
   expect(sheet.querySelectorAll('[data-slot="popover-trigger"]')).toHaveLength(10);
   expect(within(sheet).getByText(/Las opciones de un mismo filtro se suman/)).toHaveTextContent("todas las condiciones");
-  fireEvent.click(within(sheet).getByRole("button", { name: "Subestado" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Paso" }));
   const search = screen.getByRole("textbox", { name: "Buscar opciones…" });
   fireEvent.change(search, { target: { value: "oferta" } });
   expect(screen.queryByRole("checkbox", { name: "Entrevista técnica 1" })).not.toBeInTheDocument();
@@ -179,11 +179,11 @@ it("searchable multiselect applies live, keeps quiet zero counts, clears chips a
   expect(within(sheet).getByRole("button", { name: "Ver 0 candidatos" })).toBeVisible();
   fireEvent.change(search, { target: { value: "" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Entrevista técnica 1" }));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Subestado" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Paso" }));
   fireEvent.click(within(sheet).getByRole("button", { name: "Ver 1 candidato" }));
   await waitFor(() => expect(trigger).toHaveFocus());
   expect(screen.getByText(/Vista filtrada · Mostrando 1 de 1 candidato/)).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Quitar filtro Subestado: Entrevista técnica" }));
+  fireEvent.click(screen.getByRole("button", { name: "Quitar filtro Paso: Entrevista técnica" }));
   expect(screen.getByText(/Vista filtrada · Mostrando 0 de 1 candidato/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
   expect(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" })).toBeVisible();

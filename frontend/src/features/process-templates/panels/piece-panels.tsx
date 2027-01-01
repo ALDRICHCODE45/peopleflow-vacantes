@@ -6,7 +6,7 @@ import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
 import { asks, drop } from "../automations";
 import { hasInterview, INTERVIEW_WITH, type ColumnInterview, type Definition, type InterviewWith } from "../definition";
-import { dropInterview, isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_SUBSTATES, setInterview, setMaxDays, takeAway } from "../edit";
+import { dropInterview, isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_STEPS, setInterview, setMaxDays, setSteps, stepCount, takeAway } from "../edit";
 import { PIECE_ICONS } from "../icons";
 import { USUAL_PORTAL } from "../model";
 import { clientSees, days, duration, many, MODE_NAMES, portalWords } from "../walk";
@@ -41,21 +41,28 @@ export function ChecklistBody({ definition, problems, readOnly, onChange }: Colu
   </Body>;
 }
 
-export function SubstatesBody({ definition, problems, readOnly, vacancy, onChange }: ColumnPanelProps) {
-  const { substates } = definition, set = (next: string[]) => onChange({ ...definition, substates: next });
-  if (readOnly) return <Body>{substates.length === 0 ? <Note>«En proceso» no tiene pasos.</Note> : <ol className="flex list-inside list-decimal flex-col gap-2 text-[15px]">{substates.map(step => <li key={step}>{step}</li>)}</ol>}</Body>;
-  const wrong = problems.find(problem => problem.piece === "substates");
+/** Where somebody is inside a column. The same list in the panel of the column and in its own. */
+export function Steps({ definition, column, problems, vacancy, onChange }: ColumnPanelProps) {
+  const steps = column.steps ?? [], set = (next: string[]) => onChange(setSteps(definition, column.key, next));
+  const wrong = problems.find(problem => problem.piece === "substates" && problem.column === column.key), rest = MAX_STEPS - stepCount(definition);
   const remove = (step: string, index: number) => {
     // Whoever is in it would be left without a step: it is emptied on the board first.
-    if (vacancy?.stepsInUse.includes(step)) return notifyActionResult({ key: "template-tip", type: "info", title: `Todavía hay alguien en «${step}»`, description: "Cámbialo de paso en el pipeline y luego lo quitas." });
-    set(substates.toSpliced(index, 1));
+    if (column.id && vacancy?.stepsInUse[column.id]?.includes(step)) return notifyActionResult({ key: "template-tip", type: "info", title: `Todavía hay alguien en «${step}»`, description: "Cámbialo de paso en el pipeline y luego lo quitas." });
+    set(steps.toSpliced(index, 1));
   };
-  return <Body>
+  return <div className="flex flex-col gap-3">
+    <p className="text-sm text-pretty text-muted-foreground">Para saber en qué va cada quien sin hacer otra columna. Al pasar a otra columna empiezan sin paso.</p>
     {/* A step has nothing but its name, so its place is what tells it apart while it is written. */}
-    <ListEditor items={substates} idOf={(_, index) => String(index)} nameOf={step => step} numbered limit={MAX_SUBSTATES} empty="Todavía no hay pasos. Escribe el primero, por ejemplo «Oferta»."
+    <ListEditor items={steps} idOf={(_, index) => String(index)} nameOf={step => step} line limit={steps.length + rest} empty="Todavía no hay pasos. Escribe el primero, por ejemplo «No contesta»."
       onChange={set} onRemove={remove} wrongOf={step => wrong?.id === step.trim() ? wrong.text : undefined} add={{ label: "Otro paso", max: MAX_NAME, make: name => name }}
       row={(step, index, change) => <Line label={`Paso ${index + 1}`} value={step} max={MAX_NAME} onChange={change} />} />
-  </Body>;
+  </div>;
+}
+
+export function SubstatesBody(props: ColumnPanelProps) {
+  const steps = props.column.steps ?? [];
+  if (props.readOnly) return <Body>{steps.length === 0 ? <Note>«{props.column.name}» no tiene pasos.</Note> : <ol className="flex list-inside list-decimal flex-col gap-2 text-[15px]">{steps.map(step => <li key={step}>{step}</li>)}</ol>}</Body>;
+  return <Body><Steps {...props} /></Body>;
 }
 
 export function PsychometricBody({ vacancy }: ColumnPanelProps) {

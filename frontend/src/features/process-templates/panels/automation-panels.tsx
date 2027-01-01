@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { Inbox, ShieldCheck, Undo2, Zap, type LucideIcon } from "lucide-react";
+import { Inbox, ListOrdered, ShieldCheck, Undo2, Zap, type LucideIcon } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { asks, backOf, backsOf, beforeHiring, drop, dropApproval, setApproval, MAX_NOTICE, MODES, RECIPIENTS, ruleOf, setBack, setNotice, setRule, WHENS, whensOf, type Rule } from "../automations";
+import { asks, backOf, backsOf, beforeHiring, drop, dropApproval, setApproval, MAX_NOTICE, MODES, noStepOf, RECIPIENTS, ruleOf, setBack, setNoStep, setNotice, setRule, WHENS, whensOf, type Rule } from "../automations";
 import type { Advance, Notice } from "../definition";
 import { MAX_DAYS } from "../edit";
 import { days } from "../walk";
@@ -22,16 +22,22 @@ function Choice<T extends string>({ label, name, items, value, onChange }: { lab
 
 const pairs = <T extends string, V>(of: Record<T, V>) => Object.entries(of) as [T, V][];
 
-/** The other answer, of the client or of whoever is in charge. Nobody is discarded by it: they stay and it asks, or they go back to a column. */
+type No = "ask" | "step" | "back";
+/** The other answer, of the client or of whoever is in charge. Nobody is discarded by it: they stay and it asks, they stay in a step, or they go back to a column. */
 export function SaysNo({ definition, column, readOnly, onChange }: ColumnPanelProps) {
-  const backs = backsOf(definition, column), back = backOf(definition, column), chosen = useRef(false);
-  /** The columns appear below the answer: on a phone that is out of sight. Opening the panel moves nothing. */
+  const backs = backsOf(definition, column), back = backOf(definition, column), stays = noStepOf(column), chosen = useRef(false), now: No = back ? "back" : stays === null ? "ask" : "step", moment = asks(column) ? "segundos" : "minutos";
+  /** What can be chosen appears below the answer: on a phone that is out of sight. Opening the panel moves nothing. */
   const show = (group: HTMLDivElement | null) => { if (group && chosen.current) { chosen.current = false; group.scrollIntoView({ block: "nearest" }); } };
   if (backs.length === 0) return null;
-  if (readOnly) return <Fact label="Si dice que no">{back ? `Regresa a «${back.name}»` : "Se queda, y se decide en la bandeja"}</Fact>;
+  if (readOnly) return <Fact label="Si dice que no">{back ? `Regresa a «${back.name}»` : stays !== null ? `Se queda en «${stays}», y se decide en la bandeja` : "Se queda, y se decide en la bandeja"}</Fact>;
+  const choose = (next: No) => { chosen.current = next !== "ask"; onChange(next === "back" ? setBack(definition, column.key) : next === "step" ? setNoStep(definition, column.key) : drop(definition, "on_no", column.key)); };
   return <div className="flex flex-col gap-3">
-    <Choice<"ask" | "back"> label="Si dice que no" name="no" value={back ? "back" : "ask"} onChange={next => { chosen.current = next === "back"; onChange(next === "back" ? setBack(definition, column.key) : drop(definition, "on_no", column.key)); }}
-      items={[{ id: "ask", title: "Se queda y te pregunta", detail: "Aparece en tu bandeja con su motivo", icon: Inbox }, { id: "back", title: "Regresa a otra columna", detail: `En diez ${asks(column) ? "segundos" : "minutos"}. Se puede deshacer`, icon: Undo2 }]} />
+    <Choice<No> label="Si dice que no" name="no" value={now} onChange={choose} items={[
+      { id: "ask", title: "Se queda y te pregunta", detail: "Aparece en tu bandeja con su motivo", icon: Inbox },
+      ...(asks(column) ? [] : [{ id: "step" as const, title: "Se queda en un paso", detail: "También te pregunta, y en tu tablero se ve en qué quedó", icon: ListOrdered }]),
+      { id: "back", title: "Regresa a otra columna", detail: `En diez ${moment}. Se puede deshacer`, icon: Undo2 }]} />
+    {now === "step" && <div ref={show} role="group" aria-label="En cuál paso se queda" className="flex scroll-mb-20 flex-wrap gap-2">{(column.steps ?? []).map((step, index) => <Chip key={index} on={stays === step} onClick={() => onChange(setNoStep(definition, column.key, step))}>{step || "Sin nombre"}</Chip>)}</div>}
+    {now === "step" && <Note>Los pasos se escriben en «{column.name}». No se descarta a nadie.</Note>}
     {back && <div ref={show} role="group" aria-label="A cuál regresa" className="flex scroll-mb-20 flex-wrap gap-2">{backs.map(({ key, name }) => <Chip key={key} on={back.key === key} onClick={() => onChange(setBack(definition, column.key, key))}>{name || "Sin nombre"}</Chip>)}</div>}
     {back && <Note>{asks(column) ? "Con su motivo en el historial. No se descarta a nadie." : "Lleva la marca «Ya lo vio el cliente», con lo que contestó. No se descarta a nadie."}</Note>}
   </div>;

@@ -4,7 +4,7 @@ import { hasInterview, OWN_KEYS, type Column, type ColumnInterview, type ColumnK
 
 /** The rules for changing a template on the screen. Every function answers another definition; the API repeats them all. */
 export { MAX_NAME, problemsOf, tidy, type Problem } from "./problems";
-export const MAX_DAYS = 60, MAX_CANDIDATES = 999, MAX_SUBSTATES = 50, MAX_CRITERIA = 50, MAX_QUESTIONS = 100;
+export const MAX_DAYS = 60, MAX_CANDIDATES = 999, MAX_STEPS = 50, MAX_SPACE = 400, MAX_CRITERIA = 50, MAX_QUESTIONS = 100;
 export const MAX_CLIENT_MESSAGE = 2000, MAX_INTERVIEW_MESSAGE = 1000, MAX_TEMPLATE_NAME = 60;
 const DEFAULT_MAX_DAYS = 3;
 
@@ -37,7 +37,7 @@ function freeName(definition: Definition, name: string, except?: ColumnKey): str
   }
 }
 
-/** A new column in that place: never first, never last. Null when the three are used. */
+/** A new column in that place: never first, never last. Null when there are as many as there may be. */
 export function insertColumn(definition: Definition, index: number, purpose: Purpose): { definition: Definition; key: ColumnKey } | null {
   const key = OWN_KEYS.find(own => !columnOf(definition, own));
   if (!key) return null;
@@ -96,7 +96,7 @@ export function fits(definition: Definition, tool: Tool, column: Column): boolea
     case "checklist": return !isEdge(column.key) && !column.checklist;
     case "psychometric": return column.key !== "placement" && !column.psychometric;
     case "max_days": return column.key !== "placement" && column.max_days === null;
-    case "substates": return column.key === "in_process";
+    case "substates": return column.key !== "placement";
     case "delivered": return column.key !== "new" && definition.delivered_in !== column.key;
     case "notice": return column.key !== "new" && !column.notice;
     case "advance": return whensOf(definition, column).length > 0;
@@ -140,8 +140,32 @@ export function hanging(definition: Definition, column: Column): { above: Piece[
   const only = (pieces: (Piece | false)[]) => pieces.filter((piece): piece is Piece => piece !== false);
   return {
     above: only([column.key === "new" && definition.questions.length > 0 && "questions", column.psychometric && "psychometric", asks(column) && "approval", hasInterview(column, definition) !== null && "interview", column.notice !== undefined && column.key !== "new" && "notice"]),
-    below: only([column.checklist && "checklist", column.max_days !== null && "max_days", column.key === "in_process" && definition.substates.length > 0 && "substates", definition.delivered_in === column.key && "delivered"]),
+    below: only([column.checklist && "checklist", column.max_days !== null && "max_days", !!column.steps?.length && "substates", definition.delivered_in === column.key && "delivered"]),
   };
+}
+
+export const stepsOf = (column: Column): readonly string[] => column.steps ?? [];
+export const stepCount = (definition: Definition) => definition.columns.reduce((sum, column) => sum + stepsOf(column).length, 0);
+/** One that is written again in its place is the same one: the client's no goes on leaving people there. */
+export function setSteps(definition: Definition, key: ColumnKey, steps: string[]): Definition {
+  const column = columnOf(definition, key);
+  if (!column) return definition;
+  const next: Column = { ...column, steps }, kept = column.on_no?.step;
+  if (!steps.length) delete next.steps;
+  if (kept !== undefined && !steps.includes(kept)) {
+    const now = steps.length === column.steps?.length ? steps[column.steps.indexOf(kept)] : undefined;
+    if (now === undefined) delete next.on_no; else next.on_no = { step: now };
+  }
+  return { ...definition, columns: definition.columns.with(indexOf(definition, key), next) };
+}
+
+/** More room on the map before a column, in tens. None, without it: a template with the usual distances is the one it always was. */
+export function setSpace(definition: Definition, key: ColumnKey, space: number): Definition {
+  const column = columnOf(definition, key), room = Math.round(Math.min(MAX_SPACE, Math.max(0, space)) / 10) * 10;
+  if (!column || key === "new" || (column.space ?? 0) === room) return definition;
+  const next: Column = { ...column, space: room };
+  if (!room) delete next.space;
+  return { ...definition, columns: definition.columns.with(indexOf(definition, key), next) };
 }
 
 /** What a send and an interview start with matters in every vacancy, also when no column is about them. */

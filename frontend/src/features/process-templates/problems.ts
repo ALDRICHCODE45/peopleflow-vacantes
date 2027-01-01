@@ -2,7 +2,7 @@ import { normalizeStageName, STAGE_KIND_LABELS, stageNameError, stageNameKey } f
 import { rightAnswers, screeningQuestionsV2Schema, withRightAnswers, type ScreeningQuestionV2 } from "@/features/jobs/drafts/screening-v2/model";
 import { criteriaSchema, criterionSchema, type Criterion } from "@/features/vacancy-checklist/model";
 import { tidyRules } from "./automations";
-import { OWN_KEYS, type ColumnKey, type Definition } from "./definition";
+import { OWN_KEYS, type Column, type ColumnKey, type Definition } from "./definition";
 
 export const MAX_NAME = 40;
 
@@ -27,11 +27,16 @@ export function tidy(definition: Definition): Definition {
   const text = (message: string | null) => message?.trim() || null;
   return {
     ...definition, questions,
-    columns: tidyRules(definition).columns.map(column => ({ ...column, name: normalizeStageName(column.name) })),
-    substates: definition.substates.map(normalizeStageName).filter(Boolean),
+    columns: tidyRules(definition).columns.map(tidySteps).map(column => ({ ...column, name: normalizeStageName(column.name) })),
     checklist: definition.checklist.flatMap(criterion => criterion.kind === "manual" && !criterion.label.trim() ? [] : [{ ...criterion, label: criterion.label.trim() }]),
     client: { ...definition.client, message: text(definition.client.message) }, interview: { ...definition.interview, message: text(definition.interview.message) },
   };
+}
+
+/** Steps as the API writes them, without those left empty. */
+function tidySteps(column: Column): Column {
+  const { steps, on_no, ...rest } = column, written = (steps ?? []).map(normalizeStageName).filter(Boolean), step = on_no?.step === undefined ? undefined : normalizeStageName(on_no.step);
+  return { ...rest, ...(written.length ? { steps: written } : {}), ...(step === undefined ? on_no ? { on_no } : {} : written.includes(step) ? { on_no: { step } } : {}) };
 }
 
 export function problemsOf(name: string, written: Definition): Problem[] {
@@ -80,12 +85,14 @@ function checklistProblems({ checklist, questions, columns }: Definition): Probl
   });
 }
 
-function stepProblems({ substates }: Definition): Problem[] {
-  const seen = new Set<string>();
-  return substates.flatMap((step): Problem[] => {
-    const key = nameKey(step), wrong = stageNameError(step, { maxCustomStages: OWN_KEYS.length, nameMaxLength: MAX_NAME });
-    const text = wrong ? "Ese nombre no se puede usar." : seen.has(key) ? `«${step}» está dos veces.` : null;
-    seen.add(key);
-    return text ? [{ column: "in_process", piece: "substates", id: step, text }] : [];
+function stepProblems({ columns }: Definition): Problem[] {
+  return columns.flatMap(({ key: column, steps = [] }) => {
+    const seen = new Set<string>();
+    return steps.flatMap((step): Problem[] => {
+      const name = nameKey(step), wrong = stageNameError(step, { maxCustomStages: OWN_KEYS.length, nameMaxLength: MAX_NAME });
+      const text = wrong ? "Ese nombre no se puede usar." : seen.has(name) ? `«${step}» está dos veces.` : null;
+      seen.add(name);
+      return text ? [{ column, piece: "substates", id: step, text }] : [];
+    });
   });
 }

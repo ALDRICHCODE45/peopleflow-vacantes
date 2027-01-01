@@ -104,9 +104,10 @@ export function BoardFilters<Item>({ items, dimensions, selection, onChange, res
   const sections = [...new Set(dimensions.map(dimension => dimension.presentation?.section.key))];
   return <Sheet open={open} onOpenChange={setOpen}>
     {/* S9: the board's one flat toolbar. Filters (and the order/compare controls) lead; the board actions end the same row, outside the filters group. */}
-    <div className="group/bar flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <div role="group" aria-label="Filtros del pipeline" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        {search && <InputGroup className="h-10 w-full sm:w-48 2xl:w-64">
+    {/* Where it does not fit in one row, everything flows in the same rows instead of each group in its own. */}
+    <div className="group/bar flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 @max-[67rem]:gap-x-2">
+      <div role="group" aria-label="Filtros del pipeline" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 @max-[67rem]:contents">
+        {search && <InputGroup className="h-10 w-full sm:w-48 2xl:w-64 sm:@max-[67rem]:min-w-44 sm:@max-[67rem]:flex-1">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" aria-label="Buscar candidato" placeholder="Buscar por nombre…" autoComplete="off" value={search.value} onChange={event => search.onChange(event.target.value)} />
           {search.value && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" aria-label="Borrar búsqueda" onClick={() => search.onChange("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
@@ -119,12 +120,13 @@ export function BoardFilters<Item>({ items, dimensions, selection, onChange, res
           <BoardFilterChips dimensions={dimensions} selection={selection} onChange={onChange} onEdit={() => setOpen(true)} />
           <Button type="button" variant="ghost" className="min-h-10 shrink-0" onClick={() => onChange(clearFilters(selection))}><RotateCcw aria-hidden="true" data-icon="inline-start" />Limpiar</Button>
         </>}
-        {toolbar && <div data-pf-board-toolbar="" className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden">{toolbar}</div>}
+        {/* On a phone its pieces go in the same rows as the filters, and share the width. */}
+        {toolbar && <div data-pf-board-toolbar="" className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden @max-[67rem]:contents max-sm:[&>*]:flex-1">{toolbar}</div>}
       </div>
       {actions && <>
         {/* The divider sits between two non-empty groups: it shows only while the toolbar (Orden/Comparar/Reintentar) has content. */}
-        <Separator orientation="vertical" data-pf-board-divider="" className="hidden h-6 self-center sm:group-has-[[data-pf-board-toolbar]:not(:empty)]/bar:block" />
-        <div data-pf-board-actions="" className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>
+        <Separator orientation="vertical" data-pf-board-divider="" className="hidden h-6 self-center sm:group-has-[[data-pf-board-toolbar]:not(:empty)]/bar:block @max-[67rem]:hidden!" />
+        <div data-pf-board-actions="" className="ml-auto flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>
       </>}
     </div>
     {(count > 0 || searching) && <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">

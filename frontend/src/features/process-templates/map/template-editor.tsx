@@ -13,7 +13,7 @@ import { DraftLeaveGuard } from "@/features/jobs/drafts/ui/draft-leave-guard";
 import { cn } from "@/lib/utils";
 import { beforeHiring, ruleOf, sleeps } from "../automations";
 import type { ColumnKey, Definition, Template } from "../definition";
-import { columnOf, fits, give, goesBetween, insertColumn, isSame, MAX_TEMPLATE_NAME, ownLeft, problemsOf, removeColumn, restoreColumn, tidy, type Tool } from "../edit";
+import { columnOf, fits, give, goesBetween, insertColumn, isSame, MAX_TEMPLATE_NAME, ownLeft, problemsOf, removeColumn, restoreColumn, setSpace, tidy, type Tool } from "../edit";
 import type { InVacancy, PanelProps, Selection } from "../selection";
 import { walk, type Step } from "../walk";
 import { BigMap, GrowButton, useBigMap } from "./big-map";
@@ -24,6 +24,8 @@ import { TemplateMap } from "./template-map";
 import { ToolDock, TOOL_ICONS, WalkDock } from "./tool-dock";
 import { useContainerSize } from "./use-container-size";
 import { useMapDrag } from "./use-map-drag";
+import { useMapView } from "./use-map-view";
+import { MapEdges, MapTools, MapZoom } from "./zoom";
 import { FULL, refused, TOOLS, usersOf } from "./words";
 
 const LEAVE = { title: "¿Salir sin guardar?", description: "Lo que cambiaste en esta plantilla se pierde.", cancelLabel: "Seguir editando", confirmLabel: "Salir sin guardar" };
@@ -68,7 +70,8 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
   };
   /** Between two columns goes another one, or the rule that takes people from the first to the second. */
   const fill = (index: number, tool: Tool) => { if (goesBetween(tool)) return add(index, tool); setPlacing(null); put(tool, definition.columns[index - 1].key); };
-  const { drag, grab, skipped } = useMapDrag({ canvas, definition, onMove: change, onDrop: (tool, place) => "gap" in place ? fill(place.gap, tool) : put(tool, place.column) });
+  const view = useMapView({ canvas, size, definition, selection: narrow ? null : selection, inPage: !!vacancy && !map.big });
+  const { drag, grab, pull, skipped } = useMapDrag({ canvas, view, definition, onMove: change, onDrop: (tool, place) => "gap" in place ? fill(place.gap, tool) : put(tool, place.column) });
   const touch = (next: Selection) => placing && !goesBetween(placing) ? put(placing, next.column) : open(next);
 
   const remove = (key: ColumnKey) => {
@@ -148,9 +151,10 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
   const drawn = <div ref={canvas} inert={saving} className={cn("relative flex flex-col", map.big ? "min-h-0 flex-1 overflow-hidden" : vacancy ? cn("rounded-3xl ring-1 ring-border", !narrow && `${HEIGHT} overflow-hidden`) : cn("min-h-0 flex-1", narrow ? "md:overflow-y-auto" : "min-h-[34rem] overflow-hidden"))}
       onClick={event => {
         // React also brings here what is pressed in a menu that the panel opens, and that is drawn outside of the map.
-        if (event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest("button, aside, section, input")) { if (placing) setPlacing(null); else if (selection && !narrow) shut(); } }}>
+        if (event.target instanceof Element && event.currentTarget.contains(event.target) && !view.moved() && !event.target.closest("button, aside, section, input")) { if (placing) setPlacing(null); else if (selection && !narrow) shut(); } }}>
       {vacancy && !narrow && size.width > 0 && <GrowButton map={map} panel={selection !== null} />}
-      {size.width > 0 && (narrow ? <div className="flex-1"><PathList {...shared} /></div> : <TemplateMap {...shared} size={size} selection={selection} placing={placing} drag={drag} onGrab={(event, column) => grab(event, { column })} />)}
+      {!narrow && size.width > 0 && <><MapEdges view={view} />{!map.big && <MapZoom view={view} below={!!vacancy && map.canGrow} hidden={selection !== null || !!vacancy && !view.long} />}</>}
+      {size.width > 0 && (narrow ? <div className="flex-1"><PathList {...shared} /></div> : <TemplateMap {...shared} view={view} selection={selection} placing={placing} drag={drag} onGrab={(event, column) => grab(event, { column })} onSpread={(column, by) => typeof by === "number" ? change(setSpace(definition, column, by)) : pull(by, column)} />)}
       {size.width > 0 && (tour ? <WalkDock narrow={narrow} {...tour} onStep={index => setTour({ ...tour, index, playing: false })} onEnd={end} onPlay={() => setTour(tour.playing ? { ...tour, playing: false } : { ...tour, playing: !calm(), index: tour.index === tour.steps.length - 1 ? 0 : calm() ? tour.index + 1 : tour.index })} />
         : (narrow ? !vacancy : !selection) && <ToolDock narrow={narrow} readOnly={readOnly} full={ownLeft(definition) === 0} placing={placing} onGrab={(event, tool) => grab(event, { tool })} onCancel={() => setPlacing(null)} onWalk={start} save={saveButton("h-12.5 flex-1 rounded-2xl text-[15px]")}
           onChoose={tool => { if (goesBetween(tool) && ownLeft(definition) === 0) return tip(FULL); setSelection(null); setPlacing(tool); }} />)}
@@ -176,7 +180,7 @@ export function TemplateEditor({ template, readOnly, renderPanel, onSave, backHr
     </header>}
     {vacancy && narrow && !tour && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" data-walk className="h-11 rounded-xl" onClick={start}><Play aria-hidden="true" className="fill-current" />Ver el recorrido</Button>
       {map.canGrow && !map.big && <Button type="button" variant="outline" data-big-map="" className="h-11 rounded-xl" onClick={map.grow}><Maximize2 aria-hidden="true" data-icon="inline-start" />Ver el mapa en grande</Button>}</div>}
-    {vacancy ? <BigMap map={map} label="Proceso" detail="Lo que cambies aquí es solo de esta vacante." actions={bar} className="contents" height={HEIGHT}>{drawn}</BigMap> : drawn}
+    {vacancy ? <BigMap map={map} label="Proceso" detail="Lo que cambies aquí es solo de esta vacante." tools={!narrow && <MapTools view={view} />} actions={bar} className="contents" height={HEIGHT}>{drawn}</BigMap> : drawn}
     {narrow && <Sheet open={selection !== null} onOpenChange={next => { if (!next) shut(); }}><SheetContent side="bottom" showCloseButton={false} className="flex max-h-[86dvh] flex-col gap-0 p-0">
       <SheetTitle className="sr-only">Lo que estás cambiando</SheetTitle><SheetDescription className="sr-only">{vacancy ? "Lo que cambias aquí es solo de esta vacante." : "Lo que cambias aquí se guarda con la plantilla."}</SheetDescription>{panel}</SheetContent></Sheet>}
     {Carried && drag && "tool" in drag && createPortal(<div aria-hidden="true" className="pointer-events-none fixed top-0 left-0 z-60 grid h-18.5 w-21 content-center justify-items-center gap-1 rounded-[20px] bg-card text-xs font-semibold shadow-xl ring-2 ring-primary" style={{ transform: `translate(${drag.x}px, ${drag.y}px) translate(-50%, -60%) rotate(-3deg)` }}><Carried className="size-5.5 text-primary-text" />{TOOLS.find(one => one.tool === drag.tool)?.text}</div>, document.body)}

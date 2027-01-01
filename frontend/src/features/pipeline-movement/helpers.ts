@@ -1,4 +1,6 @@
 import type { Board, Participation, Move } from "./model";
+/** Since when they are in their column. */
+export const sinceOf = (item: Pick<Participation, "moved_at" | "stage_since">) => item.stage_since ?? item.moved_at;
 /** Order comes from the board, never from a hardcoded stage-kind sequence. */
 export function allowedMoveTargets(board: Board, item: Participation): Board["stages"] {
   if (item.discard || item.stage_id === board.exit.id) return [];
@@ -24,14 +26,18 @@ export function applyParticipationToBoard(board: Board, move: Move): Board {
   if (!previous) return board;
   const item: Participation = { ...updated, profile: previous.profile, screening_answers: previous.screening_answers, expected_salary: previous.expected_salary };
   // What is asked to the team belongs to a stay: it goes on while they do not move.
-  if (previous.approval && previous.stage_id === item.stage_id && previous.moved_at === item.moved_at) item.approval = previous.approval;
+  // So does everything else that belongs to it: a change of step is not a new stay, and the answer to a write does not say it.
+  if (previous.stage_id === item.stage_id && !previous.discard && !item.discard) {
+    const { approval, interview_due, stalled, business_days_in_stage } = previous;
+    Object.assign(item, Object.fromEntries(Object.entries({ approval, interview_due, stalled, business_days_in_stage, stage_since: sinceOf(previous) === item.moved_at ? undefined : sinceOf(previous) }).filter(([, value]) => value !== undefined)));
+  }
   if (previous.team_declined && previous.stage_id === item.stage_id && previous.moved_at === item.moved_at) item.team_declined = previous.team_declined;
   const unreadable = [...new Set([...(previous.unreadable ?? []).filter(field => field !== "corrected_fields"), ...(updated.unreadable ?? [])])];
   if (unreadable.length) item.unreadable = unreadable; else delete item.unreadable;
   const order = new Map([...board.stages, board.exit].map((stage, index) => [stage.id, index]));
   const participations = [...board.participations.filter(previous => previous.id !== item.id), item].sort((a, b) =>
     (order.get(a.stage_id) ?? Infinity) - (order.get(b.stage_id) ?? Infinity)
-    || Date.parse(b.moved_at) - Date.parse(a.moved_at) || a.id.localeCompare(b.id));
+    || Date.parse(sinceOf(b)) - Date.parse(sinceOf(a)) || a.id.localeCompare(b.id));
   // Fulfillment is immutable. An older overlapping response cannot undo it.
   // Derived keys (can_start_replacement…) change without bumping the version, so an equal version is current.
   const lifecycle = returned && BigInt(returned.version) >= BigInt(board.lifecycle.version) ? returned : board.lifecycle;

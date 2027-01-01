@@ -2,6 +2,7 @@ import { givenName } from "@/features/client-portal/model";
 import { whyNot } from "@/features/approvals/model";
 import { recipientsText } from "@/features/client-submissions/compose";
 import { REASON_TEXT, type Submission } from "@/features/client-submissions/model";
+import { sinceOf } from "./helpers";
 import type { Board, Participation } from "./model";
 
 export type Turn = {
@@ -35,7 +36,7 @@ export function turnOf(item: Participation, board: Board, submission: Submission
     }
   }
   // In the column of the client, and the client does not know it yet; what they answered before they came back does not count.
-  if (board.client_stage_ids?.includes(item.stage_id) && submission?.outcome?.reason !== "undone" && !(submission && submission.status !== "withdrawn" && Date.parse(submission.decided_at ?? submission.effective_at ?? "") >= Date.parse(item.moved_at)))
+  if (board.client_stage_ids?.includes(item.stage_id) && submission?.outcome?.reason !== "undone" && !(submission && submission.status !== "withdrawn" && Date.parse(submission.decided_at ?? submission.effective_at ?? "") >= Date.parse(sinceOf(item))))
     return { kind: "send", text: "Falta enviarlo al cliente", detail: "Todavía no lo ve", action: "Enviar" };
   // The interview of the column goes before the approval: it is what whoever is in charge will want to know. A question, or an answer already given, goes first.
   if (item.interview_due && !(item.approval && (item.approval.question || item.approval.status !== "waiting" && item.approval.settled)))

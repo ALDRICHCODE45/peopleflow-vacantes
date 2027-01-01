@@ -25,7 +25,7 @@ export function needsReconciliation(failure: Failure): boolean {
 export function reconciliationCopy(reason: FailureReason, refreshed: boolean): string {
   if (!refreshed) return "No pudimos actualizar el tablero. No repetimos el movimiento; vuelve a cargar antes de mover candidatos.";
   if (reason === "recovery_stage_required") return "La columna anterior ya no existe. Elige una columna de regreso y confirma otra vez. No repetimos la recuperación.";
-  if (reason === "substate_requires_in_process") return "La etapa cambió en otro lugar. Actualizamos el tablero; revisa el subestado antes de continuar.";
+  if (reason === "substate_requires_in_process") return "La etapa cambió en otro lugar. Actualizamos el tablero; revisa el paso antes de continuar.";
   return reason === "version_conflict"
     ? "Otro usuario movió a este candidato. Actualizamos el tablero."
     : "Actualizamos el tablero para comprobar el resultado. No repetimos el movimiento; revisa la etapa actual.";
