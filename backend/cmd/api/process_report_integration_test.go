@@ -27,6 +27,10 @@ type reportAnswer struct {
 	Columns []reportedColumn
 }
 
+type leavingReason struct {
+	Code string `json:"key"`
+}
+
 type reportedColumn struct {
 	Key, Name, Kind              string
 	Arrived, Left, Here, Stalled int
@@ -34,7 +38,7 @@ type reportedColumn struct {
 	MovedBack                    int      `json:"moved_back"`
 	HereNow                      int      `json:"here_now"`
 	Median                       *float64 `json:"median_business_days"`
-	Reasons                      []struct{ Code string }
+	Reasons                      []leavingReason
 	Steps                        []struct {
 		Name   string
 		People int
@@ -192,7 +196,7 @@ func (c *processCase) peopleOf(t *testing.T, template, column string) {
 			}
 			Outcome string
 			To      *string
-			Reason  *struct{ Code string }
+			Reason  *leavingReason
 		}
 	}
 	if err := json.Unmarshal(r.body, &list); err != nil || r.status != 200 {

@@ -37,7 +37,7 @@ Filters of §3.0 (`from`, `to`, `requester_kind`, `requester_id`, `recruiter_id`
     "here_now": 12, "stalled": 6,
     "median_business_days": 6, "over_limit": 42,
     "days": [{"days": 0, "people": 1}, {"days": 1, "people": 3}],
-    "reasons": [{"group": "recruiter", "code": "not_a_fit", "people": 11}],
+    "reasons": [{"group": "recruiter", "key": "not_a_fit", "people": 11}],
     "steps": [{"name": "Por agendar", "people": 74, "median_business_days": 4}],
     "processes": []
   }]

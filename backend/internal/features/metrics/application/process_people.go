@@ -45,7 +45,7 @@ type ProcessPersonRow struct {
 
 type PersonReason struct {
 	Group string `json:"group"`
-	Code  string `json:"code"`
+	Code  string `json:"key"`
 }
 
 // PeopleFacet counts each filter; they are the figures of the column.

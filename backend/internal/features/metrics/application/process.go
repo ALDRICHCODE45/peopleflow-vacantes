@@ -306,7 +306,7 @@ type DayBucket struct {
 
 type ReasonFigure struct {
 	Group  string `json:"group"`
-	Code   string `json:"code"`
+	Code   string `json:"key"`
 	People int    `json:"people"`
 }
 
