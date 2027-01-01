@@ -170,10 +170,13 @@ export type StageKind = (typeof STAGE_KINDS)[number];
  * v2 §4.4 Pipeline por etapa (N3): a picture of now (`as_of`), not of the period, so `as_of` is required. Medians are
  * business days in the current stage; `stalled` never counts in placement.
  */
+export const columnFigureSchema = z.object({ name: z.string(), kind: stageKindSchema, candidates: count, median_business_days_in_stage: median, stalled: count }).strict();
 export const pipelineSchema = z.object({
   ...envelope, as_of: timestamp,
   stalled_threshold_business_days: count,
   stages: z.array(z.object({ kind: stageKindSchema, candidates: count, median_business_days_in_stage: median, stalled: count }).strict()),
+  // process-report-v1 §5: the same people by the name the company gave each column; absent on an old API.
+  columns: z.array(columnFigureSchema).optional(),
   top_vacancies: z.array(z.object({
     vacancy: z.object({ draft_id: text, title: z.string().nullable(), ...replacementRefKeys }).strict(), requester: requesterSchema, responsible: personSchema.nullable(), in_process: count,
   }).strict()).max(5),
