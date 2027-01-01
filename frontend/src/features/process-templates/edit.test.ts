@@ -157,3 +157,12 @@ describe("the walk", () => {
 it("opens whichever of its files a page asks for first", async () => {
   for (const load of [() => import("./definition"), () => import("./model"), () => import("./walk"), () => import("./edit")]) { vi.resetModules(); await expect(load()).resolves.toBeTruthy(); }
 });
+
+describe("what the API will answer", () => {
+  it("reads up to twelve own columns, and the steps of a column as the list of before", () => {
+    const [first, screening, ok, working, last] = direct.columns, mine = Array.from({ length: 12 }, (_, i) => ({ ...screening, key: `own_${i + 1}`, name: `Propia ${i + 1}`, purpose: "other" }));
+    const read = definitionSchema.parse({ ...direct, columns: [first, screening, ok, { ...working, steps: ["Oferta", "Primer día"] }, ...mine, last], substates: [] });
+    expect(read.columns).toHaveLength(17); expect(read.substates).toEqual(["Oferta", "Primer día"]); expect(read.columns.some(column => "steps" in column)).toBe(false);
+    expect(definitionSchema.parse({ ...direct, substates: ["Oferta"] }).substates).toEqual(["Oferta"]);
+  });
+});

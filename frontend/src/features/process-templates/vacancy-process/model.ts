@@ -4,7 +4,9 @@ import { isSame, tidy } from "../edit";
 
 /** Shapes of `docs/contracts/vacancy-process-v1.md`: the whole process of a vacancy, read and saved at once. */
 const id = z.string().uuid();
-export const processSchema = z.object({ version: z.string(), can_edit: z.boolean(), read_only_reason: z.string().nullable(), definition: definitionSchema, ids: z.record(id), step_ids: z.record(id), people: z.record(z.number().int()), steps_in_use: z.array(z.string()) });
+/** What goes by column, read as before: that of «En proceso» (column-questions-v1 §4.2). */
+const ofInProcess = <T>(none: T) => (columns: Record<string, T>): T => columns.in_process ?? none;
+export const processSchema = z.object({ version: z.string(), can_edit: z.boolean(), read_only_reason: z.string().nullable(), definition: definitionSchema, ids: z.record(id), step_ids: z.union([z.record(id), z.record(z.record(id)).transform(ofInProcess<Record<string, string>>({}))]), people: z.record(z.number().int()), steps_in_use: z.union([z.array(z.string()), z.record(z.array(z.string())).transform(ofInProcess<string[]>([]))]) });
 export type VacancyProcess = z.infer<typeof processSchema>;
 
 const people = z.array(z.object({ participation_id: id, full_name: z.string() })), place = z.object({ id, name: z.string() });

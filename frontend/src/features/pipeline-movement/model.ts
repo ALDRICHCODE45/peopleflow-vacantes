@@ -87,7 +87,7 @@ export const boardSchema = z.object({
   retired_stages: z.array(z.object({ id: uuidSchema, kind: stageKindSchema, name: text }).strict()),
   stages: z.array(z.object({ id: uuidSchema, kind: stageKindSchema, name: text, count }).strict()),
   exit: z.object({ id: uuidSchema, kind: z.literal("discarded"), name: text, count }).strict(),
-  substates: z.array(z.object({ id: uuidSchema, name: text }).strict()),
+  substates: z.array(z.object({ id: uuidSchema, name: text, stage_id: uuidSchema.optional() }).strict()),
   delivery: deliverySummarySchema, coverage: coverageSchema, participations: z.array(participationSchema).max(1000),
   unreadable_items: z.number().int().positive().optional(),
   /** The columns that ask somebody of the team about each person. */
@@ -100,7 +100,8 @@ export const boardSchema = z.object({
     && [...board.stages, ...board.retired_stages].some(stage => stage.id === item.discard!.previous_stage_id)
     && board.stages.some(stage => stage.id === item.discard!.recovery_stage_id)))
   .refine(board => board.participations.every(item => item.substate_id === null ||
-    (board.stages.some(stage => stage.id === item.stage_id && stage.kind === "in_process") && board.substates.some(substate => substate.id === item.substate_id))));
+    // A step is of its column; one that does not say which is of «En proceso» (column-questions-v1 §4.2).
+    board.substates.some(substate => substate.id === item.substate_id && (substate.stage_id ? substate.stage_id === item.stage_id : board.stages.some(stage => stage.id === item.stage_id && stage.kind === "in_process")))));
 export const substateBodySchema = z.object({ substate_id: uuidSchema.nullable() }).strict();
 export const moveBodySchema = z.object({ to_stage_id: uuidSchema, placement_exit_reason: placementExitReasonSchema.optional() }).strict();
 /** `lifecycle` rides on every exit from Placement, by move or by discard (replacement-processes-v1 «Departure on a finished process»), so «Iniciar reemplazo» can be enabled without a second request. */

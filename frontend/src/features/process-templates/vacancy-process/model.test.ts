@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { insertColumn, moveColumn, removeColumn, renameColumn, restoreColumn } from "../edit";
 import { direct } from "../testing";
-import { bodyOf, changesOf, opened, type VacancyProcess } from "./model";
+import { processSchema, bodyOf, changesOf, opened, type VacancyProcess } from "./model";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const base = insertColumn(insertColumn(direct, 2, "other")!.definition, 3, "other")!.definition;
@@ -32,4 +32,10 @@ it("counts each thing of a column, and the delivery only when it was changed by 
   const second = now.columns[1], next = { ...now, columns: now.columns.with(1, { ...second, name: "Otra", max_days: 9, checklist: !second.checklist }) };
   expect(changesOf(now, next)).toBe(3);
   const counted = { ...now, delivered_in: one.key }; expect(changesOf(now, counted)).toBe(1); expect(changesOf(counted, removeColumn(counted, one.key).definition)).toBe(1);
+});
+
+it("reads the steps by column as those of «En proceso»", () => {
+  const read = processSchema.parse({ ...process, definition: base, step_ids: { in_process: { Oferta: uuid(90) }, own_1: { Otro: uuid(91) } }, steps_in_use: { in_process: ["Oferta"] } });
+  expect([read.step_ids, read.steps_in_use]).toEqual([{ Oferta: uuid(90) }, ["Oferta"]]);
+  expect(processSchema.parse({ ...process, definition: base, step_ids: {}, steps_in_use: {} })).toMatchObject({ step_ids: {}, steps_in_use: [] });
 });

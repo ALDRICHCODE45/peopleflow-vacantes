@@ -19,6 +19,9 @@ it("requires item/detail substate_id and ordered board substates with exact keys
   expect(boardSchema.safeParse({ ...data, participations: [missing] }).success).toBe(false);
   expect(detailSchema.safeParse({ ...detail, substate_id: undefined }).success).toBe(false);
   expect(boardSchema.safeParse({ ...data, participations: [{ ...active, stage_id: id(1) }] }).success).toBe(false);
+  // Each one may say its column, and then it is only of that one.
+  const [stage, other] = board.stages, of = (stage_id: string) => boardSchema.safeParse({ ...data, substates: catalog.map(step => ({ ...step, stage_id })), participations: [{ ...active, stage_id: stage.id }] }).success;
+  expect([of(stage.id), of(other.id)]).toEqual([true, false]);
 });
 it("decodes exact substate history with name snapshots, not today's catalog", () => {
   expect(historySchema.parse({ items: [event] }).items[0]).toEqual(event);
