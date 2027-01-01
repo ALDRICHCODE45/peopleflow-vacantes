@@ -39,7 +39,8 @@ All board/mutation/detail items gain **always-present** `substate_id: UUID | nul
 Items outside `in_process`, including discarded ones, always have null.
 A successful change increments the participation version exactly once, without
 changing its stage, candidate, CV, source or application timestamp. `moved_at`
-reflects the latest history event, as on existing board items. Coverage does not
+reflects the latest history event, as on existing board items, except for the step where the client's no leaves
+somebody; `stage_since` does not change. Coverage does not
 change. Setting the current value (including null) returns the same item/tag and
 writes no history or audit; it still requires a current precondition and in-process
 stage. No idempotency/replay header is added.

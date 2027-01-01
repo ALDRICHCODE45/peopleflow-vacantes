@@ -41,7 +41,7 @@ see [delivery fulfillment](delivery-fulfillment.md).
   is current hiring headcount or null. The timestamp is the **first** full-coverage
   milestone, RFC3339 UTC or null, never reset by a departure.
 - `participations`: at most 1,000 items, ordered by stage order (exit last), then
-  `moved_at` descending, then ID ascending. More than 1,000 returns 422, not truncation.
+  `stage_since` descending (`moved_at` for whoever left), then ID ascending. More than 1,000 returns 422, not truncation.
 
 An item is exactly:
 

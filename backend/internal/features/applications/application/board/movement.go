@@ -144,8 +144,11 @@ type Item struct {
 	CarriedFromParticipationID *uuid.UUID          `json:"carried_from_participation_id"`
 	ExpectedSalary             *ItemExpectedSalary `json:"expected_salary"`
 	// recruiter-inbox-v1 C9: the rule of the metrics, in the board and the detail; the answer to a write has neither.
-	BusinessDaysInStage int  `json:"business_days_in_stage"`
-	Stalled             bool `json:"stalled"`
+	BusinessDaysInStage int `json:"business_days_in_stage"`
+	// StageSince is when they came to the column where they are. MovedAt is the last thing somebody did to them: a change of step
+	// counts there and does not count here (column-questions-v1 §4). Absent for whoever left and in the answer to a write.
+	StageSince *time.Time `json:"stage_since,omitempty"`
+	Stalled    bool       `json:"stalled"`
 	// column-questions-v1 N7. The answer to a write says it only when it is so.
 	SeenByClient bool `json:"seen_by_client"`
 	// TeamDeclined is the no that brought them back to this column, while nobody did anything else. Absent otherwise.
@@ -154,6 +157,14 @@ type Item struct {
 	Approval *ItemApproval `json:"approval,omitempty"`
 	// column-questions-v1 §3.2. Absent when their column has no interview or they already have it; the answer to a write has none.
 	InterviewDue *InterviewDue `json:"interview_due,omitempty"`
+}
+
+// Since orders a column: a change of step leaves everybody where they were.
+func (i Item) Since() time.Time {
+	if i.StageSince != nil {
+		return *i.StageSince
+	}
+	return i.MovedAt
 }
 
 // InterviewDue is the interview that the column asks for and nobody has put a time to.

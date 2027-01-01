@@ -310,6 +310,7 @@ func TestClientNo_InATemplateAndItsVacancy(t *testing.T) {
 // The no may leave them in a step of the same column (§4, ST5): the system changes it, and whoever follows the vacancy still decides.
 func TestClientNo_StaysInAStep(t *testing.T) {
 	w, laura, _, _, ids := twoReviewers(t)
+	w.sentLongAgo(t)
 	waiting, step := w.stages[1].ID, uuid.NewString()
 	pid, other := w.participation(t, ids[0]), w.participation(t, ids[1])
 	w.exec(t, `INSERT INTO job_draft_substate_catalogs (draft_id,version,catalog) VALUES ($1,1,$2) ON CONFLICT (draft_id) DO UPDATE SET version=job_draft_substate_catalogs.version+1,catalog=EXCLUDED.catalog`,
@@ -348,6 +349,31 @@ func TestClientNo_StaysInAStep(t *testing.T) {
 		t.Error(history)
 	}
 	w.recorded(t, pid, audit.EventSubmissionReturned, 0)
+	// The step that the system put is not somebody having seen the answer: the inbox still asks, and the board says that
+	// nobody did anything since they came to the column.
+	asks := func() bool {
+		return strings.Contains(string(w.h.do(t, "GET", "/v2/me/company/inbox?limit=50", "", w.actor.token, nil).body), `"declined:`+ids[0]+`"`)
+	}
+	card := func() (moved, since string, item map[string]any) {
+		for _, one := range draftFlowObject(t, w.recruiter(t, "GET", "/board", "", nil).body)["participations"].([]any) {
+			if item := one.(map[string]any); item["id"] == pid {
+				return item["moved_at"].(string), item["stage_since"].(string), item
+			}
+		}
+		t.Fatal("not on the board")
+		return
+	}
+	moved, since, item := card()
+	if moved != since || item["substate_id"] != step || !asks() {
+		t.Errorf("moved %s, since %s, in %v, the inbox asks: %t", moved, since, item["substate_id"], asks())
+	}
+	// One that somebody puts by hand is, and it is not a new stay.
+	if r := w.recruiter(t, "POST", "/participations/"+pid+"/substate", `{"substate_id":null}`, map[string]string{"If-Match": item["etag"].(string)}); r.status != 200 {
+		t.Fatalf("%d %s", r.status, r.body)
+	}
+	if after, still, _ := card(); after == moved || still != since || asks() {
+		t.Errorf("moved %s, since %s, the inbox asks: %t", after, still, asks())
+	}
 	// A step that was taken away since then changes nothing, and stops nobody.
 	w.exec(t, `UPDATE job_draft_substate_catalogs SET catalog='{"substates":[]}' WHERE draft_id=$1`, w.vacancy)
 	w.exec(t, `UPDATE process_participations SET substate_id=NULL WHERE id=$1`, pid)
