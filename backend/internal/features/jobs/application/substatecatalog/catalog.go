@@ -17,15 +17,39 @@ const (
 	MaxBodyBytes  = pipelineconfig.MaxBodyBytes
 )
 
-// Substate identity survives rename and display reordering.
+// Substate identity survives rename and display reordering. It belongs to one column (column-questions-v1, ST3).
 type Substate struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// StageID is absent in what was stored before steps had a column: In gives them the one they were of.
+	StageID string `json:"stage_id,omitempty"`
 }
 
 // Catalog order is display order, never a sequence of candidate steps.
 type Catalog struct {
 	Substates []Substate `json:"substates"`
+}
+
+// In gives the steps from before steps had a column the one that they were of: in_process.
+func (c Catalog) In(inProcess string) Catalog {
+	out := Catalog{Substates: append([]Substate{}, c.Substates...)}
+	for i := range out.Substates {
+		if out.Substates[i].StageID == "" {
+			out.Substates[i].StageID = inProcess
+		}
+	}
+	return out
+}
+
+// Of are the steps of one column, in order.
+func (c Catalog) Of(stage string) []Substate {
+	var out []Substate
+	for _, s := range c.Substates {
+		if s.StageID == stage {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // Empty is the never-configured catalog. It encodes as an array, not null.
@@ -50,8 +74,8 @@ func (c Catalog) Equal(other Catalog) bool {
 }
 
 // Replace strictly decodes the full write document and validates its normalized
-// result. Failures return no partial catalog and never mutate current.
-func Replace(current Catalog, body []byte) (Catalog, error) {
+// result. Failures return no partial catalog and never mutate current. A new step is of the column home.
+func Replace(current Catalog, body []byte, home string) (Catalog, error) {
 	if len(body) > MaxBodyBytes {
 		return Catalog{}, drafts.ErrPayloadTooLarge
 	}
@@ -78,6 +102,7 @@ func Replace(current Catalog, body []byte) (Catalog, error) {
 			return Catalog{}, err
 		}
 	}
+	out = out.In(home)
 	if err := Validate(out); err != nil {
 		return Catalog{}, err
 	}
@@ -126,7 +151,7 @@ func decodeSubstate(raw any, known map[string]Substate) (Substate, error) {
 }
 
 // Validate also protects reads of stored catalogs: IDs and names are canonical,
-// unique, and within limits. A stored catalog must encode an actual array.
+// unique (a name, inside its column), and within limits. A stored catalog must encode an actual array.
 func Validate(c Catalog) error {
 	if c.Substates == nil || len(c.Substates) > MaxSubstates {
 		return drafts.ErrValidation
@@ -138,11 +163,14 @@ func Validate(c Catalog) error {
 			return drafts.ErrValidation
 		}
 		ids[s.ID] = true
-		name, err := valueobjects.NewRequesterName(s.Name)
-		if err != nil || name.Value() != s.Name || utf8.RuneCountInString(s.Name) > NameMaxLength || names[name.Key()] {
+		if stage, err := uuid.Parse(s.StageID); s.StageID != "" && (err != nil || stage == uuid.Nil || stage.String() != s.StageID) {
 			return drafts.ErrValidation
 		}
-		names[name.Key()] = true
+		name, err := valueobjects.NewRequesterName(s.Name)
+		if err != nil || name.Value() != s.Name || utf8.RuneCountInString(s.Name) > NameMaxLength || names[s.StageID+name.Key()] {
+			return drafts.ErrValidation
+		}
+		names[s.StageID+name.Key()] = true
 	}
 	return nil
 }

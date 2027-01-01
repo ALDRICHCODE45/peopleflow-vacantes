@@ -13,8 +13,16 @@ import (
 	"github.com/google/uuid"
 )
 
+// home is the column of a step that says none.
+const home = "0190a0a0-0000-7000-8000-00000000000a"
+
+// replacement is what a page writes: it never says the column of a step.
 func replacement(t *testing.T, c substatecatalog.Catalog) []byte {
 	t.Helper()
+	c.Substates = append([]substatecatalog.Substate{}, c.Substates...)
+	for i := range c.Substates {
+		c.Substates[i].StageID = ""
+	}
 	raw, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +52,7 @@ func TestReplace_Invariants(t *testing.T) {
 	before := string(replacement(t, current))
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := substatecatalog.Replace(current, []byte(tc.body))
+			got, err := substatecatalog.Replace(current, []byte(tc.body), home)
 			if !errors.Is(err, drafts.ErrValidation) || !reflect.DeepEqual(got, substatecatalog.Catalog{}) || string(replacement(t, current)) != before {
 				t.Fatalf("got %+v %v; want validation_error without mutation", got, err)
 			}
@@ -75,7 +83,7 @@ func TestReplace_StrictDecode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := substatecatalog.Replace(substatecatalog.Catalog{Substates: []substatecatalog.Substate{}}, []byte(tc.body))
+			got, err := substatecatalog.Replace(substatecatalog.Catalog{Substates: []substatecatalog.Substate{}}, []byte(tc.body), home)
 			if !errors.Is(err, drafts.ErrInvalidRequest) || !reflect.DeepEqual(got, substatecatalog.Catalog{}) {
 				t.Fatalf("got %+v, %v; want zero and invalid_request", got, err)
 			}

@@ -20,6 +20,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/draftjson"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/domain/valueobjects"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
 	"github.com/google/uuid"
@@ -34,7 +35,9 @@ const (
 	minColumns          = 5
 	maxColumns          = minColumns + pipelineconfig.MaxCustomStages
 	maxDays             = 60
-	maxSubstates        = 50
+	maxSteps            = substatecatalog.MaxSubstates
+	minSpace            = 10
+	maxSpace            = 400
 	maxCandidates       = 999
 	maxClientMessage    = 2000
 	minMinutes          = 5
@@ -49,10 +52,12 @@ type Invalid struct{ Fields []Field }
 
 func (*Invalid) Error() string { return "process template: validation failed" }
 
-// OnNo says where a rejected candidate goes back to (column-questions-v1 §1). Absent when it stays.
+// OnNo says where a rejected candidate goes back to (column-questions-v1 §1), or the step where they stay (§4): one of the two.
+// Absent when nothing happens to them. In a definition they are a key and a name; in a vacancy, ids.
 type OnNo struct {
-	To  string `json:"to"`
-	Off bool   `json:"off,omitempty"`
+	To   string `json:"to,omitempty"`
+	Step string `json:"step,omitempty"`
+	Off  bool   `json:"off,omitempty"`
 }
 
 // Approval asks somebody of the team to say yes or no (column-questions-v1 §2). Only in internal_validation.
@@ -84,6 +89,10 @@ type Column struct {
 	Approval  *Approval        `json:"approval,omitempty"`
 	OnNo      *OnNo            `json:"on_no,omitempty"`
 	Interview *ColumnInterview `json:"interview,omitempty"`
+	// Steps say where somebody is inside the column, in the order they are shown.
+	Steps []string `json:"steps,omitempty"`
+	// Space is how much more room there is on the map before the column.
+	Space int `json:"space,omitempty"`
 }
 
 type Delivery struct {
@@ -108,15 +117,16 @@ type Interview struct {
 }
 
 type Definition struct {
-	SchemaVersion int                   `json:"schema_version"`
-	Columns       []Column              `json:"columns"`
-	DeliveredIn   string                `json:"delivered_in"`
-	Substates     []string              `json:"substates"`
-	Checklist     []checklist.Criterion `json:"checklist"`
-	Questions     json.RawMessage       `json:"questions"`
-	Delivery      *Delivery             `json:"delivery"`
-	Client        Client                `json:"client"`
-	Interview     Interview             `json:"interview"`
+	SchemaVersion int      `json:"schema_version"`
+	Columns       []Column `json:"columns"`
+	DeliveredIn   string   `json:"delivered_in"`
+	// Substates are the steps of in_process in a definition from before they belonged to a column: read, and always written empty.
+	Substates []string              `json:"substates"`
+	Checklist []checklist.Criterion `json:"checklist"`
+	Questions json.RawMessage       `json:"questions"`
+	Delivery  *Delivery             `json:"delivery"`
+	Client    Client                `json:"client"`
+	Interview Interview             `json:"interview"`
 }
 
 const (
@@ -126,11 +136,46 @@ const (
 
 var (
 	system        = []string{first, "screening", "screening_ok", "in_process", last}
-	owned         = []string{"own_1", "own_2", "own_3"}
+	owned         = ownKeys()
 	purposes      = []string{"internal_validation", "client_approval", "client_interview", "other"}
 	modes         = []string{"video", "in_person", "phone"}
 	interviewWith = []string{"recruiter", "client", "both"}
 )
+
+func ownKeys() []string {
+	out := make([]string, pipelineconfig.MaxCustomStages)
+	for i := range out {
+		out[i] = fmt.Sprintf("own_%d", i+1)
+	}
+	return out
+}
+
+// Modern gives each column its steps in a definition stored from before (ST2).
+func Modern(stored json.RawMessage) (json.RawMessage, error) {
+	var d Definition
+	if err := json.Unmarshal(stored, &d); err != nil {
+		return nil, fmt.Errorf("decode stored definition: %w", err)
+	}
+	if len(d.Substates) == 0 {
+		return stored, nil
+	}
+	d.adoptSteps()
+	return json.Marshal(d)
+}
+
+// adoptSteps moves the list from before to the column that it was of. It says whether that column had steps already.
+func (d *Definition) adoptSteps() bool {
+	at := slices.IndexFunc(d.Columns, func(c Column) bool { return c.Key == "in_process" })
+	if len(d.Substates) == 0 || at < 0 {
+		return false
+	}
+	twice := len(d.Columns[at].Steps) > 0
+	if !twice {
+		d.Columns[at].Steps = d.Substates
+	}
+	d.Substates = []string{}
+	return twice
+}
 
 type validator struct {
 	fields []Field
@@ -159,7 +204,17 @@ func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 	if out.DeliveredIn != "" && (out.DeliveredIn == first || !slices.ContainsFunc(out.Columns, func(c Column) bool { return c.Key == out.DeliveredIn })) {
 		v.add("delivered_in", "invalid")
 	}
-	out.Substates = v.substates(root)
+	out.Substates = v.steps(root, "", "substates")
+	if out.adoptSteps() {
+		v.add("substates", "invalid")
+	}
+	steps := 0
+	for i, c := range out.Columns {
+		if steps += len(c.Steps); steps > maxSteps {
+			v.add(fmt.Sprintf("columns[%d].steps", i), "too_long")
+			break
+		}
+	}
 	var questions []checklist.Question
 	questions, out.Questions = v.questions(root)
 	out.Checklist = v.checklist(root, questions)
@@ -214,7 +269,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview", "steps", "space")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -244,6 +299,20 @@ func (v *validator) columns(root map[string]any) []Column {
 		if c.MaxDays != nil && c.Key == last {
 			v.add(path+"max_days", "not_allowed")
 		}
+		if object["steps"] != nil {
+			if c.Key == last {
+				v.add(path+"steps", "not_allowed")
+			} else if steps := v.steps(object, path, "steps"); len(steps) > 0 {
+				c.Steps = steps
+			}
+		}
+		if object["space"] != nil {
+			if c.Key == first {
+				v.add(path+"space", "not_allowed")
+			} else {
+				c.Space = v.number(object, path, "space", minSpace, maxSpace)
+			}
+		}
 		v.automations(object, path, &c)
 		if object["approval"] != nil {
 			if c.Purpose == nil || *c.Purpose != "internal_validation" {
@@ -259,9 +328,15 @@ func (v *validator) columns(root map[string]any) []Column {
 		if object["on_no"] != nil {
 			if c.Purpose == nil || (*c.Purpose != "client_approval" && (*c.Purpose != "internal_validation" || c.Approval == nil)) {
 				v.add(path+"on_no", "invalid")
-			} else if onno, ok := v.object(prefixed(object, path, "on_no"), path+"on_no", "to"); ok {
-				to := v.oneOf(onno, path+"on_no.", "to", nil)
-				if to != "" {
+			} else if onno, ok := v.object(prefixed(object, path, "on_no"), path+"on_no", "to", "step"); ok {
+				_, stays := onno["step"]
+				if _, returns := onno["to"]; stays && (returns || *c.Purpose != "client_approval") {
+					v.add(path+"on_no", "invalid")
+				} else if stays {
+					if step := v.oneOf(onno, path+"on_no.", "step", append([]string{}, c.Steps...)); step != "" {
+						c.OnNo = &OnNo{Step: step}
+					}
+				} else if to := v.oneOf(onno, path+"on_no.", "to", nil); to != "" {
 					c.OnNo = &OnNo{To: to}
 				}
 			}
@@ -287,18 +362,19 @@ func (v *validator) columns(root map[string]any) []Column {
 	return out
 }
 
-func (v *validator) substates(root map[string]any) []string {
-	items, ok := v.list(root, "substates")
+// steps are names in order, each one once.
+func (v *validator) steps(object map[string]any, path, name string) []string {
+	items, ok := v.list(prefixed(object, path, name), path+name)
 	if !ok {
 		return nil
 	}
-	if len(items) > maxSubstates {
-		v.add("substates", "too_long")
+	if len(items) > maxSteps {
+		v.add(path+name, "too_long")
 		return nil
 	}
 	out, seen := make([]string, 0, len(items)), map[string]bool{}
 	for i, item := range items {
-		path := fmt.Sprintf("substates[%d]", i)
+		path := fmt.Sprintf("%s%s[%d]", path, name, i)
 		name := v.boardName(map[string]any{path: item}, "", path)
 		if name != "" && seen[nameKey(name)] {
 			v.add(path, "duplicate")
@@ -543,7 +619,7 @@ func (v *validator) returnTargets(columns []Column) {
 		keys[c.Key] = i
 	}
 	for i, c := range columns {
-		if c.OnNo == nil {
+		if c.OnNo == nil || c.OnNo.Step != "" {
 			continue
 		}
 		pos, exists := keys[c.OnNo.To]
@@ -564,7 +640,8 @@ func Ready() []ReadyTemplate {
 		Client: Client{CV: true, Requirements: true, Days: 7, AutoAdvance: true}, Interview: Interview{Minutes: 45, Mode: "video"}}
 	approval := direct
 	approval.Columns = columns(ownColumn("own_1", "Validación interna", "internal_validation"), ownColumn("own_2", "Visto bueno del cliente", "client_approval"), ownColumn("own_3", "Entrevista con el cliente", "client_interview"))
-	approval.DeliveredIn, approval.Substates = "own_2", []string{"Oferta", "Fecha de ingreso", "Primer día"}
+	approval.DeliveredIn = "own_2"
+	approval.Columns[len(approval.Columns)-2].Steps = []string{"Oferta", "Fecha de ingreso", "Primer día"}
 	approval.Delivery, approval.Client.Days = &Delivery{Candidates: 3, BusinessDays: 5}, 3
 	return []ReadyTemplate{{"direct", "Directo", direct}, {"client_approval", "Con visto bueno del cliente", approval}}
 }

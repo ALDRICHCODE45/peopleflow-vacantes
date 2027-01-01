@@ -78,7 +78,7 @@ func Change(vacancy uuid.UUID, version string, current processtemplate.Vacancy, 
 		return Next{}, err
 	}
 
-	catalog, err := buildCatalog(vacancy, version, definition, request.StepIDs, current.Substates)
+	catalog, err := buildCatalog(vacancy, version, definition, keyToID, request.StepIDs, current.Substates)
 	if err != nil {
 		return Next{}, err
 	}
@@ -88,7 +88,7 @@ func Change(vacancy uuid.UUID, version string, current processtemplate.Vacancy, 
 		activeIDs[s.ID] = true
 	}
 
-	settings := buildSettings(definition, keyToID, activeIDs, current.Settings, hiddenRules(shown, current))
+	settings := buildSettings(definition, keyToID, activeIDs, current.Settings, hiddenRules(shown, current), catalog)
 	cl := buildChecklist(definition, keyToID, current.Checklist)
 	autoSend := buildAutoSend(definition, keyToID)
 

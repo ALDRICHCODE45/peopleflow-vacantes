@@ -12,6 +12,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/inbox/application"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/history"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -269,7 +270,7 @@ func (r *reader) sent(ctx context.Context) ([]app.Sent, error) {
  cs.status,b.sent_at,b.due_at,(SELECT COALESCE(max(r.reminders_sent),0) FROM client_batch_recipients r WHERE r.batch_id=b.id),`+contactsSQL+`,
  last.created_at,last.author,last.body,decider.full_name,cs.decision_reason_code,cs.decision_comment,
  CASE WHEN cs.outcome IS NOT NULL THEN cs.effective_at END,COALESCE(cs.outcome->>'reason',''),
- EXISTS(SELECT 1 FROM participation_stage_history h WHERE h.participation_id=p.id AND h.event_kind<>'not_applicable' AND h.created_at>cs.effective_at)
+ EXISTS(SELECT 1 FROM participation_stage_history h WHERE h.participation_id=p.id AND `+history.ByHand+` AND h.created_at>cs.effective_at)
  FROM (SELECT DISTINCT ON (participation_id) * FROM client_submissions WHERE company_id=$1 AND vacancy_id=ANY($2) AND status<>'withdrawn'
   ORDER BY participation_id,created_at DESC,id DESC) cs
  JOIN client_batches b ON b.id=cs.batch_id JOIN job_drafts d ON d.id=cs.vacancy_id

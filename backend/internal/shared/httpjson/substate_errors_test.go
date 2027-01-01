@@ -20,7 +20,7 @@ func TestSubstateCatalogCodesAndBoundedDetails(t *testing.T) {
 		details bool
 	}{
 		{"in use", Resolve(CodeSubstateInUse), 409, true},
-		{"requires stage", Resolve(CodeSubstateRequiresInProcess), 409, false},
+		{"requires stage", Resolve(CodeStepOfAnotherColumn), 409, false},
 		{"unrelated", Resolve(CodeInvalidRequest), 400, false},
 		{"forged", Definition{Code: CodeSubstateInUse, Status: 400}, 500, false},
 	} {

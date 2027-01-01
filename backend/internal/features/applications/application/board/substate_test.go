@@ -33,14 +33,31 @@ func TestSubstateDecodeAndStageRules(t *testing.T) {
 			}
 		})
 	}
-	for _, kind := range []string{"new", "screening", "screening_ok", "custom", "in_process", "placement", "discarded"} {
-		t.Run(kind, func(t *testing.T) {
-			p := Pipeline{Stages: []Stage{{ID: "stage", Kind: kind, Name: "Renamed"}}}
-			err := RequiresInProcess(p, "stage")
-			if (err == nil) != (kind == "in_process") {
-				t.Fatal(err)
-			}
-		})
+}
+
+func TestCheckStep(t *testing.T) {
+	p := Pipeline{Stages: []Stage{{ID: "one", Kind: "custom"}, {ID: "two", Kind: "in_process"}}}
+	// A step stored without its column was of in_process.
+	steps := StepsIn(p, []Substate{{ID: "a", StageID: "one"}, {ID: "b"}})
+	a, b, gone := "a", "b", "gone"
+	for _, tc := range []struct {
+		name  string
+		stage string
+		left  bool
+		step  *string
+		want  error
+	}{
+		{"of its column", "one", false, &a, nil}, {"from before", "two", false, &b, nil}, {"none, anywhere", "one", false, nil, nil},
+		{"of another column", "one", false, &b, ErrStepOfAnotherColumn}, {"that is not there", "one", false, &gone, ErrValidation},
+		{"of whoever left", "one", true, &a, ErrStepOfAnotherColumn}, {"none, of whoever left", "one", true, nil, ErrStepOfAnotherColumn},
+	} {
+		item := Item{StageID: tc.stage}
+		if tc.left {
+			item.Discard = &Discard{}
+		}
+		if err := CheckStep(steps, item, tc.step); !errors.Is(err, tc.want) {
+			t.Errorf("%s: %v", tc.name, err)
+		}
 	}
 }
 

@@ -1,0 +1,13 @@
+{
+  "title": "Un proceso largo",
+  "brief": "Hasta 12 columnas propias y pasos en cualquier columna. El mapa se abre completo y se acerca, se mueve de lado a lado y se separa; el tablero pliega lo vacío",
+  "feature": "odd/tasks/configurable-processes.md",
+  "artboards": [
+    { "file": "01-el-mapa-con-espacio.html", "title": "01 · El mapa con espacio", "tradeoff": "Se abre completo. Acerca con + o con dos dedos, arrastra el fondo para moverte y jala ↔ para separar", "width": 1440, "height": 900 },
+    { "file": "02-pasos-en-una-columna.html", "title": "02 · Pasos en una columna", "tradeoff": "Los pasos viven en su columna: dicen en qué va cada quien sin hacer otra columna", "width": 1440, "height": 900 },
+    { "file": "03-en-el-tablero.html", "title": "03 · En el tablero", "tradeoff": "Las columnas vacías se pliegan solas, y el paso se ve y se cambia en la tarjeta", "width": 1440, "height": 900 },
+    { "file": "04-en-celular.html", "title": "04 · El proceso en celular", "tradeoff": "El camino va hacia abajo; no hay lienzo que mover", "width": 390, "height": 844 },
+    { "file": "05-el-tablero-en-celular.html", "title": "05 · El tablero en celular", "tradeoff": "Una columna a la vez, y arriba solo las que tienen a alguien", "width": 390, "height": 844 },
+    { "file": "06-en-oscuro.html", "title": "06 · En oscuro", "tradeoff": "El mismo mapa", "width": 1440, "height": 900 }
+  ]
+}

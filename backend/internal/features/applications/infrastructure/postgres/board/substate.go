@@ -16,7 +16,7 @@ import (
 
 // All callers hold the authoring draft lock, also taken by catalog PUT. Reading
 // inside that boundary prevents assigning an id concurrently removed from JSON.
-func readSubstates(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]app.Substate, error) {
+func readSubstates(ctx context.Context, tx pgx.Tx, id uuid.UUID, p app.Pipeline) ([]app.Substate, error) {
 	var raw []byte
 	err := tx.QueryRow(ctx, `SELECT catalog FROM job_draft_substate_catalogs WHERE draft_id=$1`, id).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -34,7 +34,7 @@ func readSubstates(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]app.Substate
 	if c.Substates == nil {
 		return nil, errors.New("invalid stored substate catalog")
 	}
-	return c.Substates, nil
+	return app.StepsIn(p, c.Substates), nil
 }
 func substateName(c []app.Substate, id *string) (*string, error) {
 	if id == nil {
@@ -69,24 +69,12 @@ func (s *Store) SetSubstate(ctx context.Context, company, actor, id, pid uuid.UU
 	if err != nil {
 		return app.Moved{}, err
 	}
-	if err = app.RequiresInProcess(p, item.StageID); err != nil {
-		return app.Moved{}, err
-	}
-	c, err := readSubstates(ctx, tx, id)
+	c, err := readSubstates(ctx, tx, id, p)
 	if err != nil {
 		return app.Moved{}, err
 	}
-	if target != nil {
-		found := false
-		for _, sub := range c {
-			if sub.ID == *target {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return app.Moved{}, app.ErrValidation
-		}
+	if err = app.CheckStep(c, item, target); err != nil {
+		return app.Moved{}, err
 	}
 	cov, err := coverage(ctx, tx, id, p)
 	if err != nil {
@@ -102,20 +90,9 @@ func (s *Store) SetSubstate(ctx context.Context, company, actor, id, pid uuid.UU
 		}
 		return app.Moved{Item: item, Coverage: cov, Delivery: delivery}, nil
 	}
-	if version == math.MaxInt64 {
-		return app.Moved{}, app.ErrVersionOverflow
-	}
-	at := nextEventAt(item.MovedAt)
-	if err = s.substateHistory(ctx, tx, company, actor, id, item, target, c, at, version+1); err != nil {
+	if err = s.step(ctx, tx, company, actor, id, &item, target, c, version); err != nil {
 		return app.Moved{}, err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE process_participations SET substate_id=$3,version=version+1 WHERE process_id=$1 AND id=$2`, id, pid, target); err != nil {
-		return app.Moved{}, err
-	}
-	item.MovedAt = at
-	item.SubstateID = target
-	item.Version = strconv.FormatInt(version+1, 10)
-	item.ETag = app.ETag(pid, version+1)
 	delivery, err := s.delivery(ctx, tx, id)
 	if err != nil {
 		return app.Moved{}, err
@@ -124,6 +101,25 @@ func (s *Store) SetSubstate(ctx context.Context, company, actor, id, pid uuid.UU
 		return app.Moved{}, err
 	}
 	return app.Moved{Item: item, Coverage: cov, Delivery: delivery}, nil
+}
+
+// step leaves a locked person in one of the steps of their column, or in none.
+func (s *Store) step(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID, item *app.Item, target *string, c []app.Substate, version int64) error {
+	if version == math.MaxInt64 {
+		return app.ErrVersionOverflow
+	}
+	at := nextEventAt(item.MovedAt)
+	if err := s.substateHistory(ctx, tx, company, actor, id, *item, target, c, at, version+1); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE process_participations SET substate_id=$3,version=version+1 WHERE process_id=$1 AND id=$2`, id, item.ID, target); err != nil {
+		return err
+	}
+	item.MovedAt = at
+	item.SubstateID = target
+	item.Version = strconv.FormatInt(version+1, 10)
+	item.ETag = app.ETag(item.ID, version+1)
+	return nil
 }
 
 func (s *Store) substateHistory(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID, item app.Item, target *string, c []app.Substate, at time.Time, version int64) error {
@@ -167,7 +163,7 @@ func (s *Store) clearSubstate(ctx context.Context, tx pgx.Tx, company, actor, id
 	if item.SubstateID == nil {
 		return nil
 	}
-	c, err := readSubstates(ctx, tx, id)
+	c, err := readSubstates(ctx, tx, id, app.Pipeline{})
 	if err != nil {
 		return err
 	}

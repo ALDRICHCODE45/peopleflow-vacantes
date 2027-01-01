@@ -406,9 +406,18 @@ func (s *Store) cloneReplacementConfiguration(ctx context.Context, tx pgx.Tx, so
 	}
 	mapping := stageIDMap(entries)
 
-	// Substate catalogs hold no stage ids: copied as rows.
-	if _, err = tx.Exec(ctx, `INSERT INTO job_draft_substate_catalogs (draft_id, version, catalog) SELECT $2, 1, catalog FROM job_draft_substate_catalogs WHERE draft_id=$1`, source, newID); err != nil {
-		return nil, fmt.Errorf("clone substates: %w", err)
+	// The steps are the same ones, in the columns of the copy.
+	steps, version, err := readSubstates(ctx, tx, source)
+	if err != nil {
+		return nil, err
+	}
+	if version > 0 {
+		for i, step := range steps.Substates {
+			steps.Substates[i].StageID = mapping[step.StageID]
+		}
+		if err = writePiece(ctx, tx, newID, "job_draft_substate_catalogs", "catalog", steps); err != nil {
+			return nil, err
+		}
 	}
 	// Checklist reminders and psychometric auto-send name stages: they follow the stage map.
 	for _, doc := range []struct{ table, column, key string }{

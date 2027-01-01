@@ -116,49 +116,42 @@ func buildPipeline(def processtemplate.Definition, keyToID map[string]string, pr
 	return out, nil
 }
 
-func buildCatalog(vacancy uuid.UUID, version string, def processtemplate.Definition, stepIDs map[string]string, prev substatecatalog.Catalog) (substatecatalog.Catalog, error) {
-	currentByID := make(map[string]string, len(prev.Substates))
-	currentByName := make(map[string]string, len(prev.Substates))
+// buildCatalog keeps the id of a step that says it, or that has the name of one of its column, and makes the rest.
+func buildCatalog(vacancy uuid.UUID, version string, def processtemplate.Definition, keyToID map[string]string, stepIDs map[string]map[string]string, prev substatecatalog.Catalog) (substatecatalog.Catalog, error) {
+	stageOf, used := make(map[string]string, len(prev.Substates)), map[string]bool{}
 	for _, s := range prev.Substates {
-		currentByID[s.ID] = s.Name
-		currentByName[s.Name] = s.ID
+		stageOf[s.ID] = s.StageID
 	}
-	for _, id := range stepIDs {
-		if _, ok := currentByID[id]; !ok {
-			return substatecatalog.Catalog{}, drafts.ErrInvalidRequest
+	for key, steps := range stepIDs {
+		for _, id := range steps {
+			// A step does not change column: whoever is in it would be in one that is not of theirs.
+			if stage, known := stageOf[id]; !known || used[id] || stage != keyToID[key] {
+				return substatecatalog.Catalog{}, drafts.ErrInvalidRequest
+			}
+			used[id] = true
 		}
 	}
-	seen := make(map[string]bool, len(stepIDs))
-	for _, id := range stepIDs {
-		if seen[id] {
-			return substatecatalog.Catalog{}, drafts.ErrInvalidRequest
+	out, ordinal := substatecatalog.Empty(), 0
+	for _, column := range def.Columns {
+		stage := keyToID[column.Key]
+		for _, name := range column.Steps {
+			id, said := stepIDs[column.Key][name]
+			if !said {
+				same := slices.IndexFunc(prev.Substates, func(s substatecatalog.Substate) bool { return s.StageID == stage && s.Name == name && !used[s.ID] })
+				if same >= 0 {
+					id = prev.Substates[same].ID
+					used[id] = true
+				} else {
+					id = newSubstateID(vacancy, version, &ordinal, used)
+				}
+			}
+			out.Substates = append(out.Substates, substatecatalog.Substate{ID: id, Name: name, StageID: stage})
 		}
-		seen[id] = true
 	}
-	usedIDs := make(map[string]bool, len(seen))
-	for id := range seen {
-		usedIDs[id] = true
-	}
-	substates := make([]substatecatalog.Substate, 0, len(def.Substates))
-	ordinal := 0
-	for _, name := range def.Substates {
-		if id, ok := stepIDs[name]; ok {
-			substates = append(substates, substatecatalog.Substate{ID: id, Name: name})
-			continue
-		}
-		if id, ok := currentByName[name]; ok && !usedIDs[id] {
-			usedIDs[id] = true
-			substates = append(substates, substatecatalog.Substate{ID: id, Name: name})
-			continue
-		}
-		id := newSubstateID(vacancy, version, &ordinal, usedIDs)
-		substates = append(substates, substatecatalog.Substate{ID: id, Name: name})
-	}
-	cat := substatecatalog.Catalog{Substates: substates}
-	if err := substatecatalog.Validate(cat); err != nil {
+	if err := substatecatalog.Validate(out); err != nil {
 		return substatecatalog.Catalog{}, err
 	}
-	return cat, nil
+	return out, nil
 }
 
 func newSubstateID(vacancy uuid.UUID, version string, ordinal *int, used map[string]bool) string {
@@ -172,7 +165,7 @@ func newSubstateID(vacancy uuid.UUID, version string, ordinal *int, used map[str
 	}
 }
 
-func buildSettings(def processtemplate.Definition, keyToID map[string]string, activeIDs map[string]bool, prev processtemplate.Settings, hidden map[string]processtemplate.ColumnSettings) processtemplate.Settings {
+func buildSettings(def processtemplate.Definition, keyToID map[string]string, activeIDs map[string]bool, prev processtemplate.Settings, hidden map[string]processtemplate.ColumnSettings, catalog substatecatalog.Catalog) processtemplate.Settings {
 	out := processtemplate.Settings{
 		SchemaVersion: 1,
 		Columns:       make(map[string]processtemplate.ColumnSettings, len(def.Columns)),
@@ -185,16 +178,23 @@ func buildSettings(def processtemplate.Definition, keyToID map[string]string, ac
 		id := keyToID[col.Key]
 		cs := processtemplate.ColumnSettings{
 			Purpose: col.Purpose, MaxDays: col.MaxDays,
-			Advance: col.Advance, Notice: col.Notice, Interview: col.Interview,
+			Advance: col.Advance, Notice: col.Notice, Interview: col.Interview, Space: col.Space,
 		}
 		if col.Approval != nil {
 			cs.Approval = &processtemplate.Approval{Mode: col.Approval.Mode, Days: col.Approval.Days}
 		}
 		if col.OnNo != nil {
 			cs.OnNo = &processtemplate.OnNo{To: keyToID[col.OnNo.To]}
+			for _, step := range catalog.Of(id) {
+				if step.Name == col.OnNo.Step {
+					cs.OnNo = &processtemplate.OnNo{Step: step.ID}
+				}
+			}
 		}
 
-		carryHidden(&cs, hidden[id], activeIDs)
+		carryHidden(&cs, hidden[id], func(back processtemplate.OnNo) bool {
+			return activeIDs[back.To] || slices.ContainsFunc(catalog.Of(id), func(step substatecatalog.Substate) bool { return step.ID == back.Step })
+		})
 		if !baseKeys[col.Key] && cs.Purpose != nil && *cs.Purpose == "other" {
 			if p, ok := prev.Columns[id]; ok && p.Purpose == nil {
 				cs.Purpose = nil
@@ -207,7 +207,7 @@ func buildSettings(def processtemplate.Definition, keyToID map[string]string, ac
 	return out
 }
 
-func carryHidden(cs *processtemplate.ColumnSettings, hidden processtemplate.ColumnSettings, activeIDs map[string]bool) {
+func carryHidden(cs *processtemplate.ColumnSettings, hidden processtemplate.ColumnSettings, holds func(processtemplate.OnNo) bool) {
 	if cs.Advance == nil {
 		cs.Advance = hidden.Advance
 	}
@@ -217,7 +217,7 @@ func carryHidden(cs *processtemplate.ColumnSettings, hidden processtemplate.Colu
 	if cs.Approval == nil {
 		cs.Approval = hidden.Approval
 	}
-	if cs.OnNo == nil && hidden.OnNo != nil && activeIDs[hidden.OnNo.To] {
+	if cs.OnNo == nil && hidden.OnNo != nil && holds(*hidden.OnNo) {
 		cs.OnNo = hidden.OnNo
 	}
 }

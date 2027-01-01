@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -66,7 +67,7 @@ func TestPipelineFlow_DefaultsReplaceOrderNoOpAndVersionIsolation(t *testing.T) 
 		}
 		obj := draftFlowObject(t, response.body)
 		limits := obj["limits"].(map[string]any)
-		if len(obj) != 7 || obj["lifecycle"] == nil || obj["retired"] == nil || obj["applied_impact"] != nil || obj["structure_locked"] != false || obj["version"] != "0" || limits["maxCustomStages"] != float64(3) || limits["nameMaxLength"] != float64(40) {
+		if len(obj) != 7 || obj["lifecycle"] == nil || obj["retired"] == nil || obj["applied_impact"] != nil || obj["structure_locked"] != false || obj["version"] != "0" || limits["maxCustomStages"] != float64(12) || limits["nameMaxLength"] != float64(40) {
 			t.Fatalf("envelope: %s", response.body)
 		}
 	}
@@ -192,8 +193,12 @@ func TestPipelineFlow_RejectedRequestsLeaveEveryPersistedEffectUnchanged(t *test
 		cases = append(cases, rejection{mutation.name, "PUT", path, pipelineFlowBody(t, config), owner.token, map[string]string{"If-Match": tag}, 400, "validation_error"})
 	}
 	placement := `{"id":"` + c.Stages[4].ID + `"`
-	four := strings.Replace(body, placement, `{"name":"Uno"},{"name":"Dos"},{"name":"Tres"},{"name":"Cuatro"},`+placement, 1)
-	cases = append(cases, rejection{"four custom stages", "PUT", path, four, owner.token, map[string]string{"If-Match": tag}, 400, "validation_error"})
+	tooMany := ""
+	for i := range 13 {
+		tooMany += fmt.Sprintf(`{"name":"Otra %d"},`, i)
+	}
+	tooMany = strings.Replace(body, placement, tooMany+placement, 1)
+	cases = append(cases, rejection{"thirteen custom stages", "PUT", path, tooMany, owner.token, map[string]string{"If-Match": tag}, 400, "validation_error"})
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			before := pipelineFlowSnapshot(t, h, id)

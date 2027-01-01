@@ -57,8 +57,11 @@ func (b submissionsBoard) AsSystem(ctx context.Context, company, vacancy uuid.UU
 	}))
 }
 
-// readReturnTargets says where each column sends whom the client rejects, by what the vacancy says now (column-questions-v1, N2, N5).
-func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages []boardapp.Stage) (map[string]string, error) {
+// onNo is what happens to whom the client rejects: the column they go back to, or the step where they stay.
+type onNo struct{ to, step string }
+
+// readReturnTargets says it for each column, by what the vacancy says now (column-questions-v1, N2, N5, ST5).
+func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages []boardapp.Stage) (map[string]onNo, error) {
 	var raw []byte
 	err := tx.QueryRow(ctx, `SELECT settings FROM job_draft_process_settings WHERE draft_id=$1`, process).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -71,8 +74,9 @@ func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages
 		Columns map[string]struct {
 			Purpose *string `json:"purpose"`
 			OnNo    *struct {
-				To  string `json:"to"`
-				Off bool   `json:"off"`
+				To   string `json:"to"`
+				Step string `json:"step"`
+				Off  bool   `json:"off"`
 			} `json:"on_no"`
 		} `json:"columns"`
 	}
@@ -83,7 +87,7 @@ func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages
 	for i, stage := range stages {
 		pos[stage.ID] = i
 	}
-	out := map[string]string{}
+	out := map[string]onNo{}
 	for id, column := range settings.Columns {
 		if column.OnNo == nil || column.OnNo.Off {
 			continue
@@ -91,10 +95,14 @@ func readReturnTargets(ctx context.Context, tx pgx.Tx, process uuid.UUID, stages
 		if column.Purpose == nil || *column.Purpose != "client_approval" {
 			continue
 		}
+		if column.OnNo.Step != "" {
+			out[id] = onNo{step: column.OnNo.Step}
+			continue
+		}
 		from, listed := pos[id]
 		to, known := pos[column.OnNo.To]
 		if listed && known && to < from {
-			out[id] = column.OnNo.To
+			out[id] = onNo{to: column.OnNo.To}
 		}
 	}
 	return out, nil
@@ -116,7 +124,7 @@ func readClientColumns(ctx context.Context, tx pgx.Tx, process uuid.UUID) ([]str
 type submissionsVacancy struct {
 	mutation *boardstore.Mutation
 	items    map[uuid.UUID]*boardapp.Item
-	returns  map[string]string
+	returns  map[string]onNo
 	awaits   []string
 }
 
@@ -126,7 +134,7 @@ func (v *submissionsVacancy) Stages() []submissions.Stage {
 	stages := v.mutation.Pipeline().Stages
 	out := make([]submissions.Stage, len(stages))
 	for i, stage := range stages {
-		out[i] = submissions.Stage{ID: stage.ID, Placement: stage.Kind == "placement", ReturnTo: v.returns[stage.ID], AwaitsClient: slices.Contains(v.awaits, stage.ID)}
+		out[i] = submissions.Stage{ID: stage.ID, Placement: stage.Kind == "placement", ReturnTo: v.returns[stage.ID].to, StayIn: v.returns[stage.ID].step, AwaitsClient: slices.Contains(v.awaits, stage.ID)}
 	}
 	return out
 }
@@ -163,6 +171,14 @@ func (v *submissionsVacancy) Move(ctx context.Context, candidate *submissions.Ca
 
 func (v *submissionsVacancy) PutBack(ctx context.Context, candidate *submissions.Candidate, stage string) error {
 	return v.carry(ctx, candidate, stage, v.mutation.PutBack)
+}
+
+func (v *submissionsVacancy) Step(ctx context.Context, candidate *submissions.Candidate, step string) error {
+	item := v.items[candidate.ID]
+	if item == nil {
+		return errors.New("candidate was not locked")
+	}
+	return v.mutation.Step(ctx, item, step)
 }
 
 func (v *submissionsVacancy) carry(ctx context.Context, candidate *submissions.Candidate, stage string, move func(context.Context, *boardapp.Item, string) error) error {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,13 +144,13 @@ func (w *processWorld) getProcess(t *testing.T, actor draftFlowActor, id string)
 }
 
 type processResponse struct {
-	CanEdit        bool                       `json:"can_edit"`
-	ReadOnlyReason *string                    `json:"read_only_reason"`
-	Definition     processtemplate.Definition `json:"definition"`
-	IDs            map[string]string          `json:"ids"`
-	StepIDs        map[string]string          `json:"step_ids"`
-	People         map[string]int             `json:"people"`
-	StepsInUse     []string                   `json:"steps_in_use"`
+	CanEdit        bool                         `json:"can_edit"`
+	ReadOnlyReason *string                      `json:"read_only_reason"`
+	Definition     processtemplate.Definition   `json:"definition"`
+	IDs            map[string]string            `json:"ids"`
+	StepIDs        map[string]map[string]string `json:"step_ids"`
+	People         map[string]int               `json:"people"`
+	StepsInUse     map[string][]string          `json:"steps_in_use"`
 }
 
 func parseProcess(t *testing.T, r draftFlowResponse) processResponse {
@@ -418,7 +419,7 @@ func TestVacancyProcess_PeopleAndStepsInUse(t *testing.T) {
 	}
 
 	got = parseProcess(t, w.getProcess(t, w.owner, id))
-	if len(got.StepsInUse) != 1 || got.StepsInUse[0] != "Entrevista técnica" {
+	if len(got.StepsInUse) != 1 || !slices.Equal(got.StepsInUse["in_process"], []string{"Entrevista técnica"}) || got.StepIDs["in_process"]["Entrevista técnica"] != substateUUID {
 		t.Fatalf("want [Entrevista técnica], got %v", got.StepsInUse)
 	}
 }

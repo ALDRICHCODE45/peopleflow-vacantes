@@ -30,6 +30,10 @@ func substateCatalogOf(t *testing.T, body []byte) substatecatalog.Catalog {
 
 func substateWriteBody(t *testing.T, c substatecatalog.Catalog) []byte {
 	t.Helper()
+	c.Substates = append([]substatecatalog.Substate{}, c.Substates...)
+	for i := range c.Substates {
+		c.Substates[i].StageID = "" // It is read, and never written here.
+	}
 	raw, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)

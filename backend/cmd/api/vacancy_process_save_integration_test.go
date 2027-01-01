@@ -62,6 +62,7 @@ func (c *processCase) without(key string) string {
 	id := c.read.IDs[key]
 	c.read.Definition.Columns = slices.DeleteFunc(c.read.Definition.Columns, func(column processtemplate.Column) bool { return column.Key == key })
 	delete(c.read.IDs, key)
+	delete(c.read.StepIDs, key)
 	return id
 }
 
@@ -332,12 +333,13 @@ func TestVacancyProcessSave_SomebodySavedBefore(t *testing.T) {
 func TestVacancyProcessSave_Steps(t *testing.T) {
 	c := newProcessCase(t)
 	person := c.addPerson(t, c.id, c.read.IDs["in_process"])
-	offer := c.read.StepIDs["Oferta"]
+	offer := c.read.StepIDs["in_process"]["Oferta"]
 	if _, err := c.pool.Exec(context.Background(), `UPDATE process_participations SET substate_id=$2 WHERE id=$1`, person, offer); err != nil {
 		t.Fatal(err)
 	}
-	steps := c.read.Definition.Substates
-	c.read.Definition.Substates, c.read.StepIDs = []string{"Fecha de ingreso"}, map[string]string{"Fecha de ingreso": c.read.StepIDs["Fecha de ingreso"]}
+	column := c.column("in_process")
+	steps := column.Steps
+	column.Steps, c.read.StepIDs["in_process"] = []string{"Fecha de ingreso"}, map[string]string{"Fecha de ingreso": c.read.StepIDs["in_process"]["Fecha de ingreso"]}
 	r := c.save(t, nil)
 	c.want(t, r, 409, "substate_in_use")
 	if !strings.Contains(string(r.body), offer) {
@@ -345,13 +347,64 @@ func TestVacancyProcessSave_Steps(t *testing.T) {
 	}
 	// With another name it is the same one, and whoever is in it stays.
 	c.reload(t)
-	c.read.Definition.Substates = append([]string{"Oferta final"}, steps[1:]...)
-	c.read.StepIDs["Oferta final"] = offer
-	delete(c.read.StepIDs, "Oferta")
+	c.column("in_process").Steps = append([]string{"Oferta final"}, steps[1:]...)
+	c.read.StepIDs["in_process"]["Oferta final"] = offer
+	delete(c.read.StepIDs["in_process"], "Oferta")
 	c.want(t, c.save(t, nil), 200, "")
 	c.reload(t)
-	if c.read.StepIDs["Oferta final"] != offer || !slices.Equal(c.read.StepsInUse, []string{"Oferta final"}) {
+	if c.read.StepIDs["in_process"]["Oferta final"] != offer || !slices.Equal(c.read.StepsInUse["in_process"], []string{"Oferta final"}) {
 		t.Errorf("%+v %v", c.read.StepIDs, c.read.StepsInUse)
+	}
+}
+
+// Each column has its own steps (column-questions-v1 §4): they are chosen there, left behind on moving, and go away with it.
+func TestVacancyProcessSave_StepsOfAnyColumn(t *testing.T) {
+	c := newProcessCase(t)
+	person := c.addPerson(t, c.id, c.read.IDs["own_1"])
+	c.column("own_1").Steps, c.column("screening").Steps, c.column("screening").Space = []string{"No contesta", "Le interesa"}, []string{"No contesta"}, 120
+	c.want(t, c.save(t, nil), 200, "")
+	c.reload(t)
+	mine, theirs := c.read.StepIDs["own_1"]["No contesta"], c.read.StepIDs["screening"]["No contesta"]
+	if mine == "" || theirs == "" || mine == theirs || c.column("screening").Space != 120 {
+		t.Fatalf("%+v", c.read.StepIDs)
+	}
+	item := "/v2/me/company/job-drafts/" + c.id + "/participations/" + person.String()
+	step := func(id string) draftFlowResponse {
+		read := draftFlowObject(t, c.do(t, "GET", item, "", c.owner.token, nil).body)
+		return c.do(t, "POST", item+"/substate", `{"substate_id":"`+id+`"}`, c.owner.token, map[string]string{"If-Match": read["etag"].(string), "Content-Type": "application/json"})
+	}
+	c.want(t, step(theirs), 409, "step_of_another_column")
+	c.want(t, step(mine), 200, "")
+	board := c.do(t, "GET", "/v2/me/company/job-drafts/"+c.id+"/board", "", c.owner.token, nil)
+	if !strings.Contains(string(board.body), `{"id":"`+mine+`","name":"No contesta","stage_id":"`+c.read.IDs["own_1"]+`"}`) {
+		t.Errorf("the board says the column of each step: %d %.600s", board.status, board.body)
+	}
+	// The column goes away with somebody in one of its steps: they are moved, and their history says which one it was.
+	c.reload(t)
+	if !slices.Equal(c.read.StepsInUse["own_1"], []string{"No contesta"}) {
+		t.Errorf("%+v", c.read.StepsInUse)
+	}
+	gone := c.without("own_1")
+	c.want(t, c.save(t, map[string]any{"confirm_impact": true, "moves": []map[string]string{{"from": gone, "to": "screening"}}}), 200, "")
+	if c.stageOf(t, person) != c.read.IDs["screening"] || c.count(t, `SELECT count(*) FROM process_participations WHERE id=$1 AND substate_id IS NULL`, person) != 1 ||
+		c.count(t, `SELECT count(*) FROM participation_stage_history WHERE participation_id=$1 AND event_kind='substate' AND from_substate_name='No contesta' AND to_substate_id IS NULL`, person) != 1 {
+		t.Error("they start without a step, and nothing is forgotten")
+	}
+}
+
+// The pages from before go on writing the shape of before while they are changed (§4.3).
+func TestVacancyProcessSave_StepsAsBefore(t *testing.T) {
+	c := newProcessCase(t)
+	steps, ids := c.column("in_process").Steps, c.read.StepIDs["in_process"]
+	c.column("in_process").Steps, c.read.Definition.Substates = nil, append(slices.Clone(steps), "Alta en nómina")
+	body, err := json.Marshal(map[string]any{"version": c.read.Version, "definition": c.read.Definition, "ids": c.read.IDs, "step_ids": ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.want(t, c.do(t, "PUT", "/v2/me/company/job-drafts/"+c.id+"/process", string(body), c.owner.token, map[string]string{"Content-Type": "application/json"}), 200, "")
+	c.reload(t)
+	if got := c.column("in_process").Steps; len(got) != len(steps)+1 || len(c.read.Definition.Substates) != 0 || c.read.StepIDs["in_process"]["Oferta"] != ids["Oferta"] {
+		t.Errorf("%v %+v", got, c.read.StepIDs)
 	}
 }
 

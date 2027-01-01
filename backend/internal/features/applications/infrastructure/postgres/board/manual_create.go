@@ -146,6 +146,9 @@ func (s *Store) CreateManual(ctx context.Context, company, actor, id uuid.UUID, 
 		if err != nil {
 			return app.ManualCreated{}, err
 		}
+		if err := s.setStay(ctx, tx, p, &item); err != nil {
+			return app.ManualCreated{}, err
+		}
 		cover, err := coverage(ctx, tx, id, p)
 		if err != nil {
 			return app.ManualCreated{}, err

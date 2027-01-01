@@ -78,7 +78,7 @@ func TestPipeline_DefaultReadSaveNoOpAuditAndIndependentVersions(t *testing.T) {
 			NameMaxLength   int `json:"nameMaxLength"`
 		} `json:"limits"`
 	}
-	if err := json.Unmarshal(first.Body, &env); err != nil || env.Version != "0" || env.Limits.MaxCustomStages != 3 || env.Limits.NameMaxLength != 40 || !pipelineConfigOf(t, first.Body).Equal(pipelineconfig.Defaults(id)) {
+	if err := json.Unmarshal(first.Body, &env); err != nil || env.Version != "0" || env.Limits.MaxCustomStages != 12 || env.Limits.NameMaxLength != 40 || !pipelineConfigOf(t, first.Body).Equal(pipelineconfig.Defaults(id)) {
 		t.Fatalf("default response: %s %v", first.Body, err)
 	}
 	c := pipelineConfigOf(t, first.Body)

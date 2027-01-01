@@ -19,6 +19,7 @@ import (
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/businessdays"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/history"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -146,7 +147,7 @@ var originalItemSQL = itemProjectionSQL(false)
 
 func itemProjectionSQL(effective bool) string {
 	return `SELECT p.id,p.stage_id,p.version,COALESCE(cc.id,u.id),CASE WHEN o.corrections ? 'full_name' THEN o.corrections->>'full_name' ELSE COALESCE(cc.full_name,u.full_name) END,p.created_at,p.source,COALESCE(corrected.id,mc.id,l.id),COALESCE(corrected.file_name,mc.file_name,l.name),
- COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND h.event_kind<>'not_applicable'),p.created_at),
+ COALESCE((SELECT max(h.created_at) FROM participation_stage_history h WHERE h.participation_id=p.id AND ` + history.ByHand + `),p.created_at),
  p.previous_stage_id,p.reason_group,p.reason_code,p.discarded_at,p.substate_id,
  CASE WHEN snap.profile->'location' IS NULL OR snap.profile->'location' = 'null'::jsonb THEN snap.profile
  ELSE jsonb_set(snap.profile,'{location}',jsonb_build_object(
@@ -272,7 +273,8 @@ func (s *Store) setStay(ctx context.Context, tx pgx.Tx, p app.Pipeline, items ..
 		if err != nil {
 			return err
 		}
-		item := active[id]
+		item, since := active[id], entered.UTC()
+		item.StageSince = &since
 		item.BusinessDaysInStage, item.Stalled = s.calendar.Stalled(entered, now, item.StageID == placement(p), limits.Of(item.StageID))
 		return nil
 	})
@@ -349,7 +351,7 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 		return out, err
 	}
 	out.ScreeningFilters = app.ChoiceFilters(form)
-	out.Substates, err = readSubstates(ctx, tx, id)
+	out.Substates, err = readSubstates(ctx, tx, id, p)
 	if err != nil {
 		return out, err
 	}
@@ -415,8 +417,8 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 		if order[a.StageID] != order[b.StageID] {
 			return order[a.StageID] < order[b.StageID]
 		}
-		if !a.MovedAt.Equal(b.MovedAt) {
-			return a.MovedAt.After(b.MovedAt)
+		if at, other := a.Since(), b.Since(); !at.Equal(other) {
+			return at.After(other)
 		}
 		return a.ID.String() < b.ID.String()
 	})

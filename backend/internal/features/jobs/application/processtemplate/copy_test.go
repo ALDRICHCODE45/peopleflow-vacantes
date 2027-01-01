@@ -3,6 +3,7 @@ package processtemplate
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -154,9 +155,10 @@ func TestPortal_DefaultsAndRules(t *testing.T) {
 func TestDecode_UsesTheRuleOfTheBoardForNames(t *testing.T) {
 	out, err := Decode(document(t, func(r map[string]any) {
 		column(r, 1)["name"] = "Filtro   telefónico"
+		delete(column(r, 6), "steps")
 		r["substates"] = []any{"Primer \t día"}
 	}), places{})
-	if err != nil || out.Columns[1].Name != "Filtro telefónico" || out.Substates[0] != "Primer día" {
+	if err != nil || out.Columns[1].Name != "Filtro telefónico" || len(out.Substates) != 0 || out.Columns[slices.IndexFunc(out.Columns, func(c Column) bool { return c.Key == "in_process" })].Steps[0] != "Primer día" {
 		t.Fatalf("%+v %v", out.Columns, err)
 	}
 	// «Descartados» is the way out of every board.

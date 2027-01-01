@@ -352,7 +352,8 @@ func TestChange_StepIDs(t *testing.T) {
 	currentSubs := cp.Substates
 
 	// Rename a step.
-	from.Substates[0] = "Propuesta"
+	at := slices.IndexFunc(from.Columns, func(c processtemplate.Column) bool { return c.Key == "in_process" })
+	from.Columns[at].Steps[0] = "Propuesta"
 	raw2, _ := json.Marshal(from)
 	sids := map[string]string{"Propuesta": currentSubs.Substates[0].ID}
 	body := requestBody(t, raw2, ids, sids, nil, false)
@@ -397,6 +398,40 @@ func TestChange_StepIDs(t *testing.T) {
 	_, err = Change(vacancy, "1", v, req)
 	if !errors.Is(err, drafts.ErrInvalidRequest) {
 		t.Errorf("duplicate step id: %v", err)
+	}
+}
+
+// Each column has its own (column-questions-v1 §4): the same name is two steps, and none changes column.
+func TestChange_StepsByColumn(t *testing.T) {
+	vacancy := uuid.New()
+	v, cp := vacancyFrom(t, processtemplate.Ready()[1].Definition, vacancy)
+	from, ids := processtemplate.From(v), processtemplate.ColumnIDs(cp.Pipeline)
+	oferta := cp.Substates.Of(ids["in_process"])[0]
+	from.Columns[4].Steps, from.Columns[4].OnNo, from.Columns[1].Space = []string{"Oferta", "Más adelante"}, &processtemplate.OnNo{Step: "Más adelante"}, 40
+	raw, _ := json.Marshal(from)
+	send := func(steps any) (Next, error) {
+		body, _ := json.Marshal(map[string]any{"version": "v1", "definition": json.RawMessage(raw), "ids": ids, "step_ids": steps})
+		req, err := Decode(body)
+		if err != nil {
+			return Next{}, err
+		}
+		return Change(vacancy, "1", v, req)
+	}
+	next, err := send(map[string]any{"in_process": map[string]string{"Oferta": oferta.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := next.Catalog.Of(ids["own_2"])
+	if len(mine) != 2 || mine[0].ID == oferta.ID || next.Catalog.Of(ids["in_process"])[0] != oferta || next.Settings.Columns[ids["own_2"]].OnNo.Step != mine[1].ID || next.Settings.Columns[ids["screening"]].Space != 40 {
+		t.Fatalf("%+v %+v", next.Catalog, next.Settings.Columns)
+	}
+	for name, steps := range map[string]any{
+		"a step of another column": map[string]any{"own_2": map[string]string{"Oferta": oferta.ID}},
+		"both ways at once":        map[string]any{"Oferta": oferta.ID, "own_2": map[string]string{}},
+	} {
+		if _, err := send(steps); !errors.Is(err, drafts.ErrInvalidRequest) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 
