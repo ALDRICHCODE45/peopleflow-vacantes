@@ -97,6 +97,7 @@ export function figureTitle({ kind, params }: DetailState): string {
     }
     case "candidates": {
       const base = params.stalled === "true" ? "Candidatos detenidos" : "Candidatos";
+      if (params.column_name) return `${base} en ${params.column_name}`;
       const kind = single(params.stage_kind);
       if (kind) return `${base} en ${STAGE_KIND_LABEL[kind as keyof typeof STAGE_KIND_LABEL]}`;
       return params.stage_kind === IN_PROCESS_KINDS ? `${base} en proceso` : base;
@@ -158,7 +159,8 @@ export function filterChips(state: DetailState, applied?: AppliedFilters): Chip[
   if (params.held) add("held", `Permanencia: ${HELD_LABEL[params.held]}`);
   if (params.direction) add("direction", `Dirección: ${DIRECTION_LABEL[params.direction]}`);
   if (params.reason) add("reason", `Motivo: ${list(params.reason, REASSIGNMENT_REASON_LABEL)}`);
-  if (params.stage_kind) add("stage_kind", `Etapa: ${list(params.stage_kind, STAGE_KIND_LABEL)}`);
+  if (params.stage_kind) add("stage_kind", params.stage_kind === IN_PROCESS_KINDS ? "En proceso" : `Etapa: ${list(params.stage_kind, STAGE_KIND_LABEL)}`);
+  if (params.column_name) add("column_name", `Columna: ${params.column_name}`);
   if (params.stalled) add("stalled", "Solo detenidos");
   if (params.channel) add("channel", `Canal: ${list(params.channel, CHANNEL_LABEL)}`);
   return chips;

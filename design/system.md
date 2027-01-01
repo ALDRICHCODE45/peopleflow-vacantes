@@ -912,7 +912,7 @@ above; spacing is in Tailwind steps (4 px). Status: binding; approved with artbo
 
 1. **Reading order.** Header → KPI strip → main analysis row → attention / rankings → detail tables. Each step answers
    one question: *how are we doing → why → who or what → the rows*. Detail is always last and opt-in. Section titles
-   are short professional nouns («Cumplimiento de entregas», «Pipeline por etapa», «Desempeño por reclutador»), never
+   are short professional nouns («Cumplimiento de entregas», «Tu proceso», «Desempeño por reclutador»), never
    colloquial questions, and carry no explanatory sentence under them.
 2. **Header.** Page title 24/600, one sentence of context (14 muted), period selector and at most one primary action
    on the right. Freshness («Actualizado hoy 10:42») lives here, once, 12 muted.
@@ -969,6 +969,12 @@ above; spacing is in Tailwind steps (4 px). Status: binding; approved with artbo
 
 A section never disappears silently when its emptiness is meaningful to the person (a tab, a panel, a list the
 person manages); optional public content (job detail sections, careers-site blocks) may be omitted.
+
+**The report of the process** (`/empresa/metricas/proceso`, binding since 2027-01-01, `design/process-report`, `features/company-metrics/process/`).
+The columns are always called what the company calls them, never by kind. One sentence says what matters most before any figure. The river is as
+wide as the people who arrived at each column, `--primary` at 30%; orange (`--hot`, `--hot-band`, only inside `process.module.css`) means one thing:
+longer than the limit the company set. Violet tiles are the columns of the client. Inside an open column the boxes are `--background` with a 20 px
+radius, an exception to rule 4: it is one job told in parts. Below 760 px of its own width the river falls and a column opens in its place.
 
 ## Espacio del candidato (binding since 2026-11-18)
 

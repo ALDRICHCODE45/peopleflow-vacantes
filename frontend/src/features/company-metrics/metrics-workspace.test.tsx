@@ -93,7 +93,7 @@ describe("board (artboard 07)", () => {
     await waitFor(() => expect(summary).toHaveBeenCalledWith({}));
     for (const action of sectionActions) await waitFor(() => expect(action).toHaveBeenCalledWith({}));
     expect(screen.getAllByRole("region").slice(0, 7).map(region => within(region).getAllByRole("heading", { level: 2 })[0].textContent))
-      .toEqual(["Resumen", "Cierres y entregas", "Cumplimiento de entregas", "Pipeline por etapa", "Retrasos y reasignaciones", "Desempeño por reclutador", "Origen de las postulaciones"]);
+      .toEqual(["Resumen", "Cierres y entregas", "Cumplimiento de entregas", "Tu proceso", "Retrasos y reasignaciones", "Desempeño por reclutador", "Origen de las postulaciones"]);
   });
 
   it("states freshness once in the header: as_of, the applied period and the definitions version", async () => {
@@ -285,7 +285,7 @@ describe("process filter «Originales / Reemplazos» (S7)", () => {
     for (const name of ["Entregas a tiempo", "Placements", "Reasignaciones", "Estado de entregas"]) expect(within(article(name)).queryByText(NOTE), name).not.toBeInTheDocument();
     const target = (await screen.findByRole("heading", { name: "Meta de cierre" })).closest('[data-slot="card"]') as HTMLElement;
     expect(within(target).getByText(NOTE)).toBeInTheDocument();
-    for (const name of ["Entregas vencidas", "Reasignaciones por motivo", "Candidatos por etapa", "Vacantes con más candidatos"]) {
+    for (const name of ["Entregas vencidas", "Reasignaciones por motivo", "Candidatos por columna", "Vacantes con más candidatos"]) {
       expect(within((await screen.findByRole("heading", { name })).closest('[data-slot="card"]') as HTMLElement).queryByText(NOTE), name).not.toBeInTheDocument();
     }
     const recruiters = await screen.findByRole("region", { name: "Desempeño por reclutador" });

@@ -296,6 +296,13 @@ export function pipeline(overrides: Partial<PipelineSection> = {}): PipelineSect
       { kind: "custom", candidates: 0, median_business_days_in_stage: null, stalled: 0 },
       { kind: "placement", candidates: 2, median_business_days_in_stage: 1, stalled: 0 },
     ],
+    columns: [
+      { name: "Nuevos", kind: "new", candidates: 48, median_business_days_in_stage: 1, stalled: 2 },
+      { name: "Primera llamada", kind: "screening", candidates: 32, median_business_days_in_stage: 3, stalled: 4 },
+      { name: "Terna al cliente", kind: "custom", candidates: 1, median_business_days_in_stage: 4, stalled: 0 },
+      { name: "Entrevista", kind: "in_process", candidates: 18, median_business_days_in_stage: 6.5, stalled: 7 },
+      { name: "Placement", kind: "placement", candidates: 2, median_business_days_in_stage: 1, stalled: 0 },
+    ],
     top_vacancies: [
       { vacancy: { draft_id: draftId, title: "Analista de crédito Sr." }, requester: { kind: "client", id: clientId, name: "Grupo Bimbo" },
         responsible: { user_id: marianaId, name: "Mariana Torres", former_member: false }, in_process: 14 },
@@ -309,7 +316,7 @@ export function pipeline(overrides: Partial<PipelineSection> = {}): PipelineSect
 export function candidateList(overrides: Partial<CandidateList> = {}): CandidateList {
   return {
     ...v2Header, total: 2,
-    facets: { stage_kind: { new: 2, screening: 2, screening_ok: 1, in_process: 7, custom: 0, placement: 0 }, stalled: 2 },
+    facets: { stage_kind: { new: 2, screening: 2, screening_ok: 1, in_process: 7, custom: 0, placement: 0 }, stalled: 2, column: [{ name: "Filtro telefónico", kind: "screening", candidates: 5 }, { name: "Entrevista", kind: "in_process", candidates: 7 }] },
     applied_filters: { stage_kind: ["screening"], stalled: true },
     items: [
       { participation_id: "70000000-0000-4000-8000-000000000001", candidate: { id: "50000000-0000-4000-8000-000000000001", full_name: "Lucía Herrera Gómez" },

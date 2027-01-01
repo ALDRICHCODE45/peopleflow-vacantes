@@ -176,7 +176,7 @@ export const pipelineSchema = z.object({
   stalled_threshold_business_days: count,
   stages: z.array(z.object({ kind: stageKindSchema, candidates: count, median_business_days_in_stage: median, stalled: count }).strict()),
   // process-report-v1 §5: the same people by the name the company gave each column; absent on an old API.
-  columns: z.array(columnFigureSchema).optional(),
+  columns: z.array(columnFigureSchema),
   top_vacancies: z.array(z.object({
     vacancy: z.object({ draft_id: text, title: z.string().nullable(), ...replacementRefKeys }).strict(), requester: requesterSchema, responsible: personSchema.nullable(), in_process: count,
   }).strict()).max(5),
@@ -200,7 +200,7 @@ export const appliedFiltersSchema = z.object({
   closing_target: z.string().optional(), direction: z.string().optional(), held: z.boolean().optional(),
   // replacement-processes-v1 «Metrics»: echoed by every list; absent on an old backend and when the view is «Todos».
   process_kind: z.string().optional(),
-  stage_kind: z.array(z.string()).optional(), stalled: z.boolean().optional(), channel: z.array(z.string()).optional(),
+  stage_kind: z.array(z.string()).optional(), column_name: z.string().optional(), stalled: z.boolean().optional(), channel: z.array(z.string()).optional(),
 });
 const detailList = <R extends z.ZodTypeAny, F extends z.ZodTypeAny>(row: R, facets: F) => z.object({
   ...envelope, total: count, facets, applied_filters: appliedFiltersSchema, items: z.array(row).max(100), next_cursor: z.string().nullable(),
@@ -238,6 +238,7 @@ export const reassignmentListSchema = detailList(reassignmentRowSchema, z.object
 export const candidateListSchema = detailList(candidateListRowSchema, z.object({
   stage_kind: z.object({ new: count, screening: count, screening_ok: count, in_process: count, custom: count, placement: count, retired: count.optional() }),
   stalled: count,
+  column: z.array(z.object({ name: text, kind: stageKindSchema, candidates: count })),
 }));
 /** Its `total` is the sum of applications in the chosen channels (the origin figure), not the row count. */
 export const applicationListSchema = detailList(applicationListRowSchema, z.object({ channel: z.object(channels) }));

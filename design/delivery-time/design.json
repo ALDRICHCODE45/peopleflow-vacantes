@@ -1,0 +1,41 @@
+{
+  "title": "Cuánto tardas en entregar",
+  "brief": "Cuánto tarda el equipo en entregar una vacante (no hasta la contratación): lo normal, si sube o baja, quién menos y quién más, qué tipo de vacante tarda más, comparación entre reclutadores y fechas.",
+  "artboards": [
+    {
+      "file": "01-cuanto-tardas.html",
+      "title": "01 · Cuánto tardas",
+      "tradeoff": "Cada punto es una vacante entregada; la línea, lo normal de cada mes.",
+      "width": 1512,
+      "height": 1330
+    },
+    {
+      "file": "02-comparar.html",
+      "title": "02 · Comparar a dos personas",
+      "tradeoff": "Las tocas en la lista y aparecen arriba, cada una con su línea.",
+      "width": 1512,
+      "height": 1330
+    },
+    {
+      "file": "03-una-entrega.html",
+      "title": "03 · Una entrega",
+      "tradeoff": "Tocas un punto y te dice qué pasó con esa vacante. Abajo, agrupadas por nivel.",
+      "width": 1512,
+      "height": 1400
+    },
+    {
+      "file": "04-en-celular.html",
+      "title": "04 · En celular",
+      "tradeoff": "Lo mismo, hacia abajo.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "05-en-oscuro.html",
+      "title": "05 · En oscuro",
+      "tradeoff": "La primera, en oscuro.",
+      "width": 1512,
+      "height": 1330
+    }
+  ]
+}

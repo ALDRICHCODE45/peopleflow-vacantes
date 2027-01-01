@@ -1,37 +1,43 @@
 "use client";
-import type { ReactNode } from "react";
-import { Briefcase, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Briefcase, ChevronRight, Users } from "lucide-react";
 import { SectionEmpty } from "@/components/feedback/state-card";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { fullest } from "../choice";
 import { drilldownHref, type Drilldown } from "../drilldown";
 import { Figure } from "../figure";
-import { formatMedian, number, personName, plural, requesterLabel, STAGE_KIND_LABEL, type PipelineSection as PipelineSectionData } from "../model";
+import { formatMedian, number, personName, plural, requesterLabel, type PipelineSection as PipelineSectionData } from "../model";
 import { CHART_ACCENT } from "../palette";
+import { processHref } from "../process/query";
 import { VacancyWithKind } from "../process-kind";
 import { MetricsSection } from "../section";
 import type { SectionProps } from "./types";
 
 type Href = (target: Drilldown, count: number) => string | null;
-type Stage = PipelineSectionData["stages"][number];
+type ColumnFigure = PipelineSectionData["columns"][number];
+/** Past these, the columns with fewer people wait behind a button. */
+const MOST_COLUMNS = 10;
 type TopVacancy = PipelineSectionData["top_vacancies"][number];
 
 /** «Ver el 1 candidato» / «Ver los 48 candidatos»: the accessible name of a drillable figure (rule 16). */
 const see = (count: number, singular: string, pluralForm: string, tail = "") => `Ver ${count === 1 ? `el 1 ${singular}` : `los ${number.format(count)} ${pluralForm}`}${tail}`;
 /** The stage kinds of a top vacancy's «en proceso» (§4.4 with DD2): active, neither new nor placement, as in the figure. */
 const IN_PROCESS_KINDS = "screening,screening_ok,in_process,custom,retired";
-const STAGE_BAR = "color-mix(in oklab, var(--primary) 28%, var(--pf-tint-base))";
-// The stage column fits the longest label («Columnas retiradas», «Columnas propias») at 14/500 without truncating.
-const STAGE_GRID = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 sm:grid-cols-[minmax(0,152px)_minmax(0,1fr)_72px_128px_112px]";
+const COLUMN_BAR = "color-mix(in oklab, var(--primary) 28%, var(--pf-tint-base))";
+// The names are the company's own, up to 40 characters: they take a second line before being cut.
+const COLUMN_GRID = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_72px_128px_112px]";
 
 /** Rule 7: «foto de hoy» and the stalled threshold are explanations, so they live in the popover. */
 function help(threshold: number | undefined) {
   const items: [string, string][] = [
-    ["Foto de hoy", "Foto de hoy; no depende del periodo. Cuenta a los candidatos activos de las vacantes abiertas (publicadas, sin cerrar), por el tipo de su etapa actual. Las columnas propias de cada vacante se suman juntas; los descartados no cuentan."],
-    ["Mediana en etapa", "Mediana de días hábiles desde que la persona entró a su etapa actual."],
-    ["Detenidos", threshold === undefined ? "Personas que llevan más tiempo del debido en la misma etapa. Placement no cuenta."
-      : `Detenido = ${plural(threshold, "día hábil", "días hábiles")} o más en la etapa, o el tiempo máximo que diga su columna. Placement no cuenta.`],
+    ["Foto de hoy", "Foto de hoy; no depende del periodo. Cuenta a los candidatos activos de las vacantes abiertas (publicadas, sin cerrar), por la columna en la que están, con los nombres que tú pusiste. Las que se llaman igual en varias vacantes se suman; los descartados no cuentan."],
+    ["Llevan ahí", "Mediana de días hábiles desde que la persona entró a su columna actual."],
+    ["Detenidos", threshold === undefined ? "Personas que llevan más tiempo del debido en la misma columna. Placement no cuenta."
+      : `Detenido = ${plural(threshold, "día hábil", "días hábiles")} o más en la columna, o el tiempo máximo que diga su columna. Placement no cuenta.`],
     ["Vacantes con más candidatos", "Las vacantes abiertas con más candidatos en proceso: activos fuera de Nuevos y Placement."],
   ];
   return <dl className="flex flex-col gap-3">
@@ -50,56 +56,60 @@ function PipelineCard({ title, caption, className, children }: { title: string; 
   </Card>;
 }
 
-/** «Pipeline por etapa» (artboard 07): candidates by stage kind today and the open vacancies with most candidates. */
+/** «Tu proceso» (`design/process-report/06`, before «Pipeline por etapa»): today's candidates by the columns of the company, and the open vacancies with most of them. */
 export function PipelineSection({ state, filters, period }: SectionProps<PipelineSectionData>) {
   const href: Href = (target, count) => drilldownHref(target, { ...filters, ...period }, { count });
-  return <MetricsSection title="Pipeline por etapa" subject="el pipeline por etapa" state={state}
-    help={{ title: "Cómo se calcula el pipeline", body: help(state.data?.stalled_threshold_business_days) }}
+  return <MetricsSection title="Tu proceso" subject="tu proceso" state={state} helpFirst
+    actions={<Link href={processHref({ ...filters, ...period })} className="inline-flex min-h-10 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-primary-text outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">Ver el recorrido completo<ChevronRight aria-hidden="true" className="size-4" /></Link>}
+    help={{ title: "Cómo se calcula tu proceso", body: help(state.data?.stalled_threshold_business_days) }}
     skeleton={<PipelineSkeleton />}>
     {data => <div className="grid gap-6 xl:grid-cols-12">
-      <Stages stages={data.stages} href={href} />
+      <Columns columns={data.columns} href={href} />
       <TopVacancies vacancies={data.top_vacancies} href={href} />
     </div>}
   </MetricsSection>;
 }
 
-function Stages({ stages, href }: { stages: Stage[]; href: Href }) {
-  const total = stages.reduce((sum, stage) => sum + stage.candidates, 0);
-  const max = Math.max(0, ...stages.map(stage => stage.candidates));
-  // Rule 8: one accent bar, the stage holding the most stalled people.
-  const hot = stages.reduce<Stage | null>((top, stage) => stage.stalled > (top?.stalled ?? 0) ? stage : top, null);
-  return <PipelineCard title="Candidatos por etapa" className="xl:col-span-8"
+function Columns({ columns, href }: { columns: ColumnFigure[]; href: Href }) {
+  const [whole, setWhole] = useState(false);
+  const total = columns.reduce((sum, column) => sum + column.candidates, 0);
+  const max = Math.max(0, ...columns.map(column => column.candidates));
+  // Rule 8: one accent bar, the column holding the most stalled people.
+  const hot = columns.reduce<ColumnFigure | null>((top, column) => column.stalled > (top?.stalled ?? 0) ? column : top, null);
+  const { shown, hidden } = fullest(columns, MOST_COLUMNS), left = hidden.reduce((sum, column) => sum + column.candidates, 0);
+  return <PipelineCard title="Candidatos por columna" className="xl:col-span-8"
     caption={total > 0 && <>Hoy · <Figure href={href({ kind: "candidates", params: {} }, total)} label={see(total, "candidato en vacantes abiertas", "candidatos en vacantes abiertas")}>{number.format(total)}</Figure> {total === 1 ? "candidato" : "candidatos"} en vacantes abiertas</>}>
-    {total === 0 ? <SectionEmpty icon={Users} tone="empty" title="Sin candidatos en proceso" description="Aquí verás cuántas personas hay en cada etapa de las vacantes abiertas." />
+    {total === 0 ? <SectionEmpty icon={Users} tone="empty" title="Sin candidatos en proceso" description="Aquí verás cuántas personas hay en cada columna de tus vacantes abiertas." />
       : <div>
-        <div aria-hidden="true" className={cn(STAGE_GRID, "pb-2 text-xs font-medium text-muted-foreground")}>
-          <span>Etapa</span><span className="hidden sm:block" /><span className="text-right">Candidatos</span><span className="hidden text-right sm:block">Mediana en etapa</span><span className="text-right">Detenidos</span>
+        <div aria-hidden="true" className={cn(COLUMN_GRID, "pb-2 text-xs font-medium text-muted-foreground")}>
+          <span>Columna</span><span className="hidden sm:block" /><span className="text-right">Candidatos</span><span className="hidden text-right sm:block">Llevan ahí</span><span className="text-right">Detenidos</span>
         </div>
         <ul className="flex flex-col divide-y">
-          {stages.map(stage => <StageRow key={stage.kind} stage={stage} max={max} hot={stage === hot} href={href} />)}
+          {(whole ? columns : shown).map(column => <ColumnRow key={column.name} column={column} max={max} hot={column === hot} href={href} />)}
         </ul>
+        {hidden.length > 0 && <Button type="button" variant="ghost" aria-expanded={whole} className="mt-2 -ml-2 min-h-10 px-2 font-semibold text-primary-text" onClick={() => setWhole(last => !last)}>
+          {whole ? "Ver solo las que tienen más gente" : `Ver otras ${number.format(hidden.length)} columnas · ${plural(left, "candidato", "candidatos")}`}</Button>}
       </div>}
   </PipelineCard>;
 }
 
-function StageRow({ stage, max, hot, href }: { stage: Stage; max: number; hot: boolean; href: Href }) {
-  const label = STAGE_KIND_LABEL[stage.kind];
-  const stalledHref = href({ kind: "candidates", params: { stage_kind: stage.kind, stalled: "true" } }, stage.stalled);
+function ColumnRow({ column, max, hot, href }: { column: ColumnFigure; max: number; hot: boolean; href: Href }) {
+  const { name } = column;
   const badge = "inline-flex h-[22px] items-center rounded-md border px-2 text-xs font-medium whitespace-nowrap";
-  return <li className={cn(STAGE_GRID, "min-h-14 py-2")}>
-    <span className="truncate font-medium">{label}</span>
+  return <li className={cn(COLUMN_GRID, "min-h-14 py-2")}>
+    <span className="leading-tight font-medium wrap-anywhere">{name}{column.kind === "retired" && <span className="block text-xs font-normal text-muted-foreground">Ya no está en el proceso</span>}</span>
     <span aria-hidden="true" className="hidden h-3 overflow-hidden rounded-full bg-muted sm:block">
-      <span className="block h-full rounded-full" style={{ width: `${max > 0 ? (stage.candidates / max) * 100 : 0}%`, background: hot ? CHART_ACCENT : STAGE_BAR }} />
+      <span className="block h-full rounded-full" style={{ width: `${max > 0 ? (column.candidates / max) * 100 : 0}%`, background: hot ? CHART_ACCENT : COLUMN_BAR }} />
     </span>
-    <Figure href={href({ kind: "candidates", params: { stage_kind: stage.kind } }, stage.candidates)} label={see(stage.candidates, "candidato", "candidatos", ` en ${label}`)}
-      className="text-right text-xl font-semibold tabular-nums">{number.format(stage.candidates)}</Figure>
-    <span className="hidden text-right text-sm text-muted-foreground tabular-nums sm:block">{formatMedian(stage.median_business_days_in_stage)}</span>
+    <Figure href={href({ kind: "candidates", params: { column_name: name } }, column.candidates)} label={see(column.candidates, "candidato", "candidatos", ` en ${name}`)}
+      className="text-right text-xl font-semibold tabular-nums">{number.format(column.candidates)}</Figure>
+    <span className="hidden text-right text-sm text-muted-foreground tabular-nums sm:block">{formatMedian(column.median_business_days_in_stage)}</span>
     <span className="justify-self-end">
       {/* Stalled never counts in placement (§4.4). */}
-      {stage.kind === "placement" ? <span className="text-xs text-muted-foreground">No aplica</span>
-        : stage.stalled > 0
-          ? <Figure href={stalledHref} label={see(stage.stalled, "candidato detenido", "candidatos detenidos", ` en ${label}`)}
-            className={cn(badge, "border-status-danger/40 bg-status-danger/10 text-status-danger")}>{plural(stage.stalled, "detenido", "detenidos")}</Figure>
+      {column.kind === "placement" ? <span className="text-xs text-muted-foreground">No aplica</span>
+        : column.stalled > 0
+          ? <Figure href={href({ kind: "candidates", params: { column_name: name, stalled: "true" } }, column.stalled)} label={see(column.stalled, "candidato detenido", "candidatos detenidos", ` en ${name}`)}
+            className={cn(badge, "border-status-danger/40 bg-status-danger/10 text-status-danger")}>{plural(column.stalled, "detenido", "detenidos")}</Figure>
           : <span className={cn(badge, "bg-muted text-muted-foreground")}>Al día</span>}
     </span>
   </li>;

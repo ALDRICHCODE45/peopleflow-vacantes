@@ -11,7 +11,10 @@ const EXPORT_STREAM_TIMEOUT_MS = 120_000;
 const CSV_CONTENT_TYPE = /^text\/csv(?:\s*;|$)/i;
 const ATTACHMENT = /^attachment(?:\s*;|$)/i;
 /** `kind` picks a fixed path segment; nothing from input becomes part of the API path. */
-const EXPORT_SEGMENT: Record<ListKind, string> = {
+export const PEOPLE_EXPORT = "process-people";
+export type ExportKind = ListKind | typeof PEOPLE_EXPORT;
+const EXPORT_SEGMENT: Record<ExportKind, string> = {
+  [PEOPLE_EXPORT]: PEOPLE_EXPORT,
   deliveries: "deliveries", vacancies: "vacancies", placements: "placements", reassignments: "reassignments", candidates: "candidates", applications: "applications",
 };
 
@@ -25,9 +28,9 @@ export type MetricsCsv = { body: ReadableStream<Uint8Array>; contentType: string
 
 /**
  * v2 §8 `GET …/{kind}/export`: the list's filters, sort and order, no cursor or limit. Every error is decided before the
- * first byte (placements and candidates write their audit row first), so a 200 is the CSV, streamed without buffering.
+ * first byte (placements, candidates and the people of a column write their audit row first), so a 200 is the CSV, streamed without buffering.
  */
-export async function exportDetail(token: string, kind: ListKind, query: URLSearchParams): Promise<{ ok: true; data: MetricsCsv } | MetricsClientFailure> {
+export async function exportDetail(token: string, kind: ExportKind, query: URLSearchParams): Promise<{ ok: true; data: MetricsCsv } | MetricsClientFailure> {
   if (typeof token !== "string" || !token.trim()) return noToken;
   const segment = Object.hasOwn(EXPORT_SEGMENT, kind) ? EXPORT_SEGMENT[kind] : undefined;
   if (!segment || query.has("cursor") || query.has("limit")) return invalidRequest;

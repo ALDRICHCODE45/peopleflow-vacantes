@@ -5,8 +5,9 @@ import { SearchX } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { Card } from "@/components/ui/card";
-import { CHANNEL_LABEL, number, STAGE_KIND_LABEL, type MetricsResult, type StageKind } from "@/features/company-metrics/model";
+import { CHANNEL_LABEL, number, type MetricsResult } from "@/features/company-metrics/model";
 import { MetricsFailureCard } from "@/features/company-metrics/metrics-workspace";
+import { ColumnSwitch } from "@/features/company-metrics/choice";
 import type { VacancyRef } from "@/features/company-metrics/detail/detail-columns";
 import {
   DetailHeading, FacetSwitch, facetOptions, FilterChipList, Pager, RecordsSkeleton, RecordsTable, rowRange, StalledToggle, useCursorPages, defaultOrder,
@@ -70,11 +71,9 @@ const vacancyLink = (ref: VacancyRef) => <Link href={vacancyPipelineHref(ref.dra
 </Link>;
 
 /** The status switch of each kind, from its facet (each facet ignores only its own filter, so it adds up to «Todas»). */
-function statusOptions(data: DetailPage): { label: string; options: FacetOption[] } {
+function statusOptions(data: DetailPage): { label: string; options: FacetOption[] } | null {
   switch (data.kind) {
-    // `retired` arrives only when > 0, so it appears only then.
-    case "candidates": return { label: "Etapa", options: facetOptions("Todas", Object.entries(data.page.facets.stage_kind).flatMap(([key, count]): [string, string, number][] =>
-      count === undefined ? [] : [[key, STAGE_KIND_LABEL[key as StageKind], count]])) };
+    case "candidates": return null;
     case "deliveries": return { label: "Estado de la entrega", options: facetOptions("Todas", Object.entries(data.page.facets.state).map(([key, count]) => [key, STATE_LABEL[key], count])) };
     case "vacancies": {
       // Only the published vacancies can be asked for (§3.1); «Todas» still counts every status.
@@ -125,6 +124,7 @@ function ListDetail({ state, navigate }: { state: DashboardDetailState; navigate
             <p className="text-base" aria-live="polite">{summaryLine(state, data).map(([text, bold], index) => bold ? <b key={index} className="font-semibold tabular-nums">{text}</b> : text)}</p>
             <div className="flex flex-wrap items-center justify-between gap-4">
               {status && <FacetSwitch label={status.label} options={status.options} selected={state.params[facetParam]} onChange={value => go(withParams(state, { [facetParam]: value }))} />}
+              {data.kind === "candidates" && <ColumnSwitch columns={data.page.facets.column} selected={state.params.column_name} onChange={value => go(withParams(state, { column_name: value }))} />}
               {data.kind === "candidates" && <StalledToggle pressed={state.params.stalled === "true"} count={data.page.facets.stalled}
                 onChange={pressed => go(withParams(state, { stalled: pressed ? "true" : undefined }))} />}
             </div>

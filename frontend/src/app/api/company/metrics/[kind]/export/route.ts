@@ -1,7 +1,8 @@
 import type { MetricsClientFailure } from "@/features/company-metrics/client";
 import { detailApiQuery, isListKind, parseDetail } from "@/features/company-metrics/detail/query";
-import { exportDetail } from "@/features/company-metrics/export-client";
+import { exportDetail, PEOPLE_EXPORT } from "@/features/company-metrics/export-client";
 import { mexicoToday } from "@/features/company-metrics/period";
+import { parsePeople, peopleQuery } from "@/features/company-metrics/process/query";
 import { getActionAccessToken } from "@/lib/auth/action-session";
 import { isSameOriginRequest } from "@/lib/http/same-origin";
 
@@ -31,6 +32,19 @@ function failure({ error, envelope }: MetricsClientFailure): Response {
   return problem(502, "unrecognized_response");
 }
 
+/** The list the path names with its validated query, or null. The people of a column (process-report-v1 §3) have their own. */
+function asked(kind: string, search: URLSearchParams) {
+  if (kind === PEOPLE_EXPORT) {
+    const state = parsePeople(search);
+    return state && { kind: PEOPLE_EXPORT, query: peopleQuery(state, mexicoToday()) } as const;
+  }
+  if (!isListKind(kind)) return null;
+  // The path decides the kind; a `kind` in the query never overrides it.
+  search.set("kind", kind);
+  const state = parseDetail(search);
+  return state && isListKind(state.kind) ? { kind: state.kind, query: detailApiQuery(state, mexicoToday()) } : null;
+}
+
 /**
  * «Exportar CSV» of the metrics detail page (contract v2 §8): the same validated query as the list, without cursor or
  * limit, streamed from the API with the session token. The API decides every error before the first byte (placements
@@ -42,15 +56,11 @@ export async function POST(request: Request, context: { params: Promise<{ kind: 
   try {
     if (!isSameOriginRequest(request)) return problem(403, "forbidden");
     const { kind } = await context.params;
-    if (!isListKind(kind)) return problem(404, "not_found");
-    // The path decides the kind; a `kind` in the query never overrides it.
-    const search = new URLSearchParams(new URL(request.url).searchParams);
-    search.set("kind", kind);
-    const state = parseDetail(search);
-    if (!state || !isListKind(state.kind)) return problem(404, "not_found");
+    const list = asked(kind, new URLSearchParams(new URL(request.url).searchParams));
+    if (!list) return problem(404, "not_found");
     const token = await getActionAccessToken();
     if (!token?.trim()) return problem(401, "unauthenticated");
-    const result = await exportDetail(token, state.kind, detailApiQuery(state, mexicoToday()));
+    const result = await exportDetail(token, list.kind, list.query);
     if (!result.ok) return failure(result);
     return new Response(result.data.body, { status: 200, headers: { ...HEADERS, "content-type": result.data.contentType, "content-disposition": result.data.disposition } });
   } catch { return problem(503, "no_response"); }

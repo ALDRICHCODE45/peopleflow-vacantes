@@ -85,6 +85,13 @@ export function pipeline(overrides: Partial<PipelineSection> = {}): PipelineSect
       { kind: "custom", candidates: 36, median_business_days_in_stage: 3, stalled: 2 },
       { kind: "placement", candidates: 9, median_business_days_in_stage: 1, stalled: 0 },
     ],
+    columns: [
+      { name: "Nuevos", kind: "new", candidates: 48, median_business_days_in_stage: 2, stalled: 2 },
+      { name: "Primera llamada", kind: "screening", candidates: 31, median_business_days_in_stage: 4, stalled: 3 },
+      { name: "Entrevista", kind: "in_process", candidates: 19, median_business_days_in_stage: 6, stalled: 7 },
+      { name: "Terna al cliente", kind: "custom", candidates: 36, median_business_days_in_stage: 3, stalled: 2 },
+      { name: "Placement", kind: "placement", candidates: 9, median_business_days_in_stage: 1, stalled: 0 },
+    ],
     ...overrides,
   };
 }

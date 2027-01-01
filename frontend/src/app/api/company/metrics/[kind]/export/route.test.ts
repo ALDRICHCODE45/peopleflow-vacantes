@@ -122,3 +122,15 @@ it("answers only POST: a cross-site link or <img> cannot trigger an audited expo
   expect(Object.keys(route)).not.toContain("GET");
   expect(typeof POST).toBe("function");
 });
+
+it("streams the people of a column of the process with its own query, and needs the column", async () => {
+  fetchMock.mockResolvedValue(upstreamCsv());
+  const column = "c_0123456789abcdef";
+  const response = await get(`kind=process-people&template=none&column=${column}&what=left&view=table&cursor=abc&result=late`);
+  expect(response.status).toBe(200);
+  const called = new URL(String(fetchMock.mock.calls[0][0]));
+  expect(called.pathname).toBe("/v2/me/company/metrics/process-people/export");
+  expect(called.search).toBe(`?from=2026-08-10&to=2026-11-07&template=none&column=${column}&what=left`);
+  expect((await get("kind=process-people&what=left")).status).toBe(404);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

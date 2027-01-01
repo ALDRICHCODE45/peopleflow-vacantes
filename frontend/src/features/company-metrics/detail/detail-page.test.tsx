@@ -226,23 +226,23 @@ describe("metrics detail page (artboard 08)", () => {
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", credentials: "same-origin" });
   });
 
-  it("lists candidates in stage as plain text for every role, with the stage switch, «Solo detenidos» and «Foto de hoy»", async () => {
-    at(`kind=candidates&${period}&stage_kind=screening&stalled=true`);
+  it("lists candidates of a column as plain text for every role, with the switch of columns, «Solo detenidos» and «Foto de hoy»", async () => {
+    at(`kind=candidates&${period}&column_name=Filtro%20telef%C3%B3nico&stalled=true`);
     load.mockResolvedValue(ok({ kind: "candidates", page: candidateList() }));
     render(<MetricsDetailPage />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Candidatos detenidos en Screening" })).toBeInTheDocument();
-    await waitFor(() => expect(lastCall()).toEqual({ kind: "candidates", query: { from: "2026-08-01", to: "2026-10-31", stage_kind: "screening", stalled: "true" } }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Candidatos detenidos en Filtro telefónico" })).toBeInTheDocument();
+    await waitFor(() => expect(lastCall()).toEqual({ kind: "candidates", query: { from: "2026-08-01", to: "2026-10-31", column_name: "Filtro telefónico", stalled: "true" } }));
     expect(screen.getByText(/Foto de hoy/)).toBeInTheDocument();
     expect(await summaryText("2 candidatos detenidos hoy.")).toBeInTheDocument();
-    expect(screen.getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Candidato", "Vacante", "Etapa", "Días hábiles en etapa", "Detenido", "Entró a la etapa"]);
+    expect(screen.getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Candidato", "Vacante", "Columna", "Días hábiles en la columna", "Detenido", "Entró a la columna"]);
     expect(screen.getByText("Lucía Herrera Gómez").closest("a")).toBeNull();
     expect(screen.getByText("Candidato sin nombre")).toBeInTheDocument();
-    expect(screen.getByText("Filtro telefónico")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Filtro telefónico" })).toBeInTheDocument();
     expect(screen.getByText("Columna retirada")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Analista de crédito Sr." })[0]).toHaveAttribute("href", `/empresa/vacantes/${draftId}/pipeline`);
-    const stages = screen.getByRole("group", { name: "Etapa" });
-    expect(within(stages).getByRole("button", { name: "Screening 2" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(stages).getByRole("button", { name: "Todas 12" })).toBeInTheDocument();
+    const columns = screen.getByRole("group", { name: "Columna" });
+    expect(within(columns).getByRole("button", { name: "Filtro telefónico 5" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(columns).getByRole("button", { name: "Todas 12" })).toBeInTheDocument();
     const stalled = screen.getByRole("button", { name: "Solo detenidos 2" });
     expect(stalled).toHaveAttribute("aria-pressed", "true");
     // D17: «Detenido» and the pressed toggle use the status-danger tokens (text-destructive on its tint was 3.98:1).
@@ -253,12 +253,12 @@ describe("metrics detail page (artboard 08)", () => {
     }
     await userEvent.click(stalled);
     expect(search()).not.toHaveProperty("stalled");
-    await userEvent.click(within(stages).getByRole("button", { name: "Nuevos 2" }));
-    expect(search().stage_kind).toBe("new");
+    await userEvent.click(within(columns).getByRole("button", { name: "Entrevista 7" }));
+    expect(search().column_name).toBe("Entrevista");
     const fetchMock = vi.fn().mockResolvedValue(new Response("x", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);
     await userEvent.click(screen.getByRole("button", { name: "Exportar CSV" }));
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/company/metrics/candidates/export?from=2026-08-01&to=2026-10-31&stage_kind=new");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/company/metrics/candidates/export?from=2026-08-01&to=2026-10-31&column_name=Entrevista");
   });
 
   it("never links a candidate for a stakeholder either", async () => {

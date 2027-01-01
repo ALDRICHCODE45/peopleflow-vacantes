@@ -80,12 +80,12 @@ export const candidateColumns: Column<CandidateListRow>[] = [
   // No candidate profile route exists, and a stakeholder reaches none (§7): the name is never a link.
   { id: "candidate", header: "Candidato", sort: "candidate", cell: row => <span className="font-medium">{row.candidate.full_name.trim() || "Candidato sin nombre"}</span> },
   { id: "vacancy", header: "Vacante", sort: "title", cell: (row, context) => context.vacancy(row.vacancy) },
-  { id: "stage", header: "Etapa", cell: row => stageName(row.stage) },
-  { id: "days", header: "Días hábiles en etapa", sort: "business_days_in_stage", numeric: true, cell: row => number.format(row.business_days_in_stage) },
+  { id: "stage", header: "Columna", cell: row => stageName(row.stage) },
+  { id: "days", header: "Días hábiles en la columna", sort: "business_days_in_stage", numeric: true, cell: row => number.format(row.business_days_in_stage) },
   { id: "stalled", header: "Detenido", cell: row => row.stalled
     ? <span className="inline-flex h-[22px] items-center rounded-md border border-status-danger/40 bg-status-danger/10 px-2 text-xs font-medium text-status-danger">Detenido</span>
     : <span className="text-muted-foreground" aria-label="No">—</span> },
-  { id: "entered", header: "Entró a la etapa", sort: "entered_stage_at", cell: row => instantDay(row.entered_stage_at) },
+  { id: "entered", header: "Entró a la columna", sort: "entered_stage_at", cell: row => instantDay(row.entered_stage_at) },
 ];
 
 // Six columns (rule 12): the requester is one click away on the vacancy.

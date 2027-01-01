@@ -185,9 +185,9 @@ describe("v2c pipeline and its lists (§4.4, §5.5, §5.6)", () => {
 
   it("decodes the candidates and applications lists, retired only when present", () => {
     expect(candidateListSchema.parse(candidateList())).toEqual(candidateList());
-    const withRetired = candidateList({ facets: { stage_kind: { ...candidateList().facets.stage_kind, retired: 1 }, stalled: 0 } });
+    const withRetired = candidateList({ facets: { ...candidateList().facets, stage_kind: { ...candidateList().facets.stage_kind, retired: 1 }, stalled: 0 } });
     expect(candidateListSchema.parse(withRetired)).toEqual(withRetired);
-    expect(candidateListSchema.safeParse({ ...candidateList(), facets: { stage_kind: candidateList().facets.stage_kind } }).success).toBe(false);
+    expect(candidateListSchema.safeParse({ ...candidateList(), facets: { stage_kind: candidateList().facets.stage_kind, stalled: 0 } }).success).toBe(false);
     expect(applicationListSchema.parse(applicationList())).toEqual(applicationList());
     expect(applicationListSchema.safeParse({ ...applicationList(), facets: {} }).success).toBe(false);
   });
@@ -293,8 +293,8 @@ describe("R6 keys: vacancies `replacements`, detail `process`, and the empty det
 
 describe("the columns with the names of the company (process-report-v1 §5)", () => {
   const columns = [{ name: "Quick Meeting", kind: "custom" as const, candidates: 3, median_business_days_in_stage: 2.5, stalled: 1 }];
-  it("are read when they come, and an API without them is still read", () => {
+  it("come with their figures, and are never left out", () => {
     expect(pipelineSchema.parse(pipeline({ columns })).columns).toEqual(columns);
-    expect(pipelineSchema.parse(pipeline()).columns).toBeUndefined();
+    expect(pipelineSchema.safeParse({ ...pipeline(), columns: undefined }).success).toBe(false);
   });
 });

@@ -32,6 +32,7 @@ export const dashboardVacancyRowSchema = z.object({
 export const dashboardCandidateListSchema = list(candidateListRowSchema, z.object({
   stage_kind: z.object({ new: count, screening: count, screening_ok: count, in_process: count, custom: count, placement: count, retired: count.optional() }),
   stalled: count,
+  column: z.array(z.object({ name: z.string().min(1), kind: z.string(), candidates: count })),
 }));
 export const dashboardDeliveryListSchema = list(deliveryListRowSchema, z.object({ state: z.object({ overdue: count, due_this_week: count }) }));
 /** Backend `812903c8`: `positions` sums every filtered row (all pages, role scope, DD3); always present, 0/0 when empty. */
