@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { told } from "@/components/feedback/testing";
 import type { Definition, Template } from "../definition";
 import { TemplatePanel } from "../panels/template-panel";
+import { insertColumn, setSteps } from "../edit";
 import { approval, direct, template } from "../testing";
 import { measure, xOf } from "./geometry";
 import { TemplateEditor } from "./template-editor";
@@ -48,8 +49,8 @@ describe("the path", () => {
     const user = userEvent.setup();
     await user.click(button("Paso"));
     expect(screen.getByRole("status")).toHaveTextContent("Toca la columna donde va «Paso»");
-    await user.click(button("Screening"));
-    expect(tipped().title).toBe("Los pasos solo van en «En proceso»");
+    await user.click(button("Placement"));
+    expect(tipped().title).toBe("A «Placement» llega quien ya se contrató: ahí no hay pasos");
     await user.click(button("En proceso"));
     expect(within(panel()).getByRole("heading", { name: "Pasos de «En proceso»" })).toHaveFocus();
     await user.keyboard("{Escape}");
@@ -62,11 +63,12 @@ describe("the path", () => {
     expect(within(panel()).getByRole("heading", { level: 2 })).toHaveTextContent("Entrevista en «En proceso»");
   });
 
-  it("has three columns of its own at most", async () => {
-    show();
+  it("has twelve columns of its own at most", async () => {
+    let full = direct; for (let i = 0; i < 12; i++) full = insertColumn(full, 2, "other")!.definition;
+    show({ definition: full });
     expect(screen.queryByRole("button", { name: /^Agregar una columna/ })).toBeNull();
     await userEvent.click(button("Columna"));
-    expect(tipped().title).toBe("Ya tienes tus 3 columnas. Quita una para agregar otra");
+    expect(tipped().title).toBe("Ya tienes 12 columnas tuyas. Quita una para agregar otra");
   });
 
   it("takes a column away, says where the delivery counts now, and brings it back", async () => {
@@ -131,7 +133,7 @@ describe("dragging", () => {
 
 describe("saving", () => {
   it("takes to what is not finished, says it, and saves what is clean", async () => {
-    const onSave = show({ definition: { ...direct, substates: ["Oferta"] } }), user = userEvent.setup(), name = screen.getByRole("textbox", { name: "Nombre de la plantilla" });
+    const onSave = show({ definition: setSteps(direct, "in_process", ["Oferta"]) }), user = userEvent.setup(), name = screen.getByRole("textbox", { name: "Nombre de la plantilla" });
     expect(button("Guardar")).toBeDisabled();
     await user.clear(name);
     await user.click(button("Guardar"));
@@ -147,7 +149,7 @@ describe("saving", () => {
     expect(onSave).not.toHaveBeenCalled();
     await user.type(screen.getByRole("textbox", { name: "Nombre en tu tablero" }), " Filtro ");
     await user.click(button("Guardar"));
-    expect(onSave).toHaveBeenCalledExactlyOnceWith("Rápida", expect.objectContaining({ substates: ["Oferta"], columns: expect.arrayContaining([expect.objectContaining({ key: "screening", name: "Filtro" })]) }));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("Rápida", expect.objectContaining({ columns: expect.arrayContaining([expect.objectContaining({ key: "screening", name: "Filtro" })]) }));
     await waitFor(() => expect(button("Guardar")).toBeDisabled());
     expect(name).toHaveValue("Rápida");
   });

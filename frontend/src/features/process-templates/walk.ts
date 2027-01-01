@@ -1,4 +1,4 @@
-import { asks, backOf, beforeHiring, ruleOf, WHENS } from "./automations";
+import { asks, backOf, noStepOf, beforeHiring, ruleOf, WHENS } from "./automations";
 import { hasInterview, type Column, type ColumnKey, type Definition } from "./definition";
 import type { Portal } from "./model";
 
@@ -61,15 +61,15 @@ function stepsOf(definition: Definition, column: Column, index: number, at: { co
 const ONLY = new Set<ColumnKey>(["new", "in_process", "placement"]);
 
 function usual(definition: Definition, column: Column, index: number, at: { column: number }, rest: string): Step[] {
-  const { client, questions, substates, columns } = definition, back = backOf(definition, column);
+  const { client, questions, columns } = definition, back = backOf(definition, column), stays = noStepOf(column), steps = column.steps?.length ? column.steps.join(", ") : "";
   if (column.key === "new") return [{ ...at, title: `${WHO} se postula`, detail: sentences([questions.length > 0 && `Contesta ${many(questions.length, "pregunta", "preguntas")}`, rest]) || "Entra a tu tablero" }];
   if (column.key === "placement") return [{ ...at, title: "¡Contratada!", detail: "La plaza queda cubierta" }];
   if (column.purpose === "client_approval") return [
-    { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, back && `Si dice que no, regresa a «${back.name}»`, rest]) },
+    { ...at, title: "Se la presentas a tu cliente", detail: sentences([`Ve ${clientSees(definition)}, y tiene ${days(client.days)} para responder`, back ? `Si dice que no, regresa a «${back.name}»` : stays && `Si dice que no, se queda en «${stays}»`, rest]) },
     { ...at, client: true, title: "Tu cliente dice que le interesa", detail: beforeHiring(definition, column.key) ? "Te avisa, y tú confirmas la contratación" : client.auto_advance ? `${WHO} avanza sola a «${columns[index + 1].name}». Lo puedes deshacer` : `Te propone en tu bandeja pasarla a «${columns[index + 1].name}»` },
   ];
-  if (column.key === "in_process") return [{ ...at, title: "Cierras los detalles", detail: sentences([substates.length > 0 && substates.join(", "), rest]) || "La mueves cuando quieras" }];
+  if (column.key === "in_process") return [{ ...at, title: "Cierras los detalles", detail: sentences([steps, rest]) || "La mueves cuando quieras" }];
   if (asks(column)) return [{ ...at, title: "La revisa el encargado", detail: sentences([`Lee tu nota, y tiene ${days(column.approval.days, true)} para responder`, back && `Si dice que no, regresa a «${back.name}»`, beforeHiring(definition, column.key) && "Si dice que sí, tú confirmas la contratación", rest]) }];
   const title = column.key === "screening" ? "Revisas su perfil" : column.key === "screening_ok" ? "Pasa tu primer filtro" : `Llega a «${column.name}»`;
-  return [{ ...at, title, detail: rest || "La mueves cuando quieras" }];
+  return [{ ...at, title, detail: sentences([steps, rest]) || "La mueves cuando quieras" }];
 }

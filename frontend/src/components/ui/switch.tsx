@@ -15,9 +15,9 @@ import { cn } from "cn";
  * authored here. `h-10` keeps the independent hit area at or above 40px, and
  * every color comes from a semantic token.
  */
-type SwitchProps = Omit<SwitchPrimitive.Root.Props, "nativeButton" | "render">;
+type SwitchProps = Omit<SwitchPrimitive.Root.Props, "nativeButton" | "render"> & { /** `sm` only beside a label that is part of its hit area. */ size?: "default" | "sm" };
 
-function Switch({ className, ...props }: SwitchProps) {
+function Switch({ className, size = "default", ...props }: SwitchProps) {
   return (
     <SwitchPrimitive.Root
       {...props}
@@ -26,12 +26,13 @@ function Switch({ className, ...props }: SwitchProps) {
       render={<button />}
       className={cn(
         "peer inline-flex h-10 w-14 shrink-0 items-center rounded-full p-1 outline-none select-none transition-colors focus-visible:pf-focus-outline disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-primary data-unchecked:bg-input motion-reduce:transition-none",
+        size === "sm" && "h-6 w-10 p-0.5",
         className,
       )}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block size-8 rounded-full bg-background shadow-sm ring-1 ring-foreground/10 transition-transform duration-200 data-checked:translate-x-4 data-unchecked:translate-x-0 motion-reduce:transition-none dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
+        className={cn("pointer-events-none block size-8 rounded-full bg-background shadow-sm ring-1 ring-foreground/10 transition-transform duration-200 data-checked:translate-x-4 data-unchecked:translate-x-0 motion-reduce:transition-none dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground", size === "sm" && "size-5")}
       />
     </SwitchPrimitive.Root>
   );

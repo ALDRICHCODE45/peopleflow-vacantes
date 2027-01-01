@@ -95,7 +95,7 @@ it.each(["discard", "recover", "substate"] as const)("%s adopts the delivery wri
   const action = kind === "discard" ? discardParticipationAction : kind === "recover" ? recoverParticipationAction : setParticipationSubstateAction;
   vi.mocked(action).mockResolvedValue({ ok: true, data: { ...board.participations[0], coverage: board.coverage, delivery: board.delivery } });
   const { result } = renderHook(() => useMovementBoard("vacancy")); await waitFor(() => expect(result.current.board).not.toBeNull());
-  act(() => { if (kind === "substate") { result.current.setSubstate("person", null); result.current.confirmSubstate(); } else result.current.requestDisposition("person", kind); });
+  act(() => { if (kind === "substate") { result.current.setSubstate("person", null); } else result.current.requestDisposition("person", kind); });
   if (kind !== "substate") act(() => result.current.confirmDisposition(kind === "discard" ? { reason: { group: "recruiter", key: "profile_mismatch" } } : undefined));
   await waitFor(() => expect(result.current.pending.size).toBe(0));
   expect(result.current.board?.delivery).toEqual(board.delivery); expect(loadDeliveryStatusAction).toHaveBeenCalledTimes(1);

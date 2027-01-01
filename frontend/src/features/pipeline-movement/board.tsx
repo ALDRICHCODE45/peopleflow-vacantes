@@ -1,14 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Columns3, Info, Tags, UserPlus, UsersRound } from "lucide-react";
+import { Columns3, UserPlus, UsersRound } from "lucide-react";
 import { ActionStatus, ActionStatusSlot } from "@/components/feedback/action-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { ImpactDetails } from "@/features/employer-vacancies/stage-config/impact-details";
 import { Spinner } from "@/components/ui/spinner";
-import { Hint } from "./pipeline-presentation";
 import { plural } from "@/features/employer-vacancies/plural";
 import { ManualIntakeSheet } from "@/features/manual-intake/sheet";
 import { loadParticipationAction } from "./actions";
@@ -30,7 +29,8 @@ import { useMovementBoard } from "./use-movement-board";
 import { BoardFilters } from "./board-filters";
 import { activeFilterCount, applyFilters, type FilterSelection } from "./filters";
 import { boardFilterDimensions } from "./board-filter-dimensions";
-import { substateConfigHref } from "./substates";
+import { useFold } from "./use-fold";
+import { Switch } from "@/components/ui/switch";
 import { matchesSearch, useBoardSearch } from "./board-search";
 import { useCandidateParam } from "./board-candidate-param";
 import { useLanguageCatalog } from "@/features/languages/use-language-catalog";
@@ -78,6 +78,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
   useEffect(() => { if (board) onLifecycleChange?.(board.lifecycle); }, [board?.lifecycle, onLifecycleChange]);
   useEffect(() => { if (board) onBoardChange?.(board); }, [board, onBoardChange]);
   const readOnly = board?.lifecycle.process === "finished";
+  const folding = useFold(board ? board.stages.length + 1 : 0);
   const { chain, creditOf, fallenOf, fallenKnown } = useReplacementSummary(vacancyId, board);
   const dimensions = board ? boardFilterDimensions(board, languages.data?.items, checklist.checklist?.criteria, checklist.marks) : [];
   const searching = query.trim().length > 0;
@@ -110,14 +111,14 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
     } else setSortNotice("Ordenado por llegada");
     setBestFit(nextBestFit);
   }
-  const restoreFocus = useRef<string | null>(null);
+  const restoreFocus = useRef<string | null>(null), restoreStep = useRef(false);
   useEffect(() => {
     const id = restoreFocus.current;
     if (!id || pending.has(id) || stale || confirmation) return;
     // A moved card is remounted under its new column. Restore lost keyboard
     // focus, but never steal it from another control used during the request.
-    if (document.activeElement === document.body) (document.getElementById(`candidate-move-${id}`) ?? document.getElementById("board-filters"))?.focus();
-    restoreFocus.current = null;
+    if (document.activeElement === document.body) ((restoreStep.current ? document.getElementById(`candidate-step-${id}`) : null) ?? document.getElementById(`candidate-move-${id}`) ?? document.getElementById("board-filters"))?.focus();
+    restoreFocus.current = null; restoreStep.current = false;
   }, [pending, stale, confirmation]);
   function requestMove(id: string, target: string) {
     const focused = document.activeElement;
@@ -125,22 +126,16 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
     state.requestMove(id, target);
   }
   function setSubstate(id: string, value: string | null) {
-    if (!document.activeElement?.closest('[data-slot="sheet-content"]')) restoreFocus.current = id;
+    if (!document.activeElement?.closest('[data-slot="sheet-content"]')) { restoreFocus.current = id; restoreStep.current = true; }
     state.setSubstate(id, value);
   }
   const selectedItem = board?.participations.find(item => item.id === selected) ?? (externalItem?.id === selected ? externalItem : undefined);
   const dispositionDialog = !readOnly && board && state.disposition && <DispositionDialog key={`${state.disposition.kind}-${state.disposition.item.id}`} disposition={state.disposition} board={board} pending={pending.has(state.disposition.item.id)} stale={stale} reading={state.reading} notice={state.notices[state.disposition.item.id]} onClose={state.closeDisposition} onConfirm={state.confirmDisposition} finalFocus={() => document.getElementById(`${selectedItem ? "candidate-disposition" : "candidate-move"}-${state.disposition!.item.id}`)} />;
   const placementDialog = !readOnly && confirmation && board && <MoveDialog state={state} board={board} finalFocus={() => document.getElementById(`${selectedItem ? "candidate-sheet-move" : "candidate-move"}-${confirmation.item.id}`)}
     onReview={id => { state.closeConfirmation(); setSheetTab({ id, tab: "checklist" }); setSelected(id); }} />;
-  const substate = state.substateConfirmation;
-  const substateName = (id: string | null) => board?.substates.find(item => item.id === id)?.name ?? "Sin subestado";
-  const substateDialog = !readOnly && substate && <ConfirmActionDialog icon={Tags} open onOpenChange={open => { if (!open) state.closeSubstateConfirmation(); }}
-    finalFocus={() => document.getElementById(selectedItem ? `candidate-substate-${substate.item.id}` : `candidate-move-${substate.item.id}`)}
-    title={`¿Cambiar el subestado de ${substate.item.candidate.full_name}?`} description={`Pasa de ${substateName(substate.item.substate_id)} a ${substateName(substate.value)}.`}
-    confirmLabel="Cambiar subestado" pendingLabel="Cambiando subestado…" pending={pending.has(substate.item.id)} confirmDisabled={state.reading || stale} onConfirm={state.confirmSubstate} />;
   const column = state.columns.confirmation;
   // Late actions only wait for other pending work, never for the finished-board lock (S3).
-  const lateLocked = stale || state.columns.busy || !!confirmation || !!substate || !!column || !!state.disposition || !!state.departure;
+  const lateLocked = stale || state.columns.busy || !!confirmation || !!column || !!state.disposition || !!state.departure;
   const late: LateActions = { creditOf, fallenOf, fallenKnown, lateLocked, onLeave: state.requestDeparture, onStartReplacement,
     confirming: state.departure ? { id: state.departure.id, pending: pending.has(state.departure.id), confirm: state.confirmDeparture, cancel: state.closeDeparture } : null };
   const columnDialog = column && <ConfirmActionDialog icon={Columns3} open onOpenChange={open => { if (!open) state.columns.closeConfirmation(); }}
@@ -161,6 +156,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
   const columnLine = state.columns.busy ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" />{state.columns.pending === "preview" ? "Revisando el impacto…" : "Guardando y actualizando columnas…"}</p>
     : state.columns.notice ? <ActionStatus id="column-order-status" tone={state.columns.notice.tone} text={state.columns.notice.text} action={state.columns.notice.link && <Link className="inline-flex min-h-10 items-center underline" href={state.columns.notice.link.href}>{state.columns.notice.link.title}</Link>} />
       : state.columns.unavailable ? <p className="text-sm text-muted-foreground">No pudimos cargar el orden de columnas.</p> : null;
+  const emptyColumns = board ? [...board.stages, board.exit].filter(stage => !stage.count && !board.participations.some(item => item.stage_id === stage.id)).length : 0;
   const total = board ? board.participations.length + (board.unreadable_items ?? 0) : 0;
   return <section aria-label="Tablero de candidatos" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" aria-busy={state.reading}>
     {/* The vacancy frame owns identity, dates and the tabs; the replacement link is one line beside them (inline when the board stands alone). */}
@@ -174,19 +170,19 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
       <UnreadableNotice id="board-unreadable" count={board.unreadable_items} list="board" />
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {/* One quiet progress line: the candidate count, coverage and delivery (their accessible text and data are unchanged). */}
-        <div role="group" aria-label="Progreso de la vacante" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4">
+        <div role="group" aria-label="Progreso de la vacante" className="flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4">
           <p className="flex shrink-0 items-center gap-2 max-sm:col-span-full"><UsersRound aria-hidden="true" className="size-4" /><span><strong className="font-medium text-foreground tabular-nums">{total}</strong> {plural(total, "candidato", "candidatos").split(" ")[1]} en el pipeline</span></p>
           <BoardCoverage coverage={board.coverage} />
           <BoardDelivery delivery={board.delivery} status={state.deliveryStatus} finished={readOnly} />
         </div>
+        {emptyColumns > 0 && <label className="ml-auto flex min-h-9 cursor-pointer items-center gap-2.5 text-xs font-medium max-md:hidden">Plegar las vacías<Switch size="sm" checked={folding.fold} onCheckedChange={folding.choose} /></label>}
         {(columnLine || state.columns.unavailable) && <div data-pf-column-status="" className="ml-auto flex min-w-0 flex-wrap items-center gap-3">{columnLine && <ActionStatusSlot>{columnLine}</ActionStatusSlot>}{state.columns.unavailable && <Button type="button" variant="outline" className="min-h-10" disabled={state.columns.busy} onClick={() => void state.columns.refresh()}>Actualizar columnas</Button>}</div>}
       </div>
-      <BoardFilters items={board.participations} dimensions={dimensions} selection={filters} onChange={setFilters} search={{ value: query, onChange: setQuery }} resultCount={visibleItems.length} actions={boardActions} toolbar={<><ChecklistRetry />{checklist.checklist?.criteria.length ? <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <BoardFilters items={board.participations} dimensions={dimensions} selection={filters} onChange={setFilters} search={{ value: query, onChange: setQuery }} resultCount={visibleItems.length} actions={boardActions} toolbar={<><ChecklistRetry />{checklist.checklist?.criteria.length ? <div className="flex min-w-fit items-center gap-2">
         <Select items={[{ value: "arrival", label: "Llegada" }, { value: "fit", label: "Mejor ajuste" }]} value={bestFit ? "fit" : "arrival"} onValueChange={changeOrder}>
-          <SelectTrigger aria-label="Orden" className="min-h-10"><span className="text-muted-foreground">Orden:{" "}</span><SelectValue className="font-medium" /></SelectTrigger>
-          <SelectContent><SelectGroup><SelectItem value="arrival">Llegada</SelectItem><SelectItem value="fit" hint="Primero quien cumple más del checklist">Mejor ajuste</SelectItem></SelectGroup></SelectContent>
+          <SelectTrigger aria-label="Orden" className="min-h-10 max-sm:flex-1"><span className="text-muted-foreground">Orden:{" "}</span><SelectValue className="font-medium" /></SelectTrigger>
+          <SelectContent><SelectGroup><SelectItem value="arrival">Llegada</SelectItem><SelectItem value="fit" hint="Primero quien cumple más obligatorios, luego más deseables. No mueve a nadie.">Mejor ajuste</SelectItem></SelectGroup></SelectContent>
         </Select>
-        <Hint text="Ordena cada columna por los criterios de la checklist: obligatorios cumplidos, luego deseables. No mueve ni descarta candidatos."><Button type="button" variant="ghost" size="icon" className="size-10" aria-label="Cómo se ordenan los candidatos"><Info aria-hidden="true" /></Button></Hint>
       </div> : null}<ChecklistComparison vacancyId={vacancyId} />{!readOnly && <SendToolbarButton disabled={stale || state.reading} />}</>} />
       <p role="status" aria-label="Orden de candidatos" aria-live="polite" aria-atomic="true" className="sr-only">{sortNotice}</p>
       {searching && !visibleItems.length && <div role="status" aria-label="Sin coincidencias" className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
@@ -195,9 +191,9 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
       </div>}
       {/* The title of the vacancy is the first level and each column the third. */}
       <h2 className="sr-only">Columnas</h2>
-      <BoardColumns configHref={substateConfigHref(vacancyId)} visibleItems={visibleItems} filtered={activeFilterCount(filters) > 0 || searching} onSubstate={setSubstate} columnOrder={state.columns.allowed ? state.columns : undefined} board={board} pending={state.pending} locked={readOnly || state.stale || state.columns.busy || !!confirmation || !!substate || !!column || !!state.disposition || !!state.departure} notices={state.notices} onMove={requestMove} onDetail={(id, tab) => { setSheetTab(tab ? { id, tab } : undefined); setSelected(id); }} onDisposition={state.requestDisposition} late={late} />
+      <BoardColumns folding={folding} visibleItems={visibleItems} filtered={activeFilterCount(filters) > 0 || searching} onSubstate={setSubstate} columnOrder={state.columns.allowed ? state.columns : undefined} board={board} pending={state.pending} locked={readOnly || state.stale || state.columns.busy || !!confirmation || !!column || !!state.disposition || !!state.departure} notices={state.notices} onMove={requestMove} onDetail={(id, tab) => { setSheetTab(tab ? { id, tab } : undefined); setSelected(id); }} onDisposition={state.requestDisposition} late={late} />
       {Object.entries(state.notices).filter(([id]) => !visibleItems.some(item => item.id === id)).map(([id, notice]) => <ActionStatusSlot key={id}><ActionStatus id={`move-status-${id}`} tone={notice.tone} text={notice.text} /></ActionStatusSlot>)}
-      {selectedItem && <CandidateSheet vacancyId={vacancyId} vacancyTitle={vacancyTitle} item={selectedItem} board={board} tabRequest={sheetTab?.id === selectedItem.id ? sheetTab : undefined} onClose={() => { setSelected(null); setSheetTab(undefined); clearRequested(); }} onSubstate={setSubstate} onMove={requestMove} onDisposition={state.requestDisposition} onReload={state.reload} locked={readOnly || stale || state.columns.busy || !!column || pending.has(selectedItem.id) || !!confirmation || !!substate || !!state.disposition || !!state.departure} notice={state.notices[selectedItem.id]}>{dispositionDialog}{placementDialog}{substateDialog}<InterviewHost /></CandidateSheet>}
+      {selectedItem && <CandidateSheet vacancyId={vacancyId} vacancyTitle={vacancyTitle} item={selectedItem} board={board} tabRequest={sheetTab?.id === selectedItem.id ? sheetTab : undefined} onClose={() => { setSelected(null); setSheetTab(undefined); clearRequested(); }} onSubstate={setSubstate} onMove={requestMove} onDisposition={state.requestDisposition} onReload={state.reload} locked={readOnly || stale || state.columns.busy || !!column || pending.has(selectedItem.id) || !!confirmation || !!state.disposition || !!state.departure} notice={state.notices[selectedItem.id]}>{dispositionDialog}{placementDialog}<InterviewHost /></CandidateSheet>}
       {intake && <ManualIntakeSheet vacancyId={vacancyId} stages={board.stages} disabled={readOnly || stale} onClose={() => setIntake(false)} onSuccess={value => { state.addCandidate(value); setFilters({}); setQuery(""); }} onViewExisting={async id => {
         const known = board.participations.find(item => item.id === id);
         if (known) { setSelected(id); setIntake(false); return; }
@@ -209,7 +205,6 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
       {!selectedItem && dispositionDialog}
     </>}
     {!selectedItem && placementDialog}
-    {!selectedItem && substateDialog}
     {!readOnly && columnDialog}
   </section>;
 }

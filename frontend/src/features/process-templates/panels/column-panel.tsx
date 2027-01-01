@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
-import { answersIn, asks, backOf, beforeHiring, drop, dropApproval, MODES, nextOf, RECIPIENTS, ruleOf, setApproval, setNotice, setRule, WHENS, whensOf } from "../automations";
+import { answersIn, asks, backOf, beforeHiring, drop, dropApproval, MODES, nextOf, noStepOf, RECIPIENTS, ruleOf, setApproval, setNotice, setRule, WHENS, whensOf } from "../automations";
 import { hasInterview, PURPOSES, type Column, type Definition } from "../definition";
 import { canMove, columnOf, dropInterview, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
 import type { PanelProps } from "../selection";
 import { days, duration, many, MODE_NAMES } from "../walk";
 
+import { Steps } from "./piece-panels";
 import { Body, Chip, Fact, FIELD, Foot, Go, Group, Note, Stepper, TakeAway, Toggle, Wrong } from "./parts";
 
 /** «El reclutador, por teléfono, 20 minutos». */
@@ -25,14 +26,13 @@ export function ColumnBody(props: ColumnPanelProps) {
   const { definition, column, readOnly, onChange, onSelect } = props;
   const at = column.key, last = at === "placement", first = at === "new", delivered = definition.delivered_in === at;
   const give_ = (piece: "checklist" | "psychometric" | "max_days") => (on: boolean) => onChange(on ? give(definition, piece, at) : takeAway(definition, piece, at));
-  const open = (piece: "approval" | "notice" | "questions" | "checklist" | "substates" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
-  const { questions, checklist, substates, delivery, client } = definition;
+  const open = (piece: "approval" | "notice" | "questions" | "checklist" | "delivered" | "client" | "interview") => () => onSelect({ piece, column: at });
+  const { questions, checklist, delivery, client } = definition;
   const goal = delivery ? `${many(delivery.candidates, "candidato", "candidatos")} en ${days(delivery.business_days, true)}` : "Se dice en cada vacante";
 
   const links = <>
     {first && <Go icon={PIECE_ICONS.questions} label="Preguntas al postularse" value={questions.length ? many(questions.length, "pregunta", "preguntas") : "Ninguna"} onClick={open("questions")} />}
     {column.purpose === "client_approval" && <Go icon={PIECE_ICONS.client} label="Lo que recibe tu cliente" value={`${days(client.days)} para responder`} onClick={open("client")} />}
-    {at === "in_process" && <Go icon={PIECE_ICONS.substates} label="Pasos" value={substates.length ? substates.join(", ") : "Ninguno"} onClick={open("substates")} />}
   </>;
   const review = <Go icon={PIECE_ICONS.checklist} label="Ver la checklist" value={checklist.length ? many(checklist.length, "requisito", "requisitos") : "Todavía sin requisitos"} onClick={open("checklist")} />;
   const count = <Go icon={Flag} label="Tu entrega" value={goal} onClick={open("delivered")} />;
@@ -47,6 +47,7 @@ export function ColumnBody(props: ColumnPanelProps) {
     {column.max_days !== null && <Fact label="Tiempo máximo">Después de {days(column.max_days, true)} aparece en la bandeja.</Fact>}
     {rule && <Fact label="Avanza solo">{WHENS[rule.when].title}: {rule.mode === "auto" ? "pasa solo" : "lo propone en la bandeja"}</Fact>}
     {column.notice && !first && <Fact label="Avisa">{RECIPIENTS[column.notice.to]}: {column.notice.text}</Fact>}
+    {!!column.steps?.length && <Fact label="Pasos">{column.steps.join(", ")}</Fact>}
     {(!last || delivered) && <div className="flex flex-col gap-2.5">{links}{column.checklist && review}{delivered && count}</div>}
   </Body>;
 
@@ -57,6 +58,7 @@ export function ColumnBody(props: ColumnPanelProps) {
     </div></Group>}
     {!last && <div className="flex flex-col gap-2.5 empty:hidden">{links}</div>}
     {last ? <Note>Quien llega aquí cubre una plaza.</Note> : <>
+      <Group title="Pasos"><Steps {...props} /></Group>
       <Group title="Lo hace PeopleFlow">
         {column.purpose === "internal_validation" && <Toggle label="Pedir el visto bueno" detail="Alguien de tu equipo dice si avanza" checked={asks(column)} onChange={on => onChange(on ? setApproval(definition, at) : dropApproval(definition, at))}>
           {asks(column) && <Go icon={PIECE_ICONS.approval} label="El encargado" value={`${days(column.approval.days, true)} para responder`} onClick={open("approval")} />}</Toggle>}
@@ -84,7 +86,7 @@ function Leaves({ definition, column, onChange, onSelect }: ColumnPanelProps) {
   const rule = ruleOf(definition, column), can = whensOf(definition, column).length > 0;
   const go = rule && <Go icon={PIECE_ICONS.advance} label={WHENS[rule.when].title} value={`${MODES[rule.mode].title} a «${nextOf(definition, column.key)?.name}»`} onClick={() => onSelect({ piece: "advance", column: column.key })} />;
   if (column.purpose === "client_approval" || asks(column)) {
-    const back = backOf(definition, column), no = <Go icon={Undo2} label={`${asks(column) ? "El encargado" : "Tu cliente"} dice que no`} value={back ? `Regresa a «${back.name}»` : "Se queda y te pregunta"} onClick={() => onSelect({ piece: answersIn(definition, column), column: column.key })} />;
+    const back = backOf(definition, column), stays = noStepOf(column), no = <Go icon={Undo2} label={`${asks(column) ? "El encargado" : "Tu cliente"} dice que no`} value={back ? `Regresa a «${back.name}»` : stays ? `Se queda en «${stays}»` : "Se queda y te pregunta"} onClick={() => onSelect({ piece: answersIn(definition, column), column: column.key })} />;
     return <>{go || <Note>Contratar siempre lo confirmas tú.</Note>}{no}</>;
   }
   if (can) return <Toggle label="Avanza solo" detail={rule ? "Quien no cumple se queda aquí" : "Hoy lo mueves tú"} checked={rule !== null} onChange={on => onChange(on ? setRule(definition, column.key) : drop(definition, "advance", column.key))}>{go}</Toggle>;

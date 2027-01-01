@@ -7,7 +7,7 @@ import { useMovementBoard } from "./use-movement-board";
 import { BoardColumns } from "./board-columns";
 import { CandidateSheet } from "./candidate-sheet";
 import { SubstateSelect } from "./substate-controls";
-import { substateDimension, substateOptions } from "./substates";
+import { substateDimension, stepOptions, stepsFor } from "./substates";
 import { applyFilters } from "./filters";
 import { boardSuccessCopy } from "./board-toast-copy";
 import { applyParticipationToBoard } from "./helpers";
@@ -24,21 +24,21 @@ afterEach(cleanup);
 it.each(["substate_requires_in_process", "version_conflict", "not_found", "uncertain", "unrecognized_response", "precondition_required"] as const)("substate %s reloads once without retry", async reason => {
   vi.mocked(setParticipationSubstateAction).mockResolvedValue({ ok: false, reason, reference: {} });
   const { result } = renderHook(() => useMovementBoard("vacancy")); await waitFor(() => expect(result.current.board).not.toBeNull());
-  await act(async () => { result.current.setSubstate("person", null); result.current.confirmSubstate(); });
+  await act(async () => { result.current.setSubstate("person", null); });
   await waitFor(() => expect(loadBoardAction).toHaveBeenCalledTimes(2)); expect(setParticipationSubstateAction).toHaveBeenCalledTimes(1);
 });
 it("substate validation keeps the board with a clear persistent error", async () => {
   vi.mocked(setParticipationSubstateAction).mockResolvedValue({ ok: false, reason: "validation_error", reference: { status: 400 } });
   const { result } = renderHook(() => useMovementBoard("vacancy")); await waitFor(() => expect(result.current.board).not.toBeNull());
-  await act(async () => { result.current.setSubstate("person", null); result.current.confirmSubstate(); });
-  await waitFor(() => expect(result.current.notices.person.text).toBe("No se guardó el subestado. Elige una opción del catálogo actual."));
+  await act(async () => { result.current.setSubstate("person", null); });
+  await waitFor(() => expect(result.current.notices.person.text).toBe("No se guardó el paso. Elige una opción del catálogo actual."));
   expect(result.current.board?.participations[0].substate_id).toBe("tech"); expect(loadBoardAction).toHaveBeenCalledTimes(1);
 });
 it("set/clear uses the same per-card mutex as moves, applies returned item and accepts no-op", async () => {
   let resolve!: (result: Result<Move>) => void;
   vi.mocked(setParticipationSubstateAction).mockReturnValueOnce(new Promise(yes => { resolve = yes; }));
   const { result } = renderHook(() => useMovementBoard("vacancy")); await waitFor(() => expect(result.current.board).not.toBeNull());
-  act(() => { result.current.setSubstate("person", null); result.current.confirmSubstate(); result.current.requestMove("person", "screen"); result.current.setSubstate("person", "offer"); });
+  act(() => { result.current.setSubstate("person", null); result.current.requestMove("person", "screen"); result.current.setSubstate("person", "offer"); });
   expect(setParticipationSubstateAction).toHaveBeenCalledTimes(1); expect(moveParticipationAction).not.toHaveBeenCalled(); expect(result.current.pending.has("person")).toBe(true);
   const board = fixture(); const data = { delivery: board.delivery, ...board.participations[0], substate_id: null, etag: '"cleared"', coverage: board.coverage };
   await act(async () => resolve({ ok: true, data }));
@@ -47,7 +47,6 @@ it("set/clear uses the same per-card mutex as moves, applies returned item and a
   await act(async () => result.current.setSubstate("person", null));
   await waitFor(() => expect(result.current.pending.size).toBe(0));
   expect(setParticipationSubstateAction).toHaveBeenCalledTimes(1);
-  expect(result.current.substateConfirmation).toBeNull();
   expect(loadBoardAction).toHaveBeenCalledTimes(1);
 });
 it.each(["move", "discard"])("%s leaving in_process trusts the returned cleared substate and re-entry stays empty", operation => {
@@ -63,14 +62,14 @@ it("409 reconciles a stage changed elsewhere and rejects another substate write 
   vi.mocked(loadBoardAction).mockResolvedValueOnce({ ok: true, data: fixture() }).mockResolvedValueOnce({ ok: true, data: refreshed });
   vi.mocked(setParticipationSubstateAction).mockResolvedValue({ ok: false, reason: "substate_requires_in_process", reference: { status: 409 } });
   const { result } = renderHook(() => useMovementBoard("vacancy")); await waitFor(() => expect(result.current.board).not.toBeNull());
-  await act(async () => { result.current.setSubstate("person", "offer"); result.current.confirmSubstate(); });
+  await act(async () => { result.current.setSubstate("person", "offer"); });
   await waitFor(() => expect(result.current.board?.participations[0].stage_id).toBe("screen"));
   act(() => result.current.setSubstate("person", null));
   expect(setParticipationSubstateAction).toHaveBeenCalledTimes(1); expect(loadBoardAction).toHaveBeenCalledTimes(2);
 });
 it("OR filter includes null only in in_process; options preserve catalog order", () => {
   const board = fixture(); const item = board.participations[0];
-  expect(substateOptions(board).map(option => option.label)).toEqual(["Entrevista técnica", "Oferta", "Sin subestado"]);
+  expect(stepOptions(stepsFor(board, item)).map(option => option.label)).toEqual(["Entrevista técnica", "Oferta", "Sin paso"]);
   const matchesSubstateFilter = (board: Board, item: Board["participations"][number], values: string[]) => applyFilters([item], [substateDimension(board)], { substate: new Set(values) }).length > 0;
   expect(matchesSubstateFilter(board, item, [])).toBe(true);
   expect(matchesSubstateFilter(board, item, ["offer", "tech"])).toBe(true);
@@ -78,11 +77,11 @@ it("OR filter includes null only in in_process; options preserve catalog order",
   expect(matchesSubstateFilter(board, { ...item, stage_id: "new", substate_id: null }, ["none"])).toBe(false);
   expect(matchesSubstateFilter(board, item, ["none"])).toBe(false);
 });
-it("card shows only the active substate badge; filtering gives X de Y and empty copy", async () => {
+it("card shows the step they are in; filtering gives X de Y and empty copy", async () => {
   const board = fixture(); board.stages[2].count = 1;
   const props = { board, pending: new Set<string>(), locked: false, notices: {}, onMove: vi.fn(), onDetail: vi.fn(), onDisposition: vi.fn(), onSubstate: vi.fn() };
   const view = render(<BoardColumns {...props} />);
-  expect(screen.getByText("Entrevista técnica").closest('[data-slot="badge"]')).toHaveAttribute("data-variant", "secondary");
+  expect(screen.getByRole("button", { name: "Paso de Ana Pérez: Entrevista técnica" })).toBeVisible();
   view.rerender(<BoardColumns {...props} visibleItems={[]} filtered />);
   expect(screen.queryByRole("button", { name: "Ver detalle de Ana Pérez" })).not.toBeInTheDocument();
   expect(screen.getAllByText("Ningún candidato coincide con los filtros en esta etapa.")).toHaveLength(5);
@@ -91,18 +90,18 @@ it("card shows only the active substate badge; filtering gives X de Y and empty 
   expect(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" })).toBeVisible();
   await act(async () => {});
 });
-it.each(["in_process", "custom", "discarded"])("selector only appears in in_process, not %s", async kind => {
-  const board = fixture(); const item = { ...board.participations[0], ...(kind === "discarded" ? { stage_id: "exit" } : {}) }; board.stages[2].kind = kind === "discarded" ? "in_process" : kind as "custom" | "in_process";
+it.each(["in_process", "custom", "placement", "discarded"])("the step is offered in any column but Placement and whoever left: %s", async kind => {
+  const board = fixture(); const item = { ...board.participations[0], ...(kind === "discarded" ? { stage_id: "exit" } : {}) }; board.substates.forEach(step => { step.stage_id = "interview"; }); board.stages[2].kind = kind === "discarded" ? "in_process" : kind as "custom" | "in_process" | "placement";
   render(<CandidateSheet vacancyId="vacancy" item={item} board={board} onClose={vi.fn()} onSubstate={vi.fn()} />);
-  expect(screen.queryByRole("combobox", { name: "Subestado" }) !== null).toBe(kind === "in_process");
+  expect(screen.queryByRole("combobox", { name: "Paso" }) !== null).toBe(kind === "in_process" || kind === "custom");
   await act(async () => {});
 });
 it("select uses the current item, not stale detail, and exposes controlled value", () => {
   render(<SubstateSelect board={fixture()} item={fixture().participations[0]} onChange={vi.fn()} />);
-  expect(screen.getByRole("combobox", { name: "Subestado" })).toHaveTextContent("Entrevista técnica");
+  expect(screen.getByRole("combobox", { name: "Paso" })).toHaveTextContent("Entrevista técnica");
 });
 it("substate toast names target and previous substate; clearing uses natural copy", () => {
   const board = fixture(), item = board.participations[0];
-  expect(boardSuccessCopy(board, { ...item, substate_id: null }, { kind: "substate", substateId: "tech" }, { ...item, delivery: board.delivery, coverage: board.coverage })).toEqual({ title: "Ana Pérez quedó en «Entrevista técnica»", description: "Antes: Sin subestado." });
-  expect(boardSuccessCopy(board, item, { kind: "substate", substateId: null }, { ...item, substate_id: null, delivery: board.delivery, coverage: board.coverage })).toEqual({ title: "Ana Pérez quedó sin subestado", description: "Antes: Entrevista técnica." });
+  expect(boardSuccessCopy(board, { ...item, substate_id: null }, { kind: "substate", substateId: "tech" }, { ...item, delivery: board.delivery, coverage: board.coverage })).toEqual({ title: "Ana Pérez quedó en «Entrevista técnica»", description: "Antes: Sin paso." });
+  expect(boardSuccessCopy(board, item, { kind: "substate", substateId: null }, { ...item, substate_id: null, delivery: board.delivery, coverage: board.coverage })).toEqual({ title: "Ana Pérez quedó sin paso", description: "Antes: Entrevista técnica." });
 });

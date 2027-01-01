@@ -90,6 +90,8 @@ export const Line = ({ boxed, label, placeholder, value, max, invalid, described
 type ListProps<T> = {
   items: T[]; idOf: (item: T, index: number) => string; nameOf: (item: T) => string;
   row: (item: T, index: number, change: (next: T) => void) => ReactNode;
+  /** Each one is only a name: it takes one line. */
+  line?: boolean;
   /** What goes under the row, beside its buttons. */
   meta?: (item: T, index: number, change: (next: T) => void) => ReactNode;
   /** What else goes away with it, asked before. */
@@ -104,7 +106,7 @@ type ListProps<T> = {
 };
 
 /** A list that is written, ordered and shortened in its place. The focus stays in the row that moved, or goes to the one that took its place. */
-export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, onChange, onRemove, numbered, limit, empty, add, fold, children }: ListProps<T>) {
+export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, onChange, onRemove, numbered, line, limit, empty, add, fold, children }: ListProps<T>) {
   const list = useId();
   const root = useRef<HTMLDivElement>(null), next = useRef<{ row: number; does: "up" | "down" | "remove" } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -139,6 +141,13 @@ export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, o
           </div>}
         </li>;
       }
+      // What is only a name goes in one line with its buttons.
+      if (line) return <li key={id} data-row={index} className="border-t border-border py-1 first:border-t-0">
+        <div className="flex items-start gap-0.5"><div className="min-w-0 flex-1">{row(item, index, change)}</div>
+          {items.length > 1 && <Order name={name} index={index} last={items.length - 1} onMove={by => move(index, by)} />}
+          <Button type="button" variant="ghost" data-does="remove" aria-label={`Quitar ${name}`} className={ICON_BUTTON} onClick={() => remove(item, index)}><X aria-hidden="true" /></Button></div>
+        {wrong && <div className="px-2 pb-1.5"><Wrong>{wrong}</Wrong></div>}
+      </li>;
       return <li key={id} data-row={index} className="flex flex-col gap-1 border-t border-border py-2.5 first:border-t-0 first:pt-0">
         <div className="flex items-start gap-1.5">{numbered && <span aria-hidden="true" className="mt-1.5 grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[13px] font-semibold tabular-nums">{index + 1}</span>}<div className="min-w-0 flex-1">{row(item, index, change)}</div></div>
         {wrong && <div className="px-2"><Wrong>{wrong}</Wrong></div>}

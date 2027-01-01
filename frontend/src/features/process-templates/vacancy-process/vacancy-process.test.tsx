@@ -26,7 +26,7 @@ vi.mock("@/components/ui/select", () => {
 });
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, V = uuid(1), ids = Object.fromEntries(approval.columns.map((one, i) => [one.key, uuid(10 + i)]));
-const process = (over: Partial<Process> = {}): Process => ({ version: "v1", can_edit: true, read_only_reason: null, definition: approval, ids, step_ids: Object.fromEntries(approval.substates.map((step, i) => [step, uuid(50 + i)])), people: { new: 4, own_1: 2 }, steps_in_use: ["Oferta"], ...over });
+const process = (over: Partial<Process> = {}): Process => ({ version: "v1", can_edit: true, read_only_reason: null, definition: approval, ids, step_ids: { in_process: Object.fromEntries(approval.columns.find(({ steps }) => steps)!.steps!.map((step, i) => [step, uuid(50 + i)])) }, people: { new: 4, own_1: 2 }, steps_in_use: { in_process: ["Oferta"] }, ...over });
 const calm: Impact = { moves: [], not_applicable: [], recovery: [], approvals_closed: [], interviews_missing: [], touches_people: false };
 const two = [{ participation_id: uuid(70), full_name: "Mariana Ríos" }, { participation_id: uuid(71), full_name: "Diego Sosa" }];
 const touched: Impact = { ...calm, touches_people: true, moves: [{ from: { id: ids.own_1, name: "Validación interna" }, people: two, to: ["new", "screening", "screening_ok", "own_2", "own_3", "in_process"] }] };
@@ -90,7 +90,7 @@ it("what belongs to another section is seen here and changed there", async () =>
   expect(panel().getByText("3 candidatos en 5 días hábiles")).toBeVisible(); expect(panel().queryByRole("switch")).toBeNull(); expect(panel().getByRole("button", { name: "Cambiar en Entrega y plazas" })).toHaveAttribute("href", `/empresa/vacantes/${V}/configuracion/entrega`);
 });
 it("a step that somebody has is not taken away", async () => {
-  await show(); await press("En proceso"); await act(async () => { fireEvent.click(panel().getByRole("button", { name: /^Pasos/ })); });
+  await show(); await press("En proceso");
   await press("Quitar Oferta"); expect(told.info.mock.lastCall![0].title).toBe("Todavía hay alguien en «Oferta»"); expect(bar()).toBeNull(); await press("Quitar Primer día"); expect(bar()).toHaveTextContent("1 cambio");
 });
 it("on a phone the path is a list, and what is not saved stays under the thumb", async () => {

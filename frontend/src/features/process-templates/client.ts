@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { call, noContent } from "@/features/clients/call";
 import type { Result } from "@/features/clients/model";
-import { definitionSchema, templateListSchema, templateSchema, type Definition, type Template, type TemplateList } from "./definition";
+import { definitionSchema, templateListSchema, templateSchema, toWire, type Definition, type Template, type TemplateList } from "./definition";
 import { impactSchema, processSchema, type Impact, type ProcessBody, type VacancyProcess } from "./vacancy-process/model";
 import { vacancyTemplateSchema, type VacancyAutomation, type VacancyTemplate } from "./model";
 
@@ -10,11 +10,11 @@ export const getTemplates = (token: string): Promise<Result<TemplateList>> =>
   call(token, "process-templates", [], templateListSchema);
 
 /** 201, or 200 when the same id is sent again: a second press never makes another one. */
-export const createTemplate = (token: string, id: string, name: string, definition: object): Promise<Result<Template>> =>
-  call(token, "process-templates", [id], templateSchema, { body: { id, name, definition }, status: [200, 201] });
+export const createTemplate = (token: string, id: string, name: string, definition: Definition): Promise<Result<Template>> =>
+  call(token, "process-templates", [id], templateSchema, { body: { id, name, definition: toWire(definition) }, status: [200, 201] });
 
-export const changeTemplate = (token: string, id: string, version: number, name: string, definition: object): Promise<Result<Template>> =>
-  call(token, `process-templates/${id}`, [id], templateSchema, { method: "PUT", body: { version, name, definition }, status: 200 });
+export const changeTemplate = (token: string, id: string, version: number, name: string, definition: Definition): Promise<Result<Template>> =>
+  call(token, `process-templates/${id}`, [id], templateSchema, { method: "PUT", body: { version, name, definition: toWire(definition) }, status: 200 });
 
 export const archiveTemplate = (token: string, id: string): Promise<Result<null>> =>
   noContent(token, `process-templates/${id}/archive`, "POST");

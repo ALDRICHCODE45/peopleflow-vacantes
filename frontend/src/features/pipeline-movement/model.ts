@@ -40,6 +40,8 @@ const mutationParticipationSchema = z.object({
   // (always present, UUID or null) both parse; shared by list, detail, move/discard/recover/substate and manual intake.
   carried_from_participation_id: uuidSchema.nullable().optional(),
   // Said by the server, with the rule and the calendar of the metrics. Optional so that a board without them still opens.
+  /** Since when they are in their column: a change of step does not start it again, as it does `moved_at` (column-questions-v1 ST4). */
+  stage_since: timestamp.optional(),
   business_days_in_stage: z.number().int().nonnegative().optional(), stalled: z.boolean().optional(),
   /** Before the column where they waited for the client, once the client answered (column-questions-v1, N7). */
   seen_by_client: z.boolean().optional(),

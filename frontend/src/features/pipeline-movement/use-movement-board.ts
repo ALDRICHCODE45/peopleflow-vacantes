@@ -13,7 +13,7 @@ import { refusal } from "@/features/approvals/model";
 import { boardErrorCopy, moveErrorCopy, needsReconciliation, reconciliationCopy, type Notice } from "./board-feedback";
 import type { Board, DiscardBody, Failure, Participation, RecoverBody, Result, PlacementExitReason } from "./model";
 import { useBoardColumnOrder } from "./use-board-column-order";
-import { isInProcess } from "./substates";
+import { stepsFor } from "./substates";
 import { boardSuccessCopy, type BoardWrite } from "./board-toast-copy";
 import { recoverySelection } from "./recovery";
 import { departureBody, isActiveHire } from "./departure";
@@ -54,8 +54,6 @@ export function useMovementBoard(vacancyId: string) {
   const locks = useRef(new Set<string>());
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const confirming = useRef<Confirmation | null>(null);
-  const [substateConfirmation, setSubstateConfirmation] = useState<{ item: Participation; value: string | null } | null>(null);
-  const substateIntent = useRef<typeof substateConfirmation>(null);
   const [disposition, setDisposition] = useState<Disposition | null>(null);
   const disposing = useRef<Disposition | null>(null);
   // Late «No se sostuvo» confirmation (S3): the one write a finished board still accepts.
@@ -67,7 +65,7 @@ export function useMovementBoard(vacancyId: string) {
   // Concurrent responses have no shared coverage version: one final GET avoids
   // letting a late, older response overwrite the global coverage/milestone.
   const overlapping = useRef(false);
-  const columns = useBoardColumnOrder(vacancyId, board, board?.lifecycle.process === "finished" || stale || reading || pending.size > 0 || !!confirmation || !!disposition || !!substateConfirmation || !!departure, reloadOrder);
+  const columns = useBoardColumnOrder(vacancyId, board, board?.lifecycle.process === "finished" || stale || reading || pending.size > 0 || !!confirmation || !!disposition || !!departure, reloadOrder);
   async function reloadOrder() {
     if (readBusy.current || locks.current.size) return false;
     readBusy.current = true; mustRead.current = true; setStale(true); setReading(true);
@@ -81,7 +79,7 @@ export function useMovementBoard(vacancyId: string) {
   /** What changed somewhere else, without stopping whoever is working here. Whatever they do meanwhile wins. */
   async function follow() {
     const before = snapshot.current;
-    if (!before || readBusy.current || mustRead.current || locks.current.size || confirmation || disposition || substateConfirmation || departure || columns.busy) return;
+    if (!before || readBusy.current || mustRead.current || locks.current.size || confirmation || disposition || departure || columns.busy) return;
     const result = await readBoard(vacancyId);
     if (alive.current && result.ok && snapshot.current === before && !readBusy.current && !locks.current.size) adopt(result.data);
   }
@@ -93,7 +91,6 @@ export function useMovementBoard(vacancyId: string) {
     if (lifecycle.process === "finished") {
       confirming.current = null; setConfirmation(null);
       disposing.current = null; setDisposition(null);
-      substateIntent.current = null; setSubstateConfirmation(null);
       reconcile.current.clear(); overlapping.current = false;
     }
   }
@@ -212,11 +209,10 @@ export function useMovementBoard(vacancyId: string) {
         mustRead.current = true; setStale(true);
         reconcile.current.set(item.id, result);
       } else {
-        const title = write.kind === "departure" ? `No se marcó a ${item.candidate.full_name} como «No se sostuvo»` : write.kind === "substate" ? `No se guardó el subestado de ${item.candidate.full_name}` : write.kind === "move" ? `No se movió a ${item.candidate.full_name}` : write.kind === "discard" ? `No se descartó a ${item.candidate.full_name}` : `No se recuperó a ${item.candidate.full_name}`;
-        report(item.id, { tone: "error", text: write.kind === "departure" ? "No se guardó. Revisa tu sesión y los permisos antes de intentar de nuevo." : write.kind === "substate" ? result.reason === "validation_error" ? "No se guardó el subestado. Elige una opción del catálogo actual." : "No se guardó el subestado. Revisa tu sesión y los permisos antes de intentar de nuevo." : write.kind === "move" ? moveErrorCopy(result.reason) : result.reason === "validation_error" ? write.kind === "recover" ? "No se recuperó. Revisa la columna de regreso y elige una opción permitida antes de confirmar otra vez." : "No se guardó. Revisa los datos e intenta de nuevo." : "No se guardó. Revisa tu sesión y los permisos antes de intentar de nuevo." }, title, result.reference);
+        const title = write.kind === "departure" ? `No se marcó a ${item.candidate.full_name} como «No se sostuvo»` : write.kind === "substate" ? `No se guardó el paso de ${item.candidate.full_name}` : write.kind === "move" ? `No se movió a ${item.candidate.full_name}` : write.kind === "discard" ? `No se descartó a ${item.candidate.full_name}` : `No se recuperó a ${item.candidate.full_name}`;
+        report(item.id, { tone: "error", text: write.kind === "departure" ? "No se guardó. Revisa tu sesión y los permisos antes de intentar de nuevo." : write.kind === "substate" ? result.reason === "validation_error" ? "No se guardó el paso. Elige una opción del catálogo actual." : "No se guardó el paso. Revisa tu sesión y los permisos antes de intentar de nuevo." : write.kind === "move" ? moveErrorCopy(result.reason) : result.reason === "validation_error" ? write.kind === "recover" ? "No se recuperó. Revisa la columna de regreso y elige una opción permitida antes de confirmar otra vez." : "No se guardó. Revisa los datos e intenta de nuevo." : "No se guardó. Revisa tu sesión y los permisos antes de intentar de nuevo." }, title, result.reference);
       }
     }
-    if (substateIntent.current?.item.id === item.id) { substateIntent.current = null; setSubstateConfirmation(null); }
     if (departing.current?.id === item.id) { departing.current = null; setDeparture(null); }
     locks.current.delete(item.id); setPending(new Set(locks.current));
     await reconcileOnce();
@@ -225,9 +221,9 @@ export function useMovementBoard(vacancyId: string) {
     if (snapshot.current?.lifecycle.process === "finished" || columns.busy || columns.confirmation) return;
     const current = snapshot.current;
     const item = current?.participations.find(item => item.id === id);
-    if (!current || !item || !isInProcess(current, item) || confirming.current || disposing.current || substateIntent.current || departing.current || locks.current.has(id) || mustRead.current || readBusy.current) return;
-    if (item.substate_id === substateId || (substateId !== null && !current.substates.some(substate => substate.id === substateId))) return;
-    const next = { item, value: substateId }; substateIntent.current = next; setSubstateConfirmation(next);
+    if (!current || !item || confirming.current || disposing.current || departing.current || locks.current.has(id) || mustRead.current || readBusy.current) return;
+    if (item.substate_id === substateId || (substateId !== null && !stepsFor(current, item).some(step => step.id === substateId))) return;
+    void submit(item, { kind: "substate", substateId });
   }
   function requestMove(id: string, target: string) {
     if (snapshot.current?.lifecycle.process === "finished" || columns.busy || columns.confirmation) return;
@@ -235,7 +231,6 @@ export function useMovementBoard(vacancyId: string) {
     const item = current?.participations.find(item => item.id === id);
     if (!current || !item || locks.current.has(id) || mustRead.current || readBusy.current || (confirming.current && !locks.current.has(confirming.current.item.id)) || disposing.current || departing.current) return;
     if (!allowedMoveTargets(current, item).some(stage => stage.id === target)) return;
-    if (substateIntent.current) return;
     const next = { item, target, placementExit: leavesPlacement(current, item, target) }; confirming.current = next; setConfirmation(next);
   }
   function closeConfirmation() {
@@ -272,17 +267,8 @@ export function useMovementBoard(vacancyId: string) {
     const note = snapshot.current?.approval_stage_ids?.includes(current.target) ? current.note?.trim() : undefined;
     void submit(current.item, { kind: "move", target: current.target, ...(current.placementExit ? { placementExitReason: current.exitReason } : {}), ...(note ? { note } : {}) });
   }
-  function closeSubstateConfirmation() {
-    if (substateIntent.current && locks.current.has(substateIntent.current.item.id)) return;
-    substateIntent.current = null; setSubstateConfirmation(null);
-  }
-  function confirmSubstate() {
-    const current = substateIntent.current;
-    if (current) void submit(current.item, { kind: "substate", substateId: current.value });
-  }
   function requestDisposition(id: string, kind: Disposition["kind"]) {
     if (snapshot.current?.lifecycle.process === "finished" || columns.busy || columns.confirmation) return;
-    if (substateIntent.current) return;
     const current = snapshot.current;
     const item = current?.participations.find(item => item.id === id);
     if (!current || !item || locks.current.has(id) || mustRead.current || readBusy.current || confirming.current || disposing.current || departing.current) return;
@@ -316,7 +302,7 @@ export function useMovementBoard(vacancyId: string) {
     const item = current?.participations.find(item => item.id === id);
     // Allowed on a finished board too, but only with the replacement-aware backend (it is the one that accepts it).
     if (!current || !item || !isReplacementAware(current.lifecycle) || !isActiveHire(current, item)) return;
-    if (columns.busy || columns.confirmation || locks.current.has(id) || mustRead.current || readBusy.current || confirming.current || disposing.current || substateIntent.current || departing.current) return;
+    if (columns.busy || columns.confirmation || locks.current.has(id) || mustRead.current || readBusy.current || confirming.current || disposing.current || departing.current) return;
     departing.current = item; setDeparture(item);
     setNotices(previous => { const next = { ...previous }; delete next[id]; return next; });
   }
@@ -339,5 +325,5 @@ export function useMovementBoard(vacancyId: string) {
   }
   /** Reads the board again after something else moved its candidates (a send to the client), without announcing it. */
   const reload = reloadOrder;
-  return { reload, writeNote, resendNote, addCandidate, updateLifecycle, board: columns.board, deliveryStatus, columns, failure, reading, stale, pending, notices, readNotice, confirmation, substateConfirmation, closeSubstateConfirmation, confirmSubstate, disposition, departure, requestDeparture, closeDeparture, confirmDeparture, retry, setSubstate, requestMove, closeConfirmation, confirmMove, chooseExitReason, requestDisposition, closeDisposition, confirmDisposition };
+  return { reload, writeNote, resendNote, addCandidate, updateLifecycle, board: columns.board, deliveryStatus, columns, failure, reading, stale, pending, notices, readNotice, confirmation, disposition, departure, requestDeparture, closeDeparture, confirmDeparture, retry, setSubstate, requestMove, closeConfirmation, confirmMove, chooseExitReason, requestDisposition, closeDisposition, confirmDisposition };
 }

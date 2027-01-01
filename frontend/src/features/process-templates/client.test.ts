@@ -33,7 +33,7 @@ it("reads a vacancy as a template, and creates one with the id of the page", asy
   expect(sent()).toEqual(["GET", `/job-drafts/${vacancy}/as-template`, undefined]);
   answers(200, one);
   expect(await createTemplate("t", one.id, "Nuestra", approval)).toMatchObject({ ok: true });
-  expect(sent()).toEqual(["POST", "/process-templates", { id: one.id, name: "Nuestra", definition: approval }]);
+  expect(sent()).toEqual(["POST", "/process-templates", { id: one.id, name: "Nuestra", definition: { ...approval, substates: [] } }]);
 });
 
 it("says which one a client uses, or that it has none of its own", async () => {

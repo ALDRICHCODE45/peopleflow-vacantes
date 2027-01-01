@@ -14,7 +14,7 @@ function coveredCopy({ covered, required }: Move["coverage"]) {
 export function boardSuccessCopy(board: Board, item: Participation, write: BoardWrite, result: Move) {
   const name = item.candidate.full_name;
   if (write.kind === "substate") return {
-    title: result.substate_id === null ? `${name} quedó sin subestado` : `${name} quedó en «${substateName(board, result.substate_id)}»`,
+    title: result.substate_id === null ? `${name} quedó sin paso` : `${name} quedó en «${substateName(board, result.substate_id)}»`,
     description: `Antes: ${substateName(board, item.substate_id)}.`,
   };
   const from = board.stages.find(stage => stage.id === item.stage_id);

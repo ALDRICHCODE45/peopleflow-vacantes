@@ -6,11 +6,10 @@ import { clientSettingsSchema, columnInterviewSchema, interviewSettingsSchema, t
 export { INTERVIEW_WITH, type ColumnInterview, type InterviewWith } from "./model";
 
 /** What a template holds: how a vacancy is worked, and nothing of its position (process-templates-v1 §2). */
-export const OWN_KEYS = ["own_1", "own_2", "own_3"] as const;
+export const OWN_KEYS = ["own_1", "own_2", "own_3", "own_4", "own_5", "own_6", "own_7", "own_8", "own_9", "own_10", "own_11", "own_12"] as const;
 export const PURPOSES = ["internal_validation", "client_approval", "client_interview", "other"] as const;
 export type Purpose = (typeof PURPOSES)[number];
-/** The API may soon answer with twelve own columns (column-questions-v1 §4); here three are still made. */
-const keySchema = z.enum(["new", "screening", "screening_ok", "in_process", "placement", ...OWN_KEYS, "own_4", "own_5", "own_6", "own_7", "own_8", "own_9", "own_10", "own_11", "own_12"]);
+const keySchema = z.enum(["new", "screening", "screening_ok", "in_process", "placement", ...OWN_KEYS]);
 export type ColumnKey = z.infer<typeof keySchema>;
 
 export const WHENS = ["answers_wanted", "checklist_done", "test_finished", "interview_done"] as const;
@@ -36,32 +35,34 @@ const columnSchema = z.object({
   approval: approvalSchema.optional(),
   /** An interview in this column (column-questions-v1 §3). Any column except placement. */
   interview: columnInterviewSchema.optional(),
-  /** Where somebody goes back to when the client, or whoever is in charge, says no (column-questions-v1 §1). Absent: they stay, and it asks. */
-  on_no: z.object({ to: keySchema }).optional(),
+  /**
+   * What happens when the client, or whoever is in charge, says no: the column they go back to (column-questions-v1 §1) or, only with
+   * the client, the step where they stay (§4). Absent: they stay, and it asks.
+   */
+  on_no: z.object({ to: keySchema.optional(), step: z.string().optional() }).optional(),
+  /** Where somebody is inside the column, in order (§4). Absent when there are none; never in Placement. */
+  steps: z.array(z.string()).optional(),
+  /** How much more room there is on the map before it. */
+  space: z.number().int().optional(),
 });
 export type Column = z.infer<typeof columnSchema> & { /** Only on the screen, and only in a vacancy: which of its columns this one is. A new one has none. */ id?: string };
 
-function withoutSteps<T extends { steps?: string[] }>(column: T): Omit<T, "steps"> {
-  const rest = { ...column };
-  delete rest.steps;
-  return rest;
-}
-
 export const definitionSchema = z.object({
   schema_version: z.literal(1),
-  columns: z.array(columnSchema.extend({ steps: z.array(z.string()).optional() })).min(5).max(17),
+  columns: z.array(columnSchema).min(5).max(17),
   delivered_in: keySchema,
-  substates: z.array(z.string()),
+  /** The steps of «En proceso» in one from before they belonged to a column. */
+  substates: z.array(z.string()).default([]),
   checklist: criteriaSchema,
   questions: screeningQuestionsV2Schema,
   delivery: z.object({ candidates: z.number().int(), business_days: z.number().int() }).nullable(),
   client: clientSettingsSchema,
   interview: interviewSettingsSchema,
-}).transform(({ columns, substates, ...rest }) => ({
-  // The steps of a column, read as the list of before: only «En proceso» has any here.
-  ...rest, substates: substates.length ? substates : columns.find(({ key }) => key === "in_process")?.steps ?? [], columns: columns.map(withoutSteps),
-}));
+}).transform(({ substates, columns, ...rest }) => ({ ...rest, columns: substates.length ? columns.map(column => column.key === "in_process" ? { ...column, steps: substates } : column) : columns }));
 export type Definition = Omit<z.infer<typeof definitionSchema>, "columns"> & { columns: Column[] };
+
+/** As it is sent: the list of before goes empty, because each column says its own. */
+export const toWire = (definition: Definition) => ({ ...definition, substates: [] as string[] });
 
 export const templateSchema = z.object({
   id: z.string().uuid(), name: z.string(), version: z.number().int(), definition: definitionSchema, updated_at: z.string(),

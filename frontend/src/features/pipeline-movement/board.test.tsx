@@ -42,7 +42,7 @@ vi.mock("@/components/ui/dropdown-menu", async () => {
     DropdownMenuSub: ({ children }: { children: ReactNode }) => <>{children}</>,
     DropdownMenuSubTrigger: ({ children, disabled }: ComponentProps<"button">) => <button disabled={disabled}>{children}</button>,
     DropdownMenuSubContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    DropdownMenuRadioGroup: ({ value, onValueChange, children }: { value: string; onValueChange: (value: string) => void; children: ReactNode }) => <Radio.Provider value={{ value, change: onValueChange }}><div role="group" aria-label="Subestado">{children}</div></Radio.Provider>,
+    DropdownMenuRadioGroup: ({ value, onValueChange, children }: { value: string; onValueChange: (value: string) => void; children: ReactNode }) => <Radio.Provider value={{ value, change: onValueChange }}><div role="group" aria-label="Paso">{children}</div></Radio.Provider>,
     DropdownMenuRadioItem: ({ value, children, disabled }: { value: string; children: ReactNode; disabled: boolean }) => { const radio = React.useContext(Radio); return <button role="menuitemradio" aria-checked={value === radio.value} disabled={disabled} onClick={() => radio.change(value)}>{children}</button>; },
     DropdownMenuGroup: ({ children }: { children: ReactNode }) => <div role="group">{children}</div>,
     DropdownMenuLabel: ({ children }: { children: ReactNode }) => <span>{children}</span>,
@@ -309,8 +309,7 @@ it.each(["discard", "recover", "substate"] as const)("adopts process_finished fr
   vi.mocked(setParticipationSubstateAction).mockResolvedValue(failure);
   await mount(operation === "recover" ? discardedBoard() : operation === "substate" ? activeSubstateBoard() : boardFixture());
   if (operation === "substate") {
-    fireEvent.click(within(menu()).getByRole("menuitemradio", { name: "Oferta" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cambiar subestado" }));
+    fireEvent.click(within(steps()).getByRole("menuitemradio", { name: "Oferta" }));
   } else {
     fireEvent.click(within(menu()).getByRole("menuitem", { name: operation === "discard" ? "Descartar" : "Recuperar" }));
     if (operation === "discard") fireEvent.click(await screen.findByRole("option", { name: "No cumple requisitos" }));
@@ -327,13 +326,14 @@ it.each(["substate", "recover"] as const)("finished %s controls remain disabled 
   await mount(board);
   expect(screen.queryByText(/Reabrir.*editar/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Filtros" })).toBeEnabled();
-  const actions = menu();
-  if (operation === "substate") for (const option of within(actions).getAllByRole("menuitemradio")) expect(option).toBeDisabled();
-  else expect(within(actions).getByRole("menuitem", { name: "Recuperar" })).toBeDisabled();
+  if (operation === "substate") { expect(screen.getByText("Entrevista técnica", { selector: ".pf-candidate-card *" })).toBeVisible(); expect(screen.queryByRole("button", { name: /^Paso de/ })).not.toBeInTheDocument(); }
+  else expect(within(menu()).getByRole("menuitem", { name: "Recuperar" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }));
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
-  expect(operation === "recover" ? within(sheet).getByRole("button", { name: "Recuperar" }) : within(sheet).getByRole("combobox", { name: "Subestado" })).toBeDisabled();
+  expect(operation === "recover" ? within(sheet).getByRole("button", { name: "Recuperar" }) : within(sheet).getByRole("combobox", { name: "Paso" })).toBeDisabled();
 });
+/** The step is chosen on the card itself. */
+function steps() { fireEvent.click(screen.getByRole("button", { name: /^Paso de Ana Pérez/ })); return screen.getByRole("menu"); }
 function menu() { fireEvent.click(screen.getByRole("button", { name: "Acciones de Ana Pérez" })); return screen.getByRole("menu"); }
 it("points backward moves left and the next stage right in the card menu", async () => {
   vi.stubGlobal("PointerEvent", MouseEvent);
@@ -581,24 +581,23 @@ it("card radio options follow catalog order, share the write path and update the
   const board = activeSubstateBoard();
   vi.mocked(setParticipationSubstateAction).mockResolvedValue({ ok: true, data: { delivery: board.delivery, ...board.participations[0], substate_id: null, etag: '"cleared"', coverage: board.coverage } });
   await mount(board);
-  const actions = menu();
-  expect(within(actions).getAllByRole("menuitemradio").map(option => option.textContent)).toEqual(["Entrevista técnica", "Oferta", "Sin subestado"]);
+  const actions = steps();
+  expect(within(actions).getAllByRole("menuitemradio").map(option => option.textContent)).toEqual(["Entrevista técnica", "Oferta", "Sin paso"]);
   expect(within(actions).getByRole("menuitemradio", { name: "Entrevista técnica" })).toHaveAttribute("aria-checked", "true");
-  fireEvent.click(within(actions).getByRole("menuitemradio", { name: "Sin subestado" }));
-  fireEvent.click(screen.getByRole("button", { name: "Cambiar subestado" }));
-  await waitFor(() => expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ title: "Ana Pérez quedó sin subestado", description: "Antes: Entrevista técnica." })));
+  fireEvent.click(within(actions).getByRole("menuitemradio", { name: "Sin paso" }));
+  await waitFor(() => expect(notifyActionResult).toHaveBeenCalledWith(expect.objectContaining({ title: "Ana Pérez quedó sin paso", description: "Antes: Entrevista técnica." })));
   expect(setParticipationSubstateAction).toHaveBeenCalledExactlyOnceWith({ vacancyId, participationId: "person", etag: board.participations[0].etag, body: { substate_id: null } });
-  expect(document.querySelector('.pf-candidate-card [data-slot="badge"]')).toBeNull();
+  expect(screen.getByRole("button", { name: "Paso de Ana Pérez: sin paso" })).toBeEnabled();
 });
 it("toolbar filter wires OR selections, excludes other stages and clears without a read", async () => {
   const board = activeSubstateBoard(); board.participations.push({ ...board.participations[0], id: "null", substate_id: null, candidate: { id: "second", full_name: "Eva Ruiz", kind: "organic" } }, { ...board.participations[0], id: "outside", stage_id: "new", substate_id: null, candidate: { id: "third", full_name: "Sol Díaz", kind: "organic" } });
   vi.stubGlobal("PointerEvent", MouseEvent);
   await mount(board); fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-  fireEvent.click(screen.getByRole("button", { name: "Subestado" }));
+  fireEvent.click(screen.getByRole("button", { name: "Paso" }));
   const group = screen.getByRole("dialog", { name: "Filtrar candidatos" });
   const options = within(group).getAllByRole("checkbox"); expect(options).toHaveLength(3);
   fireEvent.click(within(group).getByRole("checkbox", { name: "Entrevista técnica 1" }));
-  fireEvent.click(within(group).getByRole("checkbox", { name: "Sin subestado 1" }));
+  fireEvent.click(within(group).getByRole("checkbox", { name: "Sin paso 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Ver 2 candidatos" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filtrar candidatos" })).not.toBeInTheDocument());
   expect(screen.getByRole("region", { name: "Entrevista: 2 de 2 candidatos" })).toHaveTextContent("Ana Pérez");
@@ -615,32 +614,26 @@ it("sheet selector uses confirmed board value and snapshot history survives cata
   vi.mocked(setParticipationSubstateAction).mockResolvedValue({ ok: true, data: { delivery: board.delivery, ...board.participations[0], substate_id: "offer", etag: '"offer"', coverage: board.coverage } });
   await mount(board); fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }));
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
-  expect(within(sheet).getByRole("combobox", { name: "Subestado" })).toHaveTextContent("Entrevista técnica");
+  expect(within(sheet).getByRole("combobox", { name: "Paso" })).toHaveTextContent("Entrevista técnica");
   fireEvent.click(within(sheet).getByRole("option", { name: "Oferta" }));
-  fireEvent.click(screen.getByRole("button", { name: "Cambiar subestado" }));
-  await waitFor(() => expect(within(sheet).getByRole("combobox", { name: "Subestado" })).toHaveTextContent("Oferta"));
+  await waitFor(() => expect(within(sheet).getByRole("combobox", { name: "Paso" })).toHaveTextContent("Oferta"));
   fireEvent.click(within(sheet).getByRole("tab", { name: "Historial" }));
-  expect(await within(sheet).findByText("Subestado: Sin subestado → Nombre anterior")).toBeVisible();
+  expect(await within(sheet).findByText("Paso: Sin paso → Nombre anterior")).toBeVisible();
 });
 async function openDiscard(board?: Board) {
   await mount(board); fireEvent.click(within(menu()).getByRole("menuitem", { name: "Descartar" }));
   return screen.findByRole("alertdialog", { name: "¿Descartar a Ana Pérez?" });
 }
-it.each(["menu", "sheet"])("%s substate requires confirmation and ignores the current value", async source => {
+it.each(["card", "sheet"])("%s: a step is saved at once, once, and the current one does nothing", async source => {
   vi.mocked(setParticipationSubstateAction).mockReturnValue(new Promise(() => {}));
   await mount(activeSubstateBoard());
   if (source === "sheet") { fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" })); await screen.findByRole("dialog", { name: "Ana Pérez" }); }
-  const choose = (name: string) => fireEvent.click(source === "menu" ? within(menu()).getByRole("menuitemradio", { name }) : screen.getByRole("option", { name }));
-  choose("Entrevista técnica"); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-  choose("Oferta");
-  const dialog = screen.getByRole("alertdialog", { name: "¿Cambiar el subestado de Ana Pérez?" });
-  expect(dialog).toHaveAccessibleDescription("Pasa de Entrevista técnica a Oferta.");
+  const list = source === "card" ? within(steps()) : screen, role = source === "card" ? "menuitemradio" : "option";
+  fireEvent.click(list.getByRole(role, { name: "Entrevista técnica" }));
   expect(setParticipationSubstateAction).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-  expect(setParticipationSubstateAction).not.toHaveBeenCalled();
-  await waitFor(() => expect(document.getElementById(source === "sheet" ? "candidate-substate-person" : "candidate-move-person")).toHaveFocus());
-  choose("Oferta"); const confirm = screen.getByRole("button", { name: "Cambiar subestado" }); fireEvent.click(confirm); fireEvent.click(confirm);
-  expect(setParticipationSubstateAction).toHaveBeenCalledTimes(1);
+  fireEvent.click(list.getByRole(role, { name: "Oferta" })); fireEvent.click(list.getByRole(role, { name: "Sin paso" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(setParticipationSubstateAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: { substate_id: "offer" } }));
 });
 
 it.each(["discard", "recover"])("%s uses an action-named alert with cancel and destructive tone when needed", async kind => {
@@ -921,21 +914,20 @@ it("does not offer a note where nobody is asked", async () => {
   fireEvent.click(within(menu()).getByRole("menuitem", { name: new RegExp(board.stages[1].name) }));
   expect(within(await screen.findByRole("alertdialog")).queryByRole("textbox")).toBeNull();
 });
-it("with no substates configured the card menu and the sheet lead to Configuración → Columnas", async () => {
+it("a column without steps says nothing on the card, and the sheet leads to where they are made", async () => {
   await mount(inProcessWithoutSubstates());
-  expect(within(menu()).getByRole("menuitem", { name: "Configurar subestados…" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Paso de/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }));
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
-  expect(within(sheet).getByRole("link", { name: "Configurar subestados…" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/proceso`);
+  expect(within(sheet).getByRole("link", { name: "Agregar pasos a esta columna" })).toHaveAttribute("href", `/empresa/vacantes/${vacancyId}/configuracion/proceso`);
 });
 it("with substates configured there is no configuration shortcut", async () => {
   const board = inProcessWithoutSubstates();
   board.substates = [{ id: "tech", name: "Entrevista técnica" }];
   await mount(board);
-  expect(within(menu()).queryByRole("menuitem", { name: "Configurar subestados…" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" }));
   const sheet = await screen.findByRole("dialog", { name: "Ana Pérez" });
-  expect(within(sheet).queryByRole("link", { name: "Configurar subestados…" })).not.toBeInTheDocument();
+  expect(within(sheet).queryByRole("link", { name: "Agregar pasos a esta columna" })).not.toBeInTheDocument();
 });
 it("counts who could not be read, in the total and where they are, and never says that the stage is empty", async () => {
   const board = boardFixture(), empty = board.stages.find(stage => !board.participations.some(item => item.stage_id === stage.id))!;

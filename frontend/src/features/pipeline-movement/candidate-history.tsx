@@ -94,7 +94,7 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
                   : entry.kind === "intake" ? (manual ? "Ingreso manual" : "Postulación recibida")
                   : entry.kind === "discard" ? "Descarte"
                   : entry.kind === "recovery" ? "Recuperación"
-                  : entry.kind === "substate" ? `Subestado: ${entry.from_substate_name ?? "Sin subestado"} → ${entry.to_substate_name ?? "Sin subestado"}`
+                  : entry.kind === "substate" ? `Paso: ${entry.from_substate_name ?? "Sin paso"} → ${entry.to_substate_name ?? "Sin paso"}`
                   : isSystemAutomation ? `Pasó en automático a «${stageName(entry.to_stage_id)}»`
                   : `${entry.from_stage_id ? stageName(entry.from_stage_id) : "Etapa no disponible"} → ${stageName(entry.to_stage_id)}`}
               </p>

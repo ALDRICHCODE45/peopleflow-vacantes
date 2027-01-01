@@ -47,6 +47,7 @@ function Editor({ vacancyId, first, head, onReload }: { vacancyId: string; first
   const [process, setProcess] = useState(first), current = useRef(first), refresh = useRefreshFacts(), start = useMemo(() => ({ name: "Proceso", definition: opened(first) }), [first]);
   const [asking, setAsking] = useState<{ impact: Impact; now: Definition; decide: (moves: Move[] | null) => void } | null>(null), [changed, setChanged] = useState(false);
   const people = useMemo(() => Object.fromEntries(Object.entries(process.ids).map(([key, id]) => [id, process.people[key] ?? 0])), [process]);
+  const stepsInUse = useMemo(() => Object.fromEntries(Object.entries(process.steps_in_use).map(([key, steps]) => [process.ids[key], steps])), [process]);
   const fail = (failure: Failure) => {
     // Somebody saved something else: whose stays is not decided for them.
     if (failure.code === "vacancy_process_changed") setChanged(true);
@@ -71,7 +72,7 @@ function Editor({ vacancyId, first, head, onReload }: { vacancyId: string; first
     return { definition: opened(result.data) };
   }
   return <>
-    <TemplateEditor template={start} readOnly={!process.can_edit} backHref="" onSave={save} vacancy={{ id: vacancyId, people, stepsInUse: process.steps_in_use, changesOf, head: actions => <>{head(actions)}
+    <TemplateEditor template={start} readOnly={!process.can_edit} backHref="" onSave={save} vacancy={{ id: vacancyId, people, stepsInUse, changesOf, head: actions => <>{head(actions)}
       {/* A finished vacancy already said it, for the whole section. */}
       {process.read_only_reason === "not_responsible" && <p className="flex items-center gap-2.5 text-sm text-muted-foreground"><Eye aria-hidden="true" className="size-4.5 shrink-0" />Lo cambian el dueño y quien lleva la vacante. Tú lo puedes ver.</p>}</> }}
       renderPanel={props => <TemplatePanel {...props} />} />

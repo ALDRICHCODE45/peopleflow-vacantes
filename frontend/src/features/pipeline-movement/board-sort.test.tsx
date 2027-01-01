@@ -25,7 +25,7 @@ vi.mock("@/components/ui/select", async () => {
     SelectValue: () => { const context = React.useContext(Context); return context.items.find(item => item.value === context.value)?.label; },
     SelectContent: ({ children }: { children: ReactNode }) => <div role="listbox" id="board-sort-options">{children}</div>,
     SelectGroup: ({ children }: { children: ReactNode }) => <div role="group">{children}</div>,
-    SelectItem: ({ value, children }: { value: string; children: ReactNode }) => { const context = React.useContext(Context); return <button role="option" aria-selected={context.value === value} onClick={() => context.change(value)}>{children}</button>; },
+    SelectItem: ({ value, hint, children }: { value: string; hint?: string; children: ReactNode }) => { const context = React.useContext(Context); return <button role="option" aria-selected={context.value === value} onClick={() => context.change(value)}>{children}{hint && <span>{hint}</span>}</button>; },
   };
 });
 // Keep the real tooltip focus/hover logic; omit jsdom's looping anchored positioning.
@@ -41,7 +41,7 @@ vi.mock("@/components/ui/tooltip", async importOriginal => {
     TooltipContent: ({ children }: { children: ReactNode }) => React.useContext(Open) ? <div role="tooltip">{children}</div> : null,
   };
 });
-const explanation = "Ordena cada columna por los criterios de la checklist: obligatorios cumplidos, luego deseables. No mueve ni descarta candidatos.";
+const explanation = "Primero quien cumple más obligatorios, luego más deseables. No mueve a nadie.";
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("PointerEvent", MouseEvent);
@@ -60,7 +60,7 @@ async function mount() {
   await screen.findByText("1/1 obligatorios");
 }
 function names(column = "Entrada") { return within(screen.getByRole("region", { name: `Candidatos en ${column}` })).getAllByRole("button", { name: /^Ver detalle de/ }).map(card => card.getAttribute("aria-label")); }
-function chooseFit() { fireEvent.click(screen.getByRole("option", { name: "Mejor ajuste" })); }
+function chooseFit() { fireEvent.click(screen.getByRole("option", { name: /^Mejor ajuste/ })); }
 it("shows the active order, sorts cards locally and restores arrival order", async () => {
   await mount();
   const original = names();
@@ -97,22 +97,14 @@ it("ignores global interleaving when each column's visible order is unchanged", 
   expect(names()).toEqual(original); expect(names("Revisión")).toEqual(second);
   expect(screen.getByRole("status", { name: "Orden de candidatos" })).toHaveTextContent(/^Ya estaban en orden de mejor ajuste$/);
 });
-it("exposes the explanation on keyboard focus and hover", async () => {
+it("the option itself says how it orders, and that it moves nobody", async () => {
   await mount();
-  const help = screen.getByRole("button", { name: "Cómo se ordenan los candidatos" });
-  fireEvent.keyDown(document.body, { key: "Tab" });
-  fireEvent.focus(help);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(explanation);
-  fireEvent.blur(help); fireEvent.mouseLeave(help);
-  fireEvent.pointerMove(help, { pointerType: "mouse" });
-  fireEvent.mouseEnter(help);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(explanation);
+  expect(screen.getByRole("option", { name: /^Mejor ajuste/ })).toHaveTextContent(explanation);
 });
 it("keeps the sort control hidden without checklist criteria", async () => {
   vi.mocked(loadChecklistAction).mockResolvedValue({ ok: true, data: { version: "1", reminder_stage_ids: [], criteria: [] } });
   render(<MovementBoard vacancyId="vacancy" />);
   await screen.findByRole("button", { name: "Ver detalle de Beatriz" });
   expect(screen.queryByRole("combobox", { name: "Orden" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Cómo se ordenan los candidatos" })).not.toBeInTheDocument();
   expect(names()).toEqual(["Ver detalle de Ana Pérez", "Ver detalle de Beatriz", "Ver detalle de Carlos"]);
 });
