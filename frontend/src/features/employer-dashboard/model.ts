@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { processKindSchema } from "@/features/vacancy-lifecycle/model";
-import { personSchema, requesterSchema, STAGE_KINDS } from "@/features/company-metrics/model";
+import { columnFigureSchema, personSchema, requesterSchema, STAGE_KINDS } from "@/features/company-metrics/model";
 
 /**
  * Decoders for `docs/contracts/company-dashboard-v2.md` §3 (backend d2a, `feat/stakeholder-metrics-v2-backend`
@@ -66,6 +66,8 @@ export const pipelineSchema = z.object({
   ...headerShape,
   stalled_threshold_business_days: count,
   stages: z.array(z.object({ kind: z.enum(STAGE_KINDS), candidates: count, median_business_days_in_stage: z.number().nonnegative().finite().nullable(), stalled: count }).strict()),
+  // process-report-v1 §5; absent on an old API.
+  columns: z.array(columnFigureSchema).optional(),
 }).strict();
 
 /** §3.4 Vacantes activas: the five published vacancies in scope with most «en proceso» (DD2), 0 included. */
