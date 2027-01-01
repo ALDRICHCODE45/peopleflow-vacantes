@@ -18,6 +18,10 @@ import (
 
 func substatesFlowBody(t *testing.T, c substatecatalog.Catalog) string {
 	t.Helper()
+	c.Substates = append([]substatecatalog.Substate{}, c.Substates...)
+	for i := range c.Substates {
+		c.Substates[i].StageID = "" // It is read, and never written here.
+	}
 	raw, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +82,7 @@ func assertSubstatesFlowResponse(t *testing.T, response draftFlowResponse, id st
 	c := substatesFlowCatalog(t, response.body)
 	for i, raw := range entries {
 		entry, ok := raw.(map[string]any)
-		if !ok || len(entry) != 3 || entry["id"] != c.Substates[i].ID || entry["name"] != c.Substates[i].Name || entry["in_use"] != false {
+		if !ok || len(entry) != 4 || entry["stage_id"] != pipelineconfig.Defaults(uuid.MustParse(id)).Stages[3].ID || entry["id"] != c.Substates[i].ID || entry["name"] != c.Substates[i].Name || entry["in_use"] != false {
 			t.Fatalf("entry=%+v", entry)
 		}
 		if parsed, err := uuid.Parse(c.Substates[i].ID); err != nil || parsed == uuid.Nil {

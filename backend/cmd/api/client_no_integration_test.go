@@ -306,3 +306,53 @@ func TestClientNo_InATemplateAndItsVacancy(t *testing.T) {
 	w.want(t, put(w.recruiter, `{"version":2,"enabled":true}`), 200, `"version":3`)
 	w.want(t, w.ask(t, w.owner, "GET", path+"/as-template", ""), 200, `"on_no":{"to":"screening"}`)
 }
+
+// The no may leave them in a step of the same column (§4, ST5): the system changes it, and whoever follows the vacancy still decides.
+func TestClientNo_StaysInAStep(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	waiting, step := w.stages[1].ID, uuid.NewString()
+	pid, other := w.participation(t, ids[0]), w.participation(t, ids[1])
+	w.exec(t, `INSERT INTO job_draft_substate_catalogs (draft_id,version,catalog) VALUES ($1,1,$2) ON CONFLICT (draft_id) DO UPDATE SET version=job_draft_substate_catalogs.version+1,catalog=EXCLUDED.catalog`,
+		w.vacancy, fmt.Sprintf(`{"substates":[{"id":%q,"name":"Más adelante","stage_id":%q}]}`, step, waiting))
+	w.saysNo(t, waiting, "", false)
+	w.exec(t, `UPDATE job_draft_process_settings SET settings=replace(settings::text,'"to": ""',$2)::jsonb WHERE draft_id=$1`, w.vacancy, fmt.Sprintf(`"step": %q`, step))
+	laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", reject)
+	laura.ok(t, "PUT", "/submissions/"+ids[1]+"/answer", reject)
+	in := func(person string) string {
+		var is *string
+		if err := w.h.pool.QueryRow(t.Context(), `SELECT substate_id::text FROM process_participations WHERE id=$1`, person).Scan(&is); err != nil {
+			t.Fatal(err)
+		}
+		if is == nil {
+			return ""
+		}
+		return *is
+	}
+	if n := w.tick(t); n != 0 || in(pid) != "" {
+		t.Fatalf("%d carried out inside the ten minutes", n)
+	}
+	// Somebody moved the other one meanwhile: nothing is done to them.
+	read := draftFlowObject(t, w.recruiter(t, "GET", "/participations/"+other, "", nil).body)
+	if r := w.recruiter(t, "POST", "/participations/"+other+"/moves", `{"to_stage_id":"`+w.stages[2].ID+`"}`, map[string]string{"If-Match": read["etag"].(string)}); r.status != 200 {
+		t.Fatalf("%d %s", r.status, r.body)
+	}
+	w.expire(t)
+	if n := w.tick(t); n != 2 || w.stage(t, pid) != waiting || in(pid) != step || w.stage(t, other) != w.stages[2].ID || in(other) != "" {
+		t.Fatalf("%d carried out: %s in %q, %s in %q", n, w.stage(t, pid), in(pid), w.stage(t, other), in(other))
+	}
+	if got := w.outcome(t, ids[0]); got["moved"] != false || got["reason"] != "rejected" {
+		t.Error(got)
+	}
+	history := string(w.recruiter(t, "GET", "/participations/"+pid+"/history", "", nil).body)
+	if !strings.Contains(history, `"to_substate_name":"Más adelante"`) || !strings.Contains(history, `"full_name":"Sistema"`) {
+		t.Error(history)
+	}
+	w.recorded(t, pid, audit.EventSubmissionReturned, 0)
+	// A step that was taken away since then changes nothing, and stops nobody.
+	w.exec(t, `UPDATE job_draft_substate_catalogs SET catalog='{"substates":[]}' WHERE draft_id=$1`, w.vacancy)
+	w.exec(t, `UPDATE process_participations SET substate_id=NULL WHERE id=$1`, pid)
+	w.exec(t, `UPDATE client_submissions SET outcome=NULL WHERE id=$1`, ids[0])
+	if n := w.tick(t); n != 1 || in(pid) != "" {
+		t.Errorf("%d carried out, in %q", n, in(pid))
+	}
+}

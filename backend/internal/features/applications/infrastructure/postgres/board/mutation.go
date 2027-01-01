@@ -118,6 +118,22 @@ func (m *Mutation) PutBack(ctx context.Context, item *app.Item, stage string) er
 	return m.move(ctx, item, app.Move{ToStageID: stage, PutsBack: true})
 }
 
+// Step leaves a locked item in a step of its column. One that is not there any more, or of another column, changes nothing.
+func (m *Mutation) Step(ctx context.Context, item *app.Item, step string) error {
+	steps, err := readSubstates(ctx, m.tx, m.process, m.pipeline)
+	if err != nil {
+		return err
+	}
+	if app.CheckStep(steps, *item, &step) != nil || sameSubstate(item.SubstateID, &step) {
+		return nil
+	}
+	version, err := strconv.ParseInt(item.Version, 10, 64)
+	if err != nil {
+		return err
+	}
+	return m.store.step(ctx, m.tx, m.company, m.actor, m.process, item, &step, steps, version)
+}
+
 func (m *Mutation) move(ctx context.Context, item *app.Item, to app.Move) error {
 	version, err := strconv.ParseInt(item.Version, 10, 64)
 	if err != nil {

@@ -14,7 +14,9 @@ import (
 )
 
 const (
-	MaxCustomStages = 3
+	// MaxCustomStages is of every company until there are plans (column-questions-v1, LN1).
+	MaxCustomStages = 12
+	builtInStages   = 5
 	NameMaxLength   = 40
 	MaxBodyBytes    = draftinput.MaxBodyBytes
 )
@@ -212,7 +214,7 @@ func decodeStage(raw any, known map[string]Stage, generated string) (Stage, erro
 // Validate also protects the persistence read boundary: stored configurations
 // must have canonical names, unique IDs and the same complete built-in set.
 func Validate(c Configuration) error {
-	if len(c.Stages) < 5 || len(c.Stages) > 5+MaxCustomStages || c.Stages[0].Kind != "new" || c.Stages[len(c.Stages)-1].Kind != "placement" || c.Exit.Kind != "discarded" {
+	if len(c.Stages) < builtInStages || len(c.Stages) > builtInStages+MaxCustomStages || c.Stages[0].Kind != "new" || c.Stages[len(c.Stages)-1].Kind != "placement" || c.Exit.Kind != "discarded" {
 		return drafts.ErrValidation
 	}
 	ids, names, counts := map[string]bool{}, map[string]bool{}, map[string]int{}
@@ -248,7 +250,7 @@ func Validate(c Configuration) error {
 	for _, retired := range c.Retired {
 		id, err := uuid.Parse(retired.ID)
 		name, nameErr := valueobjects.NewRequesterName(retired.Name)
-		if err != nil || id == uuid.Nil || id.String() != retired.ID || ids[retired.ID] || retired.Kind != "custom" || retired.Position < 1 || retired.Position > 7 || nameErr != nil || name.Value() != retired.Name || utf8.RuneCountInString(retired.Name) > NameMaxLength {
+		if err != nil || id == uuid.Nil || id.String() != retired.ID || ids[retired.ID] || retired.Kind != "custom" || retired.Position < 1 || retired.Position >= builtInStages+MaxCustomStages || nameErr != nil || name.Value() != retired.Name || utf8.RuneCountInString(retired.Name) > NameMaxLength {
 			return drafts.ErrValidation
 		}
 		ids[retired.ID] = true

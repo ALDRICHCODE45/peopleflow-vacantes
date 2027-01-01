@@ -3,6 +3,7 @@ package pipelineconfig_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -144,9 +145,21 @@ func TestReplace_NormalizationOrderCustomLifecycleAndNoOp(t *testing.T) {
 	if err != nil || !got.Equal(noop) {
 		t.Fatalf("no-op = %+v %v", noop, err)
 	}
-	four := strings.Replace(string(replacement(t, got)), placement, `{"name":"Cuatro"},`+placement, 1)
-	if _, err := pipelineconfig.Replace(got, []byte(four), draftID, 1); !errors.Is(err, drafts.ErrValidation) {
-		t.Fatalf("four custom = %v", err)
+	// It has three: nine more fill it, and the next one does not fit (LN1).
+	more := ""
+	for i := range pipelineconfig.MaxCustomStages - 3 {
+		more += fmt.Sprintf(`{"name":"Otra %d"},`, i)
+	}
+	full, err := pipelineconfig.Replace(got, []byte(strings.Replace(string(replacement(t, got)), placement, more+placement, 1)), draftID, 1)
+	if err != nil || len(full.Stages) != 17 {
+		t.Fatalf("full = %d %v", len(full.Stages), err)
+	}
+	if _, err := pipelineconfig.Replace(full, []byte(strings.Replace(string(replacement(t, full)), placement, `{"name":"Una más"},`+placement, 1)), draftID, 2); !errors.Is(err, drafts.ErrValidation) {
+		t.Fatalf("one more = %v", err)
+	}
+	// The last of a full one leaves from further than before there were so many.
+	if gone, err := pipelineconfig.Replace(full, replacement(t, got), draftID, 2); err != nil || gone.Retired[len(gone.Retired)-1].Position != 15 || pipelineconfig.Validate(gone) != nil {
+		t.Fatalf("taken away = %+v %v", gone.Retired, err)
 	}
 	removed, err := pipelineconfig.Replace(got, replacement(t, base), draftID, 1)
 	if err != nil || len(removed.Retired) != 3 || removed.Retired[0].Stage != got.Stages[4] || removed.Retired[0].Position != 4 {

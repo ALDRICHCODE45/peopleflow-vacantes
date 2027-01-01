@@ -349,7 +349,7 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 		return out, err
 	}
 	out.ScreeningFilters = app.ChoiceFilters(form)
-	out.Substates, err = readSubstates(ctx, tx, id)
+	out.Substates, err = readSubstates(ctx, tx, id, p)
 	if err != nil {
 		return out, err
 	}

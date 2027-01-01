@@ -315,7 +315,7 @@ func TestReplacementStartClonesTheSourceIntoAPrivateProcess(t *testing.T) {
 	}
 	// Substates and checklist are cloned at version 1; reminder stages follow the stage map.
 	substates := f.h.do(t, "GET", draftFlowV2Path+"/"+id+"/pipeline/substates", "", f.owner.token, nil)
-	if s := draftFlowObject(t, substates.body); substates.status != 200 || s["version"] != "1" || len(s["substates"].([]any)) != 1 {
+	if s := draftFlowObject(t, substates.body); substates.status != 200 || s["version"] != "1" || len(s["substates"].([]any)) != 1 || s["substates"].([]any)[0].(map[string]any)["stage_id"] != pipelineconfig.Defaults(uuid.MustParse(id)).Stages[3].ID {
 		t.Fatalf("substates: %d %s", substates.status, substates.body)
 	}
 	list := f.h.do(t, "GET", draftFlowV2Path+"/"+id+"/checklist", "", f.owner.token, nil)

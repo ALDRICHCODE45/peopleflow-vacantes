@@ -3,7 +3,11 @@ package processtemplate
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
+	"github.com/google/uuid"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -126,15 +130,30 @@ func TestDecode_SaysWhatIsWrongAndWhere(t *testing.T) {
 		change func(map[string]any)
 		want   string
 	}{
-		"another version":           {func(r map[string]any) { r["schema_version"] = 2 }, "schema_version invalid"},
-		"an unknown key":            {func(r map[string]any) { r["salary"] = 1 }, "salary not_allowed"},
-		"one in a column":           {func(r map[string]any) { column(r, 2)["id"] = "x" }, "columns[2].id not_allowed"},
-		"one in the client":         {func(r map[string]any) { part(r, "client")["contact"] = true }, "client.contact not_allowed"},
-		"nothing about the client":  {func(r map[string]any) { delete(r, "client") }, "client required"},
-		"a missing column":          {func(r map[string]any) { r["columns"] = append(r["columns"].([]any)[:1:1], r["columns"].([]any)[2:]...) }, "columns invalid"},
-		"placement in the middle":   {func(r map[string]any) { c := r["columns"].([]any); c[6], c[7] = c[7], c[6] }, "columns invalid"},
-		"the same column twice":     {func(r map[string]any) { column(r, 4)["key"] = "own_1" }, "columns[4].key duplicate"},
-		"a fourth own one":          {func(r map[string]any) { column(r, 3)["key"] = "own_4" }, "columns[3].key invalid"},
+		"another version":                  {func(r map[string]any) { r["schema_version"] = 2 }, "schema_version invalid"},
+		"an unknown key":                   {func(r map[string]any) { r["salary"] = 1 }, "salary not_allowed"},
+		"one in a column":                  {func(r map[string]any) { column(r, 2)["id"] = "x" }, "columns[2].id not_allowed"},
+		"one in the client":                {func(r map[string]any) { part(r, "client")["contact"] = true }, "client.contact not_allowed"},
+		"nothing about the client":         {func(r map[string]any) { delete(r, "client") }, "client required"},
+		"a missing column":                 {func(r map[string]any) { r["columns"] = append(r["columns"].([]any)[:1:1], r["columns"].([]any)[2:]...) }, "columns invalid"},
+		"placement in the middle":          {func(r map[string]any) { c := r["columns"].([]any); c[6], c[7] = c[7], c[6] }, "columns invalid"},
+		"the same column twice":            {func(r map[string]any) { column(r, 4)["key"] = "own_1" }, "columns[4].key duplicate"},
+		"one after the last own one":       {func(r map[string]any) { column(r, 3)["key"] = "own_13" }, "columns[3].key invalid"},
+		"steps in the last one":            {func(r map[string]any) { column(r, 7)["steps"] = []any{"Uno"} }, "columns[7].steps not_allowed"},
+		"the same step twice":              {func(r map[string]any) { column(r, 1)["steps"] = []any{"No contesta", "no  CONTESTA"} }, "columns[1].steps[1] duplicate"},
+		"a step without a name":            {func(r map[string]any) { column(r, 1)["steps"] = []any{""} }, "columns[1].steps[0] required"},
+		"more steps than there may be":     {func(r map[string]any) { column(r, 1)["steps"], column(r, 2)["steps"] = many(30), many(21) }, "columns[2].steps too_long"},
+		"steps of before and of now":       {func(r map[string]any) { column(r, 6)["steps"], r["substates"] = []any{"Uno"}, []any{"Dos"} }, "substates invalid"},
+		"a no to a step that is not there": {func(r map[string]any) { column(r, 4)["on_no"] = map[string]any{"step": "Otro"} }, "columns[4].on_no.step invalid"},
+		"a no to a step and to a column": {func(r map[string]any) {
+			column(r, 4)["steps"], column(r, 4)["on_no"] = []any{"Uno"}, map[string]any{"step": "Uno", "to": "screening"}
+		}, "columns[4].on_no invalid"},
+		"a no to a step without the client": {func(r map[string]any) {
+			c := column(r, 3)
+			c["steps"], c["approval"], c["on_no"] = []any{"Uno"}, map[string]any{"mode": "auto", "days": 2}, map[string]any{"step": "Uno"}
+		}, "columns[3].on_no invalid"},
+		"room before the first":     {func(r map[string]any) { column(r, 0)["space"] = 40 }, "columns[0].space not_allowed"},
+		"more room than there is":   {func(r map[string]any) { column(r, 1)["space"] = 401 }, "columns[1].space invalid"},
 		"no name":                   {func(r map[string]any) { column(r, 1)["name"] = "  " }, "columns[1].name required"},
 		"a name too long":           {func(r map[string]any) { column(r, 1)["name"] = text(41) }, "columns[1].name too_long"},
 		"a repeated name":           {func(r map[string]any) { column(r, 1)["name"] = "SCREENING ok" }, "columns[2].name duplicate"},
@@ -251,5 +270,70 @@ func TestName(t *testing.T) {
 func TestSame(t *testing.T) {
 	if !Same([]byte(`{"a":1,"b":[1,2]}`), []byte(`{ "b": [1, 2], "a": 1 }`)) || Same([]byte(`{"b":[1,2]}`), []byte(`{"b":[2,1]}`)) || Same([]byte(`{`), []byte(`{`)) {
 		t.Fail()
+	}
+}
+
+func many(n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("Paso %d", i)
+	}
+	return out
+}
+
+func TestDecode_AStepIsOfItsColumn(t *testing.T) {
+	out, err := Decode(document(t, func(r map[string]any) {
+		delete(column(r, 6), "steps")
+		r["substates"] = []any{"Oferta"}
+		column(r, 1)["steps"], column(r, 1)["space"] = []any{"No contesta", "Le interesa"}, 120
+		// The same name in two columns is two steps.
+		column(r, 4)["steps"], column(r, 4)["on_no"] = []any{"No contesta", "Más adelante"}, map[string]any{"step": "Más adelante"}
+	}), places{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Substates) != 0 || !slices.Equal(out.Columns[6].Steps, []string{"Oferta"}) || !slices.Equal(out.Columns[1].Steps, []string{"No contesta", "Le interesa"}) || out.Columns[1].Space != 120 || *out.Columns[4].OnNo != (OnNo{Step: "Más adelante"}) {
+		t.Fatalf("%+v", out.Columns)
+	}
+	// In a vacancy they are ids, and it goes back to be the same.
+	vacancy := uuid.New()
+	made := out.For(vacancy, nil)
+	ids := ColumnIDs(made.Pipeline)
+	if len(made.Substates.Substates) != 5 || len(made.Substates.Of(ids["screening"])) != 2 || made.Settings.Columns[ids["screening"]].Space != 120 {
+		t.Fatalf("%+v", made.Substates)
+	}
+	if err := substatecatalog.Validate(made.Substates); err != nil {
+		t.Fatal(err)
+	}
+	if back := made.Settings.Columns[ids["own_2"]].OnNo; back == nil || back.To != "" || back.Step != made.Substates.Of(ids["own_2"])[1].ID {
+		t.Fatalf("%+v", back)
+	}
+	again := From(Vacancy{Pipeline: made.Pipeline, Substates: made.Substates, Checklist: made.Checklist, Settings: made.Settings})
+	for i, c := range again.Columns {
+		if !slices.Equal(c.Steps, out.Columns[i].Steps) || c.Space != out.Columns[i].Space {
+			t.Errorf("%s: %+v", c.Key, c)
+		}
+	}
+	if *again.Columns[4].OnNo != *out.Columns[4].OnNo {
+		t.Errorf("%+v", again.Columns[4].OnNo)
+	}
+	// A replacement has other columns and the same steps.
+	if moved := made.Settings.Remap(map[string]string{ids["own_2"]: "x"}); moved.Columns["x"].OnNo.Step != made.Substates.Of(ids["own_2"])[1].ID {
+		t.Errorf("%+v", moved.Columns)
+	}
+}
+
+func TestModern_OneStoredFromBefore(t *testing.T) {
+	stored := document(t, func(r map[string]any) { delete(column(r, 6), "steps"); r["substates"] = []any{"Oferta", "Primer día"} })
+	read, err := Modern(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Decode(read, places{})
+	if err != nil || len(out.Substates) != 0 || !slices.Equal(out.Columns[6].Steps, []string{"Oferta", "Primer día"}) {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if same, err := Modern(read); err != nil || string(same) != string(read) {
+		t.Fatalf("a new one is not written again: %v", err)
 	}
 }

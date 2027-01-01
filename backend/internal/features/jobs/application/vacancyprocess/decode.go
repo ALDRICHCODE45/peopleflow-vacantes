@@ -14,9 +14,9 @@ import (
 type Request struct {
 	Version       string // the one that was read
 	Definition    json.RawMessage
-	IDs           map[string]string // column key → column id
-	StepIDs       map[string]string // step name → step id
-	Moves         []Move            // nil when absent
+	IDs           map[string]string            // column key → column id
+	StepIDs       map[string]map[string]string // column key → step name → step id
+	Moves         []Move                       // nil when absent
 	ConfirmImpact bool
 }
 
@@ -56,7 +56,7 @@ func Decode(body []byte) (Request, error) {
 	if err != nil {
 		return Request{}, err
 	}
-	req.StepIDs, err = extractUUIDMap(root, "step_ids")
+	req.StepIDs, err = extractSteps(root)
 	if err != nil {
 		return Request{}, err
 	}
@@ -85,6 +85,37 @@ func extractDefinition(root map[string]any) (json.RawMessage, error) {
 	out, err := json.Marshal(raw)
 	if err != nil {
 		return nil, drafts.ErrInvalidRequest
+	}
+	return out, nil
+}
+
+// extractSteps reads the ids of the steps by column. One that is a text is of in_process, as before steps had a column.
+func extractSteps(root map[string]any) (map[string]map[string]string, error) {
+	sent, ok := root["step_ids"].(map[string]any)
+	if !ok {
+		return nil, drafts.ErrInvalidRequest
+	}
+	columns, before := map[string]any{}, map[string]any{}
+	for key, value := range sent {
+		if _, ok := value.(map[string]any); ok {
+			columns[key] = value
+		} else {
+			before[key] = value
+		}
+	}
+	if len(before) > 0 {
+		if len(columns) > 0 {
+			return nil, drafts.ErrInvalidRequest
+		}
+		columns["in_process"] = before
+	}
+	out := make(map[string]map[string]string, len(columns))
+	for key := range columns {
+		steps, err := extractUUIDMap(columns, key)
+		if err != nil {
+			return nil, err
+		}
+		out[key] = steps
 	}
 	return out, nil
 }

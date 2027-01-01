@@ -152,7 +152,11 @@ func (s *Store) changeProcess(ctx context.Context, tx pgx.Tx, company, actor, id
 	if err != nil {
 		return out, err
 	}
-	if err := substatecatalog.CheckRemoval(out.current.Substates, out.next.Catalog, inUse); err != nil {
+	gone := make(map[string]bool, len(out.next.Removed))
+	for _, stage := range out.next.Removed {
+		gone[stage] = true
+	}
+	if err := substatecatalog.CheckRemoval(out.current.Substates, out.next.Catalog, inUse, gone); err != nil {
 		return out, err
 	}
 	if out.people, err = lockedParticipations(ctx, tx, id); err != nil {
@@ -294,6 +298,18 @@ func pairs(ctx context.Context, tx pgx.Tx, query string, args ...any) (map[strin
 	return out, rows.Err()
 }
 
+// writePiece writes one of the documents of a process with a new version.
+func writePiece(ctx context.Context, tx pgx.Tx, id uuid.UUID, table, column string, value any) error {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", table, err)
+	}
+	if _, err := tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %[1]s (draft_id,version,%[2]s) VALUES ($1,1,$2) ON CONFLICT (draft_id) DO UPDATE SET version=%[1]s.version+1,%[2]s=EXCLUDED.%[2]s`, table, column), id, encoded); err != nil {
+		return fmt.Errorf("write %s: %w", table, err)
+	}
+	return nil
+}
+
 // writeProcess writes only what is different, each piece with a new version, and then moves whoever has to.
 func (s *Store) writeProcess(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID, change processChange) error {
 	before, next := change.current, change.next
@@ -312,19 +328,14 @@ func (s *Store) writeProcess(ctx context.Context, tx pgx.Tx, company, actor, id 
 		value         any
 	}{
 		{columns, "job_draft_pipeline_configs", "configuration", next.Pipeline},
-		{steps, "job_draft_substate_catalogs", "catalog", next.Catalog},
 		{reminders, "job_draft_checklists", "checklist", next.Checklist},
 		{settings, "job_draft_process_settings", "settings", next.Settings},
 	} {
 		if !piece.changed {
 			continue
 		}
-		encoded, err := json.Marshal(piece.value)
-		if err != nil {
-			return fmt.Errorf("encode %s: %w", piece.table, err)
-		}
-		if _, err := tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %[1]s (draft_id,version,%[2]s) VALUES ($1,1,$2) ON CONFLICT (draft_id) DO UPDATE SET version=%[1]s.version+1,%[2]s=EXCLUDED.%[2]s`, piece.table, piece.column), id, encoded); err != nil {
-			return fmt.Errorf("write %s: %w", piece.table, err)
+		if err := writePiece(ctx, tx, id, piece.table, piece.column, piece.value); err != nil {
+			return err
 		}
 	}
 	if sends {
@@ -340,6 +351,12 @@ func (s *Store) writeProcess(ctx context.Context, tx pgx.Tx, company, actor, id 
 	moved, err := s.moveOutOfColumns(ctx, tx, company, actor, id, change)
 	if err != nil {
 		return err
+	}
+	// After whoever leaves a column that goes away: their history says the name of the step they were in.
+	if steps {
+		if err := writePiece(ctx, tx, id, "job_draft_substate_catalogs", "catalog", next.Catalog); err != nil {
+			return err
+		}
 	}
 	if err := s.writePipelineImpact(ctx, tx, actor, change.marks); err != nil {
 		return err

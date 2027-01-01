@@ -309,7 +309,11 @@ func readTemplates(ctx context.Context, tx pgx.Tx, company uuid.UUID, id *uuid.U
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ProcessTemplate, error) {
 		var t ProcessTemplate
 		err := row.Scan(&t.ID, &t.Name, &t.Version, &t.Definition, &t.UpdatedAt, &t.Default, &t.Clients)
+		if err != nil {
+			return t, err
+		}
 		t.UpdatedAt = t.UpdatedAt.UTC()
+		t.Definition, err = processtemplate.Modern(t.Definition)
 		return t, err
 	})
 	if err != nil {

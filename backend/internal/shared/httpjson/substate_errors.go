@@ -3,15 +3,15 @@ package httpjson
 import "net/http"
 
 const (
-	CodeSubstateRequiresInProcess Code = "substate_requires_in_process"
-	CodeSubstateInUse             Code = "substate_in_use"
+	CodeStepOfAnotherColumn Code = "step_of_another_column"
+	CodeSubstateInUse       Code = "substate_in_use"
 )
 
-func SubstateErrorCodes() []Code { return []Code{CodeSubstateRequiresInProcess, CodeSubstateInUse} }
+func SubstateErrorCodes() []Code { return []Code{CodeStepOfAnotherColumn, CodeSubstateInUse} }
 func resolveSubstateError(code Code) (Definition, bool) {
 	switch code {
-	case CodeSubstateRequiresInProcess:
-		return Definition{code, 409, "substate requires in_process"}, true
+	case CodeStepOfAnotherColumn:
+		return Definition{code, 409, "step of another column"}, true
 	case CodeSubstateInUse:
 		return Definition{code, 409, "substate in use"}, true
 	default:

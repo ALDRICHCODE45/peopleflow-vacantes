@@ -12,14 +12,14 @@ import (
 
 // VacancyProcess is the response of GET /v2/me/company/job-drafts/{id}/process (vacancy-process-v1 §2).
 type VacancyProcess struct {
-	Version        string                     `json:"version"`
-	CanEdit        bool                       `json:"can_edit"`
-	ReadOnlyReason *string                    `json:"read_only_reason"`
-	Definition     processtemplate.Definition `json:"definition"`
-	IDs            map[string]string          `json:"ids"`
-	StepIDs        map[string]string          `json:"step_ids"`
-	People         map[string]int             `json:"people"`
-	StepsInUse     []string                   `json:"steps_in_use"`
+	Version        string                       `json:"version"`
+	CanEdit        bool                         `json:"can_edit"`
+	ReadOnlyReason *string                      `json:"read_only_reason"`
+	Definition     processtemplate.Definition   `json:"definition"`
+	IDs            map[string]string            `json:"ids"`
+	StepIDs        map[string]map[string]string `json:"step_ids"`
+	People         map[string]int               `json:"people"`
+	StepsInUse     map[string][]string          `json:"steps_in_use"`
 }
 
 // ReadProcess reads the whole process of a vacancy (vacancy-process-v1 §2).
@@ -52,11 +52,16 @@ func (s *Store) ReadProcess(ctx context.Context, company, actor, id uuid.UUID) (
 		if err != nil {
 			return err
 		}
-		out.StepIDs, out.StepsInUse = make(map[string]string, len(v.Substates.Substates)), []string{}
-		for _, step := range v.Substates.Substates {
-			out.StepIDs[step.Name] = step.ID
-			if inUse[step.ID] {
-				out.StepsInUse = append(out.StepsInUse, step.Name)
+		out.StepIDs, out.StepsInUse = map[string]map[string]string{}, map[string][]string{}
+		for key, stage := range out.IDs {
+			for _, step := range v.Substates.Of(stage) {
+				if out.StepIDs[key] == nil {
+					out.StepIDs[key] = map[string]string{}
+				}
+				out.StepIDs[key][step.Name] = step.ID
+				if inUse[step.ID] {
+					out.StepsInUse[key] = append(out.StepsInUse[key], step.Name)
+				}
 			}
 		}
 		return nil

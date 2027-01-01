@@ -11,6 +11,7 @@ import (
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/drafts"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/processtemplate"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -64,7 +65,11 @@ func (s *Store) PutSubstates(ctx context.Context, companyID, actorID, id uuid.UU
 	if err := pipelineconfig.CheckIfMatch(substatecatalog.ETag(id, version), ifMatch, present); err != nil {
 		return drafts.Result{}, err
 	}
-	next, err := substatecatalog.Replace(previous, body)
+	home, err := inProcess(ctx, tx, id)
+	if err != nil {
+		return drafts.Result{}, err
+	}
+	next, err := substatecatalog.Replace(previous, body, home)
 	if err != nil {
 		return drafts.Result{}, err
 	}
@@ -72,7 +77,7 @@ func (s *Store) PutSubstates(ctx context.Context, companyID, actorID, id uuid.UU
 	if err != nil {
 		return drafts.Result{}, err
 	}
-	if err = substatecatalog.CheckRemoval(previous, next, active); err != nil {
+	if err = substatecatalog.CheckRemoval(previous, next, active, nil); err != nil {
 		return drafts.Result{}, err
 	}
 	// Even an empty first PUT materializes version 1 and its audit event.
@@ -128,7 +133,17 @@ func readSubstates(ctx context.Context, tx pgx.Tx, id uuid.UUID) (substatecatalo
 	if err := substatecatalog.Validate(c); err != nil || version <= 0 {
 		return substatecatalog.Catalog{}, 0, errors.New("draftstore: invalid stored substates")
 	}
-	return c, version, nil
+	home, err := inProcess(ctx, tx, id)
+	return c.In(home), version, err
+}
+
+// inProcess is the column that every step was of before they had one (column-questions-v1, ST2).
+func inProcess(ctx context.Context, tx pgx.Tx, id uuid.UUID) (string, error) {
+	pipeline, _, err := readPipeline(ctx, tx, id)
+	if err != nil {
+		return "", err
+	}
+	return processtemplate.ColumnIDs(pipeline)["in_process"], nil
 }
 
 func activeSubstates(ctx context.Context, tx pgx.Tx, id uuid.UUID) (map[string]bool, error) {

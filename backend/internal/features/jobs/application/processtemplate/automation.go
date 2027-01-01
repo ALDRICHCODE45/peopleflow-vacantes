@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
 )
 
 // What a column does by itself (automations-v1 §2, §3).
@@ -196,6 +197,8 @@ func Automations(v Vacancy) []Automation {
 			if at := slices.IndexFunc(v.Pipeline.Stages[:i], func(s pipelineconfig.Stage) bool { return s.ID == back.To }); at >= 0 {
 				one.Applies, one.NextName = true, &columns[at].Name
 			}
+			// Whoever stays goes to no column.
+			one.Applies = one.Applies || slices.ContainsFunc(v.Substates.Of(stage.ID), func(step substatecatalog.Substate) bool { return step.ID == back.Step })
 			out = append(out, one)
 		}
 		if notice := settings.Notice; notice != nil {

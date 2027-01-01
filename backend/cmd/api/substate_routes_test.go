@@ -19,7 +19,7 @@ func TestSubstateRoutesDispatchErrorsAndPreconditions(t *testing.T) {
 		status int
 		code   string
 	}{
-		{"success", nil, 200, ""}, {"wrong stage", app.ErrSubstateRequiresInProcess, 409, "substate_requires_in_process"},
+		{"success", nil, 200, ""}, {"wrong stage", app.ErrStepOfAnotherColumn, 409, "step_of_another_column"},
 		{"unknown id", app.ErrValidation, 400, "validation_error"}, {"draft", app.ErrNotPublished, 409, "vacancy_not_published"},
 		{"missing", app.ErrPreconditionRequired, 428, "precondition_required"}, {"stale", app.ErrVersionConflict, 412, "version_conflict"},
 		{"malformed", app.ErrInvalidRequest, 400, "invalid_request"},

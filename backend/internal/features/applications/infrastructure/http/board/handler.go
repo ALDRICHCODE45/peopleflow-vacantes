@@ -67,8 +67,8 @@ func writeError(w http.ResponseWriter, err error) {
 		code = httpjson.CodeAlreadyDiscarded
 	case errors.Is(err, app.ErrNotDiscarded):
 		code = httpjson.CodeNotDiscarded
-	case errors.Is(err, app.ErrSubstateRequiresInProcess):
-		code = httpjson.CodeSubstateRequiresInProcess
+	case errors.Is(err, app.ErrStepOfAnotherColumn):
+		code = httpjson.CodeStepOfAnotherColumn
 	case errors.Is(err, app.ErrNotPublished):
 		code = httpjson.CodeVacancyNotPublished
 	case errors.Is(err, app.ErrTooLarge):

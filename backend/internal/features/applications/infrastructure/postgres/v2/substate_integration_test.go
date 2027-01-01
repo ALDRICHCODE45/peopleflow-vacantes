@@ -95,7 +95,7 @@ func TestSubstateSetClearNoOpWireSnapshotsAndCatalog(t *testing.T) {
 	if len(entries) != 2 {
 		t.Fatal(obj)
 	}
-	movementKeys(t, entries[0], "id", "name")
+	movementKeys(t, entries[0], "id", "name", "stage_id")
 	if entries[0].(map[string]any)["id"] != id {
 		t.Fatal("catalog order", obj)
 	}
@@ -116,7 +116,7 @@ func TestSubstateSetClearNoOpWireSnapshotsAndCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := movementObject(t, c.Body)["substates"].([]any)
-	first := movementKeys(t, catalog[0], "id", "name", "in_use")
+	first := movementKeys(t, catalog[0], "id", "name", "stage_id", "in_use")
 	if first["in_use"] != true || catalog[1].(map[string]any)["in_use"] != false {
 		t.Fatal(catalog)
 	}
@@ -249,7 +249,7 @@ func TestSubstateRejectsWithoutAnyEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	stages := config.Stages
-	// Every progression kind outside in_process, plus the discarded exit; even clear is rejected.
+	// The step of in_process is of no other column, and none is of whoever left; clearing it is refused only there.
 	for _, stage := range stages {
 		if stage.Kind == "in_process" {
 			continue
@@ -258,10 +258,10 @@ func TestSubstateRejectsWithoutAnyEffects(t *testing.T) {
 			if _, err := m.pool.Exec(context.Background(), `UPDATE process_participations SET stage_id=$2 WHERE id=$1`, m.item.ID, stage.ID); err != nil {
 				t.Fatal(err)
 			}
-			for _, body := range []string{`{"substate_id":null}`, `{"substate_id":"` + id + `"}`} {
+			for _, body := range []string{`{"substate_id":"` + id + `"}`} {
 				before := catalogSnapshot(t, m)
 				rec := movementRequest(t, m, "POST", m.vacancy, m.item.ID, "/substate", m.item.ETag, body)
-				if rec.Code != 409 || movementObject(t, rec.Body.Bytes())["code"] != "substate_requires_in_process" || before != catalogSnapshot(t, m) {
+				if rec.Code != 409 || movementObject(t, rec.Body.Bytes())["code"] != "step_of_another_column" || before != catalogSnapshot(t, m) {
 					t.Fatal(rec.Code, rec.Body.String())
 				}
 			}
@@ -274,7 +274,7 @@ func TestSubstateRejectsWithoutAnyEffects(t *testing.T) {
 	m.item = out.Item
 	before := catalogSnapshot(t, m)
 	rec := movementRequest(t, m, "POST", m.vacancy, m.item.ID, "/substate", m.item.ETag, `{"substate_id":null}`)
-	if rec.Code != 409 || movementObject(t, rec.Body.Bytes())["code"] != "substate_requires_in_process" || before != catalogSnapshot(t, m) {
+	if rec.Code != 409 || movementObject(t, rec.Body.Bytes())["code"] != "step_of_another_column" || before != catalogSnapshot(t, m) {
 		t.Fatal(rec.Code, rec.Body.String())
 	}
 	draft := uuid.New()

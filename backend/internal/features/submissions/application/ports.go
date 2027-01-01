@@ -81,6 +81,8 @@ type Stage struct {
 	AwaitsClient bool
 	// ReturnTo is the earlier column where somebody goes when the client says no. Empty: they stay.
 	ReturnTo string
+	// StayIn is the step where they stay when the client says no. Empty: the one they had.
+	StayIn string
 }
 
 type CV struct {
@@ -112,6 +114,8 @@ type Vacancy interface {
 	Move(ctx context.Context, candidate *Candidate, stage string) error
 	// PutBack undoes a move: it may go over several columns, which Move refuses.
 	PutBack(ctx context.Context, candidate *Candidate, stage string) error
+	// Step leaves them in a step of their column, when it is still there.
+	Step(ctx context.Context, candidate *Candidate, step string) error
 }
 
 // Board opens the vacancy with the board's own authorization and locks, and commits when fn returns nil.

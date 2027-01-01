@@ -34,13 +34,14 @@ A vacancy works with its own copy of a process. Until now each piece of that cop
   "read_only_reason": null,
   "definition": { "schema_version": 1, "columns": [], "…": "as GET …/as-template" },
   "ids": { "new": "uuid", "screening": "uuid", "own_1": "uuid" },
-  "step_ids": { "Entrevista técnica": "uuid" },
+  "step_ids": { "in_process": { "Entrevista técnica": "uuid" } },
   "people": { "new": 4, "own_1": 2 },
-  "steps_in_use": ["Entrevista técnica"]
+  "steps_in_use": { "in_process": ["Entrevista técnica"] }
 }
 ```
 
 - `read_only_reason`: `not_responsible` or `finished`; null when it can be edited.
+- `step_ids` and `steps_in_use` go by column (column-questions-v1 §4). A column without any is not there.
 - `people` counts who is in each column now. Discarded people do not count. A column without anybody says 0.
 - `version` covers every piece that P1 writes: if any of them changed, also from its old address, it is another one. It goes back in the body, as in process templates.
 

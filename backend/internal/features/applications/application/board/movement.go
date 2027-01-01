@@ -110,6 +110,8 @@ type CVMetadata struct {
 type Substate struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// StageID is the column that it belongs to.
+	StageID string `json:"stage_id"`
 }
 
 // ItemProfile is the board's profile: the shared snapshot projection plus the

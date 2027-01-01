@@ -19,7 +19,7 @@ func TestCheckRemovalCatalogOrderAndRename(t *testing.T) {
 		{"unused removal", Empty(), nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := CheckRemoval(previous, tc.next, tc.active)
+			err := CheckRemoval(previous, tc.next, tc.active, nil)
 			if tc.want == nil {
 				if err != nil {
 					t.Fatal(err)
@@ -31,5 +31,17 @@ func TestCheckRemovalCatalogOrderAndRename(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestCheckRemoval_AColumnTakesItsStepsWithIt(t *testing.T) {
+	previous := Catalog{Substates: []Substate{{ID: "a", Name: "One", StageID: "x"}, {ID: "b", Name: "Two", StageID: "y"}}}
+	active := map[string]bool{"a": true, "b": true}
+	if err := CheckRemoval(previous, Empty(), active, map[string]bool{"x": true, "y": true}); err != nil {
+		t.Fatal(err)
+	}
+	var used *InUseError
+	if err := CheckRemoval(previous, Empty(), active, map[string]bool{"x": true}); !errors.As(err, &used) || len(used.IDs) != 1 || used.IDs[0] != "b" {
+		t.Fatal(err)
 	}
 }

@@ -51,6 +51,7 @@ type ColumnSettings struct {
 	Approval  *Approval        `json:"approval,omitempty"`
 	OnNo      *OnNo            `json:"on_no,omitempty"`
 	Interview *ColumnInterview `json:"interview,omitempty"`
+	Space     int              `json:"space,omitempty"`
 }
 
 // DefaultSettings are those of a vacancy that never had a template.
@@ -64,7 +65,8 @@ func (s Settings) Remap(ids map[string]string) Settings {
 	columns := make(map[string]ColumnSettings, len(s.Columns))
 	for from, column := range s.Columns {
 		if to, ok := ids[from]; ok {
-			if column.OnNo != nil {
+			// A step keeps its id in the copy of its catalog.
+			if column.OnNo != nil && column.OnNo.Step == "" {
 				if newTo, ok := ids[column.OnNo.To]; ok {
 					column.OnNo = &OnNo{To: newTo, Off: column.OnNo.Off}
 				} else {
@@ -124,8 +126,15 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 		if c.Psychometric {
 			out.AutoSend = append(out.AutoSend, id)
 		}
+		steps := make(map[string]string, len(c.Steps))
+		for _, name := range c.Steps {
+			steps[name] = stepID(vacancy, c.Key, name)
+			out.Substates.Substates = append(out.Substates.Substates, substatecatalog.Substate{ID: steps[name], Name: name, StageID: id})
+		}
 		var onno *OnNo
-		if c.OnNo != nil {
+		if c.OnNo != nil && c.OnNo.Step != "" {
+			onno = &OnNo{Step: steps[c.OnNo.Step]}
+		} else if c.OnNo != nil {
 			if target, ok := keyToID[c.OnNo.To]; ok {
 				onno = &OnNo{To: target}
 			}
@@ -135,12 +144,9 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 			a := *c.Approval
 			approval = &a
 		}
-		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil || c.Space != 0 {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview, Space: c.Space}
 		}
-	}
-	for _, name := range d.Substates {
-		out.Substates.Substates = append(out.Substates.Substates, substatecatalog.Substate{ID: uuid.NewSHA1(vacancy, []byte("template-substate:"+name)).String(), Name: name})
 	}
 	for _, c := range d.Checklist {
 		if about := asked(c); about == "" || slices.ContainsFunc(questions, func(id string) bool { return strings.EqualFold(id, about) }) {
@@ -148,6 +154,15 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 		}
 	}
 	return out
+}
+
+// stepID names a step by its column. Those of in_process are called as before steps had one.
+func stepID(vacancy uuid.UUID, column, name string) string {
+	seed := "template-substate:" + name
+	if column != "in_process" {
+		seed = "template-step:" + column + ":" + name
+	}
+	return uuid.NewSHA1(vacancy, []byte(seed)).String()
 }
 
 // asked is the question a criterion is about, if it is about one.
@@ -200,6 +215,12 @@ func From(v Vacancy) Definition {
 			out.Columns[i].Approval = &Approval{Mode: ap.Mode, Days: ap.Days}
 		}
 		// The way back of an approval that is off means nothing without it.
+		for _, step := range v.Substates.Of(stage.ID) {
+			out.Columns[i].Steps = append(out.Columns[i].Steps, step.Name)
+			if onno := settings.OnNo; onno != nil && !onno.Off && onno.Step == step.ID {
+				out.Columns[i].OnNo = &OnNo{Step: step.Name}
+			}
+		}
 		if onno := settings.OnNo; onno != nil && !onno.Off && (settings.Approval == nil || !settings.Approval.Off) {
 			for j, s := range v.Pipeline.Stages {
 				if s.ID == onno.To && j < i {
@@ -208,9 +229,6 @@ func From(v Vacancy) Definition {
 				}
 			}
 		}
-	}
-	for _, substate := range v.Substates.Substates {
-		out.Substates = append(out.Substates, substate.Name)
 	}
 	if v.Candidates != nil {
 		out.Delivery = &Delivery{Candidates: *v.Candidates, BusinessDays: min(max(v.BusinessDays, 1), maxDays)}
@@ -237,7 +255,7 @@ func columnsOf(v Vacancy) []Column {
 	out, mine := make([]Column, 0, len(v.Pipeline.Stages)), 0
 	for _, stage := range v.Pipeline.Stages {
 		settings := v.Settings.Columns[stage.ID]
-		c := Column{Key: stage.Kind, Name: stage.Name, MaxDays: settings.MaxDays, Interview: settings.Interview, Psychometric: stage.Kind != last && slices.Contains(v.AutoSend, stage.ID),
+		c := Column{Key: stage.Kind, Name: stage.Name, MaxDays: settings.MaxDays, Space: settings.Space, Interview: settings.Interview, Psychometric: stage.Kind != last && slices.Contains(v.AutoSend, stage.ID),
 			Checklist: stage.Kind != first && stage.Kind != last && slices.Contains(v.Checklist.ReminderStageIDs, stage.ID)}
 		if stage.Kind == "custom" {
 			c.Key, c.Purpose = owned[mine], settings.Purpose

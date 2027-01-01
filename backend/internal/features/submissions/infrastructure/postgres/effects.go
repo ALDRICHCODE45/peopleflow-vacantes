@@ -170,7 +170,8 @@ func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, partic
 	return app.Outcome{Moved: true, FromStageID: &awaiting, ToStageID: &target, HistoryID: &history}, nil
 }
 
-// reject takes the candidate back when the column says so (column-questions-v1 §1), and otherwise only informs.
+// reject takes the candidate back, or leaves them in a step, when the column says so (column-questions-v1 §1 and ST5), and otherwise
+// only informs.
 func (e *Effects) reject(ctx context.Context, v app.Vacancy, participation uuid.UUID, awaiting string, finished bool) (app.Outcome, error) {
 	if finished {
 		return app.Outcome{Reason: app.OutcomeRejected}, nil
@@ -179,7 +180,12 @@ func (e *Effects) reject(ctx context.Context, v app.Vacancy, participation uuid.
 	if err != nil && !errors.Is(err, app.ErrNotFound) {
 		return app.Outcome{}, err
 	}
-	target := app.Retreat(v.Stages(), awaiting, candidate)
+	target, step := app.Retreat(v.Stages(), awaiting, candidate)
+	if step != "" {
+		if err := v.Step(ctx, candidate, step); err != nil {
+			return app.Outcome{}, fmt.Errorf("leave candidate in a step: %w", err)
+		}
+	}
 	if target == "" {
 		return app.Outcome{Reason: app.OutcomeRejected}, nil
 	}
