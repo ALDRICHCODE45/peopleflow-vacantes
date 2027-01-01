@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Definition } from "../definition";
 import { hanging } from "../edit";
 import { approval, direct } from "../testing";
-import { camera, columnAt, gapAt, hung, looseSide, measure, spread, waysBack, xOf, yOf, zones } from "./geometry";
+import { ARROWS, camera, columnAt, gapAt, hung, looseSide, measure, spread, waysBack, xOf, yOf, zones } from "./geometry";
 
 /** The room of the map beside the menu: a big screen, a laptop, a small one, and the least it takes. */
 const ROOMS = [[1880, 900], [1140, 760], [980, 580], [901, 560]] as const;
@@ -45,6 +45,26 @@ describe("the map", () => {
       // The two dashed lines leave from below it.
       expect(Math.abs(xOf(g, index) - zone.middle)).toBeLessThanOrEqual(zone.card / 2 - 30);
       if (looseSide(g, { ...direct, columns }) === "left") expect(from).toBeGreaterThanOrEqual(340); else expect(to).toBeLessThanOrEqual(width - 34 - 190);
+    }
+  });
+
+  it("keeps the client's card over the column that asks, however many columns the client takes part in", () => {
+    const [asks] = approval.columns.filter(column => column.purpose === "client_approval"), { columns: [, , , , , talks] } = approval;
+    for (const [width, height] of ROOMS) for (const many of [1, 2, 3, 4]) for (let place = 0; place <= many; place++) {
+      const own = Array(many + 1).fill(talks).with(place, asks), columns = direct.columns.toSpliced(2, 0, ...own), g = measure(width, height, columns.length), [zone] = zones(g, columns), x = xOf(g, 2 + place);
+      expect(zone.approval).toBe(2 + place);
+      for (const line of [x - ARROWS, x + ARROWS]) { expect(line).toBeGreaterThan(zone.middle - zone.card / 2 + 10); expect(line).toBeLessThan(zone.middle + zone.card / 2 - 10); }
+      // And inside its zone, but for the little that the closest columns ask for.
+      expect(zone.middle - zone.card / 2).toBeGreaterThanOrEqual(zone.left - 4); expect(zone.middle + zone.card / 2).toBeLessThanOrEqual(zone.left + zone.width + 4);
+    }
+  });
+
+  it("covers two columns in a row that ask, or two with another between them", () => {
+    const [asks] = approval.columns.filter(column => column.purpose === "client_approval"), { columns: [, , , , , talks] } = approval;
+    for (const [width, height] of ROOMS) for (const own of [[asks, asks], [asks, talks, asks], [talks, asks, asks, talks]]) {
+      const columns = direct.columns.toSpliced(2, 0, ...own), g = measure(width, height, columns.length), [zone] = zones(g, columns);
+      expect(zone.asking).toHaveLength(2);
+      for (const index of zone.asking) for (const line of [xOf(g, index) - ARROWS, xOf(g, index) + ARROWS]) { expect(line).toBeGreaterThan(zone.middle - zone.card / 2 + 10); expect(line).toBeLessThan(zone.middle + zone.card / 2 - 10); }
     }
   });
 

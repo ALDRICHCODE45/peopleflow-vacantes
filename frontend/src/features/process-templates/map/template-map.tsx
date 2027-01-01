@@ -7,7 +7,7 @@ import { fits, goesBetween, goesOnLine, hanging, indexOf, loose, MAX_SPACE, ownL
 import { columnIcon, PIECE_ICONS } from "../icons";
 import type { Selection } from "../selection";
 import { days, duration, MODE_NAMES, type Step } from "../walk";
-import { camera, CARD_TOP, curve, hung, looseSide, spread, waysBack, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
+import { ARROWS, camera, CARD_TOP, curve, hung, looseSide, spread, waysBack, xOf, yOf, ZONE_TOP, zones, type Geometry } from "./geometry";
 import css from "./map.module.css";
 import type { MapView } from "./use-map-view";
 import { messageOf, pieceText } from "./words";
@@ -65,18 +65,17 @@ export function TemplateMap({ view: { g, close }, drag, onGrab, onSpread, ...pro
           </Fragment>;
         })}
         {backs.map(({ column, path, tip }) => <Fragment key={column.key}><path {...line(path)} className={cn(css.back, css.moving)} /><path {...line(tip)} className={css.back} /></Fragment>)}
-        {zone.map(({ approval }) => {
-          if (approval === null) return null;
+        {zone.flatMap(({ asking }) => asking).map(approval => {
           const cx = x(approval), cy = y(approval), under = CARD_TOP + g.card;
           return <Fragment key={columns[approval].key}>
-            <path {...line(`M${cx - 15} ${cy - half - 6}V${under + 9}`)} className={cn(css.client, css.moving)} /><path {...line(`M${cx + 15} ${under + 6}V${cy - half - 10}`)} className={cn(css.client, css.moving)} />
-            <path {...line(`M${cx - 20} ${under + 14}l5 -6l5 6`)} className={css.client} /><path {...line(`M${cx + 10} ${cy - half - 15}l5 6l5 -6`)} className={css.client} />
+            <path {...line(`M${cx - ARROWS} ${cy - half - 6}V${under + 9}`)} className={cn(css.client, css.moving)} /><path {...line(`M${cx + ARROWS} ${under + 6}V${cy - half - 10}`)} className={cn(css.client, css.moving)} />
+            <path {...line(`M${cx - ARROWS - 5} ${under + 14}l5 -6l5 6`)} className={css.client} /><path {...line(`M${cx + ARROWS - 5} ${cy - half - 15}l5 6l5 -6`)} className={css.client} />
           </Fragment>;
         })}
       </svg>
 
       {zone.map(one => <div key={columns[one.from].key} className={cn(css.at, css.zone, "pointer-events-none rounded-[28px]")} style={at(one.left + one.width / 2, ZONE_TOP + one.height / 2, { width: one.width, height: one.height })}>
-        <span className="absolute inset-x-0 top-2.5 text-center text-[13px] font-semibold text-primary-text">Con tu cliente</span></div>)}
+        <span className="absolute top-2.5 -translate-x-1/2 text-[13px] font-semibold whitespace-nowrap text-primary-text" style={{ left: one.to > one.from ? one.middle - one.left : "50%" }}>Con tu cliente</span></div>)}
       <span className={cn(css.at, "z-2 flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-primary-text")} style={at(g.from + 72, y(0) - 26)}><Globe aria-hidden="true" className="size-4" />Se postulan</span>
       <Row icon={<Zap aria-hidden="true" className="size-4.5 text-primary-text" />} at={[g.from + 76, g.above]}>Lo hace<br />PeopleFlow</Row>
       <Row icon={<UserRound aria-hidden="true" className="size-4.5" />} at={[g.from + 76, g.below]}>Lo cuidas<br />tú</Row>

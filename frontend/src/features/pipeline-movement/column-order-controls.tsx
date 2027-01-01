@@ -15,7 +15,7 @@ export function ColumnOrderControls({ stage, order, drag, finished = false }: {
   if (!order.editor) return null;
   const index = order.editor.stages.findIndex(item => item.id === stage.id);
   const describedBy = order.notice ? "column-order-status" : undefined;
-  return <div className="ml-auto flex shrink-0 items-center opacity-100 sm:opacity-0 sm:group-hover/column:opacity-100 sm:group-focus-within/column:opacity-100">
+  return <div className="ml-auto flex shrink-0 items-center opacity-100 sm:w-0 sm:overflow-hidden sm:opacity-0 sm:group-hover/column:w-auto sm:group-hover/column:opacity-100 sm:group-focus-within/column:w-auto sm:group-focus-within/column:opacity-100 sm:has-[[aria-expanded=true]]:w-auto sm:has-[[aria-expanded=true]]:opacity-100">
     {!finished && <Button type="button" variant="ghost" size="icon" className="size-10 cursor-grab touch-none active:cursor-grabbing focus-visible:opacity-100 motion-reduce:transition-none"
       ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners} disabled={order.locked} aria-label={`Reordenar ${stage.name}`} aria-describedby={[drag.attributes["aria-describedby"], describedBy].filter(Boolean).join(" ") || undefined} id={`column-drag-${stage.id}`}><GripVertical aria-hidden="true" /></Button>}
     <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" className="size-10" disabled={order.locked} aria-label={`Orden de ${stage.name}`} aria-describedby={describedBy} id={`column-menu-${stage.id}`} />}><Ellipsis aria-hidden="true" /></DropdownMenuTrigger>

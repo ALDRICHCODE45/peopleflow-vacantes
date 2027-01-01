@@ -16,7 +16,7 @@ vi.mock("@/components/ui/dropdown-menu", async () => {
   return { DropdownMenu: Same, DropdownMenuContent: Same, DropdownMenuGroup: Same, DropdownMenuLabel: Same, DropdownMenuSeparator: () => null, DropdownMenuItem: Same,
     DropdownMenuTrigger: ({ render: trigger, children }: { render: React.ReactElement; children: React.ReactNode }) => React.cloneElement(trigger, {}, children),
     DropdownMenuRadioGroup: ({ onValueChange, children, ...rest }: { onValueChange: (value: string) => void; children: React.ReactNode }) => <Radio.Provider value={onValueChange}><div role="group" {...rest}>{children}</div></Radio.Provider>,
-    DropdownMenuRadioItem: ({ value, children }: { value: string; children: React.ReactNode }) => { const change = React.useContext(Radio); return <button role="menuitemradio" aria-checked={false} onClick={() => change(value)}>{children}</button>; } };
+    DropdownMenuRadioItem: ({ value, disabled, children }: { value: string; disabled?: boolean; children: React.ReactNode }) => { const change = React.useContext(Radio); return <button role="menuitemradio" aria-checked={false} disabled={disabled} onClick={() => change(value)}>{children}</button>; } };
 });
 
 /** Ana, Beto and Caro in Screening, which has two steps; «En proceso» has one with the same name. */
@@ -53,31 +53,23 @@ it("the step is changed on the card, among those of its column", async () => {
   await user.click(steps.getByRole("menuitemradio", { name: "No contesta" }));
   expect(given.onSubstate).toHaveBeenCalledExactlyOnceWith("a", "s-wait"); expect(given.onDetail).not.toHaveBeenCalled();
 });
-it("a column is looked at step by step, and says how many of how many", async () => {
-  const user = userEvent.setup(); render(<BoardColumns {...props(fixture())} />);
-  const steps = screen.getByRole("group", { name: /^Ver un paso de/ });
-  // Nobody is in «No contesta»: it is not offered.
-  expect(within(steps).getAllByRole("button").map(button => button.textContent)).toEqual(["Todos 3", "Llamada 2", "Sin paso 1"]);
-  expect(within(steps).queryByRole("button", { name: /^Ver .* más$/ })).not.toBeInTheDocument();
-  await user.click(within(steps).getByRole("button", { name: "Sin paso 1" }));
+it("a column is looked at step by step from its own count, and says which one while it is", async () => {
+  const board = fixture(), user = userEvent.setup(); render(<BoardColumns {...props(board)} />);
+  const name = board.stages[1].name, steps = within(screen.getByRole("group", { name: `Ver un paso de ${name}` }));
+  expect(steps.getAllByRole("menuitemradio").map(option => option.textContent)).toEqual(["Todos3", "Llamada2", "No contesta0", "Sin paso1"]);
+  expect(steps.getByRole("menuitemradio", { name: "No contesta 0" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /^Ver a todos/ })).not.toBeInTheDocument();
+  await user.click(steps.getByRole("menuitemradio", { name: "Sin paso 1" }));
   expect(screen.getByRole("button", { name: "Ver detalle de Caro Díaz" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Ver detalle de Ana Pérez" })).not.toBeInTheDocument();
-  expect(screen.getByText("1 de 3")).toBeVisible();
-  await user.click(within(steps).getByRole("button", { name: "Todos 3" }));
+  await user.click(screen.getByRole("button", { name: `Ver a todos en ${name}. Ahora solo «Sin paso», 1 de 3` }));
+  expect(screen.getByRole("button", { name: `Ver por paso en ${name}: 3 candidatos` })).toHaveFocus();
   expect(screen.getByRole("button", { name: "Ver detalle de Ana Pérez" })).toBeVisible();
 });
-it("many steps never push the people down: the first ones, and the rest when asked", async () => {
-  const board = fixture(), user = userEvent.setup(), [ana] = board.participations;
-  board.substates = ["Uno", "Dos", "Tres", "Cuatro", "Cinco"].map(name => ({ id: name, name, stage_id: "screen" }));
-  board.participations = board.substates.map(step => ({ ...ana, id: step.id, substate_id: step.id, candidate: { ...ana.candidate, id: step.id, full_name: `En ${step.name}` } }));
+it("every column with steps offers it the same way, with one person or with nobody, and no other does", () => {
+  const board = fixture(); board.participations = board.participations.slice(0, 1); board.stages[1].count = 1;
   render(<BoardColumns {...props(board)} />);
-  const steps = screen.getByRole("group", { name: /^Ver un paso de/ }), shown = () => within(steps).getAllByRole("button").map(button => button.textContent);
-  expect(shown()).toEqual(["Todos 5", "Uno 1", "Dos 1", "Tres 1", "+2"]);
-  await user.click(within(steps).getByRole("button", { name: "Ver 2 pasos más" }));
-  await user.click(within(steps).getByRole("button", { name: "Cinco 1" }));
-  await user.click(within(steps).getByRole("button", { name: "Ver menos pasos" }));
-  expect(shown()).toEqual(["Todos 5", "Uno 1", "Dos 1", "Tres 1", "Cinco 1", "+1"]);
-  expect(screen.getByRole("button", { name: "Ver detalle de En Cinco" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /^Ver por paso en/ }).map(button => button.getAttribute("aria-label"))).toEqual([`Ver por paso en ${board.stages[1].name}: 1 candidato`, `Ver por paso en ${board.stages[2].name}: 0 candidatos`]);
 });
 it("a change of step is not a new stay: what was missing still is, and the card stays where it was", () => {
   const board = fixture(), [ana, beto] = board.participations, stay = "2026-10-01T12:00:00Z", now = "2026-10-20T12:00:00Z";

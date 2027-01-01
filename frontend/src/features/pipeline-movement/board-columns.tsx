@@ -20,6 +20,7 @@ import type { BoardColumnOrder } from "./use-board-column-order";
 import { ColumnOrderControls } from "./column-order-controls";
 import { useSubmissions } from "@/features/client-submissions/state";
 import { Button } from "@/components/ui/button";
+import { StepFilter, StepSeen } from "./step-filter";
 import { NO_SUBSTATE, stepsIn } from "./substates";
 import type { useFold } from "./use-fold";
 
@@ -34,7 +35,7 @@ type Props = {
   /** The empty columns are folded. */
   folding?: ReturnType<typeof useFold>;
 };
-function Column({ stage, mine, countLabel = String(stage.count), disabled, dragging, children, order, lifted, insertion, finished, steps, shown, onFold }: { /** Its steps, over its people. */ steps?: React.ReactNode; /** On a phone only one is seen. */ shown: boolean; onFold?: () => void; /** How many of these need the recruiter. */ mine: number; stage: Board["stages"][number] | Board["exit"]; disabled: boolean; dragging: boolean; children: React.ReactNode; finished: boolean; countLabel?: string; order?: BoardColumnOrder; lifted: boolean; insertion: "left" | "right" | null }) {
+function Column({ stage, mine, countLabel = String(stage.count), disabled, dragging, children, order, lifted, insertion, finished, count, seen, shown, onFold }: { /** How many there are, when it is also where its steps are chosen. */ count?: (label: string) => React.ReactNode; /** The step that is being looked at. */ seen?: React.ReactNode; /** On a phone only one is seen. */ shown: boolean; onFold?: () => void; /** How many of these need the recruiter. */ mine: number; stage: Board["stages"][number] | Board["exit"]; disabled: boolean; dragging: boolean; children: React.ReactNode; finished: boolean; countLabel?: string; order?: BoardColumnOrder; lifted: boolean; insertion: "left" | "right" | null }) {
   const { setNodeRef } = useDroppable({ id: stage.id, disabled });
   // While choosing whom to send, a bar floats over the board: the last card must be able to scroll clear of it.
   const choosing = useSubmissions()?.selecting ?? false;
@@ -43,14 +44,14 @@ function Column({ stage, mine, countLabel = String(stage.count), disabled, dragg
   return <section ref={node => { setNodeRef(node); drag.setNodeRef(node); }} role="region" aria-label={`${stage.name}: ${candidateLabel}`}  aria-describedby={dragging ? `drop-status-${stage.id}` : undefined}
     data-drop-disabled={disabled} data-pf-published-column="" className={cn("stage-column group/column relative flex min-h-[420px] w-[284px] shrink-0 snap-start flex-col rounded-xl p-2 max-md:w-full", !shown && "max-md:hidden", " transition-opacity motion-reduce:transition-none", stageClass(stage.kind), dragging && (disabled ? "opacity-35" : "outline outline-1 outline-dashed outline-primary"), lifted && "opacity-55", insertion && "before:absolute before:inset-y-0 before:w-1 before:rounded-full before:bg-primary", insertion === "left" && "before:-left-2", insertion === "right" && "before:-right-2")}>
     {insertion && <span className="sr-only">Insertar {insertion === "left" ? "antes" : "después"} de {stage.name}</span>}
-    <div className="stage-heading mb-3 flex h-10 shrink-0 items-center gap-2 rounded-lg px-2"><span aria-hidden="true" className="stage-dot size-2 shrink-0 rounded-full" /><h3 className="min-w-0 truncate text-[13px] font-semibold" title={stage.name}>{stage.name}</h3><Badge variant="secondary" className="stage-count tabular-nums" aria-label={candidateLabel}>{countLabel}</Badge>
+    <div className="stage-heading mb-3 flex h-10 shrink-0 items-center gap-2 rounded-lg px-2"><span aria-hidden="true" className="stage-dot size-2 shrink-0 rounded-full" /><h3 className="min-w-0 truncate text-[13px] font-semibold" title={stage.name}>{stage.name}</h3>{count?.(candidateLabel) ?? <Badge variant="secondary" className="stage-count tabular-nums" aria-label={candidateLabel}>{countLabel}</Badge>}
       {mine > 0 && <Hint text={mine === 1 ? "1 te toca a ti" : `${mine} te tocan a ti`}><Badge role="img" tabIndex={0} className="tabular-nums" aria-label={mine === 1 ? "1 te toca a ti" : `${mine} te tocan a ti`}>{mine}</Badge></Hint>}
       {order && <ColumnOrderControls stage={stage} order={order} drag={drag} finished={finished} />}
       {onFold && <Hint text="Plegar"><Button type="button" variant="ghost" size="icon" aria-label={`Plegar ${stage.name}`} className="ml-auto size-8 max-md:hidden" onClick={onFold}><ChevronsRightLeft aria-hidden="true" className="size-4" /></Button></Hint>}
       {stage.kind === "discarded" && <Hint text="Se llega descartando, no moviendo"><span role="img" tabIndex={0} aria-label="Se llega descartando, no moviendo" className={cn("flex size-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", !onFold && "ml-auto")}><LockKeyhole aria-hidden="true" className="size-3.5" /></span></Hint>}
     </div>
     {dragging && <p id={`drop-status-${stage.id}`} className="sr-only">{disabled ? "Destino no permitido para este movimiento." : "Suelta aquí para solicitar el movimiento."}</p>}
-    {steps}
+    {seen}
     <ScrollArea role="region" aria-label={`Candidatos en ${stage.name}`} className="pf-column-scroll min-h-0 flex-1">
       <div className={cn("p-0.5 pr-3", choosing && "pb-20")}>{children}</div>
     </ScrollArea>
@@ -63,17 +64,6 @@ function Folded({ stage, disabled, dragging, onOpen }: { stage: Board["stages"][
     <button type="button" aria-label={`Abrir ${stage.name}, vacía`} title={`Abrir «${stage.name}»`} onClick={onOpen} className={cn("group/folded flex w-full flex-col items-center gap-2.5 rounded-xl bg-muted/45 py-3 ring-1 ring-border outline-none ring-inset hover:bg-brand-selected focus-visible:pf-focus-outline", dragging && !disabled && "ring-primary", isOver && !disabled && "bg-brand-selected ring-2")}>
       <ChevronsLeftRight aria-hidden="true" className="size-4 text-muted-foreground group-hover/folded:text-primary-text" /><span className="max-h-64 truncate text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] group-hover/folded:text-primary-text">{stage.name}</span></button>
   </section>;
-}
-
-/** Only with enough people for it to help, and the first ones: they never take more than two lines from the people. */
-const ENOUGH = 3, FIRST = 3;
-function StepFilter({ name, steps, items, value, onChange }: { name: string; steps: readonly { id: string; name: string }[]; items: readonly Participation[]; value: string | null; onChange: (value: string | null) => void }) {
-  const [all, setAll] = useState(false), there = [...steps, { id: NO_SUBSTATE, name: "Sin paso" }].flatMap(step => { const count = items.filter(item => (item.substate_id ?? NO_SUBSTATE) === step.id).length; return count ? [{ ...step, count }] : []; }), look = "min-h-7.5 rounded-lg bg-card/55 px-2.5 text-xs font-medium text-muted-foreground outline-none hover:bg-card focus-visible:pf-focus-outline aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:ring-[1.5px] aria-pressed:ring-brand-selected-edge pointer-coarse:min-h-10";
-  // The chosen one is always seen.
-  const seen = all ? there : there.filter((step, index) => index < FIRST || step.id === value), rest = there.length - seen.length;
-  return <div role="group" aria-label={`Ver un paso de ${name}`} className="mb-2.5 flex flex-wrap gap-1.5 px-0.5">{[{ id: null, name: "Todos", count: items.length }, ...seen].map(({ id, name, count }) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
-    className={look}>{name} <span className="tabular-nums opacity-75">{count}</span></button>)}
-    {(rest > 0 || all) && <button type="button" aria-expanded={all} aria-label={all ? "Ver menos pasos" : `Ver ${plural(rest, "paso más", "pasos más")}`} onClick={() => setAll(now => !now)} className={look}>{all ? "Menos" : `+${rest}`}</button>}</div>;
 }
 
 /** On a phone there is one column at a time: first those with somebody, and the empty ones behind a button. */
@@ -125,13 +115,15 @@ export function BoardColumns({ board, pending, locked, notices, onMove, onDetail
       <div data-pf-board-track="" className="flex h-full min-h-[448px] w-max items-stretch gap-3 px-0.5 pt-0.5 pb-6 max-md:w-full">
         {everything.map(stage => {
           const allItems = board.participations.filter(item => item.stage_id === stage.id);
-          const here = visibleItems.filter(item => item.stage_id === stage.id), steps = stage.kind === "discarded" ? [] : stepsIn(board, stage.id), step = only[stage.id] ?? null, byStep = steps.length > 0 && here.length >= ENOUGH;
-          const items = byStep && step !== null && here.some(item => (item.substate_id ?? NO_SUBSTATE) === step) ? here.filter(item => (item.substate_id ?? NO_SUBSTATE) === step) : here;
+          const here = visibleItems.filter(item => item.stage_id === stage.id), steps = stage.kind === "discarded" ? [] : stepsIn(board, stage.id), step = only[stage.id] ?? null;
+          const items = step !== null && here.some(item => (item.substate_id ?? NO_SUBSTATE) === step) ? here.filter(item => (item.substate_id ?? NO_SUBSTATE) === step) : here;
           const empty = !!folding?.fold && !allItems.length && !stage.count, off = columnId ? !canDropColumn(stage.id) : locked || !targets.some(target => target.id === stage.id);
           if (empty && !folding.open.has(stage.id) && columnId === null) return <Folded key={stage.id} stage={stage} dragging={!!active} disabled={off} onOpen={() => folding.turn(stage.id)} />;
-          const countLabel = filtered || items.length < here.length ? `${items.length} de ${allItems.length}` : String(stage.count);
+          const looking = items !== here, choose = (value: string | null) => setOnly(now => ({ ...now, [stage.id]: value })), whole = filtered ? `${here.length} de ${allItems.length}` : String(stage.count);
+          const countLabel = filtered || looking ? `${items.length} de ${allItems.length}` : String(stage.count);
           return <Column key={stage.id} stage={stage} mine={items.filter(item => turnOf(item, board, latest?.get(item.id))).length} countLabel={countLabel} order={columnOrder} finished={board.lifecycle.process === "finished"} lifted={columnId === stage.id} insertion={overId === stage.id && canDropColumn(stage.id) ? (columnIndex(columnId!) < columnIndex(stage.id) ? "right" : "left") : null} dragging={!!active} disabled={off} shown={stage.id === shownId} onFold={empty ? () => folding.turn(stage.id) : undefined}
-            steps={byStep ? <StepFilter name={stage.name} steps={steps} items={here} value={items.length < here.length ? step : null} onChange={value => setOnly(now => ({ ...now, [stage.id]: value }))} /> : undefined}>
+            count={steps.length ? label => <StepFilter id={`column-steps-${stage.id}`} name={stage.name} label={label} count={whole} steps={steps} items={here} value={looking ? step : null} onChange={choose} /> : undefined}
+            seen={looking && <StepSeen name={stage.name} step={steps.find(({ id }) => id === step)?.name ?? "Sin paso"} count={`${items.length} de ${here.length}`} onClear={() => { choose(null); document.getElementById(`column-steps-${stage.id}`)?.focus(); }} />}>
             {items.length ? <ul className="flex flex-col gap-3">{items.map(item => <li key={item.id}>
               <CandidateCard item={item} board={board} onSubstate={onSubstate} targets={allowedMoveTargets(board, item)} disabled={locked || pending.has(item.id)}
                 pending={pending.has(item.id)} notice={notices[item.id]} onMove={onMove} onDetail={onDetail} onDisposition={onDisposition} suppressClick={suppressClick} late={late} />

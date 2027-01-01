@@ -97,12 +97,14 @@ export function waysBack(g: Geometry, ways: readonly Way[]): WayBack[] {
 export const columnAt = (g: Geometry, x: number) => g.xs.reduce((best, at, index) => Math.abs(at - x) < Math.abs(g.xs[best] - x) ? index : best, 0);
 export const gapAt = (g: Geometry, x: number, count: number) => Math.max(1, Math.min(count - 1, g.xs.filter(at => at <= x).length));
 
-export interface Zone { from: number; to: number; left: number; width: number; height: number; approval: number | null; card: number; /** The middle of the card of the client. */ middle: number }
+export interface Zone { from: number; to: number; left: number; width: number; height: number; approval: number | null; /** All the columns that ask the client, where the lines go up and down. */ asking: number[]; card: number; /** The middle of the card of the client. */ middle: number }
 export const ZONE_TOP = 14, CARD_TOP = 46;
+/** The two dashed lines go this far at each side of the middle of their column. */
+export const ARROWS = 15;
 
 /**
  * The columns where the client takes part, together when they follow each other. The card of the client has the width that its
- * words ask for: over a single column it goes out by both sides, and over several it stays inside.
+ * words ask for: over a single column it goes out by both sides, and over several it stays inside, over the one that asks.
  */
 export function zones(g: Geometry, columns: Column[]): Zone[] {
   const groups: [number, number][] = [];
@@ -111,9 +113,13 @@ export function zones(g: Geometry, columns: Column[]): Zone[] {
     if (withClient(column)) { if (last?.[1] === index - 1) last[1] = index; else groups.push([index, index]); }
   });
   return groups.map(([from, to]) => {
-    const left = xOf(g, from) - g.pitch / 2 + 6, width = xOf(g, to) + g.pitch / 2 - 6 - left, approval = columns.findIndex((column, index) => index >= from && index <= to && column.purpose === "client_approval");
-    const wide = g.far ? 124 : g.low ? 220 : 288, card = to > from ? Math.min(wide, width - 20) : wide, edge = card / 2 + 14;
-    return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: approval < 0 ? null : approval, card, middle: Math.max(g.from + edge, Math.min(g.to - edge, left + width / 2)) };
+    const left = xOf(g, from) - g.pitch / 2 + 6, width = xOf(g, to) + g.pitch / 2 - 6 - left, asking = columns.flatMap((column, index) => index >= from && index <= to && column.purpose === "client_approval" ? [index] : []);
+    const wide = g.far ? 124 : g.low ? 220 : 288, span = asking.length ? xOf(g, asking.at(-1)!) - xOf(g, asking[0]) : 0, least = span + 2 * (ARROWS + 12);
+    const card = to > from ? Math.max(least, Math.min(Math.max(wide, least), width - 20)) : wide, edge = card / 2 + 14;
+    // What goes up and down between them always ends at the card, also when the ones that ask are at one side of many.
+    const asks = asking.length ? xOf(g, asking[0]) + span / 2 : left + width / 2, inside = card / 2 + 10, reach = (card - least) / 2;
+    const over = to > from ? Math.max(asks - reach, Math.min(asks + reach, Math.max(left + inside, Math.min(left + width - inside, asks)))) : left + width / 2;
+    return { from, to, left, width, height: g.below + 72 - ZONE_TOP, approval: asking[0] ?? null, asking, card, middle: Math.max(g.from + edge, Math.min(g.to - edge, over)) };
   });
 }
 
