@@ -280,7 +280,7 @@ func (s *Service) applied(ctx context.Context, company uuid.UUID, q Query, all *
 	}
 	for key, value := range map[string]string{
 		"late_bucket": q.LateBucket, "commitment_month": q.CommitmentMonth, "scope": q.Scope, "closed_month": q.ClosedMonth,
-		"closing_target": q.ClosingTarget, "outcome": q.Outcome, "delivery_result": q.DeliveryResult, "direction": q.Direction,
+		"closing_target": q.ClosingTarget, "column_name": q.ColumnName, "outcome": q.Outcome, "delivery_result": q.DeliveryResult, "direction": q.Direction,
 	} {
 		if value != "" {
 			out[key] = value
@@ -345,6 +345,20 @@ func auditFilters(l listing) map[string]any {
 	}
 	if q.Stalled {
 		out["stalled"] = true
+	}
+	if q.ColumnName != "" {
+		out["column_name"] = q.ColumnName
+	}
+	if q.Column != "" {
+		out["column"] = q.Column
+	}
+	if q.What != "" {
+		out["what"] = q.What
+	}
+	if t := q.Template; t != nil && t.None {
+		out["template"] = "none"
+	} else if t != nil {
+		out["template"] = t.ID.String()
 	}
 	return out
 }

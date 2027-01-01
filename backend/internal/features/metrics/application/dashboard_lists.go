@@ -41,7 +41,7 @@ func dashboardAllows(route Route, key string, export bool) bool {
 		return true
 	case "limit", "cursor":
 		return !export
-	case "in_process", "on", "stage_kind", "stalled":
+	case "in_process", "on", "stage_kind", "stalled", "column_name":
 		return route == RouteDashboardCandidates
 	case "state":
 		return route == RouteDashboardDeliveries
@@ -134,6 +134,8 @@ func parseDashboardList(raw string, route Route, export bool) (Query, error) {
 				enum, target = channels, &q.Channels
 			}
 			*target, valid = multi(v, enum)
+		case "column_name":
+			q.ColumnName, valid = v, validColumnName(v)
 		case "state":
 			q.State, valid = v, slices.Contains(dashboardStates, v)
 		case "status":
@@ -246,7 +248,7 @@ func dashboardApplied(q Query, scoped []*HistoryVacancy) map[string]any {
 		}
 		out["vacancy"] = f
 	}
-	for key, value := range map[string]string{"on": q.On, "state": q.State, "status": q.Status, "from": q.From, "to": q.To} {
+	for key, value := range map[string]string{"on": q.On, "state": q.State, "status": q.Status, "column_name": q.ColumnName, "from": q.From, "to": q.To} {
 		if value != "" {
 			out[key] = value
 		}
@@ -285,11 +287,15 @@ func (s *Service) DashboardCandidateList(ctx context.Context, company uuid.UUID,
 func (s *Service) buildDashCandidates(ctx context.Context, l dashListing) (dashboardHeader, *built[CandidateRow, CandidateFacets], error) {
 	q := l.q
 	b := &built[CandidateRow, CandidateFacets]{rows: []CandidateRow{}}
-	add := func(r CandidateRow) {
-		kindOK := q.StageKinds == nil || slices.Contains(q.StageKinds, r.Stage.Kind)
+	var columns named
+	add := func(r CandidateRow, p Pipeline, stage uuid.UUID) {
+		if (q.StageKinds == nil || slices.Contains(q.StageKinds, r.Stage.Kind)) && (!q.Stalled || r.Stalled) {
+			columns.add(p, stage, r.Stage.Name, r.Stage.Kind, r.BusinessDaysInStage, r.Stalled)
+		}
+		kindOK := (q.StageKinds == nil || slices.Contains(q.StageKinds, r.Stage.Kind)) && q.inColumn(r.Stage.Name)
 		stalledOK := !q.Stalled || r.Stalled
 		// Each facet ignores only its own filter.
-		if stalledOK {
+		if stalledOK && q.inColumn(r.Stage.Name) {
 			b.facets.StageKind.add(r.Stage.Kind)
 		}
 		if kindOK && r.Stalled {
@@ -332,7 +338,7 @@ func (s *Service) buildDashCandidates(ctx context.Context, l dashListing) (dashb
 				entry := t.entryAt(stage, end)
 				days := s.calendar.BetweenInstants(entry, ref)
 				add(CandidateRow{ParticipationID: t.ID, Candidate: t.Candidate, Vacancy: v.ref(), Stage: StageRef{kind, name},
-					BusinessDaysInStage: days, Stalled: v.Pipeline.stalled(stage, kind, days), EnteredStageAt: entry.UTC()})
+					BusinessDaysInStage: days, Stalled: v.Pipeline.stalled(stage, kind, days), EnteredStageAt: entry.UTC()}, v.Pipeline, stage)
 			}
 		}
 	} else {
@@ -347,7 +353,7 @@ func (s *Service) buildDashCandidates(ctx context.Context, l dashListing) (dashb
 		h = newDashboardHeader(q.Window, pipe.snap.AsOf, l.viewer)
 		for _, r := range pipe.rows {
 			add(CandidateRow{ParticipationID: r.p.ID, Candidate: r.p.Candidate, Vacancy: r.vac.ref(),
-				Stage: StageRef{r.kind, r.name}, BusinessDaysInStage: r.days, Stalled: r.stalled, EnteredStageAt: r.p.EnteredAt.UTC()})
+				Stage: StageRef{r.kind, r.name}, BusinessDaysInStage: r.days, Stalled: r.stalled, EnteredStageAt: r.p.EnteredAt.UTC()}, r.vac.Pipeline, r.p.StageID)
 		}
 		if q.VacancyID != nil {
 			snap, err := s.history(ctx, l.company)
@@ -357,6 +363,7 @@ func (s *Service) buildDashCandidates(ctx context.Context, l dashListing) (dashb
 			scoped = s.visible(snap, l.viewer)
 		}
 	}
+	b.facets.Column = columns.counts()
 	b.applied = dashboardApplied(q, scoped)
 	sortRows(l.listing(), b, candidateColumns, func(r CandidateRow) uuid.UUID { return r.ParticipationID })
 	return h, b, nil

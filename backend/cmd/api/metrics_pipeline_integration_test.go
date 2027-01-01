@@ -281,7 +281,8 @@ func TestMetricsPipeline_CandidatesRowsAndAudit(t *testing.T) {
 	editJSONEqual(t, items[1], mxJSON(t, map[string]any{"participation_id": s.p2.String(), "candidate": map[string]any{"id": candidateID, "full_name": "Paula Corregida"},
 		"vacancy": mxRef(s.a, "Analista"), "stage": map[string]any{"kind": "new", "name": "Nuevos"},
 		"business_days_in_stage": 1, "stalled": false, "entered_stage_at": "2026-03-23T18:00:00Z"}))
-	editJSONEqual(t, body["facets"], mxJSON(t, map[string]any{"stage_kind": map[string]any{"new": 3, "screening": 1, "screening_ok": 0, "in_process": 0, "custom": 0, "placement": 1}, "stalled": 2, "process_kind": map[string]any{"original": 5, "replacement": 0}}))
+	editJSONEqual(t, body["facets"], mxJSON(t, map[string]any{"stage_kind": map[string]any{"new": 3, "screening": 1, "screening_ok": 0, "in_process": 0, "custom": 0, "placement": 1}, "stalled": 2, "process_kind": map[string]any{"original": 5, "replacement": 0},
+		"column": []any{map[string]any{"name": "Nuevos", "kind": "new", "candidates": 3}, map[string]any{"name": "Screening", "kind": "screening", "candidates": 1}, map[string]any{"name": "Placement", "kind": "placement", "candidates": 1}}}))
 	// Recovery resets the entry; the retired row names its retired stage.
 	rec := s.get(s.owner, "candidates?"+mxPipelineRange+"&stage_kind=screening")["items"].([]any)[0].(map[string]any)
 	if rec["entered_stage_at"] != "2026-03-23T18:00:00Z" || rec["stalled"] != false {

@@ -14,6 +14,11 @@ var (
 	vacancyStatusWords = map[string]string{"published": "Publicada", "paused": "Pausada", "closed": "Cerrada", "finished": "Finalizada"}
 	stageKindWords     = map[string]string{"new": "Nuevos", "screening": "Screening", "screening_ok": "Screening OK", "in_process": "En proceso",
 		"placement": "Placement", "custom": "Columna propia", "retired": "Columna retirada"}
+	stayWords = map[string]string{stayMovedOn: "Siguió", stayMovedBack: "Regresó", stayLeft: "Salió", stayHere: "Sigue ahí", stayEnded: "La vacante se cerró", stayHired: "Contratación"}
+	// departureWords are those of the discard dialog (pipeline-movement/discard-text.ts).
+	departureWords = map[string]string{"recruiter/requirements_not_met": "No cumple requisitos", "recruiter/profile_mismatch": "Perfil no adecuado",
+		"recruiter/salary_expectation": "Expectativa salarial", "recruiter/other_candidate_selected": "Seleccionamos a otra persona", "recruiter/other": "Otro (decisión de la empresa)",
+		"candidate/accepted_other_offer": "Aceptó otra oferta", "candidate/no_longer_interested": "Ya no le interesa", "candidate/unresponsive": "Sin respuesta del candidato", "candidate/other": "Otro (decisión del candidato)"}
 )
 
 // word is what a person reads for a code. A code without a word is written as it is: strange, but never lost.

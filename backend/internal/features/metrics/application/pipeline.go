@@ -35,6 +35,11 @@ type PipelineStage struct {
 	ID   uuid.UUID
 	Kind string
 	Name string
+	// Key is its place in the template it came from: the kind of a built-in one, own_N of another, empty when it was added
+	// by hand (process-report-v1, PR9).
+	Key string
+	// Position is the place a retired stage had.
+	Position int
 }
 
 // Pipeline is a vacancy's configuration: the progression stages in order,
@@ -214,9 +219,10 @@ func (d *PipelineData) names() *Dataset {
 // PipelineSection is §4.4 (Pipeline por etapa).
 type PipelineSection struct {
 	header
-	StalledThreshold int           `json:"stalled_threshold_business_days"`
-	Stages           []StageFigure `json:"stages"`
-	TopVacancies     []TopVacancy  `json:"top_vacancies"`
+	StalledThreshold int            `json:"stalled_threshold_business_days"`
+	Stages           []StageFigure  `json:"stages"`
+	Columns          []ColumnFigure `json:"columns"`
+	TopVacancies     []TopVacancy   `json:"top_vacancies"`
 }
 
 // StageFigure is one stage kind across the open vacancies.
@@ -252,7 +258,7 @@ func (s *Service) Pipeline(ctx context.Context, company uuid.UUID, raw string) (
 			inProcess[r.vac]++
 		}
 	}
-	out := &PipelineSection{header: newHeader(p, v.snap.AsOf), StalledThreshold: StalledThreshold, Stages: stageFigures(v.rows), TopVacancies: []TopVacancy{}}
+	out := &PipelineSection{header: newHeader(p, v.snap.AsOf), StalledThreshold: StalledThreshold, Stages: stageFigures(v.rows), Columns: columnFigures(v.rows), TopVacancies: []TopVacancy{}}
 	top := make([]*OpenVacancy, 0, len(inProcess))
 	for vac := range inProcess {
 		top = append(top, vac)
@@ -334,6 +340,7 @@ func (f *StageKindFacet) add(kind string) {
 
 type CandidateFacets struct {
 	StageKind   StageKindFacet    `json:"stage_kind"`
+	Column      []ColumnCount     `json:"column"`
 	Stalled     int               `json:"stalled"`
 	ProcessKind *ProcessKindFacet `json:"process_kind,omitempty"`
 }
@@ -383,12 +390,16 @@ func (s *Service) buildCandidates(ctx context.Context, l listing) (*built[Candid
 	}
 	q := l.q
 	b := &built[CandidateRow, CandidateFacets]{rows: []CandidateRow{}, asOf: v.snap.AsOf, facets: CandidateFacets{ProcessKind: &ProcessKindFacet{}}}
+	var columns named
 	for _, r := range v.every {
-		kindOK := q.StageKinds == nil || slices.Contains(q.StageKinds, r.kind)
+		if (q.StageKinds == nil || slices.Contains(q.StageKinds, r.kind)) && (!q.Stalled || r.stalled) && r.vac.selectedBy(q.ProcessKind) {
+			columns.add(r.vac.Pipeline, r.p.StageID, r.name, r.kind, r.days, r.stalled)
+		}
+		kindOK := (q.StageKinds == nil || slices.Contains(q.StageKinds, r.kind)) && q.inColumn(r.name)
 		stalledOK := !q.Stalled || r.stalled
 		processOK := r.vac.selectedBy(q.ProcessKind)
 		// Each facet ignores only its own filter.
-		if stalledOK && processOK {
+		if stalledOK && processOK && q.inColumn(r.name) {
 			b.facets.StageKind.add(r.kind)
 		}
 		if kindOK && r.stalled && processOK {
@@ -403,6 +414,7 @@ func (s *Service) buildCandidates(ctx context.Context, l listing) (*built[Candid
 		b.rows = append(b.rows, CandidateRow{ParticipationID: r.p.ID, Candidate: r.p.Candidate, Vacancy: r.vac.ref(),
 			Stage: StageRef{r.kind, r.name}, BusinessDaysInStage: r.days, Stalled: r.stalled, EnteredStageAt: r.p.EnteredAt.UTC()})
 	}
+	b.facets.Column = columns.counts()
 	if b.applied, b.owned, err = s.applied(ctx, l.company, q, v.snap.Data.names()); err != nil {
 		return nil, err
 	}

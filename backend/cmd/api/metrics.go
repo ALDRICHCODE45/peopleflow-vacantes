@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	poolpostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/infrastructure/postgres/pool"
@@ -10,6 +11,7 @@ import (
 	talentbasepostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/companies/infrastructure/postgres/talentbase"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/businesscalendar"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/processtemplate"
 	metricsapp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/metrics/application"
 	metricshttp "github.com/aldrichcode45/peopleflow-vacantes/internal/features/metrics/infrastructure/http"
 	metricspostgres "github.com/aldrichcode45/peopleflow-vacantes/internal/features/metrics/infrastructure/postgres"
@@ -76,7 +78,7 @@ func metricsPipelineFrom(draft uuid.UUID, raw []byte) (metricsapp.Pipeline, erro
 	}
 	stage := func(s pipelineconfig.Stage) (metricsapp.PipelineStage, error) {
 		id, err := uuid.Parse(s.ID)
-		return metricsapp.PipelineStage{ID: id, Kind: s.Kind, Name: s.Name}, err
+		return metricsapp.PipelineStage{ID: id, Kind: s.Kind, Name: s.Name, Key: templateKey(draft, s)}, err
 	}
 	var out metricsapp.Pipeline
 	exit, err := stage(config.Exit)
@@ -91,14 +93,29 @@ func metricsPipelineFrom(draft uuid.UUID, raw []byte) (metricsapp.Pipeline, erro
 		}
 		out.Stages = append(out.Stages, st)
 	}
-	for _, s := range config.RetiredStages() {
-		st, err := stage(s)
+	for _, s := range config.Retired {
+		st, err := stage(s.Stage)
 		if err != nil {
 			return out, err
 		}
+		st.Position = s.Position
 		out.Retired = append(out.Retired, st)
 	}
 	return out, nil
+}
+
+// templateKey says which column of its template a stage is: a copied one has an id made from the vacancy and its key
+// (processtemplate.ColumnID). It is empty for the ones added by hand.
+func templateKey(draft uuid.UUID, stage pipelineconfig.Stage) string {
+	if stage.Kind != "custom" {
+		return stage.Kind
+	}
+	for n := 1; n <= pipelineconfig.MaxCustomStages; n++ {
+		if key := fmt.Sprintf("own_%d", n); processtemplate.ColumnID(draft, key) == stage.ID {
+			return key
+		}
+	}
+	return ""
 }
 
 // metricsStagesFrom lists the stages at or beyond the cutoff in the vacancy's

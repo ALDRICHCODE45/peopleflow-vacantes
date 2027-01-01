@@ -433,8 +433,9 @@ func (s *Service) dashboardPipeline(ctx context.Context, company uuid.UUID, view
 // DashboardPipelineSection is §3.3: the metrics §4.4 stages, scoped.
 type DashboardPipelineSection struct {
 	dashboardHeader
-	StalledThreshold int           `json:"stalled_threshold_business_days"`
-	Stages           []StageFigure `json:"stages"`
+	StalledThreshold int            `json:"stalled_threshold_business_days"`
+	Stages           []StageFigure  `json:"stages"`
+	Columns          []ColumnFigure `json:"columns"`
 }
 
 // DashboardPipeline answers §3.3 (no top vacancies: §3.4 lists them).
@@ -447,7 +448,7 @@ func (s *Service) DashboardPipeline(ctx context.Context, company uuid.UUID, view
 	if err != nil {
 		return nil, err
 	}
-	return &DashboardPipelineSection{dashboardHeader: newDashboardHeader(days, v.snap.AsOf, viewer), StalledThreshold: StalledThreshold, Stages: stageFigures(v.rows)}, nil
+	return &DashboardPipelineSection{dashboardHeader: newDashboardHeader(days, v.snap.AsOf, viewer), StalledThreshold: StalledThreshold, Stages: stageFigures(v.rows), Columns: columnFigures(v.rows)}, nil
 }
 
 // VacanciesSection is §3.4 (Vacantes activas).

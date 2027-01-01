@@ -46,7 +46,7 @@ func (s *Service) WithExportLimit(n int) *Service {
 // before anything is returned; a failed audit exports nothing (v2 §6).
 func (s *Service) Export(ctx context.Context, company, actor uuid.UUID, kind, raw string) (*Export, error) {
 	route, ok := map[string]Route{"deliveries": RouteDeliveries, "vacancies": RouteVacancies, "placements": RoutePlacements, "reassignments": RouteReassignments,
-		"candidates": RouteCandidates, "applications": RouteApplications}[kind]
+		"candidates": RouteCandidates, "applications": RouteApplications, "process-people": RouteProcessPeople}[kind]
 	if !ok {
 		return nil, ErrUnknownKind
 	}
@@ -54,7 +54,11 @@ func (s *Service) Export(ctx context.Context, company, actor uuid.UUID, kind, ra
 	if err != nil {
 		return nil, err
 	}
-	out := &Export{Filename: fmt.Sprintf("metricas-%s-%s-%s.csv", kind, l.p.From, l.p.To)}
+	name := kind
+	if route == RouteProcessPeople {
+		name = "personas-por-columna"
+	}
+	out := &Export{Filename: fmt.Sprintf("metricas-%s-%s-%s.csv", name, l.p.From, l.p.To)}
 	var owned bool
 	switch route {
 	case RouteDeliveries:
@@ -89,6 +93,13 @@ func (s *Service) Export(ctx context.Context, company, actor uuid.UUID, kind, ra
 		}
 		owned = b.owned
 		out.Header, out.rows, out.record = candidateHeader, len(b.rows), func(i int) []string { return candidateRecord(b.rows[i]) }
+	case RouteProcessPeople:
+		b, err := s.buildProcessPeople(ctx, l)
+		if err != nil {
+			return nil, err
+		}
+		owned = b.owned
+		out.Header, out.rows, out.record = processPersonHeader, len(b.rows), func(i int) []string { return processPersonRecord(b.rows[i]) }
 	case RouteApplications:
 		b, _, err := s.buildApplications(ctx, l)
 		if err != nil {
@@ -100,8 +111,8 @@ func (s *Service) Export(ctx context.Context, company, actor uuid.UUID, kind, ra
 	if out.rows > limit {
 		return nil, &TooLarge{RowCount: out.rows, Limit: limit}
 	}
-	if route == RoutePlacements || route == RouteCandidates {
-		if err := s.store.RecordDetail(ctx, DetailAudit{Company: company, Actor: actor, Exported: true, Report: kind, Vacancy: l.q.VacancyID,
+	if route == RoutePlacements || route == RouteCandidates || route == RouteProcessPeople {
+		if err := s.store.RecordDetail(ctx, DetailAudit{Company: company, Actor: actor, Exported: true, Report: strings.ReplaceAll(kind, "-", "_"), Vacancy: l.q.VacancyID,
 			VacancyOwned: owned, Filters: auditFilters(l), RowCount: out.rows}); err != nil {
 			return nil, err
 		}
