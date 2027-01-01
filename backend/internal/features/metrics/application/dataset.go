@@ -174,6 +174,9 @@ type Store interface {
 	// published vacancy, its publication history and the stage history of
 	// the participations not discarded before since (company-dashboard-v2 §4).
 	LoadHistory(ctx context.Context, company uuid.UUID, since time.Time) (*HistoryData, error)
+	// LoadProcess reads every published vacancy with the whole history of who arrived in any of its columns in the
+	// period, or is in one today (process-report-v1).
+	LoadProcess(ctx context.Context, company uuid.UUID, p Period) (*ProcessData, error)
 }
 
 // isReplacement reports a replacement process; an original (or a vacancy

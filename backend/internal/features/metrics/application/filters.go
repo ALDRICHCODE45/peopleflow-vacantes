@@ -44,6 +44,8 @@ const (
 	RoutePipeline
 	RouteCandidates
 	RouteApplications
+	RouteProcess
+	RouteProcessPeople
 	// The company dashboard lists (company-dashboard-v2 §5) have their own
 	// parser (parseDashboardList); the route names bind their cursors.
 	RouteDashboardCandidates
@@ -53,7 +55,7 @@ const (
 )
 
 func (r Route) String() string {
-	return [...]string{"summary", "recruiters", "recruiter", "vacancies", "reassignments", "detail", "closures", "compliance", "delays", "origin", "deliveries", "placements", "pipeline", "candidates", "applications",
+	return [...]string{"summary", "recruiters", "recruiter", "vacancies", "reassignments", "detail", "closures", "compliance", "delays", "origin", "deliveries", "placements", "pipeline", "candidates", "applications", "process", "process_people",
 		"dashboard_candidates", "dashboard_deliveries", "dashboard_vacancies", "dashboard_applications"}[r]
 }
 
@@ -63,7 +65,7 @@ func (r Route) paginated() bool {
 
 // sortable lists take the v2 §5 grammar: sort, order and vacancy_id.
 func (r Route) sortable() bool {
-	return r == RouteVacancies || r == RouteReassignments || r == RouteDeliveries || r == RoutePlacements || r == RouteCandidates || r == RouteApplications
+	return r == RouteVacancies || r == RouteReassignments || r == RouteDeliveries || r == RoutePlacements || r == RouteCandidates || r == RouteApplications || r == RouteProcessPeople
 }
 
 // sorts lists each sortable route's sort keys, the default first (v2 §5).
@@ -74,6 +76,7 @@ var sorts = map[Route][]string{
 	RouteReassignments: {"performed_at", "reason", "title"},
 	RouteCandidates:    {"business_days_in_stage", "candidate", "title", "entered_stage_at"},
 	RouteApplications:  {"total", "title"},
+	RouteProcessPeople: processSortBy,
 
 	RouteDashboardCandidates:   {"business_days_in_stage", "candidate", "title", "entered_stage_at"},
 	RouteDashboardDeliveries:   {"commitment_date", "business_days_late", "business_days_overdue", "target_reached_at", "delivered", "title"},
@@ -128,8 +131,15 @@ type Query struct {
 	// candidates (§5.5)
 	StageKinds []string
 	Stalled    bool
+	// ColumnName is a column by the name the company gave it (process-report-v1 §5).
+	ColumnName string `json:",omitempty"`
 	// applications (§5.6)
 	Channels []string
+	// process (process-report-v1 §2)
+	Template *TemplateFilter `json:",omitempty"`
+	// process people (process-report-v1 §3)
+	Column string `json:",omitempty"`
+	What   string `json:",omitempty"`
 
 	// company dashboard lists (company-dashboard-v2 §5); omitted from the
 	// cursor hash when unset, so metrics cursors keep their hash. Viewer is
@@ -177,7 +187,11 @@ func (r Route) allows(key string, export bool) bool {
 	case "limit", "cursor":
 		return r.paginated() && !export
 	case "sort", "order", "vacancy_id":
-		return r.sortable()
+		return r.sortable() || (r == RouteProcess && key == "vacancy_id")
+	case "template":
+		return r == RouteProcess || r == RouteProcessPeople
+	case "column", "what":
+		return r == RouteProcessPeople
 	case "outcome", "delivery_result", "scope", "closed_month", "close_reason", "closing_target", "credited_to":
 		return r == RouteVacancies
 	case "result", "late_bucket", "commitment_month", "attributed_to":
@@ -186,7 +200,7 @@ func (r Route) allows(key string, export bool) bool {
 		return r == RoutePlacements
 	case "direction", "reason":
 		return r == RouteReassignments
-	case "stage_kind", "stalled":
+	case "stage_kind", "stalled", "column_name":
 		return r == RouteCandidates
 	case "channel":
 		return r == RouteApplications
@@ -385,6 +399,32 @@ func parseQuery(raw string, route Route, export bool) (Query, error) {
 			} else {
 				q.CommitmentMonth = v
 			}
+		case "column":
+			if validColumn(v) {
+				q.Column = v
+			} else {
+				failures[key] = "invalid"
+			}
+		case "what":
+			if slices.Contains(processWhats, v) {
+				q.What = v
+			} else {
+				failures[key] = "invalid"
+			}
+		case "template":
+			if v == "none" {
+				q.Template = &TemplateFilter{None: true}
+			} else if id, ok := canonicalUUID(v); ok {
+				q.Template = &TemplateFilter{ID: id}
+			} else {
+				failures[key] = "invalid"
+			}
+		case "column_name":
+			if validColumnName(v) {
+				q.ColumnName = v
+			} else {
+				failures[key] = "invalid"
+			}
 		case "stalled":
 			// Only the stalled rows can be asked for (§5.5).
 			if v == "true" {
@@ -400,6 +440,9 @@ func parseQuery(raw string, route Route, export bool) (Query, error) {
 				failures[key] = "invalid"
 			}
 		}
+	}
+	if _, sent := values["column"]; route == RouteProcessPeople && !sent {
+		failures["column"] = "required"
 	}
 	// A direction is relative to a recruiter (v2 §5.4).
 	if q.Direction != "" && q.RecruiterID == nil && failures["recruiter_id"] == "" {

@@ -23,6 +23,10 @@ type pipelineStore struct {
 	hold     chan struct{} // when set, every pipeline load waits on it
 }
 
+func (s *pipelineStore) LoadProcess(context.Context, uuid.UUID, Period) (*ProcessData, error) {
+	return &ProcessData{}, nil
+}
+
 func (s *pipelineStore) LoadPipeline(context.Context, uuid.UUID) (*PipelineData, error) {
 	s.loads.Add(1)
 	if s.hold != nil {

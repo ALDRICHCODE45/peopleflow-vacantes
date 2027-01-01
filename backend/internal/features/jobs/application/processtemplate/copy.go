@@ -92,6 +92,11 @@ type Copy struct {
 	Settings Settings
 }
 
+// ColumnID is the id that a column of the template has in a vacancy, always the same.
+func ColumnID(vacancy uuid.UUID, key string) string {
+	return uuid.NewSHA1(vacancy, []byte("template:"+key)).String()
+}
+
 // For makes the copy for a vacancy. questions are the ids in its form: a criterion about any other is left out (T8).
 func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 	defaults := pipelineconfig.Defaults(vacancy)
@@ -113,7 +118,7 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 	for _, c := range d.Columns {
 		id, kind := system[c.Key], c.Key
 		if id == "" {
-			id, kind = uuid.NewSHA1(vacancy, []byte("template:"+c.Key)).String(), "custom"
+			id, kind = ColumnID(vacancy, c.Key), "custom"
 		}
 		keyToID[c.Key] = id
 		out.Pipeline.Stages = append(out.Pipeline.Stages, pipelineconfig.Stage{ID: id, Kind: kind, Name: c.Name})
