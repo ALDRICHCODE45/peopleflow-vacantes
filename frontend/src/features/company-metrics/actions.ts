@@ -4,7 +4,7 @@ import { getActionAccessToken } from "@/lib/auth/action-session";
 import {
   getClosures, getCompanyAccess, getCompliance, getDelays, getDeliveries, getOrigin, getPipeline, getPlacements, getRecruiter, getSummary, listReassignments,
   listRecruiters, listVacancies, type MetricsClientFailure,
-  getProcess, invalidRequest, listDetail, listProcessPeople,
+  getDeliveryTime, getProcess, invalidRequest, listDetail, listProcessPeople,
 } from "./client";
 import { detailApiQuery, isListKind, parseDetail } from "./detail/query";
 import { toMetricsFailure } from "./failure";
@@ -12,6 +12,8 @@ import {
   metricsAllowed, type ClosuresSection, type ComplianceSection, type DelaysSection, type OriginSection, type PipelineSection, type DeliveriesDetail, type MetricsAccess, type MetricsFailure, type MetricsResult, type MetricsSummary,
   type DetailPage, type PlacementsDetail, type ReassignmentPage, type RecruiterCard, type RecruiterDetail, type RecruiterList, type RecruiterPage, type VacancyPage,
 } from "./model";
+import type { DeliveryTime } from "./delivery/model";
+import { deliveryQuery, parseDelivery, type DeliveryFilters } from "./delivery/query";
 import { mexicoToday } from "./period";
 import type { PeoplePage, ShownReport } from "./process/model";
 import { EVERY_PROCESS, parsePeople, parseProcess, peopleQuery, processQuery, WITHOUT_TEMPLATE, type ProcessFilters } from "./process/query";
@@ -165,6 +167,14 @@ export async function loadProcessAction(filters: ProcessFilters): Promise<Metric
     const template = main.template_id ?? WITHOUT_TEMPLATE;
     const report = await getProcess(token, processQuery({ ...asked, template }, today));
     return report.ok ? { ok: true, data: { report: report.data, template } } : toMetricsFailure(report);
+  });
+}
+
+/** delivery-time-v1 §2: how long the team takes to deliver; twelve months when nobody chose dates. */
+export async function loadDeliveryTimeAction(filters: DeliveryFilters): Promise<MetricsResult<DeliveryTime>> {
+  return withToken(async token => {
+    const result = await getDeliveryTime(token, deliveryQuery(parseDelivery(plain(filters)), mexicoToday()));
+    return result.ok ? result : toMetricsFailure(result);
   });
 }
 

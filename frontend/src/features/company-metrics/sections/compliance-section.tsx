@@ -1,11 +1,13 @@
 "use client";
 import { useId } from "react";
-import { CalendarCheck } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, ChevronRight } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { deliveryHref } from "../delivery/query";
 import type { Drilldown } from "../drilldown";
 import { Figure } from "../figure";
 import { formatRate, monthLabel, NO_SAMPLE, number, shortMonthLabel, type ComplianceSection as ComplianceSectionData, type MonthRate, type Rate } from "../model";
@@ -35,7 +37,9 @@ export function periodRate(months: MonthRate[]): Rate {
 /** «Cumplimiento de entregas» (artboard 07): the period on-time rate with late deliveries by days late, and the monthly line. */
 export function ComplianceSection({ state, filters, period }: SectionProps<ComplianceSectionData>) {
   const drill = drillFor(filters, period);
-  return <MetricsSection title="Cumplimiento de entregas" subject="el cumplimiento de entregas" state={state} help={{ title: "Cómo se calcula el cumplimiento", body: <ComplianceHelp /> }} skeleton={<ComplianceSkeleton />}>
+  return <MetricsSection title="Cumplimiento de entregas" subject="el cumplimiento de entregas" state={state} helpFirst
+    actions={<Link href={deliveryHref(filters)} className="inline-flex min-h-10 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-primary-text outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">Cuánto tardas en entregar<ChevronRight aria-hidden="true" className="size-4" /></Link>}
+    help={{ title: "Cómo se calcula el cumplimiento", body: <ComplianceHelp /> }} skeleton={<ComplianceSkeleton />}>
     {data => <div className="grid gap-6 lg:grid-cols-12">
       <RateCard data={data} drill={drill} />
       <MonthlyCard months={data.on_time_by_month} drill={drill} />
