@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./actions", () => ({
   loadMetricsAccessAction: vi.fn(), loadSummaryAction: vi.fn(), loadClosuresAction: vi.fn(), loadComplianceAction: vi.fn(), loadDelaysAction: vi.fn(),
   loadPipelineAction: vi.fn(), loadRecruitersAction: vi.fn(), loadOriginAction: vi.fn(), listVacanciesAction: vi.fn(), listReassignmentsAction: vi.fn(), loadAuditedDetailAction: vi.fn(),
+  loadDeliveryPeopleAction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 // Same boundary as audit-workspace.test: the real Base UI popover close path refocus-loops under jsdom.
@@ -29,7 +30,7 @@ vi.mock("@/components/ui/select", async importOriginal => {
   return { ...actual, SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div> };
 });
 import {
-  listReassignmentsAction, listVacanciesAction, loadClosuresAction, loadComplianceAction, loadDelaysAction, loadMetricsAccessAction, loadOriginAction,
+  listReassignmentsAction, listVacanciesAction, loadClosuresAction, loadComplianceAction, loadDelaysAction, loadDeliveryPeopleAction, loadMetricsAccessAction, loadOriginAction,
   loadPipelineAction, loadRecruitersAction, loadSummaryAction,
 } from "./actions";
 import { CompanyMetricsPage } from "./company-metrics-page";
@@ -61,6 +62,7 @@ beforeEach(() => {
   vi.mocked(loadDelaysAction).mockResolvedValue({ ok: true, data: delays() });
   vi.mocked(loadRecruitersAction).mockResolvedValue({ ok: true, data: recruiterPage().items });
   vi.mocked(loadOriginAction).mockResolvedValue({ ok: true, data: origin() });
+  vi.mocked(loadDeliveryPeopleAction).mockResolvedValue({ ok: true, data: [] });
   vi.mocked(listVacanciesAction).mockResolvedValue({ ok: true, data: vacancyPage() });
   vi.mocked(listReassignmentsAction).mockResolvedValue({ ok: true, data: reassignmentPage() });
 });

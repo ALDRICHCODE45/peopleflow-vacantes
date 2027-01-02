@@ -4,6 +4,7 @@ import type {
   DeliveryList, DeliveryListRow, PlacementList, ReassignmentList, VacancyList,
   ApplicationList, CandidateList, PipelineSection,
 } from "./model";
+import type { DeliveryPerson } from "./actions";
 
 export const marianaId = "10000000-0000-4000-8000-000000000001";
 export const carlosId = "10000000-0000-4000-8000-000000000002";
@@ -342,4 +343,13 @@ export function applicationList(overrides: Partial<ApplicationList> = {}): Appli
     ],
     next_cursor: null, ...overrides,
   };
+}
+
+/** delivery-time-v1 people: the median business days each recruiter takes to deliver. Carlos delivered same-day; Fernanda had no deliveries. */
+export function deliveryPeople(): DeliveryPerson[] {
+  return [
+    { user_id: marianaId, deliveries: 17, median_business_days: 8 },
+    { user_id: andreaId, deliveries: 12, median_business_days: 5 },
+    { user_id: carlosId, deliveries: 3, median_business_days: 0 },
+  ];
 }

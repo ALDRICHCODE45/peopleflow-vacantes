@@ -28,7 +28,7 @@ const address = () => Object.fromEntries(new URLSearchParams(window.location.sea
 const show = async (over: Partial<ClientsReport> = {}) => {
   load.mockResolvedValue({ ok: true, data: clientsReport(over) });
   render(<SizeOverrideContext.Provider value={{ width: 900, height: 300 }}><ClientsReportPage /></SizeOverrideContext.Provider>);
-  await screen.findByText(/te pid(e|ió|ieron)|sin decir quién/, { selector: "p, p *, h3" });
+  await waitFor(() => { expect(load).toHaveBeenCalled(); expect(screen.queryByLabelText("Cargando a tus clientes")).toBeNull(); });
 };
 const lane = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`), expanded: undefined });
 const box = (name: string) => screen.getByRole("heading", { name }).closest("[data-slot=card]") as HTMLElement;
@@ -42,9 +42,9 @@ afterEach(cleanup);
 describe("who asks", () => {
   it("says it in words and gives each one a lane", async () => {
     await show();
-    expect(screen.getByText("Grupo Bimbo", { selector: "b" , exact: true }).closest("p")).toHaveTextContent("Grupo Bimbo es quien más te pide: 6 de 9 vacantes. Y cada vez más: 5 en los últimos tres meses, antes 1. Hotel Marea, cada vez menos: 0, antes 3.");
+    expect(screen.getAllByText("Grupo Bimbo", { selector: "p > b" })[0].closest("p")).toHaveTextContent("Grupo Bimbo es quien más te pide: 6 de 9 vacantes. Y cada vez más: 5 en los últimos tres meses, antes 1. Hotel Marea, cada vez menos: 0, antes 3.");
     expect(screen.getByText(/^9 vacantes para 14 puestos\./)).toBeInTheDocument();
-    expect(lane("Grupo Bimbo")).toHaveTextContent("Grupo Bimbo5 en tres meses, antes 16 vacantes pedidas, 3 abiertas");
+    expect(lane("Grupo Bimbo")).toHaveAccessibleName(/^Grupo Bimbo ?5 en tres meses, antes 1 ?6 vacantes pedidas, ?3 abiertas$/);
   });
   it("opens one in its place, keeps it in the address and closes it", async () => {
     await show();

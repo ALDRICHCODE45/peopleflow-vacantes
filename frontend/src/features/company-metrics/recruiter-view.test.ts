@@ -28,8 +28,8 @@ describe("the table's own state in the URL (S2, S4)", () => {
     expect(parseTableView(params("hide=median,median,name,constructor"))).toEqual({ ...DEFAULT_VIEW, hidden: ["median"] });
   });
 
-  it("lists the eight columns in the order of the grouped table", () => {
-    expect(COLUMN_IDS).toEqual(["assigned", "reassignments", "business_days", "on_time", "median", "delivered", "placements", "conversion"]);
+  it("lists the nine columns in the order of the grouped table", () => {
+    expect(COLUMN_IDS).toEqual(["assigned", "reassignments", "business_days", "on_time", "delivery_days", "median", "delivered", "placements", "conversion"]);
   });
 
   it("builds the table path with period, filters, order and columns", () => {

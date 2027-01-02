@@ -9,7 +9,7 @@ vi.mock("next/link", async () => {
   return { default: forwardRef<HTMLAnchorElement, { href: string; replace?: boolean }>(({ href, replace, ...props }, ref) =>
     createElement("a", { ...props, ref, href, "data-replace": replace ? "true" : undefined })) };
 });
-vi.mock("./actions", () => ({ loadMetricsAccessAction: vi.fn(), loadRecruiterListAction: vi.fn() }));
+vi.mock("./actions", () => ({ loadMetricsAccessAction: vi.fn(), loadRecruiterListAction: vi.fn(), loadDeliveryPeopleAction: vi.fn() }));
 // Same boundaries as the other metrics tests: the real Base UI popover and sheet cannot run under jsdom.
 vi.mock("@/components/ui/popover", async () => {
   const Context = React.createContext<{ open: boolean; setOpen: (next: boolean) => void }>({ open: false, setOpen: () => {} });
@@ -36,7 +36,7 @@ vi.mock("@/components/ui/sheet", () => ({
   SheetTitle: ({ children }: { children?: React.ReactNode }) => <h2>{children}</h2>,
   SheetDescription: ({ children }: { children?: React.ReactNode }) => <p>{children}</p>,
 }));
-import { loadMetricsAccessAction, loadRecruiterListAction } from "./actions";
+import { loadDeliveryPeopleAction, loadMetricsAccessAction, loadRecruiterListAction } from "./actions";
 import type { MetricsFailure, MetricsResult, RecruiterCard, RecruiterList } from "./model";
 import { RecruitersPage } from "./recruiters-page";
 import { andrea, andreaId, card, carlos, fernanda, marianaId } from "./test-fixtures";
@@ -65,6 +65,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-07T18:00:00Z"));
   at(`?${WINDOW}`);
   access.mockResolvedValue({ kind: "allowed", role: "owner" });
+  vi.mocked(loadDeliveryPeopleAction).mockResolvedValue({ ok: true, data: [] });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -175,11 +176,11 @@ describe("the page and its URL state (S2, S4)", () => {
     const picker = screen.getByRole("dialog");
     for (const group of ["Carga de trabajo", "Entrega de candidatos", "Contratación"]) expect(within(picker).getByRole("group", { name: new RegExp(group) })).toBeInTheDocument();
     expect(within(picker).getByRole("checkbox", { name: /Reclutador/ })).toHaveAttribute("aria-disabled", "true");
-    expect(within(picker).getByText("8 de 8 columnas visibles")).toBeInTheDocument();
+    expect(within(picker).getByText("9 de 9 columnas visibles")).toBeInTheDocument();
     await userEvent.click(within(picker).getByRole("checkbox", { name: /Mediana a la meta/ }));
     expect(search().get("hide")).toBe("median");
     expect(headers()).not.toContain("Mediana a la meta");
-    expect(within(picker).getByText("7 de 8 columnas visibles")).toBeInTheDocument();
+    expect(within(picker).getByText("8 de 9 columnas visibles")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Columnas · 1 oculta" })).toBeInTheDocument();
     await userEvent.click(within(table()).getByRole("button", { name: /Conversión/ }));
     expect(search().get("sort")).toBe("conversion:ascending");

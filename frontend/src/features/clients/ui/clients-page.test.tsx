@@ -76,6 +76,20 @@ describe("the page", () => {
   });
 });
 
+describe("coming from a report", () => {
+  afterEach(() => window.history.replaceState(null, "", "/empresa/clientes"));
+  it("opens the client of the address, and nothing when it is not there", async () => {
+    const all = [client(1, "Cerro Alto"), client(2, "Café Bruma")];
+    window.history.replaceState(null, "", `/empresa/clientes?cliente=${all[1].id}`);
+    await show(all);
+    expect(await screen.findByRole("dialog", { name: /Café Bruma/ })).toBeVisible();
+    cleanup();
+    window.history.replaceState(null, "", "/empresa/clientes?cliente=otro");
+    await show(all);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("the list", () => {
   const both = [client(1, "Cerro Alto", { active_contacts: 2 }), client(2, "Finanzas", { kind: "internal_area", active_contacts: 0 })];
   const names = () => screen.getAllByRole("listitem").map(item => within(item).getAllByRole("button")[0].textContent);
