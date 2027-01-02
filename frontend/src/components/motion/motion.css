@@ -67,4 +67,4 @@ html[data-pf-crossfade]::view-transition-new(pf-tabs) { animation: none; }
 @keyframes pf-pending { to { opacity: 1; } }
 
 /* The icon under the pointer grows, and the ones beside it a little (magnify.ts). */
-[data-pf-magnify] > * { transition: scale 140ms var(--pf-ease-out); }
+[data-pf-magnify] > * > svg { transform-origin: 50% 85%; transition: scale 140ms var(--pf-ease-out); }

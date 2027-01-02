@@ -102,7 +102,9 @@ describe("the mark of what is chosen", () => {
 });
 
 describe("one view into the next", () => {
-  const click = new MouseEvent("click", { detail: 1 }), turns = () => { const start = vi.fn((update: () => void) => { update(); return { ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), finished: new Promise<void>(() => {}) }; }); (document as { startViewTransition?: unknown }).startViewTransition = start; return start; };
+  let land = () => {};
+  afterEach(async () => { land(); await Promise.resolve(); await Promise.resolve(); });
+  const click = new MouseEvent("click", { detail: 1 }), turns = () => { const finished = new Promise<void>(resolve => { land = resolve; }); const start = vi.fn((update: () => void) => { update(); return { ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), finished }; }); (document as { startViewTransition?: unknown }).startViewTransition = start; return start; };
   it("always changes, and turns only when it is started with the pointer", () => {
     const change = vi.fn();
     crossfade(change, click);
@@ -116,6 +118,15 @@ describe("one view into the next", () => {
     crossfade(change, click);
     expect(start).toHaveBeenCalledTimes(1);
     expect(change).toHaveBeenCalledTimes(6);
+  });
+  it("keeps the order of two quick changes: the last one wins, though the browser had not taken its picture yet", () => {
+    let picture!: () => void; const finished = new Promise<void>(resolve => { land = resolve; }), seen: string[] = [];
+    (document as unknown as { startViewTransition: unknown }).startViewTransition = (update: () => void) => { picture = update; return { finished, ready: finished, updateCallbackDone: finished }; };
+    crossfade(() => seen.push("first"), click); crossfade(() => seen.push("second"), click); crossfade(() => seen.push("with the keyboard"), new KeyboardEvent("keydown"));
+    picture();
+    expect(seen).toEqual(["first", "second", "with the keyboard"]);
+    crossfade(() => seen.push("while it turns"), click);
+    expect(seen.at(-1)).toBe("while it turns");
   });
 });
 
