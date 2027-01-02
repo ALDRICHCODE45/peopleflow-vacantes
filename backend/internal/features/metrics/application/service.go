@@ -21,8 +21,10 @@ type Service struct {
 	histories *cache[uuid.UUID, *HistoryData]
 	pools     *cache[poolKey, [2]int]
 	// processes caches the vacancies of the process report per company and period (process-report-v1).
-	processes  *cache[snapshotKey, *ProcessData]
-	talentBase *TalentBase
+	processes *cache[snapshotKey, *ProcessData]
+	// deliveryTimes caches the vacancies of the delivery-time report per company: they do not depend on the period.
+	deliveryTimes *cache[uuid.UUID, *DeliveryTimeData]
+	talentBase    *TalentBase
 	// exportLimit bounds a CSV export (ExportLimit; WithExportLimit in tests).
 	exportLimit int
 }
@@ -46,6 +48,7 @@ func NewService(store Store, calendar Calendar, now func() time.Time) *Service {
 	s.pipelines = newCache[uuid.UUID, *PipelineData](clock, SnapshotTTL, SnapshotCapacity, SnapshotTimeout)
 	s.histories = newCache[uuid.UUID, *HistoryData](clock, SnapshotTTL, SnapshotCapacity, SnapshotTimeout)
 	s.processes = newCache[snapshotKey, *ProcessData](clock, SnapshotTTL, SnapshotCapacity, SnapshotTimeout)
+	s.deliveryTimes = newCache[uuid.UUID, *DeliveryTimeData](clock, SnapshotTTL, SnapshotCapacity, SnapshotTimeout)
 	s.pools = newCache[poolKey, [2]int](clock, SnapshotTTL, SnapshotCapacity, SnapshotTimeout)
 	return s
 }

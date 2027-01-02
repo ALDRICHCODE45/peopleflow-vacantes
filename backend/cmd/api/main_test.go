@@ -1782,6 +1782,7 @@ func TestRouteTopology_ExactRegistrations(t *testing.T) {
 		"Get /v2/me/company/metrics/placements/export",
 		"Get /v2/me/company/metrics/reassignments/export",
 		"Get /v2/me/company/metrics/pipeline",
+		"Get /v2/me/company/metrics/delivery-time",
 		"Get /v2/me/company/metrics/process",
 		"Get /v2/me/company/metrics/process-people",
 		"Get /v2/me/company/metrics/process-people/export",

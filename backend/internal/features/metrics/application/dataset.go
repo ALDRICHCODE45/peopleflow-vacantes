@@ -177,6 +177,8 @@ type Store interface {
 	// LoadProcess reads every published vacancy with the whole history of who arrived in any of its columns in the
 	// period, or is in one today (process-report-v1).
 	LoadProcess(ctx context.Context, company uuid.UUID, p Period) (*ProcessData, error)
+	// LoadDeliveryTimes reads every published vacancy with what says how long it took to deliver it (delivery-time-v1).
+	LoadDeliveryTimes(ctx context.Context, company uuid.UUID) (*DeliveryTimeData, error)
 }
 
 // isReplacement reports a replacement process; an original (or a vacancy
