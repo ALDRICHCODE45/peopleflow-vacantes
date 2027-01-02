@@ -130,6 +130,9 @@ func (w *lockWorld) refused(t *testing.T, r draftFlowResponse, stage int, needs 
 func TestLocks_NobodyGoesOnWithoutWhatIsNeeded(t *testing.T) {
 	w := newLockWorld(t)
 	pid, other := w.person(t, 0), w.person(t, 0)
+	if r := w.recruiter(t, "GET", "/board", "", nil); strings.Contains(string(r.body), "can_skip_needs") {
+		t.Error("said without anything to skip")
+	}
 	if got := w.lacks(t, pid); got != "" {
 		t.Errorf("a column that asks for nothing says %s", got)
 	}
@@ -302,6 +305,11 @@ func TestLocks_WhoMaySkip(t *testing.T) {
 		t.Error(string(r.body))
 	}
 	c.want(t, move(c.recruiter, why), 403, "stage_needs_forbidden")
+	for who, want := range map[string]bool{c.recruiter.token: false, c.owner.token: true} {
+		if r := c.do(t, "GET", "/v2/me/company/job-drafts/"+c.id+"/board", "", who, nil); r.status != 200 || strings.Contains(string(r.body), `"can_skip_needs":true`) != want {
+			t.Error(want, r.status, string(r.body))
+		}
+	}
 	if got := c.stageOf(t, uuid.MustParse(pid)); got != c.read.IDs["screening"] {
 		t.Error("moved by who may not")
 	}

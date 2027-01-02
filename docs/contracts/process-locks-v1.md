@@ -59,6 +59,7 @@ The vacancy receives a copy in `settings.columns[stage id].needs`. It is read an
 ## 4. Who sees what
 
 - Each person of the board, of their sheet and of the answer of a write: `"needs": [{ "kind": "checklist_done", "met": false }]`. Absent when their column needs nothing or they are out.
+- The board: `"can_skip_needs": true` when somebody on it has needs and whoever looks may skip them (K4). Absent otherwise.
 - Their history: `"skipped": { "needs": ["checklist_done"], "reason": "…" }` in the move that skipped something. Absent in the others.
 - The audit log, in `ParticipationMoved`: `skipped_needs`, without the reason, which is about a person.
 - The client sees none of it.

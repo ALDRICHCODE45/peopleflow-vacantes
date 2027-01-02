@@ -258,6 +258,8 @@ type Board struct {
 	ApprovalStageIDs []string `json:"approval_stage_ids,omitempty"`
 	// ClientStageIDs are the columns where people wait for the client: whoever is there and was not sent has to be. Absent when there is none.
 	ClientStageIDs []string `json:"client_stage_ids,omitempty"`
+	// CanSkipNeeds is whether who looks may move somebody without what their column needs (process-locks-v1 K4). Absent when no or nothing is needed.
+	CanSkipNeeds bool `json:"can_skip_needs,omitempty"`
 }
 type Move struct {
 	ToStageID           string

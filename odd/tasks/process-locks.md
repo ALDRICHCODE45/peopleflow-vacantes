@@ -28,7 +28,7 @@ Branches from `main`, one pull request per task; the API may go before, a new sc
 
 ## Tasks
 
-- [ ] T1 | S1, S2, S6, K1-K7 | the locks in the API: definition, copy to the vacancy, editing it, move, skip, history, board, contract `docs/contracts/process-locks-v1.md`
+- [x] T1 | S1, S2, S6, K1-K7 | the locks in the API: definition, copy to the vacancy, editing it, move, skip, history, board, contract `docs/contracts/process-locks-v1.md`
 - [ ] T2 | S1, S2 | the locks in the pages: panel of the column, map, window when moving, card, history | his yes before publishing
 - [ ] T3 | S3 | what if nobody does anything: API, then pages
 - [ ] T4 | S5 | pausing and closing with a reason and a date: API, then pages

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -399,6 +400,11 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	}
 	if err := s.setNeeds(ctx, tx, id, items...); err != nil {
 		return out, err
+	}
+	if slices.ContainsFunc(items, func(item *app.Item) bool { return len(item.Needs) > 0 }) {
+		if out.CanSkipNeeds, err = s.vacancy.MayEditProcess(ctx, tx, company, actor, id); err != nil {
+			return out, err
+		}
 	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
