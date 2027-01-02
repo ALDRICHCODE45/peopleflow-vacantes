@@ -475,6 +475,25 @@ fade, which restores `animation-duration: auto` because it is not motion. Toasts
 their place and only appear and go. Choice rows and switches add `motion-reduce:transition-none`; the candidate entrance
 runs only inside `prefers-reduced-motion: no-preference`.
 
+### Movement: how PeopleFlow moves (binding since 2027-01-02, `odd/tasks/motion.md`)
+
+Every movement has **one** of these reasons. Without one, it does not move.
+
+| Reason | What does it | Shared piece (`components/motion/`) |
+| --- | --- | --- |
+| Answer to the touch | buttons sink a little; a slow link says it is on its way; the drawing of a dock grows near the mouse, never its name | `button.tsx`, `pending.tsx`, `magnify.ts` |
+| Say where something comes from | the name of a card travels to the view it opens; lists grow from their button | `travel.tsx` (`data-travel`, `Arriving`), `motion.css` |
+| Make a change legible | the mark of what is chosen travels; one view turns into the next; a figure goes up or down; who changes column flies to its place | `mark.tsx`, `crossfade.ts`, `count.tsx`, `settle.ts` |
+| Avoid a jump | a list settles when its order changes; something opens in its place; what was known stays while it is read again | `settle.ts` (`data-settle`), `unfold.tsx` |
+
+- **Nothing waits for a movement.** The thing is usable at once, and a second click cuts short the first. Two quick changes keep their order.
+- Under 300 ms; side panels 300 ms; a chart or a bar draws itself once, 560 ms at most. What leaves is faster than what arrives.
+- What is done a hundred times a day barely moves (pages fade in 200 ms, they do not slide). What is started with the keyboard does not move.
+- Only `transform` and `opacity`, except the mark and what unfolds. No animation library.
+- With reduced motion everything is simply in its place.
+- Bars of a report carry `pf-fill`; those of the dashboard, seen all day, stay still.
+- What is behind a window or a panel is blurred: no other thing is blurred, and nothing glows.
+
 ## v0 reference prototypes (`docs/design/v0/reference-*/app/globals.css`)
 
 Three stylesheets of v0 prototypes kept as **reference only**: they are what a screen was redesigned from, not product

@@ -26,7 +26,7 @@ export type RichColumnDef<T extends RowData> = ColumnDef<Features, T> & {
 };
 export type RichDataTableProps<T extends RowData> = {
   id: string; columns: RichColumnDef<T>[]; data: T[]; getRowId: (row: T) => string;
-  defaultPinning?: ColumnPinningState; onRowActivate?: (row: T) => void;
+  defaultPinning?: ColumnPinningState; onRowActivate?: (row: T) => void; /** What a row is, when its name travels to the view it opens (components/motion/travel). */ travel?: (row: T) => string;
   emptyState: ReactNode; footer?: ReactNode;
   /** Render inline, in a page toolbar (e.g. a portal), or omit by returning null. */
   toolbar?: (controls: ReactNode) => ReactNode;
@@ -112,7 +112,7 @@ function ViewControls<T extends RowData>({ table, reset, isDefault, compact }: {
 }
 
 /** Flat, fixed-pixel columns. All sticky geometry comes from the same TanStack sizing model as the table. */
-export function RichDataTable<T extends RowData>({ id, columns, data, getRowId, defaultPinning = NO_PINNING, onRowActivate, emptyState, footer, toolbar, content, beforeContent, compactControls = false, sortState }: RichDataTableProps<T>) {
+export function RichDataTable<T extends RowData>({ id, columns, data, getRowId, defaultPinning = NO_PINNING, onRowActivate, travel, emptyState, footer, toolbar, content, beforeContent, compactControls = false, sortState }: RichDataTableProps<T>) {
   const defaults = useMemo(() => {
     const fixed = columns.filter(column => column.enablePinning === false).map(column => column.id);
     return { order: columns.map(column => column.id), pinning: defaultPinning, visibility: {},
@@ -182,6 +182,7 @@ export function RichDataTable<T extends RowData>({ id, columns, data, getRowId, 
         <Table className="table-fixed" style={{ width: table.getTotalSize(), minWidth: table.getTotalSize() }}>
           <TableHeader>{table.getHeaderGroups().map(group => <TableRow key={group.id}>{group.headers.map(header => <ColumnHeader key={header.id} header={header} table={table} sortState={sortState} shadow={shadow(header.column)} dropEdge={dropEdge(header.column.id)} />)}</TableRow>)}</TableHeader>
           <TableBody>{table.getRowModel().rows.length ? table.getRowModel().rows.map(row => <TableRow key={row.id} className={cn(styles.row, "h-[100px]", onRowActivate && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+            data-travel={travel?.(row.original)}
             tabIndex={onRowActivate ? 0 : undefined}
             onClick={event => { if (!interactive(event.target)) onRowActivate?.(row.original); }}
             onKeyDown={event => { if (event.key === "Enter" && event.target === event.currentTarget) { event.preventDefault(); onRowActivate?.(row.original); } }}>

@@ -122,7 +122,7 @@ function RecruiterRow({ card, detail, href, deliveryPerson, deliveryStatus, deli
       {onTime.value === null ? <span className="text-muted-foreground max-md:block max-md:max-w-20 max-md:text-xs max-md:leading-4 max-md:whitespace-normal">{NO_SAMPLE}</span>
         : <span className="inline-flex items-center justify-end gap-3 max-md:gap-1">
           <span aria-hidden="true" className="h-2 w-28 overflow-hidden rounded-full bg-muted max-md:hidden @max-5xl/main:w-16">
-            <span className="block h-full rounded-full" style={{ width: `${onTime.value * 100}%`, background: "color-mix(in oklab, var(--primary) 60%, var(--pf-tint-base))" }} />
+            <span className="pf-fill block h-full rounded-full" style={{ width: `${onTime.value * 100}%`, background: "color-mix(in oklab, var(--primary) 60%, var(--pf-tint-base))" }} />
           </span>
           <Figure href={href(delivered("on_time"), onTime.numerator)} className="min-w-10 font-semibold"
             label={`${onTimeText.value} a tiempo: ver ${onTime.numerator === 1 ? "la 1 entrega a tiempo" : `las ${number.format(onTime.numerator)} entregas a tiempo`} de ${name}`}>{onTimeText.value}</Figure>

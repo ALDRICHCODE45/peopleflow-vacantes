@@ -18,6 +18,9 @@ import * as actions from "../actions";
 import { anaParticipation, candidateGroup, candidatePage, invitationId, markResult } from "../test-fixtures";
 import { stubBrowserApis } from "./inbox-harness";
 import { NotificationBell } from "./notification-bell";
+import { forgetUnread } from "../use-unread-count";
+
+beforeEach(forgetUnread);
 
 const m = vi.mocked(actions);
 const companyActions = [m.getUnreadCountAction, m.listNotificationsAction, m.markReadAction, m.markUnreadAction, m.markAllReadAction, m.getFacetsAction];

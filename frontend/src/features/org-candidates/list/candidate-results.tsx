@@ -35,13 +35,13 @@ function CandidateCard({ item, languages, onOpen, selection }: { item: OrgCandid
  const spoken = languageLabels(item, languages);
  const title = item.professional_title && normalizedProfileLabel(item.professional_title);
  const latest = item.latest_participation;
- return <Card size="sm" className="relative min-w-0 gap-0 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted/40" onClick={event => {
+ return <Card size="sm" data-travel={`person:${item.id}`} className="relative min-w-0 gap-0 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted/40" onClick={event => {
   if (event.target instanceof Element && !event.target.closest("button,a,input,[role=checkbox],[data-row-action]")) onOpen?.({ kind: item.kind, id: item.id });
  }}>
   <CardHeader className="gap-1">
    <div className="mb-1.5 flex items-center justify-between text-muted-foreground"><Avatar className="size-10"><AvatarFallback className={accentAvatar}>{initials(item.full_name)}</AvatarFallback></Avatar>
     <div className="flex items-center gap-2"><CandidateCheckbox item={item} selection={selection} /><ArrowUpRight aria-hidden="true" className="size-4" /></div></div>
-   <CardTitle className="min-w-0"><h3 className="flex min-w-0 items-center gap-1.5"><Button type="button" variant="link" className="h-auto min-w-0 max-w-full shrink justify-start whitespace-normal p-0 text-left text-sm font-semibold text-foreground hover:text-primary" aria-label={`Abrir ficha de ${item.full_name}`} onClick={() => onOpen?.({ kind: item.kind, id: item.id })}><span className="break-words">{item.full_name}</span></Button>
+   <CardTitle className="min-w-0"><h3 className="flex min-w-0 items-center gap-1.5"><Button type="button" variant="link" className="h-auto min-w-0 max-w-full shrink justify-start whitespace-normal p-0 text-left text-sm font-semibold text-foreground hover:text-primary" aria-label={`Abrir ficha de ${item.full_name}`} onClick={() => onOpen?.({ kind: item.kind, id: item.id })}><span data-travel-name="" className="break-words">{item.full_name}</span></Button>
     {!!item.corrected_fields.length && <TooltipProvider><Tooltip><TooltipTrigger render={<span className="shrink-0 text-muted-foreground" />} tabIndex={0} aria-label="Datos corregidos por tu empresa"><Check aria-hidden="true" className="size-3.5" /></TooltipTrigger><TooltipContent>Datos corregidos por tu empresa</TooltipContent></Tooltip></TooltipProvider>}</h3></CardTitle>
    {title && <CardDescription className="break-words text-xs">{title}</CardDescription>}
    <CardDescription className="break-words text-xs">{meta || (isUnreadable(item.unreadable, "profile.location", "profile.years_of_experience") ? "Perfil no disponible" : "Perfil sin completar")}</CardDescription>
@@ -94,7 +94,7 @@ export function CandidateResults({ items, view, languages, onOpen, toolbar, sele
   <div className="flex items-center gap-3 text-xs text-muted-foreground"><SelectAllCheckbox all={selection.all} some={selection.some} onToggle={selection.toggleAll} />Seleccionar todos los cargados</div>
   <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Tarjetas de candidatos">{sorted.map(item => <CandidateCard key={candidateKey(item)} item={item} languages={languages} onOpen={onOpen} selection={selection} />)}</div>
  </div> : undefined;
- return <CandidateTableContext.Provider value={{ selection, toggleSort }}><RichDataTable id="org-candidates" columns={richColumns} data={sorted} getRowId={candidateKey} defaultPinning={defaultPinning} onRowActivate={onOpen ? item => onOpen({ kind: item.kind, id: item.id }) : undefined} emptyState={emptyState} toolbar={toolbar} compactControls content={content} sortState={{ id: "candidate", direction }}
+ return <CandidateTableContext.Provider value={{ selection, toggleSort }}><RichDataTable id="org-candidates" columns={richColumns} data={sorted} getRowId={candidateKey} defaultPinning={defaultPinning} travel={item => `person:${item.id}`} onRowActivate={onOpen ? item => onOpen({ kind: item.kind, id: item.id }) : undefined} emptyState={emptyState} toolbar={toolbar} compactControls content={content} sortState={{ id: "candidate", direction }}
   beforeContent={visibleColumns => selectedItems.length > 0 ? <div aria-label="Selección de candidatos" className="mx-(--card-spacing) flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3">
    <span role="status" className="mr-auto text-sm font-medium">{selectedItems.length} {selectedItems.length === 1 ? "seleccionado" : "seleccionados"}</span>
    <Button type="button" variant="outline" className="min-h-10" disabled={exporting} aria-busy={exporting} onClick={() => void exportSelected(visibleColumns)}>{exporting ? <Spinner aria-hidden="true" data-icon="inline-start" /> : <Download aria-hidden="true" data-icon="inline-start" />}Exportar seleccionados</Button>

@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link"
 import { usePathname } from "next/navigation"
 
+import { Pending } from "@/components/motion/pending"
 import { PeopleFlowSidebarLogo } from "@/components/brand/logo"
 import { useCandidateViewer } from "./candidate-viewer"
 import { CandidateFooterSkeleton, CandidateVisitorFooter } from "./candidate-visitor"
@@ -89,7 +90,7 @@ export function CandidateSidebar({ ...props }: React.ComponentProps<typeof Sideb
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton tooltip={item.title} isActive={isActiveCandidateDestination(item.url, pathname)} render={<Link href={item.url} />}>
                       {item.icon}
-                      <span className="group-data-[collapsible=icon]:sr-only">{item.title}</span>
+                      <span className="group-data-[collapsible=icon]:sr-only">{item.title}<Pending /></span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

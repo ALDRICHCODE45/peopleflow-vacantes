@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUp, ChevronRight, Download, Flag, Pause, SearchX, Send, UserRound, X } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { SectionEmpty } from "@/components/feedback/state-card";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,7 +70,7 @@ function DeliveryWorkspace({ role }: { role: Role }) {
       onChange={patch => go({ ...patch, ...("recruiter_id" in patch ? { who: undefined } : {}) })} />
     {shown.status === "failed" && shown.failure ? <MetricsFailureCard failure={shown.failure} subject="el tiempo de entrega" onRetry={shown.retry} onReset={() => write(new URLSearchParams())} />
       : !data ? <DeliverySkeleton />
-        : <div aria-busy={shown.stale || undefined} className={cn("flex min-w-0 flex-col gap-4 transition-opacity motion-reduce:transition-none", shown.stale && "opacity-60")}><Report data={data} state={state} go={go} role={role} /></div>}
+        : <div aria-busy={shown.stale || undefined} className={cn("pf-arrive flex min-w-0 flex-col gap-4 transition-opacity motion-reduce:transition-none", shown.stale && "opacity-60")}><Report data={data} state={state} go={go} role={role} /></div>}
   </DashboardPageContent>;
 }
 
@@ -159,7 +160,7 @@ const MOST_ROWS = 8;
 function Kinds({ data, kind, team, most, onKind }: { data: DeliveryTime; kind: Kind; team: number; most: number; onKind: (kind: Kind) => void }) {
   const [whole, setWhole] = useState(false);
   const all = [...data.kinds[kind]].sort((one, other) => Number(one.deliveries < ENOUGH) - Number(other.deliveries < ENOUGH)), shown = whole || all.length <= MOST_ROWS + 1 ? all : all.slice(0, MOST_ROWS);
-  return <Box title="Qué vacantes tardan más" caption={`La raya es lo normal: ${days(team).toLowerCase()}.`} action={<div role="group" aria-label="Agrupar por" className="flex max-w-full rounded-xl border bg-card p-0.5 max-md:w-full">{KINDS.map(one => <Button key={one} type="button" variant="ghost" aria-pressed={one === kind} onClick={() => { onKind(one); setWhole(false); }}
+  return <Box title="Qué vacantes tardan más" caption={`La raya es lo normal: ${days(team).toLowerCase()}.`} action={<div role="group" aria-label="Agrupar por" className="relative flex max-w-full rounded-xl border bg-card p-0.5 max-md:w-full"><Mark className="rounded-lg bg-primary/10" />{KINDS.map(one => <Button key={one} type="button" variant="ghost" aria-pressed={one === kind} onClick={() => { onKind(one); setWhole(false); }}
     className={cn("min-h-9 rounded-lg px-3 text-muted-foreground max-md:flex-1 max-md:px-1.5", one === kind && "bg-primary/10 font-semibold text-primary-text hover:bg-primary/15 hover:text-primary-text")}>{KIND_LABEL[one]}</Button>)}</div>}>
     <ul>{shown.map(one => <li key={one.id} className={cn(styles.row, ROW, "min-h-[52px] grid-cols-[minmax(0,1fr)_auto] @2xl/main:grid-cols-[minmax(110px,190px)_minmax(0,1fr)_132px]")}>
       <Name name={kindName(kind, one)} detail={plural(one.deliveries, "entrega", "entregas")} />
@@ -194,7 +195,7 @@ function Waiting({ data: { pending, names }, role }: { data: DeliveryTime; role:
       <div className="min-w-0 leading-snug">{role === "owner" ? <Link href={`/empresa/vacantes/${one.vacancy.draft_id}/pipeline`} className="block rounded-sm text-[15px] font-semibold underline-offset-4 outline-none wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring">{title}</Link> : <b className="block text-[15px] font-semibold wrap-anywhere">{title}</b>}
         <span className="text-[13.5px] text-muted-foreground">{requesterLabel(one.requester)} · {namesOf(one.people, names)}</span></div>
       <div className="text-right leading-snug"><b className="block text-[15px] font-semibold">{one.stopped ? "En pausa" : one.business_days === 0 ? "Publicada hoy" : `Lleva ${days(one.business_days)}`}</b><span className={cn("text-[13.5px] text-muted-foreground", one.business_days_left < 0 && "font-semibold text-(--hot)")}>{leftText(one.business_days_left)}</span></div>
-      <div className="col-span-2 flex items-center gap-3 text-[13.5px] whitespace-nowrap text-muted-foreground">{`${number.format(one.delivered)} de ${number.format(one.target)} ${one.target === 1 ? "entregado" : "entregados"}`}<span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(1, one.delivered / Math.max(1, one.target)) * 100}%` }} /></span></div>
+      <div className="col-span-2 flex items-center gap-3 text-[13.5px] whitespace-nowrap text-muted-foreground">{`${number.format(one.delivered)} de ${number.format(one.target)} ${one.target === 1 ? "entregado" : "entregados"}`}<span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"><span className="pf-fill block h-full rounded-full bg-primary" style={{ width: `${Math.min(1, one.delivered / Math.max(1, one.target)) * 100}%` }} /></span></div>
     </li>; })}</ul>
     {pending.length > shown.length && <button type="button" className={cn(LINK, "self-start")} onClick={() => setWhole(true)}>Ver las {number.format(pending.length)}<ChevronRight aria-hidden="true" className="size-4" /></button>}
   </Box>;

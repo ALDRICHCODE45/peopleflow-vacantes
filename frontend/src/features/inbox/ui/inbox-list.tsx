@@ -1,6 +1,7 @@
 "use client";
+import { useSettle } from "@/components/motion/settle";
 import { MemberFace } from "@/features/avatars/ui/member-face";
-import { Fragment } from "react";
+import { Fragment, useRef } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -19,7 +20,10 @@ export function InboxList({ items, view, selected, onSelect, more, loadingMore, 
   const here = zone();
   const groups = new Map<string | null, InboxItem[]>();
   for (const item of items) { const group = groupOf(item, view, here); groups.set(group, [...(groups.get(group) ?? []), item]); }
-  return <div className="flex flex-col">
+  // What is solved leaves and the rest makes room.
+  const list = useRef<HTMLDivElement>(null);
+  useSettle(list);
+  return <div ref={list} className="flex flex-col">
     {[...groups].map(([group, entries]) => <Fragment key={group ?? "all"}>
       {group && <h2 className={cn("sticky top-0 z-10 bg-background px-5 py-2 text-xs font-semibold text-muted-foreground max-md:px-4", entries[0].late && "text-status-review")}>{group}</h2>}
       <ul className="flex flex-col">{entries.map(item => <Row key={item.id} item={item} zone={here} current={item.id === selected} onSelect={onSelect} />)}</ul>
@@ -38,7 +42,7 @@ function Row({ item, zone, current, onSelect }: { item: InboxItem; zone: string;
   const face = item.candidates_total > 1 && (item.kind === "stalled" || item.kind === "arrived") && !item.done ? `${item.candidates_total}` : initials(who);
   // Only where somebody of the team asks or answers is the name of a colleague; anywhere else it is of a candidate or a client.
   const member = !!item.approval && who === item.contact_name;
-  return <li className={cn("relative flex gap-3.5 border-b border-border/70 px-5 py-3 transition-colors hover:bg-muted/50 max-md:px-4", current && "bg-brand-selected/60 hover:bg-brand-selected/60 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary")}>
+  return <li data-settle={item.id} className={cn("relative flex gap-3.5 border-b border-border/70 px-5 py-3 transition-colors hover:bg-muted/50 max-md:px-4", current && "bg-brand-selected/60 hover:bg-brand-selected/60 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary")}>
     <span aria-hidden="true" className="relative isolate mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{member ? <MemberFace name={who} className="size-9" fallbackClassName="bg-muted text-xs font-semibold text-foreground" /> : face}
       <span className="absolute -right-2 -bottom-2 z-10 rounded-full bg-card p-0.5"><span className={cn("grid size-[18px] place-items-center rounded-full", className)}><Icon className="size-2.5" strokeWidth={2.75} /></span></span></span>
     <div className="min-w-0 flex-1">

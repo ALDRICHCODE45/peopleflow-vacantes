@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronsUpDown, X } from "lucide-react";
 import { STACKED_CELL, STACKED_ROW, STACKED_TABLE, STACKED_TITLE } from "@/components/data-table/stacked-table";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -105,7 +106,8 @@ export function facetOptions(all: string, entries: [string, string, number][]): 
 }
 /** The status switch of a list, from its facet. */
 export function FacetSwitch({ label, options, selected, onChange }: { label: string; options: FacetOption[]; selected: string | undefined; onChange: (value: string | undefined) => void }) {
-  return <div role="group" aria-label={label} className="flex flex-wrap rounded-xl border bg-card p-0.5">
+  return <div role="group" aria-label={label} className="relative flex flex-wrap rounded-xl border bg-card p-0.5">
+    <Mark className="rounded-lg bg-primary/10" />
     {options.map(option => {
       const pressed = option.value === selected;
       return <Button key={option.label} type="button" variant="ghost" aria-pressed={pressed} onClick={() => onChange(option.value)}

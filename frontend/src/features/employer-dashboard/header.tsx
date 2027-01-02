@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Mark } from "@/components/motion/mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { firstName, freshness, scopeLabel } from "./format";
@@ -28,7 +29,7 @@ export function DashboardHeader({ greeting, name, header, failed = false, window
       </> : failed ? null : <div aria-hidden="true" className="flex flex-col gap-2"><Skeleton className="h-5 w-40" /><Skeleton className="h-4 w-64" /></div>}
     </div>
     <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label="Periodo" className="flex rounded-xl border bg-card p-0.5">
+      <div role="group" aria-label="Periodo" className="relative flex rounded-xl border bg-card p-0.5"><Mark className="rounded-lg bg-primary/10" />
         {WINDOWS.map(days => <Button key={days} type="button" variant="ghost" aria-pressed={window === days}
           className={cn("min-h-10 rounded-lg px-3.5 text-muted-foreground", window === days && "bg-primary/10 font-semibold text-brand-decorative-strong hover:bg-primary/15 hover:text-brand-decorative-strong")}
           onClick={() => onWindow(days)}>{days} días</Button>)}

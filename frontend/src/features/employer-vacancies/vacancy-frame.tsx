@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Ellipsis, ExternalLink, FilePenLine } from "lucide-react";
 import { cn } from "cn";
+import { Arriving } from "@/components/motion/travel";
 import { SiteHeader } from "@/components/company-dashboard/site-header";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { Badge } from "@/components/ui/badge";
+import { Mark } from "@/components/motion/mark";
+import { Pending } from "@/components/motion/pending";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,13 +77,28 @@ type Props = {
   children: ReactNode;
 };
 
+type Identity = Pick<Props, "title" | "lifecycle" | "publishedAt" | "coverage" | "vacancy">;
+/** Each tab reads on its own: while the next one does, the name and the state of the same vacancy stay instead of blinking. */
+let lastSeen: { who: string; identity: Identity } | null = null;
+/** Tests only. */
+export const forgetVacancy = () => { lastSeen = null; };
+
 /**
  * S9: the one frame of an employer vacancy. Above the tabs an identity row (title, state/«Reemplazo»/«Privada» badges, dates and
  * close reason); the tabs Pipeline · Documentos · Configuración as plain links; then the tab's content. The top bar keeps only the
  * menu, the «‹ Vacantes» crumb and the theme toggle. The caller passes what its own read already produced, so the frame reads nothing.
  */
-export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacante", loading = false, lifecycle, publishedAt, coverage, showStatus = true, audience = "employer", vacancy, tabs = vacancyTabsFor(audience), fill = false, children }: Props) {
+export function VacancyFrame({ vacancyId, active, fallbackTitle = "Vacante", loading: reading = false, showStatus = true, audience = "employer", tabs = vacancyTabsFor(audience), fill = false, children, ...given }: Props) {
   const router = useRouter();
+  const who = `${audience}:${vacancyId}`, kept = lastSeen?.who === who ? lastSeen.identity : null, loading = reading && !kept;
+  // What this tab has not said yet is what the one before said.
+  const title = given.title ?? (reading ? kept?.title : undefined), lifecycle = given.lifecycle ?? kept?.lifecycle, vacancy = given.vacancy ?? kept?.vacancy, publishedAt = given.publishedAt ?? kept?.publishedAt, coverage = given.coverage ?? kept?.coverage;
+  const { title: readTitle, lifecycle: readLifecycle, publishedAt: readDate, coverage: readCoverage, vacancy: readVacancy } = given;
+  useEffect(() => {
+    if (reading || !readTitle) return;
+    const before = lastSeen?.who === who ? lastSeen.identity : {};
+    lastSeen = { who, identity: { title: readTitle, lifecycle: readLifecycle ?? before.lifecycle, publishedAt: readDate ?? before.publishedAt, coverage: readCoverage ?? before.coverage, vacancy: readVacancy ?? before.vacancy } };
+  }, [reading, who, readTitle, readLifecycle, readDate, readCoverage, readVacancy]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // On phone, the Configuración tab shows the section list instead of jumping to /proceso.
   const handleConfigClick = useCallback((e: React.MouseEvent) => {
@@ -92,11 +110,11 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
   const status = lifecycle ? publicationStatus(lifecycle.publication, "accent", lifecycle.process)
     : vacancy ? publicationStatus(vacancy.publication, "accent", vacancy.process ?? undefined) : undefined;
   // The way back to the editor, and sharing, belong to a live vacancy; a stakeholder gets neither. A private replacement has no public page.
-  const live = audience === "employer" && !loading && lifecycle?.publication ? lifecycle.publication : null;
+  const live = audience === "employer" && !reading && given.lifecycle?.publication ? given.lifecycle.publication : null;
   const editable = live !== null && isEditablePublication(live);
   const publicPage = live !== null && hasPublicPage({ status: live, visibility: lifecycle?.visibility });
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", fill && "md:h-full md:flex-none md:overflow-hidden")} aria-busy={loading}>
+    <div className={cn("flex min-h-0 flex-1 flex-col", fill && "md:h-full md:flex-none md:overflow-hidden")} aria-busy={reading}>
       {/* `title={null}` (not omitted: that reads «Dashboard») leaves only menu, back crumb and theme toggle. */}
       <SiteHeader title={null} parent={{ label: "Vacantes", href: audience === "stakeholder" ? STAKEHOLDER_VACANCIES : "/empresa/vacantes" }} />
       <div className="@container/main flex min-h-0 flex-1 flex-col">
@@ -107,7 +125,7 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
               {loading
                 ? <><h1 className="sr-only">{fallbackTitle}</h1><Skeleton aria-hidden="true" className="h-7 w-64 max-w-full" /><Skeleton aria-hidden="true" className="h-5 w-20" /></>
-                : <h1 className="font-heading text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title ?? fallbackTitle}</h1>}
+                : <h1 className="font-heading text-xl font-semibold tracking-tight [overflow-wrap:anywhere]"><Arriving id={`vacancy:${vacancyId}`}>{title ?? fallbackTitle}</Arriving></h1>}
               {!loading && showStatus && status && (lifecycle || vacancy) && <><Badge variant={status.variant} dot>{status.label}</Badge>{lifecycle ? <ReplacementBadges lifecycle={lifecycle} /> : <ReplacementTags kind={vacancy?.kind} visibility={vacancy?.visibility} />}</>}
             </div>
             <div className="flex min-w-0 items-center gap-3 sm:ml-auto">
@@ -119,16 +137,17 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
           </div>
           {tabs.length > 0 && <div data-pf-vacancy-tabs="" className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b max-sm:grid max-sm:border-b-0">
             <nav aria-label="Secciones de la vacante">
-              <ul className="flex gap-7 max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
+              <ul className="relative flex gap-7 max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
+                <Mark line id="vacancy" className="bg-background shadow-sm [--ink:var(--primary-text)] max-sm:rounded-[10px] dark:bg-foreground/10 dark:shadow-none" />
                 {tabs.map(tab => <li key={tab} className="flex max-sm:min-w-0 max-sm:flex-auto">
-                  <Link href={TABS[tab].href(vacancyId)} onClick={tab === "configuracion" ? handleConfigClick : undefined} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}</Link>
+                  <Link href={TABS[tab].href(vacancyId)} onClick={tab === "configuracion" ? handleConfigClick : undefined} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}<Pending /></Link>
                 </li>)}
               </ul>
             </nav>
             <div ref={setSlot} className="min-w-0 empty:hidden" />
           </div>}
           <VacancyTabRowContext.Provider value={tabs.length > 0 ? slot : undefined}>
-            <div className="flex min-h-0 flex-1 flex-col gap-5 pt-4 md:gap-6">{children}</div>
+            <div data-pf-view="" className="flex min-h-0 flex-1 flex-col gap-5 pt-4 md:gap-6">{children}</div>
           </VacancyTabRowContext.Provider>
         </DashboardPageContent>
       </div>

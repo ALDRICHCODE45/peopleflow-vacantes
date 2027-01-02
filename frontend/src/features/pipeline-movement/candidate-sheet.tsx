@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpRight, Banknote, BriefcaseBusiness, Building2, CalendarDays, Clock3, FileText, FileType2, Globe2, GraduationCap, Info, Languages, Link2, Mail, MapPin, MessageSquareText, Phone, RotateCcw, Sparkles, TrendingUp, UserRoundX, X } from "lucide-react";
 import { cn } from "cn";
+import { Arriving } from "@/components/motion/travel";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { SheetActions } from "@/components/feedback/sheet-actions";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -130,7 +131,7 @@ function CandidateSession({ vacancyId, vacancyTitle, item, board, onClose, onMov
       {/* The name and what is done with them share a line; an interview that they already have takes the next one. */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-3"><Avatar className="size-12 shrink-0"><AvatarFallback className="bg-secondary text-lg text-muted-foreground">{initials(detail.candidate.full_name)}</AvatarFallback></Avatar>
-          <div className="flex min-w-0 flex-col gap-0.5"><div className="flex min-w-0 flex-wrap items-center gap-2"><SheetTitle ref={titleRef} tabIndex={-1} title={detail.candidate.full_name} className="min-w-0 break-words text-lg font-semibold outline-none">{detail.candidate.full_name}</SheetTitle>{detail.corrected_fields.includes("full_name") && <Badge variant="accent">Corregido</Badge>}</div>
+          <div className="flex min-w-0 flex-col gap-0.5"><div className="flex min-w-0 flex-wrap items-center gap-2"><SheetTitle ref={titleRef} tabIndex={-1} title={detail.candidate.full_name} className="min-w-0 break-words text-lg font-semibold outline-none"><Arriving id={`candidate:${detail.id}`}>{detail.candidate.full_name}</Arriving></SheetTitle>{detail.corrected_fields.includes("full_name") && <Badge variant="accent">Corregido</Badge>}</div>
             {/* Title frozen at application (T13); a null title shows nothing. */}
             {detail.profile.professional_title && <p data-candidate-title className="break-words text-sm text-muted-foreground">{detail.profile.professional_title}</p>}
           </div>

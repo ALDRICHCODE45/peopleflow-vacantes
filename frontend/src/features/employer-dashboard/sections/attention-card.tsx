@@ -2,6 +2,8 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { CircleCheck, ChevronRight } from "lucide-react";
+import { crossfade } from "@/components/motion/crossfade";
+import { Mark } from "@/components/motion/mark";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -57,12 +59,13 @@ export function AttentionCard({ data, drill, today }: { data: AttentionSection; 
   return <article aria-labelledby={headingId} className={cn(CARD, "flex-1")}>
     <CardHead id={headingId} title="Necesita atención" />
     {/* Rule 14: on a narrow screen the tabs wrap onto a second line, each label whole. */}
-    <div role="tablist" aria-label="Tipo de pendiente" className="flex max-w-full flex-wrap self-start rounded-xl border bg-card p-0.5">
+    <div role="tablist" aria-label="Tipo de pendiente" className="relative flex max-w-full flex-wrap self-start rounded-xl border bg-card p-0.5">
+      <Mark className="rounded-lg bg-primary/10" />
       {TABS.map((tab, index) => {
         const active = tab.key === selected;
         const total = data[tab.key].total;
         return <button key={tab.key} ref={node => { buttons.current[tab.key] = node; }} type="button" role="tab" id={`${tabsId}-${tab.key}`} aria-selected={active}
-          aria-controls={`${tabsId}-panel`} tabIndex={active ? 0 : -1} onClick={() => setSelected(tab.key)} onKeyDown={event => onKey(event, index)}
+          aria-controls={`${tabsId}-panel`} tabIndex={active ? 0 : -1} onClick={event => crossfade(() => setSelected(tab.key), event.nativeEvent)} onKeyDown={event => onKey(event, index)}
           className={cn("min-h-10 rounded-lg px-3 font-medium whitespace-nowrap text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
             active && "bg-primary/10 font-semibold text-brand-decorative-strong hover:bg-primary/15 hover:text-brand-decorative-strong")}>
           {tab.label}<span className={cn("ml-1.5 tabular-nums", tab.key === "overdue" && total > 0 ? "font-semibold text-status-danger" : !active && "text-muted-foreground")}>{number.format(total)}</span>

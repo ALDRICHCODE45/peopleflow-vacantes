@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
+import { useSettle } from "@/components/motion/settle";
 import { cn } from "@/lib/utils";
 import { number } from "../model";
 import { days } from "../process/words";
@@ -21,11 +22,13 @@ export function Comparison({ clients, answering }: { clients: readonly ClientFig
   const [{ by, up }, setSort] = useState({ by: "asked", up: false }), [whole, setWhole] = useState(false);
   const columns = COLUMNS.filter(column => answering || !column.answers), { of } = columns.find(({ id }) => id === by) ?? columns[0];
   const sorted = [...clients].sort((one, other) => { const a = of(one), b = of(other); return a === null || b === null ? Number(a === null) - Number(b === null) : up ? a - b : b - a; }), shown = firstOf(sorted, whole, MOST);
+  const rows = useRef<HTMLTableSectionElement>(null);
+  useSettle(rows);
   return <Box title="Uno junto a otro" caption="Toca una columna para ordenar por ella.">
     <div role="region" aria-label="Uno junto a otro" tabIndex={0} className="-mx-3 overflow-x-auto rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"><table className="w-full border-collapse text-[15px] tabular-nums">
       <thead><tr className="align-bottom text-[13px] text-muted-foreground"><th scope="col" className={cn(FIRST, "pb-3 font-medium")}>Cliente o área</th>{columns.map(({ id, label }) => { const on = id === by, Arrow = up ? ArrowUp : ArrowDown; return <th key={id} scope="col" aria-sort={on ? up ? "ascending" : "descending" : "none"} className="max-w-28 px-1 text-right font-medium">
         <button type="button" onClick={() => setSort({ by: id, up: on && !up })} className={cn("inline-flex min-h-11 items-center justify-end gap-1 rounded-lg px-1.5 text-right leading-tight outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", on && "font-semibold text-primary-text hover:text-primary-text")}>{label}{on && <Arrow aria-hidden="true" className="size-3.5 shrink-0" />}</button></th>; })}</tr></thead>
-      <tbody>{shown.map(client => <tr key={clientKey(client)}><th scope="row" className={cn(CELL, FIRST, "font-semibold whitespace-normal wrap-anywhere")}>{nameOf(client)}</th>{columns.map(({ id, of: value, show }) => { const figure = value(client); return <td key={id} className={cn(CELL, id === by && "font-semibold", (figure === null || (figure === 0 && !show)) && "font-normal text-muted-foreground")}>{figure === null ? "—" : show ? show(figure) : number.format(figure)}</td>; })}</tr>)}</tbody>
+      <tbody ref={rows}>{shown.map(client => <tr key={clientKey(client)} data-settle={clientKey(client)}><th scope="row" className={cn(CELL, FIRST, "font-semibold whitespace-normal wrap-anywhere")}>{nameOf(client)}</th>{columns.map(({ id, of: value, show }) => { const figure = value(client); return <td key={id} className={cn(CELL, id === by && "font-semibold", (figure === null || (figure === 0 && !show)) && "font-normal text-muted-foreground")}>{figure === null ? "—" : show ? show(figure) : number.format(figure)}</td>; })}</tr>)}</tbody>
     </table></div>
     {sorted.length > shown.length && <button type="button" className={cn(LINK, "self-start")} onClick={() => setWhole(true)}>Ver los {sorted.length}<ChevronRight aria-hidden="true" className="size-4" /></button>}
   </Box>;

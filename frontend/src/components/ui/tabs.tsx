@@ -4,9 +4,13 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+import { crossfade } from "@/components/motion/crossfade"
+import { Mark } from "@/components/motion/mark"
+
 function Tabs({
   className,
   orientation = "horizontal",
+  onValueChange,
   ...props
 }: TabsPrimitive.Root.Props) {
   return (
@@ -15,6 +19,8 @@ function Tabs({
       // Local fix (user-approved exception, §19): the registry only set data-orientation;
       // Base UI needs `orientation` for vertical aria-orientation and arrow-key navigation.
       orientation={orientation}
+      // One view turns into the next without a cut; with the keyboard it is simply there.
+      onValueChange={onValueChange && ((value, details) => crossfade(() => onValueChange(value, details), details.event, (details.event.target as Element | null)?.closest?.<HTMLElement>("[data-slot=tabs-list]")))}
       data-orientation={orientation}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
@@ -46,15 +52,23 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = "default",
+  mark = true,
+  children,
   ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants> & {
+  /** The mark that travels to the chosen tab. Without it when the tabs draw the chosen one in a way of their own. */
+  mark?: boolean
+}) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn(tabsListVariants({ variant }), "relative", className)}
       {...props}
-    />
+    >
+      {mark && (variant === "line" ? <Mark line /> : <Mark className="rounded-lg bg-background shadow-sm dark:bg-foreground/10 dark:shadow-none" />)}
+      {children}
+    </TabsPrimitive.List>
   )
 }
 

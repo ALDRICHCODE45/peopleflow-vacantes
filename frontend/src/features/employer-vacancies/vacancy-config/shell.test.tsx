@@ -13,6 +13,9 @@ vi.mock("@/features/vacancy-team/actions", () => ({ loadTeamAction: vi.fn() }));
 vi.mock("./section-facts", () => ({ useSectionFactsLoader: () => ({ facts: {}, refresh: () => {} }), SectionFactsProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("./process-origin", () => ({ VacancyOriginContext: { Provider: ({ children }: { children: React.ReactNode }) => children } }));
 import { loadDraftPublicationAction } from "@/features/jobs/drafts/pipeline/publication-actions";
+import { forgetVacancy } from "../vacancy-frame";
+
+beforeEach(forgetVacancy);
 vi.mock("@/features/jobs/drafts/pipeline/publication-actions", () => ({ loadDraftPublicationAction: vi.fn() }));
 vi.mock("@/features/jobs/drafts/reopen/load", () => ({ loadDraftForEditAction: vi.fn() }));
 vi.mock("@/features/jobs/drafts/list/actions", () => ({ listDraftsAction: vi.fn() }));
