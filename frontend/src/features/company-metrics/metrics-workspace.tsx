@@ -1,11 +1,11 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChartNoAxesColumn, SearchX, TriangleAlert } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { StateCard } from "@/components/feedback/state-card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { loadClosuresAction, loadComplianceAction, loadDelaysAction, loadOriginAction, loadPipelineAction, loadRecruitersAction, loadSummaryAction } from "./actions";
+import { loadClosuresAction, loadComplianceAction, loadDelaysAction, loadDeliveryPeopleAction, loadOriginAction, loadPipelineAction, loadRecruitersAction, loadSummaryAction } from "./actions";
 import { failureMessage, fieldErrors, filterIssueMessages } from "./failure";
 import type { RecruiterOption, RequesterOption } from "./metrics-filters";
 import { MetricsBoardHeader } from "./metrics-header";
@@ -89,6 +89,10 @@ export function MetricsWorkspace({ details }: { details?: (filters: MetricsFilte
   const pipeline = useSection(input => together(loadPipelineAction, input), filters, key, { lazy: true });
   const delays = useSection(input => together(loadDelaysAction, input), filters, key, { lazy: true });
   const recruiters = useSection(input => together(loadRecruitersAction, input), filters, key, { lazy: true });
+  const deliveryPeopleFilters = useMemo(() => ({ ...filters, ...effectivePeriod(filters, today) }), [filters, today]);
+  const deliveryPeople = useSection(input => together(loadDeliveryPeopleAction, input), deliveryPeopleFilters, key, { lazy: true });
+  const activateDelivery = deliveryPeople.activate;
+  useEffect(() => { if (recruiters.status !== "idle") activateDelivery(); }, [recruiters.status, activateDelivery]);
   const origin = useSection(input => together(loadOriginAction, input), filters, key, { lazy: true });
   const options = useRememberedOptions(summary.data, recruiters.data);
   const period = effectivePeriod(filters, today);
@@ -117,7 +121,7 @@ export function MetricsWorkspace({ details }: { details?: (filters: MetricsFilte
         <ComplianceSection state={compliance} {...sectionProps} />
         <PipelineSection state={pipeline} {...sectionProps} />
         <DelaysSection state={delays} {...sectionProps} />
-        <RecruitersSection state={recruiters} {...sectionProps} />
+        <RecruitersSection state={recruiters} {...sectionProps} deliveryPeople={deliveryPeople} />
         <OriginSection state={origin} {...sectionProps} />
         {details?.(filters)}
       </>}

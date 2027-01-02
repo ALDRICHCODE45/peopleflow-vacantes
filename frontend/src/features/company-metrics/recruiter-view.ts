@@ -10,11 +10,11 @@ import { parseFilters, serializeFilters, type MetricsFilters } from "./url-state
 export const TABLE_PATH = "/empresa/metricas/reclutadores";
 
 /** The eight columns after «Reclutador», in table order; the groups are the sections of the recruiter page. */
-export const COLUMN_IDS = ["assigned", "reassignments", "business_days", "on_time", "median", "delivered", "placements", "conversion"] as const satisfies readonly Exclude<SortKey, "name">[];
+export const COLUMN_IDS = ["assigned", "reassignments", "business_days", "on_time", "delivery_days", "median", "delivered", "placements", "conversion"] as const satisfies readonly Exclude<SortKey, "name">[];
 export type ColumnId = (typeof COLUMN_IDS)[number];
 export const COLUMN_GROUPS = [
   { id: "load", label: "Carga de trabajo", columns: ["assigned", "reassignments", "business_days"] },
-  { id: "delivery", label: "Entrega de candidatos", columns: ["on_time", "median", "delivered"] },
+  { id: "delivery", label: "Entrega de candidatos", columns: ["on_time", "delivery_days", "median", "delivered"] },
   { id: "hiring", label: "Contratación", columns: ["placements", "conversion"] },
 ] as const satisfies readonly { id: string; label: string; columns: readonly ColumnId[] }[];
 

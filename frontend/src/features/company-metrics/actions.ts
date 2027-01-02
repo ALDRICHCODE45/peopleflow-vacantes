@@ -170,11 +170,22 @@ export async function loadProcessAction(filters: ProcessFilters): Promise<Metric
   });
 }
 
+export type DeliveryPerson = { user_id: string; deliveries: number; median_business_days: number };
+
 /** delivery-time-v1 §2: how long the team takes to deliver; twelve months when nobody chose dates. */
 export async function loadDeliveryTimeAction(filters: DeliveryFilters): Promise<MetricsResult<DeliveryTime>> {
   return withToken(async token => {
     const result = await getDeliveryTime(token, deliveryQuery(parseDelivery(plain(filters)), mexicoToday()));
     return result.ok ? result : toMetricsFailure(result);
+  });
+}
+
+/** S6: only the per-person delivery figures, for the recruiters section; explicit from/to avoids the 12-month default. */
+export async function loadDeliveryPeopleAction(filters: MetricsFilters): Promise<MetricsResult<DeliveryPerson[]>> {
+  return withToken(async token => {
+    const result = await getDeliveryTime(token, apiQuery(filters, mexicoToday()));
+    if (!result.ok) return toMetricsFailure(result);
+    return { ok: true, data: result.data.people.map(p => ({ user_id: p.person.user_id, deliveries: p.deliveries, median_business_days: p.median_business_days })) };
   });
 }
 

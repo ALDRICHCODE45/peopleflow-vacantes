@@ -1,7 +1,7 @@
 import { onTimeRate, placementTotal, type RecruiterCard } from "./model";
 
 /** Sorting arranges rows on demand; it never assigns positions (D11: no score, no rank). */
-export const SORT_KEYS = ["name", "assigned", "on_time", "median", "delivered", "placements", "conversion", "reassignments", "business_days"] as const;
+export const SORT_KEYS = ["name", "assigned", "on_time", "delivery_days", "median", "delivered", "placements", "conversion", "reassignments", "business_days"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type RecruiterSort = { key: SortKey; direction: "ascending" | "descending" };
 export const DEFAULT_SORT: RecruiterSort = { key: "name", direction: "ascending" };
@@ -10,6 +10,7 @@ const VALUE: Record<Exclude<SortKey, "name">, (card: RecruiterCard) => number | 
   assigned: card => card.vacancies.assigned,
   // S3: the percentage of «Entregas a tiempo» (the figure the column shows first); the count only breaks a tie.
   on_time: card => onTimeRate(card).value,
+  delivery_days: () => null,
   median: card => card.delivery.median_business_days_to_target,
   delivered: card => card.delivery.delivered_in_tramo,
   placements: card => placementTotal(card.placements),
@@ -19,7 +20,7 @@ const VALUE: Record<Exclude<SortKey, "name">, (card: RecruiterCard) => number | 
 };
 const TIEBREAK: Partial<Record<Exclude<SortKey, "name">, (card: RecruiterCard) => number>> = { on_time: card => card.delivery.on_time };
 const SORT_NAME: Record<SortKey, string> = {
-  name: "nombre", assigned: "asignadas", on_time: "entregas a tiempo", median: "mediana a la meta", delivered: "entregados en su tramo",
+  name: "nombre", assigned: "asignadas", on_time: "entregas a tiempo", delivery_days: "días en entregar", median: "mediana a la meta", delivered: "entregados en su tramo",
   placements: "placements", conversion: "conversión", reassignments: "reasignaciones recibidas", business_days: "días en tramos",
 };
 
