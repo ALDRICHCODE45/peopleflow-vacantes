@@ -33,9 +33,16 @@ it("a trip that never lands holds the others only for a moment", async () => {
   await vi.advanceTimersByTimeAsync(1); await expect(answer).resolves.toBe("in time");
 });
 it("without connection everybody is told, and the next ones leave again", async () => {
-  session.mockImplementationOnce(() => { throw new TypeError("Failed to fetch"); }); const ask = async () => 1, other = async () => 2;
-  const lost = await Promise.allSettled([together(ask), together(other)]); expect(lost.map(one => one.status)).toEqual(["rejected", "rejected"]);
+  session.mockImplementationOnce(() => { throw new TypeError("Failed to fetch"); }); const ask = vi.fn(async () => 1), other = vi.fn(async () => 2);
+  const lost = await Promise.allSettled([together(ask), together(other)]); expect(lost.map(one => one.status)).toEqual(["rejected", "rejected"]); expect(ask).not.toHaveBeenCalled(); expect(other).not.toHaveBeenCalled();
   await expect(Promise.all([together(ask), together(other)])).resolves.toEqual([1, 2]);
+});
+it("a trip the server refuses, because one of its readings is of the page before, does not leave the others without an answer", async () => {
+  session.mockImplementationOnce(() => { throw new Error("An error occurred in the Server Components render."); });
+  const before = vi.fn(async (): Promise<string> => { throw new Error("of another page"); }), role = vi.fn(async (id: string) => `role ${id}`), count = vi.fn(async () => 3);
+  const [lost, one, other] = await Promise.allSettled([together(before), together(role, "a"), together(count)]);
+  expect(lost.status).toBe("rejected"); expect(one).toEqual({ status: "fulfilled", value: "role a" }); expect(other).toEqual({ status: "fulfilled", value: 3 });
+  for (const asked of [before, role, count]) expect(asked).toHaveBeenCalledOnce();
 });
 it("no trip carries more than its limit, and the server refuses one that does", async () => {
   const ask = vi.fn(async (id: number) => id), many = Array.from({ length: MOST_READS + 5 }, (_, id) => id);
