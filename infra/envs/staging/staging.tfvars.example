@@ -11,7 +11,7 @@ github_repository = "OWNER/peopleflow-vacantes"
 parent_zone_name = "peopleflow.tech"
 domain_name      = "staging.peopleflow.tech"
 
-# D1: public_subnets (Option B, ~USD 79/mo) or nat_gateway (Option A, ~USD 109/mo).
+# D1 (L20): public_subnets here (~USD 79/mo). Never copy this line to production, which must be nat_gateway (~USD 30/mo more).
 egress_mode = "public_subnets"
 
 # 0 until the first image, the secret values and the first migration exist;

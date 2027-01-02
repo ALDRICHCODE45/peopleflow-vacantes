@@ -14,7 +14,7 @@ credentials (`AWS_PROFILE`), from the repository root unless a `cd` says otherwi
 
 Key variables: `root_domain_name` (bootstrap, `peopleflow.tech`), `parent_zone_name` + `domain_name`
 (staging, `peopleflow.tech` + `staging.peopleflow.tech` → `app.staging.peopleflow.tech`,
-`api.staging.peopleflow.tech`), `egress_mode` (D1, decided: `nat_gateway` for staging, like production; `public_subnets` remains available).
+`api.staging.peopleflow.tech`), `egress_mode` (D1, L20: `public_subnets` for staging, to save; **production must be `nat_gateway`**. Moving from one to the other: `docs/aws/runbooks.md`, «Quitar el NAT de staging»).
 Names follow `peopleflow-<env>-*`; the bootstrap deploy role is scoped to that convention.
 
 Prerequisites: Terraform >= 1.10, AWS CLI v2, `jq`, `openssl`, Docker with buildx.
@@ -238,7 +238,8 @@ Create the GitHub environment `staging` (repo *Settings → Environments*) and p
 Then add the variables from
 `terraform output -json github_environment_variables` plus `AWS_DEPLOY_ROLE_ARN`
 (`terraform -chdir=../../bootstrap output -raw deploy_staging_role_arn`). From then on
-`deploy-staging.yml` builds, registers revisions, migrates and deploys. When you change task settings
+`deploy-staging.yml` builds, registers revisions, migrates and deploys. After changing `egress_mode`, set `ECS_SUBNETS` and
+`ECS_ASSIGN_PUBLIC_IP` again: the migration task uses them. When you change task settings
 in Terraform, first set `api_image_tag` to the SHA currently deployed (Terraform registers its own
 revision with that image; the service ignores task-definition drift).
 

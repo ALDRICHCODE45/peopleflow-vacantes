@@ -293,7 +293,7 @@ después del apply es requisito; si no, los cambios reales se esconden entre los
 | Región de la AWS CLI | Al cargar los secretos, `aws secretsmanager put-secret-value` falló con `NoRegion`: la CLI no tenía región por defecto (Terraform sí, por variable; STS no la exige). Se resolvió con `aws configure set region us-east-1`. Los comandos de `infra/README.md` asumen esa configuración | Sesión del 2026-11-29 (paso 19) |
 | DNS: registros CAA de Cloudflare | No copiarlos a Route 53: omiten `amazon.com` y bloquearían el certificado de ACM | `infra/README.md` §2b (`e72c31b2`) |
 | Cambio de NS | No aplicar staging hasta que `dig NS peopleflow.tech +short` muestre solo los NS de Route 53; si no, la validación de ACM se queda esperando | `infra/README.md` §2d |
-| Egress vs presupuesto | Elegir NAT Gateway (más parecido a producción) subió el fijo a ~USD 109; se agregó un presupuesto de USD 130 con alertas | L9, `a462d029` |
+| Egress vs presupuesto | Elegir NAT Gateway (más parecido a producción) subió el fijo a ~USD 109; se agregó un presupuesto de USD 130 con alertas. En enero de 2027 se decidió quitarlo de staging y dejarlo obligatorio en producción | L9, `a462d029`; L20 |
 | Pruebas de integración | Solo contra BD desechable; nunca leer `backend/.env` en CI | T3 `2b283643`, T3b `ab314405` |
 | Disco efímero | Fargate pierde su disco en cada deploy: los CVs pasaron a S3 | T7 `f19a018f` |
 | Secretos | Terraform crea los contenedores de Secrets Manager, el operador carga los valores; así no llegan al state | `envs/staging/secretsmanager.tf` |

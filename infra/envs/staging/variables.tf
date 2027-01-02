@@ -65,7 +65,7 @@ variable "availability_zones" {
 }
 
 variable "egress_mode" {
-  description = "Decision D1 (decided L9: staging uses nat_gateway, Option A): public_subnets (Option B, default) or nat_gateway."
+  description = "Decision D1 (L20): public_subnets in staging, to save. Production must be nat_gateway, and its variable must have no default."
   type        = string
   default     = "public_subnets"
 
