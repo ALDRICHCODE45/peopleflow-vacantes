@@ -11,6 +11,7 @@ import (
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/approvals/application"
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -161,7 +162,11 @@ func act(ctx context.Context, v app.Vacancy, vacancy, participation uuid.UUID, s
 	if target == "" {
 		return outcome, "", false, nil
 	}
-	if err := v.Move(ctx, person, target); err != nil {
+	// The system skips nothing: their yes is proposed to the recruiter (process-locks-v1 K5).
+	var pending *stageneeds.Pending
+	if err := v.Move(ctx, person, target); errors.As(err, &pending) {
+		return app.Proposed, "", false, nil
+	} else if err != nil {
 		return "", "", false, fmt.Errorf("move answered candidate: %w", err)
 	}
 	return outcome, target, false, nil

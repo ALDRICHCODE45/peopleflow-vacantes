@@ -13,6 +13,7 @@ import (
 	"time"
 
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -34,6 +35,8 @@ var (
 	ErrNotPublished         = errors.New("vacancy not published")
 	ErrTooLarge             = errors.New("board too large")
 	ErrStorageUnavailable   = errors.New("CV storage unavailable")
+	// ErrStageNeedsForbidden is skipping what a column needs without answering for the vacancy (process-locks-v1 K4).
+	ErrStageNeedsForbidden = errors.New("cannot skip what the column needs")
 )
 
 type Stage struct {
@@ -83,6 +86,10 @@ type VacancyContext interface {
 	Load(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, uuid.UUID) (Pipeline, error)
 	// LoadSystem takes the same vacancy lock for a write of the system, which belongs to no team.
 	LoadSystem(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (Pipeline, error)
+	// MayEditProcess is the owner, the responsible or, in a shared team, any of its recruiters.
+	MayEditProcess(ctx context.Context, tx pgx.Tx, company, actor, vacancy uuid.UUID) (bool, error)
+	// ChecklistsDone is who meets everything required, of those in a column that reviews the checklist. The others are not in it.
+	ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, items []*Item) (map[uuid.UUID]bool, error)
 }
 type Person struct {
 	ID       uuid.UUID `json:"id"`
@@ -157,6 +164,8 @@ type Item struct {
 	Approval *ItemApproval `json:"approval,omitempty"`
 	// column-questions-v1 §3.2. Absent when their column has no interview or they already have it; the answer to a write has none.
 	InterviewDue *InterviewDue `json:"interview_due,omitempty"`
+	// process-locks-v1 K7. Absent when nothing is needed to leave their column.
+	Needs []stageneeds.Need `json:"needs,omitempty"`
 }
 
 // Since orders a column: a change of step leaves everybody where they were.
@@ -253,6 +262,8 @@ type Board struct {
 type Move struct {
 	ToStageID           string
 	PlacementExitReason string
+	// SkipReason is why they move without what their column needs. Ignored when they lack nothing.
+	SkipReason string
 	// PutsBack is an undo: they return to the column they were taken from, however far it is. No request can say it.
 	PutsBack bool
 	// Configured: their column stopped being in the process, and somebody chose this one for them (vacancy-process-v1 P5).
@@ -291,6 +302,13 @@ type Entry struct {
 	CandidateMessage *string     `json:"-"`
 	ClientAnswer     *string     `json:"-"`
 	TeamAnswer       *TeamAnswer `json:"-"`
+	Skipped          *Skipped    `json:"-"`
+}
+
+// Skipped is what they lacked when somebody moved them anyway, and why (process-locks-v1 §3).
+type Skipped struct {
+	Needs  []string `json:"needs"`
+	Reason string   `json:"reason"`
 }
 type Automation struct {
 	RunID   string `json:"run_id"`
@@ -367,7 +385,7 @@ func DecodeMove(body []byte, decode JSONDecoder) (Move, error) {
 		return Move{}, ErrInvalidRequest
 	}
 	for k := range root {
-		if k != "to_stage_id" && k != "placement_exit_reason" {
+		if k != "to_stage_id" && k != "placement_exit_reason" && k != "skip_reason" {
 			return Move{}, ErrInvalidRequest
 		}
 	}
@@ -383,6 +401,13 @@ func DecodeMove(body []byte, decode JSONDecoder) (Move, error) {
 	m.PlacementExitReason, err = decodePlacementExitReason(root)
 	if err != nil {
 		return Move{}, err
+	}
+	if raw, present := root["skip_reason"]; present {
+		text, _ := raw.(string)
+		var ok bool
+		if m.SkipReason, ok = stageneeds.Reason(text); !ok {
+			return Move{}, ErrInvalidRequest
+		}
 	}
 	return m, nil
 }

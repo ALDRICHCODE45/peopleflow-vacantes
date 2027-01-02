@@ -98,11 +98,15 @@ func (v *automationsVacancy) Lock(ctx context.Context, participation uuid.UUID) 
 }
 
 func (v *automationsVacancy) Move(ctx context.Context, person *automations.Person, stage string) error {
+	return v.Pass(ctx, person, stage, "")
+}
+
+func (v *automationsVacancy) Pass(ctx context.Context, person *automations.Person, stage, reason string) error {
 	item := v.items[person.ID]
 	if item == nil {
 		return errors.New("candidate was not locked")
 	}
-	if err := v.mutation.Move(ctx, item, stage); err != nil {
+	if err := v.mutation.Pass(ctx, item, stage, reason); err != nil {
 		return err
 	}
 	person.StageID = item.StageID
@@ -114,7 +118,8 @@ func (v *automationsVacancy) ChecklistDone(ctx context.Context, person *automati
 	if item == nil {
 		return false, errors.New("candidate was not locked")
 	}
-	return draftstore.ChecklistDone(ctx, v.mutation.Tx(), v.mutation.Process(), item.ID, item.StageID, reviewed(item))
+	done, err := draftstore.ChecklistsDone(ctx, v.mutation.Tx(), v.mutation.Process(), draftstore.Reviewed{ID: item.ID, Stage: item.StageID, Person: reviewed(item)})
+	return done[item.ID], err
 }
 
 // reviewed is what the checklist looks at of somebody, as the board shows it.
@@ -145,7 +150,7 @@ func automationsBoardError(err error) error {
 		{boardapp.ErrNotFound, automations.ErrNotFound}, {boardapp.ErrTeamAccessEnded, automations.ErrTeamAccessEnded},
 		{boardapp.ErrUnauthenticated, automations.ErrUnauthenticated}, {boardapp.ErrForbidden, automations.ErrForbidden},
 		{boardapp.ErrCompanyInactive, automations.ErrCompanyInactive}, {boardapp.ErrCompanyNotActive, automations.ErrCompanyNotActive},
-		{boardapp.ErrNotPublished, automations.ErrNotPublished},
+		{boardapp.ErrNotPublished, automations.ErrNotPublished}, {boardapp.ErrStageNeedsForbidden, automations.ErrNeedsForbidden},
 	} {
 		if errors.Is(err, pair[0]) {
 			return pair[1]

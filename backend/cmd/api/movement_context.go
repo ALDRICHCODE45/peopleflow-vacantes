@@ -70,3 +70,15 @@ func movementPipeline(c pipelineconfig.Configuration, required *int64, err error
 	}
 	return out, nil
 }
+
+func (m movementContext) MayEditProcess(ctx context.Context, tx pgx.Tx, company, actor, vacancy uuid.UUID) (bool, error) {
+	return m.store.MayEditProcess(ctx, tx, company, actor, vacancy)
+}
+
+func (m movementContext) ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, items []*app.Item) (map[uuid.UUID]bool, error) {
+	people := make([]draftstore.Reviewed, len(items))
+	for i, item := range items {
+		people[i] = draftstore.Reviewed{ID: item.ID, Stage: item.StageID, Person: reviewed(item)}
+	}
+	return draftstore.ChecklistsDone(ctx, tx, vacancy, people...)
+}

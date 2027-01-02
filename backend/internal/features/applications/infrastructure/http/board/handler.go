@@ -11,6 +11,7 @@ import (
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/board"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/identity/domain/security"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
@@ -31,7 +32,11 @@ func (h *Handler) WithManualCVPorts(inspector app.ManualCVInspector, storage app
 func writeError(w http.ResponseWriter, err error) {
 	code := httpjson.CodeInternalError
 	var finished *app.ProcessFinished
+	var pending *stageneeds.Pending
 	switch {
+	case errors.As(err, &pending):
+		httpjson.WriteStageNeedsPending(w, pending)
+		return
 	case errors.As(err, &finished):
 		httpjson.WriteLifecycleError(w, httpjson.Resolve(httpjson.CodeProcessFinished), finished)
 		return
@@ -69,6 +74,8 @@ func writeError(w http.ResponseWriter, err error) {
 		code = httpjson.CodeNotDiscarded
 	case errors.Is(err, app.ErrStepOfAnotherColumn):
 		code = httpjson.CodeStepOfAnotherColumn
+	case errors.Is(err, app.ErrStageNeedsForbidden):
+		code = httpjson.CodeStageNeedsForbidden
 	case errors.Is(err, app.ErrNotPublished):
 		code = httpjson.CodeVacancyNotPublished
 	case errors.Is(err, app.ErrTooLarge):

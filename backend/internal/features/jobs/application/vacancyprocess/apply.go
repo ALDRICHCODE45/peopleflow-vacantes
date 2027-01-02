@@ -178,7 +178,7 @@ func buildSettings(def processtemplate.Definition, keyToID map[string]string, ac
 		id := keyToID[col.Key]
 		cs := processtemplate.ColumnSettings{
 			Purpose: col.Purpose, MaxDays: col.MaxDays,
-			Advance: col.Advance, Notice: col.Notice, Interview: col.Interview, Space: col.Space,
+			Advance: col.Advance, Notice: col.Notice, Interview: col.Interview, Needs: col.Needs, Space: col.Space,
 		}
 		if col.Approval != nil {
 			cs.Approval = &processtemplate.Approval{Mode: col.Approval.Mode, Days: col.Approval.Days}
@@ -200,11 +200,15 @@ func buildSettings(def processtemplate.Definition, keyToID map[string]string, ac
 				cs.Purpose = nil
 			}
 		}
-		if cs != (processtemplate.ColumnSettings{}) {
+		if !columnSettingsEmpty(cs) {
 			out.Columns[id] = cs
 		}
 	}
 	return out
+}
+
+func columnSettingsEmpty(cs processtemplate.ColumnSettings) bool {
+	return cs.Purpose == nil && cs.MaxDays == nil && cs.Advance == nil && cs.Notice == nil && cs.Approval == nil && cs.OnNo == nil && cs.Interview == nil && len(cs.Needs) == 0 && cs.Space == 0
 }
 
 func carryHidden(cs *processtemplate.ColumnSettings, hidden processtemplate.ColumnSettings, holds func(processtemplate.OnNo) bool) {

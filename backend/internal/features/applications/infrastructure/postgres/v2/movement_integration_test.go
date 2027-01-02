@@ -36,6 +36,14 @@ func (m movementContext) Screening(fields []byte) (app.Screening, error) {
 	return (testVacancyRules{}).Screening(fields)
 }
 
+func (m movementContext) MayEditProcess(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID) (bool, error) {
+	return m.s.MayEditProcess(ctx, tx, company, actor, id)
+}
+
+func (m movementContext) ChecklistsDone(ctx context.Context, tx pgx.Tx, id uuid.UUID, items []*board.Item) (map[uuid.UUID]bool, error) {
+	return nil, errors.New("not used by these tests")
+}
+
 func (m movementContext) LoadSystem(ctx context.Context, tx pgx.Tx, company, id uuid.UUID) (board.Pipeline, error) {
 	return board.Pipeline{}, errors.New("not used by these tests")
 }

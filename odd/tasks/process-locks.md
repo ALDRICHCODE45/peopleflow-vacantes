@@ -23,6 +23,8 @@ Branches from `main`, one pull request per task; the API may go before, a new sc
 | K5 | The system never skips a lock. A rule «Pasa solo», the client's yes or the team's yes that finds one pending becomes what «Te lo propone» does today: it waits for the recruiter in the inbox. |
 | K6 | Met is looked at with the same questions as the rules (`automations` `met`): the checklist of that column, the last interview of that column held, the test finished. One place for both. |
 | K7 | The board says for each person `needs: [{ kind, met }]` of their column, read for all at once and never one by one. Absent when the column has none. |
+| K8 | What the column no longer has is no longer needed (its interview, its test, its checklist or anything required in it). Otherwise nobody could ever leave. |
+| K9 | Sending to the client skips nothing: it says once who lacks something (`needs_pending`). |
 
 ## Tasks
 
@@ -38,3 +40,4 @@ Branches from `main`, one pull request per task; the API may go before, a new sc
 - **L1** (user, 2027-01-02) «Me encanta, adelante con los pasos recomendados.» After being told that processes 5 comes next.
 - **L2** (user, 2026-12-28, in `configurable-processes.md` L7, L8) To «Antes de empezar» and closing with a reason: «Si, claro, me cierra completamente.» To the drawings: «1. me gusta.» To the order: «3. Estoy de acuerdo.»
 - **L3** (2027-01-02, what exists) Every change of column goes through `Store.move` (`applications/infrastructure/postgres/board/store.go`). The days of a column are only shown. Nobody keeps notes of a person, an agreed salary, a start date nor a date to come back from a pause, and no candidate is asked for a file: that is why they go in T6.
+- **L4** (2027-01-02, T1) The first version of a worker was rewritten after reading it: a vacancy without settings could not move anybody, saving the process lost the locks, the board asked person by person, and the history never told why. Now twelve integration tests go through the API.

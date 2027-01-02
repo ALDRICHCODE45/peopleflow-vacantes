@@ -69,6 +69,12 @@ func (s *Store) ReadProcess(ctx context.Context, company, actor, id uuid.UUID) (
 	return out, err
 }
 
+// MayEditProcess is who answers for how the vacancy is worked: the owner, its responsible or, in a shared team, any recruiter.
+func (s *Store) MayEditProcess(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID) (bool, error) {
+	can, _, err := processPermission(ctx, tx, company, actor, id)
+	return can, err
+}
+
 // processPermission determines can_edit and read_only_reason (P3, P13).
 func processPermission(ctx context.Context, tx pgx.Tx, company, actor, id uuid.UUID) (bool, *string, error) {
 	var mode string

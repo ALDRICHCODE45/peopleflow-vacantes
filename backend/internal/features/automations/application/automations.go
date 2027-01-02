@@ -49,6 +49,8 @@ var (
 	ErrNotPublished     = errors.New("vacancy has no process")
 	ErrAlreadySolved    = errors.New("automation already solved")
 	ErrCannotUndo       = errors.New("automation cannot be undone")
+	// ErrNeedsForbidden is skipping what a column needs without answering for the vacancy.
+	ErrNeedsForbidden = errors.New("cannot skip what the column needs")
 )
 
 // ProcessFinished carries how the vacancy ended, as the board says it.
@@ -74,6 +76,8 @@ type Vacancy interface {
 	Stages() []Stage
 	Lock(ctx context.Context, participation uuid.UUID) (*Person, error)
 	Move(ctx context.Context, person *Person, stage string) error
+	// Pass moves somebody who may lack what their column needs, saying why (process-locks-v1 K4).
+	Pass(ctx context.Context, person *Person, stage, reason string) error
 	// ChecklistDone is whether somebody locked meets everything required, in a column that reviews the checklist.
 	ChecklistDone(ctx context.Context, person *Person) (bool, error)
 }

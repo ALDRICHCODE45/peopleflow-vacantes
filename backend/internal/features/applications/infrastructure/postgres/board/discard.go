@@ -194,6 +194,9 @@ func (s *Store) discardOrRecover(ctx context.Context, company, actor, id, pid uu
 	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Moved{}, err
 	}
+	if err = s.setNeeds(ctx, tx, id, &item); err != nil {
+		return app.Moved{}, err
+	}
 	moved := app.Moved{Item: item, Coverage: next, Delivery: delivery}
 	if departure {
 		// Read after the credit change, in the same transaction, so "Iniciar reemplazo" needs no second request.

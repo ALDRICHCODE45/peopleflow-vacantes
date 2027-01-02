@@ -209,20 +209,39 @@ func (s *Store) auditChecklistMark(ctx context.Context, tx pgx.Tx, companyID, ac
 	return nil
 }
 
-// ChecklistDone is whether somebody meets everything required, while the column where they are reviews the checklist.
-func ChecklistDone(ctx context.Context, tx pgx.Tx, vacancy, participation uuid.UUID, stage string, person checklist.Person) (bool, error) {
+// Reviewed is somebody of a vacancy, and the column where they are.
+type Reviewed struct {
+	ID     uuid.UUID
+	Stage  string
+	Person checklist.Person
+}
+
+// ChecklistsDone is who meets everything required, of those whose column reviews the checklist. The others are not in it, and
+// neither is anybody when nothing is required: there is nothing to finish.
+func ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, people ...Reviewed) (map[uuid.UUID]bool, error) {
 	c, _, err := readChecklist(ctx, tx, vacancy)
-	if err != nil || !slices.Contains(c.ReminderStageIDs, stage) {
-		return false, err
+	if err != nil || !c.AsksSomething() {
+		return nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT criterion_id::text,verdict FROM participation_checklist_marks WHERE participation_id=$1`, participation)
+	people = slices.DeleteFunc(slices.Clone(people), func(one Reviewed) bool { return !slices.Contains(c.ReminderStageIDs, one.Stage) })
+	marks, ids := map[uuid.UUID]map[string]string{}, make([]uuid.UUID, len(people))
+	for i, one := range people {
+		ids[i], marks[one.ID] = one.ID, map[string]string{}
+	}
+	rows, err := tx.Query(ctx, `SELECT participation_id,criterion_id::text,verdict FROM participation_checklist_marks WHERE participation_id=ANY($1)`, ids)
 	if err != nil {
-		return false, fmt.Errorf("read marks: %w", err)
+		return nil, fmt.Errorf("read marks: %w", err)
 	}
-	marks := map[string]string{}
+	var id uuid.UUID
 	var criterion, verdict string
-	if _, err := pgx.ForEachRow(rows, []any{&criterion, &verdict}, func() error { marks[criterion] = verdict; return nil }); err != nil {
-		return false, fmt.Errorf("read marks: %w", err)
+	if _, err := pgx.ForEachRow(rows, []any{&id, &criterion, &verdict}, func() error { marks[id][criterion] = verdict; return nil }); err != nil {
+		return nil, fmt.Errorf("read marks: %w", err)
 	}
-	return c.Done(person, marks)
+	out := make(map[uuid.UUID]bool, len(people))
+	for _, one := range people {
+		if out[one.ID], err = c.Done(one.Person, marks[one.ID]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

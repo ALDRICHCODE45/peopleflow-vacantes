@@ -800,6 +800,8 @@ type ParticipationStageHistory struct {
 	FromSubstateName pgtype.Text        `json:"from_substate_name"`
 	ToSubstateID     pgtype.UUID        `json:"to_substate_id"`
 	ToSubstateName   pgtype.Text        `json:"to_substate_name"`
+	SkippedNeeds     []string           `json:"skipped_needs"`
+	SkipReason       pgtype.Text        `json:"skip_reason"`
 }
 
 type PlacementCredit struct {

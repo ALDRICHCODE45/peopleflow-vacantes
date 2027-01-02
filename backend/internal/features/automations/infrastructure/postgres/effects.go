@@ -10,7 +10,7 @@ import (
 	"time"
 
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/automations/application"
-	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/columninterview"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -164,7 +164,11 @@ func (e *Effects) act(ctx context.Context, v app.Vacancy, vacancy, participation
 	if rule.Mode == app.ModePropose {
 		return app.Proposed, "", nil
 	}
-	if err := v.Move(ctx, person, target); err != nil {
+	// The system skips nothing: somebody who lacks something is proposed (process-locks-v1 K5).
+	var pending *stageneeds.Pending
+	if err := v.Move(ctx, person, target); errors.As(err, &pending) {
+		return app.Proposed, "", nil
+	} else if err != nil {
 		return "", "", fmt.Errorf("advance candidate: %w", err)
 	}
 	return app.Moved, "", nil
@@ -172,27 +176,14 @@ func (e *Effects) act(ctx context.Context, v app.Vacancy, vacancy, participation
 
 // met is whether what the rule waits for is still so.
 func (e *Effects) met(ctx context.Context, v app.Vacancy, vacancy uuid.UUID, person *app.Person, trigger string) (bool, error) {
-	tx, participation := v.Tx(), person.ID
-	var met bool
-	var err error
 	switch trigger {
 	case app.AnswersWanted:
-		return e.answered(ctx, tx, vacancy, participation)
+		return e.answered(ctx, v.Tx(), vacancy, person.ID)
 	case app.ChecklistDone:
 		return v.ChecklistDone(ctx, person)
-	case app.TestFinished:
-		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM psychometric_invitations WHERE participation_id=$1 AND finished_at IS NOT NULL)`, participation).Scan(&met)
-	case app.InterviewDone:
-		// The answer may have changed: the last interview is the one that says it. One of a column before does not take them out of this one.
-		err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT i.outcome='took_place' AND `+columninterview.OfThisColumn+` FROM interviews i JOIN process_participations p ON p.id=i.participation_id
- WHERE i.participation_id=$1 AND i.status='scheduled' ORDER BY i.starts_at DESC,i.id DESC LIMIT 1),FALSE)`, participation).Scan(&met)
-	default:
-		return false, fmt.Errorf("nobody knows how to look at %q", trigger)
 	}
-	if err != nil {
-		return false, fmt.Errorf("look at %s: %w", trigger, err)
-	}
-	return met, nil
+	met, err := stageneeds.Met(ctx, v.Tx(), trigger, person.ID)
+	return met[person.ID], err
 }
 
 func (e *Effects) answered(ctx context.Context, tx pgx.Tx, vacancy, participation uuid.UUID) (bool, error) {
