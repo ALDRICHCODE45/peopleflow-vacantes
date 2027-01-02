@@ -18,7 +18,8 @@ vi.mock("next/font/google", () => ({ Fraunces: () => ({ variable: "editorial" })
  * (`data-shape="auto"`, an aspect-ratio style) — hero/photo (full page) only. Again (T8b, L16): the header brand group may
  * shrink on phones and the name wraps to two lines (classes and `title`) — hero/photo (full page) only. Again (2026-12-15,
  * static-marketing-site T8): «Impulsado por PeopleFlow» links the marketing site instead of the app root — hero/photo
- * (full page) only. */
+ * (full page) only. Again (2027-01-02, motion): every button sinks a little when it is pressed (classes of `Button`) — all of them,
+ * because each pins the hero or the closing with its buttons; with the button of before, the pin of before passes. */
 const image = { media_id: mediaId };
 const content: Record<BlockType, unknown> = {
   hero: { title: "Nuestro siguiente capítulo", subtitle: "Creamos juntos", cover: image },
