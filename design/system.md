@@ -976,6 +976,11 @@ wide as the people who arrived at each column, `--primary` at 30%; orange (`--ho
 longer than the limit the company set. Violet tiles are the columns of the client. Inside an open column the boxes are `--background` with a 20 px
 radius, an exception to rule 4: it is one job told in parts. Below 760 px of its own width the river falls and a column opens in its place.
 
+**The report of the delivery time** (`/empresa/metricas/entregas`, binding since 2027-01-01, `design/delivery-time`, `features/company-metrics/delivery/`).
+Every delivery is a dot, in the chart and in the rows that compare; the thick mark of a row is its usual, the dashed line the usual of all that is
+shown. People are compared two at most, `--primary` and `--two` (only inside `delivery.module.css`). Orange: later than promised, or slower than the
+usual by a day or more. Fewer than four deliveries are shown, never compared. Cards go in two columns of their own, so none is stretched by its neighbour.
+
 ## Espacio del candidato (binding since 2026-11-18)
 
 Applies to `/candidato/*`. Reference implementations: `/candidato/dashboard`

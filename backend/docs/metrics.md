@@ -48,9 +48,8 @@ caller's company is ever read.
 | `GET …/metrics/origin` | applications by channel (v2 §4.6) |
 | `GET …/metrics/pipeline` | current candidates per stage kind and by the columns of the company, stalled, top vacancies (v2 §4.4, process-report-v1 §5) |
 | `GET …/metrics/process` | the company's own process, column by column, with what came of everything configured in it (`docs/contracts/process-report-v1.md` §2, §4) |
+| `GET …/metrics/delivery-time` | how long a vacancy takes to deliver: by person, by kind, up or down, and what is not delivered yet (`docs/contracts/delivery-time-v1.md`) |
 | `GET …/metrics/process-people`, `…/export` | who was in a column, how long and where they went, **audited per page** (process-report-v1 §3) |
-| `GET …/metrics/process` | the figures of the company's own columns, steps and pieces (process-report-v1 §2, §4) |
-| `GET …/metrics/process-people`, `…/export` | the people of one column, audited (process-report-v1 §3) |
 | `GET …/metrics/recruiters` | recruiter cards, paginated (§3.2) |
 | `GET …/metrics/recruiters/{userId}` | one card plus `by_month` (§3.3); 404 if the user never had a tramo here |
 | `GET …/metrics/deliveries` | delivery rows (v2 §5.1) |

@@ -1,0 +1,29 @@
+/* Every delivery is a dot, in the chart and in the rows that compare. Orange means one thing, as in the report of the process: later than promised. */
+.page { --hot: oklch(0.55 0.17 45); --hot-band: oklch(0.78 0.13 62); --two: oklch(0.58 0.11 205); }
+:global(.dark) .page { --hot: oklch(0.8 0.13 62); --hot-band: oklch(0.62 0.13 52); --two: oklch(0.78 0.11 200); }
+
+.chart { display: block; touch-action: pan-y; }
+.chart text { font-size: 12.5px; fill: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--border); stroke-dasharray: 3 4; }
+.line { fill: none; stroke: var(--tone); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.dot { cursor: pointer; outline: none; }
+.dot circle { fill: color-mix(in oklab, var(--tone) 48%, var(--card)); stroke: var(--card); stroke-width: 1.5; transition: r 0.15s; }
+.dot[data-late="true"] circle { fill: var(--hot-band); }
+.dot[data-off="true"] { opacity: 0.2; pointer-events: none; }
+.dot[data-on="true"] circle, .dot:focus-visible circle { stroke: var(--foreground); stroke-width: 2; r: 7.5px; }
+@media (hover: hover) { .dot:hover circle { r: 7.5px; } }
+
+/* The same scale for everybody: where each delivery falls, the usual one of the row, and the usual one of the team. */
+.strip { position: relative; display: block; height: 34px; }
+.strip::before { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--border); }
+.strip i { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: color-mix(in oklab, var(--tone) 34%, transparent); }
+.strip b { position: absolute; top: 5px; bottom: 5px; width: 5px; margin-left: -2.5px; border-radius: 9px; background: var(--tone); box-shadow: 0 0 0 2px var(--card); }
+.strip u { position: absolute; border-left: 1.5px dashed color-mix(in oklab, var(--muted-foreground) 60%, transparent); }
+
+.row { position: relative; }
+.row + .row::before { content: ""; position: absolute; inset: 0 10px auto; border-top: 1px solid var(--border); }
+.row[aria-pressed="true"]::before, .row[aria-pressed="true"] + .row::before { display: none; }
+.row[aria-pressed="true"] { background: color-mix(in oklab, var(--tone) 9%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--tone); }
+
+@media (prefers-reduced-motion: no-preference) { .opened { animation: appear 0.22s cubic-bezier(0.22, 1, 0.36, 1); } }
+@keyframes appear { from { opacity: 0.3; transform: translateY(6px); } }

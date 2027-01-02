@@ -83,7 +83,8 @@ describe("Cumplimiento de entregas (artboard 07)", () => {
 
   it("keeps every figure as plain text while the detail page is off", () => {
     show();
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    // Only the door to the report of the delivery time, which is a page of its own.
+    expect(screen.getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Cuánto tardas en entregar", "/empresa/metricas/entregas"]]);
   });
 
   it("opens the rate, each bucket and each month per contract §4.3", () => {
