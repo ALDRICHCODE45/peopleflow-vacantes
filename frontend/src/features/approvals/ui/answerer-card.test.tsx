@@ -61,7 +61,8 @@ it("reads it again when somebody changed it before, and stays as it was when it 
   await show();
   await pick(/Carlos Ruiz/);
   expect(told.warning).toHaveBeenCalled();
-  expect(screen.getByRole("combobox")).toHaveTextContent("Olga Duarte");
+  // It is read again: one trip later it says who it is now.
+  await vi.waitFor(() => expect(screen.getByRole("combobox")).toHaveTextContent("Olga Duarte"));
   await pick(/Carlos Ruiz/);
   expect(told.error).toHaveBeenCalled();
   expect(screen.getByRole("combobox")).toHaveTextContent("Olga Duarte");
