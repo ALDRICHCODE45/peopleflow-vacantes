@@ -25,6 +25,12 @@ export function together<A extends unknown[], R>(action: (...args: A) => Promise
 /** A trip that takes longer than this holds nobody else: what waits goes on its own, as it always did. */
 export const HOLD_MS = 1500;
 
+/**
+ * The server refuses a whole trip when one of its readings is unknown to the page it is sent from: it was asked for by the page
+ * before, just as the user left it. One by one Next takes each to its own page, and only the lost one is lost.
+ */
+const alone = ({ action, args, land, fail }: Waiting) => void action(...args).then(land, fail);
+
 async function leave() {
   if (away || !waiting.length) return;
   const trip = waiting.slice(0, MOST_READS);
@@ -37,7 +43,11 @@ async function leave() {
     // Alone, it goes as it always did.
     if (trip.length === 1) trip[0].land(await trip[0].action(...trip[0].args));
     else {
-      const landed = await readTogether(trip.map(({ action, args }) => ({ action, args })));
+      const landed = await readTogether(trip.map(({ action, args }) => ({ action, args }))).catch((reason: unknown) => {
+        if (reason instanceof TypeError) throw reason; // There is no connection: one by one would not arrive either.
+        return null;
+      });
+      if (!landed) { for (const one of trip) alone(one); return; }
       trip.forEach((one, index) => { const answer = landed[index]; if (answer?.ok) one.land(answer.value); else one.fail(new Error("The reading failed")); });
     }
   } catch (reason) {
