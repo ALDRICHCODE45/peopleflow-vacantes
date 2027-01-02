@@ -150,6 +150,23 @@ func (c Checklist) Done(p Person, marks map[string]string) (bool, error) {
 	return required > 0, nil
 }
 
+// Answered is whether somebody has a definitive verdict for everything required: met or not met, never unknown. Without
+// anything required there is nothing to answer.
+func (c Checklist) Answered(p Person, marks map[string]string) (bool, error) {
+	required := 0
+	for _, criterion := range c.Criteria {
+		if criterion.Importance != "required" {
+			continue
+		}
+		required++
+		verdict, err := Evaluate(criterion, p, marks[strings.ToLower(criterion.ID)])
+		if err != nil || verdict == VerdictUnknown {
+			return false, err
+		}
+	}
+	return required > 0, nil
+}
+
 // AsksSomething is whether there is anything required.
 func (c Checklist) AsksSomething() bool {
 	return slices.ContainsFunc(c.Criteria, func(criterion Criterion) bool { return criterion.Importance == "required" })

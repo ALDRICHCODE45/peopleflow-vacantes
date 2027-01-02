@@ -76,9 +76,17 @@ func (m movementContext) MayEditProcess(ctx context.Context, tx pgx.Tx, company,
 }
 
 func (m movementContext) ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, items []*app.Item) (map[uuid.UUID]bool, error) {
+	return draftstore.ChecklistsDone(ctx, tx, vacancy, reviewedPeople(items)...)
+}
+
+func (m movementContext) ChecklistsAnswered(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, items []*app.Item) (map[uuid.UUID]bool, error) {
+	return draftstore.ChecklistsAnswered(ctx, tx, vacancy, reviewedPeople(items)...)
+}
+
+func reviewedPeople(items []*app.Item) []draftstore.Reviewed {
 	people := make([]draftstore.Reviewed, len(items))
 	for i, item := range items {
 		people[i] = draftstore.Reviewed{ID: item.ID, Stage: item.StageID, Person: reviewed(item)}
 	}
-	return draftstore.ChecklistsDone(ctx, tx, vacancy, people...)
+	return people
 }

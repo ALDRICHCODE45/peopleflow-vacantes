@@ -101,3 +101,27 @@ func TestChecklist_Done(t *testing.T) {
 		}
 	}
 }
+
+func TestChecklist_Answered(t *testing.T) {
+	manual := func(id, importance string) Criterion {
+		return Criterion{ID: id, Importance: importance, Kind: "manual", Params: []byte(`{}`)}
+	}
+	sql := Criterion{ID: "sql", Importance: "required", Kind: "skill", Params: []byte(`{"name":"SQL"}`)}
+	person := Person{Skills: []string{"sql"}}
+	for name, tc := range map[string]struct {
+		criteria []Criterion
+		marks    map[string]string
+		want     bool
+	}{
+		"everything answered":        {[]Criterion{manual("a", "required"), sql}, map[string]string{"a": "met"}, true},
+		"not met counts as answered": {[]Criterion{manual("a", "required"), sql}, map[string]string{"a": "not_met"}, true},
+		"one still unknown":          {[]Criterion{manual("a", "required"), manual("b", "required")}, map[string]string{"a": "met"}, false},
+		"desirable unknown is fine":  {[]Criterion{sql, manual("b", "desirable")}, nil, true},
+		"nothing required":           {[]Criterion{manual("b", "desirable")}, map[string]string{"b": "met"}, false},
+		"nothing at all":             {nil, nil, false},
+	} {
+		if got, err := (Checklist{Criteria: tc.criteria}).Answered(person, tc.marks); err != nil || got != tc.want {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+	}
+}

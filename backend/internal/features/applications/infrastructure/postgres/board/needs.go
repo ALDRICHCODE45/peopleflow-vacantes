@@ -29,6 +29,9 @@ func readNeeds(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID) (map[string][]
 		Purpose   *string         `json:"purpose"`
 		Interview json.RawMessage `json:"interview"`
 		Needs     []string        `json:"needs"`
+		Approval  *struct {
+			Off bool `json:"off"`
+		} `json:"approval"`
 	}
 	var tests []string
 	if err := errors.Join(json.Unmarshal(rawColumns, &columns), json.Unmarshal(rawTests, &tests)); err != nil {
@@ -36,9 +39,24 @@ func readNeeds(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID) (map[string][]
 	}
 	out := map[string][]string{}
 	for stage, column := range columns {
-		interview := len(column.Interview) > 0 && string(column.Interview) != "null" || column.Purpose != nil && *column.Purpose == "client_interview"
+		purpose := ""
+		if column.Purpose != nil {
+			purpose = *column.Purpose
+		}
+		interview := len(column.Interview) > 0 && string(column.Interview) != "null" || purpose == "client_interview"
+		hasApproval := purpose == "internal_validation" && column.Approval != nil && !column.Approval.Off
 		needs := slices.DeleteFunc(column.Needs, func(kind string) bool {
-			return kind == stageneeds.InterviewDone && !interview || kind == stageneeds.TestFinished && !slices.Contains(tests, stage)
+			switch kind {
+			case stageneeds.InterviewDone:
+				return !interview
+			case stageneeds.TestFinished:
+				return !slices.Contains(tests, stage)
+			case stageneeds.TeamApproved:
+				return !hasApproval
+			case stageneeds.ClientApproved:
+				return purpose != "client_approval"
+			}
+			return false
 		})
 		if len(needs) > 0 {
 			out[stage] = needs
@@ -65,9 +83,12 @@ func (s *Store) setNeeds(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, item
 	}
 	met := map[string]map[uuid.UUID]bool{}
 	for kind := range people {
-		if kind == stageneeds.ChecklistDone {
+		switch kind {
+		case stageneeds.ChecklistDone:
 			met[kind], err = s.vacancy.ChecklistsDone(ctx, tx, vacancy, people[kind])
-		} else {
+		case stageneeds.ChecklistAnswered:
+			met[kind], err = s.vacancy.ChecklistsAnswered(ctx, tx, vacancy, people[kind])
+		default:
 			met[kind], err = stageneeds.Met(ctx, tx, kind, ids[kind]...)
 		}
 		if err != nil {
@@ -80,8 +101,8 @@ func (s *Store) setNeeds(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, item
 		}
 		for _, kind := range needs[item.StageID] {
 			done, asks := met[kind][item.ID]
-			// Who is not in that answer has no checklist to finish in this column.
-			if kind == stageneeds.ChecklistDone && !asks {
+			// Who is not in that answer has no checklist to finish or to answer in this column.
+			if (kind == stageneeds.ChecklistDone || kind == stageneeds.ChecklistAnswered) && !asks {
 				continue
 			}
 			item.Needs = append(item.Needs, stageneeds.Need{Kind: kind, Met: done})

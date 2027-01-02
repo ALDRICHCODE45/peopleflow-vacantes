@@ -216,12 +216,11 @@ type Reviewed struct {
 	Person checklist.Person
 }
 
-// ChecklistsDone is who meets everything required, of those whose column reviews the checklist. The others are not in it, and
-// neither is anybody when nothing is required: there is nothing to finish.
-func ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, people ...Reviewed) (map[uuid.UUID]bool, error) {
+// checklistsOf reads the checklist and marks of people in columns that review it, when something is required.
+func checklistsOf(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, people []Reviewed) (checklist.Checklist, []Reviewed, map[uuid.UUID]map[string]string, error) {
 	c, _, err := readChecklist(ctx, tx, vacancy)
 	if err != nil || !c.AsksSomething() {
-		return nil, err
+		return c, nil, nil, err
 	}
 	people = slices.DeleteFunc(slices.Clone(people), func(one Reviewed) bool { return !slices.Contains(c.ReminderStageIDs, one.Stage) })
 	marks, ids := map[uuid.UUID]map[string]string{}, make([]uuid.UUID, len(people))
@@ -230,16 +229,41 @@ func ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, people ..
 	}
 	rows, err := tx.Query(ctx, `SELECT participation_id,criterion_id::text,verdict FROM participation_checklist_marks WHERE participation_id=ANY($1)`, ids)
 	if err != nil {
-		return nil, fmt.Errorf("read marks: %w", err)
+		return c, nil, nil, fmt.Errorf("read marks: %w", err)
 	}
 	var id uuid.UUID
 	var criterion, verdict string
 	if _, err := pgx.ForEachRow(rows, []any{&id, &criterion, &verdict}, func() error { marks[id][criterion] = verdict; return nil }); err != nil {
-		return nil, fmt.Errorf("read marks: %w", err)
+		return c, nil, nil, fmt.Errorf("read marks: %w", err)
+	}
+	return c, people, marks, nil
+}
+
+// ChecklistsDone is who meets everything required, of those whose column reviews the checklist. The others are not in it, and
+// neither is anybody when nothing is required: there is nothing to finish.
+func ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, people ...Reviewed) (map[uuid.UUID]bool, error) {
+	c, people, marks, err := checklistsOf(ctx, tx, vacancy, people)
+	if err != nil || people == nil {
+		return nil, err
 	}
 	out := make(map[uuid.UUID]bool, len(people))
 	for _, one := range people {
 		if out[one.ID], err = c.Done(one.Person, marks[one.ID]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// ChecklistsAnswered is who has a definitive verdict for everything required: met or not met, never unknown.
+func ChecklistsAnswered(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, people ...Reviewed) (map[uuid.UUID]bool, error) {
+	c, people, marks, err := checklistsOf(ctx, tx, vacancy, people)
+	if err != nil || people == nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]bool, len(people))
+	for _, one := range people {
+		if out[one.ID], err = c.Answered(one.Person, marks[one.ID]); err != nil {
 			return nil, err
 		}
 	}
