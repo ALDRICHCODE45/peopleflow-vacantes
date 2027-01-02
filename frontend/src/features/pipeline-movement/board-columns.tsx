@@ -101,7 +101,7 @@ export function BoardColumns({ board, pending, locked, notices, onMove, onDetail
     finish();
     if (!event.over || locked || board.lifecycle.process === "finished") return;
     if (event.active.data?.current?.type === "column") void columnOrder?.move(String(event.active.id), columnIndex(String(event.over.id)));
-    else { letGo(String(event.active.id), event.active.rect.current.translated); onMove(String(event.active.id), String(event.over.id)); }
+    else { letGo(String(event.active.id), event.active.rect?.current?.translated); onMove(String(event.active.id), String(event.over.id)); }
   }
   return <DndContext id="movement-board" sensors={sensors} collisionDetection={collision}
     onDragStart={event => { suppressClick.current = true; keyboard.current = event.activatorEvent.type === "keydown"; if (event.active.data?.current?.type === "column") setColumnId(String(event.active.id)); else setActiveId(String(event.active.id)); }}

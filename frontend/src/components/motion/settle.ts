@@ -6,21 +6,32 @@ import { EASE, play, still } from "./motion";
 const MOST = 60, MOST_MEASURED = 400;
 type Place = { /** In its own scroller: moving it is not moving the list. */ x: number; y: number; scroller: Element; /** In the page, to go from one column to another. */ page: { x: number; y: number } };
 const near = ({ top, bottom }: DOMRect) => bottom > -200 && top < window.innerHeight + 200;
-type Move = { item: HTMLElement; isNew: boolean; frames: Keyframe[]; /** Its box, when it goes from one scroller to another. */ over?: DOMRect };
+type Move = { item: HTMLElement; isNew: boolean; frames: Keyframe[]; /** Where it leaves from, when it goes from one scroller to another. */ over?: { x: number; y: number }; box: DOMRect };
 const SCROLLER = '[data-settle-box], [data-slot="scroll-area-viewport"]';
 
-/** From one column to another it goes over everything, as a copy: each column cuts what is outside of it. */
-function fly(item: HTMLElement, { left, top, width, height }: DOMRect, frames: Keyframe[]): void {
+const FLIGHT = 300;
+/**
+ * From one column to another it goes over everything, as a copy: each column cuts what is outside of it. Its place is looked up in
+ * every frame, because the board may be moving at the same time to show where it went.
+ */
+function fly(item: HTMLElement, from: { x: number; y: number }, { width, height }: DOMRect): void {
   const copy = item.cloneNode(true) as HTMLElement;
   copy.setAttribute("aria-hidden", "true");
   copy.inert = true;
   for (const one of [copy, ...copy.querySelectorAll("[id]")]) one.removeAttribute("id");
   delete copy.dataset.settle;
-  Object.assign(copy.style, { position: "fixed", left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, margin: "0", zIndex: "40", pointerEvents: "none", listStyle: "none" });
+  copy.dataset.slot = "flying";
+  Object.assign(copy.style, { position: "fixed", left: "0", top: "0", width: `${width}px`, height: `${height}px`, margin: "0", zIndex: "40", pointerEvents: "none", listStyle: "none", willChange: "transform", transform: `translate(${from.x}px, ${from.y}px)` });
   document.body.append(copy);
-  const flight = play(copy, frames, 300, EASE.out), waiting = play(item, [{ opacity: 0 }, { opacity: 0, offset: 0.94 }, { opacity: 1 }], 300, "linear");
-  const land = () => { copy.remove(); waiting?.cancel(); };
-  if (flight) { flight.onfinish = land; flight.oncancel = land; } else land();
+  item.style.opacity = "0";
+  const began = performance.now();
+  const step = () => {
+    const past = Math.min(1, (performance.now() - began) / FLIGHT), eased = 1 - (1 - past) ** 4, to = item.getBoundingClientRect();
+    if (past === 1 || !item.isConnected) { copy.remove(); item.style.opacity = ""; return; }
+    copy.style.transform = `translate(${from.x + (to.left - from.x) * eased}px, ${from.y + (to.top - from.y) * eased}px)`;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 /**
@@ -49,15 +60,15 @@ export function useSettle(box: RefObject<HTMLElement | null>, off = false): (id:
     const moves = items.flatMap((item, index): Move[] => {
       if (!near(boxes[index])) return [];
       const id = item.dataset.settle!, from = was.get(id), to = now.get(id)!;
-      if (!from) return [{ item, isNew: true, frames: [{ opacity: 0, transform: "scale(0.97)" }, { opacity: 1, transform: "none" }] }];
+      if (!from) return [{ item, isNew: true, box: boxes[index], frames: [{ opacity: 0, transform: "scale(0.97)" }, { opacity: 1, transform: "none" }] }];
       const other = from.scroller !== to.scroller, start = hand?.id === id && other ? hand : from.page;
       const dx = other ? start.x - to.page.x : from.x - to.x, dy = other ? start.y - to.page.y : from.y - to.y;
-      return Math.abs(dx) > 1 || Math.abs(dy) > 1 ? [{ item, isNew: false, over: other ? boxes[index] : undefined, frames: [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }] }] : [];
+      return Math.abs(dx) > 1 || Math.abs(dy) > 1 ? [{ item, isNew: false, box: boxes[index], over: other ? { x: start.x, y: start.y } : undefined, frames: [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }] }] : [];
     });
     if (moves.length) dropped.current = null;
     // Many new ones at once is a list that has just loaded or was filtered.
     if (moves.length > MOST || moves.filter(({ isNew }) => isNew).length > Math.max(3, was.size / 2)) return;
-    for (const { item, frames, over } of moves) { if (over) fly(item, over, frames); else play(item, frames, 260, EASE.out); }
+    for (const { item, frames, over, box: size } of moves) { if (over) fly(item, over, size); else play(item, frames, 260, EASE.out); }
   });
   return useCallback((id, at) => { dropped.current = at ? { id, x: at.left, y: at.top, at: performance.now() } : null; }, []);
 }

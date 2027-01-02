@@ -51,12 +51,12 @@ describe("a list that settles", () => {
     const { rerender } = render(<Board inSecond={false} />);
     act(() => letGo("ana", { left: 180, top: 50 }));
     rerender(<Board inSecond />);
-    const copy = document.body.lastElementChild as HTMLElement;
+    const copy = document.querySelector("[data-slot=flying]") as HTMLElement;
     expect(copy).toHaveAttribute("aria-hidden", "true");
     expect(copy.id).toBe("");
-    expect(first(played[0].frames)).toBe("translate(-20px, 50px)");
-    act(() => played[0].finish());
-    expect(copy.isConnected).toBe(false);
+    expect(copy.style.transform).toBe("translate(180px, 50px)");
+    // It lands by itself, and the real one is seen again.
+    return vi.waitFor(() => { expect(copy.isConnected).toBe(false); expect(document.getElementById("ana")?.style.opacity).toBe(""); });
   });
 });
 
