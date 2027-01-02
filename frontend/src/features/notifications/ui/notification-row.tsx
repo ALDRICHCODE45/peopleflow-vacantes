@@ -1,4 +1,5 @@
 "use client";
+import { Unfold } from "@/components/motion/unfold";
 import { FaceSign, MemberFace } from "@/features/avatars/ui/member-face";
 import { accentAvatar } from "@/lib/accent";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
@@ -99,7 +100,7 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
   </>;
   const rowClass = "grid min-w-0 grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-[14px] py-2.5 pr-3 pl-3.5 text-left text-sm text-foreground";
 
-  return <li className="relative grid grid-cols-[minmax(0,1fr)_auto] rounded-[14px] hover:bg-muted/70">
+  return <li data-settle={group.group_key} className="relative grid grid-cols-[minmax(0,1fr)_auto] rounded-[14px] hover:bg-muted/70">
     {unread && <span aria-hidden="true" className="absolute top-6 left-1 size-1.5 rounded-full bg-primary" />}
     {target
       ? <Link ref={rowRef as RefObject<HTMLAnchorElement>} href={target.href} onClick={follow} className={cn(rowClass, "outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}>{content}</Link>
@@ -116,7 +117,7 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
         {sampleToggleLabel({ count: group.count, shown: sample.length }, open)}
         <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button>
-      {open && <ul id={subId} className="col-span-2 mr-2 mb-2 ml-[62px] grid border-l-2 border-border pl-2">
+      <Unfold open={open} className="col-span-2"><ul id={subId} className="mr-2 mb-2 ml-[62px] grid border-l-2 border-border pl-2">
         {sample.map(candidate => {
           const name = candidate.name?.trim() || "Candidato";
           return <li key={candidate.participation_id}>
@@ -127,7 +128,7 @@ export function NotificationRow({ group, onNavigate, onOpen, onMark }: {
             </Link>
           </li>;
         })}
-      </ul>}
+      </ul></Unfold>
     </>}
   </li>;
 }

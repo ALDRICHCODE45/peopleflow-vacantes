@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Ellipsis, ExternalLink, FilePenLine } from "lucide-react";
 import { cn } from "cn";
+import { Arriving } from "@/components/motion/travel";
 import { SiteHeader } from "@/components/company-dashboard/site-header";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { Badge } from "@/components/ui/badge";
+import { Mark } from "@/components/motion/mark";
+import { Pending } from "@/components/motion/pending";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -107,7 +110,7 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
               {loading
                 ? <><h1 className="sr-only">{fallbackTitle}</h1><Skeleton aria-hidden="true" className="h-7 w-64 max-w-full" /><Skeleton aria-hidden="true" className="h-5 w-20" /></>
-                : <h1 className="font-heading text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title ?? fallbackTitle}</h1>}
+                : <h1 className="font-heading text-xl font-semibold tracking-tight [overflow-wrap:anywhere]"><Arriving id={`vacancy:${vacancyId}`}>{title ?? fallbackTitle}</Arriving></h1>}
               {!loading && showStatus && status && (lifecycle || vacancy) && <><Badge variant={status.variant} dot>{status.label}</Badge>{lifecycle ? <ReplacementBadges lifecycle={lifecycle} /> : <ReplacementTags kind={vacancy?.kind} visibility={vacancy?.visibility} />}</>}
             </div>
             <div className="flex min-w-0 items-center gap-3 sm:ml-auto">
@@ -119,16 +122,17 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
           </div>
           {tabs.length > 0 && <div data-pf-vacancy-tabs="" className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b max-sm:grid max-sm:border-b-0">
             <nav aria-label="Secciones de la vacante">
-              <ul className="flex gap-7 max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
+              <ul className="relative flex gap-7 max-sm:gap-0.5 max-sm:rounded-2xl max-sm:bg-muted max-sm:p-1">
+                <Mark line id="vacancy" className="bg-background shadow-sm [--ink:var(--primary-text)] max-sm:rounded-[10px] dark:bg-foreground/10 dark:shadow-none" />
                 {tabs.map(tab => <li key={tab} className="flex max-sm:min-w-0 max-sm:flex-auto">
-                  <Link href={TABS[tab].href(vacancyId)} onClick={tab === "configuracion" ? handleConfigClick : undefined} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}</Link>
+                  <Link href={TABS[tab].href(vacancyId)} onClick={tab === "configuracion" ? handleConfigClick : undefined} aria-current={tab === active ? "page" : undefined} className={cn(TAB_CLASS, "max-sm:flex-1")}>{TABS[tab].label}<Pending /></Link>
                 </li>)}
               </ul>
             </nav>
             <div ref={setSlot} className="min-w-0 empty:hidden" />
           </div>}
           <VacancyTabRowContext.Provider value={tabs.length > 0 ? slot : undefined}>
-            <div className="flex min-h-0 flex-1 flex-col gap-5 pt-4 md:gap-6">{children}</div>
+            <div data-pf-view="" className="flex min-h-0 flex-1 flex-col gap-5 pt-4 md:gap-6">{children}</div>
           </VacancyTabRowContext.Provider>
         </DashboardPageContent>
       </div>

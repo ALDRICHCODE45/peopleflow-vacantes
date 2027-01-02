@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Download, SearchX, Table2, Waves, X } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { SectionEmpty } from "@/components/feedback/state-card";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -110,7 +111,7 @@ function OneProcess({ report, state, href, go }: { report: ProcessReport; state:
             <p className="mt-0.5 text-sm text-pretty text-muted-foreground">{underHeadline(total)}</p>
           </div>
           <div className="flex items-center gap-2 max-md:-ml-2.5"><SectionHelp title="Cómo se calcula tu proceso" section="tu proceso" body={<Help />} />
-            {!down && <div role="group" aria-label="Cómo verlo" className="flex rounded-xl border bg-card p-0.5">
+            {!down && <div role="group" aria-label="Cómo verlo" className="relative flex rounded-xl border bg-card p-0.5"><Mark className="rounded-lg bg-primary/10" />
               <View on={!table} icon={<Waves aria-hidden="true" />} onClick={() => go({ view: undefined }, "replace")}>Recorrido</View><View on={table} icon={<Table2 aria-hidden="true" />} onClick={() => go({ view: "table" }, "replace")}>Tabla</View>
             </div>}</div>
         </div>

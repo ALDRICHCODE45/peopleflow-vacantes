@@ -71,7 +71,7 @@ function ClientsWorkspace({ role }: { role: Role }) {
       onChange={patch => go({ ...patch, ...("requester_kind" in patch ? { open: undefined } : {}) })} />
     {shown.status === "failed" && shown.failure ? <MetricsFailureCard failure={shown.failure} subject="el reporte de clientes" onRetry={shown.retry} onReset={() => write(new URLSearchParams())} />
       : !data ? <ClientsSkeleton />
-        : <div aria-busy={shown.stale || undefined} className={cn("flex min-w-0 flex-col gap-4 transition-opacity motion-reduce:transition-none", shown.stale && "opacity-60")}><Report data={data} state={state} go={go} role={role} /></div>}
+        : <div aria-busy={shown.stale || undefined} className={cn("pf-arrive flex min-w-0 flex-col gap-4 transition-opacity motion-reduce:transition-none", shown.stale && "opacity-60")}><Report data={data} state={state} go={go} role={role} /></div>}
   </DashboardPageContent>;
 }
 
@@ -113,7 +113,7 @@ function Report({ data, state, go, role }: { data: ClientsReport; state: Clients
       {aside && <div className={COLUMN}>{waiting && <div className="order-1 min-w-0">{waiting}</div>}
         {why.total > 0 && <div className="order-4 min-w-0"><Box title="Por qué te dicen que no" caption={`${plural(why.total, "vez", "veces")} en este periodo.`}>
           <ul className="grid gap-3.5">{why.reasons.map(({ reason, answers }) => <li key={reason} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[15px]"><span>{reasonText(reason)}</span><b className="font-semibold tabular-nums">{number.format(answers)}</b>
-            <span aria-hidden="true" className="col-span-2 block h-[7px] overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary/65" style={{ width: `${answers / why.reasons[0].answers * 100}%` }} /></span></li>)}</ul>
+            <span aria-hidden="true" className="col-span-2 block h-[7px] overflow-hidden rounded-full bg-foreground/10"><span className="pf-fill block h-full rounded-full bg-primary/65" style={{ width: `${answers / why.reasons[0].answers * 100}%` }} /></span></li>)}</ul>
           {why.most && <p className="border-t pt-3 text-[15px] text-pretty">{why.most}</p>}
         </Box></div>}</div>}
     </div>

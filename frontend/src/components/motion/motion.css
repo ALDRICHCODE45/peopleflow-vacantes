@@ -1,0 +1,71 @@
+/* How PeopleFlow moves. One reason for each movement (design/system.md, «Movement»): answer to the touch, say where something comes
+   from, make a change legible or avoid a jump. Short, only transform and opacity. With reduced motion, globals.css stops them all. */
+:root {
+  /* Comes in or answers: fast first, so it never feels late. */
+  --pf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Goes from one place to another. */
+  --pf-ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  /* A panel that slides in. */
+  --pf-ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Lists grow from the button that opened them (their transform-origin is already there) and leave faster than they came. */
+:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="combobox-content"]) {
+  animation-duration: 160ms;
+  animation-timing-function: var(--pf-ease-out);
+}
+:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+  animation-duration: 200ms;
+  animation-timing-function: var(--pf-ease-out);
+}
+:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="combobox-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"])[data-closed] {
+  animation-duration: 120ms;
+}
+[data-slot="sheet-content"] { transition-duration: 300ms; transition-timing-function: var(--pf-ease-panel); }
+[data-slot="sheet-overlay"] { transition-duration: 220ms; transition-timing-function: var(--pf-ease-out); }
+:is([data-slot="sheet-content"], [data-slot="sheet-overlay"])[data-ending-style] { transition-duration: 180ms; }
+
+/* The mark of what is chosen travels to the next one (mark.tsx). Once it is in its place, the chosen one stops drawing its own. */
+[data-slot="mark"] {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transition: transform 240ms var(--pf-ease-out), width 240ms var(--pf-ease-out), height 240ms var(--pf-ease-out);
+}
+[data-marked] > [data-slot="mark"] { opacity: 1; }
+:where([data-marked]) > :not([data-slot="mark"]) { position: relative; }
+[data-marked] > :is([data-active], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]),
+[data-marked] > * > :is([aria-current="page"], [data-active]) { background-color: transparent !important; box-shadow: none; }
+[data-marked="line"] > :is([data-active], [aria-selected="true"])::after,
+[data-marked="line"] > * > [aria-current="page"]::after { opacity: 0 !important; }
+[data-marked="line"] > * > [aria-current="page"] { border-color: transparent; }
+
+/* One view turns into the next, without a cut (crossfade.ts). The strip of tabs stays out of it: there the mark travels. */
+html[data-pf-crossfade] [data-slot="tabs-list"][data-pf-still] { view-transition-name: pf-tabs; }
+html[data-pf-crossfade]::view-transition { pointer-events: none; }
+html[data-pf-crossfade]::view-transition-group(*) { animation-duration: 180ms; animation-timing-function: var(--pf-ease-out); }
+html[data-pf-crossfade]::view-transition-old(root) { animation-duration: 120ms; }
+html[data-pf-crossfade]::view-transition-new(root) { animation-duration: 180ms; }
+html[data-pf-crossfade]::view-transition-old(pf-tabs) { display: none; }
+html[data-pf-crossfade]::view-transition-new(pf-tabs) { animation: none; }
+
+/* Something unfolds in its place and pushes the rest (unfold.tsx). */
+.pf-unfold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms var(--pf-ease-out), opacity 180ms var(--pf-ease-out); }
+.pf-unfold > * { min-height: 0; overflow: hidden; }
+.pf-unfold[data-open] > * { animation: pf-unfold-room 240ms; }
+@keyframes pf-unfold-room { from, to { overflow: hidden; } }
+.pf-unfold:not([data-open]) { grid-template-rows: 0fr; opacity: 0; }
+@starting-style { .pf-unfold[data-open] { grid-template-rows: 0fr; opacity: 0; } }
+
+/* What was loading arrives, and a figure draws itself the first time it is seen. */
+.pf-arrive { animation: pf-arrive 220ms var(--pf-ease-out); }
+@keyframes pf-arrive { from { opacity: 0; } }
+.pf-draw { animation: pf-draw 620ms var(--pf-ease-move); }
+@keyframes pf-draw { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
+.pf-fill { transform-origin: left; animation: pf-fill 520ms var(--pf-ease-out); }
+@keyframes pf-fill { from { transform: scaleX(0); } }
+
+/* A link that is already on its way says so (pending.tsx): only when it takes long enough to wonder. */
+.pf-pending { opacity: 0; animation: pf-pending 160ms 220ms forwards; }
+@keyframes pf-pending { to { opacity: 1; } }
+
+/* The icon under the pointer grows, and the ones beside it a little (magnify.ts). */
+[data-pf-magnify] > * { transition: scale 140ms var(--pf-ease-out); }

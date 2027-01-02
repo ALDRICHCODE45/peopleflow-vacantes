@@ -4,6 +4,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import * as React from "react"
 
+import { Count } from "@/components/motion/count"
+import { Pending } from "@/components/motion/pending"
 import { PeopleFlowSidebarLogo } from "@/components/brand/logo"
 import { ActionStatus } from "@/components/feedback/action-status"
 import { notifyActionResult } from "@/components/feedback/notify"
@@ -169,10 +171,10 @@ function NavLink({
         render={<Link href={item.url} />}
       >
         {item.icon}
-        <span className="group-data-[collapsible=icon]:sr-only">{item.title}{!!count && <span className="sr-only">, {count} por hacer</span>}</span>
+        <span className="group-data-[collapsible=icon]:sr-only">{item.title}{!!count && <span className="sr-only">, {count} por hacer</span>}<Pending /></span>
       </SidebarMenuButton>
       {!!count && <>
-        <SidebarMenuBadge aria-hidden="true" className="top-2.5! right-2 rounded-full bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground">{count > 99 ? "99+" : count}</SidebarMenuBadge>
+        <SidebarMenuBadge aria-hidden="true" className="top-2.5! right-2 rounded-full bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground"><Count value={count}>{count > 99 ? "99+" : count}</Count></SidebarMenuBadge>
         <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block" />
       </>}
     </SidebarMenuItem>

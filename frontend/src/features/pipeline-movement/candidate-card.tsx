@@ -81,7 +81,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
   const face = <Avatar aria-hidden="true" className="size-8 shrink-0"><AvatarFallback className="bg-secondary text-xs font-medium text-muted-foreground">{initials(name)}</AvatarFallback></Avatar>;
   const TurnIcon = turn && ICONS[turn.kind];
 
-  return <Card ref={setNodeRef} id={`candidate-card-${item.id}`} tabIndex={-1} size="sm" aria-busy={pending} data-turn={turn?.kind} className={cn("pf-candidate-card group/candidate cursor-pointer gap-2.5 rounded-xl p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", (isDragging || pending) && "opacity-55", unsustained && "bg-status-review/5 [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,var(--card))]", submissions?.selecting && submissions.selection.includes(item.id) && "outline-2 outline-primary outline-solid")}
+  return <Card ref={setNodeRef} id={`candidate-card-${item.id}`} data-travel={`candidate:${item.id}`} tabIndex={-1} size="sm" aria-busy={pending} data-turn={turn?.kind} className={cn("pf-candidate-card group/candidate cursor-pointer gap-2.5 rounded-xl p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", (isDragging || pending) && "opacity-55", unsustained && "bg-status-review/5 [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,var(--card))]", submissions?.selecting && submissions.selection.includes(item.id) && "outline-2 outline-primary outline-solid")}
     onClick={event => {
       if (suppressClick.current || (event.target as HTMLElement).closest("button,a,[role='menu'],[role='checkbox'],[data-slot='popover-content']")) return;
       if (submissions?.selecting) { if (cannotSend(item, board, submission) === null) submissions.toggle(item.id); return; }
@@ -100,7 +100,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
             </Button>}
         <div className="min-w-0 flex-1">
           <CardTitle className="text-sm font-medium"><Hint text={candidateHint(name, title)}><Button type="button" variant="ghost" className="h-auto w-full justify-start border-0 p-0 text-left whitespace-normal hover:bg-transparent"
-            id={`candidate-detail-${item.id}`} aria-label={`Ver detalle de ${name}`} aria-describedby={titleId} onClick={() => onDetail(item.id)}><span className={cn("line-clamp-2 text-sm leading-5 break-words", turn ? "font-semibold" : "font-medium")}>{name}</span></Button></Hint></CardTitle>
+            id={`candidate-detail-${item.id}`} aria-label={`Ver detalle de ${name}`} aria-describedby={titleId} onClick={() => onDetail(item.id)}><span data-travel-name="" className={cn("line-clamp-2 text-sm leading-5 break-words", turn ? "font-semibold" : "font-medium")}>{name}</span></Button></Hint></CardTitle>
           {turn ? title && <p id={titleId} data-candidate-title="" title={title} className="truncate text-xs leading-4 text-muted-foreground">{title}</p>
             : quiet ? <><span id={titleId} className="sr-only">{title}</span><ClientStatus item={item} board={board} /></>
             : <p className="truncate text-xs leading-4 text-muted-foreground"><span title="En esta etapa">{stay}</span>{title && <> · <span id={titleId} data-candidate-title="" title={title}>{title}</span></>}</p>}

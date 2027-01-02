@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Departures } from "@/components/motion/travel";
 import { cn } from "@/lib/utils";
 import { PublicBoardHeader } from "@/components/public-board/board-header";
 import { PublicBoardFooter } from "@/components/public-board/board-footer";
@@ -16,6 +17,7 @@ export default function VacancyLayout({ children }: { children: ReactNode }) {
   return <>
     {/* «Ir al contenido» skip link: it jumps past the site navigation. */}
     <a href="#contenido-vacantes" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-card focus:p-4 focus:text-foreground focus:outline-2 focus:outline-ring">Ir al contenido</a>
+    <Departures />
     <PublicBoardHeader />
     <main id="contenido-vacantes" tabIndex={-1} className={cn(BOARD_MAIN, "outline-none max-lg:has-data-[slot=public-job-detail]:pt-3")}>
       <VacancyBreadcrumb />

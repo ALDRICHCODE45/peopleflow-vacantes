@@ -75,7 +75,7 @@ export function VacancyCard({ job }: { job: PrototypeJobView | PublicJobItem }) 
         <CardHeader>
           <CardTitle><h3 className="flex items-start gap-3.5 font-heading text-lg font-semibold tracking-tight">
             <CompanyMonogram name={job.company.name} />
-            <Link href={`/vacantes/${job.id}`} className={`min-w-0 hover:underline ${focusRing}`}>{job.title}</Link>
+            <Link href={`/vacantes/${job.id}`} data-travel={`job:${job.id}`} className={`min-w-0 hover:underline ${focusRing}`}>{job.title}</Link>
           </h3></CardTitle>
           <CardDescription>
             {job.company.name}

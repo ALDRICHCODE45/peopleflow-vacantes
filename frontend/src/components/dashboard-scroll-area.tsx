@@ -3,6 +3,15 @@
 import * as React from "react"
 import { usePathname } from "next/navigation"
 
+import { play } from "@/components/motion/motion"
+import { useDepartures } from "@/components/motion/travel"
+
+/** Two pages of the same vacancy: its name and its tabs stay. */
+function sameThing(one: string | null, other: string | null): boolean {
+  const head = (path: string | null) => path?.split("/").slice(0, 4).join("/")
+  return (one?.split("/").length ?? 0) > 4 && head(one) === head(other)
+}
+
 /**
  * Content region shared by the candidate and company dashboard shells. From md its
  * fixed height (viewport minus the provider's md:py-3 = 2 x 0.75rem, minus the header
@@ -26,11 +35,19 @@ export function DashboardScrollArea({ slot, children }: Readonly<{ slot: string;
   const pathname = usePathname()
   const ref = React.useRef<HTMLDivElement>(null)
   const previous = React.useRef(pathname)
+  useDepartures()
 
-  React.useEffect(() => {
-    if (previous.current === pathname) return
+  // Before the new page is painted, so it is never seen twice.
+  React.useLayoutEffect(() => {
+    const from = previous.current
+    if (from === pathname) return
     previous.current = pathname
-    if (ref.current) ref.current.scrollTop = 0
+    const area = ref.current
+    if (!area) return
+    area.scrollTop = 0
+    // Between the tabs of one thing (`/empresa/vacantes/<id>/…`) only what is under them changes.
+    const inside = sameThing(from, pathname) ? area.querySelector("[data-pf-view]") : null
+    play(inside ?? area, [{ opacity: 0 }, { opacity: 1 }], 200)
   }, [pathname])
 
   return (

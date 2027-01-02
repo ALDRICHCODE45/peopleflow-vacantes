@@ -99,7 +99,7 @@ export function DraftEditorShell({ state, published, publication = published ===
       <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6">
         {/* Phones scroll the tabs sideways; the fade on the right edge says there is more. */}
         <div className="overflow-x-auto p-1 max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] lg:overflow-visible">
-        <TabsList activateOnFocus aria-label="Secciones de la vacante" className="h-auto gap-1 bg-transparent p-0 lg:w-full lg:items-stretch">
+        <TabsList mark={false} activateOnFocus aria-label="Secciones de la vacante" className="h-auto gap-1 bg-transparent p-0 lg:w-full lg:items-stretch">
           {EDITOR_SECTIONS.map((title, index) => {
             const Icon = icons[index]; const invalid = stepInvalid[index] === true; const complete = readiness.sectionComplete[index] === true && !invalid;
             return <TabsTrigger key={title} value={index} aria-label={invalid ? `${title}, hay errores por corregir` : complete ? `${title}, completo` : title} data-complete={complete} data-invalid={invalid || undefined} className="min-h-11 justify-start gap-2.5 whitespace-nowrap rounded-lg px-3 text-sm font-normal text-muted-foreground hover:bg-muted hover:text-foreground data-active:bg-primary/10 data-active:font-medium data-active:text-primary-text data-active:shadow-none">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { cn } from "cn";
 import { BellOff, CircleAlert, Ellipsis, MailWarning, PencilLine, Plus, UserMinus, UserRoundPlus, X } from "lucide-react";
+import { Arriving } from "@/components/motion/travel";
 import { ConfirmActionDialog } from "@/components/feedback/confirm-action-dialog";
 import { notifyActionResult } from "@/components/feedback/notify";
 import { SheetActions } from "@/components/feedback/sheet-actions";
@@ -94,7 +95,7 @@ export function ClientSheet({ client, open, adding, onCount, onClose, onClosed, 
       <div ref={root} className="flex min-h-0 flex-1 flex-col">
         <SheetHeader className="flex-row items-center gap-3.5 border-b py-4 pr-4">
           <Avatar aria-hidden="true" size="lg" className="shrink-0"><AvatarFallback className={accentAvatar}>{initials(client.name)}</AvatarFallback></Avatar>
-          <div className="min-w-0 flex-1"><SheetTitle ref={title} tabIndex={-1} className="text-lg leading-snug font-semibold tracking-tight break-words outline-none">{client.name}</SheetTitle><SheetDescription>{KIND[client.kind]}</SheetDescription></div>
+          <div className="min-w-0 flex-1"><SheetTitle ref={title} tabIndex={-1} className="text-lg leading-snug font-semibold tracking-tight break-words outline-none"><Arriving id={`client:${client.id}`}>{client.name}</Arriving></SheetTitle><SheetDescription>{KIND[client.kind]}</SheetDescription></div>
           <SheetClose render={<Button type="button" variant="ghost" size="icon" className="min-h-10 min-w-10 self-start" aria-label="Cerrar" />}><X aria-hidden="true" /></SheetClose>
         </SheetHeader>
         {form !== null && (written || form === NEW)

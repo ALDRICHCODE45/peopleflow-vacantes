@@ -60,7 +60,7 @@ function Row({ client, onOpen }: { client: Client; onOpen: (client: Client, addi
     <div className="flex min-w-0 items-center gap-3">
       <Avatar aria-hidden="true" size="lg"><AvatarFallback className={accentAvatar}>{initials(client.name)}</AvatarFallback></Avatar>
       <div className="min-w-0">
-        <button type="button" data-client={client.id} onClick={() => onOpen(client, false)} className="block max-w-full cursor-pointer text-left text-[15px] font-semibold break-words outline-none after:absolute after:inset-0 focus-visible:after:pf-focus-outline-inset">{client.name}</button>
+        <button type="button" data-client={client.id} data-travel={`client:${client.id}`} onClick={() => onOpen(client, false)} className="block max-w-full cursor-pointer text-left text-[15px] font-semibold break-words outline-none after:absolute after:inset-0 focus-visible:after:pf-focus-outline-inset">{client.name}</button>
         <p className="mt-0.5 text-[13px] text-muted-foreground md:hidden">{KIND[client.kind]} · <span className={cn(nobody && "text-status-review")}>{people(client.active_contacts)}</span></p>
       </div>
     </div>

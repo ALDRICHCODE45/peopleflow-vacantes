@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUp, ChevronRight, Download, Flag, Pause, SearchX, Send, UserRound, X } from "lucide-react";
 import { DashboardPageContent } from "@/components/dashboard-page-content";
 import { SectionEmpty } from "@/components/feedback/state-card";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,7 +70,7 @@ function DeliveryWorkspace({ role }: { role: Role }) {
       onChange={patch => go({ ...patch, ...("recruiter_id" in patch ? { who: undefined } : {}) })} />
     {shown.status === "failed" && shown.failure ? <MetricsFailureCard failure={shown.failure} subject="el tiempo de entrega" onRetry={shown.retry} onReset={() => write(new URLSearchParams())} />
       : !data ? <DeliverySkeleton />
-        : <div aria-busy={shown.stale || undefined} className={cn("flex min-w-0 flex-col gap-4 transition-opacity motion-reduce:transition-none", shown.stale && "opacity-60")}><Report data={data} state={state} go={go} role={role} /></div>}
+        : <div aria-busy={shown.stale || undefined} className={cn("pf-arrive flex min-w-0 flex-col gap-4 transition-opacity motion-reduce:transition-none", shown.stale && "opacity-60")}><Report data={data} state={state} go={go} role={role} /></div>}
   </DashboardPageContent>;
 }
 
@@ -159,7 +160,7 @@ const MOST_ROWS = 8;
 function Kinds({ data, kind, team, most, onKind }: { data: DeliveryTime; kind: Kind; team: number; most: number; onKind: (kind: Kind) => void }) {
   const [whole, setWhole] = useState(false);
   const all = [...data.kinds[kind]].sort((one, other) => Number(one.deliveries < ENOUGH) - Number(other.deliveries < ENOUGH)), shown = whole || all.length <= MOST_ROWS + 1 ? all : all.slice(0, MOST_ROWS);
-  return <Box title="Qué vacantes tardan más" caption={`La raya es lo normal: ${days(team).toLowerCase()}.`} action={<div role="group" aria-label="Agrupar por" className="flex max-w-full rounded-xl border bg-card p-0.5 max-md:w-full">{KINDS.map(one => <Button key={one} type="button" variant="ghost" aria-pressed={one === kind} onClick={() => { onKind(one); setWhole(false); }}
+  return <Box title="Qué vacantes tardan más" caption={`La raya es lo normal: ${days(team).toLowerCase()}.`} action={<div role="group" aria-label="Agrupar por" className="relative flex max-w-full rounded-xl border bg-card p-0.5 max-md:w-full"><Mark className="rounded-lg bg-primary/10" />{KINDS.map(one => <Button key={one} type="button" variant="ghost" aria-pressed={one === kind} onClick={() => { onKind(one); setWhole(false); }}
     className={cn("min-h-9 rounded-lg px-3 text-muted-foreground max-md:flex-1 max-md:px-1.5", one === kind && "bg-primary/10 font-semibold text-primary-text hover:bg-primary/15 hover:text-primary-text")}>{KIND_LABEL[one]}</Button>)}</div>}>
     <ul>{shown.map(one => <li key={one.id} className={cn(styles.row, ROW, "min-h-[52px] grid-cols-[minmax(0,1fr)_auto] @2xl/main:grid-cols-[minmax(110px,190px)_minmax(0,1fr)_132px]")}>
       <Name name={kindName(kind, one)} detail={plural(one.deliveries, "entrega", "entregas")} />
