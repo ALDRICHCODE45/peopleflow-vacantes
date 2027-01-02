@@ -90,11 +90,14 @@ export const forgetVacancy = () => { lastSeen = null; };
  */
 export function VacancyFrame({ vacancyId, active, fallbackTitle = "Vacante", loading: reading = false, showStatus = true, audience = "employer", tabs = vacancyTabsFor(audience), fill = false, children, ...given }: Props) {
   const router = useRouter();
-  const who = `${audience}:${vacancyId}`, kept = reading && lastSeen?.who === who ? lastSeen.identity : null, loading = reading && !kept;
-  const { title, lifecycle, publishedAt, coverage, vacancy } = kept ?? given;
+  const who = `${audience}:${vacancyId}`, kept = lastSeen?.who === who ? lastSeen.identity : null, loading = reading && !kept;
+  // What this tab has not said yet is what the one before said.
+  const title = given.title ?? (reading ? kept?.title : undefined), lifecycle = given.lifecycle ?? kept?.lifecycle, vacancy = given.vacancy ?? kept?.vacancy, publishedAt = given.publishedAt ?? kept?.publishedAt, coverage = given.coverage ?? kept?.coverage;
   const { title: readTitle, lifecycle: readLifecycle, publishedAt: readDate, coverage: readCoverage, vacancy: readVacancy } = given;
   useEffect(() => {
-    if (!reading && readTitle) lastSeen = { who, identity: { title: readTitle, lifecycle: readLifecycle, publishedAt: readDate, coverage: readCoverage, vacancy: readVacancy } };
+    if (reading || !readTitle) return;
+    const before = lastSeen?.who === who ? lastSeen.identity : {};
+    lastSeen = { who, identity: { title: readTitle, lifecycle: readLifecycle ?? before.lifecycle, publishedAt: readDate ?? before.publishedAt, coverage: readCoverage ?? before.coverage, vacancy: readVacancy ?? before.vacancy } };
   }, [reading, who, readTitle, readLifecycle, readDate, readCoverage, readVacancy]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // On phone, the Configuración tab shows the section list instead of jumping to /proceso.
@@ -107,7 +110,7 @@ export function VacancyFrame({ vacancyId, active, fallbackTitle = "Vacante", loa
   const status = lifecycle ? publicationStatus(lifecycle.publication, "accent", lifecycle.process)
     : vacancy ? publicationStatus(vacancy.publication, "accent", vacancy.process ?? undefined) : undefined;
   // The way back to the editor, and sharing, belong to a live vacancy; a stakeholder gets neither. A private replacement has no public page.
-  const live = audience === "employer" && !reading && lifecycle?.publication ? lifecycle.publication : null;
+  const live = audience === "employer" && !reading && given.lifecycle?.publication ? given.lifecycle.publication : null;
   const editable = live !== null && isEditablePublication(live);
   const publicPage = live !== null && hasPublicPage({ status: live, visibility: lifecycle?.visibility });
   return (

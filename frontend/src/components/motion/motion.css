@@ -41,9 +41,8 @@
 /* One view turns into the next, without a cut (crossfade.ts). The strip of tabs stays out of it: there the mark travels. */
 html[data-pf-crossfade] [data-slot="tabs-list"][data-pf-still] { view-transition-name: pf-tabs; }
 html[data-pf-crossfade]::view-transition { pointer-events: none; }
-html[data-pf-crossfade]::view-transition-group(*) { animation-duration: 180ms; animation-timing-function: var(--pf-ease-out); }
-html[data-pf-crossfade]::view-transition-old(root) { animation-duration: 120ms; }
-html[data-pf-crossfade]::view-transition-new(root) { animation-duration: 180ms; }
+/* Both at the same pace: what is equal in the two adds up to itself and does not move at all; with different ones the whole page would blink. */
+html[data-pf-crossfade]::view-transition-group(*), html[data-pf-crossfade]::view-transition-old(*), html[data-pf-crossfade]::view-transition-new(*) { animation-duration: 180ms; animation-timing-function: linear; }
 html[data-pf-crossfade]::view-transition-old(pf-tabs) { display: none; }
 html[data-pf-crossfade]::view-transition-new(pf-tabs) { animation: none; }
 
@@ -58,7 +57,7 @@ html[data-pf-crossfade]::view-transition-new(pf-tabs) { animation: none; }
 /* What was loading arrives, and a figure draws itself the first time it is seen. */
 .pf-arrive { animation: pf-arrive 220ms var(--pf-ease-out); }
 @keyframes pf-arrive { from { opacity: 0; } }
-.pf-draw { animation: pf-draw 620ms var(--pf-ease-move); }
+.pf-draw { animation: pf-draw 560ms cubic-bezier(0.33, 1, 0.68, 1); }
 @keyframes pf-draw { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
 .pf-fill { transform-origin: left; animation: pf-fill 520ms var(--pf-ease-out); }
 @keyframes pf-fill { from { transform: scaleX(0); } }
