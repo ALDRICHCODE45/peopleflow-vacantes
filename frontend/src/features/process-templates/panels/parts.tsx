@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, ChevronUp, Minus, Plus, X, type LucideIcon } from "lucide-react";
+import { useSettle } from "@/components/motion/settle";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -109,6 +111,7 @@ type ListProps<T> = {
 export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, onChange, onRemove, numbered, line, limit, empty, add, fold, children }: ListProps<T>) {
   const list = useId();
   const root = useRef<HTMLDivElement>(null), next = useRef<{ row: number; does: "up" | "down" | "remove" } | null>(null);
+  useSettle(root);
   const [asking, setAsking] = useState<string | null>(null);
   useEffect(() => {
     const goal = next.current;
@@ -124,7 +127,7 @@ export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, o
       const id = idOf(item, index), name = nameOf(item) || `${index + 1}`, change = (value: T) => onChange(items.with(index, value)), wrong = wrongOf?.(item), warning = warn?.(item);
       if (fold) {
         const on = fold.open === id, body = `${list}-${index}`;
-        return <li key={id} data-row={index} className={cn("rounded-2xl ring-1 ring-border ring-inset", on && "ring-brand-selected-edge", wrong && "ring-status-danger/60")}>
+        return <li key={id} data-row={index} data-settle={id} className={cn("rounded-2xl ring-1 ring-border ring-inset", on && "ring-brand-selected-edge", wrong && "ring-status-danger/60")}>
           <button type="button" data-does="open" aria-expanded={on} aria-controls={body} onClick={() => fold.onOpen(on ? null : id)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:pf-focus-outline">
             {on ? <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">{fold.noun} {index + 1}<span className="sr-only">: {name}</span></span>
               : <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] leading-snug font-medium wrap-anywhere">{fold.titleOf(item)}</span><span className="mt-0.5 block text-sm leading-snug text-pretty text-muted-foreground">{fold.detailOf(item)}</span></span>}
@@ -142,13 +145,13 @@ export function ListEditor<T>({ items, idOf, nameOf, row, meta, warn, wrongOf, o
         </li>;
       }
       // What is only a name goes in one line with its buttons.
-      if (line) return <li key={id} data-row={index} className="border-t border-border py-1 first:border-t-0">
+      if (line) return <li key={id} data-row={index} data-settle={id} className="border-t border-border py-1 first:border-t-0">
         <div className="flex items-start gap-0.5"><div className="min-w-0 flex-1">{row(item, index, change)}</div>
           {items.length > 1 && <Order name={name} index={index} last={items.length - 1} onMove={by => move(index, by)} />}
           <Button type="button" variant="ghost" data-does="remove" aria-label={`Quitar ${name}`} className={ICON_BUTTON} onClick={() => remove(item, index)}><X aria-hidden="true" /></Button></div>
         {wrong && <div className="px-2 pb-1.5"><Wrong>{wrong}</Wrong></div>}
       </li>;
-      return <li key={id} data-row={index} className="flex flex-col gap-1 border-t border-border py-2.5 first:border-t-0 first:pt-0">
+      return <li key={id} data-row={index} data-settle={id} className="flex flex-col gap-1 border-t border-border py-2.5 first:border-t-0 first:pt-0">
         <div className="flex items-start gap-1.5">{numbered && <span aria-hidden="true" className="mt-1.5 grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[13px] font-semibold tabular-nums">{index + 1}</span>}<div className="min-w-0 flex-1">{row(item, index, change)}</div></div>
         {wrong && <div className="px-2"><Wrong>{wrong}</Wrong></div>}
         {asking === id && warning ? <Asking name={name} warning={warning} onKeep={() => { next.current = { row: index, does: "remove" }; setAsking(null); }} onTake={() => remove(item, index)} /> : <div className="flex items-center gap-0.5 pl-2">
@@ -176,7 +179,7 @@ const Asking = ({ name, warning, onKeep, onTake }: { name: string; warning: stri
 export function Either<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [value: T, text: string])[]; value: T; onChange: (value: T) => void }) {
   const id = useId();
   return <div className="flex flex-col gap-2"><p id={id} className="text-sm font-medium">{label}</p>
-    <div role="group" aria-labelledby={id} className="grid grid-cols-2 rounded-xl bg-muted p-1">{options.map(([one, text]) => <button key={one} type="button" aria-pressed={value === one} onClick={() => { if (value !== one) onChange(one); }}
+    <div role="group" aria-labelledby={id} className="relative grid grid-cols-2 rounded-xl bg-muted p-1"><Mark className="rounded-lg bg-card shadow-xs" />{options.map(([one, text]) => <button key={one} type="button" aria-pressed={value === one} onClick={() => { if (value !== one) onChange(one); }}
       className="min-h-9 rounded-lg px-2.5 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:pf-focus-outline aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs pointer-coarse:min-h-10">{text}</button>)}</div></div>;
 }
 

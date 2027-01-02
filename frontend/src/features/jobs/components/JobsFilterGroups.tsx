@@ -134,7 +134,7 @@ export function JobsFiltersSheetContent({ query, draft, onDraft, tab, onTabChang
       <SheetClose render={<Button variant="ghost" size="icon" className={cn("size-11 shrink-0 bg-secondary", BRAND_FOCUS)} />} aria-label="Cerrar filtros"><XIcon aria-hidden="true" /></SheetClose>
     </SheetHeader>
     <Tabs value={tab} onValueChange={value => onTabChange(value as FilterGroupId)} className="min-h-0 flex-1 gap-0">
-      <TabsList aria-label="Grupos de filtros" className="grid h-auto! w-full shrink-0 grid-cols-2 gap-2 bg-transparent px-4 pt-1 pb-3">
+      <TabsList mark={false} aria-label="Grupos de filtros" className="grid h-auto! w-full shrink-0 grid-cols-2 gap-2 bg-transparent px-4 pt-1 pb-3">
         {FILTER_GROUPS.map(group => {
           const count = groupCount(group, draft);
           return <TabsTrigger key={group.id} value={group.id} className={cn("min-h-11 rounded-xl border-border! bg-card text-foreground hover:bg-muted dark:text-foreground data-active:border-brand-selected-edge! data-active:bg-brand-selected data-active:font-semibold data-active:text-brand-selected-foreground data-active:shadow-none dark:data-active:bg-brand-selected dark:data-active:text-brand-selected-foreground", BRAND_FOCUS)}>

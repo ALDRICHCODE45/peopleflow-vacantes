@@ -6,6 +6,9 @@ vi.mock("../actions", () => ({ getUnreadCountAction: vi.fn(), listNotificationsA
 import { getUnreadCountAction, listNotificationsAction } from "../actions";
 import { notificationPage } from "../test-fixtures";
 import { NotificationBell } from "./notification-bell";
+import { forgetUnread } from "../use-unread-count";
+
+beforeEach(forgetUnread);
 
 const unread = vi.mocked(getUnreadCountAction);
 const list = vi.mocked(listNotificationsAction);

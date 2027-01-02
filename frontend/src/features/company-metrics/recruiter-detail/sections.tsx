@@ -136,7 +136,7 @@ function DeliveriesCard({ data, drill, who }: { data: RecruiterDetail; drill: Dr
       className="flex h-3 gap-0.5 overflow-hidden rounded-full">
       {parts.map(({ key }) => {
         // An image has no interactive children (axe `nested-interactive`): the links to these records are the counts in the key below.
-        return <span key={key} style={{ width: `${(data.delivery[key] / total) * 100}%`, background: DELIVERY_TONE[key] }} className="block h-full" />;
+        return <span key={key} style={{ width: `${(data.delivery[key] / total) * 100}%`, background: DELIVERY_TONE[key] }} className="pf-fill block h-full" />;
       })}
     </div>}
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-muted-foreground">

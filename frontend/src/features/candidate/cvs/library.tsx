@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from "react";
 import Link from "next/link";
 import { ChevronRight, Download, Ellipsis, FileText, Layers, Pencil, Send, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Unfold } from "@/components/motion/unfold";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -56,7 +57,7 @@ export function CvRow({ cv, selected, narrow, onSelect, onKeyDown, children }: {
       </span>
       <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform duration-150 motion-reduce:transition-none", selected ? "text-primary-text" : "text-muted-foreground", open && "rotate-90")} />
     </button>
-    {open && <div id={detailId} className="px-2 pt-1 pb-3.5 sm:px-3">{children}</div>}
+    <Unfold open={open}>{open && <div id={detailId} className="px-2 pt-1 pb-3.5 sm:px-3">{children}</div>}</Unfold>
   </li>;
 }
 

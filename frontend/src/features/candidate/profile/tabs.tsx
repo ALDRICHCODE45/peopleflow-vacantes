@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Lock } from "lucide-react";
+import { Mark } from "@/components/motion/mark";
 import { cn } from "@/lib/utils";
 import type { ProfileCategory } from "../profile-form-fields";
 import { PROFILE_TABS } from "./sections";
@@ -54,7 +55,8 @@ export function ProfileTabs({ active, onSelect, changed, flagged, privateTabs }:
   }
   return <div data-start={edges.start || undefined} data-end={edges.end || undefined} className={cn("relative min-w-0", styles.fades)}>
     <div ref={scroller} onScroll={measure} className={cn("min-w-0 overflow-x-auto", styles.scroller)}>
-      <div role="tablist" aria-label="Secciones del perfil" className={cn("flex w-max gap-0.5", styles.tablist)}>
+      <div role="tablist" aria-label="Secciones del perfil" className={cn("relative flex w-max gap-0.5", styles.tablist)}>
+        <Mark line className="rounded-[10px] bg-card shadow-sm" />
         {PROFILE_TABS.map(({ key, title }, index) => {
           const selected = key === active, error = flagged.includes(key), dirty = changed.includes(key);
           return <button key={key} ref={node => { tabs.current[key] = node; }} type="button" role="tab" id={tabId(key)} aria-controls={PANEL_ID} aria-selected={selected} tabIndex={selected ? 0 : -1}

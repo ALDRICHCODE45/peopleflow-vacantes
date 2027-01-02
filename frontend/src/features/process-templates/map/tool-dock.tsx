@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock, Columns3, Pause, Play, type LucideIcon } from "lucide-react";
+import { useMagnify } from "@/components/motion/magnify";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { goesBetween, type Tool } from "../edit";
@@ -19,6 +20,8 @@ export function ToolDock({ narrow, readOnly, full, placing, onGrab, onChoose, on
   narrow: boolean; readOnly: boolean; /** The three columns are used. */ full: boolean; placing: Tool | null;
   onGrab: (event: PointerEvent, tool: Tool) => void; onChoose: (tool: Tool) => void; onCancel: () => void; onWalk: () => void; save: ReactNode;
 }) {
+  const pieces = useRef<HTMLDivElement>(null);
+  useMagnify(pieces, !narrow && !readOnly && !placing);
   const walk = <Button type="button" data-walk variant={narrow || !readOnly ? "outline" : "default"} className={narrow ? BIG : "h-13 rounded-2xl px-4.5"} onClick={onWalk}><Play aria-hidden="true" className="fill-current" />Ver el recorrido</Button>;
   if (narrow) return <div className={FOOT}>{walk}{save}</div>;
   if (placing) return <div className={cn(HOLD, css.raised, "flex items-center gap-3 py-2 pr-2 pl-4.5")}>
@@ -26,7 +29,7 @@ export function ToolDock({ narrow, readOnly, full, placing, onGrab, onChoose, on
     <Button type="button" variant="outline" autoFocus className="h-11 rounded-2xl px-4" onClick={onCancel}>Cancelar</Button></div>;
   return <div className={cn(HOLD, css.raised, "flex items-center gap-3 p-2")}>
     {!readOnly && <><span className="hidden pl-2.5 text-[13.5px] whitespace-nowrap text-muted-foreground min-[1500px]:block">Arrastra una pieza al camino</span>
-      <div role="group" aria-label="Piezas" className="flex gap-0.5">{TOOLS.map(({ tool, text }) => {
+      <div ref={pieces} role="group" aria-label="Piezas" className="flex gap-0.5">{TOOLS.map(({ tool, text }) => {
         const Icon = TOOL_ICONS[tool], off = full && goesBetween(tool);
         return <button key={tool} type="button" aria-disabled={off} title={off ? FULL : undefined} onPointerDown={off ? undefined : event => onGrab(event, tool)} onClick={() => onChoose(tool)}
           className="grid min-h-14 min-w-15 cursor-grab touch-none content-center justify-items-center gap-1 rounded-2xl px-1.5 text-xs font-medium whitespace-nowrap outline-none hover:bg-muted focus-visible:pf-focus-outline active:cursor-grabbing aria-disabled:cursor-default aria-disabled:opacity-50 min-[1360px]:min-w-18.5"><Icon aria-hidden="true" className="size-5 text-primary-text" />{text}</button>;

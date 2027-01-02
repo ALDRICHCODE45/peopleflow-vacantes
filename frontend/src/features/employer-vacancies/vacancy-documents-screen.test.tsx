@@ -11,6 +11,9 @@ import { VacancyDocumentsScreen } from "./vacancy-documents-screen";
 import { loadDocumentOverviewAction } from "@/features/vacancy-documents/actions";
 import { overviewSchema } from "@/features/vacancy-documents/model";
 import { overviewWire } from "@/features/vacancy-documents/test-fixtures";
+import { forgetVacancy } from "./vacancy-frame";
+
+beforeEach(forgetVacancy);
 
 const membership = vi.hoisted(() => ({ state: vi.fn() }));
 vi.mock("@/features/employer-company/company-membership-context", () => ({ useCompanyMembershipState: () => membership.state() }));

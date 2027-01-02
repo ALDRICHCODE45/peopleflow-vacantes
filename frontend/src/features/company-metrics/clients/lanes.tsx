@@ -1,6 +1,7 @@
 "use client";
 import { useRef, type ReactNode } from "react";
 import { Building2, ChevronDown } from "lucide-react";
+import { Unfold } from "@/components/motion/unfold";
 import { useContainerSize } from "@/features/process-templates/map/use-container-size";
 import { cn } from "@/lib/utils";
 import { scaleOf } from "../delivery/scale";
@@ -31,14 +32,14 @@ export function Lanes({ clients, period, asOf, long, opened, onOpen, children }:
         <button type="button" aria-expanded={open} onClick={() => onOpen(id)} className={cn("grid min-h-[66px] w-full grid-cols-[42px_minmax(0,1fr)_auto_18px] items-center gap-x-3 gap-y-2 rounded-[22px] px-2.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl/main:gap-x-4", GRID, !open && "hover:bg-muted/60")}>
           <span aria-hidden="true" className={cn("grid size-[42px] place-items-center rounded-[14px] text-sm font-bold [&_svg]:size-[19px]", known ? "bg-brand-selected text-brand-selected-foreground" : "bg-muted text-muted-foreground")}>{known ? initials(name) : <Building2 />}</span>
           <span className="min-w-0 leading-tight"><span className="block text-[15.5px] font-semibold wrap-anywhere">{name}</span><span className="mt-0.5 block text-[13px] text-muted-foreground">{change(client, long)}</span></span>
-          <span aria-hidden="true" className="min-w-0 @max-2xl/main:order-last @max-2xl/main:col-span-4">{width > 0 && <svg className="block" width={width} height={height}>{lines.map(({ vacancy: { vacancy, state }, x: left, y, width: length, height: thick }) => <g key={vacancy.draft_id} className={styles[state]}>
+          <span aria-hidden="true" className="min-w-0 @max-2xl/main:order-last @max-2xl/main:col-span-4">{width > 0 && <svg className="pf-draw block" width={width} height={height}>{lines.map(({ vacancy: { vacancy, state }, x: left, y, width: length, height: thick }) => <g key={vacancy.draft_id} className={styles[state]}>
             <rect x={left} y={y} width={length} height={thick} rx={thick / 2} fill="var(--line)"><title>{vacancy.title}</title></rect>
             {/* Where many live at once the lines are thin, and their dots would touch. */}
             {state === "open" && thick >= 5 && <circle cx={Math.min(width - 5, left + length - 1)} cy={y + thick / 2} r={thick * 0.75} fill="var(--line)" stroke="var(--card)" strokeWidth={1.5} />}</g>)}</svg>}</span>
           <span className="text-right leading-tight tabular-nums"><span className="block text-[23px] font-semibold tracking-tight">{client.asked}<span className="sr-only">{client.asked === 1 ? " vacante pedida, " : " vacantes pedidas, "}</span></span><span className="block text-[13px] text-muted-foreground">{openText(client.open_now)}</span></span>
           <ChevronDown aria-hidden="true" className={cn("size-[18px] text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
-        {open && <div className={cn(styles.detail, "px-2.5 pt-1 pb-2")}>{children(client)}</div>}
+        <Unfold open={open}>{open && <div className="px-2.5 pt-1 pb-2">{children(client)}</div>}</Unfold>
       </li>;
     })}</ul>
   </div>;

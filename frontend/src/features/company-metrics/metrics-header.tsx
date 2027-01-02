@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CalendarRange, ListFilter, X } from "lucide-react";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -49,7 +50,7 @@ export function MetricsBoardHeader({ filters, today, asOf, version, appliedPerio
       </div>
       <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
         {/* Rule 14: on a narrow screen the options wrap onto a second line, «Personalizado» whole. */}
-        <div role="group" aria-label="Periodo" className="flex max-w-full flex-wrap rounded-xl border bg-card p-0.5">
+        <div role="group" aria-label="Periodo" className="relative flex max-w-full flex-wrap rounded-xl border bg-card p-0.5"><Mark className="rounded-lg bg-primary/10" />
           {PERIODS.map(item => <Button key={item.value} type="button" variant="ghost" aria-pressed={shortcut === item.value}
             className={cn("min-h-10 rounded-lg px-3 text-muted-foreground", shortcut === item.value && "bg-primary/10 font-semibold text-primary-text hover:bg-primary/15 hover:text-primary-text")}
             onClick={() => onChange({ ...filters, ...shortcutPeriod(item.value, today) })}>{item.label}</Button>)}

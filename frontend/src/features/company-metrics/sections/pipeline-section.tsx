@@ -99,7 +99,7 @@ function ColumnRow({ column, max, hot, href }: { column: ColumnFigure; max: numb
   return <li className={cn(COLUMN_GRID, "min-h-14 py-2")}>
     <span className="leading-tight font-medium wrap-anywhere">{name}{column.kind === "retired" && <span className="block text-xs font-normal text-muted-foreground">Ya no está en el proceso</span>}</span>
     <span aria-hidden="true" className="hidden h-3 overflow-hidden rounded-full bg-muted sm:block">
-      <span className="block h-full rounded-full" style={{ width: `${max > 0 ? (column.candidates / max) * 100 : 0}%`, background: hot ? CHART_ACCENT : COLUMN_BAR }} />
+      <span className="pf-fill block h-full rounded-full" style={{ width: `${max > 0 ? (column.candidates / max) * 100 : 0}%`, background: hot ? CHART_ACCENT : COLUMN_BAR }} />
     </span>
     <Figure href={href({ kind: "candidates", params: { column_name: name } }, column.candidates)} label={see(column.candidates, "candidato", "candidatos", ` en ${name}`)}
       className="text-right text-xl font-semibold tabular-nums">{number.format(column.candidates)}</Figure>

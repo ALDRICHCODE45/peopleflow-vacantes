@@ -40,7 +40,7 @@ export function MetricsSection<T>({ title, subject, help, state, skeleton, actio
       </div>
     </div>
     {state.data !== null && state.status !== "failed"
-      ? <div className={cn("min-w-0 transition-opacity motion-reduce:transition-none", state.stale && "opacity-60")}>{children(state.data)}</div>
+      ? <div className={cn("pf-arrive min-w-0 transition-opacity motion-reduce:transition-none", state.stale && "opacity-60")}>{children(state.data)}</div>
       : state.status === "failed" && state.failure
         ? <Card><CardContent><SectionEmpty icon={TriangleAlert} tone="empty" role="alert" title={`No pudimos cargar ${subject}`}
           description={failureMessage(state.failure, subject)} primaryAction={{ label: "Reintentar", onClick: state.retry }} /></CardContent></Card>

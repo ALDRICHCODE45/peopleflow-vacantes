@@ -43,7 +43,7 @@ export function DotsChart({ data, period, compared, picked, onPick }: {
     box.current?.querySelectorAll<SVGGElement>("g[role=button]")[index + step]?.focus();
   };
   return <div ref={box} className="min-w-0" style={{ minHeight: frame.height }}>
-    {width > 0 && <svg className={styles.chart} width={width} height={frame.height} role="group" aria-label={`${deliveries.length === 1 ? "La vacante entregada" : `Las ${deliveries.length} vacantes entregadas`}, con los días que tardó cada una. Usa las flechas para ir de una a otra.`} onClick={touch}>
+    {width > 0 && <svg className={`${styles.chart} pf-draw`} width={width} height={frame.height} role="group" aria-label={`${deliveries.length === 1 ? "La vacante entregada" : `Las ${deliveries.length} vacantes entregadas`}, con los días que tardó cada una. Usa las flechas para ir de una a otra.`} onClick={touch}>
       <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--primary)" stopOpacity="0.16" /><stop offset="1" stopColor="var(--primary)" stopOpacity="0" /></linearGradient>
       <g aria-hidden="true">
         {scale.rows.map(days => <g key={days}><line className={styles.grid} x1={frame.left} x2={width - frame.right} y1={scale.y(days)} y2={scale.y(days)} /><text x={frame.left - 9} y={scale.y(days) + 4} textAnchor="end">{days}</text></g>)}

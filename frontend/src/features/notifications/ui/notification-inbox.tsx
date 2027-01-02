@@ -2,6 +2,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 
+import { useSettle } from "@/components/motion/settle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -100,18 +101,20 @@ function InboxList({ pages, tab, candidate, prefs, more, onMore, onShowAll, noRe
   pages: InboxPages; tab: NotificationState; candidate: boolean; prefs: string | null; more: "idle" | "loading" | "error";
   onMore: () => void; onShowAll: () => void; noResults: { description: string; onClear: () => void } | null; actions: RowActions;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  useSettle(list);
   if (pages.attention.length === 0 && pages.items.length === 0) {
     if (noResults) return <InboxNoResults {...noResults} />;
     return tab === "unread" ? <InboxUpToDate onShowAll={onShowAll} /> : <InboxFirstUse candidate={candidate} preferencesHref={prefs} onNavigate={actions.onNavigate} />;
   }
-  return <>
+  return <div ref={list}>
     {pages.attention.length > 0 && <Attention groups={pages.attention} total={pages.attentionTotal} actions={actions} />}
     {byDay(pages.items).map(([key, groups]) => <DaySection key={key} day={key} groups={groups} actions={actions} />)}
     {more === "error" && <p role="alert" className="px-3.5 pt-2 text-sm text-status-danger">No pudimos cargar más notificaciones.</p>}
     {pages.nextCursor && <div className="flex justify-center px-2 pt-2 pb-1">
       <Button type="button" variant="outline" className="min-h-10" disabled={more === "loading"} aria-busy={more === "loading" || undefined} onClick={onMore}>Cargar más</Button>
     </div>}
-  </>;
+  </div>;
 }
 
 /** Consecutive groups of the same Mexico City day, in API order (newest first). */

@@ -6,6 +6,10 @@ import { notificationActions } from "./ui/scope";
 
 export const POLL_INTERVAL_MS = 30_000;
 const noResponse: UnreadCountResult = { ok: false, reason: "no_response", reference: {} };
+/** Each page draws its own bell: it starts with what the one before knew, so the count does not blink. Written only in the browser. */
+const lastKnown = new Map<NotificationScope, number>();
+/** Tests only. */
+export const forgetUnread = () => lastKnown.clear();
 const visible = () => typeof document === "undefined" || document.visibilityState === "visible";
 
 /**
@@ -14,7 +18,7 @@ const visible = () => typeof document === "undefined" || document.visibilityStat
  * does `forbidden` (a candidate route answering `account_required` / `wrong_role`). `scope` picks the inbox.
  */
 export function useUnreadCount(scope: NotificationScope = "company") {
-  const [unread, setUnread] = useState<number | null>(null);
+  const [unread, setUnread] = useState<number | null>(() => lastKnown.get(scope) ?? null);
   const generation = useRef(0);
   const stopped = useRef(false);
   const known = useRef<number | null>(null);
@@ -28,16 +32,17 @@ export function useUnreadCount(scope: NotificationScope = "company") {
     if (mine !== generation.current || !mounted.current) return;
     if (result.ok) {
       setUnread(result.data.unread_count);
+      lastKnown.set(scope, result.data.unread_count);
       // Notices and not groups: one more in a group that was already unread is new too.
       const before = known.current;
       known.current = result.data.unread_notifications;
       if (before !== null && known.current > before) tellNews();
     }
-    else if (result.reason === "unauthenticated" || result.reason === "forbidden") stopped.current = true;
+    else if (result.reason === "unauthenticated" || result.reason === "forbidden") { stopped.current = true; lastKnown.delete(scope); }
   }, [scope]);
 
   /** A fresher count from the inbox wins over any read still in flight. */
-  const set = useCallback((value: number) => { generation.current += 1; setUnread(value); }, []);
+  const set = useCallback((value: number) => { generation.current += 1; setUnread(value); lastKnown.set(scope, value); }, [scope]);
 
   useEffect(() => {
     mounted.current = true;

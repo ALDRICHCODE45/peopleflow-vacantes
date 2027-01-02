@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CalendarRange } from "lucide-react";
+import { Mark } from "@/components/motion/mark";
 import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -29,7 +30,8 @@ export function PeriodControl({ period, today, error, compact, className, onChan
   const shortcut = matchingShortcut(period, today);
   const option = cn(OPTION, compact && COMPACT_OPTION);
   // Rule 14: on a narrow screen the options wrap onto a second line, «Personalizado» whole (unless `compact`: one line).
-  return <div role="group" aria-label="Periodo" className={cn("flex max-w-full rounded-xl border bg-card p-0.5", compact ? "flex-nowrap max-md:w-full md:flex-wrap" : "flex-wrap", className)}>
+  return <div role="group" aria-label="Periodo" className={cn("relative flex max-w-full rounded-xl border bg-card p-0.5", compact ? "flex-nowrap max-md:w-full md:flex-wrap" : "flex-wrap", className)}>
+    <Mark className="rounded-lg bg-primary/10" />
     {PERIODS.map(item => <Button key={item.value} type="button" variant="ghost" aria-pressed={shortcut === item.value}
       className={cn(option, shortcut === item.value && SELECTED)} onClick={() => onChange(shortcutPeriod(item.value, today))}>{item.label}</Button>)}
     <CustomPeriod period={period} active={!shortcut} error={error} compact={compact} onApply={onChange} />

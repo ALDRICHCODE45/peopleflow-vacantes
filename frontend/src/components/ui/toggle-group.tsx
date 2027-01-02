@@ -6,6 +6,7 @@ import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group
 import { type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+import { Mark } from "@/components/motion/mark"
 import { toggleVariants } from "@/components/ui/toggle"
 
 const ToggleGroupContext = React.createContext<
@@ -42,7 +43,7 @@ function ToggleGroup({
       data-orientation={orientation}
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
-        "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[spacing=0]:data-[variant=outline]:rounded-lg data-vertical:flex-col data-vertical:items-stretch data-[variant=segmented]:h-9 data-[variant=segmented]:rounded-xl data-[variant=segmented]:bg-muted data-[variant=segmented]:p-1 data-[variant=segmented]:data-[size=sm]:h-8",
+        "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[spacing=0]:data-[variant=outline]:rounded-lg data-vertical:flex-col data-vertical:items-stretch data-[variant=segmented]:relative data-[variant=segmented]:h-9 data-[variant=segmented]:rounded-xl data-[variant=segmented]:bg-muted data-[variant=segmented]:p-1 data-[variant=segmented]:data-[size=sm]:h-8",
         className
       )}
       {...props}
@@ -50,6 +51,7 @@ function ToggleGroup({
       <ToggleGroupContext.Provider
         value={{ variant, size, spacing, orientation }}
       >
+        {variant === "segmented" && <Mark className="rounded-lg bg-background shadow-sm dark:bg-foreground/10 dark:shadow-none" />}
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive>

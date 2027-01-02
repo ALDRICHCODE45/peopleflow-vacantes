@@ -149,7 +149,7 @@ function ReassignmentReasons({ reasons, href }: { reasons: DelaysSectionData["re
             <Figure href={href({ kind: "reassignments", params: { reason } }, value)} label={see(value, "reasignación", "reasignaciones", ` por ${label.toLowerCase()}`)}
               className="text-right font-semibold tabular-nums">{number.format(value)}</Figure>
             <span aria-hidden="true" className="col-span-2 h-2.5 overflow-hidden rounded-full bg-muted">
-              <span className="block h-full rounded-full" style={{ width: `${max > 0 ? (value / max) * 100 : 0}%`, background: index === 0 ? CHART_ACCENT : CHART_MUTED }} />
+              <span className="pf-fill block h-full rounded-full" style={{ width: `${max > 0 ? (value / max) * 100 : 0}%`, background: index === 0 ? CHART_ACCENT : CHART_MUTED }} />
             </span>
           </li>;
         })}

@@ -1,4 +1,5 @@
 import { Fragment, type ComponentProps, type ReactNode } from "react";
+import { Arriving } from "@/components/motion/travel";
 import { SavedJobControl } from "@/features/saved-vacancies/save-control";
 import { BanknoteIcon, CalendarDaysIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +57,7 @@ export function PublicJobDetailView({ job, preview = false, companyLoading = fal
       <CardHeader className={cn(hasCompanySlot && PUBLIC_DETAIL_HEADER, hasCompanySlot && "lg:has-[[data-owner-actions]]:grid-cols-[4rem_minmax(0,1fr)_auto] lg:[html[data-pf-role-hint=none]_&]:has-[[data-role-hint-pending]]:grid-cols-[4rem_minmax(0,1fr)] lg:[html[data-pf-role-hint=candidate]_&]:has-[[data-role-hint-pending]]:grid-cols-[4rem_minmax(0,1fr)]", reading(READING_HEADER))}>
         {hasCompanySlot && <div className={cn("col-start-1 row-span-3 row-start-1", reading("max-lg:row-span-1 max-lg:[&_[data-company-logo-tile]]:size-12"))}>{companyLoading ? <Skeleton aria-hidden="true" className="size-16 rounded-2xl" /> : company && <PublicCompanyAvatar company={company} detail />}</div>}
         {hasCompanySlot && <CardDescription className={cn("col-start-2 row-start-1", reading("max-lg:self-center max-lg:text-base max-lg:text-foreground"))}>{companyLoading ? <Skeleton aria-hidden="true" className="h-5 w-36 max-w-full" /> : company?.name}</CardDescription>}
-        <CardTitle className={cn("min-w-0", hasCompanySlot && "col-start-2 row-start-2", reading("max-lg:col-span-full max-lg:col-start-1"))}><h1 className={cn("font-heading text-2xl font-semibold tracking-tight text-balance break-words sm:text-4xl", reading("max-sm:text-[1.75rem] max-sm:leading-[1.15]"))}>{job.title}</h1>{!preview && <VacancyReadingHeader title={job.title} company={company?.name} />}</CardTitle>
+        <CardTitle className={cn("min-w-0", hasCompanySlot && "col-start-2 row-start-2", reading("max-lg:col-span-full max-lg:col-start-1"))}><h1 className={cn("font-heading text-2xl font-semibold tracking-tight text-balance break-words sm:text-4xl", reading("max-sm:text-[1.75rem] max-sm:leading-[1.15]"))}><Arriving id={`job:${job.id}`}>{job.title}</Arriving></h1>{!preview && <VacancyReadingHeader title={job.title} company={company?.name} />}</CardTitle>
         <div className={cn("flex min-w-0 flex-wrap gap-2", hasCompanySlot && "col-start-2 row-start-3", reading("max-lg:hidden"))}>{publicJobHeroFacts(job).map(({ key, value, Icon }) => <Badge key={key} variant="secondary">{key === "work_mode" && <Icon aria-hidden="true" />}{value}</Badge>)}</div>
         {!preview && job.source === "vacancy" && <PublicOwnerActions jobId={job.id} title={job.title} className={hasCompanySlot ? "col-span-full row-start-4 lg:col-span-1 lg:col-start-3 lg:row-span-3 lg:row-start-1 lg:self-start" : "mt-2"} />}
       </CardHeader>
