@@ -9,13 +9,14 @@ import { useSettle } from "./settle";
 import { Arriving, Departures } from "./travel";
 import { Unfold } from "./unfold";
 
-/** jsdom has no geometry nor movement: each element says where it is with `data-at="x,y"`, and what is played is written down. */
+/** jsdom has no geometry nor movement: each element says where it is with `data-at="x,y"`, and `data-mid="x,y"` how far a movement has it from there right now. What is played is written down. */
+const running = new WeakMap<Element, { playState: string; currentTime: number | null }>();
 let played: { on: HTMLElement; frames: Keyframe[]; finish: () => void }[] = [], reduced = false;
 beforeEach(() => {
   played = []; reduced = false;
-  Element.prototype.animate = function (this: HTMLElement, frames: Keyframe[]) { const one = { onfinish: null as (() => void) | null, oncancel: null as (() => void) | null, cancel() {} }; played.push({ on: this, frames, finish: () => one.onfinish?.() }); return one as unknown as Animation; } as never;
+  Element.prototype.animate = function (this: HTMLElement, frames: Keyframe[]) { const one = { onfinish: null as (() => void) | null, oncancel: null as (() => void) | null, currentTime: 90 as number | null, playState: "running", cancel: () => { one.playState = "idle"; }, play: () => { one.playState = "running"; } }; running.set(this, one); played.push({ on: this, frames, finish: () => one.onfinish?.() }); return one as unknown as Animation; } as never;
   window.matchMedia = ((query: string) => ({ matches: query.includes("reduce") && reduced, addEventListener() {}, removeEventListener() {} })) as never;
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) { const [x, y] = (this.getAttribute("data-at") ?? "0,0").split(",").map(Number); return new DOMRect(x, y, 100, 20); });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) { const read = (name: string) => (this.getAttribute(name) ?? "0,0").split(",").map(Number), [left, top] = read("data-at"), [dx, dy] = running.get(this)?.playState === "running" ? read("data-mid") : [0, 0], x = left + dx, y = top + dy; return new DOMRect(x, y, 100, 20); });
   globalThis.DOMRect ??= class { constructor(public x = 0, public y = 0, public width = 0, public height = 0) {} get left() { return this.x; } get top() { return this.y; } get right() { return this.x + this.width; } get bottom() { return this.y + this.height; } } as never;
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); delete (Element.prototype as { animate?: unknown }).animate; delete (document as { startViewTransition?: unknown }).startViewTransition; });
@@ -31,6 +32,17 @@ describe("a list that settles", () => {
     expect(played).toHaveLength(0);
     rerender(<List items={[["b", "0,0"], ["c", "0,20"], ["d", "0,40"]]} />);
     expect(played.map(({ on, frames }) => [on.textContent, first(frames)])).toEqual([["b", "translate(0px, 20px)"], ["c", "translate(0px, 20px)"], ["d", "scale(0.97)"]]);
+  });
+  it("drawn again half way, goes on as it was; and when its place changes again, it leaves from where it is seen", () => {
+    const { rerender } = render(<List items={[["a", "0,0"], ["b", "0,20"]]} />), b = screen.getByText("b");
+    rerender(<List items={[["b", "0,0"], ["a", "0,20"]]} />);
+    played = [];
+    b.dataset.mid = "0,15";
+    rerender(<List items={[["b", "0,0"], ["a", "0,20"]]} />); rerender(<List items={[["b", "0,0"], ["a", "0,20"]]} />);
+    expect(played).toHaveLength(0);
+    expect(running.get(b)).toMatchObject({ playState: "running", currentTime: 90 });
+    rerender(<List items={[["a", "0,0"], ["b", "0,40"]]} />);
+    expect(played.filter(({ on }) => on === b).map(({ frames }) => first(frames))).toEqual(["translate(0px, -25px)"]);
   });
   it("is still while somebody drags, with less motion, and when it is another list", () => {
     const { rerender } = render(<List items={[["a", "0,0"], ["b", "0,20"]]} />);
