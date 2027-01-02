@@ -13,6 +13,7 @@ import (
 	"time"
 
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/processfield"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -262,6 +263,8 @@ type Board struct {
 	ClientStageIDs []string `json:"client_stage_ids,omitempty"`
 	// CanSkipNeeds is whether who looks may move somebody without what their column needs (process-locks-v1 K4). Absent when no or nothing is needed.
 	CanSkipNeeds bool `json:"can_skip_needs,omitempty"`
+	// What the company writes of each person here: only what they are, never a value (process-fields-v1 §4).
+	Fields []processfield.Field `json:"fields,omitempty"`
 }
 type Move struct {
 	ToStageID           string
@@ -346,6 +349,8 @@ type Detail struct {
 	OriginalCV       *CVMetadata        `json:"original_cv"`
 	// Record is what the company wrote about a candidate it added; null for whoever applied, whose own profile is not read.
 	Record json.RawMessage `json:"record"`
+	// What the company writes of them here, with what it says (process-fields-v1 §4).
+	Fields []FilledField `json:"fields,omitempty"`
 }
 
 // Contact is every available way to reach the candidate, shown only on the

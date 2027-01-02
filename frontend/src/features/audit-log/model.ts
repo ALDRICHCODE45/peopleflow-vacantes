@@ -126,6 +126,7 @@ const ANNEX: readonly (readonly [string, string, string])[] = [
   ["ParticipationDiscarded", "pipeline", "Descartó a un candidato"],
   ["ParticipationRecovered", "pipeline", "Recuperó a un candidato descartado"],
   ["ParticipationSubstateChanged", "pipeline", "Cambió el paso de un candidato"],
+  ["ParticipationFieldsWritten", "pipeline", "Llenó datos del proceso de un candidato"],
   ["ParticipationChecklistMarked", "pipeline", "Marcó un criterio de revisión"],
   ["TeamApprovalAsked", "pipeline", "Pidió el visto bueno del encargado"],
   ["TeamApprovalAnswered", "pipeline", "Contestó si un candidato avanza"],

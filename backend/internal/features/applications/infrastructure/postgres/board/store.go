@@ -398,9 +398,14 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	if err := setInterviewDue(ctx, tx, items...); err != nil {
 		return out, err
 	}
-	if err := s.setNeeds(ctx, tx, id, items...); err != nil {
+	asked, err := readAsked(ctx, tx, id)
+	if err != nil {
 		return out, err
 	}
+	if err := s.lookAt(ctx, tx, asked, id, func(stage string) string { return after(p.Stages, stage) }, items...); err != nil {
+		return out, err
+	}
+	out.Fields = asked.fields
 	if slices.ContainsFunc(items, func(item *app.Item) bool { return len(item.Needs) > 0 }) {
 		if out.CanSkipNeeds, err = s.vacancy.MayEditProcess(ctx, tx, company, actor, id); err != nil {
 			return out, err
@@ -468,7 +473,7 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Moved{}, err
 	}
-	if err = s.setNeeds(ctx, tx, id, &item); err != nil {
+	if err = s.setNeeds(ctx, tx, p, id, &item); err != nil {
 		return app.Moved{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -542,7 +547,14 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 	event := audit.AuditEvent{ID: uuid.New(), ActorType: by.audit, ActorID: by.id, EventType: audit.EventParticipationMoved, EntityType: "process_participation", EntityID: pid, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_stage_id": item.StageID, "to_stage_id": request.ToStageID, "version": strconv.FormatInt(version+1, 10), "hire": strconv.FormatBool(hire), "departure": strconv.FormatBool(departure)}}
 	// Only what: the why is about a person and stays in their history.
 	if len(skipped) > 0 {
-		event.Metadata["skipped_needs"] = strings.Join(skipped, ",")
+		// The name of a field is of the company, and stays in the history of the person.
+		var kinds []string
+		for _, need := range skipped {
+			if kind, _, _ := strings.Cut(need, ":"); !slices.Contains(kinds, kind) {
+				kinds = append(kinds, kind)
+			}
+		}
+		event.Metadata["skipped_needs"] = strings.Join(kinds, ",")
 	}
 	if err = s.audit.Append(ctx, tx, event); err != nil {
 		return app.Coverage{}, err
@@ -622,7 +634,11 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 	if err := setApproval(ctx, tx, &item); err != nil {
 		return app.Detail{}, err
 	}
-	if err := s.setNeeds(ctx, tx, id, &item); err != nil {
+	asked, err := readAsked(ctx, tx, id)
+	if err != nil {
+		return app.Detail{}, err
+	}
+	if err := s.lookAt(ctx, tx, asked, id, func(stage string) string { return after(p.Stages, stage) }, &item); err != nil {
 		return app.Detail{}, err
 	}
 	if err := setInterviewDue(ctx, tx, &item); err != nil {
@@ -703,6 +719,9 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 		out.Comment, out.CandidateMessage = comment, candidateMessage
 	}
 	if out.Screening, err = screeningOf(qs, as); err != nil {
+		return out, err
+	}
+	if out.Fields, err = filled(ctx, tx, asked, pid); err != nil {
 		return out, err
 	}
 	// The read records itself in its own transaction (audit-log-v1 §2): a failed

@@ -33,7 +33,15 @@ func writeError(w http.ResponseWriter, err error) {
 	code := httpjson.CodeInternalError
 	var finished *app.ProcessFinished
 	var pending *stageneeds.Pending
+	var wrong *app.WrongValues
 	switch {
+	case errors.As(err, &wrong):
+		fields := make([]httpjson.ValidationField, len(wrong.Problems))
+		for i, one := range wrong.Problems {
+			fields[i] = httpjson.ValidationField{Field: one.Field, Code: one.Code}
+		}
+		httpjson.WriteValidationError(w, fields)
+		return
 	case errors.As(err, &pending):
 		httpjson.WriteStageNeedsPending(w, pending)
 		return
@@ -86,9 +94,12 @@ func writeError(w http.ResponseWriter, err error) {
 	httpjson.WriteCatalogError(w, httpjson.Resolve(code))
 }
 func (h *Handler) params(w http.ResponseWriter, r *http.Request, item bool) (security.CompanyContext, uuid.UUID, uuid.UUID, bool) {
+	return paramsOf(w, r, item, h != nil && h.store != nil)
+}
+func paramsOf(w http.ResponseWriter, r *http.Request, item, ready bool) (security.CompanyContext, uuid.UUID, uuid.UUID, bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	cc, ok := security.CompanyContextFromContext(r.Context())
-	if !ok || h == nil || h.store == nil {
+	if !ok || !ready {
 		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodeInternalError))
 		return cc, uuid.Nil, uuid.Nil, false
 	}
@@ -119,6 +130,19 @@ func (h *Handler) Board(w http.ResponseWriter, r *http.Request) {
 	}
 	httpjson.WriteJSON(w, 200, out)
 }
+func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1048576))
+	if err == nil {
+		return body, true
+	}
+	var max *http.MaxBytesError
+	if errors.As(err, &max) {
+		httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodePayloadTooLarge))
+	} else {
+		writeError(w, app.ErrInvalidRequest)
+	}
+	return nil, false
+}
 func (h *Handler) SetSubstate(w http.ResponseWriter, r *http.Request) { h.mutate(w, r, "substate") }
 func (h *Handler) Move(w http.ResponseWriter, r *http.Request)        { h.mutate(w, r, "move") }
 func (h *Handler) Discard(w http.ResponseWriter, r *http.Request)     { h.mutate(w, r, "discard") }
@@ -128,14 +152,8 @@ func (h *Handler) mutate(w http.ResponseWriter, r *http.Request, kind string) {
 	if !ok {
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1048576))
-	if err != nil {
-		var max *http.MaxBytesError
-		if errors.As(err, &max) {
-			httpjson.WriteCatalogError(w, httpjson.Resolve(httpjson.CodePayloadTooLarge))
-		} else {
-			writeError(w, app.ErrInvalidRequest)
-		}
+	body, ok := readBody(w, r)
+	if !ok {
 		return
 	}
 	tags := r.Header.Values("If-Match")

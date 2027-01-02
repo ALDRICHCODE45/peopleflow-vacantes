@@ -23,6 +23,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/domain/valueobjects"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/processfield"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
@@ -92,6 +93,8 @@ type Column struct {
 	Interview *ColumnInterview `json:"interview,omitempty"`
 	// Needs are what somebody must have before leaving the column (process-locks-v1 K1). Absent when nothing is needed.
 	Needs []string `json:"needs,omitempty"`
+	// Asks is which process fields are required to enter or leave the column (process-fields-v1 F2).
+	Asks *processfield.Asks `json:"asks,omitempty"`
 	// Steps say where somebody is inside the column, in the order they are shown.
 	Steps []string `json:"steps,omitempty"`
 	// Space is how much more room there is on the map before the column.
@@ -130,6 +133,8 @@ type Definition struct {
 	Delivery  *Delivery             `json:"delivery"`
 	Client    Client                `json:"client"`
 	Interview Interview             `json:"interview"`
+	// Fields are what may be written of each person (process-fields-v1 F1). Absent when the template has none.
+	Fields []processfield.Field `json:"fields,omitempty"`
 }
 
 const (
@@ -200,9 +205,11 @@ func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 		return Definition{}, &Invalid{Fields: []Field{{Field: "definition", Code: "invalid"}}}
 	}
 	v := &validator{geo: geo}
-	v.only(root, "", "schema_version", "columns", "delivered_in", "substates", "checklist", "questions", "delivery", "client", "interview")
+	v.only(root, "", "schema_version", "columns", "delivered_in", "substates", "checklist", "questions", "delivery", "client", "interview", "fields")
 	out := Definition{SchemaVersion: v.number(root, "", "schema_version", 1, 1)}
-	out.Columns = v.columns(root)
+	// Before the columns, that ask for them.
+	out.Fields = v.processFields(root)
+	out.Columns = v.columns(root, out.Fields)
 	out.DeliveredIn = v.oneOf(root, "", "delivered_in", nil)
 	if out.DeliveredIn != "" && (out.DeliveredIn == first || !slices.ContainsFunc(out.Columns, func(c Column) bool { return c.Key == out.DeliveredIn })) {
 		v.add("delivered_in", "invalid")
@@ -254,7 +261,7 @@ func Decode(body []byte, geo checklist.Geo) (Definition, error) {
 	return out, nil
 }
 
-func (v *validator) columns(root map[string]any) []Column {
+func (v *validator) columns(root map[string]any, fields []processfield.Field) []Column {
 	items, ok := v.list(root, "columns")
 	if !ok {
 		return nil
@@ -272,7 +279,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview", "needs", "steps", "space")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview", "needs", "asks", "steps", "space")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -317,6 +324,11 @@ func (v *validator) columns(root map[string]any) []Column {
 			}
 		}
 		v.automations(object, path, &c)
+		if object["asks"] != nil {
+			asks, problems := processfield.ReadAsks(object["asks"], path+"asks", c.Key, fields)
+			v.say(problems)
+			c.Asks = asks
+		}
 		if object["approval"] != nil {
 			if c.Purpose == nil || *c.Purpose != "internal_validation" {
 				v.add(path+"approval", "not_applicable")
@@ -681,6 +693,21 @@ func needApplies(c *Column, kind string) bool {
 		return purpose == "client_approval"
 	}
 	return false
+}
+
+func (v *validator) processFields(root map[string]any) []processfield.Field {
+	if root["fields"] == nil {
+		return nil
+	}
+	out, problems := processfield.Read(root["fields"], "fields")
+	v.say(problems)
+	return out
+}
+
+func (v *validator) say(problems []processfield.Problem) {
+	for _, one := range problems {
+		v.add(one.Field, one.Code)
+	}
 }
 
 // Ready are «Directo», which is what a vacancy has today, and the one of an agency whose client decides.

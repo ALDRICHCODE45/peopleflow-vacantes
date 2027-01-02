@@ -114,6 +114,8 @@ const (
 	EventParticipationRecovered       = "ParticipationRecovered"
 	EventParticipationSubstateChanged = "ParticipationSubstateChanged"
 	EventParticipationChecklistMarked = "ParticipationChecklistMarked"
+	// Which fields of the company somebody wrote, by their ids: never what they say (process-fields-v1 §4).
+	EventParticipationFieldsWritten = "ParticipationFieldsWritten"
 
 	// Team.
 	EventVacancyTeamCreated                 = "VacancyTeamCreated"
@@ -298,6 +300,7 @@ var catalog = []EventSpec{
 	spec(EventParticipationRecovered, CategoryPipeline, "vacancy_id", "from_stage_id", "to_stage_id", "version", "hire", "departure", "recovery_override", "previous_stage_id"),
 	spec(EventParticipationSubstateChanged, CategoryPipeline, "vacancy_id", "from_substate_id", "to_substate_id", "version"),
 	spec(EventParticipationChecklistMarked, CategoryPipeline, "vacancy_id", "criterion_id", "previous", "new"),
+	spec(EventParticipationFieldsWritten, CategoryPipeline, "field_ids"),
 	spec(EventTeamApprovalAsked, CategoryPipeline, "approval_id", "stage_id"),
 	spec(EventTeamApprovalAnswered, CategoryPipeline, "approval_id", "decision", "stage_id"),
 	spec(EventTeamApprovalUndone, CategoryPipeline, "approval_id", "stage_id"),

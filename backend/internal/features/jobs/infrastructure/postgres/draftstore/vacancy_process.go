@@ -20,6 +20,8 @@ type VacancyProcess struct {
 	StepIDs        map[string]map[string]string `json:"step_ids"`
 	People         map[string]int               `json:"people"`
 	StepsInUse     map[string][]string          `json:"steps_in_use"`
+	FieldsInUse    []string                     `json:"fields_in_use"`
+	OptionsInUse   []string                     `json:"options_in_use"`
 }
 
 // ReadProcess reads the whole process of a vacancy (vacancy-process-v1 §2).
@@ -48,6 +50,11 @@ func (s *Store) ReadProcess(ctx context.Context, company, actor, id uuid.UUID) (
 		if out.People, err = processPeople(ctx, tx, id, out.IDs); err != nil {
 			return err
 		}
+		used, err := readUsedFields(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out.FieldsInUse, out.OptionsInUse = used.of(out.Definition.Fields)
 		inUse, err := activeSubstates(ctx, tx, id)
 		if err != nil {
 			return err

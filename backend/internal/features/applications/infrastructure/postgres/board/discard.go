@@ -194,7 +194,7 @@ func (s *Store) discardOrRecover(ctx context.Context, company, actor, id, pid uu
 	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Moved{}, err
 	}
-	if err = s.setNeeds(ctx, tx, id, &item); err != nil {
+	if err = s.setNeeds(ctx, tx, p, id, &item); err != nil {
 		return app.Moved{}, err
 	}
 	moved := app.Moved{Item: item, Coverage: next, Delivery: delivery}

@@ -80,7 +80,8 @@ func (h *VacancyProcessHandler) change(w http.ResponseWriter, r *http.Request, d
 func vacancyProcessKnown(err error) bool {
 	var invalid *processtemplate.Invalid
 	var used *substatecatalog.InUseError
-	return errors.As(err, &invalid) || errors.As(err, &used) || errors.Is(err, fulfillment.ErrFulfilled) || errors.Is(err, fulfillment.ErrConfirmationRequired) ||
+	var field *vacancyprocess.FieldInUse
+	return errors.As(err, &invalid) || errors.As(err, &used) || errors.As(err, &field) || errors.Is(err, fulfillment.ErrFulfilled) || errors.Is(err, fulfillment.ErrConfirmationRequired) ||
 		errors.Is(err, vacancyprocess.ErrForbidden) || errors.Is(err, vacancyprocess.ErrChanged) || errors.Is(err, vacancyprocess.ErrInvalidMove)
 }
 
@@ -88,7 +89,10 @@ func writeVacancyProcessError(w http.ResponseWriter, err error) {
 	var invalid *processtemplate.Invalid
 	var used *substatecatalog.InUseError
 	var occupied *pipelineconfig.Occupied
+	var field *vacancyprocess.FieldInUse
 	switch {
+	case errors.As(err, &field):
+		httpjson.WriteFieldInUse(w, field)
 	case errors.As(err, &invalid):
 		httpjson.WriteValidationError(w, invalid.Fields)
 	case errors.As(err, &used):
