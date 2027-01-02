@@ -135,5 +135,5 @@ it("says it once on the card, with its name when it is only one thing", () => {
   expect(line(undefined)).toBe("");
   const asks = { kind: "schedule", text: "Falta agendar su entrevista", detail: "", action: "Agendar" } as const;
   expect(line([both[0]], asks)).toBe("");
-  expect(line(both, asks)).toBe("Faltan 2 cosas para pasar");
+  expect(line(both, asks)).toBe("");
 });

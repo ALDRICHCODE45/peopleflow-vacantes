@@ -22,8 +22,9 @@ export function needsNow(item: Participation, state: BoardChecklist | null): rea
 /** One quiet line on the card. What the card already says with its own words is not said twice. */
 export function CardLock({ item, turn }: { item: Participation; turn: Turn | null }) {
   const state = useBoardChecklist(), interviews = useVacancyInterviews();
-  const said = turn?.kind === "schedule" || !!interviews?.nextOf(item.id), lacks = lacking(needsNow(item, state));
-  if (item.discard || lacks.length === 0 || said && lacks.every(need => need.kind === "interview_done")) return null;
+  const said = !!interviews?.nextOf(item.id), lacks = lacking(needsNow(item, state));
+  // With «Falta agendar su entrevista» above and the checklist below, the card has already said it.
+  if (item.discard || lacks.length === 0 || turn?.kind === "schedule" || said && lacks.every(need => need.kind === "interview_done")) return null;
   return <p data-pf-lock="" className="flex items-start gap-1.5 text-xs leading-4 text-muted-foreground"><LockKeyhole aria-hidden="true" className="mt-px size-3.5 shrink-0 text-status-review" />{lacksText(lacks)}</p>;
 }
 
