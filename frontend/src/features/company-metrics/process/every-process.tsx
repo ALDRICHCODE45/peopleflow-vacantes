@@ -59,7 +59,7 @@ function Columns({ report: { columns }, href }: { report: ProcessReport; href: H
       return <Fragment key={column.key}>
         <TableRow className={cn(STACKED_ROW, open && "border-b-0")}>
           <th scope="row" className={cn("text-left", STACKED_TITLE)}>{several ? <Opener open={open} controls={column.processes.map((_, at) => `${column.key}-${at}`).join(" ")} onToggle={() => toggle(column.key)}>{name}</Opener> : <span className="inline-flex min-h-11 items-center font-semibold">{name}</span>}</th>
-          <TableCell data-label="Llegaron" className={cn(NUMBER, STACKED_CELL)}><span aria-hidden="true" className="mr-3 inline-block h-2 w-28 overflow-hidden rounded-full bg-muted align-middle max-md:hidden"><span className="block h-full rounded-full bg-primary/60" style={{ width: `${column.arrived / most * 100}%` }} /></span>
+          <TableCell data-label="Llegaron" className={cn(NUMBER, STACKED_CELL)}><span aria-hidden="true" className="mr-3 inline-block h-2 w-28 overflow-hidden rounded-full bg-muted align-middle max-md:hidden"><span className="pf-fill block h-full rounded-full bg-primary/60" style={{ width: `${column.arrived / most * 100}%` }} /></span>
             <span className="inline-block min-w-9 max-md:min-w-0">{count(undefined, column.arrived, "llegaron", "font-semibold")}</span></TableCell>
           <TableCell data-label="Tardan" className={cn(NUMBER, STACKED_CELL)}>{column.median_business_days === null || column.kind === "placement" ? "—" : days(column.median_business_days)}</TableCell>
           <TableCell data-label="Están hoy" className={cn(NUMBER, STACKED_CELL)}>{count("here_now", column.here_now, "están hoy")}</TableCell>

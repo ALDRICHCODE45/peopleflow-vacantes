@@ -43,7 +43,7 @@ export function OriginSection({ state, filters, period }: SectionProps<OriginSec
               return <li key={channel} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 md:grid-cols-[220px_minmax(0,1fr)_120px]">
                 <span className="truncate font-medium">{label}</span>
                 <span aria-hidden="true" className="col-span-2 row-start-2 h-2.5 overflow-hidden rounded-full bg-muted md:col-span-1 md:col-start-2 md:row-start-1">
-                  <span data-testid="origin-bar" data-tone={index === 0 ? "accent" : "muted"} className="block h-full rounded-full"
+                  <span data-testid="origin-bar" data-tone={index === 0 ? "accent" : "muted"} className="pf-fill block h-full rounded-full"
                     style={{ width: `${max > 0 ? (value / max) * 100 : 0}%`, background: index === 0 ? CHART_ACCENT : CHART_MUTED }} />
                 </span>
                 <span className="text-right tabular-nums md:col-start-3 md:row-start-1">

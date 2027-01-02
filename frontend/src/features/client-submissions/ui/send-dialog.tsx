@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "cn";
 import { es } from "date-fns/locale";
 import { ArrowLeft, Building2, CalendarDays, Check, ChevronDown, Eye, Lock, Send, X, Zap } from "lucide-react";
+import { Unfold } from "@/components/motion/unfold";
 import { isUnreadable } from "@/components/feedback/unreadable";
 import { ActionStatus } from "@/components/feedback/action-status";
 import { notifyActionResult } from "@/components/feedback/notify";
@@ -245,8 +246,8 @@ function Composer({ vacancyId, title, board, overview, client, items, criteria, 
               ? <><button type="button" aria-expanded={choosingStage} onClick={() => setChoosingStage(value => !value)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-muted focus-visible:pf-focus-outline-inset">
                   <span className="min-w-0 flex-1"><span className="block text-sm text-muted-foreground">{target === plan.current ? many ? "Al enviar, se quedan en" : "Al enviar, se queda en" : many ? "Al enviar, pasan a" : "Al enviar, pasa a"}</span><span className="block font-semibold break-words">{board.stages.find(stage => stage.id === target)?.name ?? "Elige una etapa"}</span></span>
                   <span className="text-sm font-semibold text-primary-text">Cambiar</span><ChevronDown aria-hidden="true" className={cn("size-4 text-primary-text transition-transform motion-reduce:transition-none", choosingStage && "rotate-180")} /></button>
-                  {choosingStage && <ChoiceList className="border-t border-border [&_[data-slot=choice-list]]:rounded-none [&_[data-slot=choice-list]]:shadow-none" legend="Etapa al enviar" hideLegend value={target ?? null} onValueChange={value => set({ target: value })}
-                    options={plan.choices.map(choice => ({ value: choice.id, title: choice.name, description: choice.detail, disabled: choice.blocked, disabledReason: choice.blocked ? choice.detail : undefined }))} />}</>
+                  <Unfold open={choosingStage}>{choosingStage && <ChoiceList className="border-t border-border [&_[data-slot=choice-list]]:rounded-none [&_[data-slot=choice-list]]:shadow-none" legend="Etapa al enviar" hideLegend value={target ?? null} onValueChange={value => set({ target: value })}
+                    options={plan.choices.map(choice => ({ value: choice.id, title: choice.name, description: choice.detail, disabled: choice.blocked, disabledReason: choice.blocked ? choice.detail : undefined }))} />}</Unfold></>
               : <p className="px-4 py-3"><span className="block text-sm text-muted-foreground">Al enviar</span><span className="font-semibold">{plan.stays ? `Quien ya está en «${plan.stays}» se queda ahí, y los demás pasan a su siguiente etapa` : "Cada uno pasa a su siguiente etapa"}</span><span className="block text-sm text-muted-foreground">Vienen de etapas distintas. Si quieres elegir otra, envíalos por separado.</span></p>}
             {target !== undefined && <Advance board={board} stage={plan.kind === "same" ? target : null} reader={reader} many={many} autoAdvance={draft.autoAdvance} onToggle={value => set({ autoAdvance: value })} />}
           </div>

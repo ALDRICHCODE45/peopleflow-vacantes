@@ -49,7 +49,7 @@ html[data-pf-crossfade]::view-transition-new(pf-tabs) { animation: none; }
 /* Something unfolds in its place and pushes the rest (unfold.tsx). */
 .pf-unfold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms var(--pf-ease-out), opacity 180ms var(--pf-ease-out); }
 .pf-unfold > * { min-height: 0; overflow: hidden; }
-.pf-unfold[data-open] > * { animation: pf-unfold-room 240ms; }
+.pf-unfold[data-open] > * { overflow: visible; animation: pf-unfold-room 240ms; }
 @keyframes pf-unfold-room { from, to { overflow: hidden; } }
 .pf-unfold:not([data-open]) { grid-template-rows: 0fr; opacity: 0; }
 @starting-style { .pf-unfold[data-open] { grid-template-rows: 0fr; opacity: 0; } }
