@@ -19,7 +19,7 @@ import type { ColumnId } from "./recruiter-view";
 export type CellParts = { primary: ReactNode; bar?: ReactNode; secondary?: ReactNode; tertiary?: ReactNode };
 export type DeliveryCell = DeliveryPerson & { href: string | null };
 export type CellContext = { card: RecruiterCard; drill: Drill; delivery?: DeliveryCell | null | "loading" | "failed" };
-export type ColumnDef = { id: ColumnId; label: string; width: number; sortable?: boolean; cell: (context: CellContext) => CellParts };
+export type ColumnDef = { id: ColumnId; label: string; /** Width in px. Each header fits in at most 2 lines with its words whole (12 px / 500, tested). */ width: number; cell: (context: CellContext) => CellParts };
 
 const MISSING = "font-normal text-muted-foreground";
 const missing = <span className={MISSING}>{NO_SAMPLE}</span>;
@@ -62,7 +62,7 @@ export const COLUMNS: Record<ColumnId, ColumnDef> = {
       secondary: late || overdue ? `${plural(late, "tarde", "tarde")} · ${plural(overdue, "vencida", "vencidas")}` : "Ninguna tarde ni vencida",
     };
   } },
-  delivery_days: { id: "delivery_days", label: "Días en entregar", width: 96, sortable: false, cell: context => {
+  delivery_days: { id: "delivery_days", label: "Días en entregar", width: 96, cell: context => {
     const d = context.delivery;
     const name = personName(context.card);
     if (d === "loading" || d === undefined) return { primary: <Skeleton className="h-4 w-14" /> };

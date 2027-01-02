@@ -6,11 +6,10 @@ export type SortKey = (typeof SORT_KEYS)[number];
 export type RecruiterSort = { key: SortKey; direction: "ascending" | "descending" };
 export const DEFAULT_SORT: RecruiterSort = { key: "name", direction: "ascending" };
 
-const VALUE: Record<Exclude<SortKey, "name">, (card: RecruiterCard) => number | null> = {
+const VALUE: Record<Exclude<SortKey, "name" | "delivery_days">, (card: RecruiterCard) => number | null> = {
   assigned: card => card.vacancies.assigned,
   // S3: the percentage of «Entregas a tiempo» (the figure the column shows first); the count only breaks a tie.
   on_time: card => onTimeRate(card).value,
-  delivery_days: () => null,
   median: card => card.delivery.median_business_days_to_target,
   delivered: card => card.delivery.delivered_in_tramo,
   placements: card => placementTotal(card.placements),
@@ -29,7 +28,7 @@ const SORT_NAME: Record<SortKey, string> = {
  * order and «Z–A» reverses the named ones, nulls still last. Other columns put values without a sample last in either
  * direction; ties go to the column's own count (`on_time`: «N de M»), then to that same name order.
  */
-export function sortRecruiters(items: readonly RecruiterCard[], { key, direction }: RecruiterSort): RecruiterCard[] {
+export function sortRecruiters(items: readonly RecruiterCard[], { key, direction }: RecruiterSort, deliveryDays?: ReadonlyMap<string, number>): RecruiterCard[] {
   const sign = direction === "ascending" ? 1 : -1;
   if (key === "name") {
     if (direction === "ascending") return [...items];
@@ -37,7 +36,8 @@ export function sortRecruiters(items: readonly RecruiterCard[], { key, direction
   }
   const position = new Map(items.map((item, index) => [item, index]));
   const byName = (a: RecruiterCard, b: RecruiterCard) => position.get(a)! - position.get(b)!;
-  const value = VALUE[key];
+  // The days to deliver come from their own report, after the cards.
+  const value = key === "delivery_days" ? (card: RecruiterCard) => deliveryDays?.get(card.user_id) ?? null : VALUE[key];
   const count = TIEBREAK[key];
   return [...items].sort((a, b) => {
     const left = value(a); const right = value(b);

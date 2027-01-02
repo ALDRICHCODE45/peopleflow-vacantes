@@ -40,6 +40,8 @@ type Role = "owner" | "stakeholder";
 type Go = (patch: Partial<ClientsState>, mode?: "push" | "replace") => void;
 /** From here on a period is long enough to look at its last three months (delivery-time-v1 DT6). */
 const LONG = 180, MOST_WAITING = 4;
+/** The only one there is opens by itself: this says that somebody closed it. */
+const CLOSED = "closed";
 
 /** `/empresa/metricas/clientes`: who asks for vacancies, whether it is more or less, how they answer and how it goes with each one. */
 export function ClientsReportPage() {
@@ -79,10 +81,12 @@ function Report({ data, state, go, role }: { data: ClientsReport; state: Clients
   const { clients, total, period } = data, [whole, setWhole] = useState(false);
   const long = periodDays(period) >= LONG, said = headline(data, long), filters = filtersOnly(state);
   const alone = clients.length === 1 ? clientKey(clients[0]) : undefined, opened = state.open ?? alone;
+  const toggle = (id: string) => go({ open: id !== opened ? id : alone ? CLOSED : undefined }, "replace");
   // Whoever is open is always in sight, also when it is one of the last.
   const rows = firstOf(clients, whole || clients.slice(MOST).some(one => clientKey(one) === state.open), MOST);
-  const answering = clients.filter(({ answers }) => answers && answers.total > 0), lanes = clients.some(({ vacancies }) => vacancies.length > 0);
-  const waiting = data.waiting.length > 0 && <Waiting data={data} role={role} />, why = reasonsOf(clients), aside = Boolean(waiting) || why.total > 0;
+  // With only one there is nobody to compare with, and its own lane already says the rest.
+  const answering = alone ? [] : clients.filter(({ answers }) => answers && answers.total > 0), lanes = clients.some(({ vacancies }) => vacancies.length > 0);
+  const waiting = data.waiting.length > 0 && <Waiting data={data} role={role} />, why = reasonsOf(alone ? [] : clients), aside = Boolean(waiting) || why.total > 0;
 
   if (!clients.length) return <Card className="p-6"><SectionEmpty icon={SearchX} tone="empty" headingLevel={3} title="Nadie te pidió vacantes en este periodo" description="Cuando publiques una vacante de un cliente o de un área de tu empresa, aquí vas a ver quién te pide más y cómo le va contigo. Prueba con más meses o quita un filtro."
     {...(state.recruiter_id || state.requester_kind || state.requester_id || state.template ? { primaryAction: { label: "Quitar los filtros", onClick: () => go({ recruiter_id: undefined, requester_kind: undefined, requester_id: undefined, template: undefined, open: undefined }) } } : {})} /></Card>;
@@ -96,7 +100,7 @@ function Report({ data, state, go, role }: { data: ClientsReport; state: Clients
         <div className="max-md:-ml-2.5"><SectionHelp title="Cómo se calcula este reporte" section="clientes y áreas" body={<Help />} /></div>
       </div>
       {lanes && <div className="flex flex-wrap gap-x-5 gap-y-2 px-6 pt-4 pb-1 text-[13.5px] text-muted-foreground max-md:px-[18px]"><Line state="filled">Cubierta</Line><Line state="open">Sigue abierta</Line><Line state="closed">Cerrada sin contratar</Line></div>}
-      <Lanes clients={rows} period={period} asOf={data.as_of} long={long} opened={opened} onOpen={id => go({ open: id === state.open ? undefined : id }, "replace")}>{client => <One client={client} data={data} role={role} filters={filters} />}</Lanes>
+      <Lanes clients={rows} period={period} asOf={data.as_of} long={long} opened={opened} onOpen={toggle}>{client => <One client={client} data={data} role={role} filters={filters} />}</Lanes>
       {clients.length > rows.length && <button type="button" className={cn(LINK, "mb-2 self-start px-6")} onClick={() => setWhole(true)}>Ver los {clients.length}<ChevronRight aria-hidden="true" className="size-4" /></button>}
     </Card>
 
@@ -119,12 +123,13 @@ function Report({ data, state, go, role }: { data: ClientsReport; state: Clients
 const TONE = { less: "text-status-success", more: "text-(--hot)", same: "text-muted-foreground" } as const;
 
 /** What goes with one client, in its own lane. */
-function One({ client, data: { total, period }, role, filters }: { client: ClientFigure; data: ClientsReport; role: Role; filters: ReturnType<typeof filtersOnly> }) {
+function One({ client, data: { total, period, clients }, role, filters }: { client: ClientFigure; data: ClientsReport; role: Role; filters: ReturnType<typeof filtersOnly> }) {
   const { answers, delivery: given, requester } = client, all = vacanciesOf(requester, filters, period);
   const parts = ([["open", "Abiertas hoy", client.open], ["filled", "Cubiertas", client.filled], ["closed", "Cerradas sin contratar", client.closed]] as const).filter(([, , value]) => value > 0);
-  const answer = answers && answers.median_business_days !== null && total.median_business_days_to_answer !== null ? against(answers.median_business_days, total.median_business_days_to_answer) : null;
-  const gave = given.median_business_days !== null && total.median_business_days_to_deliver !== null ? against(given.median_business_days, total.median_business_days_to_deliver) : null;
-  const rows: { label: string; value: string; more?: string }[] = [given.median_business_days === null ? { label: "Le entregas en", value: "—", more: "nada entregado" } : { label: "Le entregas en", value: days(given.median_business_days), more: gave?.text }];
+  const many = clients.length > 1;
+  const answer = many && answers && answers.median_business_days !== null && total.median_business_days_to_answer !== null ? against(answers.median_business_days, total.median_business_days_to_answer) : null;
+  const gave = many && given.median_business_days !== null && total.median_business_days_to_deliver !== null ? against(given.median_business_days, total.median_business_days_to_deliver) : null;
+  const rows: { label: string; value: string; more?: string }[] = [given.median_business_days === null ? { label: "Le entregas en", value: "—", more: "nada entregado" } : { label: "Le entregas en", value: days(given.median_business_days), more: gave ? gave.text : undefined }];
   if (given.deliveries) rows.push({ label: "A tiempo", value: number.format(given.on_time), more: `de ${number.format(given.deliveries)}` });
   rows.push({ label: "Contratados", value: number.format(client.hired) });
   if (client.hired) rows.push({ label: "No se quedaron", value: number.format(client.left), more: `de ${number.format(client.hired)}` });

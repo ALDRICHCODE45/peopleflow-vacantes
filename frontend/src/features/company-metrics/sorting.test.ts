@@ -45,3 +45,12 @@ it("toggles a column ascending then descending and names the order", () => {
   expect(sortLabel({ key: "name", direction: "ascending" })).toBe("Orden: nombre (A–Z)");
   expect(sortLabel({ key: "conversion", direction: "descending" })).toBe("Orden: conversión (mayor a menor)");
 });
+
+it("sorts by the days to deliver, which come from their own report; who delivered nothing goes last either way", () => {
+  const items = [andrea(), carlos(), fernanda()], days = new Map([[items[0].user_id, 12], [items[2].user_id, 8]]);
+  const order = (direction: RecruiterSort["direction"], from?: ReadonlyMap<string, number>) => sortRecruiters(items, { key: "delivery_days", direction }, from).map(item => item.user_id);
+  expect(order("ascending", days)).toEqual([items[2], items[0], items[1]].map(item => item.user_id));
+  expect(order("descending", days)).toEqual([items[0], items[2], items[1]].map(item => item.user_id));
+  // Not read yet: the order of always.
+  expect(order("ascending")).toEqual(items.map(item => item.user_id));
+});

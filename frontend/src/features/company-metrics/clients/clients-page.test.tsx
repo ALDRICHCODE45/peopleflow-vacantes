@@ -133,6 +133,13 @@ describe("what can be chosen", () => {
     expect(lane("Grupo Bimbo")).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByText(/Toca a un cliente/)).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
+    // Nobody to compare with, and nothing said twice.
+    for (const title of ["Quién contesta rápido y quién te hace esperar", "Por qué te dicen que no"]) expect(screen.queryByRole("heading", { name: title })).toBeNull();
+    expect(screen.queryByText(/lo normal/)).toBeNull();
+    await userEvent.click(lane("Grupo Bimbo"));
+    expect(lane("Grupo Bimbo")).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(lane("Grupo Bimbo"));
+    expect(lane("Grupo Bimbo")).toHaveAttribute("aria-expanded", "true");
   });
 });
 

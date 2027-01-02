@@ -16,7 +16,7 @@ Branch `feat/delivery-time`. Contract `docs/contracts/delivery-time-v1.md`. Draw
 - [x] T1 (S1-S4) API: `GET …/metrics/delivery-time`, tests first. In staging: #198 `b04d4477`.
 - [x] T2 (S1-S5) Page `/empresa/metricas/entregas`, and its door from Métricas.
 - [x] T3 Walk in a production build with people in it, his yes («Si hermano, me gusta mucho»), staging: #199 `a478fe8f`.
-- [ ] T4 (S6) The column «Días en entregar» in «Desempeño por reclutador».
+- [x] T4 (S6) The column «Días en entregar» in «Desempeño por reclutador».
 
 ## Log
 

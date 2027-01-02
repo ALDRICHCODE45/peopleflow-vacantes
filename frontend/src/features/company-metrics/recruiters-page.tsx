@@ -90,7 +90,8 @@ function RecruitersWorkspace({ role }: { role: "owner" | "stakeholder" }) {
   const failure = state.status === "failed" ? state.failure : null;
   const list = failure ? null : state.data;
   const data = list?.items ?? null;
-  const items: RecruiterCard[] = useMemo(() => sortRecruiters(data ?? [], view.sort), [data, view.sort]);
+  const deliveryDays = useMemo(() => new Map(dp.data?.map(one => [one.user_id, one.median_business_days])), [dp.data]);
+  const items: RecruiterCard[] = useMemo(() => sortRecruiters(data ?? [], view.sort, deliveryDays), [data, view.sort, deliveryDays]);
   const periodError = failure?.reason === "invalid_filter" ? (({ from, to }) => from ?? to)(fieldErrors(failure.fields)) : undefined;
   // As the Métricas header: when the numbers were computed, the period and the definitions they follow (artboard `.hp`).
   const freshness = [list?.as_of && `Actualizado ${momentLabel(list.as_of)}`, periodLabel(period), list?.definitions_version && `Definiciones ${list.definitions_version}`,

@@ -121,7 +121,7 @@ function RecruiterRow({ card, detail, href, deliveryPerson, deliveryStatus, deli
     <TableCell data-label="Entregas a tiempo" className="h-14 px-3 text-right tabular-nums max-md:col-start-2 max-md:row-start-1 max-md:block max-md:h-auto max-md:p-0">
       {onTime.value === null ? <span className="text-muted-foreground max-md:block max-md:max-w-20 max-md:text-xs max-md:leading-4 max-md:whitespace-normal">{NO_SAMPLE}</span>
         : <span className="inline-flex items-center justify-end gap-3 max-md:gap-1">
-          <span aria-hidden="true" className="h-2 w-28 overflow-hidden rounded-full bg-muted max-md:hidden">
+          <span aria-hidden="true" className="h-2 w-28 overflow-hidden rounded-full bg-muted max-md:hidden @max-5xl/main:w-16">
             <span className="block h-full rounded-full" style={{ width: `${onTime.value * 100}%`, background: "color-mix(in oklab, var(--primary) 60%, var(--pf-tint-base))" }} />
           </span>
           <Figure href={href(delivered("on_time"), onTime.numerator)} className="min-w-10 font-semibold"
@@ -176,7 +176,7 @@ function RecruitersSkeleton() {
     <div className="flex justify-between gap-6"><Skeleton className="h-3 w-24" /><Skeleton className="h-3 w-1/2" /></div>
     {[0, 1, 2, 3, 4].map(row => <div key={row} className="flex h-14 items-center gap-3 border-t">
       <Skeleton className="size-8 rounded-full" /><Skeleton className="h-4 w-40" />
-      <Skeleton className="ml-auto h-4 w-10" /><Skeleton className="h-2 w-28 rounded-full" /><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-10" /><Skeleton className="h-4 w-20" />
+      <Skeleton className="ml-auto h-4 w-10" /><Skeleton className="h-2 w-28 rounded-full @max-5xl/main:w-16" /><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-10" /><Skeleton className="h-4 w-20" />
     </div>)}
   </Card>;
 }

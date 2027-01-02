@@ -79,13 +79,6 @@ export function TableCols({ visible }: { visible: readonly ColumnId[] }) {
   return <colgroup><col style={{ width: FIRST_WIDTH }} />{visible.map(id => <col key={id} style={{ width: COLUMNS[id].width }} />)}<col style={{ width: CHEVRON_WIDTH }} /></colgroup>;
 }
 
-/**
- * The full recruiter table (S2, artboard `recruiter-table-redesign/01`): from `md` a table with grouped headers, the person
- * and both header rows sticky (the eight columns fit at 1440 with the app sidebar open without scrolling sideways, and then the region neither scrolls
- * nor caps its height: the page scrolls and the headers stick to the viewport; narrower, the region scrolls both ways and holds them; cells wrap,
- * extending the audit-table exception of `design/system.md`); below `md` one card per person with the same groups, no
- * sideways scroll (rule 14).
- */
 function deliveryForCard(delivery: Props["delivery"], userId: string): DeliveryCell | null | "loading" | "failed" {
   if (delivery === "loading" || delivery === undefined) return "loading";
   if (delivery === "failed") return "failed";
@@ -93,6 +86,13 @@ function deliveryForCard(delivery: Props["delivery"], userId: string): DeliveryC
   return person ? { ...person, href: delivery.href(userId) } : null;
 }
 
+/**
+ * The full recruiter table (S2, artboard `recruiter-table-redesign/01`): from `md` a table with grouped headers, the person
+ * and both header rows sticky (the eight columns fit at 1440 with the app sidebar open without scrolling sideways, and then the region neither scrolls
+ * nor caps its height: the page scrolls and the headers stick to the viewport; narrower, the region scrolls both ways and holds them; cells wrap,
+ * extending the audit-table exception of `design/system.md`); below `md` one card per person with the same groups, no
+ * sideways scroll (rule 14).
+ */
 export function RecruiterTable({ items, sort, hidden, onSort, href, drill, delivery }: Props) {
   const router = useRouter();
   const visible = COLUMN_IDS.filter(id => !hidden.includes(id));
@@ -138,9 +138,7 @@ export function RecruiterTable({ items, sort, hidden, onSort, href, drill, deliv
             <TableRow className="border-0 hover:bg-transparent">
               {groups.flatMap(group => group.columns).map(id => <TableHead key={id} scope="col" aria-sort={ariaSort(sort, id)}
                 className={cn(STICKY_HEAD, "top-10 border-b px-1 align-bottom", starts.has(id) && "shadow-[inset_1px_0_0_var(--border)]")}>
-                {COLUMNS[id].sortable === false
-                  ? <span className={cn("flex min-h-10 items-end px-1 py-1 text-xs leading-tight text-muted-foreground", "ml-auto justify-end text-right")}>{COLUMNS[id].label}</span>
-                  : <SortButton id={id} label={COLUMNS[id].label} sort={sort} onSort={onSort} numeric />}
+                <SortButton id={id} label={COLUMNS[id].label} sort={sort} onSort={onSort} numeric />
               </TableHead>)}
             </TableRow>
           </TableHeader>

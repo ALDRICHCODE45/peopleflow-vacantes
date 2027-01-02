@@ -117,12 +117,10 @@ describe("full recruiter table at desktop width (S2)", () => {
     return lines;
   };
 
-  const PLAIN_HEADER_CHROME = 8;
-
   it("wraps headers on spaces only: every word inside its column with at least 2 px to spare, in at most 2 lines (12 px / 500, sidebar open)", () => {
     show();
     for (const id of COLUMN_IDS) {
-      const chrome = COLUMNS[id].sortable === false ? PLAIN_HEADER_CHROME : SORT_BUTTON_CHROME;
+      const chrome = SORT_BUTTON_CHROME;
       const available = COLUMNS[id].width - chrome;
       const lines = wrap(COLUMNS[id].label, available);
       expect(lines.length, `${COLUMNS[id].label} in ${COLUMNS[id].width} px`).toBeLessThanOrEqual(2);
@@ -140,7 +138,6 @@ describe("full recruiter table at desktop width (S2)", () => {
   it("sets the column headers at the table-header size of the recruiter table, 12 px medium", () => {
     show();
     for (const id of COLUMN_IDS) {
-      if (COLUMNS[id].sortable === false) continue;
       const button = within(table()).getByRole("button", { name: new RegExp(COLUMNS[id].label) });
       expect(button).toHaveClass("text-xs");
       expect(button.className).not.toMatch(/(^|\s)text-(sm|base)(\s|$)/);
@@ -301,11 +298,5 @@ describe("«Días en entregar» column in the full table (S6)", () => {
     expect(within(rowOf("Mariana")).getByText("Mariana Torres")).toBeInTheDocument();
     expect(within(rowOf("Mariana")).getByText("—")).toBeInTheDocument();
     expect(within(rowOf("Mariana")).getByText("No se pudo leer")).toBeInTheDocument();
-  });
-
-  it("does not render a sort button for the delivery column", () => {
-    show({ delivery: { people: deliveryMap(), href: deliveryLink } });
-    const deliveryHeader = within(table()).getAllByRole("columnheader").find(h => h.textContent === "Días en entregar")!;
-    expect(within(deliveryHeader).queryByRole("button")).toBeNull();
   });
 });
