@@ -65,7 +65,7 @@ describe("dashboard detail page (artboard 08 anatomy)", () => {
     expect(search()).toEqual({ kind: "deliveries", window: "90" });
   });
 
-  it("lists candidates in process as plain text, with the vacancy chip, the stage switch and «Solo detenidos»", async () => {
+  it("lists candidates in process as plain text, with the vacancy chip, the switch of columns and «Solo detenidos»", async () => {
     at(`kind=candidates&window=30&in_process=true&vacancy_id=${draftId}`);
     candidates.mockResolvedValue({ ok: true, data: { kind: "candidates", page: dashboardCandidates({ applied_filters: { in_process: true, vacancy: { draft_id: draftId, title: "Analista de crédito Sr." } } }) } });
     render(<DashboardDetailPage />);
@@ -76,8 +76,8 @@ describe("dashboard detail page (artboard 08 anatomy)", () => {
     expect(within(chips).getByText("Vacante: Analista de crédito Sr.")).toBeInTheDocument();
     await userEvent.click(within(chips).getByRole("button", { name: "Quitar filtro Vacante: Analista de crédito Sr." }));
     expect(search()).toEqual({ kind: "candidates", window: "30", in_process: "true" });
-    await userEvent.click(within(screen.getByRole("group", { name: "Etapa" })).getByRole("button", { name: "Screening 2" }));
-    expect(search().stage_kind).toBe("screening");
+    await userEvent.click(within(screen.getByRole("group", { name: "Columna" })).getByRole("button", { name: "Entrevista 7" }));
+    expect(search().column_name).toBe("Entrevista");
     await userEvent.click(screen.getByRole("button", { name: "Solo detenidos 2" }));
     expect(search().stalled).toBe("true");
   });

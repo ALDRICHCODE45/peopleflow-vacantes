@@ -66,8 +66,8 @@ export const pipelineSchema = z.object({
   ...headerShape,
   stalled_threshold_business_days: count,
   stages: z.array(z.object({ kind: z.enum(STAGE_KINDS), candidates: count, median_business_days_in_stage: z.number().nonnegative().finite().nullable(), stalled: count }).strict()),
-  // process-report-v1 §5; absent on an old API.
-  columns: z.array(columnFigureSchema).optional(),
+  // process-report-v1 §5: the same people by the column they are in, with the names of the company.
+  columns: z.array(columnFigureSchema),
 }).strict();
 
 /** §3.4 Vacantes activas: the five published vacancies in scope with most «en proceso» (DD2), 0 included. */

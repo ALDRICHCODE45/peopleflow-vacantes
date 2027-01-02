@@ -15,11 +15,11 @@ function help(threshold: number | undefined): [string, string][] {
     ["Entregas vencidas", "Entregas de candidatos de vacantes abiertas (también pausadas) cuya fecha meta ya pasó sin completar los candidatos prometidos. «Venció hace N días hábiles» cuenta desde la fecha meta; primero la más atrasada."],
     ["Vencen esta semana", "Entregas aún incompletas con fecha meta de hoy al domingo de esta semana, hora del centro de México; primero la más próxima."],
     ["Candidatos detenidos", `Personas con ${days} o más en la misma etapa. Placement no cuenta. «N días sin avanzar» son días hábiles.`],
-    ["Pipeline por etapa", "Foto de hoy, no depende del periodo: candidatos activos de tus vacantes abiertas por el tipo de su etapa actual. Las columnas propias de cada vacante se suman juntas."],
+    ["Candidatos por columna", "Foto de hoy, no depende del periodo: candidatos activos de tus vacantes abiertas por la columna en la que están, con los nombres que tú pusiste. Las que se llaman igual en varias vacantes se suman."],
   ];
 }
 
-/** «Seguimiento» (artboard 09): «Necesita atención» on 8 columns beside «Pipeline por etapa» on 4; each card loads on its own. */
+/** «Seguimiento» (artboard 09): «Necesita atención» on 8 columns beside «Candidatos por columna» on 4; each card loads on its own. */
 export function FollowUpSection({ attention, pipeline, drill, today }: {
   attention: SectionState<AttentionSection>; pipeline: SectionState<PipelineSection>; drill: Drill; today: string;
 }) {
@@ -29,7 +29,7 @@ export function FollowUpSection({ attention, pipeline, drill, today }: {
       <CardSlot state={attention} subject="lo que necesita atención" className="lg:col-span-8" skeleton={<ListSkeleton tabs rows={5} />}>
         {data => <AttentionCard data={data} drill={drill} today={today} />}
       </CardSlot>
-      <CardSlot state={pipeline} subject="el pipeline por etapa" className="lg:col-span-4" skeleton={<ListSkeleton rows={6} />}>
+      <CardSlot state={pipeline} subject="tus candidatos por columna" className="lg:col-span-4" skeleton={<ListSkeleton rows={6} />}>
         {data => <PipelineCard data={data} drill={drill} />}
       </CardSlot>
     </div>

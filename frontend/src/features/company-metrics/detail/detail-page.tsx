@@ -7,9 +7,10 @@ import { SectionEmpty } from "@/components/feedback/state-card";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { loadDetailAction } from "../actions";
+import { ColumnSwitch } from "../choice";
 import { MetricsAccessGate } from "../metrics-page";
 import { MetricsFailureCard } from "../metrics-workspace";
-import { CHANNEL_LABEL, CLOSE_REASON_LABEL, dayLabel, momentLabel, number, REASSIGNMENT_REASON_LABEL, STAGE_KIND_LABEL, type DetailPage } from "../model";
+import { CHANNEL_LABEL, CLOSE_REASON_LABEL, dayLabel, momentLabel, number, REASSIGNMENT_REASON_LABEL, type DetailPage } from "../model";
 import { mexicoToday } from "../period";
 import { ProcessNote, VacancyWithKind } from "../process-kind";
 import { effectivePeriod } from "../url-state";
@@ -164,13 +165,12 @@ function statusOptions(state: DetailState, data: DetailPage): { label: string; o
       return withAll("Motivo de cierre", "Todas", Object.entries(data.page.facets.close_reason).map(([key, count]) => [key, CLOSE_REASON_LABEL[key as keyof typeof CLOSE_REASON_LABEL], count]));
     case "placements": return withAll("Permanencia", "Todos", [["true", HELD_LABEL.true, data.page.facets.held.true], ["false", HELD_LABEL.false, data.page.facets.held.false]]);
     case "reassignments": return withAll("Motivo", "Todas", Object.entries(data.page.facets.reason).map(([key, count]) => [key, REASSIGNMENT_REASON_LABEL[key as keyof typeof REASSIGNMENT_REASON_LABEL], count]));
-    // `retired` arrives only when > 0, so it appears only then.
-    case "candidates": return withAll("Etapa", "Todas", Object.entries(data.page.facets.stage_kind).flatMap(([key, count]): [string, string, number][] =>
-      count === undefined ? [] : [[key, STAGE_KIND_LABEL[key as keyof typeof STAGE_KIND_LABEL], count]]));
+    case "candidates": return null;
     case "applications": return withAll("Canal", "Todos", Object.entries(data.page.facets.channel).map(([key, count]) => [key, CHANNEL_LABEL[key as keyof typeof CHANNEL_LABEL], count]));
   }
 }
 function StatusSwitch({ state, data, onChange }: { state: DetailState & { kind: ListKind }; data: DetailPage; onChange: (value: string | undefined) => void }) {
+  if (data.kind === "candidates") return <ColumnSwitch columns={data.page.facets.column} selected={state.params.column_name} onChange={onChange} />;
   const status = statusOptions(state, data);
   if (!status) return null;
   return <FacetSwitch label={status.label} options={status.options} selected={state.params[FACET_PARAM[state.kind]]} onChange={onChange} />;

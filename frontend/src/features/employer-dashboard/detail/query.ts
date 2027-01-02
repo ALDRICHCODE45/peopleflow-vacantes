@@ -1,4 +1,5 @@
 import { STAGE_KINDS, UUID_PATTERN } from "@/features/company-metrics/model";
+import { columnName } from "@/features/company-metrics/detail/query";
 import { DASHBOARD_DETAIL_PATH, type DashboardListKind } from "../drilldown";
 import { parseWindow, type DashboardWindow } from "../model";
 
@@ -15,13 +16,13 @@ export type DashboardDetailParams = Record<string, string>;
 /** The window is kept apart from the filters: the page keeps the one it receives and never offers to change it. */
 export type DashboardDetailState = { kind: DashboardListKind; window: DashboardWindow; params: DashboardDetailParams };
 
-type Rule = { multi?: readonly string[]; one?: readonly string[]; date?: true };
+type Rule = { multi?: readonly string[]; one?: readonly string[]; date?: true; text?: true };
 export const ORGANIC_CHANNELS = "portal,careers_site,unknown";
 const CHANNELS = ["portal", "careers_site", "manual", "unknown"] as const;
 /** Each kind's filters in the order they are sent; `vacancy_id`, `sort` and `order` follow for every list. */
 const KIND_RULES: Record<DashboardListKind, Record<string, Rule>> = {
   // Only true can be asked for; `on` is a day of the in-process series and needs in_process.
-  candidates: { in_process: { one: ["true"] }, on: { date: true }, stage_kind: { multi: STAGE_KINDS }, stalled: { one: ["true"] } },
+  candidates: { in_process: { one: ["true"] }, on: { date: true }, stage_kind: { multi: STAGE_KINDS }, column_name: { text: true }, stalled: { one: ["true"] } },
   deliveries: { state: { one: ["overdue", "due_this_week"] } },
   // Only the published vacancies can be asked for (§3.1).
   vacancies: { status: { one: ["published"] } },
@@ -35,7 +36,7 @@ export const SORTS: Record<DashboardListKind, readonly string[]> = {
   applications: ["total", "title"],
 };
 /** The filter the status switch of each kind rewrites (its facet). */
-export const FACET_PARAM: Record<DashboardListKind, string> = { candidates: "stage_kind", deliveries: "state", vacancies: "status", applications: "channel" };
+export const FACET_PARAM: Record<DashboardListKind, string> = { candidates: "column_name", deliveries: "state", vacancies: "status", applications: "channel" };
 
 /** A real calendar day, `YYYY-MM-DD`. */
 function validDate(value: string): boolean {
@@ -50,6 +51,7 @@ function readRule(values: string[], rule: Rule): string | undefined {
   const value = values[0];
   if (value === undefined) return undefined;
   if (rule.one) return rule.one.includes(value) ? value : undefined;
+  if (rule.text) return columnName(value);
   return validDate(value) ? value : undefined;
 }
 

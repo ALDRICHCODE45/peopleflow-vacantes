@@ -1,0 +1,49 @@
+/* The river of people through the columns of the company. The rows are shared by every column (subgrid), so a long name makes room for
+   itself in all of them; the river is drawn over the real places of the icons. */
+.report {
+  --hot: oklch(0.55 0.17 45);
+  --hot-band: oklch(0.78 0.13 62);
+}
+:global(.dark) .report {
+  --hot: oklch(0.8 0.13 62);
+  --hot-band: oklch(0.62 0.13 52);
+}
+
+.river {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px repeat(var(--columns), minmax(124px, 1fr));
+  grid-template-rows: 58px 176px repeat(4, auto);
+  padding: 8px 14px 16px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.river[data-after="true"] { mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent); }
+.labels, .column { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; align-items: center; }
+/* Only a word that would not fit whole is cut in two. */
+.name { hyphenate-limit-chars: 15 6 5; }
+/* They stay in sight while a long process moves sideways. */
+.labels { position: sticky; left: 0; z-index: 4; padding-left: 24px; background: var(--card); }
+.river[data-before="true"] .labels::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 16px; background: linear-gradient(90deg, var(--card), transparent); pointer-events: none; }
+.column { position: relative; min-width: 0; justify-items: center; text-align: center; padding: 0 6px 12px; border-radius: 22px; outline: none; transition: background 0.15s; }
+.column > * { position: relative; z-index: 2; }
+.column[data-on="true"] { background: var(--brand-selected-bg); box-shadow: inset 0 0 0 1.5px var(--brand-selected-edge); }
+.column:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+@media (hover: hover) { .column:not([data-on="true"]):hover { background: color-mix(in oklab, var(--muted) 65%, transparent); } }
+
+.place { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 17px; background: var(--card); box-shadow: 0 0 0 1px var(--border), 0 8px 18px -10px rgb(26 22 38 / 0.4); }
+.column[data-client="true"] .place { background: var(--primary); color: var(--primary-foreground); }
+.column[data-slow="true"] .place { box-shadow: 0 0 0 2px var(--hot-band), 0 8px 18px -10px rgb(26 22 38 / 0.4); }
+.column[data-last="true"] .place { color: var(--status-success); }
+
+.water { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+.share { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 99px; background: var(--card); box-shadow: 0 0 0 1px var(--border); font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* A phone: the river falls, and each column opens where it is. */
+.river[data-down="true"] { display: block; padding: 4px 10px 12px; overflow: visible; }
+.river[data-down="true"] .column { display: grid; width: 100%; grid-template-columns: 92px minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 2px 12px; justify-items: start; text-align: left; min-height: 92px; padding: 13px 10px 13px 4px; border-radius: 20px; }
+.river[data-down="true"] .place { grid-row: 1 / 3; justify-self: center; }
+.opened { position: relative; z-index: 2; }
+@media (prefers-reduced-motion: no-preference) { .opened { animation: appear 0.22s cubic-bezier(0.22, 1, 0.36, 1); } }
+@keyframes appear { from { opacity: 0.3; transform: translateY(6px); } }

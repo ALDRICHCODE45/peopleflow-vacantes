@@ -49,7 +49,7 @@ export function MetricsSection<T>({ title, subject, help, state, skeleton, actio
 }
 
 /** Rule 7: the explanation lives behind one ghost trigger per section heading. */
-function SectionHelp({ title, body, section }: { title: string; body: ReactNode; section: string }) {
+export function SectionHelp({ title, body, section }: { title: string; body: ReactNode; section: string }) {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger render={<Button type="button" variant="ghost" className="min-h-10 text-muted-foreground" aria-label={`Cómo se calcula: ${section}`} />}>

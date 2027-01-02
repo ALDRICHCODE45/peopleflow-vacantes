@@ -9,7 +9,8 @@ import {
   loadClosuresAction, loadComplianceAction, loadDelaysAction, loadOriginAction, loadPipelineAction, loadRecruiterListAction, loadRecruitersAction, loadSummaryAction,
 } from "./actions";
 import { closures, compliance, delays, origin, pipeline, summaryV2 } from "./test-fixtures";
-import { loadDetailAction } from "./actions";
+import { loadDetailAction, loadProcessAction, loadProcessPeopleAction } from "./actions";
+import { peoplePage, report, TEMPLATE } from "./process/testing";
 import { applicationList, candidateList, deliveryList, jorgeId, placementList, reassignmentList, vacancyList } from "./test-fixtures";
 import { card, carlos, clientId, deliveries, draftId, marianaId, placements, reassignmentPage, recruiterDetail, recruiterPage, summary, vacancyPage } from "./test-fixtures";
 
@@ -270,5 +271,38 @@ describe("process_kind (replacement-processes-v1 «Metrics»)", () => {
   it("answers an old backend's rejection as invalid_filter at the process_kind field", async () => {
     fetchMock.mockResolvedValue(envelope(422, "invalid_filter", { fields: [{ field: "process_kind", code: "unknown" }] }));
     expect(await loadSummaryAction(filters)).toMatchObject({ ok: false, reason: "invalid_filter", fields: [{ field: "process_kind", code: "unknown" }] });
+  });
+});
+
+describe("the report of the company's own process (process-report-v1)", () => {
+  const column = "c_0123456789abcdef";
+  it("opens in the process with more people when nobody chose one, and says which", async () => {
+    fetchMock.mockImplementation(async () => Response.json(report()));
+    expect(await loadProcessAction({ from: "2026-10-04", to: "2027-01-01" })).toEqual({ ok: true, data: { report: report(), template: TEMPLATE } });
+    expect([call(0).url.search, call(1).url.search]).toEqual(["?from=2026-10-04&to=2027-01-01", `?from=2026-10-04&to=2027-01-01&template=${TEMPLATE}`]);
+  });
+  it("reads once what was chosen, and every process without a template filter", async () => {
+    fetchMock.mockImplementation(async () => Response.json(report()));
+    expect(await loadProcessAction({ template: "none", recruiter_id: marianaId })).toMatchObject({ ok: true, data: { template: "none" } });
+    expect(await loadProcessAction({ template: "all" })).toMatchObject({ ok: true, data: { template: "all" } });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(call(0).url.pathname).toBe("/v2/me/company/metrics/process");
+    expect(call(0).url.searchParams.get("template")).toBe("none");
+    expect(call(1).url.searchParams.has("template")).toBe(false);
+  });
+  it("has an answer for a company without vacancies, without asking twice", async () => {
+    fetchMock.mockImplementation(async () => Response.json(report({ processes: [], columns: [] })));
+    expect(await loadProcessAction({})).toMatchObject({ ok: true, data: { template: "all" } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("reads the people of a column by pages, or only the first three, and never without a column", async () => {
+    fetchMock.mockImplementation(async () => Response.json(peoplePage()));
+    expect(await loadProcessPeopleAction({ query: { template: "none", column, what: "left", view: "table" }, cursor: "next" })).toEqual({ ok: true, data: peoplePage() });
+    expect(call(0).url.pathname).toBe("/v2/me/company/metrics/process-people");
+    expect(Object.fromEntries(call(0).url.searchParams)).toEqual({ from: "2026-08-10", to: "2026-11-07", template: "none", column, what: "left", limit: "50", cursor: "next" });
+    await loadProcessPeopleAction({ query: { column }, few: true });
+    expect(call(1).url.searchParams.get("limit")).toBe("3");
+    expect(await loadProcessPeopleAction({ query: { what: "left" } })).toMatchObject({ ok: false, reason: "not_found" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

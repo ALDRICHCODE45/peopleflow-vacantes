@@ -32,6 +32,7 @@ export function figureTitle({ kind, params }: DashboardDetailState): string {
   switch (kind) {
     case "candidates": {
       const base = params.stalled === "true" ? "Candidatos detenidos" : params.in_process === "true" ? "Candidatos en proceso" : "Candidatos";
+      if (params.column_name) return `${base} en ${params.column_name}`;
       const stage = single(params.stage_kind);
       return stage ? `${base} en ${STAGE_KIND_LABEL[stage as StageKind]}` : base;
     }
@@ -62,6 +63,7 @@ export function filterChips(state: DashboardDetailState, applied?: DashboardAppl
   if (params.in_process) add("in_process", "En proceso", ["in_process", "on"]);
   if (params.on) add("on", `Al cierre del ${dayLabel(params.on)}`);
   if (params.stage_kind) add("stage_kind", `Etapa: ${list(params.stage_kind, STAGE_KIND_LABEL)}`);
+  if (params.column_name) add("column_name", `Columna: ${params.column_name}`);
   if (params.stalled) add("stalled", "Solo detenidos");
   if (params.state) add("state", `Estado: ${STATE_LABEL[params.state]}`);
   if (params.status) add("status", `Estado: ${STATUS_LABEL[params.status]}`);

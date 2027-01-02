@@ -16,7 +16,7 @@ export type DetailParams = Record<string, string>;
 /** `back`: the board the figure was opened from (validated), kept apart from the API query. */
 export type DetailState = { kind: DrilldownKind; params: DetailParams; back?: string };
 
-type Rule = { multi?: readonly string[]; one?: readonly string[]; uuid?: true; month?: true };
+type Rule = { multi?: readonly string[]; one?: readonly string[]; uuid?: true; month?: true; text?: true };
 const DELIVERY_RESULTS = ["on_time", "late", "overdue", "pending", "not_configured"] as const;
 const CLOSE_REASONS = ["filled", "cancelled", "other", "no_reason"] as const;
 const REASSIGNMENT_REASONS = ["workload", "recruiter_departure", "performance", "client_request", "other"] as const;
@@ -30,7 +30,7 @@ const KIND_RULES: Record<ListKind, Record<string, Rule>> = {
   placements: { recipient: { uuid: true }, held: { one: ["true", "false"] } },
   reassignments: { direction: { one: ["received", "lost"] }, reason: { multi: REASSIGNMENT_REASONS } },
   // Only the stalled rows can be asked for (§5.5).
-  candidates: { stage_kind: { multi: STAGE_KINDS }, stalled: { one: ["true"] } },
+  candidates: { stage_kind: { multi: STAGE_KINDS }, column_name: { text: true }, stalled: { one: ["true"] } },
   applications: { channel: { multi: ["portal", "careers_site", "manual", "unknown"] } },
 };
 /** Sort keys per list (§5.1–§5.6), the default first. */
@@ -47,10 +47,12 @@ const TEXT_SORTS = ["title", "candidate", "reason"];
 export const defaultOrder = (sort: string): "asc" | "desc" => TEXT_SORTS.includes(sort) ? "asc" : "desc";
 /** The filter the status switch of each kind rewrites (its facet). */
 export const FACET_PARAM: Record<ListKind, string> = {
-  deliveries: "result", vacancies: "close_reason", placements: "held", reassignments: "reason", candidates: "stage_kind", applications: "channel",
+  deliveries: "result", vacancies: "close_reason", placements: "held", reassignments: "reason", candidates: "column_name", applications: "channel",
 };
 
 const validMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+/** A column is asked for by its name (process-report-v1 §5): 80 characters at most, never blank. */
+export const columnName = (value: string) => value.trim() && value.trim().length <= 80 ? value.trim() : undefined;
 function readRule(values: string[], rule: Rule): string | undefined {
   if (rule.multi) {
     const kept = [...new Set(values.flatMap(value => value.split(",")).filter(value => rule.multi!.includes(value)))];
@@ -60,6 +62,7 @@ function readRule(values: string[], rule: Rule): string | undefined {
   if (value === undefined) return undefined;
   if (rule.one) return rule.one.includes(value) ? value : undefined;
   if (rule.uuid) return UUID_PATTERN.test(value) ? value : undefined;
+  if (rule.text) return columnName(value);
   return validMonth(value) ? value : undefined;
 }
 

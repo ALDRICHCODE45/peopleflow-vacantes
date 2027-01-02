@@ -82,8 +82,8 @@ describe("replacement keys on the dashboard vacancy ref (deployment step 1)", ()
 
 describe("the columns with the names of the company (process-report-v1 §5)", () => {
   const columns = [{ name: "Quick Meeting", kind: "custom" as const, candidates: 3, median_business_days_in_stage: 2.5, stalled: 1 }];
-  it("are read when they come, and an API without them is still read", () => {
+  it("come with their figures, and are never left out", () => {
     expect(pipelineSchema.parse(pipeline({ columns })).columns).toEqual(columns);
-    expect(pipelineSchema.parse(pipeline()).columns).toBeUndefined();
+    expect(pipelineSchema.safeParse({ ...pipeline(), columns: undefined }).success).toBe(false);
   });
 });

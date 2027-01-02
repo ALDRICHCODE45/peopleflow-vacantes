@@ -103,22 +103,28 @@ describe("Necesita atención (artboard 09, rule 13)", () => {
   });
 });
 
-describe("Pipeline por etapa", () => {
-  it("lists every stage with its count, stalled people and «Al día»", () => {
+describe("Candidatos por columna", () => {
+  it("lists every column of the company with its count, stalled people and «Al día»", () => {
     show();
-    const stages = screen.getByRole("heading", { level: 3, name: "Pipeline por etapa" }).closest("article") as HTMLElement;
+    const stages = screen.getByRole("heading", { level: 3, name: "Candidatos por columna" }).closest("article") as HTMLElement;
     expect(stages).toHaveTextContent("Hoy · 143 candidatos");
     expect(within(stages).getByText("Nuevos")).toBeInTheDocument();
     expect(within(stages).getByText("7 detenidos")).toHaveClass("text-status-danger");
     for (const quiet of within(stages).getAllByText("2 detenidos")) expect(quiet).toHaveClass("text-muted-foreground");
     expect(within(stages).getByText("No aplica")).toBeInTheDocument();
-    expect(within(stages).getAllByText("Al día").length).toBeGreaterThan(0);
+    expect(within(stages).queryByText("Columnas propias")).toBeNull();
+  });
+  it("keeps the fullest ones when they do not fit, in their order, and counts the others", () => {
+    const columns = Array.from({ length: 12 }, (_, index) => ({ name: `Columna ${index + 1}`, kind: "custom" as const, candidates: index + 1, median_business_days_in_stage: 1, stalled: 0 }));
+    show({ pipeline: ready(pipeline({ columns })) });
+    const card = screen.getByRole("heading", { level: 3, name: "Candidatos por columna" }).closest("article") as HTMLElement;
+    expect(within(card).getAllByRole("listitem").map(row => row.firstElementChild?.textContent ?? row.textContent)).toEqual([...[6, 7, 8, 9, 10, 11, 12].map(index => `Columna ${index}`), "Y 15 candidatos en otras 5 columnas."]);
   });
 
-  it("opens the stage lists when on", () => {
+  it("opens the list of each column when on", () => {
     show({ drill: drillFor(30, true) });
-    expect(query(screen.getByRole("link", { name: "Ver los 7 candidatos detenidos en En proceso" }))).toEqual({ kind: "candidates", window: "30", stage_kind: "in_process", stalled: "true" });
-    expect(query(screen.getByRole("link", { name: "Ver los 48 candidatos en Nuevos" }))).toEqual({ kind: "candidates", window: "30", stage_kind: "new" });
+    expect(query(screen.getByRole("link", { name: "Ver los 7 candidatos detenidos en Entrevista" }))).toEqual({ kind: "candidates", window: "30", column_name: "Entrevista", stalled: "true" });
+    expect(query(screen.getByRole("link", { name: "Ver los 48 candidatos en Nuevos" }))).toEqual({ kind: "candidates", window: "30", column_name: "Nuevos" });
   });
 });
 
@@ -133,6 +139,6 @@ describe("states", () => {
 
   it("dims stale numbers while the new answer arrives", () => {
     show({ pipeline: ready(pipeline(), true) });
-    expect(screen.getByRole("heading", { level: 3, name: "Pipeline por etapa" }).closest("[data-stale]")).toHaveAttribute("data-stale", "true");
+    expect(screen.getByRole("heading", { level: 3, name: "Candidatos por columna" }).closest("[data-stale]")).toHaveAttribute("data-stale", "true");
   });
 });

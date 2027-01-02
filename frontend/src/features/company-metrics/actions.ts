@@ -4,7 +4,7 @@ import { getActionAccessToken } from "@/lib/auth/action-session";
 import {
   getClosures, getCompanyAccess, getCompliance, getDelays, getDeliveries, getOrigin, getPipeline, getPlacements, getRecruiter, getSummary, listReassignments,
   listRecruiters, listVacancies, type MetricsClientFailure,
-  invalidRequest, listDetail,
+  getProcess, invalidRequest, listDetail, listProcessPeople,
 } from "./client";
 import { detailApiQuery, isListKind, parseDetail } from "./detail/query";
 import { toMetricsFailure } from "./failure";
@@ -13,6 +13,8 @@ import {
   type DetailPage, type PlacementsDetail, type ReassignmentPage, type RecruiterCard, type RecruiterDetail, type RecruiterList, type RecruiterPage, type VacancyPage,
 } from "./model";
 import { mexicoToday } from "./period";
+import type { PeoplePage, ShownReport } from "./process/model";
+import { EVERY_PROCESS, parsePeople, parseProcess, peopleQuery, processQuery, WITHOUT_TEMPLATE, type ProcessFilters } from "./process/query";
 import { apiQuery, effectivePeriod, type MetricsFilters } from "./url-state";
 
 const unauthenticated: MetricsFailure = { ok: false, reason: "unauthenticated", reference: {} };
@@ -132,6 +134,7 @@ export async function loadAuditedDetailAction({ report, draftId, period }: { rep
 
 /** Opaque cursors are short; anything longer than this never travels. */
 const MAX_CURSOR_LENGTH = 2048;
+const validCursor = (cursor: unknown) => cursor === undefined || (typeof cursor === "string" && cursor.length > 0 && cursor.length <= MAX_CURSOR_LENGTH);
 /**
  * v2 §5: one page of the detail list. The page's query is validated again here (per kind, unknown keys dropped), so
  * only a well-formed query reaches the API; an unknown kind answers not found without a request.
@@ -140,9 +143,37 @@ export async function loadDetailAction({ kind, query, cursor }: { kind: string; 
   return withToken(async token => {
     let state: ReturnType<typeof parseDetail> = null;
     try { state = parseDetail(new URLSearchParams({ ...query, kind })); } catch { state = null; }
-    const validCursor = cursor === undefined || (typeof cursor === "string" && cursor.length > 0 && cursor.length <= MAX_CURSOR_LENGTH);
-    if (!state || !isListKind(state.kind) || !validCursor) return toMetricsFailure(invalidRequest);
+    if (!state || !isListKind(state.kind) || !validCursor(cursor)) return toMetricsFailure(invalidRequest);
     const result = await listDetail(token, state.kind, detailApiQuery(state, mexicoToday()), cursor);
+    return result.ok ? result : toMetricsFailure(result);
+  });
+}
+
+const plain = (query: Record<string, string | undefined>) => new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+/**
+ * process-report-v1 §2. When nobody chose a process it is the one with more people, so the page opens in a real process and not in
+ * a mixture of all of them; the answer says which one it is. Both readings come from the same snapshot.
+ */
+export async function loadProcessAction(filters: ProcessFilters): Promise<MetricsResult<ShownReport>> {
+  return withToken(async token => {
+    const asked = parseProcess(plain(filters)), today = mexicoToday();
+    const first = await getProcess(token, processQuery(asked, today));
+    if (!first.ok) return toMetricsFailure(first);
+    if (asked.template) return { ok: true, data: { report: first.data, template: asked.template } };
+    const [main] = first.data.processes;
+    if (!main) return { ok: true, data: { report: first.data, template: EVERY_PROCESS } };
+    const template = main.template_id ?? WITHOUT_TEMPLATE;
+    const report = await getProcess(token, processQuery({ ...asked, template }, today));
+    return report.ok ? { ok: true, data: { report: report.data, template } } : toMetricsFailure(report);
+  });
+}
+
+/** §3: a page of the people of a column. `few`: only the first ones, for the card of the column. */
+export async function loadProcessPeopleAction({ query, cursor, few }: { query: Record<string, string>; cursor?: string; few?: boolean }): Promise<MetricsResult<PeoplePage>> {
+  return withToken(async token => {
+    const state = parsePeople(plain(query));
+    if (!state || !validCursor(cursor)) return toMetricsFailure(invalidRequest);
+    const result = await listProcessPeople(token, peopleQuery(state, mexicoToday()), cursor, few ? 3 : undefined);
     return result.ok ? result : toMetricsFailure(result);
   });
 }

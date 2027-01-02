@@ -1,0 +1,63 @@
+{
+  "title": "El reporte de tu proceso",
+  "brief": "Todo lo que la empresa configura en su proceso se representa en las analíticas, con sus propios nombres, sin perder nada de lo que hay hoy.",
+  "feature": "odd/tasks/configurable-processes.md",
+  "artboards": [
+    {
+      "file": "01-tu-proceso.html",
+      "title": "01 · Tu proceso",
+      "tradeoff": "El río de personas por tus columnas, con lo que configuraste y su cifra. Toca cualquier columna.",
+      "width": 1512,
+      "height": 1180
+    },
+    {
+      "file": "02-la-columna-de-tu-cliente.html",
+      "title": "02 · La columna de tu cliente",
+      "tradeoff": "Una columna con visto bueno, qué pasa con el no y su automatización.",
+      "width": 1512,
+      "height": 1180
+    },
+    {
+      "file": "03-como-tabla.html",
+      "title": "03 · Como tabla",
+      "tradeoff": "Lo mismo en números, con los pasos de cada columna.",
+      "width": 1512,
+      "height": 980
+    },
+    {
+      "file": "04-todos-tus-procesos.html",
+      "title": "04 · Todos tus procesos",
+      "tradeoff": "Cuando cada vacante usa un proceso distinto.",
+      "width": 1512,
+      "height": 1060
+    },
+    {
+      "file": "05-las-personas.html",
+      "title": "05 · Las personas",
+      "tradeoff": "Quién estuvo en una columna, cuánto tiempo y a dónde fue.",
+      "width": 1512,
+      "height": 860
+    },
+    {
+      "file": "06-en-metricas.html",
+      "title": "06 · En Métricas",
+      "tradeoff": "Dónde vive: lo demás se queda igual que hoy.",
+      "width": 1512,
+      "height": 1220
+    },
+    {
+      "file": "07-en-celular.html",
+      "title": "07 · En celular",
+      "tradeoff": "El río cae y cada columna se abre en su lugar.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "08-en-oscuro.html",
+      "title": "08 · En oscuro",
+      "tradeoff": "La primera, en oscuro.",
+      "width": 1512,
+      "height": 1180
+    }
+  ]
+}
