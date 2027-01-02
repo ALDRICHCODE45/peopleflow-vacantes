@@ -120,6 +120,16 @@ func demoFigures(r demoReader, base string, withCards bool) map[string]int {
 	delays := r.get("delays?" + base)
 	pipeline := r.get("pipeline?" + base)
 	origin := r.get("origin?" + base)
+	if !strings.Contains(base, "recruiter_id") && !strings.Contains(base, "process_kind") {
+		// The same placements, by who asked for the vacancy (clients-report-v1 CR10).
+		hired, left := 0, 0
+		for _, raw := range r.get("clients?" + base)["clients"].([]any) {
+			hired, left = hired+mxNum(raw.(map[string]any)["hired"]), left+mxNum(raw.(map[string]any)["left"])
+		}
+		if want := [2]int{mxNum(mxAt2(summary, "headline", "placements", "current")), mxNum(mxAt2(summary, "placements", "did_not_hold"))}; want != [2]int{hired, left} {
+			r.t.Errorf("%s: hired and left by client %d %d, want %v", base, hired, left, want)
+		}
+	}
 	checks := []demoCheck{
 		// §4.1
 		{"summary on-time rate", mxNum(mxAt2(summary, "headline", "on_time_rate", "current", "denominator")), "deliveries", "result=on_time,late,overdue"},

@@ -27,6 +27,7 @@ type DeliveryVacancy struct {
 	Area, Level  string
 	First        *time.Time // when the first of the delivered candidates arrived
 	Stops        []Stop
+	Sendings     []Sending // to a client, by the portal (clients-report-v1)
 }
 
 // Stop is a time the vacancy was paused or closed; without To, it still is.
@@ -209,6 +210,16 @@ func line(all []Delivered, p Period) []LinePoint {
 	return out
 }
 
+// stretches are where the two parts that say whether something goes up or down begin (DT6).
+func stretches(p Period) (before, recent time.Time) {
+	length := int(math.Round(p.End.Sub(p.Start).Hours() / 24))
+	if length >= longPeriod {
+		length = trendDays
+	}
+	recent = p.End.AddDate(0, 0, -length)
+	return recent.AddDate(0, 0, -length), recent
+}
+
 func stretch(all []Delivered, from, end time.Time) Stretch {
 	in := slices.DeleteFunc(slices.Clone(all), func(d Delivered) bool { return d.DeliveredAt.Before(from) || !d.DeliveredAt.Before(end) })
 	return Stretch{LocalDate(from), LocalDate(end.AddDate(0, 0, -1)), len(in), medianDays(in)}
@@ -333,12 +344,8 @@ func buildDeliveryTime(data *DeliveryTimeData, q Query, p Period, asOf time.Time
 	}
 	out.Total.Deliveries, out.Total.Median, out.Total.ToFirst = len(out.Deliveries), medianDays(out.Deliveries), Median(toFirst)
 	out.Line = line(out.Deliveries, p)
-	length := int(math.Round(p.End.Sub(p.Start).Hours() / 24))
-	if length >= longPeriod {
-		length = trendDays
-	}
-	middle := p.End.AddDate(0, 0, -length)
-	out.Trend = Trend{stretch(every, middle, p.End), stretch(every, middle.AddDate(0, 0, -length), middle)}
+	before, middle := stretches(p)
+	out.Trend = Trend{stretch(every, middle, p.End), stretch(every, before, middle)}
 
 	for id, all := range of {
 		out.People = append(out.People, PersonTime{data.person(id), len(all), medianDays(all), mostly(all), line(all, p)})
