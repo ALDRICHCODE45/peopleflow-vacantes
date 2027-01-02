@@ -12,6 +12,7 @@ export function boardErrorCopy(reason: FailureReason) {
 export function moveErrorCopy(reason: FailureReason) {
   switch (reason) {
     case "stage_skip_not_allowed": return "No se movió: avanza solo a la siguiente etapa.";
+    case "stage_needs_forbidden": return "No se movió: le falta algo que pide su columna, y solo quien lleva la vacante puede pasarlo así.";
     case "validation_error": return "No se movió: elige una etapa anterior o la siguiente.";
     case "vacancy_not_published": return "No se movió: esta vacante no está publicada.";
     case "unauthenticated": return "Tu sesión expiró. Inicia sesión para mover candidatos.";

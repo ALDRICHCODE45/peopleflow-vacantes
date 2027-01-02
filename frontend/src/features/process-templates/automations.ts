@@ -1,3 +1,4 @@
+import { NEEDS, type NeedKind } from "@/features/process-locks/model";
 import { hasInterview, type Advance, type Approval, type Column, type ColumnKey, type Definition, type Notice, type When } from "./definition";
 
 /** What a column does by itself (automations-v1): when somebody leaves it alone, and whom it tells when somebody arrives. */
@@ -38,6 +39,20 @@ const WAITS: { when: When; has: (column: Column, definition: Definition) => bool
   { when: "test_finished", has: column => column.psychometric },
   { when: "interview_done", has: (column, definition) => hasInterview(column, definition) !== null },
 ];
+
+/** What may be asked of whoever leaves a column: only what it has. Hiring may ask for it too. */
+export const lockable = (definition: Definition, column: Column): NeedKind[] => column.key === "placement" ? [] : NEEDS.filter(kind => WAITS.find(({ when }) => when === kind)?.has(column, definition));
+/** What it asks for while it applies. */
+export const needsOf = (definition: Definition, column: Column): NeedKind[] => lockable(definition, column).filter(kind => column.needs?.includes(kind));
+export function setNeed(definition: Definition, key: ColumnKey, kind: NeedKind, on: boolean): Definition {
+  return change(definition, key, column => {
+    const needs = NEEDS.filter(one => one === kind ? on : column.needs?.includes(one)), next = { ...column, needs };
+    if (needs.length) return next;
+    const { needs: none, ...rest } = next;
+    void none;
+    return rest;
+  });
+}
 
 /** What a column may wait for, with what it has today. */
 export function whensOf(definition: Definition, column: Column): Rule["when"][] {
@@ -101,7 +116,8 @@ export const drop = (definition: Definition, what: "advance" | "notice" | "on_no
 
 /** What is saved: only what applies. */
 export function tidyRules(definition: Definition): Definition {
-  return definition.columns.reduce((all, column) => {
+  return definition.columns.reduce((every, column) => {
+    const all = (column.needs ?? []).reduce((one, kind) => needsOf(definition, column).includes(kind) ? one : setNeed(one, column.key, kind, false), every);
     // Hiring is always confirmed: before Placement a yes only proposes it.
     const out = column.approval && !asks(column) ? drop(all, "approval", column.key) : asks(column) && column.approval.mode === "auto" && beforeHiring(definition, column.key) ? setApproval(all, column.key, { mode: "propose" }) : all;
     const awake = column.on_no && !backOf(definition, column) && noStepOf(column) === null ? drop(out, "on_no", column.key) : out;

@@ -1,4 +1,5 @@
-import { asks, backOf, noStepOf, beforeHiring, ruleOf, WHENS } from "./automations";
+import { skippedText } from "@/features/process-locks/model";
+import { asks, backOf, needsOf, noStepOf, beforeHiring, ruleOf, WHENS } from "./automations";
 import { hasInterview, type Column, type ColumnKey, type Definition } from "./definition";
 import type { Portal } from "./model";
 
@@ -30,10 +31,11 @@ const sentences = (parts: (string | false | null)[]) => parts.filter(Boolean).jo
 
 export function walk(definition: Definition): Step[] {
   return definition.columns.flatMap((column, index): Step[] => {
-    const at = { column: index }, rest = sentences([
+    const at = { column: index }, needs = needsOf(definition, column), rest = sentences([
       column.psychometric && "PeopleFlow le manda la prueba psicométrica",
       column.checklist && (definition.checklist.length > 0 ? `Revisas ${many(definition.checklist.length, "requisito", "requisitos")}` : "Revisas los requisitos de la vacante"),
       column.max_days !== null && `Si pasa ${days(column.max_days, true)} aquí, aparece en tu bandeja`,
+      needs.length > 0 && skippedText({ needs, reason: "" }).replace("Pasó", "No pasa"),
     ]);
     const steps = stepsOf(definition, column, index, at, rest);
     const rule = ruleOf(definition, column), last = steps[steps.length - 1];

@@ -13,6 +13,13 @@ it("answers a rule, and says that somebody saw to those who arrived", async () =
   await finishArrivals("t", vacancy, [run]);
   expect(sent()).toEqual(["POST", `/v2/me/company/job-drafts/${vacancy}/arrivals/done`, JSON.stringify({ participation_ids: [run] })]);
 });
+it("a yes may say why they go on without what their column asks for, and brings what they lack", async () => {
+  await answerRun("t", vacancy, run, "accept", "Urge");
+  expect(sent()[2]).toBe(JSON.stringify({ skip_reason: "Urge" }));
+  const data = { stage_id: run, stage_name: "Screening", needs: [{ kind: "checklist_done", met: false }], can_skip: false };
+  asked.mockResolvedValueOnce(Response.json({ error: "x", code: "stage_needs_pending", data }, { status: 409 }));
+  expect(await answerRun("t", vacancy, run, "accept")).toMatchObject({ ok: false, code: "stage_needs_pending", data });
+});
 it("says why it was refused, and sends nothing that is not an id", async () => {
   asked.mockResolvedValueOnce(Response.json({ error: "x", code: "automation_cannot_undo" }, { status: 409 }));
   expect(await answerRun("t", vacancy, run, "undo")).toMatchObject({ ok: false, code: "automation_cannot_undo" });

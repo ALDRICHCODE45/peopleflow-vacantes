@@ -17,6 +17,7 @@ export type Automation = z.infer<typeof automationSchema>;
 export function refusalText(code: string): string {
   switch (code) {
     case "automation_already_solved": return "Alguien se adelantó: ya cambió de columna. Así está ahora.";
+    case "stage_needs_pending": return "Todavía no tiene lo que pide su columna. Ábrelo en tu bandeja para ver qué falta.";
     case "automation_cannot_undo": return "Ya pasó algo más después. Muévelo a mano si hace falta.";
     case "not_found": return "Ya no está aquí. Así está ahora.";
     case "vacancy_not_published": return "La vacante ya no está publicada.";

@@ -4,14 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STAGE_KIND_LABELS, type ProgressionKind } from "@/features/jobs/drafts/pipeline/editor-model";
-import { answersIn, asks, backOf, beforeHiring, drop, dropApproval, MODES, nextOf, noStepOf, RECIPIENTS, ruleOf, setApproval, setNotice, setRule, WHENS, whensOf } from "../automations";
+import { answersIn, asks, backOf, beforeHiring, drop, dropApproval, lockable, MODES, needsOf, nextOf, noStepOf, RECIPIENTS, ruleOf, setApproval, setNotice, setRule, WHENS, whensOf } from "../automations";
+import { wordsOf } from "@/features/process-locks/model";
 import { hasInterview, PURPOSES, type Column, type Definition } from "../definition";
 import { canMove, columnOf, dropInterview, fits, give, indexOf, isOwn, MAX_DAYS, MAX_NAME, moveColumn, PURPOSE_NAMES, renameColumn, setMaxDays, setPurpose, takeAway } from "../edit";
 import { PIECE_ICONS, PURPOSE_ICONS } from "../icons";
 import type { PanelProps } from "../selection";
 import { days, duration, many, MODE_NAMES } from "../walk";
 
-import { Steps } from "./piece-panels";
+import { Needs, NEEDS_NOTE, Steps } from "./piece-panels";
 import { Body, Chip, Fact, FIELD, Foot, Go, Group, Note, Stepper, TakeAway, Toggle, Wrong } from "./parts";
 
 /** «El reclutador, por teléfono, 20 minutos». */
@@ -46,6 +47,7 @@ export function ColumnBody(props: ColumnPanelProps) {
     {column.psychometric && <Fact label="Lo hace PeopleFlow">Manda la prueba psicométrica {first ? "al postularse" : "cuando alguien llega aquí"}.</Fact>}
     {column.max_days !== null && <Fact label="Tiempo máximo">Después de {days(column.max_days, true)} aparece en la bandeja.</Fact>}
     {rule && <Fact label="Avanza solo">{WHENS[rule.when].title}: {rule.mode === "auto" ? "pasa solo" : "lo propone en la bandeja"}</Fact>}
+    {needsOf(definition, column).length > 0 && <Fact label="Para salir de aquí">{needsOf(definition, column).map(kind => wordsOf(kind).rule).join(", ")}</Fact>}
     {column.notice && !first && <Fact label="Avisa">{RECIPIENTS[column.notice.to]}: {column.notice.text}</Fact>}
     {!!column.steps?.length && <Fact label="Pasos">{column.steps.join(", ")}</Fact>}
     {(!last || delivered) && <div className="flex flex-col gap-2.5">{links}{column.checklist && review}{delivered && count}</div>}
@@ -75,6 +77,7 @@ export function ColumnBody(props: ColumnPanelProps) {
           <Stepper label="Tiempo máximo" value={column.max_days ?? 1} min={1} max={MAX_DAYS} unit={["día hábil", "días hábiles"]} onChange={value => onChange(setMaxDays(definition, at, value))} />
         </Toggle>
       </Group>
+      {lockable(definition, column).length > 0 && <Group title="Qué hace falta para salir"><Needs {...props} />{needsOf(definition, column).length > 0 && <Note>{NEEDS_NOTE}</Note>}</Group>}
     </>}
     {delivered ? <Group title="Cuenta como entregado"><Note>Los que llegan aquí suman a tu entrega. Para que cuente en otra columna, actívalo en esa.</Note>{count}</Group>
       : fits(definition, "delivered", column) && <Toggle label="Cuenta como entregado" detail={`Hoy cuenta en «${columnOf(definition, definition.delivered_in)?.name}»`} checked={false} onChange={() => onChange(give(definition, "delivered", at))} />}
@@ -91,7 +94,7 @@ function Leaves({ definition, column, onChange, onSelect }: ColumnPanelProps) {
   }
   if (can) return <Toggle label="Avanza solo" detail={rule ? "Quien no cumple se queda aquí" : "Hoy lo mueves tú"} checked={rule !== null} onChange={on => onChange(on ? setRule(definition, column.key) : drop(definition, "advance", column.key))}>{go}</Toggle>;
   if (beforeHiring(definition, column.key)) return <Note>Contratar siempre lo confirmas tú.</Note>;
-  return <Note>{column.key === "new" ? "Para que avance solo, marca la respuesta que buscas en alguna pregunta." : "Para que avance solo, agrégale la entrevista, la checklist o la prueba."}</Note>;
+  return <Note>{column.key === "new" ? "Para que avance solo, marca la respuesta que buscas en alguna pregunta." : "Para que avance solo, agrégale la entrevista, la checklist o la prueba. También puedes pedirlas para dejarlo salir."}</Note>;
 }
 
 function Name({ definition, column, problems, selection, onChange }: ColumnPanelProps) {

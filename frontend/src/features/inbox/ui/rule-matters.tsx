@@ -12,6 +12,8 @@ import { when } from "@/features/client-portal/dates";
 import { givenName } from "@/features/client-portal/model";
 import { reach } from "@/features/clients/reach";
 import type { Result } from "@/features/clients/model";
+import { LockDialog } from "@/features/process-locks/lock-dialog";
+import { lockSchema, type Lock } from "@/features/process-locks/model";
 import type { InboxItem } from "../model";
 import type { Settle } from "./interview-matter";
 
@@ -35,13 +37,15 @@ function useAnswer(item: InboxItem, onSettled: Settle, onChanged: () => void) {
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<string | null>(null), running = useRef(false), here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => { setError(null); }, [item.id]);
-  async function answer(what: string, action: () => Promise<Result<null>>, said: string) {
+  async function answer(what: string, action: () => Promise<Result<null>>, said: string, /** They lack something: it is asked there and not here. */ onLock?: (lock: Lock) => void) {
     if (running.current) return;
     running.current = true; setBusy(what); setError(null);
     const result = await reach(action());
     running.current = false;
     if (!here.current) return;
     setBusy(null);
+    const lock = !result.ok && result.code === "stage_needs_pending" && onLock ? lockSchema.safeParse(result.data) : null;
+    if (lock?.success) return onLock!(lock.data);
     if (!result.ok && !OVER.includes(result.code)) return setError(refusalText(result.code));
     onSettled(result.ok ? said : refusalText(result.code));
     onChanged();
@@ -55,12 +59,17 @@ const spin = (on: boolean) => on && <Spinner aria-hidden="true" data-icon="inlin
 /** What a rule proposes: the reason, where to check it, and yes or no. */
 export function ProposalMatter({ item, proposal, bar, solved, locked, onSettled, onChanged, onProof }: Shared & { proposal: NonNullable<InboxItem["proposal"]>; onProof: (tab: string) => void }) {
   const { busy, error, answer } = useAnswer(item, onSettled, onChanged), proof = PROOF[proposal.trigger], name = givenName(item.candidates[0].full_name), here = item.stage?.name ?? "su columna";
-  const off = locked || busy !== null;
+  const off = locked || busy !== null, [lock, setLock] = useState<Lock | null>(null), full = item.candidates[0].full_name;
+  useEffect(() => { setLock(null); }, [item.id]);
+  const accept = (why?: string) => void answer("move", () => acceptRunAction(item.vacancy.id, proposal.run_id, why), `${name} ya está en «${proposal.next_stage.name}»`, setLock);
+  const see = (tab: string) => () => { setLock(null); onProof(tab); };
   return <>
+    {lock && !solved && <LockDialog name={full} stage={lock.stage_name} target={proposal.next_stage.name} needs={lock.needs} canSkip={lock.can_skip} pending={busy !== null} error={error ?? undefined} onClose={() => setLock(null)} onSkip={accept}
+      help={{ interview_done: { action: { label: "Ver su ficha", onClick: see("summary") } }, checklist_done: { action: { label: "Revisarla", onClick: see("checklist") } }, test_finished: { action: { label: "Ver la prueba", onClick: see("psychometrics") } } }} />}
     <Said icon={Zap} title={HAPPENED[proposal.trigger]} action={proof && <Button type="button" variant="outline" className="h-10 bg-card max-sm:h-11 max-sm:w-full" onClick={() => onProof(proof.tab)}>{proof.label}</Button>}>{sentence(when(item.at, Intl.DateTimeFormat().resolvedOptions().timeZone))}</Said>
     {bar && !solved && !item.done && createPortal(<SheetActions status={status(error)}>
       <Button type="button" variant="outline" className="h-10" disabled={off} aria-busy={busy === "stay"} onClick={() => void answer("stay", () => dismissRunAction(item.vacancy.id, proposal.run_id), `${name} se queda en «${here}». No te lo vuelve a preguntar`)}>{spin(busy === "stay")}Dejar aquí</Button>
-      <Button type="button" className="h-10" disabled={off} aria-busy={busy === "move"} onClick={() => void answer("move", () => acceptRunAction(item.vacancy.id, proposal.run_id), `${name} ya está en «${proposal.next_stage.name}»`)}>{spin(busy === "move")}Sí, pasar</Button>
+      <Button type="button" className="h-10" disabled={off} aria-busy={busy === "move"} onClick={() => accept()}>{spin(busy === "move")}Sí, pasar</Button>
     </SheetActions>, bar)}
   </>;
 }

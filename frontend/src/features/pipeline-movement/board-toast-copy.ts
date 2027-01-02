@@ -2,7 +2,7 @@ import { substateName } from "./substates";
 import { discardReasonLabel } from "./discard-text";
 import type { Board, DiscardBody, Move, Participation, PlacementExitReason } from "./model";
 
-export type BoardWrite = { kind: "substate"; substateId: string | null } | { kind: "move"; target: string; placementExitReason?: PlacementExitReason; /** For whoever is in charge of the column where they go. */ note?: string } | { kind: "discard"; body: DiscardBody } | { kind: "recover"; confirmed: boolean; target?: string }
+export type BoardWrite = { kind: "substate"; substateId: string | null } | { kind: "move"; target: string; placementExitReason?: PlacementExitReason; /** For whoever is in charge of the column where they go. */ note?: string; /** Why they go on without what their column asks for. */ skipReason?: string } | { kind: "discard"; body: DiscardBody } | { kind: "recover"; confirmed: boolean; target?: string }
   /** Late «No se sostuvo»: the discard route with `placement_exit_reason=candidate_left`, allowed on a finished board (S3). */
   | { kind: "departure" };
 

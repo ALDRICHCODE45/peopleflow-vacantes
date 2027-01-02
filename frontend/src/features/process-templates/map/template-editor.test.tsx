@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createPortal } from "react-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { told } from "@/components/feedback/testing";
 import type { Definition, Template } from "../definition";
 import { TemplatePanel } from "../panels/template-panel";
@@ -286,13 +286,35 @@ describe("what happens alone", () => {
     const user = userEvent.setup();
     await user.click(button("Screening"));
     expect(within(panel()).queryByRole("switch", { name: "Avanza solo" })).toBeNull();
-    expect(within(panel()).getByText("Para que avance solo, agrégale la entrevista, la checklist o la prueba.")).toBeInTheDocument();
+    expect(within(panel()).getByText("Para que avance solo, agrégale la entrevista, la checklist o la prueba. También puedes pedirlas para dejarlo salir.")).toBeInTheDocument();
     await user.click(within(panel()).getByRole("switch", { name: "Mandar la prueba psicométrica" }));
     await user.click(within(panel()).getByRole("switch", { name: "Avanza solo" }));
     await user.click(within(panel()).getByRole("button", { name: /^Termina la prueba/ }));
     expect(within(panel()).getByText("De «Screening» a «Screening OK»")).toBeInTheDocument();
     await user.click(button("En proceso"));
     expect(within(panel()).getByText("Contratar siempre lo confirmas tú.")).toBeInTheDocument();
+  });
+});
+
+describe("what is needed to leave a column", () => {
+  it("asks only for what the column has, says it on the map, and goes with what it asked for", async () => {
+    const onSave = show({ definition: direct }) as unknown as Mock;
+    const user = userEvent.setup(), asks = () => within(panel()).queryByRole("region", { name: "Qué hace falta para salir" }), saved = async () => { await user.click(button("Guardar")); return onSave.mock.lastCall![1].columns[1]; };
+    await user.click(button("Screening"));
+    expect(asks()).toBeNull();
+    await user.click(within(panel()).getByRole("switch", { name: "Mandar la prueba psicométrica" }));
+    await user.click(within(panel()).getByRole("switch", { name: "Revisar la checklist" }));
+    expect(within(asks()!).getAllByRole("switch").map(one => one.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    await user.click(within(asks()!).getByRole("switch", { name: "Terminó la prueba" }));
+    await user.click(within(asks()!).getByRole("switch", { name: "Lo obligatorio de la checklist" }));
+    expect((await saved()).needs).toEqual(["checklist_done", "test_finished"]);
+    expect(within(asks()!).getByText(/^Sin esto nadie pasa\./)).toBeInTheDocument();
+    await user.click(button("2 candados en Screening"));
+    expect(within(panel()).getByText("De «Screening» a «Screening OK»")).toBeInTheDocument();
+    await user.click(within(panel()).getByRole("switch", { name: "Terminó la prueba" }));
+    await user.click(button("1 candado en Screening"));
+    await user.click(within(panel()).getByRole("switch", { name: "Lo obligatorio de la checklist" }));
+    expect("needs" in await saved()).toBe(false);
   });
 });
 

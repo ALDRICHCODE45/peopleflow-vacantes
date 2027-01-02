@@ -18,10 +18,11 @@ import { boardSuccessCopy, type BoardWrite } from "./board-toast-copy";
 import { recoverySelection } from "./recovery";
 import { departureBody, isActiveHire } from "./departure";
 import { isReplacementAware } from "@/features/vacancy-lifecycle/replacement-state";
+import type { Lock } from "@/features/process-locks/model";
 import { together } from "@/lib/reads/together";
 export type Disposition = { kind: "discard" | "recover"; item: Participation; placementConfirmation: boolean; recoveryRequired?: boolean };
 
-type Confirmation = { item: Participation; target: string; placementExit: boolean; exitReason?: PlacementExitReason; note?: string; /** They are already there, and the note could not be saved. */ unsent?: string };
+type Confirmation = { item: Participation; target: string; placementExit: boolean; exitReason?: PlacementExitReason; note?: string; /** They are already there, and the note could not be saved. */ unsent?: string; /** The server says what they lack: the board did not know it, or it changed. */ lock?: Lock };
 const noResponse: Failure = { ok: false, reason: "no_response", reference: {} };
 async function readBoard(vacancyId: string): Promise<Result<Board>> {
   try { return await together(loadBoardAction, vacancyId); } catch { return noResponse; }
@@ -158,7 +159,7 @@ export function useMovementBoard(vacancyId: string) {
     try {
       const input = { vacancyId, participationId: item.id, etag: item.etag };
       result = write.kind === "move"
-        ? await moveParticipationAction({ ...input, body: { to_stage_id: write.target, ...(write.placementExitReason ? { placement_exit_reason: write.placementExitReason } : {}) } })
+        ? await moveParticipationAction({ ...input, body: { to_stage_id: write.target, ...(write.placementExitReason ? { placement_exit_reason: write.placementExitReason } : {}), ...(write.skipReason ? { skip_reason: write.skipReason } : {}) } })
         : write.kind === "substate"
           ? await setParticipationSubstateAction({ ...input, body: { substate_id: write.substateId } })
         : write.kind === "departure"
@@ -190,6 +191,9 @@ export function useMovementBoard(vacancyId: string) {
       if (disposing.current?.item.id === item.id) { disposing.current = null; setDisposition(null); }
     } else if (result.reason === "process_finished" && result.lifecycle) {
       updateLifecycle(result.lifecycle);
+    } else if (write.kind === "move" && result.reason === "stage_needs_pending" && result.lock) {
+      // The window tells what is missing: nothing else has to.
+      const next = { ...confirming.current, item, target: write.target, placementExit: false, lock: result.lock }; confirming.current = next; setConfirmation(next);
     } else if (write.kind === "move" && result.reason === "placement_exit_reason_required") {
       const next = { item, target: write.target, placementExit: true }; confirming.current = next; setConfirmation(next);
       report(item.id, { tone: "error", text: "Elige qué pasó con este placement antes de confirmar otra vez." }, "Falta el motivo de salida", result.reference);
@@ -261,11 +265,12 @@ export function useMovementBoard(vacancyId: string) {
     notifyActionResult({ key: `pipeline-move-${id}`, type: "success", person: current.item.candidate.full_name, title: "Tu nota ya está guardada", description: "La lee quien da el visto bueno." });
     await reloadOrder();
   }
-  function confirmMove() {
+  /** With a reason, they go on without what their column asks for. */
+  function confirmMove(skipReason?: string) {
     const current = confirming.current;
     if (!current || current.unsent || (current.placementExit && !current.exitReason)) return;
     const note = snapshot.current?.approval_stage_ids?.includes(current.target) ? current.note?.trim() : undefined;
-    void submit(current.item, { kind: "move", target: current.target, ...(current.placementExit ? { placementExitReason: current.exitReason } : {}), ...(note ? { note } : {}) });
+    void submit(current.item, { kind: "move", target: current.target, ...(current.placementExit ? { placementExitReason: current.exitReason } : {}), ...(note ? { note } : {}), ...(skipReason ? { skipReason } : {}) });
   }
   function requestDisposition(id: string, kind: Disposition["kind"]) {
     if (snapshot.current?.lifecycle.process === "finished" || columns.busy || columns.confirmation) return;

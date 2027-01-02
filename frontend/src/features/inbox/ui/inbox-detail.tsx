@@ -114,7 +114,7 @@ function Content({ item, busy, next, onBack, onNext, onSolved, onSnooze, onBring
 
   const dialogs = board && !finished && <>
     <InterviewHost />
-    {state.confirmation && <MoveDialog state={state} board={board} finalFocus={focusAfter(state.confirmation.item.id)} onReview={id => { state.closeConfirmation(); setOpen({ id, tab: "checklist" }); }} />}
+    {state.confirmation && <MoveDialog state={state} board={board} finalFocus={focusAfter(state.confirmation.item.id)} onReview={(id, tab) => { state.closeConfirmation(); setOpen({ id, tab }); }} />}
     {state.disposition && <DispositionDialog key={state.disposition.item.id} disposition={state.disposition} board={board} pending={state.pending.has(state.disposition.item.id)} stale={state.stale} reading={state.reading} notice={state.notices[state.disposition.item.id]} onClose={state.closeDisposition} onConfirm={state.confirmDisposition} finalFocus={focusAfter(state.disposition.item.id)} />}
   </>;
 

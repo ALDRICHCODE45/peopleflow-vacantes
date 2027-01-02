@@ -59,12 +59,28 @@ it("moves whoever is proposed, once, and shows first what the rule was waiting f
   let done!: (value: unknown) => void;
   accept.mockReturnValueOnce(new Promise(resolve => { done = resolve; }));
   await userEvent.click(button("Sí, pasar")); await userEvent.click(button("Dejar aquí"));
-  expect([accept.mock.calls, dismiss.mock.calls]).toEqual([[[proposal().vacancy.id, proposal().proposal!.run_id]], []]);
+  expect([accept.mock.calls, dismiss.mock.calls]).toEqual([[[proposal().vacancy.id, proposal().proposal!.run_id, undefined]], []]);
   board.mockResolvedValue(standing("screen"));
   await act(async () => done({ ok: true, data: null }));
   expect(screen.getByText("Ana ya está en «En proceso»")).toBeInTheDocument();
   expect(solved).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("button", { name: "Sí, pasar" })).toBeNull();
+});
+it("somebody who lacks something is not moved by the yes: it says what, and goes on with a reason", async () => {
+  await show(proposal());
+  accept.mockResolvedValueOnce({ ok: false, code: "stage_needs_pending", reference: {}, data: { stage_id: "123e4567-e89b-42d3-a456-426614174000", stage_name: "Entrada", needs: [{ kind: "test_finished", met: true }, { kind: "checklist_done", met: false }], can_skip: true } });
+  await userEvent.click(button("Sí, pasar"));
+  expect(screen.getByRole("alertdialog", { name: "A Ana Pérez le falta 1 cosa para pasar" })).toBeInTheDocument();
+  await userEvent.click(button("Revisarla"));
+  expect(screen.getByRole("dialog", { name: "Ficha de Ana Pérez en checklist" })).toBeInTheDocument();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  accept.mockResolvedValueOnce({ ok: false, code: "stage_needs_pending", reference: {}, data: { stage_id: "123e4567-e89b-42d3-a456-426614174000", stage_name: "Entrada", needs: [{ kind: "checklist_done", met: false }], can_skip: true } });
+  await userEvent.click(button("Sí, pasar")); await userEvent.click(button("Pasar de todos modos"));
+  await userEvent.type(screen.getByRole("textbox", { name: "Por qué Ana pasa así" }), "Urge");
+  board.mockResolvedValue(standing("screen"));
+  await userEvent.click(button("Pasar a «En proceso»"));
+  expect(accept).toHaveBeenLastCalledWith(proposal().vacancy.id, proposal().proposal!.run_id, "Urge");
+  expect(screen.getByText("Ana ya está en «En proceso»")).toBeInTheDocument();
 });
 it("says when it happened, also while it is postponed", async () => {
   await show(proposedItem("test_finished", { at: AT, stage: here, candidates: [ana], snoozed_until: "2027-01-09T15:00:00Z" }));
