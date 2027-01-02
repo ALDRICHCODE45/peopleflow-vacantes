@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/db"
@@ -396,6 +398,14 @@ func (s *Store) Board(ctx context.Context, company, actor, id uuid.UUID) (app.Bo
 	if err := setInterviewDue(ctx, tx, items...); err != nil {
 		return out, err
 	}
+	if err := s.setNeeds(ctx, tx, id, items...); err != nil {
+		return out, err
+	}
+	if slices.ContainsFunc(items, func(item *app.Item) bool { return len(item.Needs) > 0 }) {
+		if out.CanSkipNeeds, err = s.vacancy.MayEditProcess(ctx, tx, company, actor, id); err != nil {
+			return out, err
+		}
+	}
 	order := map[string]int{}
 	for i, stage := range out.Stages {
 		order[stage.ID] = i
@@ -458,6 +468,9 @@ func (s *Store) Move(ctx context.Context, company, actor, id, pid uuid.UUID, tag
 	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Moved{}, err
 	}
+	if err = s.setNeeds(ctx, tx, id, &item); err != nil {
+		return app.Moved{}, err
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return app.Moved{}, err
 	}
@@ -480,6 +493,10 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 	if actor == system && (hire || departure) {
 		return app.Coverage{}, app.ErrValidation
 	}
+	skipped, err := s.passNeeds(ctx, tx, p, company, actor, id, item, request)
+	if err != nil {
+		return app.Coverage{}, err
+	}
 	if version == math.MaxInt64 {
 		return app.Coverage{}, app.ErrVersionOverflow
 	}
@@ -495,7 +512,7 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 		return app.Coverage{}, err
 	}
 	historyID := uuid.New()
-	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,from_stage_id,hire,departure,actor_kind,event_kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'move')`, historyID, pid, request.ToStageID, by.id, at, item.StageID, hire, departure, by.kind); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO participation_stage_history(id,participation_id,stage_id,actor_id,created_at,from_stage_id,hire,departure,actor_kind,event_kind,skipped_needs,skip_reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'move',$10,CASE WHEN $10::text[] IS NOT NULL THEN $11::text END)`, historyID, pid, request.ToStageID, by.id, at, item.StageID, hire, departure, by.kind, skipped, request.SkipReason); err != nil {
 		return app.Coverage{}, err
 	}
 	if err = s.recordPlacementCredit(ctx, tx, company, actor, id, pid, historyID, at, hire, departure, request.PlacementExitReason); err != nil {
@@ -523,6 +540,10 @@ func (s *Store) move(ctx context.Context, tx pgx.Tx, p app.Pipeline, company, ac
 		}
 	}
 	event := audit.AuditEvent{ID: uuid.New(), ActorType: by.audit, ActorID: by.id, EventType: audit.EventParticipationMoved, EntityType: "process_participation", EntityID: pid, CompanyID: &company, VacancyID: &id, Metadata: map[string]string{"vacancy_id": id.String(), "from_stage_id": item.StageID, "to_stage_id": request.ToStageID, "version": strconv.FormatInt(version+1, 10), "hire": strconv.FormatBool(hire), "departure": strconv.FormatBool(departure)}}
+	// Only what: the why is about a person and stays in their history.
+	if len(skipped) > 0 {
+		event.Metadata["skipped_needs"] = strings.Join(skipped, ",")
+	}
 	if err = s.audit.Append(ctx, tx, event); err != nil {
 		return app.Coverage{}, err
 	}
@@ -544,7 +565,7 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	if _, _, err = readItem(tx.QueryRow(ctx, itemSQL+`WHERE p.process_id=$1 AND p.id=$2`, id, pid)); err != nil {
 		return app.History{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL,cs.status,ta.status,tau.full_name,ta.reason_code,ta.comment FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' LEFT JOIN client_submissions cs ON cs.participation_id=h.participation_id AND (cs.outcome->>'history_id')::uuid=h.id LEFT JOIN team_approvals ta ON ta.participation_id=h.participation_id AND ta.history_id=h.id AND ta.stage_id=h.from_stage_id AND h.actor_kind='system' LEFT JOIN users tau ON tau.id=ta.answered_by WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
+	rows, err := tx.Query(ctx, `SELECT h.from_stage_id,h.stage_id,h.hire,h.departure,h.actor_kind,h.actor_id,CASE WHEN h.actor_kind='system' THEN 'Sistema' ELSE COALESCE(u.full_name,'Usuario eliminado') END,h.created_at,h.event_kind,h.reason_group,h.reason_code,h.comment,h.candidate_message,h.from_substate_id,h.from_substate_name,h.to_substate_id,h.to_substate_name,a.id,a.trigger,a.answered IS NULL,cs.status,ta.status,tau.full_name,ta.reason_code,ta.comment,h.skipped_needs,h.skip_reason FROM participation_stage_history h LEFT JOIN users u ON u.id=h.actor_id LEFT JOIN automation_runs a ON a.history_id=h.id AND a.outcome='moved' LEFT JOIN client_submissions cs ON cs.participation_id=h.participation_id AND (cs.outcome->>'history_id')::uuid=h.id LEFT JOIN team_approvals ta ON ta.participation_id=h.participation_id AND ta.history_id=h.id AND ta.stage_id=h.from_stage_id AND h.actor_kind='system' LEFT JOIN users tau ON tau.id=ta.answered_by WHERE h.participation_id=$1 ORDER BY h.created_at,h.id`, pid)
 	if err != nil {
 		return app.History{}, err
 	}
@@ -552,9 +573,10 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 	out := app.History{Items: []app.Entry{}}
 	for rows.Next() {
 		var e app.Entry
-		var group, code, run, trigger, clientAnswer, teamAnswer, answeredBy, teamReason, teamComment *string
+		var group, code, run, trigger, clientAnswer, teamAnswer, answeredBy, teamReason, teamComment, skipReason *string
+		var skipped []string
 		var unanswered *bool
-		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered, &clientAnswer, &teamAnswer, &answeredBy, &teamReason, &teamComment); err != nil {
+		if err = rows.Scan(&e.FromStageID, &e.ToStageID, &e.Hire, &e.Departure, &e.Actor.Kind, &e.Actor.ID, &e.Actor.FullName, &e.At, &e.Kind, &group, &code, &e.Comment, &e.CandidateMessage, &e.FromSubstateID, &e.FromSubstateName, &e.ToSubstateID, &e.ToSubstateName, &run, &trigger, &unanswered, &clientAnswer, &teamAnswer, &answeredBy, &teamReason, &teamComment, &skipped, &skipReason); err != nil {
 			return out, err
 		}
 		// It was the last thing that happened, until this.
@@ -568,6 +590,9 @@ func (s *Store) History(ctx context.Context, company, actor, id, pid uuid.UUID) 
 			e.Reason = &app.Reason{Group: *group, Key: *code}
 		}
 		e.ClientAnswer = clientAnswer
+		if skipReason != nil {
+			e.Skipped = &app.Skipped{Needs: skipped, Reason: *skipReason}
+		}
 		if teamAnswer != nil && answeredBy != nil {
 			e.TeamAnswer = &app.TeamAnswer{Decision: *teamAnswer, By: *answeredBy, Reason: teamReason, Comment: teamComment}
 		}
@@ -595,6 +620,9 @@ func (s *Store) Detail(ctx context.Context, company, actor, id, pid uuid.UUID) (
 		return app.Detail{}, err
 	}
 	if err := setApproval(ctx, tx, &item); err != nil {
+		return app.Detail{}, err
+	}
+	if err := s.setNeeds(ctx, tx, id, &item); err != nil {
 		return app.Detail{}, err
 	}
 	if err := setInterviewDue(ctx, tx, &item); err != nil {

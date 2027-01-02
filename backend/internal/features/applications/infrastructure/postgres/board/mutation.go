@@ -113,6 +113,11 @@ func (m *Mutation) Move(ctx context.Context, item *app.Item, stage string) error
 	return m.move(ctx, item, app.Move{ToStageID: stage})
 }
 
+// Pass is a Move of somebody who may lack what their column needs, saying why (process-locks-v1 K4).
+func (m *Mutation) Pass(ctx context.Context, item *app.Item, stage, reason string) error {
+	return m.move(ctx, item, app.Move{ToStageID: stage, SkipReason: reason})
+}
+
 // PutBack undoes a move of the system: unlike Move it may go over the columns they had gone back.
 func (m *Mutation) PutBack(ctx context.Context, item *app.Item, stage string) error {
 	return m.move(ctx, item, app.Move{ToStageID: stage, PutsBack: true})

@@ -293,7 +293,7 @@ var catalog = []EventSpec{
 	// pipeline
 	spec(EventJobDraftPipelineConfigured, CategoryPipeline, "version", "previous", "new", "applied_impact"),
 	spec(EventJobDraftSubstatesConfigured, CategoryPipeline, "version", "previous", "new"),
-	spec(EventParticipationMoved, CategoryPipeline, "vacancy_id", "from_stage_id", "to_stage_id", "version", "hire", "departure"),
+	spec(EventParticipationMoved, CategoryPipeline, "vacancy_id", "from_stage_id", "to_stage_id", "version", "hire", "departure", "skipped_needs"),
 	spec(EventParticipationDiscarded, CategoryPipeline, "vacancy_id", "from_stage_id", "to_stage_id", "version", "hire", "departure"),
 	spec(EventParticipationRecovered, CategoryPipeline, "vacancy_id", "from_stage_id", "to_stage_id", "version", "hire", "departure", "recovery_override", "previous_stage_id"),
 	spec(EventParticipationSubstateChanged, CategoryPipeline, "vacancy_id", "from_substate_id", "to_substate_id", "version"),

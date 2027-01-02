@@ -12,6 +12,7 @@ import (
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -160,7 +161,11 @@ func (e *Effects) move(ctx context.Context, v app.Vacancy, status string, partic
 	if !autoAdvance {
 		return app.Outcome{Reason: app.OutcomeManual}, nil
 	}
-	if err := v.Move(ctx, candidate, target); err != nil {
+	// The system skips nothing: the recruiter moves them, as when they chose to do it themselves (process-locks-v1 K5).
+	var pending *stageneeds.Pending
+	if err := v.Move(ctx, candidate, target); errors.As(err, &pending) {
+		return app.Outcome{Reason: app.OutcomeManual}, nil
+	} else if err != nil {
 		return app.Outcome{}, fmt.Errorf("advance candidate: %w", err)
 	}
 	history, err := lastHistory(ctx, v.Tx(), participation)

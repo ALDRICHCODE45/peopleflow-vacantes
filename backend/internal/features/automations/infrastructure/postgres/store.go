@@ -64,8 +64,8 @@ func (s *Store) answer(ctx context.Context, company, actor, vacancy, id uuid.UUI
 	})
 }
 
-// Accept moves somebody that was proposed. It is a move of whoever accepts.
-func (s *Store) Accept(ctx context.Context, company, actor, vacancy, id uuid.UUID) error {
+// Accept moves somebody that was proposed. It is a move of whoever accepts, who may say why to skip what they lack.
+func (s *Store) Accept(ctx context.Context, company, actor, vacancy, id uuid.UUID, skip string) error {
 	return s.answer(ctx, company, actor, vacancy, id, app.Accepted, func(ctx context.Context, v app.Vacancy, r run) error {
 		if !r.is(app.Proposed) || r.answered != nil {
 			return app.ErrAlreadySolved
@@ -78,7 +78,7 @@ func (s *Store) Accept(ctx context.Context, company, actor, vacancy, id uuid.UUI
 		if reason != "" {
 			return app.ErrAlreadySolved
 		}
-		if err := v.Move(ctx, person, target); err != nil {
+		if err := v.Pass(ctx, person, target, skip); err != nil {
 			return fmt.Errorf("move proposed candidate: %w", err)
 		}
 		return nil

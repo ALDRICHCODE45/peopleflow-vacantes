@@ -23,6 +23,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/domain/valueobjects"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/httpjson"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
 )
@@ -89,6 +90,8 @@ type Column struct {
 	Approval  *Approval        `json:"approval,omitempty"`
 	OnNo      *OnNo            `json:"on_no,omitempty"`
 	Interview *ColumnInterview `json:"interview,omitempty"`
+	// Needs are what somebody must have before leaving the column (process-locks-v1 K1). Absent when nothing is needed.
+	Needs []string `json:"needs,omitempty"`
 	// Steps say where somebody is inside the column, in the order they are shown.
 	Steps []string `json:"steps,omitempty"`
 	// Space is how much more room there is on the map before the column.
@@ -269,7 +272,7 @@ func (v *validator) columns(root map[string]any) []Column {
 			v.add(strings.TrimSuffix(path, "."), "invalid")
 			continue
 		}
-		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview", "steps", "space")
+		v.only(object, path, "key", "name", "purpose", "checklist", "psychometric", "max_days", "advance", "notice", "approval", "on_no", "interview", "needs", "steps", "space")
 		c := Column{Key: v.oneOf(object, path, "key", append(slices.Clone(system), owned...)), Name: v.boardName(object, path, "name"),
 			Checklist: v.flag(object, path, "checklist"), Psychometric: v.flag(object, path, "psychometric")}
 		if c.Key != "" && keys[c.Key] {
@@ -353,6 +356,9 @@ func (v *validator) columns(root map[string]any) []Column {
 					c.Interview = &ColumnInterview{With: with, Minutes: minutes, Mode: mode, Message: msg}
 				}
 			}
+		}
+		if object["needs"] != nil {
+			c.Needs = v.needs(object, path, &c)
 		}
 		out = append(out, c)
 	}
@@ -627,6 +633,50 @@ func (v *validator) returnTargets(columns []Column) {
 			v.add(fmt.Sprintf("columns[%d].on_no.to", i), "invalid")
 		}
 	}
+}
+
+// needs are what somebody must have to leave the column (process-locks-v1 K1). Hiring may ask for them too, so the next
+// column may be Placement.
+func (v *validator) needs(object map[string]any, path string, c *Column) []string {
+	items, ok := v.list(prefixed(object, path, "needs"), path+"needs")
+	if !ok || len(items) == 0 {
+		return nil
+	}
+	if c.Key == last {
+		v.add(path+"needs", "not_applicable")
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for i, item := range items {
+		kind, _ := item.(string)
+		at := fmt.Sprintf("%sneeds[%d]", path, i)
+		switch {
+		case !stageneeds.Valid(kind), slices.Contains(out, kind):
+			v.add(at, "invalid")
+		case !needApplies(c, kind):
+			v.add(at, "not_applicable")
+		default:
+			out = append(out, kind)
+		}
+	}
+	return out
+}
+
+// needApplies is whether a column has what the need checks.
+func needApplies(c *Column, kind string) bool {
+	switch kind {
+	case stageneeds.ChecklistDone:
+		return c.Checklist
+	case stageneeds.TestFinished:
+		return c.Psychometric
+	case stageneeds.InterviewDone:
+		purpose := ""
+		if c.Purpose != nil {
+			purpose = *c.Purpose
+		}
+		return purpose == "client_interview" || c.Interview != nil
+	}
+	return false
 }
 
 // Ready are «Directo», which is what a vacancy has today, and the one of an agency whose client decides.

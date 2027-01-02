@@ -123,8 +123,9 @@ func (e Entry) MarshalJSON() ([]byte, error) {
 		Automation   *Automation `json:"automation,omitempty"`
 		ClientAnswer *string     `json:"client_answer,omitempty"`
 		TeamAnswer   *TeamAnswer `json:"team_answer,omitempty"`
+		Skipped      *Skipped    `json:"skipped,omitempty"`
 	}
-	base := wire{e.Kind, e.FromStageID, e.ToStageID, e.Hire, e.Departure, e.Actor, e.At, e.Automation, e.ClientAnswer, e.TeamAnswer}
+	base := wire{e.Kind, e.FromStageID, e.ToStageID, e.Hire, e.Departure, e.Actor, e.At, e.Automation, e.ClientAnswer, e.TeamAnswer, e.Skipped}
 	if e.Kind != "discard" {
 		return json.Marshal(base)
 	}

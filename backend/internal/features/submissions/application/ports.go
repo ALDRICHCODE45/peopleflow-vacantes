@@ -51,6 +51,7 @@ const (
 	ReasonInvalidStage   = "invalid_stage"
 	ReasonChecklistItem  = "checklist_changed"
 	ReasonOwnContact     = "own_contact"
+	ReasonNeedsPending   = "needs_pending" // They lack what their column needs. Sending skips nothing (process-locks-v1 K9).
 	StatusSent           = "sent"
 	StatusWithdrawn      = "withdrawn"
 	AuthorRecruiter      = "recruiter"

@@ -1,0 +1,43 @@
+# Locks, time and «Antes de empezar» (processes, part 5)
+
+What is left of `configurable-processes.md` (T9). Drawings `design/configurable-processes/` 01, 04 and 05, approved by him (L2).
+Branches from `main`, one pull request per task; the API may go before, a new screen only after his yes.
+
+## Specs
+
+- **S1 What is needed to leave a column.** Drawing 01: «¿Qué hace falta para salir?» — «La entrevista ya se hizo», «Lo obligatorio de la checklist», the test, and later «Subió los archivos», «Notas del reclutador», «Sueldo y fecha de ingreso». «Sin esto nadie pasa. El responsable se lo puede saltar escribiendo por qué, y queda en el historial.»
+- **S2 The lock, when somebody is moved.** Drawing 04: «A Jorge Luis le faltan 2 cosas para pasar. Lo pide la columna «Screening»», each thing with its state and what solves it there, «Pasarlo de todos modos» and «Dejarlo en Screening». The card says «Faltan 2 cosas».
+- **S3 What if nobody does anything.** Drawing 01: «Después de − 4 días hábiles +»: «Me avisa en mi bandeja», «Le avisa al encargado», «Me propone pasarla a la siguiente», «Pasa sola a la siguiente», «Nada».
+- **S4 Before starting.** Drawing 05: «El único candado de la vacante. Es opcional, y después nadie la mueve a mano»: documents of the vacancy, and the go-ahead of somebody.
+- **S5 Pausing or closing with a reason.** «Siempre con un motivo: la pausó el cliente, la cubrió por su lado, se canceló. Así sabes por qué pierdes vacantes.» A pause may say when it comes back.
+- **S6 Rules of always.** Nobody is ever discarded alone. Silence is not a yes. No automatic rule hires. What is configured must show in Métricas with its own name.
+
+## Decisions (technical)
+
+| | Decision |
+| --- | --- |
+| K1 | A column may have `needs`: a list without repeats of `interview_done`, `checklist_done`, `test_finished`. Each one only where the column has that (same rule as `advance`, but the next column may be Placement). Never in `placement`. Absent or empty is the process of today, byte by byte. |
+| K2 | A lock looks only at a move **forward** out of the column. Going back, discarding, recovering and emptying a removed column never ask. |
+| K3 | A person moving forward without what is needed gets 409 `stage_needs_pending`, with every need and whether it is met. Nothing is written. |
+| K4 | It is skipped by sending `skip_reason` (1 to 300 characters, trimmed). Who: the owner, the responsible of the vacancy, or any of its members when the team is shared. Anybody else: 403 `stage_needs_forbidden`. The reason stays in the history of the person; the audit log only says that it was skipped and which needs, never the text. A `skip_reason` with nothing pending is ignored and not kept. |
+| K5 | The system never skips a lock. A rule «Pasa solo», the client's yes or the team's yes that finds one pending becomes what «Te lo propone» does today: it waits for the recruiter in the inbox. |
+| K6 | Met is looked at with the same questions as the rules (`automations` `met`): the checklist of that column, the last interview of that column held, the test finished. One place for both. |
+| K7 | The board says for each person `needs: [{ kind, met }]` of their column, read for all at once and never one by one. Absent when the column has none. |
+| K8 | What the column no longer has is no longer needed (its interview, its test, its checklist or anything required in it). Otherwise nobody could ever leave. |
+| K9 | Sending to the client skips nothing: it says once who lacks something (`needs_pending`). |
+
+## Tasks
+
+- [x] T1 | S1, S2, S6, K1-K7 | the locks in the API: definition, copy to the vacancy, editing it, move, skip, history, board, contract `docs/contracts/process-locks-v1.md`
+- [ ] T2 | S1, S2 | the locks in the pages: panel of the column, map, window when moving, card, history | his yes before publishing
+- [ ] T3 | S3 | what if nobody does anything: API, then pages
+- [ ] T4 | S5 | pausing and closing with a reason and a date: API, then pages
+- [ ] T5 | S4 | «Antes de empezar»: API, then pages
+- [ ] T6 | S1 | what does not exist yet and is needed by three locks: notes of the recruiter, agreed salary and start date, and files asked of the candidate | the files need his decision (personal documents)
+
+## Log
+
+- **L1** (user, 2027-01-02) «Me encanta, adelante con los pasos recomendados.» After being told that processes 5 comes next.
+- **L2** (user, 2026-12-28, in `configurable-processes.md` L7, L8) To «Antes de empezar» and closing with a reason: «Si, claro, me cierra completamente.» To the drawings: «1. me gusta.» To the order: «3. Estoy de acuerdo.»
+- **L3** (2027-01-02, what exists) Every change of column goes through `Store.move` (`applications/infrastructure/postgres/board/store.go`). The days of a column are only shown. Nobody keeps notes of a person, an agreed salary, a start date nor a date to come back from a pause, and no candidate is asked for a file: that is why they go in T6.
+- **L4** (2027-01-02, T1) The first version of a worker was rewritten after reading it: a vacancy without settings could not move anybody, saving the process lost the locks, the board asked person by person, and the history never told why. Now twelve integration tests go through the API.

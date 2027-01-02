@@ -51,6 +51,7 @@ type ColumnSettings struct {
 	Approval  *Approval        `json:"approval,omitempty"`
 	OnNo      *OnNo            `json:"on_no,omitempty"`
 	Interview *ColumnInterview `json:"interview,omitempty"`
+	Needs     []string         `json:"needs,omitempty"`
 	Space     int              `json:"space,omitempty"`
 }
 
@@ -149,8 +150,8 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 			a := *c.Approval
 			approval = &a
 		}
-		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil || c.Space != 0 {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview, Space: c.Space}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil || len(c.Needs) > 0 || c.Space != 0 {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview, Needs: c.Needs, Space: c.Space}
 		}
 	}
 	for _, c := range d.Checklist {
@@ -234,6 +235,7 @@ func From(v Vacancy) Definition {
 				}
 			}
 		}
+		out.Columns[i].Needs = slices.DeleteFunc(slices.Clone(settings.Needs), func(kind string) bool { return !needApplies(&out.Columns[i], kind) })
 	}
 	if v.Candidates != nil {
 		out.Delivery = &Delivery{Candidates: *v.Candidates, BusinessDays: min(max(v.BusinessDays, 1), maxDays)}

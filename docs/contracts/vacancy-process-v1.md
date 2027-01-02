@@ -4,6 +4,8 @@ Status: **agreed (2026-12-31)**, not implemented. Product source: `odd/tasks/vac
 
 A vacancy works with its own copy of a process. Until now each piece of that copy was saved apart, and most of them could only be chosen in the template. This contract reads and saves the whole process at once, with people inside.
 
+Related: [process-locks-v1](process-locks-v1.md) — columns may declare `needs` that lock forward moves.
+
 ## 1. Rules
 
 | # | Rule |

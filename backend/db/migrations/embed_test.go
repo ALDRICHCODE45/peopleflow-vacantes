@@ -40,8 +40,8 @@ func TestMigrationsFSContainsEmbeddedMigrations(t *testing.T) {
 		if name != sorted[i] {
 			t.Fatalf("embedded migrations are not ascending: %v", names)
 		}
-		if !regexp.MustCompile(`^000\d+_.*\.sql$`).MatchString(name) {
-			t.Errorf("embedded entry %q does not match goose naming 000NN_name.sql", name)
+		if !regexp.MustCompile(`^00\d{3}_.*\.sql$`).MatchString(name) {
+			t.Errorf("embedded entry %q does not match goose naming 00NNN_name.sql", name)
 		}
 	}
 }

@@ -83,6 +83,9 @@ func (s *Store) SetSubstate(ctx context.Context, company, actor, id, pid uuid.UU
 	if err = setSeenByClient(ctx, tx, p, &item); err != nil {
 		return app.Moved{}, err
 	}
+	if err = s.setNeeds(ctx, tx, id, &item); err != nil {
+		return app.Moved{}, err
+	}
 	if sameSubstate(item.SubstateID, target) {
 		delivery, err := s.delivery(ctx, tx, id)
 		if err != nil {

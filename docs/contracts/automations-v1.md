@@ -2,6 +2,8 @@
 
 When something happens to a person in a column, they move on alone or PeopleFlow proposes it. Specification: `odd/tasks/automations.md` (S1 to S9).
 
+Related: [process-locks-v1](process-locks-v1.md) — when needs are pending, `auto` behaves as `propose` (K5).
+
 ## 1. Decisions
 
 | | Decision |

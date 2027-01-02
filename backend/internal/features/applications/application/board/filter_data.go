@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	intake "github.com/aldrichcode45/peopleflow-vacantes/internal/features/applications/application/v2"
 	geo "github.com/aldrichcode45/peopleflow-vacantes/internal/features/geo/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"strings"
 	"time"
@@ -70,12 +71,14 @@ func (m Moved) MarshalJSON() ([]byte, error) {
 		// S1: the source participation of a carried row, null otherwise; always present.
 		CarriedFromParticipationID *uuid.UUID `json:"carried_from_participation_id"`
 		// column-questions-v1 N7: whoever is moved back is marked at once. Absent when it is not so.
-		SeenByClient bool     `json:"seen_by_client,omitempty"`
-		Coverage     Coverage `json:"coverage"`
-		Delivery     Delivery `json:"delivery"`
+		SeenByClient bool `json:"seen_by_client,omitempty"`
+		// process-locks-v1 K7: what the column where they are now needs. Absent when it needs nothing.
+		Needs    []stageneeds.Need `json:"needs,omitempty"`
+		Coverage Coverage          `json:"coverage"`
+		Delivery Delivery          `json:"delivery"`
 		// Only on a Placement departure (replacement-processes-v1 D7).
 		Lifecycle json.RawMessage `json:"lifecycle,omitempty"`
-	}{CorrectedFields: fields, SeenByClient: m.SeenByClient, SubstateID: m.SubstateID, ID: m.ID, StageID: m.StageID, Version: m.Version, ETag: m.ETag, Candidate: m.Candidate, AddedBy: m.AddedBy, AppliedAt: m.AppliedAt, Source: m.Source, CV: m.CV, MovedAt: m.MovedAt, Discard: m.Item.Discard, CarriedFromParticipationID: m.CarriedFromParticipationID, Coverage: m.Coverage, Delivery: m.Delivery, Lifecycle: m.Lifecycle})
+	}{CorrectedFields: fields, SeenByClient: m.SeenByClient, Needs: m.Needs, SubstateID: m.SubstateID, ID: m.ID, StageID: m.StageID, Version: m.Version, ETag: m.ETag, Candidate: m.Candidate, AddedBy: m.AddedBy, AppliedAt: m.AppliedAt, Source: m.Source, CV: m.CV, MovedAt: m.MovedAt, Discard: m.Item.Discard, CarriedFromParticipationID: m.CarriedFromParticipationID, Coverage: m.Coverage, Delivery: m.Delivery, Lifecycle: m.Lifecycle})
 }
 
 func ChoiceFilters(form intake.Screening) []ScreeningFilter {

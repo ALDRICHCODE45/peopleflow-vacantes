@@ -14,6 +14,7 @@ import (
 	audit "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/entities"
 	auditport "github.com/aldrichcode45/peopleflow-vacantes/internal/features/audit_events/domain/repositories"
 	app "github.com/aldrichcode45/peopleflow-vacantes/internal/features/submissions/application"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/stageneeds"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -326,6 +327,7 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 	}
 	result := app.Result{BatchID: batch.ID, Submissions: make([]app.Sent, 0, len(plans))}
 	ids := make([]string, 0, len(plans))
+	var held []app.Rejection
 	for _, p := range plans {
 		values, err := json.Marshal(disclose(p.candidate.Person, p.input, batch.Share))
 		if err != nil {
@@ -347,7 +349,11 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 			return app.Result{}, err
 		}
 		if p.target != p.candidate.StageID {
-			if err := v.Move(ctx, p.candidate, p.target); err != nil {
+			var pending *stageneeds.Pending
+			if err := v.Move(ctx, p.candidate, p.target); errors.As(err, &pending) {
+				held = append(held, app.Rejection{ParticipationID: p.candidate.ID, Reason: app.ReasonNeedsPending})
+				continue
+			} else if err != nil {
 				return app.Result{}, fmt.Errorf("move candidate: %w", err)
 			}
 		}
@@ -363,6 +369,10 @@ func (s *Store) write(ctx context.Context, v app.Vacancy, company, actor, vacanc
 		}
 		result.Submissions = append(result.Submissions, sent)
 		ids = append(ids, sent.ParticipationID.String())
+	}
+	// Everybody is looked at before saying no, so that whoever sends hears it once. Nothing of this is kept.
+	if len(held) > 0 {
+		return app.Result{}, &app.Rejected{Items: held}
 	}
 	metadata := map[string]any{"batch_id": batch.ID.String(), "vacancy_id": vacancy.String(), "client_id": batch.ClientID.String(), "participation_ids": ids, "consent_basis": batch.ConsentBasis}
 	if batch.TargetStage != nil {
