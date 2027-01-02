@@ -45,13 +45,13 @@ export function MapZoom({ view, below, hidden }: { view: MapView; /** Another bu
 }
 
 /** What goes on at each side, with how much there is. */
-export function MapEdges({ view: { g, move } }: { view: MapView }) {
+export function MapEdges({ view: { g, move }, grows }: { view: MapView; /** «Agrandar» is at the foot, at the left. */ grows: boolean }) {
   // At the foot while there is room beside the pieces, or when a panel takes their place; otherwise over the names of the rows.
   const { room } = g, low = room < g.width || g.width >= 1290, left = g.xs.filter(x => x < -g.tile * 0.2).length, right = g.xs.filter(x => x > room + g.tile * 0.2).length;
   if (!g.moves) return null;
   const edge = cn(css.raised, "absolute z-6 h-10 gap-1 rounded-2xl bg-card px-2.5 font-semibold pointer-coarse:h-11", low ? "bottom-7" : "top-3");
   return <>
-    {left > 0 && <Button type="button" variant="ghost" aria-label={left === 1 ? "Ver la columna de la izquierda" : `Ver las ${left} columnas de la izquierda`} className={cn(edge, "left-3", !low && "top-36")} onClick={() => move(room * 0.6)}><ChevronLeft aria-hidden="true" />{left} más</Button>}
+    {left > 0 && <Button type="button" variant="ghost" aria-label={left === 1 ? "Ver la columna de la izquierda" : `Ver las ${left} columnas de la izquierda`} className={cn(edge, "left-3", low ? grows && "bottom-15 pointer-coarse:bottom-17" : "top-36")} onClick={() => move(room * 0.6)}><ChevronLeft aria-hidden="true" />{left} más</Button>}
     {right > 0 && <Button type="button" variant="ghost" aria-label={right === 1 ? "Ver la columna de la derecha" : `Ver las ${right} columnas de la derecha`} className={edge} style={{ right: g.width - room + 12 }} onClick={() => move(room * -0.6)}>{right} más<ChevronRight aria-hidden="true" /></Button>}
   </>;
 }

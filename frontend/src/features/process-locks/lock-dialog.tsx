@@ -8,10 +8,13 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { givenName } from "@/features/client-portal/model";
-import { lacking, MAX_REASON, wordsOf, type Need, type NeedKind } from "./model";
+import { lacking, toSay, MAX_REASON, wordsOf, type Need, type NeedKind } from "./model";
 
 /** What is known here of something that is missing, and what solves it without leaving. */
 export type Help = Partial<Record<NeedKind, { detail?: string; action?: { label: string; onClick: () => void; busy?: boolean } }>>;
+
+/** A button with the name of a column, that can be long: in two lines, and never out of the window. */
+const NAMED = "h-auto min-h-10 min-w-0 shrink py-2 leading-tight text-balance whitespace-normal wrap-anywhere max-sm:min-h-11";
 
 /**
  * Somebody cannot leave their column yet (`design/configurable-processes/04-un-candado.html`): what they lack, what solves it, and, for
@@ -32,7 +35,7 @@ export function LockDialog({ name, stage, target, needs, canSkip, pending, error
       </AlertDialogHeader>
       <div className="-mx-1 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain px-1 [scrollbar-width:thin]">
         {why === null ? <>
-          <ul className="flex flex-col divide-y divide-border rounded-2xl ring-1 ring-border ring-inset">{needs.map(({ kind, met }) => {
+          <ul className="flex flex-col divide-y divide-border rounded-2xl ring-1 ring-border ring-inset">{toSay(needs).map(({ kind, met }) => {
             const words = wordsOf(kind), { detail, action } = help[kind as NeedKind] ?? {};
             return <li key={kind} className="flex min-h-15 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
               {met ? <Check aria-hidden="true" strokeWidth={2.4} className="size-4.5 shrink-0 text-status-success" /> : <LockKeyhole aria-hidden="true" className="size-4.5 shrink-0 text-status-review" />}
@@ -51,11 +54,11 @@ export function LockDialog({ name, stage, target, needs, canSkip, pending, error
       </div>
       <AlertDialogFooter>
         {why === null ? <>
-          {canSkip && <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={() => setWhy("")}>Pasar de todos modos</Button>}
-          <AlertDialogCancel autoFocus variant="default" className="min-h-10" disabled={pending}>Dejar en «{stage}»</AlertDialogCancel>
+          {canSkip && <Button type="button" variant="outline" className="min-h-10 shrink-0" disabled={pending} onClick={() => setWhy("")}>Pasar de todos modos</Button>}
+          <AlertDialogCancel autoFocus variant="default" className={NAMED} disabled={pending}>Dejar en «{stage}»</AlertDialogCancel>
         </> : <>
-          <Button type="button" variant="outline" className="min-h-10" disabled={pending} onClick={() => setWhy(null)}>Volver</Button>
-          <AlertDialogAction className="min-h-10" disabled={pending || !why.trim()} aria-busy={pending || undefined} onClick={() => onSkip(why.trim())}>{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{pending ? "Pasando…" : `Pasar a «${target}»`}</AlertDialogAction>
+          <Button type="button" variant="outline" className="min-h-10 shrink-0" disabled={pending} onClick={() => setWhy(null)}>Volver</Button>
+          <AlertDialogAction className={NAMED} disabled={pending || !why.trim()} aria-busy={pending || undefined} onClick={() => onSkip(why.trim())}>{pending && <Spinner aria-hidden="true" data-icon="inline-start" />}{pending ? "Pasando…" : `Pasar a «${target}»`}</AlertDialogAction>
         </>}
       </AlertDialogFooter>
     </AlertDialogContent>

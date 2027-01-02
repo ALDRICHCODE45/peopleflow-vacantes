@@ -72,7 +72,7 @@ export function RequestBlock({ vacancyId, item, board, locked, titled = false, o
     {!asked && !!messages?.length && <details className="group"><summary className="flex min-h-10 w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-medium outline-none focus-visible:pf-focus-ring max-sm:min-h-11 [&::-webkit-details-marker]:hidden"><ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />Lo que se preguntaron</summary>
       <div className="pt-2"><Messages messages={messages} mySide="recruiter" /></div></details>}
     {!locked && !asked && (writing || !approval ? <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">Qué le viste{waiting ? `, para ${who}` : ""}</label>
+      <label htmlFor={id} className="text-sm font-medium">Notas del reclutador{waiting ? `, para ${who}` : ""}</label>
       <Textarea id={id} rows={3} maxLength={MAX_TEXT} value={text} placeholder="Buena entrevista, llevó un almacén con SAP…" onChange={event => setText(event.target.value)} className="min-h-20 bg-card text-base lg:text-sm" />
       <div className="flex flex-wrap gap-2"><Button type="button" className="h-10 max-sm:h-11" disabled={busy} aria-busy={busy} onClick={() => void send()}>{busy && <Spinner aria-hidden="true" data-icon="inline-start" />}{waiting ? "Guardar nota" : "Pedir el visto bueno"}</Button>
         {approval && <Button type="button" variant="ghost" className="h-10 max-sm:h-11" disabled={busy} onClick={() => { setWriting(false); setText(approval.note ?? ""); }}>Cancelar</Button>}</div></div>

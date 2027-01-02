@@ -32,8 +32,8 @@ Branches from `main`, one pull request per task; the API may go before, a new sc
 ## Tasks
 
 - [x] T1 | S1, S2, S6, K1-K7 | the locks in the API: definition, copy to the vacancy, editing it, move, skip, history, board, contract `docs/contracts/process-locks-v1.md`
-- [ ] T2 | S1, S2 | the locks in the pages: panel of the column, map, window when moving, card, history | his yes before publishing
-- [ ] T2b | S1, S7, K10 | three more locks with what exists: the yes of whoever is in charge, the yes of the client, and the checklist answered: API, then pages
+- [x] T2 | S1, S2 | the locks in the pages: panel of the column, map, window when moving, card, history | his yes before publishing
+- [x] T2b | S1, S7, K10 | three more locks with what exists: the yes of whoever is in charge, the yes of the client, and the checklist answered: API, then pages
 - [ ] T2c | S8 | fields and files of their own, asked for to enter or to leave a column: proposal, drawing, his yes, then API and pages
 - [ ] T3 | S3 | what if nobody does anything: API, then pages
 - [ ] T4 | S5 | pausing and closing with a reason and a date: API, then pages
@@ -53,3 +53,4 @@ Branches from `main`, one pull request per task; the API may go before, a new sc
 - **L9** (user, 2027-01-02) To building the other locks now, all but files: «Si..», and then S8, verbatim. About the notes: «Lo que mencionas de "tus notas: que le viste, en tus palabras" no me queda claro.» With S8 the notes, the salary and the date are fields of theirs and none is built by hand.
 - **L10** (user, 2027-01-02, on the drawing `design/process-fields`) «Bien, yo solamente cambiaria ese texto de "Que le vi" por algo mejor, yo por lo menos no lo entiendo.» → «Notas del reclutador», and the drawing is approved. The same words in the window of a move («Qué le viste») change too. Found while redoing it: what PeopleFlow knows alone (interview, checklist, test, a yes) happens IN a column, so it is only asked to leave it; to enter, only fields.
 - **L11** (evidence, 2027-01-02, T2b) The API is `b2ffb662`. The worker's reading of the client's yes looked at hours, and what is sent is written an instant before the person arrives at the column: a yes given there never counted. Now it is the last thing sent from the column with nobody having left it since, and `TestLocks_ClientApprovedRightAfterSending` holds it. Found while using the pages: with a long name of a column the main button went out of the window (already in staging), «3 más» was over «Agrandar», and three pieces together wrote over each other. «Contestar» and «cumplir» the checklist, asked for together, are said as one. The arrow of L8 is in every panel opened from another one.
+- **L12** (user, 2027-01-02) To the three locks and the arrow, in a build: «si, me gustan asi.» → published: API #207, then the pages.

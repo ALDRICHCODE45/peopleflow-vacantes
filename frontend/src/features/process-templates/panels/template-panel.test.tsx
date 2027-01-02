@@ -33,6 +33,37 @@ const user = () => userEvent.setup();
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const field = (name: string) => screen.getByRole("textbox", { name });
 
+describe("a panel opened from another one", () => {
+  it("goes back to it, and only closes with its cross", async () => {
+    const now = show(approval, { piece: "column", column: "screening" }), act = user();
+    expect(screen.queryByRole("button", { name: /^Regresar a/ })).toBeNull();
+    await act.click(screen.getByRole("switch", { name: "Entrevista" }));
+    await act.click(button(/^Quién y cómo/));
+    expect(screen.getByRole("heading", { level: 2, name: "Entrevista en «Screening»" })).toBeInTheDocument();
+    await act.click(button("Regresar a «Screening»"));
+    expect(screen.getByRole("heading", { level: 2, name: "Screening" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /^Regresar a/ })).toBeNull();
+    // What is taken away there leaves them where they came from, and not out of everything.
+    await act.click(button(/^Quién y cómo/)); await act.click(button("Quitar de esta columna"));
+    expect(now.selection).toMatchObject({ piece: "column", column: "screening" });
+    expect(screen.getByRole("switch", { name: "Entrevista" })).not.toBeChecked();
+  });
+
+  it("goes back one by one, and one opened from the map has nowhere to go back to", async () => {
+    const now = show(approval, { piece: "column", column: "own_2" }), act = user();
+    await act.click(button(/^Lo que recibe tu cliente/));
+    await act.click(button(/^Lo que ve en su portal/));
+    await act.click(button("Regresar a «Lo que pasa con tu cliente»"));
+    await act.click(button(/^Regresar a «/));
+    expect(now.selection).toMatchObject({ piece: "column", column: "own_2" });
+    cleanup();
+    show(approval, { piece: "client", column: "own_2" });
+    expect(screen.queryByRole("button", { name: /^Regresar a/ })).toBeNull();
+    await act.click(button("Cerrar"));
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  });
+});
+
 describe("a column", () => {
   it("is renamed, and a new one waits for its name", async () => {
     const now = show(approval, { piece: "column", column: "own_1", fresh: true }), name = field("Nombre en tu tablero") as HTMLInputElement;
@@ -68,7 +99,7 @@ describe("a column", () => {
     // It cannot be turned off here: some column always counts.
     expect(screen.queryByRole("switch", { name: "Cuenta como entregado" })).toBeNull();
     await act.click(button(/^Tu entrega/));
-    expect(now.selection).toEqual({ piece: "delivered", column: "screening" });
+    expect(now.selection).toMatchObject({ piece: "delivered", column: "screening" });
   });
 
   it("does not offer in the first and the last what they cannot have", () => {
@@ -246,7 +277,7 @@ describe("the client and the interview", () => {
   it("opens what they see in their portal, and writes it only when it is not the usual", async () => {
     const now = show(direct, { piece: "client", column: "in_process" }), act = user();
     await act.click(button(/Lo que ve en su portal/));
-    expect(now.selection).toEqual({ piece: "portal", column: "in_process" });
+    expect(now.selection).toMatchObject({ piece: "portal", column: "in_process" });
     cleanup();
     const portal = show(direct, { piece: "portal", column: "in_process" });
     await act.click(screen.getByRole("switch", { name: "Cuánto ha tardado" }));
