@@ -154,6 +154,11 @@ flowchart TB
 
 ## Costo mensual
 
+> **Cambio decidido el 2027-01-02 (L20), pendiente de aplicar:** staging deja el NAT Gateway y sus tareas salen a internet
+> con IP pública (`egress_mode = "public_subnets"`). Baja el fijo de ~109 a ~79 USD. **Producción sí lleva NAT** (ver
+> [Staging vs producción](#staging-vs-producción)). Cómo se aplica: [runbook](runbooks.md#quitar-el-nat-de-staging). Hasta
+> entonces, el diagrama y la tabla describen lo que está encendido hoy.
+
 Estimación orientativa del diseño §3, `us-east-1`, on-demand, **antes de impuestos**. Decisión L9: NAT Gateway, a
 sabiendas de que supera el tope original de ~USD 100 (S2).
 
@@ -167,7 +172,7 @@ sabiendas de que supera el tope original de ~USD 100 (S2).
 | CloudWatch logs + alarmas | ~5 |
 | Secrets Manager (~5 secretos) | ~2 |
 | Route 53, ECR, S3 (buckets de datos), Scheduler, llaves KMS por defecto | ~3 |
-| NAT Gateway (incluye IPv4 y datos) | ~37 |
+| NAT Gateway (incluye IPv4 y datos); sin él, ~7 por las IPv4 públicas de las 2 tareas | ~37 |
 | SES | por correo enviado |
 | CloudFront + S3 (marketing) | por peticiones, transferencia y almacenamiento |
 | Lambda (custom message) | por invocación y duración |
@@ -182,19 +187,35 @@ Container Insights.
 
 ## Staging vs producción
 
-Las únicas diferencias permitidas (diseño §2, actualizado con L7 y L9). Todo lo demás —módulos, imagen, task
+Las únicas diferencias permitidas (diseño §2, actualizado con L7, L9 y L20). Todo lo demás —módulos, imagen, task
 definitions, pipeline, alarmas, forma de IAM— es idéntico: producción será otro root en `infra/envs/` con otro `.tfvars`.
 
 | Perilla | Staging | Producción (**Pendiente**) |
 |---|---|---|
 | RDS | `db.t4g.micro`, single-AZ, backups 7 días | `db.t4g.small` o mayor, Multi-AZ, 14–30 días |
 | RDS Proxy | No | Solo si el número de conexiones lo exige |
-| Egress | 1 NAT Gateway | NAT por AZ o uno compartido |
+| Egress (`egress_mode`) | `public_subnets`: las tareas tienen IP pública y solo el ALB puede entrarles (L20; por aplicar) | **`nat_gateway`, obligatorio**: tareas en subnets privadas, sin IP pública; uno compartido o uno por AZ |
 | Tareas de la API | 2 × 0.25 vCPU / 0.5 GB | 2–4 × 0.5 vCPU / 1 GB con autoescalado |
 | Retención de logs | 14 días | 90 días |
 | Dominio | `app.` / `api.staging.peopleflow.tech` (subzona) | Zona raíz `peopleflow.tech` directamente |
 | Datos | Sintéticos | Reales |
 | Cómo llega el código | Cada merge a `main` | Promoción de la **misma imagen** ya probada en staging (tag `vX.Y.Z` o dispatch, con aprobadores) |
+
+### Al crear producción, no copies el `.tfvars` de staging
+
+Staging está ahorrando a propósito. Producción guarda datos personales de candidatos reales, así que antes de su primer
+`apply` se revisa esta lista:
+
+- [ ] `egress_mode = "nat_gateway"`. En `infra/envs/production/variables.tf` esta variable va **sin `default`**: quien
+      no la escriba recibe un error, y no una red de staging.
+- [ ] `terraform plan` muestra `aws_nat_gateway.this[0]` y el servicio de la API con `assign_public_ip = false`.
+- [ ] En el ambiente `production` de GitHub, `ECS_SUBNETS` son las subnets **privadas** y `ECS_ASSIGN_PUBLIC_IP` es `DISABLED`.
+- [ ] RDS Multi-AZ, backups de 14 a 30 días y protección contra borrado.
+- [ ] Logs de 90 días, y decidir si se encienden los access logs del ALB y los VPC flow logs, hoy apagados por costo.
+- [ ] Su propio presupuesto con alertas: el fijo estimado con NAT, Multi-AZ y tareas más grandes es mayor que el de staging.
+
+El código es el mismo: el módulo `network` ya sabe hacer las dos cosas, y staging tuvo NAT desde su inicio hasta que se
+aplique L20, así que esa forma de red ya está probada con esta API.
 
 ## Pendientes conocidos
 

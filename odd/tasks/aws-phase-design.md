@@ -95,7 +95,7 @@ Terraform root calling the same modules with a different `.tfvars`.
 | Option B: ECS tasks in public subnets with public IPs, SG inbound only from the ALB | +~7 → **~79** |
 | Option C: NAT instance (`t4g.nano`, fck-nat AMI) | +~7 → **~79** |
 
-**DECIDED (L9) — D1 egress: Option A (NAT Gateway).** Original analysis: The API needs outbound HTTPS (Cognito JWKS and GetUser, SES, ECR pulls, CloudWatch). Recommendation:
+**DECIDED (L20, 2027-01-02) — staging goes to Option B, production keeps Option A.** Runbook: `docs/aws/runbooks.md`, «Quitar el NAT de staging»; what production must have: `docs/aws/arquitectura-staging.md`. Before, L9: Option A (NAT Gateway) in staging. Original analysis: The API needs outbound HTTPS (Cognito JWKS and GetUser, SES, ECR pulls, CloudWatch). Recommendation:
 **Option B** for staging: inside the budget, zero moving parts; tasks still accept traffic only from the ALB security group,
 and the DB stays private. The difference from prod (NAT) is the subnet type only, the app behaves the same. Option A is the most
 prod-faithful but exceeds ~USD 100; Option C is cheap but adds an instance to patch.
@@ -320,3 +320,8 @@ back automatically (see §8).
   PR #9 (3e385d8f, landing mobile layout) was the first UI change through the full PR → CI → merge → Amplify flow.
   T11: `docs/aws/` updated with all of the above (status, Amplify/SES/geo architecture, push/PR/merge flow, runbooks,
   incidents 12–18).
+- **L20** (user, 2027-01-02) The bill of December was 2,908.80 MXN. Told that the NAT of staging is about 700 MXN a month with taxes, that
+  he had chosen it to be like production, and that it may be left out while there are no real clients: «Lo de AWS, si tu lo recomiendeas
+  esta bien, solo hay que dejarlo bien documentado para que en produccion tengamos la infra correcta.» → D1 for staging becomes Option B;
+  production must have `nat_gateway`. Written, not applied: he runs it. Found while writing it: the deploy runs the migrations with the network
+  of two variables of the GitHub environment (`ECS_SUBNETS`, `ECS_ASSIGN_PUBLIC_IP`), that have to change with it.

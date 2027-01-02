@@ -396,8 +396,81 @@ aws ce get-cost-and-usage \
   --query 'ResultsByTime[0].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output table
 ```
 
-Referencia: fijo estimado ~USD 109 + ~2–5 de uso, antes de impuestos ([tabla](arquitectura-staging.md#costo-mensual)).
+Referencia: fijo estimado ~USD 109 con NAT, ~79 [sin él](#quitar-el-nat-de-staging), + ~2–5 de uso, antes de impuestos ([tabla](arquitectura-staging.md#costo-mensual)).
 Los rubros más grandes son NAT Gateway, ALB y RDS.
+
+## Quitar el NAT de staging
+
+Decisión L20 (2027-01-02). Ahorra unos 30 USD al mes antes de impuestos. Solo staging: [producción sí lo lleva](arquitectura-staging.md#al-crear-producción-no-copies-el-tfvars-de-staging).
+
+**Qué cambia.** Hoy las tareas de la API viven en subnets privadas y salen a internet por el NAT Gateway. Pasan a las
+subnets públicas, con IP pública. Nadie puede entrarles desde internet: su security group solo acepta al ALB, igual que
+hoy. La base de datos no se mueve: sigue en las subnets privadas. El dominio, los datos y las contraseñas no cambian.
+
+**Por qué en dos pasos.** Si se quita el NAT mientras las tareas viejas todavía salen por él, la API se queda unos
+minutos sin Cognito ni correos. Primero se mueven las tareas; cuando están sanas, se quita.
+
+Antes de empezar: que no haya un deploy corriendo, y no hagas merge de cambios del backend hasta terminar el paso 4.
+
+```sh
+cd infra/envs/staging
+terraform plan        # 0. Antes de tocar nada: debe decir "No changes". Si no, detente y revisa el drift primero.
+```
+
+Si el paso 0 quiere cambiar alguna `aws_ecs_task_definition`, pon en tu `staging.tfvars` el `api_image_tag` del commit que
+está desplegado (`infra/README.md` §7) y repite.
+
+**1. Cambia una línea** en tu `staging.tfvars`:
+
+```hcl
+egress_mode = "public_subnets"
+```
+
+**2. Mueve las tareas** (la API y las purgas diarias):
+
+```sh
+terraform plan -target=module.api -target=module.purge -out=mover.tfplan
+```
+
+Lee el plan antes de aplicarlo. Debe **modificar** `module.api.aws_ecs_service.this` y los horarios de `module.purge`
+(subnets y `assign_public_ip`), y terminar con **`0 to destroy`**. Terraform avisa que `-target` es para casos especiales:
+este es uno. Si quiere destruir algo, detente.
+
+```sh
+terraform apply mover.tfplan
+CLUSTER=$(terraform output -json github_environment_variables | jq -r .ECS_CLUSTER)
+SERVICE=$(terraform output -json github_environment_variables | jq -r .ECS_SERVICE)
+aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE" && echo lista
+curl -fsS https://api.staging.peopleflow.tech/readyz; echo
+```
+
+Entra a staging con tu cuenta: iniciar sesión prueba la salida a Cognito. Si `services-stable` falla o el login no
+funciona, regresa `egress_mode = "nat_gateway"` y repite este paso: el NAT sigue encendido.
+
+**3. Quita el NAT:**
+
+```sh
+terraform plan -out=nat.tfplan     # destruye 3: aws_eip.nat, aws_nat_gateway.this y aws_route.private_nat. Nada más.
+terraform apply nat.tfplan
+```
+
+**4. Díselo a GitHub.** El deploy corre las migraciones en una tarea aparte, con la red que dicen estas dos variables. Con
+las de antes esa tarea se quedaría sin salida y **el siguiente deploy fallaría**:
+
+```sh
+terraform output -json github_environment_variables | jq -r '.ECS_SUBNETS, .ECS_ASSIGN_PUBLIC_IP'
+R=ALDRICHCODE45/peopleflow-vacantes
+gh variable set ECS_SUBNETS          --env staging -R "$R" --body "$(terraform output -json github_environment_variables | jq -r .ECS_SUBNETS)"
+gh variable set ECS_ASSIGN_PUBLIC_IP --env staging -R "$R" --body ENABLED
+```
+
+**5. Comprueba un deploy completo**, con la misma imagen que ya está: [Deploy manual](#deploy-manual). Las purgas corren
+solas de madrugada; revisa al día siguiente que no haya una alarma.
+
+**6. Presupuesto (opcional).** Con ~79 USD fijos, una alerta de 130 avisa tarde. En `infra/bootstrap`, bájala a 100.
+
+**Regresar.** `egress_mode = "nat_gateway"` y un solo `terraform apply`, sin `-target`: crea el NAT y mueve las tareas.
+Mientras el NAT termina de crearse puede haber unos minutos sin salida. Después, el paso 4 con los valores nuevos.
 
 ## Emergencias
 
