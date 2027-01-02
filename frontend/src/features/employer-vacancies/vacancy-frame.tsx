@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Ellipsis, ExternalLink, FilePenLine } from "lucide-react";
@@ -77,13 +77,25 @@ type Props = {
   children: ReactNode;
 };
 
+type Identity = Pick<Props, "title" | "lifecycle" | "publishedAt" | "coverage" | "vacancy">;
+/** Each tab reads on its own: while the next one does, the name and the state of the same vacancy stay instead of blinking. */
+let lastSeen: { who: string; identity: Identity } | null = null;
+/** Tests only. */
+export const forgetVacancy = () => { lastSeen = null; };
+
 /**
  * S9: the one frame of an employer vacancy. Above the tabs an identity row (title, state/«Reemplazo»/«Privada» badges, dates and
  * close reason); the tabs Pipeline · Documentos · Configuración as plain links; then the tab's content. The top bar keeps only the
  * menu, the «‹ Vacantes» crumb and the theme toggle. The caller passes what its own read already produced, so the frame reads nothing.
  */
-export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacante", loading = false, lifecycle, publishedAt, coverage, showStatus = true, audience = "employer", vacancy, tabs = vacancyTabsFor(audience), fill = false, children }: Props) {
+export function VacancyFrame({ vacancyId, active, fallbackTitle = "Vacante", loading: reading = false, showStatus = true, audience = "employer", tabs = vacancyTabsFor(audience), fill = false, children, ...given }: Props) {
   const router = useRouter();
+  const who = `${audience}:${vacancyId}`, kept = reading && lastSeen?.who === who ? lastSeen.identity : null, loading = reading && !kept;
+  const { title, lifecycle, publishedAt, coverage, vacancy } = kept ?? given;
+  const { title: readTitle, lifecycle: readLifecycle, publishedAt: readDate, coverage: readCoverage, vacancy: readVacancy } = given;
+  useEffect(() => {
+    if (!reading && readTitle) lastSeen = { who, identity: { title: readTitle, lifecycle: readLifecycle, publishedAt: readDate, coverage: readCoverage, vacancy: readVacancy } };
+  }, [reading, who, readTitle, readLifecycle, readDate, readCoverage, readVacancy]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // On phone, the Configuración tab shows the section list instead of jumping to /proceso.
   const handleConfigClick = useCallback((e: React.MouseEvent) => {
@@ -95,11 +107,11 @@ export function VacancyFrame({ vacancyId, active, title, fallbackTitle = "Vacant
   const status = lifecycle ? publicationStatus(lifecycle.publication, "accent", lifecycle.process)
     : vacancy ? publicationStatus(vacancy.publication, "accent", vacancy.process ?? undefined) : undefined;
   // The way back to the editor, and sharing, belong to a live vacancy; a stakeholder gets neither. A private replacement has no public page.
-  const live = audience === "employer" && !loading && lifecycle?.publication ? lifecycle.publication : null;
+  const live = audience === "employer" && !reading && lifecycle?.publication ? lifecycle.publication : null;
   const editable = live !== null && isEditablePublication(live);
   const publicPage = live !== null && hasPublicPage({ status: live, visibility: lifecycle?.visibility });
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", fill && "md:h-full md:flex-none md:overflow-hidden")} aria-busy={loading}>
+    <div className={cn("flex min-h-0 flex-1 flex-col", fill && "md:h-full md:flex-none md:overflow-hidden")} aria-busy={reading}>
       {/* `title={null}` (not omitted: that reads «Dashboard») leaves only menu, back crumb and theme toggle. */}
       <SiteHeader title={null} parent={{ label: "Vacantes", href: audience === "stakeholder" ? STAKEHOLDER_VACANCIES : "/empresa/vacantes" }} />
       <div className="@container/main flex min-h-0 flex-1 flex-col">

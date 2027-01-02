@@ -1,12 +1,14 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi, beforeEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import type { Lifecycle } from "@/features/vacancy-lifecycle/model";
 import { boardFixture } from "@/features/pipeline-movement/board-fixture";
-import { VacancyFrame, vacancyTabsFor, type VacancyTab } from "./vacancy-frame";
+import { forgetVacancy, VacancyFrame, vacancyTabsFor, type VacancyTab } from "./vacancy-frame";
 import { InVacancyTabRow } from "./vacancy-frame-slot";
 import { notifyActionResult } from "@/components/feedback/notify";
+
+beforeEach(forgetVacancy);
 
 // S9: one frame (identity row + tabs) for Pipeline / Documentos / Configuración. S11: the tab visibility rule.
 vi.mock("@/components/company-dashboard/site-header", () => ({
@@ -248,4 +250,12 @@ it("a stakeholder, or a frame still loading, gets no actions menu", () => {
   cleanup();
   frame({ loading: true, lifecycle: lifecycle({ visibility: "public" }) });
   expect(within(identity()).queryByRole("button", { name: ACTIONS })).not.toBeInTheDocument();
+});
+
+it("keeps the name and the state of the same vacancy while the next tab reads, and never those of another one", () => {
+  const { rerender } = render(<VacancyFrame vacancyId="v-1" active="pipeline" title="Cajera">a</VacancyFrame>);
+  rerender(<VacancyFrame vacancyId="v-1" active="documentos" loading>b</VacancyFrame>);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Cajera");
+  rerender(<VacancyFrame vacancyId="v-2" active="documentos" loading>b</VacancyFrame>);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vacante");
 });
