@@ -172,22 +172,24 @@ describe("the page and its URL state (S2, S4)", () => {
     await show();
     const reset = screen.getByRole("button", { name: "Restablecer vista" });
     expect(reset).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Columnas" }));
+    await userEvent.click(screen.getByRole("button", { name: "Columnas · 1 oculta" }));
     const picker = screen.getByRole("dialog");
     for (const group of ["Carga de trabajo", "Entrega de candidatos", "Contratación"]) expect(within(picker).getByRole("group", { name: new RegExp(group) })).toBeInTheDocument();
     expect(within(picker).getByRole("checkbox", { name: /Reclutador/ })).toHaveAttribute("aria-disabled", "true");
-    expect(within(picker).getByText("9 de 9 columnas visibles")).toBeInTheDocument();
-    await userEvent.click(within(picker).getByRole("checkbox", { name: /Mediana a la meta/ }));
-    expect(search().get("hide")).toBe("median");
-    expect(headers()).not.toContain("Mediana a la meta");
+    // «Mediana a la meta» waits here: it says almost the same as «Días en entregar».
     expect(within(picker).getByText("8 de 9 columnas visibles")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Columnas · 1 oculta" })).toBeInTheDocument();
+    expect(headers()).not.toContain("Mediana a la meta");
+    await userEvent.click(within(picker).getByRole("checkbox", { name: /Mediana a la meta/ }));
+    expect(search().get("hide")).toBe("none");
+    expect(headers()).toContain("Mediana a la meta");
+    expect(within(picker).getByText("9 de 9 columnas visibles")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Columnas/ })).toBeInTheDocument();
     await userEvent.click(within(table()).getByRole("button", { name: /Conversión/ }));
     expect(search().get("sort")).toBe("conversion:ascending");
     await userEvent.click(screen.getByRole("button", { name: "Restablecer vista" }));
     expect(search().get("hide")).toBeNull();
     expect(search().get("sort")).toBeNull();
-    expect(headers()).toContain("Mediana a la meta");
+    expect(headers()).not.toContain("Mediana a la meta");
     expect(screen.getByText("Orden: nombre (A–Z)")).toBeInTheDocument();
   });
 
@@ -210,12 +212,12 @@ describe("the page and its URL state (S2, S4)", () => {
   });
 
   it("opens each row's recruiter with origin=table plus the table's whole URL state (S4)", async () => {
-    at(`?${WINDOW}&process_kind=original&recruiter_id=${marianaId}&sort=on_time%3Adescending&hide=median`);
+    at(`?${WINDOW}&process_kind=original&recruiter_id=${marianaId}&sort=on_time%3Adescending&hide=delivered`);
     await show([card()]);
     const href = within(table()).getByRole("link", { name: "Mariana Torres" }).getAttribute("href")!;
     const url = new URL(href, "https://app.test");
     expect(url.pathname).toBe(`/empresa/metricas/reclutadores/${marianaId}`);
-    expect(Object.fromEntries(url.searchParams)).toEqual({ from: "2026-08-01", to: "2026-10-31", recruiter_id: marianaId, process_kind: "original", sort: "on_time:descending", hide: "median", origin: "table" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ from: "2026-08-01", to: "2026-10-31", recruiter_id: marianaId, process_kind: "original", sort: "on_time:descending", hide: "delivered", origin: "table" });
   });
 
   it("opens «Qué mide cada columna» with the definitions in the table's order", async () => {
@@ -308,7 +310,7 @@ describe("states of the table region", () => {
     const loading = await screen.findByRole("status", { name: "Cargando desempeño por reclutador" });
     expect(loading).toHaveAttribute("aria-busy", "true");
     expect(within(loading).getByText("Entregas a tiempo")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Columnas" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Columnas/ })).toBeInTheDocument();
   });
 
   it("says what failed, keeps the view, and retries", async () => {
