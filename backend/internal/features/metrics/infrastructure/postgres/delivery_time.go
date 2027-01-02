@@ -11,7 +11,8 @@ import (
 )
 
 // LoadDeliveryTimes reads, in one snapshot, every published vacancy of the company with its delivery, its kind, the times it
-// was stopped and who it belonged to (delivery-time-v1). It carries no candidate: only when they arrived.
+// was stopped, who it belonged to (delivery-time-v1), how it ended and what its client answered (clients-report-v1). It
+// carries no candidate: only when they arrived, were sent or were hired.
 func (s *Store) LoadDeliveryTimes(ctx context.Context, company uuid.UUID) (*app.DeliveryTimeData, error) {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -57,6 +58,15 @@ func (s *Store) LoadDeliveryTimes(ctx context.Context, company uuid.UUID) (*app.
 		return nil, err
 	}
 	if err := loadStops(ctx, tx, ids, byID); err != nil {
+		return nil, err
+	}
+	if err := loadCloses(ctx, tx, ids, facts); err != nil {
+		return nil, err
+	}
+	if err := loadHired(ctx, tx, company, ids, facts); err != nil {
+		return nil, err
+	}
+	if err := loadSendings(ctx, tx, company, ids, byID); err != nil {
 		return nil, err
 	}
 	if data.People, err = loadPeople(ctx, tx, company, people); err != nil {
@@ -112,6 +122,53 @@ func loadStops(ctx context.Context, q querier, ids []uuid.UUID, byID map[uuid.UU
 		case !stops && !running:
 			v.Stops[len(v.Stops)-1].To = &at
 		}
+	}
+	return rows.Err()
+}
+
+// loadHired reads the placements without naming the candidate.
+func loadHired(ctx context.Context, q querier, company uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*app.Vacancy) error {
+	rows, err := q.Query(ctx, `SELECT pc.process_id, pc.id, pc.hired_at, pc.status, ARRAY(SELECT r.user_id FROM placement_credit_recipients r WHERE r.credit_id=pc.id)
+ FROM placement_credits pc WHERE pc.process_id=ANY($1) AND pc.company_id=$2 AND pc.status IN ('active','did_not_hold') ORDER BY pc.hired_at, pc.id`, ids, company)
+	if err != nil {
+		return fmt.Errorf("delivery time placements: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c app.Credit
+		var draft uuid.UUID
+		var users []uuid.UUID
+		if err := rows.Scan(&draft, &c.ID, &c.HiredAt, &c.Status, &users); err != nil {
+			return err
+		}
+		for _, id := range users {
+			c.Recipients = append(c.Recipients, app.Recipient{UserID: id})
+		}
+		byID[draft].Credits = append(byID[draft].Credits, c)
+	}
+	return rows.Err()
+}
+
+// loadSendings reads what was sent to clients and what they answered. One is awaited while its vacancy is open and its candidate is still in it.
+func loadSendings(ctx context.Context, q querier, company uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*app.DeliveryVacancy) error {
+	rows, err := q.Query(ctx, `SELECT cs.vacancy_id, cs.client_id, rq.kind, rq.name, b.sent_at, cs.decided_at, cs.status='approved', COALESCE(cs.decision_reason_code,''), cs.status='sent' AND p.discarded_at IS NULL
+ FROM client_submissions cs JOIN client_batches b ON b.id=cs.batch_id JOIN process_participations p ON p.id=cs.participation_id
+ JOIN job_draft_requesters rq ON rq.id=cs.client_id AND rq.company_id=cs.company_id
+ WHERE cs.vacancy_id=ANY($1) AND cs.company_id=$2 AND cs.status<>'withdrawn' ORDER BY b.sent_at, cs.id`, ids, company)
+	if err != nil {
+		return fmt.Errorf("clients report sendings: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var draft, client uuid.UUID
+		var kind, name string
+		s := app.Sending{}
+		if err := rows.Scan(&draft, &client, &kind, &name, &s.SentAt, &s.AnsweredAt, &s.Yes, &s.Reason, &s.Waiting); err != nil {
+			return err
+		}
+		s.Client = &app.Requester{Kind: kind, ID: &client, Name: &name}
+		s.Waiting = s.Waiting && byID[draft].Open
+		byID[draft].Sendings = append(byID[draft].Sendings, s)
 	}
 	return rows.Err()
 }

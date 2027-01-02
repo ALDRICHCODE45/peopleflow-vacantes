@@ -47,6 +47,7 @@ const (
 	RouteProcess
 	RouteProcessPeople
 	RouteDeliveryTime
+	RouteClients
 	// The company dashboard lists (company-dashboard-v2 §5) have their own
 	// parser (parseDashboardList); the route names bind their cursors.
 	RouteDashboardCandidates
@@ -183,14 +184,16 @@ var (
 
 func (r Route) allows(key string, export bool) bool {
 	switch key {
-	case "from", "to", "recruiter_id", "requester_kind", "requester_id", "process_kind":
+	case "from", "to", "recruiter_id", "requester_kind", "requester_id":
 		return true
+	case "process_kind":
+		return r != RouteClients
 	case "limit", "cursor":
 		return r.paginated() && !export
 	case "sort", "order", "vacancy_id":
 		return r.sortable() || (r == RouteProcess && key == "vacancy_id")
 	case "template":
-		return r == RouteProcess || r == RouteProcessPeople || r == RouteDeliveryTime
+		return r == RouteProcess || r == RouteProcessPeople || r == RouteDeliveryTime || r == RouteClients
 	case "column", "what":
 		return r == RouteProcessPeople
 	case "outcome", "delivery_result", "scope", "closed_month", "close_reason", "closing_target", "credited_to":

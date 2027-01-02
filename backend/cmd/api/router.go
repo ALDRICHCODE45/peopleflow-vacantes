@@ -402,6 +402,7 @@ func newRouter(d routerDeps) chi.Router {
 		r.Get("/v2/me/company/metrics/reassignments/export", d.metricsHandler.Export("reassignments"))
 		r.Get("/v2/me/company/metrics/pipeline", d.metricsHandler.Pipeline)
 		r.Get("/v2/me/company/metrics/delivery-time", d.metricsHandler.DeliveryTime)
+		r.Get("/v2/me/company/metrics/clients", d.metricsHandler.Clients)
 		r.Get("/v2/me/company/metrics/process", d.metricsHandler.Process)
 		r.Get("/v2/me/company/metrics/process-people", d.metricsHandler.ProcessPeople)
 		r.Get("/v2/me/company/metrics/process-people/export", d.metricsHandler.Export("process-people"))
