@@ -304,7 +304,7 @@ describe("what is needed to leave a column", () => {
     expect(asks()).toBeNull();
     await user.click(within(panel()).getByRole("switch", { name: "Mandar la prueba psicométrica" }));
     await user.click(within(panel()).getByRole("switch", { name: "Revisar la checklist" }));
-    expect(within(asks()!).getAllByRole("switch").map(one => one.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    expect(within(asks()!).getAllByRole("switch").map(one => one.getAttribute("aria-checked"))).toEqual(["false", "false", "false"]);
     await user.click(within(asks()!).getByRole("switch", { name: "Terminó la prueba" }));
     await user.click(within(asks()!).getByRole("switch", { name: "Lo obligatorio de la checklist" }));
     expect((await saved()).needs).toEqual(["checklist_done", "test_finished"]);
@@ -312,9 +312,22 @@ describe("what is needed to leave a column", () => {
     await user.click(button("2 candados en Screening"));
     expect(within(panel()).getByText("De «Screening» a «Screening OK»")).toBeInTheDocument();
     await user.click(within(panel()).getByRole("switch", { name: "Terminó la prueba" }));
-    await user.click(button("1 candado en Screening"));
+    await user.click(button("Candado en Screening"));
     await user.click(within(panel()).getByRole("switch", { name: "Lo obligatorio de la checklist" }));
     expect("needs" in await saved()).toBe(false);
+  });
+});
+
+describe("the yes of somebody as a lock", () => {
+  it("is offered only where somebody is asked", async () => {
+    show({ definition: approval });
+    const user = userEvent.setup(), names = () => within(within(panel()).getByRole("region", { name: "Qué hace falta para salir" })).getAllByRole("switch").map(one => one.closest("div")!.textContent);
+    await user.click(document.querySelector("[data-open='column:own_2']")!);
+    expect(names()).toEqual([expect.stringContaining("Tu cliente dijo que sí")]);
+    await user.click(document.querySelector("[data-open='column:own_1']")!);
+    expect(within(panel()).queryByRole("region", { name: "Qué hace falta para salir" })).toBeNull();
+    await user.click(within(panel()).getByRole("switch", { name: "Pedir el visto bueno" }));
+    expect(names()).toEqual([expect.stringContaining("El encargado dijo que sí")]);
   });
 });
 

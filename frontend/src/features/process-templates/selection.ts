@@ -2,7 +2,7 @@ import type { ColumnKey, Definition } from "./definition";
 import type { Piece, Problem } from "./edit";
 
 /** What is open in the panel: a column, something that hangs from it, or what the client receives and sees. */
-export type Selection = { piece: Piece | "column" | "client" | "portal" | "advance"; column: ColumnKey; /** A column just made: its name is what comes next. */ fresh?: boolean };
+export type Selection = { piece: Piece | "column" | "client" | "portal" | "advance"; column: ColumnKey; /** A column just made: its name is what comes next. */ fresh?: boolean; /** The panel it was opened from, and how far down it was: there is a way back to it. Nothing when it was opened from the map. */ from?: Selection; top?: number };
 
 export type InVacancy = { id: string; /** By the id of its column. */ people: Readonly<Record<string, number>>; /** By the id of its column: a step with somebody in it is not taken away. */ stepsInUse: Readonly<Record<string, readonly string[]>> };
 

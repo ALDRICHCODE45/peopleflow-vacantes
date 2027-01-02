@@ -877,7 +877,7 @@ describe("moving somebody to a column with approval", () => {
     await mount(board);
     fireEvent.click(within(menu()).getByRole("menuitem", { name: new RegExp(board.stages[1].name) }));
     const dialog = await screen.findByRole("alertdialog");
-    if (note) fireEvent.change(within(dialog).getByLabelText(/Qué le viste/), { target: { value: note } });
+    if (note) fireEvent.change(within(dialog).getByLabelText(/Notas del reclutador/), { target: { value: note } });
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Mover" })); });
     return board;
   }
@@ -901,7 +901,7 @@ describe("moving somebody to a column with approval", () => {
     vi.mocked(askApprovalAction).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ok: true, data: { id: "a" } });
     await ask("Habla inglés");
     const dialog = screen.getByRole("alertdialog", { name: "Falta guardar tu nota" });
-    expect(within(dialog).getByLabelText(/Qué le viste/)).toHaveValue("Habla inglés");
+    expect(within(dialog).getByLabelText(/Notas del reclutador/)).toHaveValue("Habla inglés");
     await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Guardar nota" })); });
     expect(vi.mocked(askApprovalAction)).toHaveBeenCalledTimes(2);
     expect(vi.mocked(moveParticipationAction)).toHaveBeenCalledTimes(1);

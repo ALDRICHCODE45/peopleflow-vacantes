@@ -57,7 +57,7 @@ function Locked({ item, target, lock, pending, error, finalFocus, onSkip, onClos
 /** What the recruiter saw in them, for whoever says yes or no. Written now, when it is fresh. */
 function ApprovalNote({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled: boolean }) {
   const id = useId();
-  return <Field><FieldLabel htmlFor={id}>Qué le viste <span className="font-normal text-muted-foreground">Opcional</span></FieldLabel>
+  return <Field><FieldLabel htmlFor={id}>Notas del reclutador <span className="font-normal text-muted-foreground">Opcional</span></FieldLabel>
     <Textarea id={id} rows={3} maxLength={MAX_TEXT} value={value} disabled={disabled} aria-describedby={`${id}-help`} placeholder="Buena entrevista, llevó un almacén con SAP…" onChange={event => onChange(event.target.value)} className="min-h-20 text-base lg:text-sm" />
     <FieldDescription id={`${id}-help`}>La lee quien da el visto bueno.</FieldDescription></Field>;
 }

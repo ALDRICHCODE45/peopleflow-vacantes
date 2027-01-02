@@ -15,7 +15,7 @@ export function pieceText(definition: Definition, column: Column, piece: Piece, 
     case "checklist": return "Checklist";
     case "max_days": return `${short ? "" : "Máx. "}${days(column.max_days ?? 0)}`;
     case "substates": return many(stepsOf(column).length, "paso", "pasos");
-    case "needs": return many(needsOf(definition, column).length, "candado", "candados");
+    case "needs": { const count = needsOf(definition, column).length; return count === 1 ? "Candado" : `${count} candados`; }
     case "delivered": return "Entregado";
     case "notice": return "Avisa";
   }

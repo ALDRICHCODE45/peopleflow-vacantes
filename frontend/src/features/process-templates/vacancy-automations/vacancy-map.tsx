@@ -74,7 +74,7 @@ function Canvas({ definition, people, vacancyId }: { definition: Definition; peo
     <div ref={canvas} data-pf-vacancy-map="" className={cn(css.map, "relative", map.big ? "min-h-0 flex-1 overflow-clip" : cn("rounded-3xl ring-1 ring-border", !narrow && `${HEIGHT} overflow-clip`))}
       onClick={event => { if (selection && !narrow && !view.moved() && event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest("button, aside")) shut(); }}>
       {!narrow && size.width > 0 && <GrowButton map={map} panel={selection !== null} />}
-      {!narrow && size.width > 0 && <><MapEdges view={view} />{!map.big && <MapZoom view={view} below={map.canGrow} hidden={selection !== null || !view.long} />}</>}
+      {!narrow && size.width > 0 && <><MapEdges view={view} grows={!map.big && map.canGrow && selection !== null} />{!map.big && <MapZoom view={view} below={map.canGrow} hidden={selection !== null || !view.long} />}</>}
       {size.width > 0 && (narrow ? <PathList {...shared} /> : <TemplateMap {...shared} view={view} selection={selection} placing={null} drag={null} onGrab={nothing} />)}
       {!narrow && <aside aria-label="Lo que estás viendo" inert={!selection} data-open={selection !== null} className={cn(css.panel, css.raised, "absolute top-3 right-3 bottom-3 z-7 flex w-93 flex-col overflow-hidden rounded-[22px] bg-card", !selection && "invisible translate-x-[calc(100%+1.5rem)]")}>{panel}</aside>}
     </div>

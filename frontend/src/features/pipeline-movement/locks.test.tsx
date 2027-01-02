@@ -127,12 +127,27 @@ it("puts the interview a time from there, or asks how it went", async () => {
   expect(open).toHaveBeenCalledWith(held);
 });
 
+it("looks at who has to say yes, and at what is still without an answer", async () => {
+  const needs = ["team_approved", "client_approved"].map(kind => ({ kind, met: false }));
+  const board = boardWith(needs);
+  board.participations[0].approval = { id: "a", status: "waiting", answerer_name: "Olga Duarte", note: null, asked_at: "2026-10-16T12:00:00Z", due_at: "2026-10-18T12:00:00Z", late: false, settled: false, answered_by_name: null, reason_code: null, comment: null };
+  await show(board);
+  await press("a Revisión");
+  expect(within(screen.getByRole("alertdialog")).getAllByRole("listitem").map(item => item.textContent)).toEqual(["El sí del encargadoEspera a OlgaVer", "El sí de tu clienteTodavía no se lo envías"]);
+  await press("Ver");
+  expect(review).toHaveBeenCalledWith("person", "summary");
+});
+
 it("says it once on the card, with its name when it is only one thing", () => {
   const item = boardWith(both).participations[0], line = (needs: Participation["needs"], turn: Parameters<typeof CardLock>[0]["turn"] = null) => { cleanup(); return render(<CardLock item={{ ...item, needs }} turn={turn} />).container.textContent; };
   expect(line(both)).toBe("Faltan 2 cosas para pasar");
   expect(line([both[1]])).toBe("Falta completar su checklist");
   expect(line([{ kind: "checklist_done", met: true }])).toBe("");
   expect(line(undefined)).toBe("");
+  expect(line([{ kind: "client_approved", met: false }])).toBe("Falta el sí de tu cliente");
+  // Who has to meet all of the checklist has to answer it: it is one thing.
+  expect(line([{ kind: "checklist_answered", met: false }, { kind: "checklist_done", met: false }])).toBe("Falta completar su checklist");
+  expect(line([{ kind: "client_approved", met: false }], { kind: "send", text: "", detail: "", action: "Enviar" })).toBe("");
   const asks = { kind: "schedule", text: "Falta agendar su entrevista", detail: "", action: "Agendar" } as const;
   expect(line([both[0]], asks)).toBe("");
   expect(line(both, asks)).toBe("");

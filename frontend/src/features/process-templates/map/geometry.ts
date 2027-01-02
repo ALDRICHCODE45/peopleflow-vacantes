@@ -69,7 +69,7 @@ export const spread = (g: Geometry, x: number, count: number) => Array.from({ le
 /** How big those are, so that they never touch, and whether what they say fits below without writing over each other. */
 export function hung(g: Geometry, texts: readonly string[]): { size: number; words: boolean; close: boolean } {
   const room = apart(g, texts.length), close = texts.length > 1 && room < 66, [first = 0, second = first] = texts.map(text => text.length).sort((a, b) => b - a);
-  return { size: Math.round(Math.max(Math.min(24, room - 2), Math.min(g.far ? 36 : 50, room - 5))), words: texts.length < 2 ? first * 6.8 <= g.pitch * 1.25 : ((first + second) / 2) * (close ? 5.9 : 6.8) <= room, close };
+  return { size: Math.round(Math.max(Math.min(24, room - 2), Math.min(g.far ? 36 : 50, room - 5))), words: texts.length < 2 ? first * 6.8 <= g.pitch * 1.25 : ((first + second) / 2) * (close ? 6.4 : 6.8) <= room, close };
 }
 
 /** One way back, and how high its two columns are. Its words go in the gap before the column that it leaves. */

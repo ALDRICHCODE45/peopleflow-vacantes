@@ -40,8 +40,12 @@ const WAITS: { when: When; has: (column: Column, definition: Definition) => bool
   { when: "interview_done", has: (column, definition) => hasInterview(column, definition) !== null },
 ];
 
+const HAS: Record<NeedKind, (column: Column, definition: Definition) => boolean> = {
+  interview_done: (column, definition) => hasInterview(column, definition) !== null, checklist_answered: column => column.checklist, checklist_done: column => column.checklist,
+  test_finished: column => column.psychometric, team_approved: column => asks(column), client_approved: column => column.purpose === "client_approval",
+};
 /** What may be asked of whoever leaves a column: only what it has. Hiring may ask for it too. */
-export const lockable = (definition: Definition, column: Column): NeedKind[] => column.key === "placement" ? [] : NEEDS.filter(kind => WAITS.find(({ when }) => when === kind)?.has(column, definition));
+export const lockable = (definition: Definition, column: Column): NeedKind[] => column.key === "placement" ? [] : NEEDS.filter(kind => HAS[kind](column, definition));
 /** What it asks for while it applies. */
 export const needsOf = (definition: Definition, column: Column): NeedKind[] => lockable(definition, column).filter(kind => column.needs?.includes(kind));
 export function setNeed(definition: Definition, key: ColumnKey, kind: NeedKind, on: boolean): Definition {

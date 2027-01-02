@@ -36,10 +36,10 @@ it("says who brought them back and why, with nothing to press", () => {
 it("asks by hand for whoever was already there, with a note or without it", async () => {
   ask.mockResolvedValueOnce({ ok: false, code: "uncertain", reference: {} }).mockResolvedValue({ ok: true, data: { id: "a" } });
   show();
-  await userEvent.type(screen.getByLabelText("Qué le viste"), " Habla inglés ");
+  await userEvent.type(screen.getByLabelText("Notas del reclutador"), " Habla inglés ");
   await press("Pedir el visto bueno");
   // What was written stays when it does not arrive.
-  expect(screen.getByLabelText("Qué le viste")).toHaveValue(" Habla inglés ");
+  expect(screen.getByLabelText("Notas del reclutador")).toHaveValue(" Habla inglés ");
   expect(changed).not.toHaveBeenCalled();
   await press("Pedir el visto bueno");
   expect(ask).toHaveBeenLastCalledWith("v", "person", "Habla inglés");
@@ -52,7 +52,7 @@ it("says who has it and until when, and the note may change", async () => {
   expect(screen.getByText("Espera el visto bueno de Olga")).toBeVisible();
   expect(screen.getByText(/Tiene hasta el miércoles 6 de enero/)).toBeVisible();
   await press("Cambiar tu nota");
-  await userEvent.type(screen.getByLabelText("Qué le viste, para Olga"), " y viaja");
+  await userEvent.type(screen.getByLabelText("Notas del reclutador, para Olga"), " y viaja");
   await press("Guardar nota");
   expect(ask).toHaveBeenCalledWith("v", "person", "Habla inglés y viaja");
 });
