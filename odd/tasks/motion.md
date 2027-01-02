@@ -19,7 +19,7 @@ Branch `feat/motion`. He reviews it in the morning in a production build: **noth
 - [x] T5 Lists that settle (board, inbox, notifications, columns, steps) and things that unfold.
 - [x] T6 Counters, bars and charts.
 - [x] T7 The dock of the map.
-- [ ] T8 Walk of the whole app, `design/system.md`, build for him.
+- [x] T8 Walk of the whole app, `design/system.md`, build for him.
 
 ## Log
 
@@ -29,3 +29,4 @@ Branch `feat/motion`. He reviews it in the morning in a production build: **noth
 - **L4** Found on the way, older than this and published apart (#202): changing page fast left Métricas with an error.
 - **L5** Left still on purpose: the bars of the dashboard, the order of the filter questions and of the sections of the site (they have their own drag), anything with the keyboard, numbers that count up from zero, pages that slide, and sounds.
 - **L6** Slices: the branch is one behaviour in small commits, over the 400 lines; it goes as one pull request after his yes, because its pieces are used by every screen at once.
+- **L7** (user, 2027-01-02) «Me encanta, adelante con los pasos recomendados.» Published with #203.
