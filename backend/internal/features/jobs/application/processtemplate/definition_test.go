@@ -337,3 +337,43 @@ func TestModern_OneStoredFromBefore(t *testing.T) {
 		t.Fatalf("a new one is not written again: %v", err)
 	}
 }
+
+func TestDecode_Fields(t *testing.T) {
+	const id = "4b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41"
+	with := func(fields any, asks any) []byte {
+		return document(t, func(r map[string]any) {
+			if fields != nil {
+				r["fields"] = fields
+			}
+			if asks != nil {
+				r["columns"].([]any)[1].(map[string]any)["asks"] = asks
+			}
+		})
+	}
+	field := []any{map[string]any{"id": id, "name": "Notas", "type": "text"}}
+	out, err := Decode(with(field, map[string]any{"leave": []any{id}}), places{})
+	if err != nil || len(out.Fields) != 1 || out.Columns[1].Asks == nil || out.Columns[1].Asks.Leave[0] != id {
+		t.Fatalf("%+v %v", out.Fields, err)
+	}
+	// Without them it is the one it always was.
+	plain, err := Decode(with(nil, nil), places{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := Decode(with([]any{}, map[string]any{"enter": []any{}, "leave": []any{}}), places{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, _ := json.Marshal(plain)
+	if now, _ := json.Marshal(empty); string(now) != string(was) || strings.Contains(string(now), "asks") || strings.Contains(string(now), "fields") {
+		t.Errorf("%s\n%s", now, was)
+	}
+	// A column that asks for what is not there is refused, also when there are none at all.
+	for _, fields := range []any{nil, []any{}, field} {
+		_, err := Decode(with(fields, map[string]any{"leave": []any{"4b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c49"}}), places{})
+		var invalid *Invalid
+		if !errors.As(err, &invalid) || len(invalid.Fields) != 1 || invalid.Fields[0] != (Field{Field: "columns[1].asks.leave[0]", Code: "invalid"}) {
+			t.Errorf("%v: %v", fields, err)
+		}
+	}
+}

@@ -1,0 +1,49 @@
+{
+  "title": "Campos tuyos en el proceso",
+  "brief": "Cada agencia crea los datos y archivos que necesita, y dice en qué columna son obligatorios para entrar o para salir. Nada queda escrito en el código",
+  "feature": "odd/tasks/process-locks.md",
+  "artboards": [
+    {
+      "file": "01-que-pide-una-columna.html",
+      "title": "01 · Qué pide una columna",
+      "tradeoff": "Toca «Oferta», agrega y quita lo que pide para entrar y para salir. El camino cambia contigo",
+      "width": 1440,
+      "height": 940
+    },
+    {
+      "file": "02-crear-un-campo.html",
+      "title": "02 · Crear un campo",
+      "tradeoff": "Nombre, tipo y listo. Cambia el tipo y mira cómo se va a llenar",
+      "width": 1440,
+      "height": 940
+    },
+    {
+      "file": "03-al-mover-a-alguien.html",
+      "title": "03 · Al mover a alguien",
+      "tradeoff": "La misma ventana del candado, pero aquí mismo llenas lo que falta. Llénalo todo y mira el botón",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-en-su-ficha.html",
+      "title": "04 · En su ficha",
+      "tradeoff": "También se llenan antes, sin esperar a moverlo. Se ve quién lo escribió y cuándo",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-en-celular.html",
+      "title": "05 · En celular",
+      "tradeoff": "Con el pulgar: la foto de la INE se toma ahí mismo",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "06-en-oscuro.html",
+      "title": "06 · En oscuro",
+      "tradeoff": "Lo mismo, de noche",
+      "width": 1440,
+      "height": 940
+    }
+  ]
+}

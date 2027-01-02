@@ -353,6 +353,7 @@ func newDraftFlowHarnessWithAudit(t *testing.T, auditRepo auditport.AuditEventRe
 		checklistMarksHandler:          jobshttp.NewChecklistMarksHandler(store),
 
 		// Match main.go; tests that upload CVs supply their own temporary storage.
+		fieldsHandler:      movementhttp.NewFieldsHandler(boardStore),
 		movementHandler:    movementhttp.NewHandler(boardStore).WithManualCVPorts(manualCVInspector{}, manualFiles),
 		publicJobsHandler:  jobshttp.NewPublicJobsHandler(publicjobs.NewCatalog(publicjobsstore.NewStore(queries))),
 		requesterHandler:   jobshttp.NewRequesterHandler(store),

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/columninterview"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/processfield"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -23,6 +24,9 @@ const (
 	ClientApproved    = "client_approved"
 	ChecklistAnswered = "checklist_answered"
 )
+
+// Field is one that the company asks for with its own name. It is not in the needs of a column, but in what it asks.
+const Field = "field"
 
 // Valid reports whether kind is one of them.
 func Valid(kind string) bool {
@@ -39,6 +43,10 @@ func Reason(text string) (string, bool) {
 type Need struct {
 	Kind string `json:"kind"`
 	Met  bool   `json:"met"`
+	// Only of a field of the company (process-fields-v1 §4): which one, and the column that asks for it.
+	FieldID string `json:"field_id,omitempty"`
+	StageID string `json:"stage_id,omitempty"`
+	When    string `json:"when,omitempty"`
 }
 
 // Pending is somebody who cannot leave their column yet (K3). CanSkip is whether who asked may move them anyway.
@@ -47,6 +55,8 @@ type Pending struct {
 	StageName string `json:"stage_name"`
 	Needs     []Need `json:"needs"`
 	CanSkip   bool   `json:"can_skip"`
+	// What the fields among them are: whoever is refused may have no board at hand.
+	Fields []processfield.Field `json:"fields,omitempty"`
 }
 
 func (p *Pending) Error() string { return "something is still needed to leave the column" }

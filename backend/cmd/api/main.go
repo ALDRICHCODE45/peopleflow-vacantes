@@ -617,6 +617,7 @@ func run() error {
 		requestMeta:                    requestmeta.Middleware(requestmeta.Config{ProxySecret: auditProxySecret, TrustedProxies: trustedProxies}),
 		checklistHandler:               checklistHandler,
 		checklistMarksHandler:          checklistMarksHandler,
+		fieldsHandler:                  movementhttp.NewFieldsHandler(boardStore),
 		auditHandler:                   newAuditHandler(pool, auditRepo),
 	})
 	// Hardened server + lifecycle from the runtime packages (WS6B-1a):

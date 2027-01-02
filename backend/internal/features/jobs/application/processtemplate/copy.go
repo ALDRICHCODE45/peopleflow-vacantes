@@ -9,6 +9,7 @@ import (
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/checklist"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/pipelineconfig"
 	"github.com/aldrichcode45/peopleflow-vacantes/internal/features/jobs/application/substatecatalog"
+	"github.com/aldrichcode45/peopleflow-vacantes/internal/shared/processfield"
 	"github.com/google/uuid"
 )
 
@@ -41,18 +42,20 @@ type Settings struct {
 	Columns       map[string]ColumnSettings `json:"columns"`
 	Client        Client                    `json:"client"`
 	Interview     Interview                 `json:"interview"`
+	Fields        []processfield.Field      `json:"fields,omitempty"`
 }
 
 type ColumnSettings struct {
-	Purpose   *string          `json:"purpose"`
-	MaxDays   *int             `json:"max_days"`
-	Advance   *Advance         `json:"advance,omitempty"`
-	Notice    *Notice          `json:"notice,omitempty"`
-	Approval  *Approval        `json:"approval,omitempty"`
-	OnNo      *OnNo            `json:"on_no,omitempty"`
-	Interview *ColumnInterview `json:"interview,omitempty"`
-	Needs     []string         `json:"needs,omitempty"`
-	Space     int              `json:"space,omitempty"`
+	Purpose   *string            `json:"purpose"`
+	MaxDays   *int               `json:"max_days"`
+	Advance   *Advance           `json:"advance,omitempty"`
+	Notice    *Notice            `json:"notice,omitempty"`
+	Approval  *Approval          `json:"approval,omitempty"`
+	OnNo      *OnNo              `json:"on_no,omitempty"`
+	Interview *ColumnInterview   `json:"interview,omitempty"`
+	Needs     []string           `json:"needs,omitempty"`
+	Asks      *processfield.Asks `json:"asks,omitempty"`
+	Space     int                `json:"space,omitempty"`
 }
 
 // DefaultSettings are those of a vacancy that never had a template.
@@ -78,6 +81,7 @@ func (s Settings) Remap(ids map[string]string) Settings {
 		}
 	}
 	s.Columns = columns
+	// Fields have their own ids that stay across copies.
 	return s
 }
 
@@ -113,7 +117,7 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 	out := Copy{
 		Pipeline:  pipelineconfig.Configuration{SchemaVersion: 2, Exit: defaults.Exit, Retired: []pipelineconfig.RetiredStage{}},
 		Substates: substatecatalog.Empty(), Checklist: checklist.Empty(), AutoSend: []string{}, Delivery: d.Delivery,
-		Settings: Settings{SchemaVersion: 1, Columns: map[string]ColumnSettings{}, Client: client, Interview: d.Interview},
+		Settings: Settings{SchemaVersion: 1, Columns: map[string]ColumnSettings{}, Client: client, Interview: d.Interview, Fields: d.Fields},
 	}
 	keyToID := make(map[string]string, len(d.Columns))
 	for _, c := range d.Columns {
@@ -150,8 +154,8 @@ func (d Definition) For(vacancy uuid.UUID, questions []string) Copy {
 			a := *c.Approval
 			approval = &a
 		}
-		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil || len(c.Needs) > 0 || c.Space != 0 {
-			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview, Needs: c.Needs, Space: c.Space}
+		if c.Purpose != nil || c.MaxDays != nil || c.Advance != nil || c.Notice != nil || approval != nil || onno != nil || c.Interview != nil || len(c.Needs) > 0 || !c.Asks.Empty() || c.Space != 0 {
+			out.Settings.Columns[id] = ColumnSettings{Purpose: c.Purpose, MaxDays: c.MaxDays, Advance: c.Advance, Notice: c.Notice, Approval: approval, OnNo: onno, Interview: c.Interview, Needs: c.Needs, Asks: c.Asks, Space: c.Space}
 		}
 	}
 	for _, c := range d.Checklist {
@@ -202,7 +206,7 @@ func From(v Vacancy) Definition {
 	if client.Portal != nil && *client.Portal == DefaultPortal() {
 		client.Portal = nil
 	}
-	out := Definition{SchemaVersion: 1, DeliveredIn: "in_process", Substates: []string{}, Checklist: v.Checklist.Criteria, Questions: v.Questions, Client: client, Interview: v.Settings.Interview}
+	out := Definition{SchemaVersion: 1, DeliveredIn: "in_process", Substates: []string{}, Checklist: v.Checklist.Criteria, Questions: v.Questions, Client: client, Interview: v.Settings.Interview, Fields: v.Settings.Fields}
 	out.Columns = columnsOf(v)
 	wanted := hasWanted(v.Questions)
 	for i, stage := range v.Pipeline.Stages {
@@ -236,6 +240,7 @@ func From(v Vacancy) Definition {
 			}
 		}
 		out.Columns[i].Needs = slices.DeleteFunc(slices.Clone(settings.Needs), func(kind string) bool { return !needApplies(&out.Columns[i], kind) })
+		out.Columns[i].Asks = settings.Asks
 	}
 	if v.Candidates != nil {
 		out.Delivery = &Delivery{Candidates: *v.Candidates, BusinessDays: min(max(v.BusinessDays, 1), maxDays)}

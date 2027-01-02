@@ -772,6 +772,16 @@ type ParticipationChecklistMark struct {
 	MarkedAt        pgtype.Timestamptz `json:"marked_at"`
 }
 
+type ParticipationFieldValue struct {
+	ParticipationID uuid.UUID          `json:"participation_id"`
+	FieldID         uuid.UUID          `json:"field_id"`
+	Type            string             `json:"type"`
+	Value           []byte             `json:"value"`
+	DocumentID      pgtype.UUID        `json:"document_id"`
+	WrittenBy       uuid.UUID          `json:"written_by"`
+	WrittenAt       pgtype.Timestamptz `json:"written_at"`
+}
+
 type ParticipationIdempotency struct {
 	CandidateID          uuid.UUID `json:"candidate_id"`
 	ProcessID            uuid.UUID `json:"process_id"`

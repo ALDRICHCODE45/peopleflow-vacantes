@@ -11,3 +11,11 @@ var (
 	// ErrChanged is a request over something that somebody else saved meanwhile.
 	ErrChanged = errors.New("vacancyprocess: changed since it was read")
 )
+
+// FieldInUse refuses another type for a field that somebody already filled, or going without an option that was chosen.
+type FieldInUse struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (e *FieldInUse) Error() string { return "field in use" }

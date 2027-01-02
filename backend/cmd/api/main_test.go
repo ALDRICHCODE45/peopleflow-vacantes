@@ -1722,6 +1722,7 @@ func TestRouteTopology_ExactRegistrations(t *testing.T) {
 		"Get /v2/me/company/job-drafts/{id}/pipeline",
 		"Get /v2/me/company/job-drafts/{id}/checklist/marks",
 		"Put /v2/me/company/job-drafts/{id}/participations/{pid}/checklist-marks/{criterion_id}",
+		"Put /v2/me/company/job-drafts/{id}/participations/{pid}/fields",
 		"Delete /v2/me/company/job-drafts/{id}/participations/{pid}/checklist-marks/{criterion_id}",
 		"Get /v2/me/company/job-drafts/{id}/psychometric-invitations",
 		"Post /v2/me/company/job-drafts/{id}/participations/{pid}/psychometric-invitations",

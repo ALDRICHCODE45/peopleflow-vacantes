@@ -148,6 +148,13 @@ func (s *Store) changeProcess(ctx context.Context, tx pgx.Tx, company, actor, id
 	if out.next, err = vacancyprocess.Change(id, version, out.current, out.request); err != nil {
 		return out, err
 	}
+	used, err := readUsedFields(ctx, tx, id)
+	if err != nil {
+		return out, err
+	}
+	if err := used.check(out.next.Settings.Fields); err != nil {
+		return out, err
+	}
 	inUse, err := activeSubstates(ctx, tx, id)
 	if err != nil {
 		return out, err

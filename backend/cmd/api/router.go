@@ -162,6 +162,7 @@ type routerDeps struct {
 	approvalsHandler       *approvalshttp.Handler           // team approval requests (column-questions-v1 §2.3)
 	clientViewHandler      *jobshttp.ClientViewHandler      // client portal config (client-portal-v1 §6)
 	portalVacancies        *clientportal.Vacancies          // what the client sees of their vacancies (client-portal-v1 §5)
+	fieldsHandler          *movementhttp.FieldsHandler      // process field values (process-fields-v1 §3)
 }
 
 // newRouter builds the chi router: middleware, health, all feature registrations
@@ -601,6 +602,7 @@ func newRouter(d routerDeps) chi.Router {
 		r.Get("/v2/me/company/job-drafts/{id}/checklist/marks", d.checklistMarksHandler.Get)
 		r.Put("/v2/me/company/job-drafts/{id}/participations/{pid}/checklist-marks/{criterion_id}", d.checklistMarksHandler.Put)
 		r.Delete("/v2/me/company/job-drafts/{id}/participations/{pid}/checklist-marks/{criterion_id}", d.checklistMarksHandler.Delete)
+		r.Put("/v2/me/company/job-drafts/{id}/participations/{pid}/fields", d.fieldsHandler.Put)
 		r.Get("/v2/me/company/job-drafts/{id}/psychometric-invitations", d.psychometricInvitationsHandler.List)
 		r.Post("/v2/me/company/job-drafts/{id}/participations/{pid}/psychometric-invitations", d.psychometricInvitationsHandler.Create)
 		r.Post("/v2/me/company/job-drafts/{id}/psychometric-invitations/{iid}/link", d.psychometricInvitationsHandler.Link)
