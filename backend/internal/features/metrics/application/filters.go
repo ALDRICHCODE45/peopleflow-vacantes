@@ -46,6 +46,7 @@ const (
 	RouteApplications
 	RouteProcess
 	RouteProcessPeople
+	RouteDeliveryTime
 	// The company dashboard lists (company-dashboard-v2 §5) have their own
 	// parser (parseDashboardList); the route names bind their cursors.
 	RouteDashboardCandidates
@@ -55,7 +56,7 @@ const (
 )
 
 func (r Route) String() string {
-	return [...]string{"summary", "recruiters", "recruiter", "vacancies", "reassignments", "detail", "closures", "compliance", "delays", "origin", "deliveries", "placements", "pipeline", "candidates", "applications", "process", "process_people",
+	return [...]string{"summary", "recruiters", "recruiter", "vacancies", "reassignments", "detail", "closures", "compliance", "delays", "origin", "deliveries", "placements", "pipeline", "candidates", "applications", "process", "process_people", "delivery_time",
 		"dashboard_candidates", "dashboard_deliveries", "dashboard_vacancies", "dashboard_applications"}[r]
 }
 
@@ -189,7 +190,7 @@ func (r Route) allows(key string, export bool) bool {
 	case "sort", "order", "vacancy_id":
 		return r.sortable() || (r == RouteProcess && key == "vacancy_id")
 	case "template":
-		return r == RouteProcess || r == RouteProcessPeople
+		return r == RouteProcess || r == RouteProcessPeople || r == RouteDeliveryTime
 	case "column", "what":
 		return r == RouteProcessPeople
 	case "outcome", "delivery_result", "scope", "closed_month", "close_reason", "closing_target", "credited_to":
