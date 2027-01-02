@@ -115,6 +115,14 @@ describe("automation entry rendering", () => {
     expect(read).toMatchObject({ kind: "move", client_answer: null });
   });
 
+  it("says what they lacked when somebody moved them anyway, and why", async () => {
+    const entry = { ...automationEntry(), automation: undefined };
+    await openHistory({ items: [{ ...entry, skipped: { needs: ["interview_done", "checklist_done"], reason: "Ya la conozco" } }] });
+    expect(await screen.findByText("Pasó sin su entrevista ni la checklist completa")).toBeVisible();
+    expect(screen.getByText("Ya la conozco")).toBeVisible();
+    expect(historySchema.parse({ items: [{ ...entry, from_stage_id: stageNew, to_stage_id: stageScreen, skipped: { needs: [] } }] }).items[0]).toMatchObject({ skipped: null });
+  });
+
   it("says who of the team moved them, and why", async () => {
     const entry = { ...automationEntry(), automation: undefined };
     await openHistory({ items: [{ ...entry, team_answer: { decision: "rejected", by_name: "Olga Duarte", reason_code: "location_availability", comment: "Vive lejos" } }] });

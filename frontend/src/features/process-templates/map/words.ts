@@ -1,5 +1,5 @@
 import { hasInterview, OWN_KEYS, type Column, type Definition, type InterviewWith, type Template } from "../definition";
-import { beforeHiring } from "../automations";
+import { beforeHiring, needsOf } from "../automations";
 import { stepsOf, type Piece, type Tool } from "../edit";
 import { days, many } from "../walk";
 
@@ -15,6 +15,7 @@ export function pieceText(definition: Definition, column: Column, piece: Piece, 
     case "checklist": return "Checklist";
     case "max_days": return `${short ? "" : "Máx. "}${days(column.max_days ?? 0)}`;
     case "substates": return many(stepsOf(column).length, "paso", "pasos");
+    case "needs": return many(needsOf(definition, column).length, "candado", "candados");
     case "delivered": return "Entregado";
     case "notice": return "Avisa";
   }

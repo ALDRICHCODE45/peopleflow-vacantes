@@ -7,6 +7,7 @@ import { lifecycleSchema, type Lifecycle } from "@/features/vacancy-lifecycle/mo
 import { replacementErrorEnvelopeSchema, validationErrorEnvelopeSchema } from "@/features/vacancy-lifecycle/replacement-errors";
 import { locationReadSchema } from "@/features/geo/model";
 import { deliverySummarySchema } from "@/features/jobs/drafts/pipeline/fulfillment-model";
+import { lockSchema, needSchema, skippedSchema, type Lock } from "@/features/process-locks/model";
 import { validateDiscardText } from "./discard-text";
 export const discardReasonSchema = z.discriminatedUnion("group", [
   z.object({ group: z.literal("recruiter"), key: z.enum(["requirements_not_met", "profile_mismatch", "salary_expectation", "other_candidate_selected", "other"]) }).strict(),
@@ -47,6 +48,8 @@ const mutationParticipationSchema = z.object({
   seen_by_client: z.boolean().optional(),
   /** Their column has an interview and nobody has put a time to it (column-questions-v1 §3). A word we do not know is still an interview. */
   interview_due: z.object({ with: z.string() }).optional(),
+  /** What their column asks for before they leave it, and what they have (process-locks-v1). Absent when it asks for nothing. */
+  needs: z.array(needSchema).optional(),
   unreadable: z.array(z.string()).optional(),
 }).strict();
 export const profileSchema = z.object({
@@ -96,6 +99,8 @@ export const boardSchema = z.object({
   approval_stage_ids: z.array(uuidSchema).optional(),
   /** The columns where people wait for the client. */
   client_stage_ids: z.array(uuidSchema).optional(),
+  /** Whoever looks may move somebody without what their column asks for, saying why. */
+  can_skip_needs: z.boolean().optional(),
 }).strict().refine(board => board.participations.every(item => item.discard === null
   ? item.stage_id !== board.exit.id
   : item.stage_id === board.exit.id && Date.parse(item.moved_at) === Date.parse(item.discard.discarded_at)
@@ -105,7 +110,7 @@ export const boardSchema = z.object({
     // A step is of its column; one that does not say which is of «En proceso» (column-questions-v1 §4.2).
     board.substates.some(substate => substate.id === item.substate_id && (substate.stage_id ? substate.stage_id === item.stage_id : board.stages.some(stage => stage.id === item.stage_id && stage.kind === "in_process")))));
 export const substateBodySchema = z.object({ substate_id: uuidSchema.nullable() }).strict();
-export const moveBodySchema = z.object({ to_stage_id: uuidSchema, placement_exit_reason: placementExitReasonSchema.optional() }).strict();
+export const moveBodySchema = z.object({ to_stage_id: uuidSchema, placement_exit_reason: placementExitReasonSchema.optional(), skip_reason: z.string().trim().min(1).max(300).optional() }).strict();
 /** `lifecycle` rides on every exit from Placement, by move or by discard (replacement-processes-v1 «Departure on a finished process»), so «Iniciar reemplazo» can be enabled without a second request. */
 export const moveSchema = mutationParticipationSchema.extend({ coverage: coverageSchema, delivery: deliverySummarySchema, lifecycle: lifecycleSchema.optional() }).strict();
 export const screeningAnswerSchema = z.discriminatedUnion("type", [
@@ -143,6 +148,8 @@ const automationEntry = z.any().transform((value): Automation | null => { const 
 const clientAnswer = z.any().transform((value): "approved" | "rejected" | null => value === "approved" || value === "rejected" ? value : null).optional();
 /** Whose yes or no of the team moved them. */
 const teamAnswer = z.any().transform((value) => { const read = z.object({ decision: z.enum(["approved", "rejected"]), by_name: z.string(), reason_code: z.string().nullable().default(null), comment: z.string().nullable().default(null) }).safeParse(value); return read.success ? read.data : null; }).optional();
+/** What they lacked when somebody moved them anyway (process-locks-v1 §4). */
+const skippedEntry = z.any().transform(value => { const read = skippedSchema.safeParse(value); return read.success ? read.data : null; }).optional();
 const historyBase = {
   from_stage_id: uuidSchema.nullable(), to_stage_id: uuidSchema, hire: z.boolean(), departure: z.boolean(),
   // The system is an author of its own: a client's approval moves the candidate and nobody of the team did it.
@@ -152,14 +159,16 @@ export const historySchema = z.object({ items: z.array(z.discriminatedUnion("kin
   z.object({ kind: z.literal("not_applicable"), stage_id: uuidSchema, actor: historyBase.actor, at: timestamp }).strict(),
   z.object({ kind: z.literal("substate"), from_substate_id: uuidSchema.nullable(), from_substate_name: text.nullable(), to_substate_id: uuidSchema.nullable(), to_substate_name: text.nullable(), actor: historyBase.actor, at: timestamp }).strict(),
   z.object({ ...historyBase, kind: z.literal("intake") }).strict(),
-  z.object({ ...historyBase, kind: z.literal("move"), automation: automationEntry, client_answer: clientAnswer, team_answer: teamAnswer }).strict(),
+  z.object({ ...historyBase, kind: z.literal("move"), automation: automationEntry, client_answer: clientAnswer, team_answer: teamAnswer, skipped: skippedEntry }).strict(),
   z.object({ ...historyBase, kind: z.literal("discard"), from_stage_id: uuidSchema, hire: z.literal(false), reason: discardReasonSchema, comment: discardTextSchema(1000).nullable(), candidate_message: discardTextSchema(500).nullable() }).strict(),
   z.object({ ...historyBase, kind: z.literal("recovery"), from_stage_id: uuidSchema, departure: z.literal(false) }).strict(),
 ])) }).strict().refine(history => history.items.every(entry => entry.kind !== "substate" ||
   ((entry.from_substate_id === null) === (entry.from_substate_name === null) && (entry.to_substate_id === null) === (entry.to_substate_name === null))));
 export const processFinishedSchema = z.object({ error: text, code: z.literal("process_finished"), data: z.object({ lifecycle: lifecycleSchema }).strict() }).strict();
+export const stageLockedSchema = z.object({ error: text, code: z.literal("stage_needs_pending"), data: lockSchema });
 export const errorEnvelopeSchema = z.union([
   processFinishedSchema,
+  stageLockedSchema,
   replacementErrorEnvelopeSchema,
   validationErrorEnvelopeSchema,
   z.object({ error: text, code: text.refine(code => code !== "process_finished") }).strict(),
@@ -172,6 +181,6 @@ export type ParticipationDetail = z.infer<typeof detailSchema>;
 export type History = z.infer<typeof historySchema>;
 export type Result<T> = { ok: true; data: T } | Failure;
 export type FailureReason = "credit_status_unchanged" | "team_access_ended" | "process_finished" | "unauthenticated" | "forbidden" | "company_inactive" | "company_not_active" | "board_too_large" |
-  "vacancy_not_published" | "not_found" | "stage_skip_not_allowed" | "placement_exit_reason_required" | "validation_error" |
+  "vacancy_not_published" | "not_found" | "stage_skip_not_allowed" | "stage_needs_pending" | "stage_needs_forbidden" | "placement_exit_reason_required" | "validation_error" |
   "recovery_stage_required" | "substate_requires_in_process" | "already_discarded" | "not_discarded" | "placement_reentry_confirmation_required" | "invalid_request" | "version_conflict" | "precondition_required" | "cv_storage_unavailable" | "no_response" | "uncertain" | "unrecognized_response" | "server_error";
-export type Failure = { ok: false; reason: FailureReason; lifecycle?: Lifecycle; reference: { status?: number; code?: string } };
+export type Failure = { ok: false; reason: FailureReason; lifecycle?: Lifecycle; /** What somebody lacks to leave their column. */ lock?: Lock; reference: { status?: number; code?: string } };

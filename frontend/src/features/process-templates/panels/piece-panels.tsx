@@ -4,7 +4,8 @@ import { notifyActionResult } from "@/components/feedback/notify";
 import { CriterionFields } from "@/features/vacancy-checklist/editor/criterion-dialog";
 import { WhatTheySee } from "@/features/client-view/ui/what-they-see";
 import type { Criterion } from "@/features/vacancy-checklist/model";
-import { asks, drop } from "../automations";
+import { wordsOf } from "@/features/process-locks/model";
+import { asks, drop, lockable, needsOf, setNeed } from "../automations";
 import { hasInterview, INTERVIEW_WITH, type ColumnInterview, type Definition, type InterviewWith } from "../definition";
 import { dropInterview, isSame, MAX_CANDIDATES, MAX_CLIENT_MESSAGE, MAX_CRITERIA, MAX_DAYS, MAX_INTERVIEW_MESSAGE, MAX_NAME, MAX_STEPS, setInterview, setMaxDays, setSteps, stepCount, takeAway } from "../edit";
 import { PIECE_ICONS } from "../icons";
@@ -63,6 +64,19 @@ export function SubstatesBody(props: ColumnPanelProps) {
   const steps = props.column.steps ?? [];
   if (props.readOnly) return <Body>{steps.length === 0 ? <Note>«{props.column.name}» no tiene pasos.</Note> : <ol className="flex list-inside list-decimal flex-col gap-2 text-[15px]">{steps.map(step => <li key={step}>{step}</li>)}</ol>}</Body>;
   return <Body><Steps {...props} /></Body>;
+}
+
+/** What is needed to go on from this column. Only what the column has can be asked for. */
+export function Needs({ definition, column, onChange }: ColumnPanelProps) {
+  return <>{lockable(definition, column).map(kind => <Toggle key={kind} label={wordsOf(kind).rule} detail={wordsOf(kind).rules} checked={needsOf(definition, column).includes(kind)} onChange={on => onChange(setNeed(definition, column.key, kind, on))} />)}</>;
+}
+export const NEEDS_NOTE = "Sin esto nadie pasa. Quien lleva la vacante se lo puede saltar escribiendo por qué, y queda en el historial.";
+export function NeedsBody(props: ColumnPanelProps) {
+  const { definition, column, readOnly } = props, asked = needsOf(definition, column);
+  return <Body>
+    {readOnly ? <Fact label="Para salir de aquí">{asked.map(kind => wordsOf(kind).rule).join(", ") || "No se pide nada"}</Fact> : <div className="flex flex-col gap-2.5"><Needs {...props} /></div>}
+    <Note>{NEEDS_NOTE}</Note>
+  </Body>;
 }
 
 export function PsychometricBody({ vacancy }: ColumnPanelProps) {

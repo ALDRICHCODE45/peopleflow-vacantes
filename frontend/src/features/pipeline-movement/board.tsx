@@ -132,7 +132,7 @@ function BoardContent({ vacancyId, vacancyTitle, onLifecycleChange, onStartRepla
   const selectedItem = board?.participations.find(item => item.id === selected) ?? (externalItem?.id === selected ? externalItem : undefined);
   const dispositionDialog = !readOnly && board && state.disposition && <DispositionDialog key={`${state.disposition.kind}-${state.disposition.item.id}`} disposition={state.disposition} board={board} pending={pending.has(state.disposition.item.id)} stale={stale} reading={state.reading} notice={state.notices[state.disposition.item.id]} onClose={state.closeDisposition} onConfirm={state.confirmDisposition} finalFocus={() => document.getElementById(`${selectedItem ? "candidate-disposition" : "candidate-move"}-${state.disposition!.item.id}`)} />;
   const placementDialog = !readOnly && confirmation && board && <MoveDialog state={state} board={board} finalFocus={() => document.getElementById(`${selectedItem ? "candidate-sheet-move" : "candidate-move"}-${confirmation.item.id}`)}
-    onReview={id => { state.closeConfirmation(); setSheetTab({ id, tab: "checklist" }); setSelected(id); }} />;
+    onReview={(id, tab) => { state.closeConfirmation(); setSheetTab({ id, tab }); setSelected(id); }} />;
   const column = state.columns.confirmation;
   // Late actions only wait for other pending work, never for the finished-board lock (S3).
   const lateLocked = stale || state.columns.busy || !!confirmation || !!column || !!state.disposition || !!state.departure;

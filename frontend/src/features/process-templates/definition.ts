@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { screeningQuestionsV2Schema } from "@/features/jobs/drafts/screening-v2/model";
+import { NEEDS } from "@/features/process-locks/model";
 import { criteriaSchema } from "@/features/vacancy-checklist/model";
 import { clientSettingsSchema, columnInterviewSchema, interviewSettingsSchema, type ColumnInterview } from "./model";
 
@@ -35,6 +36,8 @@ const columnSchema = z.object({
   approval: approvalSchema.optional(),
   /** An interview in this column (column-questions-v1 §3). Any column except placement. */
   interview: columnInterviewSchema.optional(),
+  /** What somebody must have before they leave it (process-locks-v1). Never in Placement. */
+  needs: z.array(z.enum(NEEDS)).optional(),
   /**
    * What happens when the client, or whoever is in charge, says no: the column they go back to (column-questions-v1 §1) or, only with
    * the client, the step where they stay (§4). Absent: they stay, and it asks.

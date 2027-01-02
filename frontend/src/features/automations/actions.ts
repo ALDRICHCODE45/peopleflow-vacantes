@@ -12,7 +12,7 @@ async function signedIn<T>(call: (token: string) => Promise<Result<T>>): Promise
   }
 }
 
-export async function acceptRunAction(vacancy: string, run: string): Promise<Result<null>> { return signedIn(token => answerRun(token, vacancy, run, "accept")); }
+export async function acceptRunAction(vacancy: string, run: string, skipReason?: string): Promise<Result<null>> { return signedIn(token => answerRun(token, vacancy, run, "accept", skipReason)); }
 export async function dismissRunAction(vacancy: string, run: string): Promise<Result<null>> { return signedIn(token => answerRun(token, vacancy, run, "dismiss")); }
 export async function undoRunAction(vacancy: string, run: string): Promise<Result<null>> { return signedIn(token => answerRun(token, vacancy, run, "undo")); }
 export async function finishArrivalsAction(vacancy: string, people: string[]): Promise<Result<null>> { return signedIn(token => finishArrivals(token, vacancy, people)); }

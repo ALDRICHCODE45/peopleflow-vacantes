@@ -15,6 +15,7 @@ import { undoRunAction } from "@/features/automations/actions";
 import { HAPPENED, refusalText } from "@/features/automations/model";
 import { reach } from "@/features/clients/reach";
 import { givenName } from "@/features/client-portal/model";
+import { skippedText } from "@/features/process-locks/model";
 import { MovementDate } from "./board-states";
 import { discardGroupLabel, discardReasonLabel } from "./discard-text";
 import { initials } from "./pipeline-presentation";
@@ -102,6 +103,7 @@ export function CandidateHistory({ events, stageName, candidateName, vacancyId, 
               {entry.kind === "discard" && <><p className="text-sm">{discardGroupLabel(entry.reason)} · {discardReasonLabel(entry.reason)}</p><DiscardNotes comment={entry.comment} message={entry.candidate_message} /></>}
               {entry.kind === "intake" && <p className="text-xs text-muted-foreground">Ingreso a {stageName(entry.to_stage_id)}</p>}
               {entry.kind !== "substate" && entry.kind !== "not_applicable" && (entry.hire || entry.departure) && <div className="flex flex-wrap gap-2">{entry.hire && <Badge variant="success">Contratación</Badge>}{entry.departure && <Badge variant="review">Salida de Placement</Badge>}</div>}
+              {entry.kind === "move" && entry.skipped && <div className="flex flex-col gap-0.5 rounded-xl bg-muted px-3 py-2 text-sm"><p className="font-medium">{skippedText(entry.skipped)}</p><p className="text-pretty break-words text-muted-foreground">{entry.skipped.reason}</p></div>}
               {isAutomation && entry.automation && HAPPENED[entry.automation.trigger] && (
                 <p className="text-xs text-muted-foreground">{HAPPENED[entry.automation.trigger]}</p>
               )}

@@ -9,10 +9,10 @@ import type { PanelProps, Selection } from "../selection";
 import { AdvanceBody, ApprovalBody, NoticeBody } from "./automation-panels";
 import { ColumnBody, ColumnFoot } from "./column-panel";
 import { Elsewhere, isElsewhere } from "./elsewhere";
-import { ChecklistBody, ClientBody, PortalBody, DeliveredBody, InterviewBody, MaxDaysBody, PieceFoot, PsychometricBody, SubstatesBody } from "./piece-panels";
+import { ChecklistBody, ClientBody, PortalBody, DeliveredBody, InterviewBody, MaxDaysBody, NeedsBody, PieceFoot, PsychometricBody, SubstatesBody } from "./piece-panels";
 import { QuestionsBody } from "./questions-panel";
 
-const BODIES = { column: ColumnBody, approval: ApprovalBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, delivered: DeliveredBody, client: ClientBody, portal: PortalBody, interview: InterviewBody, advance: AdvanceBody, notice: NoticeBody };
+const BODIES = { column: ColumnBody, approval: ApprovalBody, questions: QuestionsBody, checklist: ChecklistBody, psychometric: PsychometricBody, max_days: MaxDaysBody, substates: SubstatesBody, needs: NeedsBody, delivered: DeliveredBody, client: ClientBody, portal: PortalBody, interview: InterviewBody, advance: AdvanceBody, notice: NoticeBody };
 
 function titleOf(definition: Definition, column: Column, piece: Selection["piece"]): [title: string, detail: string] {
   switch (piece) {
@@ -23,6 +23,7 @@ function titleOf(definition: Definition, column: Column, piece: Selection["piece
     case "psychometric": return ["Prueba psicométrica", column.key === "new" ? "Se manda al postularse" : `Se manda al llegar a «${column.name}»`];
     case "max_days": return ["Tiempo máximo", `En «${column.name}»`];
     case "substates": return [`Pasos de «${column.name}»`, "Para saber en qué va cada quien"];
+    case "needs": return ["Para salir de aquí", `De «${column.name}» a «${nextOf(definition, column.key)?.name}»`];
     case "delivered": return ["Tu entrega", `Cuenta al llegar a «${columnOf(definition, definition.delivered_in)?.name}»`];
     case "client": return ["Lo que pasa con tu cliente", "Con lo que empieza cada envío"];
     case "portal": return ["Lo que ve tu cliente", "En su portal, cuando quiera entrar"];

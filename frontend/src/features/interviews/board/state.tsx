@@ -107,7 +107,7 @@ function useVacancyInterviewsState(vacancyId: string, participations: readonly P
     open: setOpen,
     host: <>
       {open && now && <InterviewSheet key={`${open.id}:${open.version}`} interview={open} now={now} onClose={() => setOpen(null)} onMove={item => void edit(item)} onEdit={item => void edit(item)} onSaid={text => { relay(text, open.candidate.full_name); void read(); }}
-        onChanged={(next, text, undo) => { setOpen(null); put(next); if (next.outcome === "to_reschedule" && undo) return void edit(next, ofRepeat(next)); relay(text, next.candidate.full_name, undo); }} />}
+        onChanged={(next, text, undo) => { setOpen(null); put(next); /* How it went may be what their column was waiting for. */ tellNews(); if (next.outcome === "to_reschedule" && undo) return void edit(next, ofRepeat(next)); relay(text, next.candidate.full_name, undo); }} />}
       {form && now && <ScheduleForm key={`${form.subject.participation}:${form.subject.changing?.id ?? "new"}`} {...form} now={now} onClose={() => setForm(null)} onDone={landed} onCurrent={put} />}
     </>,
   };

@@ -27,6 +27,7 @@ import { departureOffer, isActiveHire, leftPlacement, type LateActions } from ".
 import { DepartureConfirm } from "./departure-confirm";
 import { discardGroupLabel, discardReasonLabel } from "./discard-text";
 import { isBackwardMove, sinceOf } from "./helpers";
+import { CardLock } from "./locks";
 import type { Board, Participation } from "./model";
 import { candidateHint, Hint, initials } from "./pipeline-presentation";
 import { StepChip } from "./step-chip";
@@ -114,6 +115,7 @@ export function CandidateCard({ item, targets, disabled, pending, notice, onMove
       {item.approval && !turn && !item.discard && <p data-approval={item.approval.status} className={cn("flex items-start gap-1.5 leading-4", item.approval.late && "font-medium text-status-review")}>{(item.approval.status === "waiting" ? item.approval.answerer_name : item.approval.answered_by_name) ? <MemberFace name={(item.approval.status === "waiting" ? item.approval.answerer_name : item.approval.answered_by_name)!} className="-my-0.5 size-5" fallbackClassName={cn("text-[8px]", accentAvatar)} /> : <Clock3 aria-hidden="true" className="mt-px size-3.5 shrink-0" />}{item.approval.status === "waiting" ? `Espera a ${answererOf(item)}${item.approval.late ? ", ya se pasó de tiempo" : ""}` : `${givenName(item.approval.answered_by_name ?? "El encargado")} ya contestó`}</p>}
       <SeenByClient item={item} board={board} />
       {!item.discard && <CardInterview item={item} />}
+      {!finished && <CardLock item={item} turn={turn} />}
       <ChecklistFit item={item} bare={!turn} />
       <PsychometricCardStatus participationId={item.id} />
       {steps.length > 0 && <StepChip item={item} steps={steps} disabled={disabled} onChange={finished ? undefined : onSubstate} />}
