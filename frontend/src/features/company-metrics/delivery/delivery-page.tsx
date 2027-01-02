@@ -22,6 +22,7 @@ import { mexicoToday, periodDays, periodLabel } from "../period";
 import { ProcessFilters } from "../process/process-filters";
 import { days } from "../process/words";
 import { PeriodControl } from "../recruiter-detail/period-control";
+import { Box, COLUMN, Key, LINK, Name, ROW } from "../report-parts";
 import { SectionHelp } from "../section";
 import { useMetricsUrl } from "../use-metrics-url";
 import { useSection } from "../use-section";
@@ -38,7 +39,7 @@ type Go = (patch: Partial<DeliveryState>, mode?: "push" | "replace") => void;
 const toned = (value?: string) => (value ? { "--tone": value } : { "--tone": TONES[0] }) as CSSProperties;
 /** From here on a period is long enough to look at its last three months (contract DT6). */
 const LONG = 180;
-const LINK = "inline-flex min-h-11 items-center gap-0.5 rounded-md text-sm font-semibold text-primary-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+
 
 /** `/empresa/metricas/entregas`: how long the team takes to deliver a vacancy, who takes less and more, and which vacancies. */
 export function DeliveryPage() {
@@ -133,19 +134,11 @@ function Report({ data, state, go, role }: { data: DeliveryTime; state: Delivery
   </>;
 }
 
-const COLUMN = "contents @5xl/main:flex @5xl/main:min-w-0 @5xl/main:flex-col @5xl/main:gap-4";
-const ROW = "-mx-2.5 grid w-[calc(100%+20px)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 rounded-2xl px-2.5 py-2 text-left min-h-[58px]";
-const Key = ({ className, children }: { className: string; children: ReactNode }) => <span className="inline-flex items-center gap-2"><span aria-hidden="true" className={cn("rounded-full bg-primary", className)} />{children}</span>;
-const Name = ({ name, detail }: { name: string; detail: string }) => <span className="min-w-0 leading-tight"><span className="block text-[15px] font-semibold wrap-anywhere">{name}</span><span className="mt-0.5 block text-[13px] text-muted-foreground">{detail}</span></span>;
 function Usual({ median, team, few, alone = false }: { median: number; team: number; few: boolean; alone?: boolean }) {
   const { text, tone } = against(median, team);
   return <span className={cn("text-right leading-tight tabular-nums", few && "opacity-70")}><span className="block font-semibold">{days(median)}</span>
     {few ? <span className="mt-0.5 block text-[13px] text-muted-foreground">pocas para comparar</span> : !alone && <span className={cn("mt-0.5 block text-[13px]", tone === "less" ? "text-status-success" : tone === "more" ? "text-(--hot)" : "text-muted-foreground")}>{text}</span>}</span>;
 }
-function Box({ title, caption, action, children }: { title: string; caption?: string; action?: ReactNode; children: ReactNode }) {
-  return <Card className="gap-3 p-[22px]"><header className="flex flex-wrap items-center gap-x-4 gap-y-2.5"><div className="min-w-52 flex-1"><h3 className="text-[17px] leading-snug font-semibold tracking-tight">{title}</h3>{caption && <p className="mt-0.5 text-sm text-pretty text-muted-foreground">{caption}</p>}</div>{action}</header>{children}</Card>;
-}
-
 /** What happened with one delivery, under the chart where its dot was touched. */
 function One({ delivery, names, role, onClose }: { delivery: Delivery; names: DeliveryTime["names"]; role: Role; onClose: () => void }) {
   const title = vacancyTitle(delivery.vacancy), { business_days_late: late, stopped_business_days: stopped } = delivery;

@@ -2,7 +2,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarX2, PackageOpen } from "lucide-react";
+import { CalendarX2, ChevronRight, PackageOpen } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { SectionEmpty } from "@/components/feedback/state-card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { clientsHref } from "../clients/query";
 import type { Drilldown } from "../drilldown";
 import { Figure } from "../figure";
 import { monthLabel, number, plural, share, shortMonthLabel, type ClosuresSection as ClosuresSectionData } from "../model";
@@ -79,7 +80,9 @@ const STATUS: { key: DeliveryTone; label: string; see: (count: number) => string
 /** «Cierres y entregas» (artboard 07): monthly closures as the main chart (8 columns) beside the delivery status (4). */
 export function ClosuresSection({ state, filters, period }: SectionProps<ClosuresSectionData>) {
   const drill = drillFor(filters, period);
-  return <MetricsSection title="Cierres y entregas" subject="los cierres y las entregas" state={state} help={{ title: "Cómo se calculan cierres y entregas", body: <ClosuresHelp /> }} skeleton={<ClosuresSkeleton />}>
+  return <MetricsSection title="Cierres y entregas" subject="los cierres y las entregas" state={state} helpFirst
+    actions={<Link href={clientsHref(filters)} className="inline-flex min-h-10 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-primary-text outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">Quién te pide vacantes<ChevronRight aria-hidden="true" className="size-4" /></Link>}
+    help={{ title: "Cómo se calculan cierres y entregas", body: <ClosuresHelp /> }} skeleton={<ClosuresSkeleton />}>
     {data => <div className="grid gap-6 lg:grid-cols-12">
       <ClosuresCard months={data.closed_by_month} drill={drill} filters={filters} />
       <DeliveryStatusCard status={data.delivery_status} drill={drill} />

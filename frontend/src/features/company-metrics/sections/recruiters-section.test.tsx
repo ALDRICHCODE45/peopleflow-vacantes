@@ -24,14 +24,18 @@ vi.mock("@/components/ui/popover", async () => {
     PopoverDescription: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   };
 });
+import type { DeliveryPerson } from "../actions";
 import type { RecruiterCard } from "../model";
 import type { SectionState } from "../use-section";
-import { andrea, card, carlos, fernanda, fernandaId, marianaId, recruiterPage } from "../test-fixtures";
+import { andrea, card, carlos, deliveryPeople, fernanda, fernandaId, marianaId, recruiterPage } from "../test-fixtures";
 import { RecruitersSection } from "./recruiters-section";
 
 const period = { from: "2026-08-01", to: "2026-10-31" };
-const ready = (data: RecruiterCard[]): SectionState<RecruiterCard[]> => ({ status: "ready", data, stale: false, failure: null, ref: vi.fn(), retry: vi.fn(), activate: vi.fn() });
-const show = (items: RecruiterCard[] = recruiterPage().items) => render(<RecruitersSection state={ready(items)} filters={{}} period={period} />);
+const ready = <T,>(data: T): SectionState<T> => ({ status: "ready", data, stale: false, failure: null, ref: vi.fn(), retry: vi.fn(), activate: vi.fn() });
+const loading = <T,>(): SectionState<T> => ({ status: "loading", data: null, stale: false, failure: null, ref: vi.fn(), retry: vi.fn(), activate: vi.fn() });
+const failed = <T,>(): SectionState<T> => ({ status: "failed", data: null, stale: false, failure: { ok: false, reason: "server_error", reference: {} }, ref: vi.fn(), retry: vi.fn(), activate: vi.fn() });
+const show = (items: RecruiterCard[] = recruiterPage().items, dp: SectionState<DeliveryPerson[]> = ready(deliveryPeople())) =>
+  render(<RecruitersSection state={ready(items)} filters={{}} period={period} deliveryPeople={dp} />);
 const rows = () => screen.getAllByRole("row").slice(1);
 /** The figure's own query; `back` (the board it returns to) is checked on its own. */
 const query = (link: HTMLElement) => { const params = new URL(link.getAttribute("href")!, "https://app.test").searchParams; params.delete("back"); return Object.fromEntries(params); };
@@ -49,9 +53,9 @@ describe("Desempeño por reclutador (artboard 07)", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Conversión");
   });
 
-  it("compares in at most six columns, sorted by on-time rate with rows without sample last", () => {
+  it("compares in seven columns, sorted by on-time rate with rows without sample last", () => {
     show();
-    expect(screen.getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Reclutador", "Vacantes asignadas", "Entregas a tiempo", "Placements", "Conversión", "Detalle"]);
+    expect(screen.getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Reclutador", "Vacantes asignadas", "Entregas a tiempo", "Días en entregar", "Placements", "Conversión", "Detalle"]);
     expect(rows().map(row => within(row).getAllByRole("cell")[0].textContent)).toEqual([
       "AVAndrea Villalobos", "MTMariana Torres", "CMCarlos Mendoza Ruiz (Ex miembro)", "FOFernanda Ortiz",
     ]);
@@ -60,9 +64,12 @@ describe("Desempeño por reclutador (artboard 07)", () => {
   it("reads each figure with its «N de M», and a missing sample as «Sin datos suficientes»", () => {
     show();
     const [andreaRow, , carlosRow, fernandaRow] = rows().map(row => within(row).getAllByRole("cell").map(cell => cell.textContent));
-    expect(andreaRow.slice(1, 5)).toEqual(["9", "86% a tiempo6 de 7", "6", "83% · 5 de 6"]);
-    expect(carlosRow.slice(1, 5)).toEqual(["6", "40% a tiempo2 de 5", "3", "50% · 2 de 4"]);
-    expect(fernandaRow.slice(1, 5)).toEqual(["2", "Sin datos suficientes", "0", "Sin datos suficientes"]);
+    expect(andreaRow.slice(1, 3)).toEqual(["9", "86% a tiempo6 de 7"]);
+    expect(andreaRow.slice(4, 6)).toEqual(["6", "83% · 5 de 6"]);
+    expect(carlosRow.slice(1, 3)).toEqual(["6", "40% a tiempo2 de 5"]);
+    expect(carlosRow.slice(4, 6)).toEqual(["3", "50% · 2 de 4"]);
+    expect(fernandaRow.slice(1, 3)).toEqual(["2", "Sin datos suficientes"]);
+    expect(fernandaRow.slice(4, 6)).toEqual(["0", "Sin datos suficientes"]);
   });
 
   it("keeps the heading on one line on a narrow screen: its actions wrap below it instead of squeezing it (rule 14)", () => {
@@ -92,7 +99,9 @@ describe("Desempeño por reclutador (artboard 07)", () => {
   it("lets the name actually wrap at 390 px: the cells inherit `nowrap` from TableCell, so the name cell and the no-sample label reset it, and the figure column keeps its content width (rule 14)", () => {
     show();
     const row = rows()[3];
-    const [name, , onTime, , , chevron] = within(row).getAllByRole("cell");
+    const cells = within(row).getAllByRole("cell");
+    const [name, , onTime] = cells;
+    const chevron = cells[cells.length - 1];
     // Without the reset the name stays on one line and runs under the figure beside it.
     expect(name).toHaveClass("max-md:min-w-0", "max-md:whitespace-normal");
     expect(within(name).getByRole("link", { name: "Fernanda Ortiz" }).parentElement).toHaveClass("min-w-0", "max-md:break-words");
@@ -115,11 +124,13 @@ describe("Desempeño por reclutador (artboard 07)", () => {
     show();
     const table = screen.getByRole("table");
     expect(table).toHaveClass("max-md:block");
-    const [name, assigned, onTime, placements, conversion, detail] = within(rows()[1]).getAllByRole("cell");
-    expect([assigned, onTime, placements, conversion].map(cell => cell.getAttribute("data-label"))).toEqual(["Vacantes asignadas", "Entregas a tiempo", "Placements", "Conversión"]);
+    const [name, assigned, onTime, deliveryDays, placements, conversion, detail] = within(rows()[1]).getAllByRole("cell");
+    expect([assigned, onTime, deliveryDays, placements, conversion].map(cell => cell.getAttribute("data-label"))).toEqual(["Vacantes asignadas", "Entregas a tiempo", "Días en entregar", "Placements", "Conversión"]);
     expect(name).not.toHaveAttribute("data-label");
     expect(detail).not.toHaveAttribute("data-label");
-    expect(within(rows()[1]).getAllByRole("cell").map(cell => cell.textContent).slice(1, 5)).toEqual(["11", "75% a tiempo6 de 8", "9", "75% · 6 de 8"]);
+    const cells = within(rows()[1]).getAllByRole("cell").map(cell => cell.textContent);
+    expect([cells[1], cells[2]]).toEqual(["11", "75% a tiempo6 de 8"]);
+    expect([cells[4], cells[5]]).toEqual(["9", "75% · 6 de 8"]);
   });
 
   it("keeps a narrow row to the name, the on-time rate and the chevron (rule 14), with no empty divider above the first row", () => {
@@ -127,8 +138,8 @@ describe("Desempeño por reclutador (artboard 07)", () => {
     show();
     const table = screen.getByRole("table");
     expect(table).toHaveClass("max-md:[&_tbody_tr:first-child]:border-t-0");
-    const [name, assigned, onTime, placements, conversion, detail] = within(rows()[1]).getAllByRole("cell");
-    for (const cell of [assigned, placements, conversion]) expect(cell).toHaveClass("max-md:hidden");
+    const [name, assigned, onTime, deliveryDays, placements, conversion, detail] = within(rows()[1]).getAllByRole("cell");
+    for (const cell of [assigned, deliveryDays, placements, conversion]) expect(cell).toHaveClass("max-md:hidden");
     for (const cell of [name, onTime, detail]) expect(cell).not.toHaveClass("max-md:hidden");
     // The one figure says what it is on its own line, and its «N de M» waits for the wide table.
     expect(within(onTime).getByText("a tiempo")).toHaveClass("md:hidden");
@@ -186,5 +197,83 @@ describe("Desempeño por reclutador (artboard 07)", () => {
     expect(within(fernandaRow).getAllByRole("link").map(link => link.getAttribute("aria-label") ?? link.textContent)).toEqual([
       "Fernanda Ortiz", "Ver las 2 vacantes asignadas a Fernanda Ortiz", "Ver detalle de Fernanda Ortiz",
     ]);
+  });
+});
+
+describe("«Días en entregar» column (S6)", () => {
+  it("shows the median days and delivery count for each person, right after «Entregas a tiempo»", () => {
+    show();
+    const headers = screen.getAllByRole("columnheader").map(h => h.textContent);
+    const onTimeIndex = headers.indexOf("Entregas a tiempo");
+    expect(headers[onTimeIndex + 1]).toBe("Días en entregar");
+    // Andrea: 5 days, 12 deliveries (first row by on-time sort)
+    const andreaRow = rows()[0];
+    expect(within(andreaRow).getByText("5 días")).toBeInTheDocument();
+    expect(within(andreaRow).getByText("12 entregas")).toBeInTheDocument();
+    // Mariana: 8 days, 17 deliveries
+    const marianaRow = rows()[1];
+    expect(within(marianaRow).getByText("8 días")).toBeInTheDocument();
+    expect(within(marianaRow).getByText("17 entregas")).toBeInTheDocument();
+  });
+
+  it("says «El mismo día» when median is 0 and «1 día» for exactly one", () => {
+    show();
+    // Carlos: 0 median → "El mismo día"
+    const carlosRow = rows()[2];
+    expect(within(carlosRow).getByText("El mismo día")).toBeInTheDocument();
+    expect(within(carlosRow).getByText("3 entregas")).toBeInTheDocument();
+  });
+
+  it("links to the delivery page with the person, period and filters", () => {
+    render(<RecruitersSection state={ready(recruiterPage().items)} filters={{ requester_kind: "client", requester_id: "none" }} period={period} deliveryPeople={ready(deliveryPeople())} />);
+    const link = screen.getByRole("link", { name: /Ver las 17 entregas de Mariana Torres, 8 días/ });
+    const url = new URL(link.getAttribute("href")!, "https://app.test");
+    expect(url.pathname).toBe("/empresa/metricas/entregas");
+    expect(url.searchParams.get("from")).toBe(period.from);
+    expect(url.searchParams.get("to")).toBe(period.to);
+    expect(url.searchParams.get("recruiter_id")).toBe(marianaId);
+    expect(url.searchParams.get("requester_kind")).toBe("client");
+    expect(url.searchParams.get("requester_id")).toBe("none");
+  });
+
+  it("shows «Sin entregas» without a link for someone not in the delivery data", () => {
+    show();
+    // Fernanda has no deliveries
+    const fernandaRow = rows()[3];
+    const cell = within(fernandaRow).getByText("Sin entregas");
+    expect(cell).toHaveClass("text-muted-foreground");
+    expect(cell.closest("a")).toBeNull();
+  });
+
+  it("shows a skeleton while delivery data is loading", () => {
+    show(recruiterPage().items, loading());
+    // Should have skeleton elements in the delivery column, not the final text
+    expect(screen.queryByText("8 días")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin entregas")).not.toBeInTheDocument();
+  });
+
+  it("shows «—» with accessible text when delivery data fails, without breaking the rest of the table", () => {
+    show(recruiterPage().items, failed());
+    // The table still has its other columns
+    expect(screen.getByText("Mariana Torres")).toBeInTheDocument();
+    // The delivery cells show the dash
+    const dashes = screen.getAllByText("—");
+    expect(dashes.length).toBeGreaterThan(0);
+    expect(screen.getAllByText("No se pudo leer").length).toBeGreaterThan(0);
+  });
+
+  it("explains «Días en entregar» in the help popover", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Cómo se calcula: Desempeño por reclutador" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Días en entregar");
+    expect(dialog).toHaveTextContent("Entregas a tiempo");
+  });
+
+  it("hides the delivery column on narrow screens", () => {
+    show();
+    const headers = screen.getAllByRole("columnheader");
+    const deliveryHeader = headers.find(h => h.textContent === "Días en entregar")!;
+    expect(deliveryHeader).toHaveClass("max-md:hidden");
   });
 });

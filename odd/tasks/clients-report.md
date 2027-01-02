@@ -11,8 +11,9 @@ After `odd/tasks/delivery-time.md`. Drawing `design/clients-report` (approved). 
 
 - [x] T0 Inventory (below).
 - [x] T1 (S1-S2) Drawing, his yes.
-- [x] T2 Contract and API, tests first.
-- [ ] T3 Page, walk, his yes, staging.
+- [x] T2 Contract and API, tests first. In staging: #200 `58e30f8b`.
+- [x] T3 Page `/empresa/metricas/clientes`, walked in a production build.
+- [ ] T4 His yes, staging.
 
 ## Log
 
@@ -21,3 +22,5 @@ After `odd/tasks/delivery-time.md`. Drawing `design/clients-report` (approved). 
 - **L3** (2027-01-01) Drawing: each line is a vacancy, from its publication to its close, in the lane of who asked for it; a client opens in place (what they ask, how they answer, how it goes); who answers fast; whose answer is awaited; all side by side; why they say no.
 - **L4** (2027-01-01, verbatim, about the drawing and the column «Días en entregar») «1. 2. si.»
 - **L5** (2027-01-01, evidence) T2: one unit test per rule, checked by breaking the code nine times; `TestClientsReport` over candidates really sent; the placements by client equal those of the summary in `TestMetricsDemo`; the delivery equals `kinds.requester` of delivery-time. **The drawing was wrong in one thing, and the inventory too**: an area of the company can be sent candidates and answers like a client, so its answers are shown when there are any. Tell him.
+- **L6** (2027-01-01, evidence) T3 walked with the mouse, the keyboard and a phone, 390 to 1960 px, dark, as owner, stakeholder and recruiter. Found by using it and fixed: the sentence repeated the name; the dots of many open vacancies touched; dates cut at the edge; one client alone was compared with itself. Together with it goes the column «Días en entregar» (T4 of `delivery-time.md`), which can be sorted in the full table. Ask him: «Mediana a la meta» beside it says almost the same.
+- **L7** (2027-01-01, verbatim, in the lab) «1. si hermano, me gusta. 2. si, estoy de acuerdo.»: published, and «Mediana a la meta» waits in «Columnas» (`hide=none` shows every column; old links with `hide=…` or sorted by it still work).

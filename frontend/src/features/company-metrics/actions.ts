@@ -4,7 +4,7 @@ import { getActionAccessToken } from "@/lib/auth/action-session";
 import {
   getClosures, getCompanyAccess, getCompliance, getDelays, getDeliveries, getOrigin, getPipeline, getPlacements, getRecruiter, getSummary, listReassignments,
   listRecruiters, listVacancies, type MetricsClientFailure,
-  getDeliveryTime, getProcess, invalidRequest, listDetail, listProcessPeople,
+  getClientsReport, getDeliveryTime, getProcess, invalidRequest, listDetail, listProcessPeople,
 } from "./client";
 import { detailApiQuery, isListKind, parseDetail } from "./detail/query";
 import { toMetricsFailure } from "./failure";
@@ -12,6 +12,8 @@ import {
   metricsAllowed, type ClosuresSection, type ComplianceSection, type DelaysSection, type OriginSection, type PipelineSection, type DeliveriesDetail, type MetricsAccess, type MetricsFailure, type MetricsResult, type MetricsSummary,
   type DetailPage, type PlacementsDetail, type ReassignmentPage, type RecruiterCard, type RecruiterDetail, type RecruiterList, type RecruiterPage, type VacancyPage,
 } from "./model";
+import type { ClientsReport } from "./clients/model";
+import { clientsQuery, parseClients, type ClientsFilters } from "./clients/query";
 import type { DeliveryTime } from "./delivery/model";
 import { deliveryQuery, parseDelivery, type DeliveryFilters } from "./delivery/query";
 import { mexicoToday } from "./period";
@@ -170,11 +172,30 @@ export async function loadProcessAction(filters: ProcessFilters): Promise<Metric
   });
 }
 
+export type DeliveryPerson = { user_id: string; deliveries: number; median_business_days: number };
+
 /** delivery-time-v1 §2: how long the team takes to deliver; twelve months when nobody chose dates. */
 export async function loadDeliveryTimeAction(filters: DeliveryFilters): Promise<MetricsResult<DeliveryTime>> {
   return withToken(async token => {
     const result = await getDeliveryTime(token, deliveryQuery(parseDelivery(plain(filters)), mexicoToday()));
     return result.ok ? result : toMetricsFailure(result);
+  });
+}
+
+/** clients-report-v1 §2: who asks for vacancies; twelve months when nobody chose dates. */
+export async function loadClientsReportAction(filters: ClientsFilters): Promise<MetricsResult<ClientsReport>> {
+  return withToken(async token => {
+    const result = await getClientsReport(token, clientsQuery(parseClients(plain(filters)), mexicoToday()));
+    return result.ok ? result : toMetricsFailure(result);
+  });
+}
+
+/** S6: only the per-person delivery figures, for the recruiters section; explicit from/to avoids the 12-month default. */
+export async function loadDeliveryPeopleAction(filters: MetricsFilters): Promise<MetricsResult<DeliveryPerson[]>> {
+  return withToken(async token => {
+    const result = await getDeliveryTime(token, apiQuery(filters, mexicoToday()));
+    if (!result.ok) return toMetricsFailure(result);
+    return { ok: true, data: result.data.people.map(p => ({ user_id: p.person.user_id, deliveries: p.deliveries, median_business_days: p.median_business_days })) };
   });
 }
 

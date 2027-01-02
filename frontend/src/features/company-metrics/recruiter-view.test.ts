@@ -8,10 +8,23 @@ const params = (query: string) => new URLSearchParams(query);
 const period = { from: "2026-08-01", to: "2026-10-31" };
 
 describe("the table's own state in the URL (S2, S4)", () => {
-  it("is the default view (by name, every column) when the URL says nothing", () => {
+  it("is the default view (by name, without the median, which says almost the same as the days to deliver) when the URL says nothing", () => {
     expect(parseTableView(params(""))).toEqual(DEFAULT_VIEW);
     expect(isDefaultView(DEFAULT_VIEW)).toBe(true);
     expect(serializeTableView(DEFAULT_VIEW).toString()).toBe("");
+    expect(DEFAULT_VIEW.hidden).toEqual(["median"]);
+  });
+
+  it("keeps every column when somebody asked for it, and never hides the one it is sorted by", () => {
+    const every = { ...DEFAULT_VIEW, hidden: [] };
+    expect(serializeTableView(every).toString()).toBe("hide=none");
+    expect(parseTableView(params("hide=none"))).toEqual(every);
+    expect(isDefaultView(every)).toBe(false);
+    const sorted = parseTableView(params("sort=median:ascending"));
+    expect(sorted.hidden).toEqual([]);
+    expect(serializeTableView(sorted).toString()).toBe("sort=median%3Aascending");
+    const both = { ...sorted, hidden: ["median" as const] };
+    expect(parseTableView(serializeTableView(both))).toEqual(both);
   });
 
   it("reads the order and the hidden columns, and writes only what differs from the default, columns in table order", () => {
@@ -25,11 +38,11 @@ describe("the table's own state in the URL (S2, S4)", () => {
   it("drops unknown orders and columns instead of trusting a hand-edited URL", () => {
     expect(parseTableView(params("sort=salary:ascending&hide=nope"))).toEqual(DEFAULT_VIEW);
     expect(parseTableView(params("sort=on_time:sideways"))).toEqual(DEFAULT_VIEW);
-    expect(parseTableView(params("hide=median,median,name,constructor"))).toEqual({ ...DEFAULT_VIEW, hidden: ["median"] });
+    expect(parseTableView(params("hide=assigned,assigned,name,constructor"))).toEqual({ ...DEFAULT_VIEW, hidden: ["assigned"] });
   });
 
-  it("lists the eight columns in the order of the grouped table", () => {
-    expect(COLUMN_IDS).toEqual(["assigned", "reassignments", "business_days", "on_time", "median", "delivered", "placements", "conversion"]);
+  it("lists the nine columns in the order of the grouped table", () => {
+    expect(COLUMN_IDS).toEqual(["assigned", "reassignments", "business_days", "on_time", "delivery_days", "median", "delivered", "placements", "conversion"]);
   });
 
   it("builds the table path with period, filters, order and columns", () => {
@@ -42,10 +55,10 @@ describe("the table's own state in the URL (S2, S4)", () => {
 
 describe("a row opens the recruiter detail remembering the table (S4)", () => {
   it("carries origin=table, the filters and the view; `from` stays the period start", () => {
-    const href = recruiterFromTable(id, { ...period, process_kind: "original", recruiter_id: id }, { sort: { key: "on_time", direction: "descending" }, hidden: ["median"] });
+    const href = recruiterFromTable(id, { ...period, process_kind: "original", recruiter_id: id }, { sort: { key: "on_time", direction: "descending" }, hidden: ["delivered"] });
     const url = new URL(href, "https://app.test");
     expect(url.pathname).toBe(`${TABLE_PATH}/${id}`);
-    expect(Object.fromEntries(url.searchParams)).toEqual({ ...period, recruiter_id: id, process_kind: "original", sort: "on_time:descending", hide: "median", origin: "table" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ...period, recruiter_id: id, process_kind: "original", sort: "on_time:descending", hide: "delivered", origin: "table" });
   });
 
   it("recognizes only the known origin", () => {
@@ -54,8 +67,8 @@ describe("a row opens the recruiter detail remembering the table (S4)", () => {
   });
 
   it("returns to the table with the period, the filters, the order and the columns it left", () => {
-    const query = `from=2026-08-01&to=2026-10-31&process_kind=replacement&recruiter_id=${id}&sort=on_time%3Adescending&hide=median&origin=table`;
-    expect(tableReturn(params(query), period)).toBe(`${TABLE_PATH}?from=2026-08-01&to=2026-10-31&recruiter_id=${id}&process_kind=replacement&sort=on_time%3Adescending&hide=median`);
+    const query = `from=2026-08-01&to=2026-10-31&process_kind=replacement&recruiter_id=${id}&sort=on_time%3Adescending&hide=delivered&origin=table`;
+    expect(tableReturn(params(query), period)).toBe(`${TABLE_PATH}?from=2026-08-01&to=2026-10-31&recruiter_id=${id}&process_kind=replacement&sort=on_time%3Adescending&hide=delivered`);
   });
 
   it("uses the period the detail page shows, never an unvalidated one, and never echoes foreign values", () => {
@@ -67,8 +80,8 @@ describe("a row opens the recruiter detail remembering the table (S4)", () => {
 
 describe("the table as a «back» of a figure's detail page", () => {
   it("is accepted with its normalized filters and view, and nothing else", () => {
-    expect(safeBoardPath(`${TABLE_PATH}?from=2026-08-01&to=2026-10-31&sort=on_time%3Adescending&hide=median&token=x&recruiter_id=nope`))
-      .toBe(`${TABLE_PATH}?from=2026-08-01&to=2026-10-31&sort=on_time%3Adescending&hide=median`);
+    expect(safeBoardPath(`${TABLE_PATH}?from=2026-08-01&to=2026-10-31&sort=on_time%3Adescending&hide=delivered&token=x&recruiter_id=nope`))
+      .toBe(`${TABLE_PATH}?from=2026-08-01&to=2026-10-31&sort=on_time%3Adescending&hide=delivered`);
     expect(safeBoardPath(TABLE_PATH)).toBe(TABLE_PATH);
     for (const value of [`${TABLE_PATH}/`, `https://evil.test${TABLE_PATH}`, `//evil.test${TABLE_PATH}`, `${TABLE_PATH}x`, `${TABLE_PATH}\\x`]) expect(safeBoardPath(value), value).toBeNull();
   });

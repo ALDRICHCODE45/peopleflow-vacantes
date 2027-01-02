@@ -78,7 +78,8 @@ describe("Cierres y entregas (artboard 07)", () => {
 
   it("keeps every figure as plain text while the detail page is off", () => {
     show();
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    // Only the door to the report of the clients, which is a page of its own.
+    expect(screen.getAllByRole("link").map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Quién te pide vacantes", expect.stringMatching(/^\/empresa\/metricas\/clientes/)]]);
   });
 
   it("opens months, totals and statuses per contract §4.2", async () => {

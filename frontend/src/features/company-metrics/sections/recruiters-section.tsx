@@ -10,14 +10,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { accentAvatar } from "@/lib/accent";
 import { cn } from "@/lib/utils";
+import type { DeliveryPerson } from "../actions";
+import { deliveryHref } from "../delivery/query";
 import { drilldownHref, type Drilldown } from "../drilldown";
 import { Figure } from "../figure";
-import { formatRate, NO_SAMPLE, number, onTimeRate, personName, placementTotal, type RecruiterCard } from "../model";
+import { formatRate, NO_SAMPLE, number, onTimeRate, personName, placementTotal, plural, type RecruiterCard } from "../model";
 import type { Period } from "../period";
 import { ProcessNote } from "../process-kind";
+import { days } from "../process/words";
 import { tablePath } from "../recruiter-view";
 import { MetricsSection } from "../section";
 import { sortRecruiters } from "../sorting";
+import type { SectionState } from "../use-section";
 import { serializeFilters, type MetricsFilters } from "../url-state";
 import type { SectionProps } from "./types";
 
@@ -27,6 +31,7 @@ const VISIBLE_ROWS = 5;
 const HELP = [
   ["Vacantes asignadas", "Vacantes donde la persona tuvo un tramo como responsable o integrante durante el periodo."],
   ["Entregas a tiempo", "Entregas a tiempo entre las entregas con fecha cumplida de sus vacantes (a tiempo, tarde o vencidas). El porcentaje abre las entregas a tiempo; «N de M» abre todas."],
+  ["Días en entregar", "Cuántos días hábiles tarda cada persona en entregar (mediana). Es rapidez, no puntualidad: «Entregas a tiempo» te dice si cumple las fechas."],
   ["Placements", "Contrataciones acreditadas a la persona: directas, por participación o compartidas."],
   ["Conversión", "Vacantes con al menos un placement suyo entre sus vacantes cerradas en el periodo."],
   ["Orden", "De mayor a menor porcentaje de entregas a tiempo; quien no tuvo entregas con fecha va al final. Ordenar no asigna posiciones."],
@@ -41,11 +46,13 @@ const IGNORED_COLUMNS = "«Vacantes asignadas» y «Conversión» no cambian con
 
 type Href = (target: Drilldown, count: number) => string | null;
 
-/** «Desempeño por reclutador» (artboard 07): a six-column comparison, the first five rows, the full table on its own page (S2). */
-export function RecruitersSection({ state, filters, period }: SectionProps<RecruiterCard[]>) {
+/** «Desempeño por reclutador» (artboard 07): a seven-column comparison, the first five rows, the full table on its own page (S2). */
+export function RecruitersSection({ state, filters, period, deliveryPeople }: SectionProps<RecruiterCard[]> & { deliveryPeople?: SectionState<DeliveryPerson[]> }) {
   const items = state.data ?? [];
   const href: Href = (target, count) => drilldownHref(target, { ...filters, ...period } satisfies MetricsFilters, { count });
   const scope = { ...period, process_kind: filters.process_kind };
+  const dpMap = deliveryPeople?.data ? new Map(deliveryPeople.data.map(p => [p.user_id, p])) : null;
+  const dpStatus = deliveryPeople?.status ?? "loading";
   return <MetricsSection title="Desempeño por reclutador" subject="el desempeño por reclutador" state={state} helpFirst
     help={{ title: "Cómo se calcula por reclutador", body: <dl className="flex flex-col gap-3">
       {HELP.map(([term, text]) => <div key={term} className="flex flex-col gap-1"><dt className="font-medium text-foreground">{term}</dt><dd>{text}</dd></div>)}
@@ -64,13 +71,16 @@ export function RecruitersSection({ state, filters, period }: SectionProps<Recru
                 <TableHead className="h-auto pb-3 pl-0 text-xs text-muted-foreground">Reclutador</TableHead>
                 <TableHead className="h-auto pb-3 text-right text-xs text-muted-foreground">Vacantes asignadas</TableHead>
                 <TableHead className="h-auto pb-3 text-right text-xs text-muted-foreground">Entregas a tiempo</TableHead>
+                <TableHead className="h-auto pb-3 text-right text-xs text-muted-foreground max-md:hidden">Días en entregar</TableHead>
                 <TableHead className="h-auto pb-3 text-right text-xs text-muted-foreground">Placements</TableHead>
                 <TableHead className="h-auto pb-3 text-right text-xs text-muted-foreground">Conversión</TableHead>
                 <TableHead className="h-auto w-14 pr-0 pb-3"><span className="sr-only">Detalle</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="[&_tr]:border-t [&_tr]:border-b-0">
-              {byOnTime(data).slice(0, VISIBLE_ROWS).map(card => <RecruiterRow key={card.user_id} card={card} detail={recruiterHref(card, scope)} href={href} />)}
+              {byOnTime(data).slice(0, VISIBLE_ROWS).map(card => <RecruiterRow key={card.user_id} card={card} detail={recruiterHref(card, scope)} href={href}
+                deliveryPerson={dpMap?.get(card.user_id) ?? null} deliveryStatus={dpStatus}
+                deliveryLink={deliveryHref({ ...filters, ...period, recruiter_id: card.user_id })} />)}
             </TableBody>
           </Table>}
         <ProcessNote filters={filters}>{IGNORED_COLUMNS}</ProcessNote>
@@ -79,7 +89,7 @@ export function RecruitersSection({ state, filters, period }: SectionProps<Recru
   </MetricsSection>;
 }
 
-function RecruiterRow({ card, detail, href }: { card: RecruiterCard; detail: string; href: Href }) {
+function RecruiterRow({ card, detail, href, deliveryPerson, deliveryStatus, deliveryLink }: { card: RecruiterCard; detail: string; href: Href; deliveryPerson: DeliveryPerson | null; deliveryStatus: string; deliveryLink: string }) {
   const name = personName(card);
   const user = card.user_id;
   const onTime = onTimeRate(card);
@@ -111,7 +121,7 @@ function RecruiterRow({ card, detail, href }: { card: RecruiterCard; detail: str
     <TableCell data-label="Entregas a tiempo" className="h-14 px-3 text-right tabular-nums max-md:col-start-2 max-md:row-start-1 max-md:block max-md:h-auto max-md:p-0">
       {onTime.value === null ? <span className="text-muted-foreground max-md:block max-md:max-w-20 max-md:text-xs max-md:leading-4 max-md:whitespace-normal">{NO_SAMPLE}</span>
         : <span className="inline-flex items-center justify-end gap-3 max-md:gap-1">
-          <span aria-hidden="true" className="h-2 w-28 overflow-hidden rounded-full bg-muted max-md:hidden">
+          <span aria-hidden="true" className="h-2 w-28 overflow-hidden rounded-full bg-muted max-md:hidden @max-5xl/main:w-16">
             <span className="block h-full rounded-full" style={{ width: `${onTime.value * 100}%`, background: "color-mix(in oklab, var(--primary) 60%, var(--pf-tint-base))" }} />
           </span>
           <Figure href={href(delivered("on_time"), onTime.numerator)} className="min-w-10 font-semibold"
@@ -121,6 +131,9 @@ function RecruiterRow({ card, detail, href }: { card: RecruiterCard; detail: str
           <Figure href={href(delivered("on_time,late,overdue"), onTime.denominator)} className="min-w-16 text-muted-foreground max-md:hidden"
             label={`${onTimeText.detail}: ver ${onTime.denominator === 1 ? "la 1 entrega con fecha" : `las ${number.format(onTime.denominator)} entregas con fecha`} de ${name}`}>{onTimeText.detail}</Figure>
         </span>}
+    </TableCell>
+    <TableCell data-label="Días en entregar" className={cn(cell, narrowHidden)}>
+      <DeliveryDaysCell person={deliveryPerson} status={deliveryStatus} name={personName(card)} link={deliveryLink} />
     </TableCell>
     <TableCell data-label="Placements" className={cn(cell, narrowHidden)}>
       <Figure href={href({ kind: "placements", params: { recipient: user } }, placements)}
@@ -145,13 +158,25 @@ function RecruiterRow({ card, detail, href }: { card: RecruiterCard; detail: str
   </TableRow>;
 }
 
+function DeliveryDaysCell({ person, status, name, link }: { person: DeliveryPerson | null; status: string; name: string; link: string }) {
+  if (status === "loading" || status === "idle") return <Skeleton className="ml-auto h-4 w-14" />;
+  if (status === "failed") return <><span aria-hidden="true">—</span><span className="sr-only">No se pudo leer</span></>;
+  if (!person) return <span className="text-muted-foreground">Sin entregas</span>;
+  const text = days(person.median_business_days);
+  const label = `Ver ${person.deliveries === 1 ? "la" : "las"} ${plural(person.deliveries, "entrega", "entregas")} de ${name}, ${text}`;
+  return <>
+    <Link href={link} aria-label={label} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring">{text}</Link>
+    <div className="text-xs text-muted-foreground">{plural(person.deliveries, "entrega", "entregas")}</div>
+  </>;
+}
+
 /** Rule 15: the skeleton mirrors the table card, header and five rows. */
 function RecruitersSkeleton() {
   return <Card aria-hidden="true" className="gap-4 p-6">
     <div className="flex justify-between gap-6"><Skeleton className="h-3 w-24" /><Skeleton className="h-3 w-1/2" /></div>
     {[0, 1, 2, 3, 4].map(row => <div key={row} className="flex h-14 items-center gap-3 border-t">
       <Skeleton className="size-8 rounded-full" /><Skeleton className="h-4 w-40" />
-      <Skeleton className="ml-auto h-4 w-10" /><Skeleton className="h-2 w-28 rounded-full" /><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-10" /><Skeleton className="h-4 w-20" />
+      <Skeleton className="ml-auto h-4 w-10" /><Skeleton className="h-2 w-28 rounded-full @max-5xl/main:w-16" /><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-10" /><Skeleton className="h-4 w-20" />
     </div>)}
   </Card>;
 }

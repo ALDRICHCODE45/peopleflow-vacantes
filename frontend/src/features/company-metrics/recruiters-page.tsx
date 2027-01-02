@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { loadRecruiterListAction } from "./actions";
+import { loadDeliveryPeopleAction, loadRecruiterListAction } from "./actions";
+import { deliveryHref } from "./delivery/query";
 import { boardPath, drilldownHref } from "./drilldown";
 import { fieldErrors } from "./failure";
 import { audienceChips, type RecruiterOption } from "./metrics-filters";
@@ -68,6 +69,8 @@ function RecruitersWorkspace({ role }: { role: "owner" | "stakeholder" }) {
   const view = useMemo(() => parseTableView(new URLSearchParams(search)), [search]);
   const state = useSection(input => together(loadRecruiterListAction, input), filters, key);
   const period = effectivePeriod(filters, today);
+  const dpFilters = useMemo(() => ({ ...filters, ...period }), [filters, period]);
+  const dp = useSection(input => together(loadDeliveryPeopleAction, input), dpFilters, key);
   const scope: MetricsFilters = { ...filters, ...period };
   const known = useRef(new Map<string, RecruiterOption>());
   for (const card of state.data?.items ?? []) known.current.set(card.user_id, { user_id: card.user_id, name: card.name, former_member: card.former_member });
@@ -87,7 +90,8 @@ function RecruitersWorkspace({ role }: { role: "owner" | "stakeholder" }) {
   const failure = state.status === "failed" ? state.failure : null;
   const list = failure ? null : state.data;
   const data = list?.items ?? null;
-  const items: RecruiterCard[] = useMemo(() => sortRecruiters(data ?? [], view.sort), [data, view.sort]);
+  const deliveryDays = useMemo(() => new Map(dp.data?.map(one => [one.user_id, one.median_business_days])), [dp.data]);
+  const items: RecruiterCard[] = useMemo(() => sortRecruiters(data ?? [], view.sort, deliveryDays), [data, view.sort, deliveryDays]);
   const periodError = failure?.reason === "invalid_filter" ? (({ from, to }) => from ?? to)(fieldErrors(failure.fields)) : undefined;
   // As the Métricas header: when the numbers were computed, the period and the definitions they follow (artboard `.hp`).
   const freshness = [list?.as_of && `Actualizado ${momentLabel(list.as_of)}`, periodLabel(period), list?.definitions_version && `Definiciones ${list.definitions_version}`,
@@ -129,7 +133,8 @@ function RecruitersWorkspace({ role }: { role: "owner" | "stakeholder" }) {
             <div className={state.stale ? "min-w-0 opacity-60 transition-opacity motion-reduce:transition-none" : "min-w-0 transition-opacity motion-reduce:transition-none"}>
               <RecruiterTable items={items} sort={view.sort} hidden={view.hidden} onSort={onSort}
                 href={card => recruiterFromTable(card.user_id, scope, view)}
-                drill={(target, count) => drilldownHref(target, scope, { count, back: tablePath(scope, view) })} />
+                drill={(target, count) => drilldownHref(target, scope, { count, back: tablePath(scope, view) })}
+                delivery={dp.status === "failed" ? "failed" : dp.status === "ready" && dp.data ? { people: new Map(dp.data.map(p => [p.user_id, p])), href: userId => deliveryHref({ ...scope, recruiter_id: userId }) } : "loading"} />
             </div>
           </div>}
     <p className="max-w-3xl text-xs text-muted-foreground">Ordenar acomoda las filas; no asigna posiciones. «Sin datos suficientes» significa que no hubo muestra en el periodo, no un cero, y esas filas van al final. Placements: dir. = crédito directo, part. = participación, comp. = compartido.</p>

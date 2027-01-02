@@ -981,6 +981,11 @@ Every delivery is a dot, in the chart and in the rows that compare; the thick ma
 shown. People are compared two at most, `--primary` and `--two` (only inside `delivery.module.css`). Orange: later than promised, or slower than the
 usual by a day or more. Fewer than four deliveries are shown, never compared. Cards go in two columns of their own, so none is stretched by its neighbour.
 
+**The report of clients and areas** (`/empresa/metricas/clientes`, binding since 2027-01-01, `design/clients-report`, `features/company-metrics/clients/`).
+Each client has a lane and each vacancy is a line in it, from its publication to its close: `--primary` while it is open, soft when it was filled, grey
+when it closed without hiring. A client opens in its own lane, never in a window. The dots of the answers grow with how many they are. It shares the
+strips, the rows and the colours of the delivery time (`report-parts.tsx`). With only one client nothing is compared nor said twice.
+
 ## Espacio del candidato (binding since 2026-11-18)
 
 Applies to `/candidato/*`. Reference implementations: `/candidato/dashboard`

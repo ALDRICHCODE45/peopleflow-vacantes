@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { CellView, COLUMNS } from "./recruiter-columns";
+import type { DeliveryPerson } from "./actions";
+import { CellView, COLUMNS, type DeliveryCell } from "./recruiter-columns";
 import type { Drill } from "./recruiter-detail/parts";
 import { COLUMN_GROUPS, COLUMN_IDS, type ColumnId } from "./recruiter-view";
 import { number, personName, type RecruiterCard } from "./model";
 import { sortLabel, type RecruiterSort, type SortKey } from "./sorting";
 
+type DeliveryData = { people: Map<string, DeliveryPerson>; href: (userId: string) => string };
 type Props = {
   /** Already in the order of `sort`: the page sorts so the table, the cards and the «Orden: …» line agree. */
   items: RecruiterCard[]; sort: RecruiterSort; hidden: ColumnId[];
@@ -22,6 +24,7 @@ type Props = {
   /** A person's recruiter page (it remembers the table, S4). */
   href: (card: RecruiterCard) => string;
   drill: Drill;
+  delivery?: DeliveryData | "loading" | "failed";
 };
 
 export const FIRST_WIDTH = 168;
@@ -39,8 +42,8 @@ export const tableMinWidth = (visible: readonly ColumnId[]) => FIRST_WIDTH + CHE
 /** Sticky offsets: the group row is `h-10`, so the column row sticks right below it. */
 const GROUP_ROW = "h-10";
 const STICKY_HEAD = "sticky z-20 bg-card";
-/** From this width the eight columns fit and the region stops scrolling (a literal: Tailwind reads class names statically; the test ties it to `tableMinWidth`). */
-const FITS = "@min-[1049px]:overflow-visible @min-[1049px]:max-h-none";
+/** From this width all columns fit and the region stops scrolling (a literal: Tailwind reads class names statically; the test ties it to `tableMinWidth`). */
+const FITS = "@min-[1145px]:overflow-visible @min-[1145px]:max-h-none";
 const STICKY_FIRST = "sticky left-0 z-10 bg-card shadow-[inset_-1px_0_0_var(--border)]";
 
 const NAME_LINK = "rounded-sm text-sm leading-5 font-medium text-foreground underline-offset-4 outline-none [overflow-wrap:anywhere] hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring";
@@ -76,6 +79,13 @@ export function TableCols({ visible }: { visible: readonly ColumnId[] }) {
   return <colgroup><col style={{ width: FIRST_WIDTH }} />{visible.map(id => <col key={id} style={{ width: COLUMNS[id].width }} />)}<col style={{ width: CHEVRON_WIDTH }} /></colgroup>;
 }
 
+function deliveryForCard(delivery: Props["delivery"], userId: string): DeliveryCell | null | "loading" | "failed" {
+  if (delivery === "loading" || delivery === undefined) return "loading";
+  if (delivery === "failed") return "failed";
+  const person = delivery.people.get(userId);
+  return person ? { ...person, href: delivery.href(userId) } : null;
+}
+
 /**
  * The full recruiter table (S2, artboard `recruiter-table-redesign/01`): from `md` a table with grouped headers, the person
  * and both header rows sticky (the eight columns fit at 1440 with the app sidebar open without scrolling sideways, and then the region neither scrolls
@@ -83,13 +93,14 @@ export function TableCols({ visible }: { visible: readonly ColumnId[] }) {
  * extending the audit-table exception of `design/system.md`); below `md` one card per person with the same groups, no
  * sideways scroll (rule 14).
  */
-export function RecruiterTable({ items, sort, hidden, onSort, href, drill }: Props) {
+export function RecruiterTable({ items, sort, hidden, onSort, href, drill, delivery }: Props) {
   const router = useRouter();
   const visible = COLUMN_IDS.filter(id => !hidden.includes(id));
   const groups = COLUMN_GROUPS.map(group => ({ ...group, columns: group.columns.filter(id => visible.includes(id)) })).filter(group => group.columns.length > 0);
   const starts = new Set(groups.map(group => group.columns[0] as ColumnId));
   const minWidth = tableMinWidth(visible);
   const open = (event: MouseEvent, card: RecruiterCard) => { if (!(event.target as HTMLElement).closest("a, button")) router.push(href(card)); };
+  const cellContext = (card: RecruiterCard) => ({ card, drill, delivery: deliveryForCard(delivery, card.user_id) });
 
   return <>
     <ul aria-label="Reclutadores" className="flex flex-col divide-y overflow-hidden rounded-3xl bg-card shadow-sm ring-1 ring-foreground/5 md:hidden dark:ring-foreground/10">
@@ -102,7 +113,7 @@ export function RecruiterTable({ items, sort, hidden, onSort, href, drill }: Pro
               <dl className={cn("grid gap-x-4 gap-y-3", group.id === "load" ? "grid-cols-3" : "grid-cols-2")}>
                 {group.columns.map(id => <div key={id} className={cn("min-w-0", id === "on_time" && "col-span-full")}>
                   <dt className="text-xs text-muted-foreground">{COLUMNS[id].label}</dt>
-                  <dd className="mt-0.5 min-w-0 text-sm"><CellView parts={COLUMNS[id].cell({ card, drill })} /></dd>
+                  <dd className="mt-0.5 min-w-0 text-sm"><CellView parts={COLUMNS[id].cell(cellContext(card))} /></dd>
                 </div>)}
               </dl>
             </div>)}
@@ -135,7 +146,7 @@ export function RecruiterTable({ items, sort, hidden, onSort, href, drill }: Pro
             {items.map(card => <TableRow key={card.user_id} className="group/row cursor-pointer hover:bg-transparent [&:last-child>*]:border-b-0" onClick={event => open(event, card)}>
               <TableHead scope="row" className={cn(STICKY_FIRST, "h-auto border-b px-4 py-4 align-top font-normal whitespace-normal group-hover/row:bg-muted")}><Person card={card} href={href(card)} /></TableHead>
               {groups.flatMap(group => group.columns).map(id => <TableCell key={id} className={cn("border-b px-2 py-4 text-right align-top whitespace-normal group-hover/row:bg-muted", starts.has(id) && "shadow-[inset_1px_0_0_var(--border)]")}>
-                <CellView parts={COLUMNS[id].cell({ card, drill })} className="justify-items-end text-right" />
+                <CellView parts={COLUMNS[id].cell(cellContext(card))} className="justify-items-end text-right" />
               </TableCell>)}
               <TableCell className="border-b p-0 align-top group-hover/row:bg-muted"><div className="grid h-full place-items-center pt-3"><OpenCard card={card} href={href(card)} /></div></TableCell>
             </TableRow>)}

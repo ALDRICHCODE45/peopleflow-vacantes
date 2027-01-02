@@ -11,7 +11,7 @@ import type { Period } from "./period";
 import { isProcessKind, PROCESS_KIND_LABEL, type MetricsFilters } from "./url-state";
 import { PeriodControl } from "./recruiter-detail/period-control";
 import { COLUMNS } from "./recruiter-columns";
-import { COLUMN_GROUPS, COLUMN_IDS, isDefaultView, type ColumnId, type TableView } from "./recruiter-view";
+import { COLUMN_GROUPS, COLUMN_IDS, DEFAULT_VIEW, isDefaultView, type ColumnId, type TableView } from "./recruiter-view";
 import { SORT_KEYS, type RecruiterSort, type SortKey } from "./sorting";
 
 export const IGNORED_COLUMNS = "«Asignadas» y «Conversión» no cambian con el filtro de proceso.";
@@ -136,7 +136,7 @@ export function TableToolbar({ filters, period, today, view, version, periodErro
     <div className="contents md:ml-auto md:flex md:flex-wrap md:items-center md:gap-2.5">
       <ColumnsPanel view={view} onView={onView} />
       <Button type="button" variant="ghost" size="icon" className="size-10 text-muted-foreground max-md:order-6 max-md:col-span-2 max-md:justify-self-start max-md:disabled:hidden" aria-label="Restablecer vista" title="Restablecer vista" disabled={isDefaultView(view)}
-        onClick={() => onView({ sort: { key: "name", direction: "ascending" }, hidden: [] })}><RotateCcw aria-hidden="true" /></Button>
+        onClick={() => onView(DEFAULT_VIEW)}><RotateCcw aria-hidden="true" /></Button>
       <DefinitionsSheet version={version} />
     </div>
     <OrderSelect sort={view.sort} onSort={sort => onView({ ...view, sort })} />
