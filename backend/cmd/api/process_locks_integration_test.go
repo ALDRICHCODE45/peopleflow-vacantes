@@ -418,6 +418,199 @@ func TestLocks_SendingToTheClient(t *testing.T) {
 	w.mustSend(t, w.body(ready))
 }
 
+func TestLocks_TeamApproved(t *testing.T) {
+	w := newApprovalWorld(t)
+	w.asks(t, 1, `"approval":{"mode":"auto","days":2},"needs":["team_approved"]`)
+	pid, id := w.came(t)
+
+	// Not met: the approval is waiting.
+	path := "job-drafts/" + w.vacancy + "/participations/" + pid
+	move := func(more string) draftFlowResponse {
+		t.Helper()
+		etag := draftFlowObject(t, w.as(t, w.recruiter, "GET", path, "").body)["etag"].(string)
+		return w.do(t, "POST", "/v2/me/company/"+path+"/moves", `{"to_stage_id":"`+w.stages[2].ID+`"`+more+`}`, w.recruiter.token, map[string]string{"If-Match": etag})
+	}
+	before := w.one(t, `SELECT count(*)::text FROM participation_stage_history WHERE participation_id=$1`, pid)
+	r := move("")
+	if r.status != 409 || !strings.Contains(string(r.body), `"needs":[{"kind":"team_approved","met":false}]`) {
+		t.Fatalf("want 409, got %d %s", r.status, r.body)
+	}
+	if after := w.one(t, `SELECT count(*)::text FROM participation_stage_history WHERE participation_id=$1`, pid); after != before {
+		t.Error("something was written")
+	}
+
+	// Another person: not affected.
+	pid2, _ := w.came(t)
+	w.says(t, w.boss, id, yes, 204)
+	etag2 := draftFlowObject(t, w.as(t, w.recruiter, "GET", "job-drafts/"+w.vacancy+"/participations/"+pid2, "").body)["etag"].(string)
+	if r := w.do(t, "POST", "/v2/me/company/job-drafts/"+w.vacancy+"/participations/"+pid2+"/moves", `{"to_stage_id":"`+w.stages[2].ID+`"}`, w.recruiter.token, map[string]string{"If-Match": etag2}); r.status != 409 {
+		t.Fatalf("the other person passed: %d %s", r.status, r.body)
+	}
+
+	// Met: the approval says yes. The system's yes moves them.
+	if n := w.pass(t); n != 1 || w.stage(t, pid) != 2 {
+		t.Fatalf("pass %d stage %d", n, w.stage(t, pid))
+	}
+	if n := w.pass(t); n != 0 {
+		t.Error("it is tried again for ever")
+	}
+
+	// Another stay: the old yes does not count.
+	w.move(t, pid, 0)
+	w.move(t, pid, 1)
+	if r := move(""); r.status != 409 || !strings.Contains(string(r.body), `"team_approved","met":false`) {
+		t.Fatalf("the old yes counted: %d %s", r.status, r.body)
+	}
+}
+
+// The system's yes of the team with only team_approved moves them by itself.
+func TestLocks_TeamApprovedMovesAlone(t *testing.T) {
+	w := newApprovalWorld(t)
+	w.asks(t, 1, `"approval":{"mode":"auto","days":2},"needs":["team_approved"]`)
+	pid, id := w.came(t)
+	w.says(t, w.boss, id, yes, 204)
+	if n := w.pass(t); n != 1 || w.stage(t, pid) != 2 {
+		t.Fatalf("pass %d stage %d", n, w.stage(t, pid))
+	}
+}
+
+// The system's yes of the team with another need pending proposes.
+func TestLocks_TeamApprovedWithAnotherNeedProposes(t *testing.T) {
+	w := newApprovalWorld(t)
+	w.asks(t, 1, `"approval":{"mode":"auto","days":2},"interview":{"with":"recruiter","minutes":30,"mode":"video","message":null},"needs":["team_approved","interview_done"]`)
+	pid, id := w.came(t)
+	w.says(t, w.boss, id, yes, 204)
+	if n := w.pass(t); n != 1 {
+		t.Fatal(n)
+	}
+	w.wantStory(t, pid, "approved:proposed", 1)
+}
+
+// clientApprovedSettings writes the settings with purpose: client_approval on the given stage.
+func clientApprovedSettings(t *testing.T, w *portalWorld, stage int, extra string) {
+	t.Helper()
+	says := `"purpose":"client_approval","max_days":null`
+	if extra != "" {
+		says += "," + extra
+	}
+	w.exec(t, `INSERT INTO job_draft_process_settings (draft_id,version,settings,template_name) VALUES ($1,1,$2,'Prueba') ON CONFLICT (draft_id) DO UPDATE SET version=job_draft_process_settings.version+1,settings=EXCLUDED.settings`, w.vacancy,
+		fmt.Sprintf(`{"schema_version":1,"columns":{%q:{%s}},"client":{"cv":true,"requirements":false,"days":7,"auto_advance":true,"message":null},"interview":{"minutes":45,"mode":"video","message":null}}`, w.stages[stage].ID, says))
+}
+
+func TestLocks_ClientApproved(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	w.sentLongAgo(t)
+	l := &lockWorld{portalWorld: w, f: automationsOf(t, w.h, w.vacancy), criterion: uuid.NewString()}
+	clientApprovedSettings(t, w, 1, `"needs":["client_approved"]`)
+	pid := w.participation(t, ids[0])
+
+	// Not met: nobody answered yet. 409 exact body.
+	etag := draftFlowObject(t, l.recruiter(t, "GET", "/participations/"+pid, "", nil).body)["etag"].(string)
+	r := l.recruiter(t, "POST", "/participations/"+pid+"/moves", `{"to_stage_id":"`+w.stages[2].ID+`"}`, map[string]string{"If-Match": etag})
+	l.refused(t, r, 1, `[{"kind":"client_approved","met":false}]`, true)
+
+	// The other person's yes does not help.
+	laura.ok(t, "PUT", "/submissions/"+ids[1]+"/answer", approve)
+	w.expire(t)
+	w.tick(t)
+	etag = draftFlowObject(t, l.recruiter(t, "GET", "/participations/"+pid, "", nil).body)["etag"].(string)
+	r = l.recruiter(t, "POST", "/participations/"+pid+"/moves", `{"to_stage_id":"`+w.stages[2].ID+`"}`, map[string]string{"If-Match": etag})
+	if r.status != 409 {
+		t.Fatalf("the other person's yes helped: %d %s", r.status, r.body)
+	}
+
+	// Met: the client approves this person.
+	laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", approve)
+	w.expire(t)
+	if n := w.tick(t); n != 1 {
+		t.Fatalf("%d carried out", n)
+	}
+	// The system's yes with only client_approved moves them by itself.
+	if w.stage(t, pid) != w.stages[2].ID {
+		t.Fatalf("still in %s", w.stage(t, pid))
+	}
+}
+
+// Sending writes what is sent an instant before they arrive at the column: it is still of this stay.
+func TestLocks_ClientApprovedRightAfterSending(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	l := &lockWorld{portalWorld: w, f: automationsOf(t, w.h, w.vacancy), criterion: uuid.NewString()}
+	clientApprovedSettings(t, w, 1, `"needs":["client_approved"]`)
+	pid := w.participation(t, ids[0])
+	laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", approve)
+	if got := l.lacks(t, pid); got != `[{"kind":"client_approved","met":true}]` {
+		t.Fatalf("their yes does not count: %s", got)
+	}
+	// Somebody who leaves and comes back waits for another yes.
+	w.moveTo(t, pid, w.stages[0].ID)
+	w.moveTo(t, pid, w.stages[1].ID)
+	l.refused(t, l.moves(t, pid, 2, ""), 1, `[{"kind":"client_approved","met":false}]`, true)
+}
+
+func TestLocks_ClientApprovedWithAnotherNeedProposes(t *testing.T) {
+	w, laura, _, _, ids := twoReviewers(t)
+	w.sentLongAgo(t)
+	l := &lockWorld{portalWorld: w, f: automationsOf(t, w.h, w.vacancy), criterion: uuid.NewString()}
+	clientApprovedSettings(t, w, 1, `"interview":{"with":"recruiter","minutes":30,"mode":"video","message":null},"needs":["client_approved","interview_done"]`)
+	pid := w.participation(t, ids[0])
+	laura.ok(t, "PUT", "/submissions/"+ids[0]+"/answer", approve)
+	w.expire(t)
+	if n := w.tick(t); n != 1 {
+		t.Fatalf("%d carried out", n)
+	}
+	// With interview_done still pending, it becomes a proposal.
+	if w.stage(t, pid) != w.stages[1].ID {
+		t.Fatalf("moved anyway to %s", w.stage(t, pid))
+	}
+	items := l.automationItems(t, w.actor, "todo", "to_move")
+	if len(items) != 1 {
+		t.Errorf("the recruiter is not told: %+v", items)
+	}
+}
+
+func TestLocks_ChecklistAnswered(t *testing.T) {
+	w := newLockWorld(t)
+	w.locks(t, map[int]string{0: `"needs":["checklist_answered"]`})
+	pid, other := w.person(t, 0), w.person(t, 0)
+
+	// Not met: the manual criterion is unknown.
+	before := w.kept(t)
+	w.refused(t, w.moves(t, pid, 1, ""), 0, `[{"kind":"checklist_answered","met":false}]`, true)
+	if w.kept(t) != before {
+		t.Error("something was written")
+	}
+
+	// "not_met" is an answer: checklist_answered is met.
+	w.mark(t, pid, "not_met")
+	if r := w.moves(t, pid, 1, ""); r.status != 200 || w.stage(t, pid) != w.stages[1].ID {
+		t.Fatal(r.status, string(r.body))
+	}
+
+	// The other person is not affected.
+	w.refused(t, w.moves(t, other, 1, ""), 0, `[{"kind":"checklist_answered","met":false}]`, true)
+
+	// "met" also counts.
+	w.mark(t, other, "met")
+	if r := w.moves(t, other, 1, ""); r.status != 200 {
+		t.Fatal(r.status, string(r.body))
+	}
+}
+
+// With nothing required, checklist_answered is not asked (K8).
+func TestLocks_ChecklistAnsweredDropsWhenNothingRequired(t *testing.T) {
+	w := newLockWorld(t)
+	w.locks(t, map[int]string{0: `"needs":["checklist_answered"]`})
+	// Replace checklist with nothing required.
+	w.exec(t, `UPDATE job_draft_checklists SET checklist='{"criteria":[{"id":"`+w.criterion+`","label":"Nice","importance":"desirable","kind":"manual","params":{}}],"reminder_stage_ids":["`+w.stages[0].ID+`"]}' WHERE draft_id=$1`, w.vacancy)
+	pid := w.person(t, 0)
+	if got := w.lacks(t, pid); got != "" {
+		t.Errorf("nothing required but needs %s", got)
+	}
+	if r := w.moves(t, pid, 1, ""); r.status != 200 {
+		t.Fatal(r.status, string(r.body))
+	}
+}
+
 func TestLocks_InATemplate(t *testing.T) {
 	w := newInterviewWorld(t)
 	with := func(needs string) string {
@@ -434,7 +627,7 @@ func TestLocks_InATemplate(t *testing.T) {
 		}
 		return string(raw)
 	}
-	for needs, field := range map[string]string{`["interview_done","interview_done"]`: "columns[1].needs[1]", `["files"]`: "columns[1].needs[0]", `[3]`: "columns[1].needs[0]", `["test_finished"]`: "columns[1].needs[0]", `"interview_done"`: "columns[1].needs"} {
+	for needs, field := range map[string]string{`["interview_done","interview_done"]`: "columns[1].needs[1]", `["files"]`: "columns[1].needs[0]", `[3]`: "columns[1].needs[0]", `["test_finished"]`: "columns[1].needs[0]", `"interview_done"`: "columns[1].needs", `["team_approved"]`: "columns[1].needs[0]", `["client_approved"]`: "columns[1].needs[0]", `["checklist_answered"]`: "columns[1].needs[0]"} {
 		r := w.ask(t, w.owner, "POST", "process-templates", written(uuid.NewString(), "Con candado", with(needs)))
 		if r.status != 400 || !strings.Contains(string(r.body), `"`+field+`"`) {
 			t.Errorf("%s: %d %s", needs, r.status, r.body)

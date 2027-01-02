@@ -90,6 +90,8 @@ type VacancyContext interface {
 	MayEditProcess(ctx context.Context, tx pgx.Tx, company, actor, vacancy uuid.UUID) (bool, error)
 	// ChecklistsDone is who meets everything required, of those in a column that reviews the checklist. The others are not in it.
 	ChecklistsDone(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, items []*Item) (map[uuid.UUID]bool, error)
+	// ChecklistsAnswered is who has a definitive verdict for everything required: met or not met, never unknown.
+	ChecklistsAnswered(ctx context.Context, tx pgx.Tx, vacancy uuid.UUID, items []*Item) (map[uuid.UUID]bool, error)
 }
 type Person struct {
 	ID       uuid.UUID `json:"id"`

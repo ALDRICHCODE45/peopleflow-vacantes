@@ -664,17 +664,21 @@ func (v *validator) needs(object map[string]any, path string, c *Column) []strin
 
 // needApplies is whether a column has what the need checks.
 func needApplies(c *Column, kind string) bool {
+	purpose := ""
+	if c.Purpose != nil {
+		purpose = *c.Purpose
+	}
 	switch kind {
-	case stageneeds.ChecklistDone:
+	case stageneeds.ChecklistDone, stageneeds.ChecklistAnswered:
 		return c.Checklist
 	case stageneeds.TestFinished:
 		return c.Psychometric
 	case stageneeds.InterviewDone:
-		purpose := ""
-		if c.Purpose != nil {
-			purpose = *c.Purpose
-		}
 		return purpose == "client_interview" || c.Interview != nil
+	case stageneeds.TeamApproved:
+		return purpose == "internal_validation" && c.Approval != nil
+	case stageneeds.ClientApproved:
+		return purpose == "client_approval"
 	}
 	return false
 }
