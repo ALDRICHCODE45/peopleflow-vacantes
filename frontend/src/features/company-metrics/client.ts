@@ -8,6 +8,7 @@ import {
   deliveryListSchema, placementListSchema, reassignmentListSchema, vacancyListSchema, type DetailPage,
 } from "./model";
 import type { ListKind } from "./detail/query";
+import { clientsReportSchema } from "./clients/model";
 import { deliveryTimeSchema } from "./delivery/model";
 import { peopleSchema, reportSchema } from "./process/model";
 import type { Period } from "./period";
@@ -62,6 +63,8 @@ export const getPipeline = (token: string, query: URLSearchParams) => get(`${PAT
 export const getProcess = (token: string, query: URLSearchParams) => get(`${PATH}/process`, token, reportSchema, query);
 /** delivery-time-v1: how long a vacancy takes to deliver. */
 export const getDeliveryTime = (token: string, query: URLSearchParams) => get(`${PATH}/delivery-time`, token, deliveryTimeSchema, query);
+/** clients-report-v1: who asks for vacancies and how it goes with each one. */
+export const getClientsReport = (token: string, query: URLSearchParams) => get(`${PATH}/clients`, token, clientsReportSchema, query);
 export const listProcessPeople = (token: string, query: URLSearchParams, cursor?: string, limit = LIST_LIMIT) => get(`${PATH}/process-people`, token, peopleSchema, paged(query, limit, cursor));
 export const listRecruiters = (token: string, query: URLSearchParams, cursor?: string) => get(`${PATH}/recruiters`, token, recruiterPageSchema, paged(query, RECRUITER_LIMIT, cursor));
 export const listVacancies = (token: string, query: URLSearchParams, cursor?: string) => get(`${PATH}/vacancies`, token, vacancyPageSchema, paged(query, LIST_LIMIT, cursor));

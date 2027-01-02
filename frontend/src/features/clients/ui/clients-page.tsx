@@ -18,6 +18,8 @@ const FAILURES: Readonly<Record<string, { title: string; description: string }>>
   forbidden: { title: "No tienes acceso a los clientes", description: "Solo quienes reclutan en la empresa pueden ver a sus contactos." },
 };
 
+/** `/empresa/clientes?cliente=<id>` opens that one. */
+export const CLIENT_PARAM = "cliente";
 /** Everyone the company recruits for, and the persons there who look at the candidates. */
 export function ClientsPage() {
   const [clients, setClients] = useState<Client[] | null>(null);
@@ -30,7 +32,11 @@ export function ClientsPage() {
   const load = useCallback(async () => {
     setFailure(null);
     const result = await reach(together(loadClientsAction));
-    if (result.ok) setClients([...result.data].sort(byName)); else setFailure(result);
+    if (!result.ok) { setFailure(result); return; }
+    setClients([...result.data].sort(byName));
+    // Somebody came from a report to see this one.
+    const wanted = new URLSearchParams(window.location.search).get(CLIENT_PARAM), client = result.data.find(({ id }) => id === wanted);
+    if (client) setSheet(old => old ?? { client, adding: false, open: true });
   }, []);
   useEffect(() => { void load(); }, [load]);
   const count = useCallback((id: string, active: number) => setClients(old => old?.map(client => client.id === id && client.active_contacts !== active ? { ...client, active_contacts: active } : client) ?? null), []);

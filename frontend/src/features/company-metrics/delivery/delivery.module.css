@@ -16,7 +16,7 @@
 /* The same scale for everybody: where each delivery falls, the usual one of the row, and the usual one of the team. */
 .strip { position: relative; display: block; height: 34px; }
 .strip::before { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--border); }
-.strip i { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: color-mix(in oklab, var(--tone) 34%, transparent); }
+.strip i { position: absolute; top: 50%; width: var(--size, 11px); height: var(--size, 11px); margin: calc(var(--size, 11px) / -2); border-radius: 50%; background: color-mix(in oklab, var(--tone) 34%, transparent); }
 .strip b { position: absolute; top: 5px; bottom: 5px; width: 5px; margin-left: -2.5px; border-radius: 9px; background: var(--tone); box-shadow: 0 0 0 2px var(--card); }
 .strip u { position: absolute; border-left: 1.5px dashed color-mix(in oklab, var(--muted-foreground) 60%, transparent); }
 
